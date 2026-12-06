@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { getNewsPostCards } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
@@ -32,12 +32,12 @@ describeWithEnv("server (admin news)", { db: true }, () => {
   };
 
   describe("list + new", () => {
-    test("empty state renders the no-posts message", async () => {
+    it("empty state renders the no-posts message", async () => {
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
       assertStringIncludes(html, "No news posts yet");
     });
 
-    test("GET new renders the create form with a markdown content field", async () => {
+    it("GET new renders the create form with a markdown content field", async () => {
       const html = await expectHtmlResponse(await adminGet(`${BASE}/new`), 200);
       expectIncludesAll(html, [
         "Create News Post",
@@ -46,7 +46,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       ]);
     });
 
-    test("the shared content fields render their input limits", async () => {
+    it("the shared content fields render their input limits", async () => {
       const html = await expectHtmlResponse(await adminGet(`${BASE}/new`), 200);
       expectIncludesAll(html, [
         'maxlength="250" name="name"',
@@ -55,7 +55,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       ]);
     });
 
-    test("the list shows each post's name and published date, newest first", async () => {
+    it("the list shows each post's name and published date, newest first", async () => {
       await create("First post");
       await create("Second post");
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
@@ -69,7 +69,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       );
     });
 
-    test("the Site sub-nav carries the News tab", async () => {
+    it("the Site sub-nav carries the News tab", async () => {
       await enablePublicSite();
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
       expectIncludesAll(html, [
@@ -80,7 +80,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
   });
 
   describe("create", () => {
-    test("creates a post with every field and redirects to its editor", async () => {
+    it("creates a post with every field and redirects to its editor", async () => {
       const { response } = await create("Launch", {
         content: "Body **text**",
         metaDescription: "Meta description",
@@ -103,7 +103,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       expect(await wasActivityLogged("News post 'Launch' created")).toBe(true);
     });
 
-    test("stores omitted optional content fields as empty text", async () => {
+    it("stores omitted optional content fields as empty text", async () => {
       await create("No optional fields");
       const post = await findPost("No optional fields");
       expect(post).toMatchObject({
@@ -114,7 +114,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       });
     });
 
-    test("rolls back the post when activity logging fails", async () => {
+    it("rolls back the post when activity logging fails", async () => {
       await getDb().execute(sql`
         CREATE TRIGGER fail_news_activity_log
         BEFORE INSERT ON activity_log
@@ -131,7 +131,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
   });
 
   describe("edit + update", () => {
-    test("the edit tab renders the pre-filled form, editable slug, public link, and tab strip", async () => {
+    it("the edit tab renders the pre-filled form, editable slug, public link, and tab strip", async () => {
       const post = await createTestNewsPost("Editable", {
         snippet: "the snippet",
       });
@@ -161,7 +161,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       assert(!html.includes(`${BASE}/${post.id}/delete`));
     });
 
-    test("a bare /:id lands on the edit tab", async () => {
+    it("a bare /:id lands on the edit tab", async () => {
       const post = await createTestNewsPost("Bare");
       const html = await expectHtmlResponse(
         await adminGet(`${BASE}/${post.id}`),
@@ -170,13 +170,13 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       expectIncludesAll(html, ['value="Bare"', 'class="entity-tabs"']);
     });
 
-    test("the images tab 404s while storage is disabled", async () => {
+    it("the images tab 404s while storage is disabled", async () => {
       const post = await createTestNewsPost("No images tab");
       const response = await adminGet(`${BASE}/${post.id}/images`);
       expect(response.status).toBe(404);
     });
 
-    test("an image POST with storage disabled bounces to the edit tab, not the hidden images tab", async () => {
+    it("an image POST with storage disabled bounces to the edit tab, not the hidden images tab", async () => {
       const post = await createTestNewsPost("Storage off post");
       const { response } = await adminFormPost(`${BASE}/${post.id}/images`, {
         imageIds: "1",
@@ -190,7 +190,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       )(response);
     });
 
-    test("the actions tab links to the delete confirmation", async () => {
+    it("the actions tab links to the delete confirmation", async () => {
       const post = await createTestNewsPost("With actions");
       const html = await expectHtmlResponse(
         await adminGet(`${BASE}/${post.id}/actions`),
@@ -199,18 +199,18 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       assertStringIncludes(html, `href="${BASE}/${post.id}/delete"`);
     });
 
-    test("the new page has no slug field (the permalink is auto-generated)", async () => {
+    it("the new page has no slug field (the permalink is auto-generated)", async () => {
       const html = await expectHtmlResponse(await adminGet(`${BASE}/new`), 200);
       assert(!html.includes('name="slug"'));
       assert(!html.includes("/news/"));
     });
 
-    test("edit 404s for a missing id", async () => {
+    it("edit 404s for a missing id", async () => {
       const response = await adminGet(`${BASE}/9999/edit`);
       expect(response.status).toBe(404);
     });
 
-    test("update rewrites the fields (slug included) and logs", async () => {
+    it("update rewrites the fields (slug included) and logs", async () => {
       const post = await createTestNewsPost("Before update");
       const { response } = await adminFormPost(`${BASE}/${post.id}/edit`, {
         content: "new body",
@@ -253,7 +253,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       return response.text();
     };
 
-    test("update rejects a slug already used by another post", async () => {
+    it("update rejects a slug already used by another post", async () => {
       const taken = await createTestNewsPost("Has the slug");
       const post = await createTestNewsPost("Wants the slug");
       assertStringIncludes(
@@ -262,7 +262,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       );
     });
 
-    test("update lets a post keep its own slug", async () => {
+    it("update lets a post keep its own slug", async () => {
       const post = await createTestNewsPost("Keeps slug");
       const { response } = await adminFormPost(`${BASE}/${post.id}/edit`, {
         name: "Keeps slug renamed",
@@ -278,7 +278,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       );
     });
 
-    test("update rejects a missing name and keeps the submitted slug", async () => {
+    it("update rejects a missing name and keeps the submitted slug", async () => {
       const post = await createTestNewsPost("Unchanged");
       assertStringIncludes(
         await refusedEdit(post, { name: "", slug: "whatever" }),
@@ -286,7 +286,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       );
     });
 
-    test("update rejects an invalid slug and keeps the submitted name", async () => {
+    it("update rejects an invalid slug and keeps the submitted name", async () => {
       const post = await createTestNewsPost("Slug guard");
       assertStringIncludes(
         await refusedEdit(post, {
@@ -299,7 +299,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
   });
 
   describe("delete", () => {
-    test("GET renders the type-the-name confirmation page", async () => {
+    it("GET renders the type-the-name confirmation page", async () => {
       const post = await createTestNewsPost("Confirm me");
       const html = await expectHtmlResponse(
         await adminGet(`${BASE}/${post.id}/delete`),
@@ -312,7 +312,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       ]);
     });
 
-    test("deletes on a matching confirmation and logs", async () => {
+    it("deletes on a matching confirmation and logs", async () => {
       const post = await createTestNewsPost("Delete me");
       const { response } = await adminFormPost(`${BASE}/${post.id}/delete`, {
         confirmIdentifier: "Delete me",

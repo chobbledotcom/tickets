@@ -4,7 +4,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { toBase64 } from "#crypto/utils.ts";
 import { setItemsForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
@@ -27,7 +27,7 @@ import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
   describe("GET /api/admin/images", () => {
-    test("lists nothing when the library is empty", async () => {
+    it("lists nothing when the library is empty", async () => {
       const body = await assertJson<{
         images: unknown[];
         storage_enabled: boolean;
@@ -35,7 +35,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       expect(body).toEqual({ images: [], storage_enabled: true });
     });
 
-    test("reports disabled storage without hiding the library", async () => {
+    it("reports disabled storage without hiding the library", async () => {
       const body = await withStorageDisabled(() =>
         assertJson<{ images: unknown[]; storage_enabled: boolean }>(
           apiRequest(IMAGE_API_ROOT),
@@ -45,7 +45,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       expect(body).toEqual({ images: [], storage_enabled: false });
     });
 
-    test("lists every image in the library order with the records that show it", async () => {
+    it("lists every image in the library order with the records that show it", async () => {
       // Uploaded out of name order: the list sorts by name, then by upload.
       const zebra = await makeImage("Zebra");
       const apple = await makeImage("Apple");
@@ -76,7 +76,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
   });
 
   describe("GET /api/admin/images/:imageId", () => {
-    test("answers one image with every record it shows on", async () => {
+    it("answers one image with every record it shows on", async () => {
       const { group, image, listing } = await imageOnListingAndGroup(
         "Shared",
         "Summer",
@@ -104,7 +104,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
   });
 
   describe("POST /api/admin/images", () => {
-    test("uploads the file and answers the stored record", async () => {
+    it("uploads the file and answers the stored record", async () => {
       await withStorageMock(async (fetchCalls) => {
         const body = await imageUploadBody("Summer poster");
         const answered = await assertJson<{ image: ApiImageRow }>(
@@ -136,7 +136,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       });
     });
 
-    test("refuses an upload when storage is off", async () => {
+    it("refuses an upload when storage is off", async () => {
       const body = await imageUploadBody("No storage");
       await withStorageDisabled(() =>
         expectApiError(
@@ -147,7 +147,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       );
     });
 
-    test("refuses a file that is not base64 text", async () => {
+    it("refuses a file that is not base64 text", async () => {
       const body = await imageUploadBody("Not base64", { file: "not base64!" });
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
@@ -156,7 +156,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       );
     });
 
-    test("refuses a format the image pipeline cannot decode", async () => {
+    it("refuses a format the image pipeline cannot decode", async () => {
       const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
       const body = await imageUploadBody("Animated", {
         content_type: "image/gif",
@@ -169,7 +169,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       );
     });
 
-    test("names the required fields it is missing", async () => {
+    it("names the required fields it is missing", async () => {
       const bodies = [
         {
           body: { content_type: "image/png", file: "AAAA" },
@@ -193,7 +193,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       }
     });
 
-    test("refuses a text field that is not text", async () => {
+    it("refuses a text field that is not text", async () => {
       const nameBody = await imageUploadBody("Not text", { name: 7 });
       const altBody = await imageUploadBody("Not text", { alt_text: 7 });
       const cases = [
@@ -209,7 +209,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       }
     });
 
-    test("refuses a name past the image input cap", async () => {
+    it("refuses a name past the image input cap", async () => {
       const body = await imageUploadBody("x".repeat(MAX_INPUT_LENGTH + 1));
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
@@ -221,7 +221,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       );
     });
 
-    test("uploads an image with no alt text", async () => {
+    it("uploads an image with no alt text", async () => {
       await withStorageMock(async () => {
         const body = await imageUploadBody("No alt", { alt_text: undefined });
         await assertJson<{ image: ApiImageRow }>(

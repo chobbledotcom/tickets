@@ -5,7 +5,7 @@
 
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
 import { handleRequest } from "#routes";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -51,7 +51,7 @@ const partyOfThree = async () => {
 };
 
 describeWithEnv("a scanner login and part bookings", { db: true }, () => {
-  test("a scan asks how many tickets, then admits the scanner's pick", async () => {
+  it("a scan asks how many tickets, then admits the scanner's pick", async () => {
     const { attendee, cookie, listing, token } = await partyOfThree();
     const scanPath = `/admin/listing/${listing.id}/scan`;
 
@@ -78,7 +78,7 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
     ]);
   });
 
-  test("the listing scan answers 404 for a listing with no door", async () => {
+  it("the listing scan answers 404 for a listing with no door", async () => {
     const closed = await createTestListing({ purchaseOnly: true });
     const { cookie } = await createTestScannerSession();
 
@@ -100,7 +100,7 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
     expect(await response.json()).toEqual({ status: "not_found" });
   });
 
-  test("the ticket page shows a scanner the part count and both door actions", async () => {
+  it("the ticket page shows a scanner the part count and both door actions", async () => {
     const { attendee, cookie, listing, token } = await partyOfThree();
     await moveTickets("admit", [
       { attendeeId: attendee.id, count: 1, listingId: listing.id },
@@ -124,7 +124,7 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
     );
   });
 
-  test("the staff quantity page and its POST stay shut to a scanner", async () => {
+  it("the staff quantity page and its POST stay shut to a scanner", async () => {
     const { attendee, cookie, listing } = await partyOfThree();
     const path = `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`;
 
@@ -151,7 +151,7 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 0 }]);
   });
 
-  test("the scanner's search shows the tickets a part party still owes", async () => {
+  it("the scanner's search shows the tickets a part party still owes", async () => {
     const { attendee, cookie, listing } = await partyOfThree();
     await moveTickets("admit", [
       { attendeeId: attendee.id, count: 2, listingId: listing.id },

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
       name,
     });
 
-    test("runs caller creation work inside the create transaction", async () => {
+    it("runs caller creation work inside the create transaction", async () => {
       const result = await createAttendeeAtomicImpl(
         oneTicket("work@example.com", "Work User"),
         async (tx, attendeeId) => {
@@ -54,7 +54,7 @@ describeWithEnv(
       ).toEqual([{ checked_in: "worked" }]);
     });
 
-    test("rolls the booking and the creation work back when the work fails", async () => {
+    it("rolls the booking and the creation work back when the work fails", async () => {
       await expect(
         createAttendeeAtomicImpl(
           oneTicket("work-fail@example.com", "Work Fail"),
@@ -78,7 +78,7 @@ describeWithEnv(
       ).toEqual([]);
     });
 
-    test("commits caller tail statements with the booking batch", async () => {
+    it("commits caller tail statements with the booking batch", async () => {
       const result = await createAttendeeAtomicImpl(
         oneTicket("tail@example.com", "Tail User"),
         undefined,
@@ -97,7 +97,7 @@ describeWithEnv(
       ).toEqual([{ checked_in: "tail" }]);
     });
 
-    test("rolls the whole booking back when a tail statement fails", async () => {
+    it("rolls the whole booking back when a tail statement fails", async () => {
       await expect(
         createAttendeeAtomicImpl(
           oneTicket("tail-fail@example.com", "Tail Fail"),

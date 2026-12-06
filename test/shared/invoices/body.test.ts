@@ -1,7 +1,7 @@
 /** The invoice body: the facts it shows and the frozen HTML it produces. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   buildInvoiceBodyData,
@@ -19,7 +19,7 @@ const FACTS = {
 };
 
 describeWithEnv("shared > invoice body", { db: true }, () => {
-  test("builds the buyer's date, number, and labels", () => {
+  it("builds the buyer's date, number, and labels", () => {
     const data = buildInvoiceBodyData(FACTS);
     expect(data.invoice).toEqual({
       date: "Tuesday 3 November 2026",
@@ -37,7 +37,7 @@ describeWithEnv("shared > invoice body", { db: true }, () => {
     });
   });
 
-  test("fills the Markdown text with the lines and the totals", async () => {
+  it("fills the Markdown text with the lines and the totals", async () => {
     const text = await renderInvoiceText(buildInvoiceBodyData(FACTS));
 
     expect(text).toContain("# Invoice 12");
@@ -50,7 +50,7 @@ describeWithEnv("shared > invoice body", { db: true }, () => {
     expect(text).toContain(`**Amount due: ${formatCurrency(1500)}**`);
   });
 
-  test("renders the operator's text as safe HTML", () => {
+  it("renders the operator's text as safe HTML", () => {
     const html = renderInvoiceBody(
       [
         "# Invoice 12",
@@ -68,7 +68,7 @@ describeWithEnv("shared > invoice body", { db: true }, () => {
     expect(html).toContain("<strong>Amount due: £15.00</strong>");
   });
 
-  test("escapes HTML a person typed into the text", () => {
+  it("escapes HTML a person typed into the text", () => {
     const html = renderInvoiceBody(
       "# Invoice 12\n\nAda & Bob <script>x</script>",
     );

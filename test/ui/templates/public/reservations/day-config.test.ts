@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import {
@@ -14,7 +14,7 @@ describe("ticketPage day-count selector", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders a priced day-count selector for a single customisable listing", () => {
+  it("renders a priced day-count selector for a single customisable listing", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       customisableDays: true,
@@ -36,7 +36,7 @@ describe("ticketPage day-count selector", () => {
     ]);
   });
 
-  test("shows an unavailable message when grouped listings share no day count", () => {
+  it("shows an unavailable message when grouped listings share no day count", () => {
     // Two customisable listings offering disjoint counts intersect to nothing,
     // so the shared selector reports that no length is available.
     const a = ticketListing({
@@ -62,7 +62,7 @@ describe("ticketPage day-count selector", () => {
     assert(!html.includes('<option value="1">1 day'));
   });
 
-  test("renders shared day counts without per-option prices across a group", () => {
+  it("renders shared day counts without per-option prices across a group", () => {
     // Two customisable listings that both offer a 1-day option share it; with
     // multiple listings there's no single price to show per option.
     const a = ticketListing({
@@ -91,7 +91,7 @@ describe("ticketPage day-count selector", () => {
     ]);
   });
 
-  test("omits the day-count selector for non-customisable listings", () => {
+  it("omits the day-count selector for non-customisable listings", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       name: "Plain",

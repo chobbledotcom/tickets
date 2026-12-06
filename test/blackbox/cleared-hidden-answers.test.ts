@@ -3,7 +3,7 @@
  * removes it. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   book,
   fieldFor,
@@ -62,7 +62,7 @@ describeWithEnv(
       unbook,
       line,
     ] of CLEARED_THEN_UNBOOKED) {
-      test(`${name} that staff clear and then unbook shows in the warning until the owner deletes it`, async () => {
+      it(`${name} that staff clear and then unbook shows in the warning until the owner deletes it`, async () => {
         const shop = await withPupilName(await openDiscos(), undefined, level);
         await book(
           shop,

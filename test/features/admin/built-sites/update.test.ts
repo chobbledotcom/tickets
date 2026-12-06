@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { backupKey, backupTimestamp, dbName } from "#db/backup-storage.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -79,7 +79,7 @@ describeWithEnv(
       storageTmp.dispose();
     });
 
-    test("deploys the latest release to the site's own script", async () => {
+    it("deploys the latest release to the site's own script", async () => {
       const site = await createTestBuiltSite({
         dbUrl: SITE_DB_URL,
         hostingId: "8500",
@@ -109,12 +109,12 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("errors when the site has no Bunny script ID", async () => {
+    it("errors when the site has no Bunny script ID", async () => {
       const site = await createTestBuiltSite({ name: "No Script" });
       await expectNoHostingIdError(site.id);
     });
 
-    test("surfaces a deploy failure", async () => {
+    it("surfaces a deploy failure", async () => {
       const site = await createTestBuiltSite({
         dbUrl: SITE_DB_URL,
         hostingId: "8501",
@@ -138,7 +138,7 @@ describeWithEnv(
       )(response);
     });
 
-    test("refuses to start when another task is in progress", async () => {
+    it("refuses to start when another task is in progress", async () => {
       const site = await createTestBuiltSite({
         dbUrl: SITE_DB_URL,
         hostingId: "8502",
@@ -163,7 +163,7 @@ describeWithEnv(
       }
     });
 
-    test("blocks the update when the site has no backup in the last hour", async () => {
+    it("blocks the update when the site has no backup in the last hour", async () => {
       const site = await createTestBuiltSite({
         dbUrl: SITE_DB_URL,
         hostingId: "8504",
@@ -180,14 +180,14 @@ describeWithEnv(
       )(response);
     });
 
-    test("returns 404 for a non-existent built site", async () => {
+    it("returns 404 for a non-existent built site", async () => {
       const { response } = await adminFormPost(
         "/admin/built-sites/999999/update",
       );
       expect(response.status).toBe(404);
     });
 
-    test("requires a CSRF token", async () => {
+    it("requires a CSRF token", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8503",
         name: "CSRF Update",
@@ -212,7 +212,7 @@ describeWithEnv(
   "POST /admin/built-sites/:id/update without BUNNY_API_KEY",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("errors when the host has no Bunny API key", async () => {
+    it("errors when the host has no Bunny API key", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8600",
         name: "No Host Key",
@@ -235,7 +235,7 @@ describeWithEnv(
   () => {
     useLocalStoragePath();
 
-    test("errors when the Deno site has no hostingId", async () => {
+    it("errors when the Deno site has no hostingId", async () => {
       const site = await createTestBuiltSite({
         hostingProvider: "deno",
         name: "No Deno App",
@@ -243,7 +243,7 @@ describeWithEnv(
       await expectNoHostingIdError(site.id);
     });
 
-    test("deploys to a Deno app when all conditions are met", async () => {
+    it("deploys to a Deno app when all conditions are met", async () => {
       const site = await createTestBuiltSite({
         dbUrl: SITE_DB_URL,
         hostingId: "app_deno_8700",
@@ -282,7 +282,7 @@ describeWithEnv(
   "POST /admin/built-sites/:id/update (Deno site, no token)",
   { db: true, env: { CAN_BUILD_SITES: "true", DENO_DEPLOY_TOKEN: undefined } },
   () => {
-    test("errors when DENO_DEPLOY_TOKEN is not configured", async () => {
+    it("errors when DENO_DEPLOY_TOKEN is not configured", async () => {
       const site = await createTestBuiltSite({
         hostingId: "app_deno_9000",
         hostingProvider: "deno",

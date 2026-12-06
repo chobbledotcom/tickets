@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
 
 describe("resource features", () => {
-  test("each resource carries its feature, or none", () => {
+  it("each resource carries its feature, or none", () => {
     const entries: readonly AdminApiResource[] =
       Object.values(ADMIN_API_RESOURCES);
     const features = Object.fromEntries(

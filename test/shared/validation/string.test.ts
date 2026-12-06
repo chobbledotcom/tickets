@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   isNonEmptyString,
@@ -14,37 +14,37 @@ import {
 const acceptNonEmpty = (value: NonEmptyString): string => value;
 
 describe("validation/string", () => {
-  test("brands a non-empty string while keeping normal string behaviour", () => {
+  it("brands a non-empty string while keeping normal string behaviour", () => {
     const value = nonEmptyString("hello");
     expect(acceptNonEmpty(value)).toBe("hello");
     expect(value.toUpperCase()).toBe("HELLO");
   });
 
-  test("parses and guards dynamic strings", () => {
+  it("parses and guards dynamic strings", () => {
     expect(parseNonEmptyString("file.webp")).toBe("file.webp");
     expect(parseNonEmptyString("")).toBeNull();
     expect(isNonEmptyString("file.webp")).toBe(true);
     expect(isNonEmptyString("")).toBe(false);
   });
 
-  test("throws with the field name for invalid dynamic strings", () => {
+  it("throws with the field name for invalid dynamic strings", () => {
     const empty: string = "";
     expect(() => nonEmptyString(empty, "image filename")).toThrow(
       "image filename must be non-empty",
     );
   });
 
-  test("names the value when a caller supplies no field name", () => {
+  it("names the value when a caller supplies no field name", () => {
     const empty: string = "";
     expect(() => nonEmptyString(empty)).toThrow("value must be non-empty");
   });
 
-  test("validates non-empty text without changing its string type", () => {
+  it("validates non-empty text without changing its string type", () => {
     expect(v.parse(NonEmptyTextSchema, "ticket-token")).toBe("ticket-token");
     expect(() => v.parse(NonEmptyTextSchema, "")).toThrow();
   });
 
-  test("trims required text and refuses text that is only spaces", () => {
+  it("trims required text and refuses text that is only spaces", () => {
     expect(
       requiredTrimmedText("  ticket-token  ", "ticket-token is required"),
     ).toEqual({ ok: true, value: "ticket-token" });
@@ -54,7 +54,7 @@ describe("validation/string", () => {
     });
   });
 
-  test("makes one text field for each name, and no others", () => {
+  it("makes one text field for each name, and no others", () => {
     const schema = v.object(stringFields("name", "url"));
 
     expect(Object.keys(schema.entries)).toEqual(["name", "url"]);

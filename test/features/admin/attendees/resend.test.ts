@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { t } from "#i18n";
@@ -70,7 +70,7 @@ const registeredEntries = async (): Promise<number> =>
   ).length;
 
 describeWithEnv("re-sending a standalone booking", { db: true }, () => {
-  test("notifies that one booking and says it went", async () => {
+  it("notifies that one booking and says it went", async () => {
     const { attendee } = await setupListingAndAttendee({
       listing: { name: "Solo Listing" },
       name: "On Their Own",
@@ -88,7 +88,7 @@ describeWithEnv("re-sending a standalone booking", { db: true }, () => {
 });
 
 describeWithEnv("re-sending a booking made in a package", { db: true }, () => {
-  test("notifies every line of that package, not just the one", async () => {
+  it("notifies every line of that package, not just the one", async () => {
     const group = await createTestGroup({ isPackage: true, name: "Bundle" });
     const first = await createTestListing({
       groupId: group.id,
@@ -123,7 +123,7 @@ describeWithEnv(
   "re-sending a booking beside an unassigned site plan",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("notifies the plan row too, so the assignment can serve it", async () => {
+    it("notifies the plan row too, so the assignment can serve it", async () => {
       // The hidden monthly tier the plan's booking validation requires.
       await createTestListing({
         hidden: true,
@@ -167,7 +167,7 @@ describeWithEnv(
   "re-sending beside site-plan rows",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("skips a refunded plan row, so it assigns no site", async () => {
+    it("skips a refunded plan row, so it assigns no site", async () => {
       await createTierListing();
       const ordinary = await createTestListing({
         maxAttendees: 100,
@@ -200,7 +200,7 @@ describeWithEnv(
       );
     });
 
-    test("a claim recorded on a later-refunded plan serves the resend", async () => {
+    it("a claim recorded on a later-refunded plan serves the resend", async () => {
       await createTierListing();
       const claimed = await planListing("Claimed Plan");
       const kept = await planListing("Kept Plan");
@@ -242,7 +242,7 @@ describeWithEnv(
       ).toBe(attendee.id);
     });
 
-    test("a claim on another purchase's plan still serves a package resend", async () => {
+    it("a claim on another purchase's plan still serves a package resend", async () => {
       await createTierListing();
       // Made first, so the package's plan row is the attendee's first
       // booking row and the resend takes the package's scope.
@@ -283,7 +283,7 @@ describeWithEnv(
       );
     });
 
-    test("does not double-notify a package row that is already covered", async () => {
+    it("does not double-notify a package row that is already covered", async () => {
       const group = await createTestGroup({ isPackage: true, name: "Mix" });
       const ordinary = await createTestListing({
         groupId: group.id,
@@ -323,7 +323,7 @@ describeWithEnv("the re-send page's send choice", { db: true }, () => {
     return response.text();
   };
 
-  test("defaults to the email and offers no webhook when the listing has none", async () => {
+  it("defaults to the email and offers no webhook when the listing has none", async () => {
     const { attendee } = await setupListingAndAttendee({
       name: "Email Only Choice",
     });
@@ -340,7 +340,7 @@ describeWithEnv("the re-send page's send choice", { db: true }, () => {
     assert(!html.includes('type="radio" value="both"'));
   });
 
-  test("offers the email, webhook, and both choices when a webhook exists", async () => {
+  it("offers the email, webhook, and both choices when a webhook exists", async () => {
     const { attendee } = await setupListingAndAttendee({
       listing: { webhookUrl: "https://hook.example.com/registration" },
       name: "Webhook Choice",
@@ -359,7 +359,7 @@ describeWithEnv("the re-send page's send choice", { db: true }, () => {
 });
 
 describeWithEnv("re-sending for a line with no places", { db: true }, () => {
-  test("is refused, and says why", async () => {
+  it("is refused, and says why", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Gave It Up",
     });
@@ -378,7 +378,7 @@ describeWithEnv("re-sending for a line with no places", { db: true }, () => {
 });
 
 describeWithEnv("re-sending a purchase that was refunded", { db: true }, () => {
-  test("is refused, and says why", async () => {
+  it("is refused, and says why", async () => {
     const listing = await createTestListing({
       maxAttendees: 100,
       name: "Refunded Solo",

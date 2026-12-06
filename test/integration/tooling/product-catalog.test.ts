@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type CatalogProduct,
   parseProductFile,
@@ -68,7 +68,7 @@ const productWithAttribute = (
   )!;
 
 describe("product catalog", () => {
-  test("refuses a catalog whose files share a title", () => {
+  it("refuses a catalog whose files share a title", () => {
     const first = parseProductFile("a.md", productFrontmatter)!;
     const second = parseProductFile("b.md", productFrontmatter)!;
     expect(() => ensureUniqueTitles([first, second])).toThrow(
@@ -77,7 +77,7 @@ describe("product catalog", () => {
     expect(() => ensureUniqueTitles([first])).not.toThrow();
   });
 
-  test("folds case and whitespace when checking duplicate titles", () => {
+  it("folds case and whitespace when checking duplicate titles", () => {
     // The server's name registry treats these as one name, so two files that
     // differ only by case would fight over the same create.
     const first = parseProductFile("a.md", productFrontmatter)!;
@@ -93,7 +93,7 @@ describe("product catalog", () => {
     );
   });
 
-  test("refuses two spellings of one attribute name", () => {
+  it("refuses two spellings of one attribute name", () => {
     // The site folds case and trims names, so both spellings are one
     // attribute: the second create would be a duplicate that the next
     // import cannot match.
@@ -104,7 +104,7 @@ describe("product catalog", () => {
     );
   });
 
-  test("refuses two spellings of one option text", () => {
+  it("refuses two spellings of one option text", () => {
     const first = productWithAttribute("a.md", "Colour", "Red");
     const second = productWithAttribute("b.md", "Colour", "red");
     expect(() => ensureConsistentAttributeSpellings([first, second])).toThrow(
@@ -112,7 +112,7 @@ describe("product catalog", () => {
     );
   });
 
-  test("allows one spelling used across products", () => {
+  it("allows one spelling used across products", () => {
     const first = productWithAttribute("a.md", "Colour", "Red");
     const second = productWithAttribute("b.md", "Colour", "Red");
     expect(() =>
@@ -120,7 +120,7 @@ describe("product catalog", () => {
     ).not.toThrow();
   });
 
-  test("verifies and returns the resolved path of a plain file", async () => {
+  it("verifies and returns the resolved path of a plain file", async () => {
     await withTempDir(async (dir) => {
       await Deno.mkdir(`${dir}/src/categories`, { recursive: true });
       await Deno.writeTextFile(`${dir}/src/categories/tarps.md`, "text");
@@ -135,7 +135,7 @@ describe("product catalog", () => {
     });
   });
 
-  test("reads a category title, or the slug when the file has none", async () => {
+  it("reads a category title, or the slug when the file has none", async () => {
     await withTempDir(async (dir) => {
       await Deno.writeTextFile(
         `${dir}/christmas.md`,
@@ -161,7 +161,7 @@ describe("product catalog", () => {
     });
   });
 
-  test("stops when a category file is missing or cannot be read", async () => {
+  it("stops when a category file is missing or cannot be read", async () => {
     await withTempDir(async (dir) => {
       // A stale or misspelled category path must not quietly create a
       // wrongly named group.
@@ -183,7 +183,7 @@ describe("product catalog", () => {
     });
   });
 
-  test("preflights every category name before any site change", async () => {
+  it("preflights every category name before any site change", async () => {
     await withTempDir(async (dir) => {
       await Deno.writeTextFile(
         `${dir}/christmas-game-hire.md`,
@@ -210,7 +210,7 @@ describe("product catalog", () => {
     });
   });
 
-  test("collects the attribute vocabulary in first-seen order", () => {
+  it("collects the attribute vocabulary in first-seen order", () => {
     const first = parseProductFile("a.md", productFrontmatter)!;
     const second = parseProductFile(
       "b.md",
@@ -230,7 +230,7 @@ describe("product catalog", () => {
     ]);
   });
 
-  test("reads every product file in site order", async () => {
+  it("reads every product file in site order", async () => {
     const dir = await Deno.makeTempDir();
     const withOption = (front: string): string =>
       `---\n${front}\noptions:\n  - name: 1 Day\n    unit_price: 100\n---\n`;

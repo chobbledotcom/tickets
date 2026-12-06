@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { contentTables } from "#db/migrations/schema/tables-content.ts";
 import {
   expectSchemaDeclarationExact,
@@ -7,14 +7,14 @@ import {
 } from "#test-utils/db/schema-declaration.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
-test("keeps the complete content schema declaration exact", async () => {
+it("keeps the complete content schema declaration exact", async () => {
   await expectSchemaDeclarationExact(
     contentTables,
     "4cd43e5ae74662a2b0116d0a9e265ef64393fd578e345c68656ecb2246cfdecf",
   );
 });
 
-test("declares the refund-order link on every transfer and indexes it", () => {
+it("declares the refund-order link on every transfer and indexes it", () => {
   const transfers = schemaTableNamed(contentTables, "transfers");
   expect(sqlText(transfers.columns)).toContainEqual([
     "reverses_group",
@@ -26,7 +26,7 @@ test("declares the refund-order link on every transfer and indexes it", () => {
   });
 });
 
-test("links a review to a record without an order column", () => {
+it("links a review to a record without an order column", () => {
   const uses = schemaTableNamed(contentTables, "review_uses");
   expect(sqlText(uses.columns)).toEqual([
     ["review_id", "INTEGER NOT NULL"],

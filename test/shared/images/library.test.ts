@@ -1,7 +1,7 @@
 /** The image library's order, and the Site content rule both surfaces share. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem } from "#db/images.ts";
 import {
   byNameThenUpload,
@@ -29,7 +29,7 @@ const libraryImage = (id: number, name: string): Image => ({
 });
 
 describe("image library order", () => {
-  test("sorts by name, then the older upload first", () => {
+  it("sorts by name, then the older upload first", () => {
     const images = [
       libraryImage(4, "Banner"),
       libraryImage(2, "Banner"),
@@ -46,7 +46,7 @@ describe("image library order", () => {
     ).toBe(-1);
   });
 
-  test("only news posts and pages are Site content", () => {
+  it("only news posts and pages are Site content", () => {
     const types: ItemLinkType[] = ["listing", "group", "news", "page"];
     expect(types.map(isSiteContentItemLinkType)).toEqual([
       false,
@@ -58,7 +58,7 @@ describe("image library order", () => {
 });
 
 describeWithEnv("image library Site content", { db: true }, () => {
-  test("an image on a news post or a page blocks a manager only", async () => {
+  it("an image on a news post or a page blocks a manager only", async () => {
     const onNews = await makeImage("on-news");
     const onPage = await makeImage("on-page");
     const post = await createTestNewsPost("Opening night");
@@ -72,7 +72,7 @@ describeWithEnv("image library Site content", { db: true }, () => {
     expect(await siteContentBlocksManager("owner", onPage.id)).toBe(false);
   });
 
-  test("an image only on listings and groups blocks nobody", async () => {
+  it("an image only on listings and groups blocks nobody", async () => {
     const { image: onListing } = await imageOnListingAndGroup(
       "on-listing",
       "Linked listing",

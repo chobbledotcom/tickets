@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { processRefundBatch } from "#routes/admin/refunds/provider.ts";
 import type { ReadyRefundCandidate } from "#routes/admin/refunds/readiness.ts";
@@ -43,7 +43,7 @@ const oneCanonicalCandidate = async (
 };
 
 describeWithEnv("admin refund provider > local recording", { db: true }, () => {
-  test("a provider rejection leaves no attendee-row doubt", async () => {
+  it("a provider rejection leaves no attendee-row doubt", async () => {
     const source = provider({
       paymentProvider: "sumup",
       refundCapability: "keyless",
@@ -56,7 +56,7 @@ describeWithEnv("admin refund provider > local recording", { db: true }, () => {
     expect(result.outcome).toBe("failed");
   });
 
-  test("a canonical completed charge needs no provider call", async () => {
+  it("a canonical completed charge needs no provider call", async () => {
     const source = provider({
       paymentProvider: "sumup",
       refundCapability: "keyless",
@@ -112,14 +112,14 @@ describeWithEnv("admin refund provider > local recording", { db: true }, () => {
     return { claim, recordedAuthorities, result };
   };
 
-  test("pending provider work releases the attendee fence", async () => {
+  it("pending provider work releases the attendee fence", async () => {
     const { claim, recordedAuthorities } = await run(true, [], true);
 
     expect(claim.released).toEqual([["sess_pi_held"]]);
     expect(recordedAuthorities).toEqual([[]]);
   });
 
-  test("a posted return retires its durable local obligation", async () => {
+  it("a posted return retires its durable local obligation", async () => {
     const { claim, recordedAuthorities, result } = await run(true);
 
     expect(finishedCounts(result).refundedCount).toBe(1);
@@ -127,7 +127,7 @@ describeWithEnv("admin refund provider > local recording", { db: true }, () => {
     expect(recordedAuthorities[0]).toHaveLength(1);
   });
 
-  test("a missed ledger post preserves the row marker and authority", async () => {
+  it("a missed ledger post preserves the row marker and authority", async () => {
     const { claim, recordedAuthorities, result } = await run(false);
 
     expect(finishedCounts(result).notRecordedCount).toBe(1);

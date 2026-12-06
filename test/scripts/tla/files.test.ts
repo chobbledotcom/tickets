@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { join, resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
 import { tempDir } from "#test-utils/files.ts";
 
 describe("maintained TLA source selection", () => {
-  test("keeps nested models and helpers and removes overlapping selections", async () => {
+  it("keeps nested models and helpers and removes overlapping selections", async () => {
     using dir = tempDir();
     await Deno.mkdir(join(dir.path, "nested"));
     for (const file of ["Model.tla", "nested/Helper.tla", "notes.md"]) {
@@ -19,7 +19,7 @@ describe("maintained TLA source selection", () => {
     ]);
   });
 
-  test("refuses an empty selection instead of a false clean verdict", async () => {
+  it("refuses an empty selection instead of a false clean verdict", async () => {
     using dir = tempDir();
     await Deno.writeTextFile(join(dir.path, "notes.md"), "not a model");
     await expect(collectTlaSources([dir.path])).rejects.toThrow(
@@ -27,7 +27,7 @@ describe("maintained TLA source selection", () => {
     );
   });
 
-  test("refuses a linked descendant inside an otherwise valid source tree", async () => {
+  it("refuses a linked descendant inside an otherwise valid source tree", async () => {
     using dir = tempDir();
     await Deno.mkdir(join(dir.path, "nested"));
     await Deno.writeTextFile(join(dir.path, "Model.tla"), "source");
@@ -37,7 +37,7 @@ describe("maintained TLA source selection", () => {
     );
   });
 
-  test("refuses both a linked source and a linked parent", async () => {
+  it("refuses both a linked source and a linked parent", async () => {
     using dir = tempDir();
     await Deno.mkdir(join(dir.path, "actual"));
     await Deno.writeTextFile(join(dir.path, "actual/Model.tla"), "source");

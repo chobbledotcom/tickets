@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { validateSpecSources } from "#scripts/specs/profile.ts";
 import { selectSpecCases } from "#scripts/specs/selection.ts";
 import {
@@ -17,13 +17,13 @@ describe("Cucumber case selection", () => {
     );
   const catalog = validateSpecSources([source(taggedOutline)], registry);
 
-  test("selects an Outline row by its stable case id", () => {
+  it("selects an Outline row by its stable case id", () => {
     expect(selectSpecCases(catalog, "@case:payment.two-left")).toEqual([
       "specs/payments/capacity.feature:21",
     ]);
   });
 
-  test("evaluates inherited metadata and boolean tag expressions", () => {
+  it("evaluates inherited metadata and boolean tag expressions", () => {
     expect(
       selectSpecCases(catalog, "@risk:high and not @case:payment.two-left"),
     ).toEqual(["specs/payments/capacity.feature:20"]);

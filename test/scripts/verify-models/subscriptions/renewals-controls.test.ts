@@ -1,7 +1,7 @@
 // test-groups: run-alone
 import { equal } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { MODEL_TIME } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { registeredModel } from "#test/scripts/verify-models/registered-model.ts";
@@ -140,7 +140,7 @@ const examples: readonly Example[] = [
 ];
 
 for (const example of examples) {
-  test(`renewal control exposes ${example.name}`, async () => {
+  it(`renewal control exposes ${example.name}`, async () => {
     const control = requireValue(
       controls.find((item) => item.name === example.name),
       `Missing renewal control ${example.name}`,
@@ -179,7 +179,7 @@ for (const example of examples) {
   });
 }
 
-test("the duplicate-read control retains both events with the same target", async () => {
+it("the duplicate-read control retains both events with the same target", async () => {
   const control = requireValue(
     controls.find((item) => item.name === "duplicate-provider-read"),
     "Missing duplicate provider read control",

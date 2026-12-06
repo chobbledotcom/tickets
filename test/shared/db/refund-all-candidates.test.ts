@@ -1,7 +1,7 @@
 import type { Client, ResultSet } from "@libsql/client";
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, setDb } from "#db/client.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
@@ -106,14 +106,14 @@ const LEGACY_HISTORY_CASES = [
 ];
 
 describeWithEnv("db > Refund All candidates", { db: true }, () => {
-  test("fails loudly when the summary query answers with no row", async () => {
+  it("fails loudly when the summary query answers with no row", async () => {
     setDb(databaseReturning([emptyResultSet()]));
     await expect(getRefundAllSummary(7)).rejects.toThrow(
       "Refund All admission returned no summary",
     );
   });
 
-  test("fails loudly when the batch query omits either result", async () => {
+  it("fails loudly when the batch query omits either result", async () => {
     setDb(databaseReturning([]));
     await expect(loadRefundAllBatch(7)).rejects.toThrow(
       "Refund All admission returned no summary result",
@@ -138,7 +138,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
     );
   });
 
-  test("only a refundable attendee's work blocks the complete summary", async () => {
+  it("only a refundable attendee's work blocks the complete summary", async () => {
     const listing = await createPaidListing();
     const settled = await createRefundableAttendee(
       listing.id,
@@ -183,7 +183,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
   });
 
   for (const scenario of LEGACY_HISTORY_CASES) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       const listing = await createPaidListing();
       const attendee = await createPaidTestAttendee(
         listing.id,
@@ -219,7 +219,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
     });
   }
 
-  test("blocks a paid PII-only attendee without counting free or unpaid bookings", async () => {
+  it("blocks a paid PII-only attendee without counting free or unpaid bookings", async () => {
     const listing = await createPaidListing();
     const indexed = await createRefundableAttendee(
       listing.id,
@@ -264,7 +264,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
     });
   });
 
-  test("selects one claim-first attendee as an encrypted record", async () => {
+  it("selects one claim-first attendee as an encrypted record", async () => {
     const listing = await createPaidListing();
     await seedTaggedBatchAttendees(listing, "pi_refund_batch_", 7);
     const claimed = (
@@ -301,7 +301,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
     );
   });
 
-  test("blocks canonical provider work outside the selected batch", async () => {
+  it("blocks canonical provider work outside the selected batch", async () => {
     const listing = await createPaidListing();
     await seedTaggedBatchAttendees(listing, "pi_authority_batch_", 7);
     const initial = await loadRefundAllBatch(listing.id);
@@ -351,7 +351,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
     });
   });
 
-  test("narrows the complete set before selecting any attendee PII", async () => {
+  it("narrows the complete set before selecting any attendee PII", async () => {
     const listing = await createPaidListing();
     await seedTaggedBatchAttendees(listing, "pi_bounded_pii_", 7);
 

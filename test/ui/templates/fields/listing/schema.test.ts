@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import type { ClosedReason } from "#shared/rest/field-specs.ts";
@@ -65,11 +65,11 @@ const servedWith = (
 const FEATURES_OFF: ClosedReason[] = ["builder", "logistics", "subscriptions"];
 
 describe("listing field schemas", () => {
-  test("with site building, logistics and subscriptions off, the listing form serves exactly its declared fields", () => {
+  it("with site building, logistics and subscriptions off, the listing form serves exactly its declared fields", () => {
     expect(servedWith(FEATURES_OFF)).toEqual(LISTING_FIELDS);
   });
 
-  test("each feature turned on reveals only its own boxes", () => {
+  it("each feature turned on reveals only its own boxes", () => {
     expect([
       servedWith([]),
       servedWith(["builder", "subscriptions"]),
@@ -83,26 +83,26 @@ describe("listing field schemas", () => {
     ]);
   });
 
-  test("the storage view only reveals the image box", () => {
+  it("the storage view only reveals the image box", () => {
     expect(servedWith(FEATURES_OFF, { storage: true })).toEqual(
       revealing(["attachment"]),
     );
   });
 
-  test("closing the webhook hides only the webhook box", () => {
+  it("closing the webhook hides only the webhook box", () => {
     expect(servedWith(FEATURES_OFF, {}, ["webhookUrl", "editor"])).toEqual(
       hiding(["webhookUrl"]),
     );
   });
 
-  test("the autofocus view puts the cursor in the name box and changes nothing else", () => {
+  it("the autofocus view puts the cursor in the name box and changes nothing else", () => {
     const focused = LISTING_FIELDS.map((field) =>
       field.name === "name" ? { autofocus: true, ...field } : field,
     );
     expect(servedWith(FEATURES_OFF, { nameAutofocus: true })).toEqual(focused);
   });
 
-  test("the edit form is the listing form plus the slug box", () => {
+  it("the edit form is the listing form plus the slug box", () => {
     expect(
       getListingEditForm({
         closed: new Map(FEATURE_BOXES),

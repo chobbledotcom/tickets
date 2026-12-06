@@ -282,7 +282,7 @@ Then("the message reaches the host", function (this: TicketsWorld): void {
 
 Then("nothing reaches the host", function (this: TicketsWorld): void {
   const watching = requiredWorldValue(this.messagesOut, "the outgoing watch");
-  expect(watching.emailCall()).toBeUndefined();
+  expect(watching.emailCall()).toBe(undefined);
 });
 
 Then(

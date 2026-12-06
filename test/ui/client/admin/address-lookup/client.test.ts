@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { setupPanel } from "#src/ui/client/admin/address-lookup.ts";
 import { forEachMatch } from "#src/ui/client/dom.ts";
 import {
@@ -69,7 +69,7 @@ describe("address lookup client", () => {
     restoreDocument();
   });
 
-  test("a select without its results-label wrapper stays disabled", () => {
+  it("a select without its results-label wrapper stays disabled", () => {
     // The select alone isn't enough — revealing it needs the label to unhide.
     const partial = panelSpec();
     partial.children = partial.children!.map((c) =>
@@ -81,7 +81,7 @@ describe("address lookup client", () => {
     expect(form.querySelector("[data-address-lookup]")!.hidden).toBe(true);
   });
 
-  test("does nothing on a page without a panel", () => {
+  it("does nothing on a page without a panel", () => {
     const [textarea] = installFakeDom([{ name: "address", tag: "textarea" }]);
     expect(() => {
       forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
@@ -89,13 +89,13 @@ describe("address lookup client", () => {
     expect(textarea!.readOnly).toBe(false);
   });
 
-  test("leaves the panel hidden when the address textarea is missing", () => {
+  it("leaves the panel hidden when the address textarea is missing", () => {
     const [panel] = installFakeDom([panelSpec()]);
     forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
     expect(panel!.hidden).toBe(true);
   });
 
-  test("leaves a panel missing its own controls hidden", () => {
+  it("leaves a panel missing its own controls hidden", () => {
     const gutted = { ...panelSpec(), children: [] };
     const form = initPanelInForm(gutted);
     expect(form.querySelector("[data-address-lookup]")!.hidden).toBe(true);
@@ -110,7 +110,7 @@ describe("address lookup client", () => {
     "addressResults",
     "addressStatus",
   ]) {
-    test(`leaves a panel missing its ${missing} control hidden`, () => {
+    it(`leaves a panel missing its ${missing} control hidden`, () => {
       const hasControl = (spec: ElementSpec): boolean =>
         missing in (spec.data ?? {}) || (spec.children ?? []).some(hasControl);
       const partial = panelSpec();
@@ -120,13 +120,13 @@ describe("address lookup client", () => {
     });
   }
 
-  test("reveals the panel and leaves the textarea editable", () => {
+  it("reveals the panel and leaves the textarea editable", () => {
     const { panel, textarea } = setup();
     expect(panel.hidden).toBe(false);
     expect(textarea.readOnly).toBe(false);
   });
 
-  test("searching fills the select with a placeholder plus each address", async () => {
+  it("searching fills the select with a placeholder plus each address", async () => {
     let requested = "";
     let credentials = "";
     using _fetch = stubFetch((url, init) => {
@@ -155,7 +155,7 @@ describe("address lookup client", () => {
     expect(status.hidden).toBe(true);
   });
 
-  test("shows the searching message and busy button while the lookup is in flight", async () => {
+  it("shows the searching message and busy button while the lookup is in flight", async () => {
     const hold = Promise.withResolvers<Response>();
     using _fetch = stubFetch(() => hold.promise);
     const { findButton, searchInput, status } = setup();
@@ -176,7 +176,7 @@ describe("address lookup client", () => {
     expect(findButton.getAttribute("aria-busy")).toBeNull();
   });
 
-  test("an error response that still carries addresses is an error", async () => {
+  it("an error response that still carries addresses is an error", async () => {
     // The status code decides — a failing response never populates the select.
     using _fetch = stubFetch(
       jsonResponse({ addresses: ["10 Downing Street"] }, 500),
@@ -191,7 +191,7 @@ describe("address lookup client", () => {
     expect(select.children.length).toBe(0);
   });
 
-  test("an empty search box never calls the endpoint", async () => {
+  it("an empty search box never calls the endpoint", async () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const { findButton, searchInput } = setup();
     searchInput.value = "   ";
@@ -202,7 +202,7 @@ describe("address lookup client", () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("Enter in the search box searches instead of submitting the form", async () => {
+  it("Enter in the search box searches instead of submitting the form", async () => {
     using _fetch = stubFetch(jsonResponse({ addresses: ["A"] }));
     const { searchInput, select } = setup();
     searchInput.value = "SW1A 2AA";
@@ -220,7 +220,7 @@ describe("address lookup client", () => {
     expect(select.children.length).toBe(2);
   });
 
-  test("other keys in the search box are ignored", async () => {
+  it("other keys in the search box are ignored", async () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const { searchInput } = setup();
     searchInput.value = "SW1A 2AA";
@@ -231,7 +231,7 @@ describe("address lookup client", () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("no matches shows the no-results message and keeps the select hidden", async () => {
+  it("no matches shows the no-results message and keeps the select hidden", async () => {
     using _fetch = stubFetch(jsonResponse({ addresses: [] }));
     const { findButton, resultsLabel, searchInput, status } = setup();
     searchInput.value = "ZZ99 9ZZ";
@@ -258,7 +258,7 @@ describe("address lookup client", () => {
     return { hidden: status.hidden, text: status.textContent };
   };
 
-  test("a server error shows the server's message", async () => {
+  it("a server error shows the server's message", async () => {
     using _fetch = stubFetch(
       jsonResponse({ error: "Not a valid postcode" }, 400),
     );
@@ -268,7 +268,7 @@ describe("address lookup client", () => {
     });
   });
 
-  test("a 200 with no address list falls back to the panel's error copy", async () => {
+  it("a 200 with no address list falls back to the panel's error copy", async () => {
     using _fetch = stubFetch(jsonResponse({}));
     expect(await searchStatus()).toEqual({
       hidden: false,
@@ -276,7 +276,7 @@ describe("address lookup client", () => {
     });
   });
 
-  test("a network failure falls back to the panel's error copy", async () => {
+  it("a network failure falls back to the panel's error copy", async () => {
     using _fetch = stubFetch(new Error("offline"));
     expect(await searchStatus()).toEqual({
       hidden: false,
@@ -284,7 +284,7 @@ describe("address lookup client", () => {
     });
   });
 
-  test("a panel missing a copy attribute falls back to empty text", async () => {
+  it("a panel missing a copy attribute falls back to empty text", async () => {
     // The server always renders every data-* string; if one is missing the
     // status simply stays blank instead of showing "undefined".
     using _fetch = stubFetch(jsonResponse({ addresses: [] }));
@@ -305,7 +305,7 @@ describe("address lookup client", () => {
     expect(status.hidden).toBe(true);
   });
 
-  test("choosing an address replaces whatever the textarea held", () => {
+  it("choosing an address replaces whatever the textarea held", () => {
     const { select, textarea } = setup();
     textarea.value = "half-typed address";
     select.value = "10 Downing Street, LONDON";
@@ -315,7 +315,7 @@ describe("address lookup client", () => {
     expect(textarea.value).toBe("10 Downing Street, LONDON");
   });
 
-  test("choosing an address re-hides the dropdown", () => {
+  it("choosing an address re-hides the dropdown", () => {
     const { resultsLabel, select, textarea } = setup();
     resultsLabel.hidden = false;
     select.value = "10 Downing Street, LONDON";
@@ -326,7 +326,7 @@ describe("address lookup client", () => {
     expect(resultsLabel.hidden).toBe(true);
   });
 
-  test("choosing an address fires an input event on the textarea", () => {
+  it("choosing an address fires an input event on the textarea", () => {
     const { select, textarea } = setup();
     let inputs = 0;
     textarea.addEventListener("input", () => {
@@ -339,7 +339,7 @@ describe("address lookup client", () => {
     expect(inputs).toBe(1);
   });
 
-  test("choosing the placeholder leaves the textarea alone", () => {
+  it("choosing the placeholder leaves the textarea alone", () => {
     const { select, textarea } = setup();
     textarea.value = "already chosen";
     select.value = "";

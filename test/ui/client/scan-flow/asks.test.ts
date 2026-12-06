@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkedIn,
   useManualCheckinPage,
@@ -46,7 +46,7 @@ describe("manual check-in scan answers", () => {
     return { page, sent };
   };
 
-  test("asks how many when the line owes more than one, then admits the pick", async () => {
+  it("asks how many when the line owes more than one, then admits the pick", async () => {
     const { page, sent } = await askCountThen(
       checkedIn({ listingName: "Tour", total: 3 }),
     );
@@ -75,7 +75,7 @@ describe("manual check-in scan answers", () => {
     assertStringIncludes(page.status.className, "checkin-status-success");
   });
 
-  test("a full answer keeps the plain ticket count", async () => {
+  it("a full answer keeps the plain ticket count", async () => {
     stubScans([
       {
         listingName: "Tour",
@@ -92,7 +92,7 @@ describe("manual check-in scan answers", () => {
     expect(page.status.textContent).toBe("Bea checked in for Tour (1 pass)");
   });
 
-  test("cancelling the ask skips the person without checking them in", async () => {
+  it("cancelling the ask skips the person without checking them in", async () => {
     const sent = stubScans([
       { max: 2, name: "Ada", status: "select_quantity" },
     ]);
@@ -108,7 +108,7 @@ describe("manual check-in scan answers", () => {
     assertStringIncludes(page.status.className, "checkin-status-warning");
   });
 
-  test("a count ask that comes back after the door picked shows the error", async () => {
+  it("a count ask that comes back after the door picked shows the error", async () => {
     const { page, sent } = await askCountThen(COUNT_ASK);
     document.getElementById("scanner-quantity-confirm")!.click();
     await settle(page);
@@ -121,7 +121,7 @@ describe("manual check-in scan answers", () => {
     assertStringIncludes(page.status.className, "checkin-status-error");
   });
 
-  test("shows the door error when the answer names another listing", async () => {
+  it("shows the door error when the answer names another listing", async () => {
     const sent = stubScans([
       { listingName: "Tour", name: "Ada", status: "wrong_listing" },
     ]);
@@ -139,7 +139,7 @@ describe("manual check-in scan answers", () => {
     expect(page.buttonLabel()).toBe("Check In");
   });
 
-  test("posts each scan to the door's route as JSON under the page's token", async () => {
+  it("posts each scan to the door's route as JSON under the page's token", async () => {
     const page = await pickedPage("11");
     using fetchStub = stubFetch(Response.json(checkedIn()));
 

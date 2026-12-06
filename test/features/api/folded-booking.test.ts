@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import { applyChildSelectionsToForm } from "#routes/api/folded-booking.ts";
 import type { ApiChildSelection } from "#routes/api/request-schemas.ts";
@@ -60,7 +60,7 @@ const applySelections = (
 };
 
 describe("applyChildSelectionsToForm", () => {
-  test("writes a per-child quantity field and returns null", () => {
+  it("writes a per-child quantity field and returns null", () => {
     const { form, result } = applySelections([
       { quantity: 2, slug: "child-a" },
     ]);
@@ -68,7 +68,7 @@ describe("applyChildSelectionsToForm", () => {
     expect(form.get("childQty1_10")).toBe("2");
   });
 
-  test("sums repeated slug entries into one child quantity", () => {
+  it("sums repeated slug entries into one child quantity", () => {
     const { form, result } = applySelections([
       { quantity: 1, slug: "child-a" },
       { quantity: 2, slug: "child-a" },
@@ -77,7 +77,7 @@ describe("applyChildSelectionsToForm", () => {
     expect(form.get("childQty1_10")).toBe("3");
   });
 
-  test("writes a per-child price field when a customPrice is given", () => {
+  it("writes a per-child price field when a customPrice is given", () => {
     const { form, result } = applySelections([
       { customPrice: 30, quantity: 1, slug: "child-a" },
     ]);
@@ -85,7 +85,7 @@ describe("applyChildSelectionsToForm", () => {
     expect(form.get("childPrice1_10")).toBe("30");
   });
 
-  test("omits the price field when no customPrice is given", () => {
+  it("omits the price field when no customPrice is given", () => {
     const { form, result } = applySelections([
       { quantity: 1, slug: "child-a" },
     ]);
@@ -93,13 +93,13 @@ describe("applyChildSelectionsToForm", () => {
     expect(form.has("childPrice1_10")).toBe(false);
   });
 
-  test("rejects a slug that is not a child of this parent with a 400", async () => {
+  it("rejects a slug that is not a child of this parent with a 400", async () => {
     const { result } = applySelections([{ quantity: 1, slug: "stranger" }]);
     expect((result as Response).status).toBe(400);
     expect((await errorBody(result)).error).toMatch(/is not a child/i);
   });
 
-  test("rejects duplicate entries for one child with conflicting prices", async () => {
+  it("rejects duplicate entries for one child with conflicting prices", async () => {
     const { result } = applySelections([
       { customPrice: 30, quantity: 1, slug: "child-a" },
       { customPrice: 20, quantity: 1, slug: "child-a" },
@@ -108,7 +108,7 @@ describe("applyChildSelectionsToForm", () => {
     expect((await errorBody(result)).error).toMatch(/conflicting prices/i);
   });
 
-  test("accepts repeated entries that agree on the price", () => {
+  it("accepts repeated entries that agree on the price", () => {
     const { form, result } = applySelections([
       { customPrice: 30, quantity: 1, slug: "child-a" },
       { customPrice: 30, quantity: 1, slug: "child-a" },

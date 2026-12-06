@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   formatProgressLine,
   formatSummaryLines,
@@ -9,7 +9,7 @@ import {
 import { fakeResult } from "./fixtures.ts";
 
 describe("scoring a mutation run", () => {
-  test("excludes ignored equivalent survivors from the score denominator", () => {
+  it("excludes ignored equivalent survivors from the score denominator", () => {
     const summary = summarize([
       fakeResult("killed", 1, "===", "!="),
       fakeResult("killed", 2, "while", "(removed)"),
@@ -29,7 +29,7 @@ describe("scoring a mutation run", () => {
     expect(summary.score).toBeCloseTo(66.666, 2);
   });
 
-  test("counts a mutant as detected only when something killed it", () => {
+  it("counts a mutant as detected only when something killed it", () => {
     // Every point of the score has to come from a gate or a test saying so.
     // Nothing else about a run — least of all how long a mutant took — may
     // stand in for that.
@@ -42,7 +42,7 @@ describe("scoring a mutation run", () => {
     expect(summary.score).toBe(50);
   });
 
-  test("aggregates phase timing work", () => {
+  it("aggregates phase timing work", () => {
     const first = fakeResult("killed", 1, "true", "false");
     first.timings = [
       { durationMs: 4, phase: "lint" },
@@ -62,7 +62,7 @@ describe("scoring a mutation run", () => {
     ]);
   });
 
-  test("summarizes an empty result as an inconclusive perfect denominator", () => {
+  it("summarizes an empty result as an inconclusive perfect denominator", () => {
     expect(summarize([])).toMatchObject({
       detected: 0,
       effective: 0,
@@ -75,7 +75,7 @@ describe("scoring a mutation run", () => {
     });
   });
 
-  test("formats survivor locations with project-relative paths", () => {
+  it("formats survivor locations with project-relative paths", () => {
     const lines = formatSummaryLines(
       summarize([
         fakeResult("survived", 12, "return value", "return undefined"),
@@ -86,7 +86,7 @@ describe("scoring a mutation run", () => {
     assertStringIncludes(lines.join("\n"), "return value");
   });
 
-  test("formats plain progress lines with counts and the latest mutation", () => {
+  it("formats plain progress lines with counts and the latest mutation", () => {
     const last = fakeResult("survived", 9, "?:", "arms swapped");
 
     expect(
@@ -104,7 +104,7 @@ describe("scoring a mutation run", () => {
     );
   });
 
-  test("formats zero-total progress as complete", () => {
+  it("formats zero-total progress as complete", () => {
     assertStringIncludes(
       formatProgressLine({
         completed: 0,

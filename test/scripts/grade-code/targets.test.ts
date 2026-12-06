@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join, relative, resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { denoCliDeps } from "#scripts/grade-code/cli.ts";
 import { resolveTargets } from "#scripts/grade-code/targets.ts";
 import { tempDir } from "#test-utils/files.ts";
@@ -15,7 +15,7 @@ const files = {
 };
 
 describe("mixed grading targets", () => {
-  test("defaults to src only and accepts explicit model/helper files and directories", async () => {
+  it("defaults to src only and accepts explicit model/helper files and directories", async () => {
     const deps = depsOver({ files });
     expect((await resolveTargets([], deps)).targets).toEqual([
       "src/shared/sample.ts",
@@ -29,7 +29,7 @@ describe("mixed grading targets", () => {
     ).toEqual(["verification/Laws.tla"]);
   });
 
-  test("normalizes and deduplicates overlapping mixed targets", async () => {
+  it("normalizes and deduplicates overlapping mixed targets", async () => {
     const selected = await resolveTargets(
       [
         "./src/shared",
@@ -48,7 +48,7 @@ describe("mixed grading targets", () => {
     ]);
   });
 
-  test("rejects escaped roots, non-source files and unsupported language/tree pairings", async () => {
+  it("rejects escaped roots, non-source files and unsupported language/tree pairings", async () => {
     for (const path of [
       "verification/../scripts/secret.ts",
       "verification/../../secret.tla",
@@ -67,7 +67,7 @@ describe("mixed grading targets", () => {
     }
   });
 
-  test("validates collector output boundaries before any file can reach grading", async () => {
+  it("validates collector output boundaries before any file can reach grading", async () => {
     for (const collected of [
       ["verification/../scripts/secret.ts"],
       ["src/shared/sample.ts"],
@@ -82,7 +82,7 @@ describe("mixed grading targets", () => {
     }
   });
 
-  test("reports collection and symlink policy errors without a partial selection", async () => {
+  it("reports collection and symlink policy errors without a partial selection", async () => {
     const deps = depsOver({ files });
     deps.listFiles = () =>
       Promise.reject(new Error("symlink component verification/linked"));
@@ -94,7 +94,7 @@ describe("mixed grading targets", () => {
     expect(selected.error).toContain("symlink component");
   });
 
-  test("discards earlier selections when a listed source disappears or becomes a directory", async () => {
+  it("discards earlier selections when a listed source disappears or becomes a directory", async () => {
     for (const kind of ["missing", "dir"] as const) {
       using dir = tempDir();
       const disappearing = join(dir.path, "Sample.tla");
@@ -122,7 +122,7 @@ describe("mixed grading targets", () => {
     }
   });
 
-  test("retains non-Error filesystem diagnostics without returning a partial selection", async () => {
+  it("retains non-Error filesystem diagnostics without returning a partial selection", async () => {
     const deps = depsOver({ files });
     deps.listFiles = () => Promise.reject("verification inventory unavailable");
     expect(

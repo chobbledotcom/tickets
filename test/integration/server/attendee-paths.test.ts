@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { loadExistingLines } from "#db/attendees/atomic-update.ts";
@@ -165,7 +165,7 @@ describeWithEnv(
   "admin attendee editor — one line per path",
   { db: true },
   () => {
-    test("the edit page renders each path as its own labelled line", async () => {
+    it("the edit page renders each path as its own labelled line", async () => {
       const { group, listing } = await packageAndMember("Render Kit");
       // A second member whose package path stays unbooked, so the blank
       // package-path line (and the pure-CSS toggle that reveals it) render.
@@ -203,7 +203,7 @@ describeWithEnv(
       ]);
     });
 
-    test("each path's quantity saves independently", async () => {
+    it("each path's quantity saves independently", async () => {
       const { group, listing } = await packageAndMember("Edit Kit");
       const attendeeId = await dualPathAttendee(
         group,
@@ -229,7 +229,7 @@ describeWithEnv(
       ]);
     });
 
-    test("zeroing one path's line removes only that row", async () => {
+    it("zeroing one path's line removes only that row", async () => {
       const { group, listing } = await packageAndMember("Trim Kit");
       const attendeeId = await dualPathAttendee(
         group,
@@ -252,7 +252,7 @@ describeWithEnv(
       await expectPaths(attendeeId, listing.id, [[group.id, 2]]);
     });
 
-    test("a blank package line books a NEW row on that path", async () => {
+    it("a blank package line books a NEW row on that path", async () => {
       const { group, listing } = await packageAndMember("Grow Kit");
       // Booked standalone only; the edit adds the package path beside it.
       const made = await attendeesApi.createAttendeeAtomic({
@@ -277,12 +277,12 @@ describeWithEnv(
       ]);
     });
 
-    test("creating an attendee can book a package path directly", async () => {
+    it("creating an attendee can book a package path directly", async () => {
       const { group, listing } = await packageAndMember("Create Kit");
       await expectDualPathCreatedViaForm("Path Creator", group, listing);
     });
 
-    test("a row tagged with a deleted package is labelled by its id", async () => {
+    it("a row tagged with a deleted package is labelled by its id", async () => {
       const { group, listing } = await packageAndMember("Gone Kit");
       const attendeeId = await dualPathAttendee(
         group,
@@ -300,7 +300,7 @@ describeWithEnv(
       assertStringIncludes(html, `via deleted package #${group.id}`);
     });
 
-    test("a folded add-on row is labelled under its parent", async () => {
+    it("a folded add-on row is labelled under its parent", async () => {
       const parent = await createTestListing({
         maxAttendees: 10,
         name: "Addon Parent",
@@ -322,7 +322,7 @@ describeWithEnv(
       assertStringIncludes(html, "add-on under Addon Parent");
     });
 
-    test("an add-on row under a deleted parent is labelled by the parent's id", async () => {
+    it("an add-on row under a deleted parent is labelled by the parent's id", async () => {
       const parent = await createTestListing({
         maxAttendees: 10,
         name: "Doomed Parent",
@@ -348,7 +348,7 @@ describeWithEnv(
       assertStringIncludes(html, `add-on under ${parent.id}`);
     });
 
-    test("an inactive unbooked package member offers no blank path line", async () => {
+    it("an inactive unbooked package member offers no blank path line", async () => {
       const { group, listing } = await packageAndMember("Idle Kit");
       const spare = await createTestListing({
         groupId: group.id,
@@ -372,7 +372,7 @@ describeWithEnv(
       expect(attendeeLineIndex(html, listing.id, group.id)).not.toBeNull();
     });
 
-    test("an admin-created package row posts the package's price to the ledger", async () => {
+    it("an admin-created package row posts the package's price to the ledger", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Price Kit",
@@ -395,7 +395,7 @@ describeWithEnv(
       expect(await accountBalance(revenueAccount(listing.id))).toBe(1800);
     });
 
-    test("a member without a package override books at the listing's own price", async () => {
+    it("a member without a package override books at the listing's own price", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Plain Kit",
@@ -419,7 +419,7 @@ describeWithEnv(
       expect(await accountBalance(revenueAccount(listing.id))).toBe(700);
     });
 
-    test("a crafted package id that is not a real membership books standalone", async () => {
+    it("a crafted package id that is not a real membership books standalone", async () => {
       // A package deleted mid-edit (or a hand-crafted POST) must not mint a
       // row tagged with a package that does not contain the listing.
       const listing = await createTestListing({

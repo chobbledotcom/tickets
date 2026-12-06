@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   acknowledgePaymentReview,
@@ -19,7 +19,7 @@ const SEEN_AT = "2026-05-01T09:00:00Z";
 const SHARED_REFERENCE = { kind: "shared_reference" } as const;
 
 describe("a payment disagreement an owner must look at", () => {
-  test("names the evidence that retires each kind", () => {
+  it("names the evidence that retires each kind", () => {
     expect(PAYMENT_REVIEW_RETIREMENT).toEqual({
       partially_returned_obligation: "all_returned_and_recorded",
       shared_reference: "unique_reference",
@@ -27,7 +27,7 @@ describe("a payment disagreement an owner must look at", () => {
   });
 
   for (const kind of REASONS) {
-    test(`opens a ${kind} case nobody has seen yet`, () => {
+    it(`opens a ${kind} case nobody has seen yet`, () => {
       expect(openPaymentReview({ kind })).toEqual({
         caseId: expect.any(String),
         reason: { kind },
@@ -37,13 +37,13 @@ describe("a payment disagreement an owner must look at", () => {
 
   // A later disagreement is its own case, so an owner's form cannot
   // acknowledge one that was opened after they loaded the page.
-  test("gives every case its own id", () => {
+  it("gives every case its own id", () => {
     const first = openPaymentReview(SHARED_REFERENCE);
     const second = openPaymentReview(SHARED_REFERENCE);
     expect(first.caseId).not.toBe(second.caseId);
   });
 
-  test("keeps the case whole when the owner acknowledges it", () => {
+  it("keeps the case whole when the owner acknowledges it", () => {
     const open = openPaymentReview(SHARED_REFERENCE);
     expect(acknowledgePaymentReview(open, SEEN_AT)).toEqual({
       acknowledgedAt: SEEN_AT,
@@ -52,7 +52,7 @@ describe("a payment disagreement an owner must look at", () => {
     });
   });
 
-  test("stores a case the module opened and acknowledged", () => {
+  it("stores a case the module opened and acknowledged", () => {
     const seen = acknowledgePaymentReview(
       openPaymentReview(SHARED_REFERENCE),
       SEEN_AT,
@@ -61,7 +61,7 @@ describe("a payment disagreement an owner must look at", () => {
   });
 
   for (const kind of REASONS) {
-    test(`stores ${kind} as a reason`, () => {
+    it(`stores ${kind} as a reason`, () => {
       expect(v.parse(PaymentReviewReasonSchema, { kind })).toEqual({ kind });
     });
   }
@@ -78,7 +78,7 @@ describe("a payment disagreement an owner must look at", () => {
       { caseId: "c_1", note: "hello", reason: SHARED_REFERENCE },
     ],
   ] as const) {
-    test(`refuses a stored case that ${name}`, () => {
+    it(`refuses a stored case that ${name}`, () => {
       expect(v.safeParse(PaymentReviewCaseSchema, stored).success).toBe(false);
     });
   }

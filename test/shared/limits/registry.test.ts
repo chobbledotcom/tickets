@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ACTIVITY_LOG_BACKFILL_INTERVAL_MS,
   ADDRESS_CACHE_MS,
@@ -30,7 +30,7 @@ const metadata = LIMIT_ENTRIES.map(({ defaultValue, envKey, label, unit }) => [
 ]);
 
 describe("limit registry contract", () => {
-  test("keeps every public default, label, and unit exact", () => {
+  it("keeps every public default, label, and unit exact", () => {
     expect(metadata).toEqual([
       ["MAX_IMAGE_SIZE", 33_554_432, "Max image size", "bytes"],
       ["MAX_ATTACHMENT_SIZE", 26_214_400, "Max attachment size", "bytes"],
@@ -178,7 +178,7 @@ describe("limit registry contract", () => {
     ]);
   });
 
-  test("keeps derived maintenance windows exact", () => {
+  it("keeps derived maintenance windows exact", () => {
     expect({
       activityLogBackfill: ACTIVITY_LOG_BACKFILL_INTERVAL_MS,
       addressCache: ADDRESS_CACHE_MS,
@@ -210,7 +210,7 @@ describe("limit registry contract", () => {
     });
   });
 
-  test("parses one but rejects hexadecimal notation", () => {
+  it("parses one but rejects hexadecimal notation", () => {
     expect(positiveIntOrDefault("1", 99)).toBe(1);
     expect(positiveIntOrDefault("0x10", 99)).toBe(99);
   });

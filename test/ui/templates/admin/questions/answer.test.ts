@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import { adminAnswerEditPage } from "#templates/admin/questions.tsx";
 import { resetFeaturePageTest } from "#test/ui/templates/admin/feature-page-test.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
@@ -35,7 +35,7 @@ describe("adminAnswerEditPage", () => {
   });
   afterAll(resetFeaturePageTest);
 
-  test("renders the editable text pre-filled and the form action", () => {
+  it("renders the editable text pre-filled and the form action", () => {
     expectIncludesAll(html, [
       'action="/admin/questions/1/answers/11/edit"',
       'value="Large"',
@@ -46,7 +46,7 @@ describe("adminAnswerEditPage", () => {
     ]);
   });
 
-  test("renders the active box unchecked for a deactivated answer", () => {
+  it("renders the active box unchecked for a deactivated answer", () => {
     const html = adminAnswerEditPage(
       question,
       testAnswer({ active: false, id: 12, sortOrder: 2, text: "Retired" }),
@@ -60,26 +60,26 @@ describe("adminAnswerEditPage", () => {
     assert(!html.includes("checked"));
   });
 
-  test("renders the editable selection total field with the stored value", () => {
+  it("renders the editable selection total field with the stored value", () => {
     expectIncludesAll(html, ['name="timesSelected"', 'value="7"']);
   });
 
-  test("links back to the question", () => {
+  it("links back to the question", () => {
     expectIncludesAll(html, ['href="/admin/questions/1"', "Back to question"]);
   });
 
-  test("links to the recalculate flow", () => {
+  it("links to the recalculate flow", () => {
     assertStringIncludes(
       html,
       'href="/admin/questions/1/answers/11/recalculate"',
     );
   });
 
-  test("shows no drift warning when the total matches attendee answers", () => {
+  it("shows no drift warning when the total matches attendee answers", () => {
     assert(!html.includes("expected-actual-notice"));
   });
 
-  test("warns and shows expected/actual when the total has drifted", () => {
+  it("warns and shows expected/actual when the total has drifted", () => {
     const html = adminAnswerEditPage(
       question,
       answer,
@@ -97,7 +97,7 @@ describe("adminAnswerEditPage", () => {
     ]);
   });
 
-  test("lists modifier options and marks the linked one selected", () => {
+  it("lists modifier options and marks the linked one selected", () => {
     const html = adminAnswerEditPage(
       question,
       answer,
@@ -115,25 +115,25 @@ describe("adminAnswerEditPage", () => {
     ]);
   });
 
-  test("says beside the selector that only answer-triggered modifiers appear here", () => {
+  it("says beside the selector that only answer-triggered modifiers appear here", () => {
     // The selector omits Automatic and add-on modifiers; the hint is the
     // affordance that stops an operator reading that as a bug. The rendered
     // page escapes the copy's quotes, so match the quoteless sentence tail.
     assertStringIncludes(html, "Create one on the Modifiers page first.");
   });
 
-  test("selects the none option when no modifier is linked", () => {
+  it("selects the none option when no modifier is linked", () => {
     assertStringIncludes(html, '<option selected value="">');
   });
 
-  test("moves the delete action onto the edit page", () => {
+  it("moves the delete action onto the edit page", () => {
     assertStringIncludes(
       html,
       '<a class="danger" href="/admin/questions/1/answers/11/delete">',
     );
   });
 
-  test("renders an error message when provided", () => {
+  it("renders an error message when provided", () => {
     const html = adminAnswerEditPage(
       question,
       answer,

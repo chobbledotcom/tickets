@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -42,7 +42,7 @@ const attendeeHoldingTwoOrdersOnOneListing = async (): Promise<{
 };
 
 describeWithEnv("test-utils ledger helpers", { db: true }, () => {
-  test("refundBookedOrder names the missing order when the row carries none", async () => {
+  it("refundBookedOrder names the missing order when the row carries none", async () => {
     const listing = await createTestListing({ maxAttendees: 5 });
     const attendeeId = await bookTestAttendeeId(
       [{ listingId: listing.id, quantity: 1 }],
@@ -54,7 +54,7 @@ describeWithEnv("test-utils ledger helpers", { db: true }, () => {
     );
   });
 
-  test("refundBookedOrder refuses to guess between two orders on one listing", async () => {
+  it("refundBookedOrder refuses to guess between two orders on one listing", async () => {
     const { attendeeId, listingId } =
       await attendeeHoldingTwoOrdersOnOneListing();
 

@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   applyMutant,
   generateMutants,
@@ -27,7 +27,7 @@ const mutantAt = (
 };
 
 describe("generateMutants", () => {
-  test("keeps the original operator, boolean, and statement-removal mutants", () => {
+  it("keeps the original operator, boolean, and statement-removal mutants", () => {
     const labels = mutationLabels(`
       if (enabled && total >= 1) await persist(true);
     `);
@@ -38,7 +38,7 @@ describe("generateMutants", () => {
     expect(labels.some((label) => label.includes("await persist"))).toBe(true);
   });
 
-  test("mutates runtime string and number literals", () => {
+  it("mutates runtime string and number literals", () => {
     const sources = changedSources(`
       export const config = { label: "Adult", retries: 3, empty: "" };
     `);
@@ -60,7 +60,7 @@ describe("generateMutants", () => {
     ]);
   });
 
-  test("mutates every operator-family dispatch path", () => {
+  it("mutates every operator-family dispatch path", () => {
     const labels = mutationLabels(`
       total += 2;
       total -= 1;
@@ -82,7 +82,7 @@ describe("generateMutants", () => {
     assertArrayIncludes(labels, ["+ -> -"]);
   });
 
-  test("walks array destructuring holes without crashing", () => {
+  it("walks array destructuring holes without crashing", () => {
     const labels = mutationLabels(`
       const [, year, month] = parts;
       export const stamp = year + month;
@@ -91,7 +91,7 @@ describe("generateMutants", () => {
     assertArrayIncludes(labels, ["+ -> *"]);
   });
 
-  test("generates no mutants for declaration files", () => {
+  it("generates no mutants for declaration files", () => {
     const content = `
       declare module "*.svg" {
         const content: string;
@@ -102,7 +102,7 @@ describe("generateMutants", () => {
     expect(generateMutants(content, "static.d.ts", true)).toEqual([]);
   });
 
-  test("skips ambient declare contexts but mutates runtime code", () => {
+  it("skips ambient declare contexts but mutates runtime code", () => {
     const labels = mutationLabels(`
       declare module "*.svg" {
         const content: string;
@@ -115,7 +115,7 @@ describe("generateMutants", () => {
     assertArrayIncludes(labels, ['value -> ""']);
   });
 
-  test("does not invent mutants for unsupported expression shapes", () => {
+  it("does not invent mutants for unsupported expression shapes", () => {
     const labels = mutationLabels(`
       let value = 1;
       value & mask;
@@ -130,7 +130,7 @@ describe("generateMutants", () => {
     assert(!labels.includes("value; -> (removed)"));
   });
 
-  test("removes direct calls and awaited calls", () => {
+  it("removes direct calls and awaited calls", () => {
     const labels = mutationLabels(`
       persist();
       await persist();
@@ -142,7 +142,7 @@ describe("generateMutants", () => {
     expect(labels.some((label) => label.includes("… -> (removed)"))).toBe(true);
   });
 
-  test("does not mutate import/export module specifiers or type-only literals", () => {
+  it("does not mutate import/export module specifiers or type-only literals", () => {
     const labels = mutationLabels(`
       import thing from "pkg";
       export { thing } from "pkg2";
@@ -157,7 +157,7 @@ describe("generateMutants", () => {
     assertArrayIncludes(labels, ['value -> ""']);
   });
 
-  test("skips TypeScript-only literals under every non-runtime field", () => {
+  it("skips TypeScript-only literals under every non-runtime field", () => {
     const labels = mutationLabels(`
       type Alias<T extends "type-param"> = T;
       const box = null as Box<"type-arg">;
@@ -174,7 +174,7 @@ describe("generateMutants", () => {
     assertArrayIncludes(labels, ['runtime -> ""']);
   });
 
-  test("mutates return values, throws, ternaries, and loop control", () => {
+  it("mutates return values, throws, ternaries, and loop control", () => {
     const content = `
       export const pick = (flag: boolean): number => flag ? 1 : 2;
       export function value() {
@@ -199,7 +199,7 @@ describe("generateMutants", () => {
     assertArrayIncludes(labels, ["continue; -> (removed)"]);
   });
 
-  test("leaves valueless returns alone and clips long return labels", () => {
+  it("leaves valueless returns alone and clips long return labels", () => {
     const labels = mutationLabels(`
       function empty() {
         return;
@@ -219,7 +219,7 @@ describe("generateMutants", () => {
     ).toBe(true);
   });
 
-  test("keeps forced ternary arms in exhaustive mode only", () => {
+  it("keeps forced ternary arms in exhaustive mode only", () => {
     const labels = mutationLabels("const value = flag ? left() : right();");
 
     assertArrayIncludes(labels, ["?: -> arms swapped"]);
@@ -227,7 +227,7 @@ describe("generateMutants", () => {
     assert(!labels.includes("?: -> alternate only"));
   });
 
-  test("applies ternary mutants to valid replacement spans", () => {
+  it("applies ternary mutants to valid replacement spans", () => {
     const content = "export const value = flag ? left() : right();";
 
     expect(
@@ -241,7 +241,7 @@ describe("generateMutants", () => {
     ).toBe("export const value =  right() ;");
   });
 
-  test("reports source locations for generated mutants", () => {
+  it("reports source locations for generated mutants", () => {
     const content = "\nconst value = 1 + 2;";
     const mutant = generateMutants(content, "sample.ts", false).find(
       (candidate) => candidate.operator === "+",
@@ -250,7 +250,7 @@ describe("generateMutants", () => {
     expect(mutant).toMatchObject({ column: 16, end: 19, line: 2, start: 16 });
   });
 
-  test("applies display operators when no replacement override is present", () => {
+  it("applies display operators when no replacement override is present", () => {
     const content = "const value = 1 + 2;";
     const mutant = generateMutants(content, "sample.ts", false).find(
       (candidate) => candidate.operator === "+",
@@ -261,7 +261,7 @@ describe("generateMutants", () => {
     expect(applyMutant(content, mutant)).toBe("const value = 1 * 2;");
   });
 
-  test("skips ?? -> || when the fallback makes them equivalent, and keeps non-trivial fallbacks", () => {
+  it("skips ?? -> || when the fallback makes them equivalent, and keeps non-trivial fallbacks", () => {
     const skipped = mutationLabels(`
       const a = x ?? "";
       const b = x ?? 0;
@@ -281,7 +281,7 @@ describe("generateMutants", () => {
     expect(kept.filter((label) => label === "?? -> ||")).toHaveLength(3);
   });
 
-  test("skips = -> += on DOM text/class properties and keeps ordinary assignments", () => {
+  it("skips = -> += on DOM text/class properties and keeps ordinary assignments", () => {
     const domLabels = mutationLabels(`
       el.className = "btn";
       el.textContent = "Save";

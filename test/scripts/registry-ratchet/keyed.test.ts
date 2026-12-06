@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { PerFileFinding, Registry } from "#scripts/check-runner.ts";
 import {
   type KeyedCheck,
@@ -57,7 +57,7 @@ describe("keyedRatchet", () => {
     return output.lines;
   };
 
-  test("reports only the findings past their recorded count", async () => {
+  it("reports only the findings past their recorded count", async () => {
     // `r` was allowed one and seen twice: one excess finding reports. `s` was
     // never recorded, so it starts at zero. `x` fell from its record and `y`
     // held, so neither reports, even while another key rose.
@@ -77,13 +77,13 @@ describe("keyedRatchet", () => {
     ]);
   });
 
-  test("is quiet for a held count and says so", async () => {
+  it("is quiet for a held count and says so", async () => {
     expect(await report({ "a.md": { r: 2, s: 1 } })).toEqual([
       REGISTRIES["comment-ste"].success,
     ]);
   });
 
-  test("asks for a fallen count to be recorded, naming what the file holds", async () => {
+  it("asks for a fallen count to be recorded, naming what the file holds", async () => {
     expect((await report({ "a.md": { r: 2, s: 2 } }))[0]).toBe(
       "a.md [improved]: fewer findings than recorded (r: 2, s: 1) — run `deno task check:comment-ste --update` to record the step",
     );
@@ -96,7 +96,7 @@ describe("keyedRatchet", () => {
     );
   });
 
-  test("adds the extra findings, then an entry for a file it does not read", async () => {
+  it("adds the extra findings, then an entry for a file it does not read", async () => {
     expect(
       await report(
         { "a.md": { r: 2, s: 1 }, "gone.md": {} },
@@ -109,7 +109,7 @@ describe("keyedRatchet", () => {
     ]);
   });
 
-  test("records one entry per recorded file, one count per key", async () => {
+  it("records one entry per recorded file, one count per key", async () => {
     const ratchet = keyedRatchet({
       ...CHECK,
       recorded: [A_MD, { file: "clean.md", findings: [] }],

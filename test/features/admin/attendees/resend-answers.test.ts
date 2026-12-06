@@ -3,7 +3,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -38,7 +38,7 @@ describeWithEnv(
           : [];
       });
 
-    test("renders the free-text answer as it stands now", async () => {
+    it("renders the free-text answer as it stands now", async () => {
       await configureTestEmail();
       const listing = await createTestListing({ maxAttendees: 100 });
       const questionId = await createFreeTextQuestion([listing.id]);
@@ -85,7 +85,7 @@ describeWithEnv(
       });
     };
 
-    test("renders each ticket's answer under its line and ticket", async () => {
+    it("renders each ticket's answer under its line and ticket", async () => {
       const attendee = await bookTwoTickets(
         "Ticket Buyer",
         "tickets@example.com",
@@ -98,7 +98,7 @@ describeWithEnv(
       ]);
     });
 
-    test("leaves out the answer of a ticket the buyer no longer holds", async () => {
+    it("leaves out the answer of a ticket the buyer no longer holds", async () => {
       const attendee = await bookTwoTickets(
         "Fewer Tickets",
         "fewer@example.com",

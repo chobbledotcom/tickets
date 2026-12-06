@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { findBuiltSiteById } from "#db/built-sites.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
@@ -22,7 +22,7 @@ describeWithEnv(
     const stubs: { restore(): void }[] = [];
     restoreStubsAfterEach(stubs);
 
-    test("provisions and verifies one child key", async () => {
+    it("provisions and verifies one child key", async () => {
       const site = await insertScheduledTestSite(null);
       stubBunnySchedulerSecrets(stubs, [], { ok: true });
       using _fetch = stubFetch(new Response(null, { status: 204 }));
@@ -36,7 +36,7 @@ describeWithEnv(
       expect(isScheduledTaskKey(key ?? "")).toBe(true);
     });
 
-    test("retries a failed provider write with the retained key", async () => {
+    it("retries a failed provider write with the retained key", async () => {
       const site = await insertScheduledTestSite(null);
       const pushed: string[] = [];
       stubs.push(

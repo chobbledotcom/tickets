@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -19,7 +19,7 @@ describeWithEnv(
   "public reservations > child block > compatibility data",
   { db: true, triggers: true },
   () => {
-    test("a daily child required by two parents carries each parent's own data-child-dates", async () => {
+    it("a daily child required by two parents carries each parent's own data-child-dates", async () => {
       // The SAME daily child is required by two daily parents on different
       // calendars (parent A bookable only Mondays, parent B only Tuesdays). Each
       // parent's block must carry the child's serveable dates FOR THAT PARENT —
@@ -66,7 +66,7 @@ describeWithEnv(
       assert(!datesAttr(parentB.id).includes(mondayDate));
     });
 
-    test("a sole daily child carries its compatibility data on the informational marker", async () => {
+    it("a sole daily child carries its compatibility data on the informational marker", async () => {
       // On a parent page the sole child renders informationally (no quantity
       // control). Without carrying `data-child-dates`, on a group /
       // multi-listing page the client compat script couldn't tell the auto-selected
@@ -88,7 +88,7 @@ describeWithEnv(
       expect(childDates.length).toBeGreaterThan(0);
     });
 
-    test("a customisable parent's daily child advertises a date set per span", async () => {
+    it("a customisable parent's daily child advertises a date set per span", async () => {
       // A customisable daily parent offers spans {1,2}. A daily child can start a
       // given day for a 1-day span, but a holiday on the next day makes the 2-day
       // span starting that day invalid. The child's `data-child-dates` must carry
@@ -138,7 +138,7 @@ describeWithEnv(
       expect(dates).toBe(`1:${oneDay.join(",")}|2:${twoDay.join(",")}`);
     });
 
-    test("a daily parent's daily child carries its serveable dates as data-child-dates", async () => {
+    it("a daily parent's daily child carries its serveable dates as data-child-dates", async () => {
       // Two daily children so the per-child selectors render (no sole-child
       // auto-select): child A serves every day, child B only one weekday — so the
       // client compatibility script can tell them apart by their date sets.
@@ -182,7 +182,7 @@ describeWithEnv(
       assert(!html.includes(`data-child-dates="1:${childBStarts.join(",")}"`));
     });
 
-    test("a customisable child carries its supported spans as data-child-spans", async () => {
+    it("a customisable child carries its supported spans as data-child-spans", async () => {
       // Two children so the per-child selectors render: a customisable child
       // (priced 1 & 3 days) advertises its supported spans; a plain standard
       // child carries no span attribute (always compatible).
@@ -219,7 +219,7 @@ describeWithEnv(
       assert(!standardControl.slice(0, 120).includes("data-child-dates"));
     });
 
-    test("a customisable daily child keeps date and span attributes adjacent", async () => {
+    it("a customisable daily child keeps date and span attributes adjacent", async () => {
       const { parent, children } = await makeParent({
         children: [
           {

@@ -1,7 +1,7 @@
 /** Provider observations survive a later refund-authority storage failure. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import type { HeldRefundWork } from "#routes/admin/refunds/claim.ts";
 import type { RefundRunDependencies } from "#routes/admin/refunds/provider.ts";
@@ -233,7 +233,7 @@ const AUTHORITY_ANSWER_CASES = {
 describeWithEnv("failed refund evidence authority", { db: true }, () => {
   setupErrorSpy();
 
-  test("records a returned observation before releasing unread siblings", async () => {
+  it("records a returned observation before releasing unread siblings", async () => {
     const run = await runFailedObservation(fullyRefundedMoney());
 
     expect(run.claim.released).toEqual([
@@ -245,7 +245,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
     ]);
   });
 
-  test("gives a partial observation only to the provider authority", async () => {
+  it("gives a partial observation only to the provider authority", async () => {
     const run = await runFailedObservation(partlyRefundedCharge());
 
     expect(run.claim.released).toEqual([
@@ -257,7 +257,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
     ]);
   });
 
-  test("does not turn a pending observation into an attendee-row hold", async () => {
+  it("does not turn a pending observation into an attendee-row hold", async () => {
     const run = await runFailedObservation(
       chargeMoneyWith({
         refunds: [refundObservation({ amount: gbp(100), status: "pending" })],
@@ -273,7 +273,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
     ]);
   });
 
-  test("releases clean evidence when only its sibling is unread", async () => {
+  it("releases clean evidence when only its sibling is unread", async () => {
     const run = await runFailedObservation(chargeMoney());
 
     expect(run.claim.released).toEqual([
@@ -298,7 +298,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
       { kind: "tagged", provider: "stripe", reference: "somewhere_else" },
     ],
   ] as const) {
-    test(`refuses an authority answer for another ${description}`, async () => {
+    it(`refuses an authority answer for another ${description}`, async () => {
       const run = await oneObservedFailure(async (target) => ({
         ...(await requestAtStripe(target)),
         reference: wrongReference,
@@ -311,7 +311,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
   }
 
   for (const [kind, answerCase] of Object.entries(AUTHORITY_ANSWER_CASES)) {
-    test(`${kind} names whether it preserves observed evidence`, async () => {
+    it(`${kind} names whether it preserves observed evidence`, async () => {
       const run = await oneObservedFailure((target) =>
         Promise.resolve(answerCase.answer(target.reference)),
       );
@@ -327,7 +327,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
     });
   }
 
-  test("keeps returned evidence when storing its authority fails", async () => {
+  it("keeps returned evidence when storing its authority fails", async () => {
     const reference = tagged("returned", "stripe", "returned_index");
     const refundCandidate = candidate(9, [reference]);
     const held = emptyHeldWork();
@@ -345,7 +345,7 @@ describeWithEnv("failed refund evidence authority", { db: true }, () => {
     );
   });
 
-  test("keeps every returned observation when a sibling authority fails", async () => {
+  it("keeps every returned observation when a sibling authority fails", async () => {
     const returned = await canonicalTagged(
       "returned",
       "stripe",

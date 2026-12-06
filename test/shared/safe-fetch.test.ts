@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { FetchResult } from "#shared/fetch.ts";
 import { fetchTextFollowingSafeRedirects } from "#shared/safe-fetch.ts";
 
@@ -11,7 +11,7 @@ const response = (status: number, location?: string): FetchResult => ({
 });
 
 describe("safe-fetch", () => {
-  test("returns a redirect response unchanged when location is missing", async () => {
+  it("returns a redirect response unchanged when location is missing", async () => {
     const result = await fetchTextFollowingSafeRedirects(
       "https://example.com/start",
       undefined,
@@ -25,7 +25,7 @@ describe("safe-fetch", () => {
   // rather than read from the source, so dropping one from the list has to be
   // a deliberate edit here too.
   for (const status of [301, 302, 303, 307, 308]) {
-    test(`follows a ${status} to its destination`, async () => {
+    it(`follows a ${status} to its destination`, async () => {
       const asked: string[] = [];
       const result = await fetchTextFollowingSafeRedirects(
         "https://example.com/start",
@@ -48,7 +48,7 @@ describe("safe-fetch", () => {
     });
   }
 
-  test("leaves a status that is not a redirect alone", async () => {
+  it("leaves a status that is not a redirect alone", async () => {
     const asked: string[] = [];
     const result = await fetchTextFollowingSafeRedirects(
       "https://example.com/start",
@@ -63,7 +63,7 @@ describe("safe-fetch", () => {
     expect(result.status).toBe(304);
   });
 
-  test("rejects syntactically invalid redirect locations", async () => {
+  it("rejects syntactically invalid redirect locations", async () => {
     await expect(
       fetchTextFollowingSafeRedirects(
         "https://example.com/start",
@@ -73,7 +73,7 @@ describe("safe-fetch", () => {
     ).rejects.toThrow("Unsafe redirect URL");
   });
 
-  test("rejects unsafe redirect targets before fetching them", async () => {
+  it("rejects unsafe redirect targets before fetching them", async () => {
     const seen: string[] = [];
 
     await expect(
@@ -95,7 +95,7 @@ describe("safe-fetch", () => {
     "https://example.com:8443/moved",
     "https://sub.example.com/moved",
   ]) {
-    test(`refuses to follow a redirect to another origin: ${location}`, async () => {
+    it(`refuses to follow a redirect to another origin: ${location}`, async () => {
       const seen: string[] = [];
 
       await expect(
@@ -117,7 +117,7 @@ describe("safe-fetch", () => {
     });
   }
 
-  test("stops after the maximum safe redirect hops", async () => {
+  it("stops after the maximum safe redirect hops", async () => {
     const seen: string[] = [];
 
     await expect(
@@ -135,7 +135,7 @@ describe("safe-fetch", () => {
     expect(seen.length).toBe(6);
   });
 
-  test("follows a chain that uses every allowed hop", async () => {
+  it("follows a chain that uses every allowed hop", async () => {
     const seen: string[] = [];
 
     const result = await fetchTextFollowingSafeRedirects(

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   addRedirect,
@@ -128,7 +128,7 @@ describeWithEnv("the addresses a redirect can name", { db: true }, () => {
   ];
 
   for (const [title, rows, put, kept] of KEPT) {
-    test(title, async () => {
+    it(title, async () => {
       expect(await savedAs(await shopWith(), rows.map(put))).toEqual(
         rows.map(kept),
       );
@@ -136,7 +136,7 @@ describeWithEnv("the addresses a redirect can name", { db: true }, () => {
   }
 
   for (const [title, rows, put] of REFUSED) {
-    test(title, async () => {
+    it(title, async () => {
       const app = await shopWith();
       expect(await refusalsOf(app, rows.map(put))).toEqual(rows.map(messageOf));
       await expectNoRedirects(app);

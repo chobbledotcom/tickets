@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingNodeKey } from "#booking/tree.ts";
 import {
   listingOption,
@@ -17,11 +17,11 @@ import {
 
 describe("order > options", () => {
   describe("key helpers", () => {
-    test("listingNodeKey namespaces a listing id", () => {
+    it("listingNodeKey namespaces a listing id", () => {
       expect(listingNodeKey(5)).toBe("listing:5");
     });
 
-    test("packageOptionKey namespaces a group id", () => {
+    it("packageOptionKey namespaces a group id", () => {
       expect(packageOptionKey(3)).toBe("package:3");
     });
   });
@@ -34,7 +34,7 @@ describe("order > options", () => {
       name: "Workshop",
     };
 
-    test("books the listing's minimum as its units under the listing key", () => {
+    it("books the listing's minimum as its units under the listing key", () => {
       // The Continue prefill opens the booking page at the listing's minimum,
       // so the cart is judged at the quantity the visitor actually gets.
       const option = listingOption(standard, true);
@@ -43,11 +43,11 @@ describe("order > options", () => {
       expect([...option.unitsByListingId]).toEqual([[5, 3]]);
     });
 
-    test("a standard listing does not need a date", () => {
+    it("a standard listing does not need a date", () => {
       expect(listingOption(standard, true).needsDate).toBe(false);
     });
 
-    test("a daily listing needs a date", () => {
+    it("a daily listing needs a date", () => {
       const daily = {
         id: 7,
         listingType: "daily",
@@ -57,7 +57,7 @@ describe("order > options", () => {
       expect(listingOption(daily, true).needsDate).toBe(true);
     });
 
-    test("carries the caller's bookable-alone verdict through unchanged", () => {
+    it("carries the caller's bookable-alone verdict through unchanged", () => {
       expect(listingOption(standard, true).bookableAlone).toBe(true);
       expect(listingOption(standard, false).bookableAlone).toBe(false);
     });
@@ -70,7 +70,7 @@ describe("order > options", () => {
       { id: 11, listingType: "standard" },
     ];
 
-    test("books each member at its per-package quantity under the package key", () => {
+    it("books each member at its per-package quantity under the package key", () => {
       const option = packageOption(
         group,
         members,
@@ -88,7 +88,7 @@ describe("order > options", () => {
       ]);
     });
 
-    test("a member without a listed quantity defaults to one unit", () => {
+    it("a member without a listed quantity defaults to one unit", () => {
       const option = packageOption(group, members, new Map([[10, 2]]), true);
       // Member 11 is absent from the quantities map, so it falls back to 1.
       expect([...option.unitsByListingId]).toEqual([
@@ -97,7 +97,7 @@ describe("order > options", () => {
       ]);
     });
 
-    test("keeps an explicit zero quantity instead of defaulting it to one", () => {
+    it("keeps an explicit zero quantity instead of defaulting it to one", () => {
       const option = packageOption(
         group,
         members,
@@ -115,7 +115,7 @@ describe("order > options", () => {
       ]);
     });
 
-    test("needs a date when any member is a daily listing", () => {
+    it("needs a date when any member is a daily listing", () => {
       const withDaily = [
         { id: 10, listingType: "standard" },
         { id: 11, listingType: "daily" },
@@ -125,13 +125,13 @@ describe("order > options", () => {
       );
     });
 
-    test("does not need a date when every member is non-daily", () => {
+    it("does not need a date when every member is non-daily", () => {
       expect(packageOption(group, members, new Map(), true).needsDate).toBe(
         false,
       );
     });
 
-    test("carries the caller's bookable-alone verdict through unchanged", () => {
+    it("carries the caller's bookable-alone verdict through unchanged", () => {
       expect(
         packageOption(group, members, new Map(), false).bookableAlone,
       ).toBe(false);

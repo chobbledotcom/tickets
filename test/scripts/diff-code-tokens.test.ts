@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   codeTokens,
   editCounts,
@@ -73,7 +73,7 @@ const TOKEN_CASES: readonly TokenCase[] = [
 
 describe("codeTokens", () => {
   for (const { name, path, text, tokens } of TOKEN_CASES) {
-    test(name, () => {
+    it(name, () => {
       expect(codeTokens(path, text).join(" ")).toBe(tokens);
     });
   }
@@ -123,7 +123,7 @@ const wordsOf = (text: string): string[] =>
 
 describe("editCounts", () => {
   for (const { added, after, before, name, removed } of EDIT_CASES) {
-    test(`counts ${name}`, () => {
+    it(`counts ${name}`, () => {
       expect(editCounts(wordsOf(before), wordsOf(after))).toEqual({
         added,
         removed,
@@ -133,7 +133,7 @@ describe("editCounts", () => {
 });
 
 describe("parseNameStatus", () => {
-  test("reads every status into its old and new paths", () => {
+  it("reads every status into its old and new paths", () => {
     const text = [
       "M\tsrc/a.ts",
       "A\tsrc/b.ts",
@@ -153,7 +153,7 @@ describe("parseNameStatus", () => {
 });
 
 describe("tallyTokens", () => {
-  test("counts added tokens on the new area and removed on the old", () => {
+  it("counts added tokens on the new area and removed on the old", () => {
     const tallies = tallyTokens([
       {
         newPath: "src/a.ts",
@@ -181,7 +181,7 @@ describe("tallyTokens", () => {
     });
   });
 
-  test("leaves out a binary file", () => {
+  it("leaves out a binary file", () => {
     const tallies = tallyTokens([
       {
         newPath: "src/a.png",
@@ -201,7 +201,7 @@ describe("tallyTokens", () => {
 });
 
 describe("formatTokenReport", () => {
-  test("prints the src and test totals", () => {
+  it("prints the src and test totals", () => {
     expect(
       formatTokenReport({
         other: { added: 9, removed: 9 },

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -7,7 +7,7 @@ import { reloadSettings } from "#test-utils/settings-accessors.ts";
 
 describeWithEnv("db > settings payment provider", { db: true }, () => {
   describe("activation", () => {
-    test("rejects missing and invalid provider values", async () => {
+    it("rejects missing and invalid provider values", async () => {
       const update = settings.update.paymentProvider as (
         provider: string,
       ) => Promise<void>;
@@ -41,7 +41,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.lastActivePaymentProvider).toBe(remembered);
     };
 
-    test("replaces the current provider", async () => {
+    it("replaces the current provider", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.paymentProvider("stripe");
 
@@ -49,20 +49,20 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.paymentProviderSetting).toBe("stripe");
     });
 
-    test("sets the current provider to none", async () => {
+    it("sets the current provider to none", async () => {
       await settings.update.paymentProvider("stripe");
       await settings.update.setPaymentProviderNone();
       expectDisabledWith("stripe");
     });
 
-    test("persists the explicit none setting", async () => {
+    it("persists the explicit none setting", async () => {
       await settings.update.paymentProvider("stripe");
       await settings.update.setPaymentProviderNone();
       await reloadPaymentProviderSettings();
       expectDisabledWith("stripe");
     });
 
-    test("remembers the most recently activated provider", async () => {
+    it("remembers the most recently activated provider", async () => {
       // Activating twice proves the remembered provider is replaced, not
       // appended (a fresh snapshot read catches a `+=` drift), and a reload
       // from the DB catches a missing persistence write.
@@ -73,7 +73,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       await expectLastActivePersisted("square");
     });
 
-    test("keeps the last provider after new sales are switched off", async () => {
+    it("keeps the last provider after new sales are switched off", async () => {
       await settings.update.paymentProvider("stripe");
       await settings.update.setPaymentProviderNone();
       expectDisabledWith("stripe");
@@ -81,7 +81,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       await expectLastActivePersisted("stripe");
     });
 
-    test("keeps a newer active provider during a stale credential save", async () => {
+    it("keeps a newer active provider during a stale credential save", async () => {
       await settings.update.paymentProvider("square");
 
       await settings.update.paymentProviderAfterCredentialSave("stripe", false);
@@ -90,7 +90,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.paymentProviderSetting).toBe("square");
     });
 
-    test("refuses ambiguous activation until the old provider is recovered", async () => {
+    it("refuses ambiguous activation until the old provider is recovered", async () => {
       await settings.update.stripe.secretKey("sk_test_ambiguous");
       await settings.update.square.accessToken("square-ambiguous");
 
@@ -101,7 +101,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.paymentProviderSetting).toBeNull();
     });
 
-    test("does not select saved credentials after sales are switched off", async () => {
+    it("does not select saved credentials after sales are switched off", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.setPaymentProviderNone();
 
@@ -111,7 +111,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.paymentProviderSetting).toBe("none");
     });
 
-    test("selects first-time credentials when no provider choice exists", async () => {
+    it("selects first-time credentials when no provider choice exists", async () => {
       await settings.update.clearPaymentProvider();
 
       await settings.update.paymentProviderAfterCredentialSave("stripe", true);
@@ -120,7 +120,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.paymentProviderSetting).toBe("stripe");
     });
 
-    test("keeps legacy credentials off when no provider choice exists", async () => {
+    it("keeps legacy credentials off when no provider choice exists", async () => {
       await settings.update.clearPaymentProvider();
 
       await settings.update.paymentProviderAfterCredentialSave("stripe", false);
@@ -129,7 +129,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.paymentProviderSetting).toBe("none");
     });
 
-    test("recovery updates the current request snapshot", async () => {
+    it("recovery updates the current request snapshot", async () => {
       await settings.update.square.accessToken("square-recovery");
       await settings.update.clearPaymentProvider();
 
@@ -140,7 +140,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expectDisabledWith("square");
     });
 
-    test("a stale recovery cannot replace the owner's first choice", async () => {
+    it("a stale recovery cannot replace the owner's first choice", async () => {
       await settings.update.stripe.secretKey("sk_test_recovery");
       await settings.update.square.accessToken("square-recovery");
       await settings.update.clearPaymentProvider();
@@ -152,7 +152,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expectDisabledWith("stripe");
     });
 
-    test("does not recover over a provider enabled by another request", async () => {
+    it("does not recover over a provider enabled by another request", async () => {
       await settings.update.clearPaymentProvider();
       const { executeWithoutCacheInvalidation } = await import("#db/client.ts");
       await executeWithoutCacheInvalidation(
@@ -168,7 +168,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.lastActivePaymentProvider).toBeNull();
     });
 
-    test("a second none save keeps the remembered provider", async () => {
+    it("a second none save keeps the remembered provider", async () => {
       // Saving "none" again must not clear the provider remembered from the
       // first switch-off — existing payments still need it.
       await settings.update.paymentProvider("stripe");
@@ -178,7 +178,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       expect(settings.lastActivePaymentProvider).toBe("stripe");
     });
 
-    test("backfills the remembered provider for a pre-existing database", async () => {
+    it("backfills the remembered provider for a pre-existing database", async () => {
       // A database that configured Stripe before last-active was tracked has
       // payment_provider set but last_active_payment_provider empty. Switching
       // new sales off must still remember Stripe so its existing payments stay
@@ -192,7 +192,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       await expectLastActivePersisted("stripe");
     });
 
-    test("throws on a corrupt non-empty remembered provider", async () => {
+    it("throws on a corrupt non-empty remembered provider", async () => {
       await settings.setRaw(
         CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER,
         "garbage",
@@ -203,7 +203,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
       );
     });
 
-    test("disabling sales reads the current provider from the database, not the request snapshot", async () => {
+    it("disabling sales reads the current provider from the database, not the request snapshot", async () => {
       // Simulate the race: the snapshot loaded Stripe, then a concurrent
       // activation wrote Square to the DB. setPaymentProviderNone must read
       // the DB's current provider (Square), not the stale snapshot (Stripe).
@@ -229,7 +229,7 @@ describeWithEnv("db > settings payment provider", { db: true }, () => {
   });
 
   describe("clearing the provider", () => {
-    test("clearPaymentProvider removes payment provider setting", async () => {
+    it("clearPaymentProvider removes payment provider setting", async () => {
       await settings.update.paymentProvider("stripe");
       await settings.loadKeys([CONFIG_KEYS.PAYMENT_PROVIDER]);
       expect(settings.getCachedRaw(CONFIG_KEYS.PAYMENT_PROVIDER)).toBe(

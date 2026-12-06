@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { overviewStatsFromDbStats } from "#templates/admin/listings/overview.tsx";
 import {
   registerListingTemplateHooks,
@@ -14,7 +14,7 @@ describe("adminListingPage money breakdown", () => {
 
   const listing = testListingWithCount({ id: 7 });
 
-  test("omits the section entirely when no breakdown is supplied", () => {
+  it("omits the section entirely when no breakdown is supplied", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -24,7 +24,7 @@ describe("adminListingPage money breakdown", () => {
     assert(!html.includes('href="/admin/ledger?listing=7"'));
   });
 
-  test("shows money in, money out, and the net result with consistent signs", () => {
+  it("shows money in, money out, and the net result with consistent signs", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -63,7 +63,7 @@ describe("adminListingPage money breakdown", () => {
     assert(!html.includes("View all money changes →"));
   });
 
-  test("makes a refund-driven divergence between income and net balance visible", () => {
+  it("makes a refund-driven divergence between income and net balance visible", () => {
     // Recognised income (£90) and the net ledger balance (£70) legitimately
     // differ after a refund; both must render so the reconciliation is shown.
     const html = renderListingDetail({
@@ -95,7 +95,7 @@ describe("adminListingPage money breakdown", () => {
     ]);
   });
 
-  test("omits the manual-adjustments row when there are none", () => {
+  it("omits the manual-adjustments row when there are none", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -122,7 +122,7 @@ describe("adminListingPage money breakdown", () => {
     ]);
   });
 
-  test("shows a signed positive manual write-up", () => {
+  it("shows a signed positive manual write-up", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -142,7 +142,7 @@ describe("adminListingPage money breakdown", () => {
     expectIncludesAll(html, ["Income corrections", "+£15"]);
   });
 
-  test("shows outside income and listing-specific costs when present", () => {
+  it("shows outside income and listing-specific costs when present", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -181,7 +181,7 @@ describe("overviewStatsFromDbStats", () => {
     ticketsTotal: 4,
   };
 
-  test("subtracts incomplete count and unpaid sales for a paid listing", () => {
+  it("subtracts incomplete count and unpaid sales for a paid listing", () => {
     const view = overviewStatsFromDbStats(dbStats, 7, 2100, true);
     expect(view.adjustedCount).toBe(5); // 7 booked − 2 incomplete
     expect(view.completeQuantitySum).toBe(5);
@@ -195,7 +195,7 @@ describe("overviewStatsFromDbStats", () => {
     });
   });
 
-  test("reports zero revenue for a free listing and flat multi-quantity", () => {
+  it("reports zero revenue for a free listing and flat multi-quantity", () => {
     const flat = { ...dbStats, rowsTotal: 4, ticketsTotal: 4 };
     const view = overviewStatsFromDbStats(flat, 6, 999, false);
     expect(view.completeRevenue).toBe(0);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";
@@ -22,7 +22,7 @@ describeSquare(() => {
     ["add_to_total", "1x", 200],
     ["add_to_total", "0", 0],
   ] as const) {
-    test(`Square ${mode} ${reservationAmount ?? "full payment"} charges the exact provider lines`, async () => {
+    it(`Square ${mode} ${reservationAmount ?? "full payment"} charges the exact provider lines`, async () => {
       await configureSquare({ locationId: "VAT_LOCATION" });
       await withSetting({ booking_fee: "0", currency: "GBP" }, () =>
         withSquareClient(

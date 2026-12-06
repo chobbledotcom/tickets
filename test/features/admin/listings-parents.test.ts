@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingChildren, listingParents } from "#db/listing-parents.ts";
@@ -64,7 +64,7 @@ const ineligibleChildCases = [
 
 describeWithEnv("duplicated listing child edges", { db: true }, () => {
   for (const { breakChild, message, name } of ineligibleChildCases) {
-    test(name, async () => {
+    it(name, async () => {
       const { parent, child } = await parentAndChild();
       await breakChild(child);
 
@@ -75,7 +75,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   }
 
-  test("loads an empty offered-under list and allows an ordinary candidate", async () => {
+  it("loads an empty offered-under list and allows an ordinary candidate", async () => {
     const { child: candidate, parent } = await parentAndChild();
 
     const section = await loadListingParentsSection(parent);
@@ -87,7 +87,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     ]);
   });
 
-  test("marks every candidate ineligible when the edited listing is a child", async () => {
+  it("marks every candidate ineligible when the edited listing is a child", async () => {
     const grandparent = await createTestListing({ name: "Grandparent" });
     const { child: candidate, parent } = await parentAndChild();
     await listingChildren.setIds(grandparent.id, [parent.id]);
@@ -109,7 +109,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     ]);
   });
 
-  test("marks a candidate with children ineligible by name", async () => {
+  it("marks a candidate with children ineligible by name", async () => {
     const [parent, candidate, grandchild] = await createNamedListings(
       "Parent",
       "Candidate",
@@ -129,7 +129,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   });
 
-  test("refuses a submitted child that names no listing", async () => {
+  it("refuses a submitted child that names no listing", async () => {
     const [, parent, child] = await createNamedListings(
       "Grandparent",
       "Parent",
@@ -142,7 +142,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   });
 
-  test("refuses a submitted child that names the parent itself", async () => {
+  it("refuses a submitted child that names the parent itself", async () => {
     const [, parent, child] = await createNamedListings(
       "Grandparent",
       "Parent",
@@ -155,7 +155,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   });
 
-  test("collapses a repeated child id to one edge", async () => {
+  it("collapses a repeated child id to one edge", async () => {
     const [grandparent, parent, child] = await createNamedListings(
       "Grandparent",
       "Parent",
@@ -180,7 +180,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   });
 
-  test("rejects a submitted child that already has children", async () => {
+  it("rejects a submitted child that already has children", async () => {
     const [parent, child, grandchild] = await createNamedListings(
       "Parent",
       "Child",
@@ -196,7 +196,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   });
 
-  test("remaps an existing parent's group before checking its child add-on", async () => {
+  it("remaps an existing parent's group before checking its child add-on", async () => {
     const group = await createTestGroup({ name: "Add-on group" });
     const parent = await createTestListing({ name: "Parent" });
     const child = await createTestListing({
@@ -212,7 +212,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     ).toEqual({ childIds: [child.id], ok: true });
   });
 
-  test("adds a new parent to its submitted group before checking its child add-on", async () => {
+  it("adds a new parent to its submitted group before checking its child add-on", async () => {
     const group = await createTestGroup({ name: "Add-on group" });
     const child = await createTestListing({
       groupId: group.id,
@@ -228,7 +228,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     ).toEqual({ childIds: [child.id], ok: true });
   });
 
-  test("ignores an inactive add-on when validating a child edge", async () => {
+  it("ignores an inactive add-on when validating a child edge", async () => {
     const parent = await createTestListing({ name: "Parent" });
     const child = await createTestListing({ name: "Child" });
     const modifier = await insertModifier({ name: "Disabled extra" });
@@ -245,7 +245,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     });
   });
 
-  test("remaps outgoing edges and keeps existing incoming siblings for a group copy", async () => {
+  it("remaps outgoing edges and keeps existing incoming siblings for a group copy", async () => {
     const sourceParent = await createTestListing({ name: "Source parent" });
     const sourceChild = await createTestListing({ name: "Source child" });
     const parentCopy = await createTestListing({ name: "Parent copy" });

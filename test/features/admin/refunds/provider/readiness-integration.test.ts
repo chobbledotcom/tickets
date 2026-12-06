@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import { processRefundBatch } from "#routes/admin/refunds/provider.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    test("claims unread evidence, passes exact facts, and releases the row", async () => {
+    it("claims unread evidence, passes exact facts, and releases the row", async () => {
       const reference = taggedReference("stripe", "same", "stored_same");
       const batch = [candidateWithReferences([reference], 11)];
       const held = new Map([[11, reference.rowSessionIds]]);
@@ -77,7 +77,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("keeps equal raw references distinct by provider without resending a return", async () => {
+    it("keeps equal raw references distinct by provider without resending a return", async () => {
       const stripe = recordingProvider("stripe");
       const square = recordingProvider("square");
       const stripeCharge = chargeMoney(1100);

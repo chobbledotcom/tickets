@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
 import { attendeeListingContributionsSql } from "#db/attendees/delete.ts";
 import { getDb } from "#db/client.ts";
@@ -97,7 +97,7 @@ const QUANTITY_ZERO_DELETE: AggregateStepsCase = {
 };
 
 describe("LISTING_AGGREGATE_WRITE_COLUMNS matches the trigger SQL", () => {
-  test("the UPDATE trigger fires on exactly the columns in LISTING_AGGREGATE_WRITE_COLUMNS", () => {
+  it("the UPDATE trigger fires on exactly the columns in LISTING_AGGREGATE_WRITE_COLUMNS", () => {
     const updateTrigger = TRIGGERS.find(
       (t) => t.name === "trg_listing_attendees_aggregates_update",
     );
@@ -124,7 +124,7 @@ describe("tickets_count shared predicate guard", () => {
   ];
 
   for (const [name, text] of ticketCountSites) {
-    test(`${name} references the shared quantity predicate`, () => {
+    it(`${name} references the shared quantity predicate`, () => {
       assertStringIncludes(text, TICKET_COUNTS_PREDICATE.sql);
     });
   }
@@ -164,7 +164,7 @@ describeWithEnv(
       unrelatedColumn: "checked_in",
     });
 
-    test("listingsTable read exposes the trigger-maintained counts", async () => {
+    it("listingsTable read exposes the trigger-maintained counts", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await seedAggregateRows(ATTENDEE_ROWS, listing.id, [[1, 3]]);
       invalidateListingsCache();
@@ -194,7 +194,7 @@ describeWithEnv(
       ],
     );
 
-    test("a quantity-0 line shows no recalculation drift", async () => {
+    it("a quantity-0 line shows no recalculation drift", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await seedAggregateRows(ATTENDEE_ROWS, listing.id, [
         [1, 3],
@@ -221,7 +221,7 @@ describeWithEnv(
       });
     });
 
-    test("income is projected from the ledger's gross revenue credits", async () => {
+    it("income is projected from the ledger's gross revenue credits", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       // A raw attendee row with no ledger legs contributes nothing to income.
       await seedAggregateRows(ATTENDEE_ROWS, listing.id, [[1, 1]]);
@@ -237,7 +237,7 @@ describeWithEnv(
       expect(await incomeOf(listing.id)).toBe(1500);
     });
 
-    test("a refund does not reduce a listing's gross income", async () => {
+    it("a refund does not reduce a listing's gross income", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await postListingSale({
         attendeeId: 7,
@@ -253,7 +253,7 @@ describeWithEnv(
       expect(await incomeOf(listing.id)).toBe(4000);
     });
 
-    test("raising income via the correction path moves the projection up by the delta", async () => {
+    it("raising income via the correction path moves the projection up by the delta", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await postListingSale({
         attendeeId: 1,
@@ -269,7 +269,7 @@ describeWithEnv(
       expect(await incomeOf(listing.id)).toBe(2000);
     });
 
-    test("lowering income via the correction path moves the projection down by the delta", async () => {
+    it("lowering income via the correction path moves the projection down by the delta", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await postListingSale({
         attendeeId: 1,
@@ -284,7 +284,7 @@ describeWithEnv(
       expect(await incomeOf(listing.id)).toBe(2500);
     });
 
-    test("a revenue→writeoff correction lowers income but a refund does not", async () => {
+    it("a revenue→writeoff correction lowers income but a refund does not", async () => {
       // The income refinement's crux: a manual write-off debit reduces income,
       // while an ordinary refund (revenue→attendee) leaves the gross figure put.
       const listing = await createTestListing({ maxAttendees: 50 });
@@ -304,7 +304,7 @@ describeWithEnv(
       expect(await incomeOf(listing.id)).toBe(3000);
     });
 
-    test("an income correction of zero delta posts nothing and leaves income put", async () => {
+    it("an income correction of zero delta posts nothing and leaves income put", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await postListingSale({
         attendeeId: 1,
@@ -319,7 +319,7 @@ describeWithEnv(
       expect(await incomeOf(listing.id)).toBe(1500);
     });
 
-    test("manual aggregate edits override the trigger-maintained values", async () => {
+    it("manual aggregate edits override the trigger-maintained values", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await seedAggregateRows(ATTENDEE_ROWS, listing.id, [[1, 3]]);
 
@@ -334,7 +334,7 @@ describeWithEnv(
       });
     });
 
-    test("selected aggregate reset fields are rebuilt from attendee rows", async () => {
+    it("selected aggregate reset fields are rebuilt from attendee rows", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await seedAggregateRows(ATTENDEE_ROWS, listing.id, [
         [1, 3],
@@ -359,7 +359,7 @@ describeWithEnv(
       });
     });
 
-    test("the migration's backfill recomputes stale aggregates from scratch", async () => {
+    it("the migration's backfill recomputes stale aggregates from scratch", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       await seedAggregateRows(ATTENDEE_ROWS, listing.id, [
         [1, 3],

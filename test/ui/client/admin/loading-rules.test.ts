@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   isDownloadPath,
   isNavigatingClick,
@@ -25,7 +25,7 @@ const linkClick = (overrides: Partial<LinkClickInfo> = {}): LinkClickInfo => ({
 });
 
 describe("loading rules", () => {
-  test("waits 250ms before showing the page navigation bar", () => {
+  it("waits 250ms before showing the page navigation bar", () => {
     expect(NAV_LOADING_DELAY_MS).toBe(250);
   });
 
@@ -39,7 +39,7 @@ describe("loading rules", () => {
       "/wallet/abc123.pkpass",
       "/feeds/listings.ics",
     ]) {
-      test(`marks ${path} as a download`, () => {
+      it(`marks ${path} as a download`, () => {
         expect(isDownloadPath(path)).toBe(true);
       });
     }
@@ -51,7 +51,7 @@ describe("loading rules", () => {
       "/admin/csv-help",
       "/ticket/summer-camp",
     ]) {
-      test(`treats ${path} as a normal page`, () => {
+      it(`treats ${path} as a normal page`, () => {
         expect(isDownloadPath(path)).toBe(false);
       });
     }
@@ -77,7 +77,7 @@ describe("loading rules", () => {
         { href: "/admin/listings?page=3#row-1" },
       ],
     ] as const) {
-      test(`accepts ${label}`, () => {
+      it(`accepts ${label}`, () => {
         expect(isNavigatingClick(linkClick(overrides))).toBe(true);
       });
     }
@@ -112,7 +112,7 @@ describe("loading rules", () => {
         { href: "http://[::1", locationHref: "not-a-url" },
       ],
     ] as const) {
-      test(`ignores ${label}`, () => {
+      it(`ignores ${label}`, () => {
         expect(isNavigatingClick(linkClick(overrides))).toBe(false);
       });
     }
@@ -133,7 +133,7 @@ describe("loading rules", () => {
         false,
       ],
     ] as const) {
-      test(`${expected ? "accepts" : "ignores"} ${label}`, () => {
+      it(`${expected ? "accepts" : "ignores"} ${label}`, () => {
         expect(isNavigatingGetForm(form)).toBe(expected);
       });
     }
@@ -172,7 +172,7 @@ describe("loading rules", () => {
         false,
       ],
     ] as const) {
-      test(`${expected ? "accepts" : "rejects"} ${label}`, () => {
+      it(`${expected ? "accepts" : "rejects"} ${label}`, () => {
         expect(isSubmitButton(control)).toBe(expected);
       });
     }

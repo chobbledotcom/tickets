@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { createDatabaseClient } from "#db/database-client.ts";
@@ -14,7 +14,7 @@ import { rawDbClient } from "#test-utils/raw-db.ts";
 import { adminMultipartPost } from "#test-utils/session.ts";
 
 describeWithEnv("listing save primary read", { db: true }, () => {
-  test("saves the first two listings when separate read batches miss their committed rows", async () => {
+  it("saves the first two listings when separate read batches miss their committed rows", async () => {
     const database = getDb();
     const wire = rawDbClient();
     const batch = database.batch.bind(database);

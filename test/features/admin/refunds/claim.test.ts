@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type RefundRunBlock,
   underAttendeeClaim,
@@ -13,7 +13,7 @@ import {
 } from "./claim-helpers.ts";
 
 describe("admin refunds > attendee claim", () => {
-  test("reports a changed payment set without starting work", async () => {
+  it("reports a changed payment set without starting work", async () => {
     const claim = claimResult({ kind: "changed" });
     let worked = false;
 
@@ -37,7 +37,7 @@ describe("admin refunds > attendee claim", () => {
     expect(claim.settlements).toEqual([]);
   });
 
-  test("reports the reason another live claim refused the run", async () => {
+  it("reports the reason another live claim refused the run", async () => {
     const claim = claimResult({
       blockedBy: { kind: "held" },
       kind: "blocked",
@@ -56,7 +56,7 @@ describe("admin refunds > attendee claim", () => {
     expect(claim.settlements).toEqual([]);
   });
 
-  test("a refused admission without its gate fails loudly", async () => {
+  it("a refused admission without its gate fails loudly", async () => {
     const claim = claimResult({ kind: "not_admitted" });
     await expect(
       underAttendeeClaim(claim, LOADED, 9, {
@@ -67,7 +67,7 @@ describe("admin refunds > attendee claim", () => {
     expect(claim.settlements).toEqual([]);
   });
 
-  test("lets go of the fence when the work itself fails", async () => {
+  it("lets go of the fence when the work itself fails", async () => {
     const claim = claimResult(claimedRows(new Map([[5, ["sess-five"]]])));
     await expect(
       underAttendeeClaim(claim, LOADED, 5, {
@@ -85,7 +85,7 @@ describe("admin refunds > attendee claim", () => {
     ]);
   });
 
-  test("releases every checking fence while preserving discovered facts", async () => {
+  it("releases every checking fence while preserving discovered facts", async () => {
     const unrecorded = new Map<number, readonly string[]>([
       [3, ["sess-three"]],
     ]);
@@ -191,7 +191,7 @@ describe("admin refunds > attendee claim", () => {
     ]);
   });
 
-  test("does not ask the database to release an empty row set", async () => {
+  it("does not ask the database to release an empty row set", async () => {
     const claim = claimResult(claimedRows(new Map([[1, []]])));
 
     const result = await underAttendeeClaim(claim, [], 10, {
@@ -203,7 +203,7 @@ describe("admin refunds > attendee claim", () => {
     expect(claim.settlements).toEqual([]);
   });
 
-  test("protects a canonical return carried by a sharing row", async () => {
+  it("protects a canonical return carried by a sharing row", async () => {
     const reference = taggedRefundReference("shared", "stripe", {
       index: "own-index",
       matchingIndexes: ["own-index", "sharing-index"],

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
 import { getDb } from "#db/client.ts";
 import activityBackfillCompleteMigration from "#db/migrations/2026-07-21_activity_backfill_complete.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "db > migrations > completed activity backfill",
   { db: true },
   () => {
-    test("declares its identity", () => {
+    it("declares its identity", () => {
       expectMigrationIdentity(activityBackfillCompleteMigration(context), {
         description:
           "Keep completed activity log backfills complete after moving to checkpoints.",
@@ -32,7 +32,7 @@ describeWithEnv(
       });
     });
 
-    test("restores the completed checkpoint for an absent old task", async () => {
+    it("restores the completed checkpoint for an absent old task", async () => {
       await getDb().execute(
         sql`DELETE FROM maintenance_tasks WHERE name = 'activity_log_backfill'`,
       );
@@ -47,7 +47,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps an existing unfinished task", async () => {
+    it("keeps an existing unfinished task", async () => {
       await replaceActivityTask(null, 123);
 
       await runMigration();
@@ -57,7 +57,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps one completed task unchanged when run again", async () => {
+    it("keeps one completed task unchanged when run again", async () => {
       await replaceActivityTask(ACTIVITY_LOG_BACKFILL_COMPLETE, 456);
 
       await runMigration();

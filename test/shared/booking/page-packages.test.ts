@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildPagePackage,
   combinedPackageTerms,
@@ -12,7 +12,7 @@ import { testGroup } from "#test-utils/factories.ts";
 import { pagePackage, treePackage } from "#test-utils/package-cap-fixtures.ts";
 
 describe("buildPagePackage", () => {
-  test("carries the group's display fields beside the loaded pricing", () => {
+  it("carries the group's display fields beside the loaded pricing", () => {
     const built = buildPagePackage(
       testGroup({
         description: "All the fun",
@@ -44,7 +44,7 @@ describe("buildPagePackage", () => {
 });
 
 describe("packageMemberIds", () => {
-  test("collects every member id across overlapping packages", () => {
+  it("collects every member id across overlapping packages", () => {
     const first = treePackage(7, [1, 2]);
     const second = treePackage(8, [2, 3]);
     expect(packageMemberIds([first, second])).toEqual(new Set([1, 2, 3]));
@@ -58,7 +58,7 @@ describe("explicitStandaloneIds", () => {
     { id: 3, slug: "candy" },
   ];
 
-  test("names members the cart also added by their own slug", () => {
+  it("names members the cart also added by their own slug", () => {
     const ids = explicitStandaloneIds(
       listings,
       [treePackage(7, [1, 2])],
@@ -69,7 +69,7 @@ describe("explicitStandaloneIds", () => {
     expect(ids).toEqual(new Set([1]));
   });
 
-  test("lets a concealed package's member sell standalone", () => {
+  it("lets a concealed package's member sell standalone", () => {
     const ids = explicitStandaloneIds(
       listings,
       [treePackage(7, [1, 2], { hideListings: true })],
@@ -80,7 +80,7 @@ describe("explicitStandaloneIds", () => {
 });
 
 describe("combinedPackageTerms", () => {
-  test("joins each package's terms once, in page order", () => {
+  it("joins each package's terms once, in page order", () => {
     const combined = combinedPackageTerms(
       [
         pagePackage(7, [1], { terms: "No mud" }),
@@ -93,7 +93,7 @@ describe("combinedPackageTerms", () => {
     expect(combined).toBe("No mud\n\nBring wellies");
   });
 
-  test("shows a lone package's terms rather than the fallback", () => {
+  it("shows a lone package's terms rather than the fallback", () => {
     const combined = combinedPackageTerms(
       [pagePackage(7, [1], { terms: "x" })],
       "House terms",
@@ -101,7 +101,7 @@ describe("combinedPackageTerms", () => {
     expect(combined).toBe("x");
   });
 
-  test("falls back when no package carries terms", () => {
+  it("falls back when no package carries terms", () => {
     const combined = combinedPackageTerms(
       [pagePackage(7, [1], { terms: "" })],
       "House terms",
@@ -109,7 +109,7 @@ describe("combinedPackageTerms", () => {
     expect(combined).toBe("House terms");
   });
 
-  test("a single short terms text still wins over the fallback", () => {
+  it("a single short terms text still wins over the fallback", () => {
     // Any non-empty terms count — even one character, from one package.
     const combined = combinedPackageTerms(
       [pagePackage(7, [1], { terms: "x" })],
@@ -120,7 +120,7 @@ describe("combinedPackageTerms", () => {
 });
 
 describe("soleParentPackageIds", () => {
-  test("keeps a parent booked through exactly one package", () => {
+  it("keeps a parent booked through exactly one package", () => {
     const sole = soleParentPackageIds([
       { listingId: 1, packageGroupId: 7 },
       { listingId: 1, packageGroupId: 7 },
@@ -132,7 +132,7 @@ describe("soleParentPackageIds", () => {
     ]);
   });
 
-  test("drops a parent booked through two paths, even seen again later", () => {
+  it("drops a parent booked through two paths, even seen again later", () => {
     const sole = soleParentPackageIds([
       { listingId: 1, packageGroupId: 7 },
       { listingId: 1 },
@@ -141,14 +141,14 @@ describe("soleParentPackageIds", () => {
     expect(sole.size).toBe(0);
   });
 
-  test("drops parents only booked standalone", () => {
+  it("drops parents only booked standalone", () => {
     const sole = soleParentPackageIds([{ listingId: 1 }]);
     expect(sole.size).toBe(0);
   });
 });
 
 describe("stampChildRowPackages", () => {
-  test("stamps a child row with its parent's sole package", () => {
+  it("stamps a child row with its parent's sole package", () => {
     const rows = stampChildRowPackages(
       [
         { packageGroupId: 7, parentListingId: 0 },
@@ -162,7 +162,7 @@ describe("stampChildRowPackages", () => {
     ]);
   });
 
-  test("leaves top-level rows and children of pathless parents alone", () => {
+  it("leaves top-level rows and children of pathless parents alone", () => {
     const rows = stampChildRowPackages(
       [
         { packageGroupId: 0, parentListingId: 0 },
@@ -178,7 +178,7 @@ describe("stampChildRowPackages", () => {
     ]);
   });
 
-  test("never overwrites a row's own package tag", () => {
+  it("never overwrites a row's own package tag", () => {
     const rows = stampChildRowPackages(
       [
         { packageGroupId: 8, parentListingId: 1 },
@@ -195,7 +195,7 @@ describe("stampChildRowPackages", () => {
     ]);
   });
 
-  test("stamps a child row that carries no package tag at all", () => {
+  it("stamps a child row that carries no package tag at all", () => {
     // An absent packageGroupId reads exactly like an explicit 0: unstamped.
     const rows = stampChildRowPackages(
       [{ parentListingId: 1 }],

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   answerAggregates,
   getAnswerAggregateRecalculation,
@@ -37,7 +37,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       return { listing1, listing2, q1, q2 };
     };
 
-    test("deduplicates questions across listings", async () => {
+    it("deduplicates questions across listings", async () => {
       const { listing1, listing2 } = await seedTwoQuestionsAcrossListings();
 
       const { questions } = await getQuestionsWithListingIds([
@@ -47,7 +47,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expectQuestionTexts(questions, ["Q1", "Q2"]);
     });
 
-    test("returns listing-ID mapping for each question", async () => {
+    it("returns listing-ID mapping for each question", async () => {
       const { listing1, listing2, q1, q2 } =
         await seedTwoQuestionsAcrossListings();
 
@@ -60,7 +60,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(q2Listings.sort()).toEqual([listing1.id, listing2.id].sort());
     });
 
-    test("omits mapping for assign-all questions", async () => {
+    it("omits mapping for assign-all questions", async () => {
       const q = await createQuestionWithAnswers("Universal Q", ["Yes"], {
         answerLevel: "booking",
         assignAll: true,
@@ -76,14 +76,14 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(questionListingMap.has(q.id)).toBe(false);
     });
 
-    test("returns empty for no listings", async () => {
+    it("returns empty for no listings", async () => {
       const { questions, questionListingMap } =
         await getQuestionsWithListingIds([]);
       expect(questions).toEqual([]);
       expect(questionListingMap.size).toBe(0);
     });
 
-    test("skips questions with no answers", async () => {
+    it("skips questions with no answers", async () => {
       const { listing } = await seedQuestionWithAndWithoutAnswers();
 
       const { questions } = await getQuestionsWithListingIds([listing.id]);
@@ -92,7 +92,7 @@ describeWithEnv("custom questions", { db: true }, () => {
     });
   });
   describe("getAllQuestionsWithAnswers", () => {
-    test("returns all questions with their answers", async () => {
+    it("returns all questions with their answers", async () => {
       const q1 = await createQuestionWithAnswers("Q1", ["A1", "A2"]);
       const q2 = await createQuestionWithAnswers("Q2", ["B1"]);
 
@@ -123,14 +123,14 @@ describeWithEnv("custom questions", { db: true }, () => {
       return { a, attendee, q };
     };
 
-    test("getAnswerSelectionTotals returns the stored times_selected", async () => {
+    it("getAnswerSelectionTotals returns the stored times_selected", async () => {
       const { a, q } = await seedAnswer();
       await answerAggregates.update(a.id, { timesSelected: 9 });
       const totals = await getAnswerSelectionTotals([q.id]);
       expect(totals.get(a.id)).toBe(9);
     });
 
-    test("the attendee_answers trigger maintains times_selected", async () => {
+    it("the attendee_answers trigger maintains times_selected", async () => {
       const { a, attendee, q } = await seedSelectedAnswer();
       expect((await getAnswerSelectionTotals([q.id])).get(a.id)).toBe(1);
 
@@ -138,7 +138,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect((await getAnswerSelectionTotals([q.id])).get(a.id)).toBe(0);
     });
 
-    test("getAnswerAggregateRecalculation flags drift from attendee answers", async () => {
+    it("getAnswerAggregateRecalculation flags drift from attendee answers", async () => {
       const { a } = await seedSelectedAnswer();
       // Force the stored total out of step with the one real selection.
       await answerAggregates.update(a.id, { timesSelected: 42 });
@@ -148,7 +148,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(recalc.timesSelected.recalculated).toBe(1);
     });
 
-    test("answerAggregates.reset rebuilds the stored total", async () => {
+    it("answerAggregates.reset rebuilds the stored total", async () => {
       const { a } = await seedSelectedAnswer();
       await answerAggregates.update(a.id, { timesSelected: 42 });
 

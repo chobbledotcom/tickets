@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { applyAttendeeAtomicEdit } from "#db/attendees/atomic-update.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
@@ -34,13 +34,13 @@ const bookOneLine = (name: string) =>
   bookOnNewListing({ maxAttendees: 10 }, { name, quantity: 1 });
 
 describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
-  test("uses empty date and zero relationship ids in a standard line key", async () => {
+  it("uses empty date and zero relationship ids in a standard line key", async () => {
     const { listing, existing } = await bookOneLine("Key");
 
     expect(existing[0]!.key).toBe(`${listing.id}||0|0`);
   });
 
-  test("clears logistics state when quantity becomes zero", async () => {
+  it("clears logistics state when quantity becomes zero", async () => {
     const { listing, attendee, blob, existing } =
       await bookOneLine("No quantity");
     await execute(
@@ -74,7 +74,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     });
   });
 
-  test("checks capacity when only the duration changes", async () => {
+  it("checks capacity when only the duration changes", async () => {
     const listing = await createDailyTestListing({ maxAttendees: 1 });
     await bookAttendee(listing, { date: "2026-06-02", quantity: 1 });
     const { attendee, blob, existing } = await bookForEdit(listing, {
@@ -94,7 +94,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     expectRejected(update, "capacity_exceeded", [listing.id]);
   });
 
-  test("rejects an existing-line update that affects no row", async () => {
+  it("rejects an existing-line update that affects no row", async () => {
     const { listing, attendee, blob, existing } =
       await bookOneLine("Ignored update");
 
@@ -112,7 +112,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     ).rejects.toThrow();
   });
 
-  test("rejects a new-line insert that affects no row", async () => {
+  it("rejects a new-line insert that affects no row", async () => {
     const { listing1, listing2 } = await twoListings();
     const { attendee, blob, existing } = await bookForEdit(listing1, {
       name: "Ignored insert",
@@ -141,7 +141,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     ["active", false],
     ["canceled", true],
   ] as const) {
-    test(`a removed line with a ${status} subscription ${success ? "goes" : "stays"}`, async () => {
+    it(`a removed line with a ${status} subscription ${success ? "goes" : "stays"}`, async () => {
       const { listing1, listing2 } = await twoListings();
       const { attendee, blob } = await bookForEdit(listing1, {
         name: "Subscriber",

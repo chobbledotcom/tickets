@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { AttendeeBookingsTable } from "#templates/admin/attendee-detail.tsx";
@@ -28,12 +28,12 @@ const renderBookings = (bookings: AttendeeBooking[]): string =>
   String(AttendeeBookingsTable({ bookings }));
 
 describe("AttendeeBookingsTable", () => {
-  test("returns null when the attendee has no bookings", () => {
+  it("returns null when the attendee has no bookings", () => {
     // Null lets the caller drop the whole section.
     expect(AttendeeBookingsTable({ bookings: [] })).toBeNull();
   });
 
-  test("lists each booked listing with a link, quantity, and total", () => {
+  it("lists each booked listing with a link, quantity, and total", () => {
     const html = renderBookings([
       booking({ listingId: 7, listingName: "Kayak", quantity: 2 }),
       booking({ listingId: 8, listingName: "Canoe", quantity: 3 }),
@@ -56,7 +56,7 @@ describe("AttendeeBookingsTable", () => {
     ]);
   });
 
-  test("formats the date range for a dated (daily) booking", () => {
+  it("formats the date range for a dated (daily) booking", () => {
     const html = renderBookings([
       booking({
         endAt: "2026-06-03T00:00:00Z",
@@ -69,14 +69,14 @@ describe("AttendeeBookingsTable", () => {
     );
   });
 
-  test("shows an em dash in the date cell when a booking has no date", () => {
+  it("shows an em dash in the date cell when a booking has no date", () => {
     // A standard (fixed-date) booking carries no start date; the status badge
     // proves the only em dash present is the date fallback.
     const html = renderBookings([booking({ checkedIn: 1, startAt: null })]);
     expectIncludesAll(html, ["Checked in", "—"]);
   });
 
-  test("marks an inactive listing", () => {
+  it("marks an inactive listing", () => {
     assertStringIncludes(
       renderBookings([booking({ listingActive: false })]),
       "(Inactive)",
@@ -88,7 +88,7 @@ describe("AttendeeBookingsTable", () => {
     );
   });
 
-  test("annotates a folded child row with the parent it was chosen under", () => {
+  it("annotates a folded child row with the parent it was chosen under", () => {
     // The child's parentListingId points at the parent, which is booked in the
     // same order — so its name resolves from the sibling row. A parent id of
     // the lowest possible value keeps the "has a parent" check honest.
@@ -106,7 +106,7 @@ describe("AttendeeBookingsTable", () => {
     );
   });
 
-  test("a plain booking shows no add-on annotation", () => {
+  it("a plain booking shows no add-on annotation", () => {
     const html = renderBookings([
       booking({ listingId: 7, listingName: "Base unit" }),
     ]);
@@ -114,7 +114,7 @@ describe("AttendeeBookingsTable", () => {
     assert(!html.includes("Includes add-on"));
   });
 
-  test("annotates a parent row with the add-on children folded under it (#5)", () => {
+  it("annotates a parent row with the add-on children folded under it (#5)", () => {
     // The reverse of "chosen under": the parent row lists every child booked
     // against it in this order, so the relationship reads both ways. Children
     // pointed at the lowest possible parent id keep the fold's check honest.
@@ -130,7 +130,7 @@ describe("AttendeeBookingsTable", () => {
     ]);
   });
 
-  test("falls back to the parent id when its row is absent from the order", () => {
+  it("falls back to the parent id when its row is absent from the order", () => {
     // Defensive: a child whose parent row is not in this attendee's set still
     // labels the pairing rather than dropping it silently.
     const html = renderBookings([
@@ -139,7 +139,7 @@ describe("AttendeeBookingsTable", () => {
     assertStringIncludes(html, "Add-on chosen under #7");
   });
 
-  test("falls back to an em dash when a booking has no status", () => {
+  it("falls back to an em dash when a booking has no status", () => {
     // Dated so the only em dash can come from the empty status cell.
     const html = renderBookings([
       booking({

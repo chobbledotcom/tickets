@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { adminListingNewPage } from "#templates/admin/listings/form-pages.tsx";
 import {
@@ -28,7 +28,7 @@ const advancedPanelHtml = (
 describe("adminListingEditPage group select", () => {
   registerListingTemplateHooks();
 
-  test("checks the listing's groups when groups exist", () => {
+  it("checks the listing's groups when groups exist", () => {
     const groups = [testGroup({ id: 2, name: "Group Two" })];
     const listing = testListingWithCount({});
     const html = String(
@@ -42,7 +42,7 @@ describe("adminListingEditPage group select", () => {
     expectIncludesAll(html, ['name="groupIds"', 'value="2"', "checked"]);
   });
 
-  test("does not link to the JSON export (that now lives on the Actions tab)", () => {
+  it("does not link to the JSON export (that now lives on the Actions tab)", () => {
     const listing = testListingWithCount({ id: 9 });
     const html = String(
       ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
@@ -56,7 +56,7 @@ describe("adminListingEditPage group select", () => {
 describe("adminListingEditPage duration warning", () => {
   registerListingTemplateHooks();
 
-  test("includes duration warning + confirmation gate with current duration", () => {
+  it("includes duration warning + confirmation gate with current duration", () => {
     const listing = testListingWithCount({
       durationDays: 3,
       listingType: "daily",
@@ -84,7 +84,7 @@ describe("adminListingEditPage duration warning", () => {
 describe("adminListingEditPage day prices", () => {
   registerListingTemplateHooks();
 
-  test("renders priced day-count inputs and checks the customisable toggle", () => {
+  it("renders priced day-count inputs and checks the customisable toggle", () => {
     const listing = testListingWithCount({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -105,7 +105,7 @@ describe("adminListingEditPage day prices", () => {
     ]);
   });
 
-  test("renders a single blank day-price row on the new-listing form", () => {
+  it("renders a single blank day-price row on the new-listing form", () => {
     const html = adminListingNewPage([], OWNER_SESSION);
     assertStringIncludes(html, 'name="dayPrice1"');
     // The maximum defaults to 1 day for a new listing, so only one row shows.
@@ -140,7 +140,7 @@ describe("adminListingEditPage form sections", () => {
     return { html, listing };
   };
 
-  test("groups fields under section legends and an Advanced disclosure", () => {
+  it("groups fields under section legends and an Advanced disclosure", () => {
     const listing = testListingWithCount();
     const html = String(
       ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
@@ -155,7 +155,7 @@ describe("adminListingEditPage form sections", () => {
     ]);
   });
 
-  test("renders the day-prices block immediately after the customisable-days checkbox", () => {
+  it("renders the day-prices block immediately after the customisable-days checkbox", () => {
     const listing = testListingWithCount({
       customisableDays: true,
       dayPrices: { 1: 1000 },
@@ -174,7 +174,7 @@ describe("adminListingEditPage form sections", () => {
     expect(dayPriceIdx).toBeLessThan(contactFieldsIdx);
   });
 
-  test("places the technical fields inside the Advanced disclosure", () => {
+  it("places the technical fields inside the Advanced disclosure", () => {
     const listing = testListingWithCount();
     const html = String(
       ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
@@ -186,7 +186,7 @@ describe("adminListingEditPage form sections", () => {
     expect(advancedIdx).toBeLessThan(html.indexOf('name="slug"'));
   });
 
-  test("renders editable running totals with a recalculation link", () => {
+  it("renders editable running totals with a recalculation link", () => {
     const listing = testListingWithCount({
       attendeeCount: 7,
       ticketsCount: 3,
@@ -212,7 +212,7 @@ describe("adminListingEditPage form sections", () => {
     assertStringIncludes(html, `/admin/listings/recalculate/${listing.id}`);
   });
 
-  test("renders the separate income-correction form (decision 14)", () => {
+  it("renders the separate income-correction form (decision 14)", () => {
     const listing = testListingWithCount();
     const html = String(
       ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
@@ -226,7 +226,7 @@ describe("adminListingEditPage form sections", () => {
     ]);
   });
 
-  test("links from the income form to the detail page's money breakdown", () => {
+  it("links from the income form to the detail page's money breakdown", () => {
     const listing = testListingWithCount({ id: 4 });
     const html = String(
       ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
@@ -239,7 +239,7 @@ describe("adminListingEditPage form sections", () => {
     ]);
   });
 
-  test("shows a running-total mismatch on the edit page", () => {
+  it("shows a running-total mismatch on the edit page", () => {
     const { html, listing } = renderMismatchPanel();
     expectIncludesAll(html, [
       "Mismatch",
@@ -248,7 +248,7 @@ describe("adminListingEditPage form sections", () => {
     ]);
   });
 
-  test("hides the recalculate link in read-only mode", () => {
+  it("hides the recalculate link in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const { html, listing } = renderMismatchPanel();
     // The mismatch is still surfaced, but the recalculate action would route
@@ -261,28 +261,28 @@ describe("adminListingEditPage form sections", () => {
 describe("adminListingEditPage Advanced section auto-open", () => {
   registerListingTemplateHooks();
 
-  test("stays collapsed when only the slug is set", () => {
+  it("stays collapsed when only the slug is set", () => {
     // Slug is always populated; on its own it must not force the section open.
     const html = advancedPanelHtml({});
     assertStringIncludes(html, '<details class="listing-advanced">');
     assert(!html.includes(ADVANCED_OPEN));
   });
 
-  test("opens when a thank-you URL is set", () => {
+  it("opens when a thank-you URL is set", () => {
     const html = advancedPanelHtml({
       thankYouUrl: "https://example.com/thanks",
     });
     assertStringIncludes(html, ADVANCED_OPEN);
   });
 
-  test("opens when a webhook URL is set", () => {
+  it("opens when a webhook URL is set", () => {
     const html = advancedPanelHtml({
       webhookUrl: "https://hooks.example.com/notify",
     });
     assertStringIncludes(html, ADVANCED_OPEN);
   });
 
-  test("opens on a validation error so hidden fields stay reachable", () => {
+  it("opens on a validation error so hidden fields stay reachable", () => {
     const html = advancedPanelHtml({}, { error: "Bad input" });
     assertStringIncludes(html, ADVANCED_OPEN);
   });
@@ -291,7 +291,7 @@ describe("adminListingEditPage Advanced section auto-open", () => {
 describe("adminListingEditPage Advanced section auto-open (builder fields)", () => {
   registerListingTemplateHooks();
 
-  test("opens when a renewal tier (months per unit) is set", () => {
+  it("opens when a renewal tier (months per unit) is set", () => {
     withBuilder(() => {
       assertStringIncludes(
         advancedPanelHtml({ monthsPerUnit: 3 }),
@@ -300,7 +300,7 @@ describe("adminListingEditPage Advanced section auto-open (builder fields)", () 
     });
   });
 
-  test("opens when initial site months is set", () => {
+  it("opens when initial site months is set", () => {
     withBuilder(() => {
       assertStringIncludes(
         advancedPanelHtml({ initialSiteMonths: 6, monthsPerUnit: 0 }),
@@ -309,7 +309,7 @@ describe("adminListingEditPage Advanced section auto-open (builder fields)", () 
     });
   });
 
-  test("opens when a built site is assigned on booking", () => {
+  it("opens when a built site is assigned on booking", () => {
     withBuilder(() => {
       assertStringIncludes(
         advancedPanelHtml({
@@ -322,7 +322,7 @@ describe("adminListingEditPage Advanced section auto-open (builder fields)", () 
     });
   });
 
-  test("stays collapsed when no advanced field is set even with the builder enabled", () => {
+  it("stays collapsed when no advanced field is set even with the builder enabled", () => {
     withBuilder(() => {
       const html = advancedPanelHtml({
         assignBuiltSite: false,

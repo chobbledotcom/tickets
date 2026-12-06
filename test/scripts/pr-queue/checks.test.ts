@@ -1,17 +1,17 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { summarizePr } from "#scripts/pr-queue/summary.ts";
 import { checkRun, makePr } from "./fixtures.ts";
 
 describe("summarizePr CI check classification", () => {
-  test("failing checks fact lists every failing check name", () => {
+  it("failing checks fact lists every failing check name", () => {
     const s = summarizePr(makePr({ checks: { failing: ["a", "b", "c"] } }));
     expect(s.bucket).toBe("ATTENTION");
     expect(s.facts).toEqual(["has failing checks (a, b, c)"]);
   });
 
   describe("legacy commit statuses (context + state nodes)", () => {
-    test("a failing legacy status needs attention and names it", () => {
+    it("a failing legacy status needs attention and names it", () => {
       const s = summarizePr(
         makePr({
           checks: {
@@ -24,7 +24,7 @@ describe("summarizePr CI check classification", () => {
       expect(s.facts).toEqual(["has failing checks (deploy)"]);
     });
 
-    test("an errored legacy status is treated as a failure", () => {
+    it("an errored legacy status is treated as a failure", () => {
       const s = summarizePr(
         makePr({
           checks: { passing: ["build"], statusContexts: { error: ["deploy"] } },
@@ -34,7 +34,7 @@ describe("summarizePr CI check classification", () => {
       expect(s.facts).toEqual(["has failing checks (deploy)"]);
     });
 
-    test("a pending legacy status waits and names it", () => {
+    it("a pending legacy status waits and names it", () => {
       const s = summarizePr(
         makePr({
           checks: { passing: ["build"], statusContexts: { pending: ["ci"] } },
@@ -44,7 +44,7 @@ describe("summarizePr CI check classification", () => {
       expect(s.facts).toEqual(["has checks still running (ci)"]);
     });
 
-    test("a passing legacy status is neither failing nor pending", () => {
+    it("a passing legacy status is neither failing nor pending", () => {
       const s = summarizePr(
         makePr({
           checks: {
@@ -72,7 +72,7 @@ describe("summarizePr CI check classification", () => {
       "CANCELLED",
       "STALE",
     ]) {
-      test(`a ${conclusion} check run is a failure`, () => {
+      it(`a ${conclusion} check run is a failure`, () => {
         const s = summarizePr(
           makePr({
             checks: {
@@ -87,7 +87,7 @@ describe("summarizePr CI check classification", () => {
     }
 
     for (const conclusion of ["SKIPPED", "NEUTRAL"]) {
-      test(`a ${conclusion} check run does not block the merge`, () => {
+      it(`a ${conclusion} check run does not block the merge`, () => {
         const s = summarizePr(
           makePr({
             checks: {
@@ -104,7 +104,7 @@ describe("summarizePr CI check classification", () => {
     }
   });
 
-  test("an unrecognised rollup node shape is dropped", () => {
+  it("an unrecognised rollup node shape is dropped", () => {
     const s = summarizePr(
       makePr({
         checks: { nodes: [{ unrecognized: true }], passing: ["build"] },

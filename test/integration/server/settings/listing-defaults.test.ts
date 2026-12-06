@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getAllListings,
   getStoredListingWithCount,
@@ -38,7 +38,7 @@ const submittedDefaults = async (): Promise<Map<string, string[]>> => {
 
 describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   describe("GET /admin/listing-defaults", () => {
-    test("renders the defaults form", async () => {
+    it("renders the defaults form", async () => {
       const response = await adminGet("/admin/listing-defaults");
       expect(response.status).toBe(200);
       const body = await response.text();
@@ -49,7 +49,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       assertStringIncludes(body, 'name="bookNowText"');
     });
 
-    test("pre-fills the form with the saved number and day defaults", async () => {
+    it("pre-fills the form with the saved number and day defaults", async () => {
       await adminFormPost("/admin/listing-defaults", {
         bookNowText: "Get tickets",
         defaultBookableDays: "Monday",
@@ -66,17 +66,17 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       );
     });
 
-    test("a true bool default selects the Yes option", async () => {
+    it("a true bool default selects the Yes option", async () => {
       await adminFormPost("/admin/listing-defaults", { defaultHidden: "1" });
       expect((await submittedDefaults()).get("defaultHidden")).toEqual(["1"]);
     });
 
-    test("a false bool default selects the No option", async () => {
+    it("a false bool default selects the No option", async () => {
       await adminFormPost("/admin/listing-defaults", { defaultHidden: "0" });
       expect((await submittedDefaults()).get("defaultHidden")).toEqual(["0"]);
     });
 
-    test("an unset bool default selects No default", async () => {
+    it("an unset bool default selects No default", async () => {
       // Save an unrelated default so the page still renders its controls.
       await adminFormPost("/admin/listing-defaults", {
         defaultMinimumDaysBefore: "3",
@@ -84,7 +84,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect((await submittedDefaults()).get("defaultHidden")).toEqual([""]);
     });
 
-    test("a days default ticks its enable box and only the chosen days", async () => {
+    it("a days default ticks its enable box and only the chosen days", async () => {
       await adminFormPost("/admin/listing-defaults", {
         defaultBookableDays: "Monday",
         defaultBookableDaysEnabled: "1",
@@ -94,7 +94,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(submitted.get("defaultBookableDays")).toEqual(["Monday"]);
     });
 
-    test("no days default leaves the enable box and every day unticked", async () => {
+    it("no days default leaves the enable box and every day unticked", async () => {
       await adminFormPost("/admin/listing-defaults", {
         defaultMinimumDaysBefore: "3",
       });
@@ -103,7 +103,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(submitted.get("defaultBookableDays")).toBe(undefined);
     });
 
-    test("a url default pre-fills its input", async () => {
+    it("a url default pre-fills its input", async () => {
       await adminFormPost("/admin/listing-defaults", {
         defaultWebhookUrl: "https://example.com/hook",
       });
@@ -114,7 +114,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   });
 
   describe("POST /admin/listing-defaults", () => {
-    test("saves the chosen defaults and round-trips them", async () => {
+    it("saves the chosen defaults and round-trips them", async () => {
       const { response } = await adminFormPost("/admin/listing-defaults", {
         bookNowText: "Get tickets",
         defaultHidden: "1",
@@ -134,7 +134,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       });
     });
 
-    test("an empty submission clears every default", async () => {
+    it("an empty submission clears every default", async () => {
       await adminFormPost("/admin/listing-defaults", {
         bookNowText: "Get tickets",
         defaultHidden: "1",
@@ -144,7 +144,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect("bookNowText" in settings.listingDefaults).toBe(false);
     });
 
-    test("rejects an invalid webhook url without saving", async () => {
+    it("rejects an invalid webhook url without saving", async () => {
       await expectFormValueRefused(
         {
           fields: { defaultWebhookUrl: "not-a-url" },
@@ -156,14 +156,14 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       );
     });
 
-    test("ignores the logistics default while logistics is disabled", async () => {
+    it("ignores the logistics default while logistics is disabled", async () => {
       await adminFormPost("/admin/listing-defaults", {
         defaultUsesLogistics: "1",
       });
       expect("usesLogistics" in settings.listingDefaults).toBe(false);
     });
 
-    test("accepts the logistics default once logistics is enabled", async () => {
+    it("accepts the logistics default once logistics is enabled", async () => {
       await enableFeature("logistics");
       await adminFormPost("/admin/listing-defaults", {
         defaultUsesLogistics: "1",
@@ -171,7 +171,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(settings.listingDefaults.usesLogistics).toBe(true);
     });
 
-    test("disabling logistics clears the saved logistics default", async () => {
+    it("disabling logistics clears the saved logistics default", async () => {
       await enableFeature("logistics");
       await adminFormPost("/admin/listing-defaults", {
         defaultHidden: "1",
@@ -188,7 +188,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(settings.listingDefaults.hidden).toBe(true);
     });
 
-    test("stores the defaults blob encrypted at rest", async () => {
+    it("stores the defaults blob encrypted at rest", async () => {
       await adminFormPost("/admin/listing-defaults", {
         defaultThankYouUrl: "https://secret.example.com/token-abc",
         defaultWebhookUrl: "https://secret.example.com/hook-xyz",
@@ -203,7 +203,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       assert(!stored.includes("hook-xyz"));
     });
 
-    test("refuses a webhook default in demo mode but keeps the thank-you url", async () => {
+    it("refuses a webhook default in demo mode but keeps the thank-you url", async () => {
       setDemoModeForTest(true);
       await adminFormPost("/admin/listing-defaults", {
         defaultHidden: "1",
@@ -221,7 +221,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   });
 
   describe("live inheritance", () => {
-    test("a Use-defaults listing follows the current defaults, then reverts", async () => {
+    it("a Use-defaults listing follows the current defaults, then reverts", async () => {
       const listing = await createTestListing({
         hidden: false,
         name: "Inheriting listing",
@@ -248,7 +248,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(reverted?.webhookUrl).toBe("");
     });
 
-    test("disabling logistics drops an inherited logistics value live", async () => {
+    it("disabling logistics drops an inherited logistics value live", async () => {
       await enableFeature("logistics");
       await adminFormPost("/admin/listing-defaults", {
         defaultUsesLogistics: "1",
@@ -272,7 +272,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       );
     });
 
-    test("a listing without Use-defaults keeps its own values", async () => {
+    it("a listing without Use-defaults keeps its own values", async () => {
       await adminFormPost("/admin/listing-defaults", { defaultHidden: "1" });
       await createTestListing({
         hidden: false,
@@ -285,7 +285,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   });
 
   describe("listing form integration", () => {
-    test("new listing form shows the toggle and hides defaulted fields", async () => {
+    it("new listing form shows the toggle and hides defaulted fields", async () => {
       await enableFeature("logistics");
       // Set every default so the create form pre-fills each defaulted field.
       await adminFormPost("/admin/listing-defaults", {
@@ -313,7 +313,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       ]);
     });
 
-    test("a template-picked new listing keeps Use-defaults off so the template wins", async () => {
+    it("a template-picked new listing keeps Use-defaults off so the template wins", async () => {
       await enableFeature("logistics");
       // A logistics=no default would otherwise un-logistic the Hireable card.
       await adminFormPost("/admin/listing-defaults", {
@@ -329,7 +329,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(body).not.toMatch(/checked[^>]*id="use-defaults"/);
     });
 
-    test("edit form pre-fills a listing's own stored values, not the inherited defaults", async () => {
+    it("edit form pre-fills a listing's own stored values, not the inherited defaults", async () => {
       await adminFormPost("/admin/listing-defaults", {
         defaultHidden: "1",
         defaultWebhookUrl: "https://default.example/hook",
@@ -355,7 +355,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(submitted.get("hidden")).toBe(undefined);
     });
 
-    test("edit form reflects a listing's Use-defaults flag", async () => {
+    it("edit form reflects a listing's Use-defaults flag", async () => {
       await adminFormPost("/admin/listing-defaults", { defaultHidden: "1" });
       const inheriting = await createTestListing({
         name: "Inheriting",
@@ -380,7 +380,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect(offBody).not.toMatch(/checked[^>]*id="use-defaults"/);
     });
 
-    test("with no defaults set, no form shows the toggle and a save keeps an inheriting listing's flag", async () => {
+    it("with no defaults set, no form shows the toggle and a save keeps an inheriting listing's flag", async () => {
       // The listing was flagged to inherit, but the operator has since cleared
       // every default. The edit form shows no toggle and sends no flag, so the
       // save keeps the stored one.

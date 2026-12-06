@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { sumupApi } from "#shared/sumup.ts";
@@ -28,7 +28,7 @@ describe("sumup testSumupConnection", () => {
     });
   };
 
-  test("reports a missing API key", async () => {
+  it("reports a missing API key", async () => {
     settings.setForTest({ sumup_api_key: "" });
     const result = await sumupApi.testSumupConnection();
     expect(result.ok).toBe(false);
@@ -39,7 +39,7 @@ describe("sumup testSumupConnection", () => {
     expect(result.merchant).toEqual({ configured: false });
   });
 
-  test("reports a missing merchant code", async () => {
+  it("reports a missing merchant code", async () => {
     settings.setForTest({ sumup_merchant_code: "" });
     const result = await sumupApi.testSumupConnection();
     expect(result.ok).toBe(false);
@@ -53,7 +53,7 @@ describe("sumup testSumupConnection", () => {
     });
   });
 
-  test("fails loudly when configured credentials cannot create a client", async () => {
+  it("fails loudly when configured credentials cannot create a client", async () => {
     await withSumupClient(null, async () => {
       await expect(sumupApi.testSumupConnection()).rejects.toThrow(
         "Configured SumUp API key did not create a client",
@@ -68,7 +68,7 @@ describe("sumup testSumupConnection", () => {
     return withSumupClient(client, fn);
   };
 
-  test("reports success with the merchant and currency", () =>
+  it("reports success with the merchant and currency", () =>
     withMerchantClient(async () => {
       const result = await sumupApi.testSumupConnection();
       expect(result.ok).toBe(true);
@@ -80,7 +80,7 @@ describe("sumup testSumupConnection", () => {
       expect(result.currency).toEqual({ code: "GBP", supported: true });
     }));
 
-  test("fails overall when the site currency is unsupported", async () => {
+  it("fails overall when the site currency is unsupported", async () => {
     settings.setForTest({ currency: "AUD" });
     await withMerchantClient(async () => {
       const result = await sumupApi.testSumupConnection();
@@ -90,7 +90,7 @@ describe("sumup testSumupConnection", () => {
     });
   });
 
-  test("names no mode for a real sup_sk_ key, whose account decides", async () => {
+  it("names no mode for a real sup_sk_ key, whose account decides", async () => {
     settings.setForTest({ sumup_api_key: "sup_sk_MvxmLOl0" });
     await withMerchantClient(async () => {
       const result = await sumupApi.testSumupConnection();
@@ -98,7 +98,7 @@ describe("sumup testSumupConnection", () => {
     });
   });
 
-  test("turns a 401 from the merchant lookup into actionable guidance", async () => {
+  it("turns a 401 from the merchant lookup into actionable guidance", async () => {
     await expectMerchantLookupFails(
       transportError.answered(
         providerDetail.sumup(),
@@ -117,7 +117,7 @@ describe("sumup testSumupConnection", () => {
     );
   });
 
-  test("passes non-401 merchant lookup errors through unchanged", async () => {
+  it("passes non-401 merchant lookup errors through unchanged", async () => {
     await expectMerchantLookupFails(
       transportError.answered(
         providerDetail.sumup(),

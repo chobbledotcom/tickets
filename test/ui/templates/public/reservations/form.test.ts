@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import {
   clearSavedFormData,
@@ -71,7 +71,7 @@ describe("ticketPage — fields & form", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders the listing header details and fallback image", () => {
+  it("renders the listing header details and fallback image", () => {
     const html = renderHeader({
       headerDescription: "First paragraph\n\nSecond paragraph",
       headerImage: {
@@ -97,7 +97,7 @@ describe("ticketPage — fields & form", () => {
     ]);
   });
 
-  test("uses gallery images instead of the fallback header image", () => {
+  it("uses gallery images instead of the fallback header image", () => {
     const html = renderHeader({
       galleryImages: [
         {
@@ -121,7 +121,7 @@ describe("ticketPage — fields & form", () => {
     assert(!html.includes("fallback.webp"));
   });
 
-  test("renders markdown paragraphs in terms and conditions", () => {
+  it("renders markdown paragraphs in terms and conditions", () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -142,7 +142,7 @@ describe("ticketPage — fields & form", () => {
     ]);
   });
 
-  test("renders custom questions with listing IDs", () => {
+  it("renders custom questions with listing IDs", () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -183,7 +183,7 @@ describe("ticketPage — fields & form", () => {
     ]);
   });
 
-  test("renders an opt-in add-on selector with its price label", async () => {
+  it("renders an opt-in add-on selector with its price label", async () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -218,7 +218,7 @@ describe("ticketPage — fields & form", () => {
     });
   });
 
-  test("prefills the name and signed token", () => {
+  it("prefills the name and signed token", () => {
     const html = renderForm({
       fields: [{ label: "Name", name: "name", type: "text" }],
       prefill: {
@@ -234,7 +234,7 @@ describe("ticketPage — fields & form", () => {
     );
   });
 
-  test("restores the submitted date before the prefilled date", async () => {
+  it("restores the submitted date before the prefilled date", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams({ date: "2026-08-02" }));
       const html = renderForm({
@@ -260,7 +260,7 @@ describe("ticketPage — fields & form", () => {
     });
   });
 
-  test("appends ?iframe=true to form action in iframe mode", async () => {
+  it("appends ?iframe=true to form action in iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const html = singleListingPageHtml();
@@ -271,7 +271,7 @@ describe("ticketPage — fields & form", () => {
     });
   });
 
-  test("includes iframe-resizer child script in iframe mode", async () => {
+  it("includes iframe-resizer child script in iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const html = singleListingPageHtml();
@@ -279,12 +279,12 @@ describe("ticketPage — fields & form", () => {
     });
   });
 
-  test("excludes iframe-resizer child script without iframe mode", () => {
+  it("excludes iframe-resizer child script without iframe mode", () => {
     const html = singleListingPageHtml();
     assert(!html.includes("iframe-resizer-child.js"));
   });
 
-  test("does not append ?iframe=true without iframe mode", () => {
+  it("does not append ?iframe=true without iframe mode", () => {
     const html = singleListingPageHtml();
     assertStringIncludes(html, 'action="/ticket/ab12c"');
     assert(!html.includes("?iframe=true"));
@@ -298,17 +298,17 @@ describe("ticketPage — fields & form", () => {
     ]);
   });
 
-  test("uses an explicit empty action for the current page", () => {
+  it("uses an explicit empty action for the current page", () => {
     assertStringIncludes(renderForm({ actionUrl: "" }), 'action=""');
   });
 
-  test("omits the running total for a custom action", () => {
+  it("omits the running total for a custom action", () => {
     const html = renderForm({ actionUrl: "/renew/signed-token" });
     assertStringIncludes(html, 'action="/renew/signed-token"');
     assert(!html.includes("data-running-total"));
   });
 
-  test("hides quantity selector for single listing with max quantity 1", () => {
+  it("hides quantity selector for single listing with max quantity 1", () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -324,7 +324,7 @@ describe("ticketPage — fields & form", () => {
     assert(!html.includes("Select items"));
   });
 
-  test("shows quantity selector for single listing with max quantity above 1", () => {
+  it("shows quantity selector for single listing with max quantity above 1", () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -340,7 +340,7 @@ describe("ticketPage — fields & form", () => {
     assert(!html.includes("ticket-listings"));
   });
 
-  test("shows quantity selector for multiple listings even with max quantity 1", () => {
+  it("shows quantity selector for multiple listings even with max quantity 1", () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -366,7 +366,7 @@ describe("ticketPage — fields & form", () => {
     ]);
   });
 
-  test("hides quantity selector when one listing available and one sold out", () => {
+  it("hides quantity selector when one listing available and one sold out", () => {
     const listings = [
       ticketListing({
         attendeeCount: 0,
@@ -382,7 +382,7 @@ describe("ticketPage — fields & form", () => {
     assert(!html.includes("Select items"));
   });
 
-  test("does not group package rows as independent listings", () => {
+  it("does not group package rows as independent listings", () => {
     const html = renderForm({ isPackage: true });
     assertStringIncludes(html, 'data-listing-row="true"');
     assert(!html.includes("ticket-listings"));

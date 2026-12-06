@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -16,7 +16,7 @@ import {
 } from "#test-utils/settings.ts";
 
 describeWithEnv("servicing feature enablement", { db: true }, () => {
-  test("creating a servicing event enables the feature", async () => {
+  it("creating a servicing event enables the feature", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "Room" });
     const { response } = await adminFormPost("/admin/servicing/new", {
       [`quantity${listing.id}`]: "1",
@@ -34,7 +34,7 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
     });
   });
 
-  test("a feature write failure does not create a servicing event", async () => {
+  it("a feature write failure does not create a servicing event", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "Room" });
     await enableFeature("servicing");
     await withFeatureWriteFailure(async () => {
@@ -52,7 +52,7 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
     expect(await servicingRowsForListing(listing.id)).toEqual([]);
   });
 
-  test("a feature write failure does not update a servicing event", async () => {
+  it("a feature write failure does not update a servicing event", async () => {
     const { id, listing } = await createServicingHold({ name: "Before" });
     await enableFeature("servicing");
     await withFeatureWriteFailure(async () => {
@@ -72,7 +72,7 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
     expect(unchanged?.bookings[0]?.quantity).toBe(1);
   });
 
-  test("a feature write failure does not duplicate a servicing event", async () => {
+  it("a feature write failure does not duplicate a servicing event", async () => {
     const { id, listing } = await createServicingHold();
     await enableFeature("servicing");
     await withFeatureWriteFailure(async () => {

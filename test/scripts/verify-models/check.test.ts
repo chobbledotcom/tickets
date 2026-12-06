@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { requireCounterexample } from "#scripts/verify-models/check.ts";
 
 describe("negative control evidence", () => {
-  test("rejects an accepted corruption", () => {
+  it("rejects an accepted corruption", () => {
     expect(() =>
       requireCounterexample(
         { output: "NoError", success: true },
@@ -13,7 +13,7 @@ describe("negative control evidence", () => {
     ).toThrow(/accepted lost money/);
   });
 
-  test("rejects crashes and incomplete counterexample reports", () => {
+  it("rejects crashes and incomplete counterexample reports", () => {
     for (const output of [
       "Parsing error: Semantic errors.",
       "Safety is violated.",

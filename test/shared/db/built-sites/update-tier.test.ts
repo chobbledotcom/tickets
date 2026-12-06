@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import {
   builtSites,
@@ -14,12 +14,12 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { builtSiteFormInput } from "./fixtures.ts";
 
 describeWithEnv("built-site update channel", { db: true }, () => {
-  test("insertBuiltSite defaults the channel to release", async () => {
+  it("insertBuiltSite defaults the channel to release", async () => {
     await insertBuiltSite("Defaulted", "defaulted.b-cdn.net");
     expect((await builtSites.getAll())[0]?.updates).toBe("release");
   });
 
-  test("insertBuiltSite stores an explicit channel", async () => {
+  it("insertBuiltSite stores an explicit channel", async () => {
     await insertBuiltSite(
       "Alpha Chan",
       "ac.b-cdn.net",
@@ -32,13 +32,13 @@ describeWithEnv("built-site update channel", { db: true }, () => {
     expect((await builtSites.getAll())[0]?.updates).toBe("alpha");
   });
 
-  test("CRUD insert defaults the channel to release", async () => {
+  it("CRUD insert defaults the channel to release", async () => {
     expect(
       await createBuiltSite(builtSiteFormInput({ name: "Crud Default" })),
     ).toMatchObject({ updates: "release" });
   });
 
-  test("CRUD insert persists an explicit channel", async () => {
+  it("CRUD insert persists an explicit channel", async () => {
     const site = await createBuiltSite(
       builtSiteFormInput({ name: "Crud Beta", updates: "beta" }),
     );
@@ -46,21 +46,21 @@ describeWithEnv("built-site update channel", { db: true }, () => {
     expect((await builtSites.getAll())[0]?.updates).toBe("beta");
   });
 
-  test("CRUD update changes the channel", async () => {
+  it("CRUD update changes the channel", async () => {
     const site = await createBuiltSite(builtSiteFormInput());
     expect(
       await updateBuiltSite(site.id, () => ({ updates: "alpha" })),
     ).toMatchObject({ updates: "alpha" });
   });
 
-  test("CRUD update preserves the channel", async () => {
+  it("CRUD update preserves the channel", async () => {
     const site = await createBuiltSite(builtSiteFormInput({ updates: "beta" }));
     expect(
       await updateBuiltSite(site.id, () => ({ name: "Renamed" })),
     ).toMatchObject({ name: "Renamed", updates: "beta" });
   });
 
-  test("assigning a site preserves its channel", async () => {
+  it("assigning a site preserves its channel", async () => {
     const row = await insertBuiltSite(
       "Assign Chan",
       "ach.b-cdn.net",
@@ -77,7 +77,7 @@ describeWithEnv("built-site update channel", { db: true }, () => {
     expect((await findBuiltSiteById(row.id))?.updates).toBe("beta");
   });
 
-  test("updating renewal state preserves the channel", async () => {
+  it("updating renewal state preserves the channel", async () => {
     const row = await insertBuiltSite(
       "Renew Chan",
       "rch.b-cdn.net",

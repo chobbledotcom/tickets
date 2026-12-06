@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { enablePublicOrder } from "#test/features/public/order/helpers.ts";
@@ -30,13 +30,13 @@ import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
   describe("availability guard", () => {
-    test("redirects to admin login when the public site is disabled", async () => {
+    it("redirects to admin login when the public site is disabled", async () => {
       await settings.update.orderEnabled(true);
       const response = await handleRequest(mockRequest("/order"));
       expectRedirect(response, /^\/admin\/login$/);
     });
 
-    test("returns 404 when the order page is disabled", async () => {
+    it("returns 404 when the order page is disabled", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/order"));
       expectStatus(404)(response);
@@ -46,7 +46,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
   describe("GET /order (gallery)", () => {
     enablePublicOrder();
 
-    test("shows a selectable grid of every bookable listing", async () => {
+    it("shows a selectable grid of every bookable listing", async () => {
       const standard = await createTestListing({ name: "Branded Mug" });
       const daily = await createTestListing({
         bookableDays: ["Monday", "Tuesday", "Wednesday"],
@@ -74,14 +74,14 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assert(!html.includes('href="/admin/login"'));
     });
 
-    test("renders the intro text as markdown", async () => {
+    it("renders the intro text as markdown", async () => {
       await createTestListing({ name: "Tote" });
       await settings.update.orderIntroText("**Pick** your items");
       const html = await assertPublicHtml("/order");
       assertStringIncludes(html, "<strong>Pick</strong>");
     });
 
-    test("renders the intro's img#N reference as the image's uid URL", async () => {
+    it("renders the intro's img#N reference as the image's uid URL", async () => {
       await createTestListing({ name: "Tote" });
       const image = await makeImage("OrderPoster");
       await settings.update.orderIntroText(
@@ -94,7 +94,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assert(!html.includes("img#"));
     });
 
-    test("shows an empty state and no cart when there are no listings", async () => {
+    it("shows an empty state and no cart when there are no listings", async () => {
       const html = await assertPublicHtml(
         "/order",
         "No items are available to order",
@@ -103,7 +103,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assert(!html.includes('class="order-continue"'));
     });
 
-    test("excludes hidden and inactive listings", async () => {
+    it("excludes hidden and inactive listings", async () => {
       await createTestListing({ name: "Real Item" });
       await createTestListing({ hidden: true, name: "Hidden Item" });
       const inactive = await createTestListing({ name: "Inactive Item" });
@@ -114,25 +114,25 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assert(!html.includes("Inactive Item"));
     });
 
-    test("shows the Order link in the public nav when enabled", async () => {
+    it("shows the Order link in the public nav when enabled", async () => {
       const html = await assertPublicHtml("/listings");
       assertStringIncludes(html, 'href="/order"');
     });
 
-    test("shows the website title as a heading", async () => {
+    it("shows the website title as a heading", async () => {
       await createTestListing({ name: "Tote" });
       await settings.update.websiteTitle("Acme Shop");
       const html = await assertPublicHtml("/order");
       assertStringIncludes(html, "<h1>Acme Shop</h1>");
     });
 
-    test("shows a price for priced listings", async () => {
+    it("shows a price for priced listings", async () => {
       await createTestListing({ name: "Priced", unitPrice: 1500 });
       const html = await assertPublicHtml("/order");
       assertStringIncludes(html, 'class="card-price"');
     });
 
-    test("shows a 'From' price for pay-what-you-want listings", async () => {
+    it("shows a 'From' price for pay-what-you-want listings", async () => {
       await createTestListing({
         canPayMore: true,
         maxPrice: 5000,
@@ -143,7 +143,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, "From ");
     });
 
-    test("shows selected listing attributes on order cards", async () => {
+    it("shows selected listing attributes on order cards", async () => {
       const listing = await createTestListing({ name: "Badge Card" });
       const format = await createTestAttributeWithOptions("Format", ["Online"]);
       await assignTestAttributeOptions(listing.id, format.options);
@@ -157,20 +157,20 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("marks a sold-out listing as unavailable and non-selectable", async () => {
+    it("marks a sold-out listing as unavailable and non-selectable", async () => {
       const sold = await createTestListing({ maxAttendees: 1, name: "Gone" });
       await createTestAttendee(sold.id, sold.slug, "Buyer", "b@example.com");
       const html = await assertPublicHtml("/order", "Gone", "Sold Out");
       assert(!html.includes(`name="select_${sold.id}"`));
     });
 
-    test("marks a closed listing as unavailable", async () => {
+    it("marks a closed listing as unavailable", async () => {
       await createTestListing({ closesAt: "2020-01-01T00:00", name: "Past" });
       const html = await assertPublicHtml("/order", "Past", "Unavailable");
       assert(!html.includes("Sold Out"));
     });
 
-    test("lists bookable packages as selectable cards under a Packages heading", async () => {
+    it("lists bookable packages as selectable cards under a Packages heading", async () => {
       // Two packages so the name sort actually runs (a single-element sort never
       // invokes the comparator).
       const camp = await createTestGroup({
@@ -205,7 +205,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, `name="select_${tent.id}"`);
     });
 
-    test("the whole gallery is one cart form with live-availability hooks", async () => {
+    it("the whole gallery is one cart form with live-availability hooks", async () => {
       const item = await createTestListing({ name: "Hook Item" });
       // data-order-gallery is the enhancement script's mount point; the hidden
       // order field records the order things were added in.
@@ -218,7 +218,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, `data-order-key="listing:${item.id}"`);
     });
 
-    test("renders the date prompt and needs-date labels for daily items", async () => {
+    it("renders the date prompt and needs-date labels for daily items", async () => {
       await createDailyTestListing({ name: "Day Pass" });
       await createTestListing({ name: "Dateless Mug" });
       // A daily card can't be judged without a date, so it says so server-side
@@ -232,13 +232,13 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, "data-order-date");
     });
 
-    test("omits the date field when nothing on the page needs a date", async () => {
+    it("omits the date field when nothing on the page needs a date", async () => {
       await createTestListing({ name: "Dateless Mug" });
       const html = await assertPublicHtml("/order");
       assert(!html.includes('name="start_date"'));
     });
 
-    test("shows a concealing package and its standalone member", async () => {
+    it("shows a concealing package and its standalone member", async () => {
       const group = await createHiddenPackageGroup("Mystery Box", {
         slug: "mystery-box",
       });
@@ -258,7 +258,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
   });
 
   describe("?q_<id> quantity pre-fill on the booking page", () => {
-    test("pre-selects the requested quantity on a single-listing page", async () => {
+    it("pre-selects the requested quantity on a single-listing page", async () => {
       const item = await createTestListing({ maxQuantity: 5, name: "Widget" });
       const html = await assertPublicHtml(
         `/ticket/${item.slug}?q_${item.id}=2`,
@@ -267,7 +267,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, "selected>2</option>");
     });
 
-    test("pre-selects quantities per row on a multi-listing page", async () => {
+    it("pre-selects quantities per row on a multi-listing page", async () => {
       const a = await createTestListing({ maxQuantity: 5, name: "Alpha" });
       const b = await createTestListing({ maxQuantity: 5, name: "Bravo" });
       const html = await assertPublicHtml(
@@ -279,7 +279,7 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, "selected>2</option>");
     });
 
-    test("ignores malformed quantity pre-fill values", async () => {
+    it("ignores malformed quantity pre-fill values", async () => {
       const item = await createTestListing({ maxQuantity: 5, name: "Widget" });
       const html = await assertPublicHtml(
         `/ticket/${item.slug}?q_${item.id}=2x`,

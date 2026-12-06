@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,7 +31,7 @@ import {
 import { testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("the record page routes", { db: true }, () => {
-  test("a create that writes no row answers the 404 page", async () => {
+  it("a create that writes no row answers the 404 page", async () => {
     const notFound = () => Promise.resolve({ kind: "not-found" as const });
 
     expect((await createAs(pagesFor({}, { create: notFound }))).status).toBe(
@@ -39,11 +39,11 @@ describeWithEnv("the record page routes", { db: true }, () => {
     );
   });
 
-  test("a create that writes a row redirects to its save page", async () => {
+  it("a create that writes a row redirects to its save page", async () => {
     expectRedirect(await createAs(pagesFor()), "/admin/holidays/9");
   });
 
-  test("a create form with no mapper refuses the submission", async () => {
+  it("a create form with no mapper refuses the submission", async () => {
     const pages = recordPages<Shape, Values>(recordWith(), {
       form: form("Widget"),
     });
@@ -53,7 +53,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     );
   });
 
-  test("a page serves only the routes its config can answer", () => {
+  it("a page serves only the routes its config can answer", () => {
     const pages = recordPages<Shape, Values>(recordWith(), { toInput });
 
     expect(Object.keys(pages).toSorted()).toEqual([
@@ -63,7 +63,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     ]);
   });
 
-  test("a page with no create form serves no create route", async () => {
+  it("a page with no create form serves no create route", async () => {
     const pages = recordPages<Shape, Values>(recordWith(), { toInput });
 
     await expect(createAs(pages)).rejects.toThrow(
@@ -71,7 +71,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     );
   });
 
-  test("an edit page that declares no mapper refuses the edit", async () => {
+  it("an edit page that declares no mapper refuses the edit", async () => {
     const pages = recordPages<Shape, Values>(recordWith(), {
       editForm: form("Widget"),
       form: form("Widget"),
@@ -82,7 +82,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     );
   });
 
-  test("an edit form without its own mapper uses the create mapper", async () => {
+  it("an edit form without its own mapper uses the create mapper", async () => {
     const updates: [number, Input][] = [];
     const pages = pagesFor(
       { editForm: form("Edited name") },
@@ -101,7 +101,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     expect(updates).toEqual([[7, { name: "Edited name" }]]);
   });
 
-  test("an edit hands the record the plan its form names, or none", async () => {
+  it("an edit hands the record the plan its form names, or none", async () => {
     const plan = { persist: () => Promise.resolve() };
     const planned: unknown[] = [];
     const record = recordWith();
@@ -118,7 +118,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     expect(planned).toEqual([plan, undefined]);
   });
 
-  test("a refused edit renders in place when the page supplies a renderer", async () => {
+  it("a refused edit renders in place when the page supplies a renderer", async () => {
     const calls: [number, string][] = [];
     const pages = pagesFor(
       {
@@ -137,13 +137,13 @@ describeWithEnv("the record page routes", { db: true }, () => {
     expect(await response.text()).toBe("panel");
   });
 
-  test("a refused edit without a renderer redirects to its edit page", async () => {
+  it("a refused edit without a renderer redirects to its edit page", async () => {
     const pages = pagesFor({}, { update: refusedWrite });
 
     expectRedirect(await editAs(pages), editUrl);
   });
 
-  test("a refused delete returns to the delete page its surface names", async () => {
+  it("a refused delete returns to the delete page its surface names", async () => {
     const record = recordWith(
       { remove: refusedWrite },
       { surface: { deleteDestination: "apiKeyDelete", list: "apiKeys" } },
@@ -163,7 +163,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     expectRedirect(response, "/admin/api-keys/7/delete");
   });
 
-  test("a delete confirmation without a renderer shows an empty page", async () => {
+  it("a delete confirmation without a renderer shows an empty page", async () => {
     const cookie = await testCookie();
     const pages = pagesFor();
 

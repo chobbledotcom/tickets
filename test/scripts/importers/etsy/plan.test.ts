@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   existingState,
   linkRow,
@@ -13,7 +13,7 @@ import {
 } from "./import-support.ts";
 
 describe("Etsy import plan", () => {
-  test("plans linked, manual, and fuzzy rows", async () => {
+  it("plans linked, manual, and fuzzy rows", async () => {
     const linked = await run(
       existingState({ links: [linkRow("111", 9)] }),
       optionsOf({ plan: true }),
@@ -47,7 +47,7 @@ describe("Etsy import plan", () => {
     expect(onlyRow(pending.report).price).toBe("pending");
   });
 
-  test("uses the site currency, or refuses none", async () => {
+  it("uses the site currency, or refuses none", async () => {
     const site = (siteCurrency: string | null) =>
       existingState({ currency: siteCurrency, links: [linkRow("111", 9)] });
     const priceOf = async (

@@ -4,11 +4,11 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { asRequestRoute } from "#shared/rest/route-adapters.ts";
 
 describe("the request route adapter", () => {
-  test("a synchronous handler answers through a promise with empty params", async () => {
+  it("a synchronous handler answers through a promise with empty params", async () => {
     const seen: [string, unknown][] = [];
     const route = asRequestRoute((request, params) => {
       seen.push([request.url, params]);
@@ -23,7 +23,7 @@ describe("the request route adapter", () => {
     expect(seen).toEqual([["http://localhost/admin/x", {}]]);
   });
 
-  test("an async handler answers its own response", async () => {
+  it("an async handler answers its own response", async () => {
     const route = asRequestRoute(() => Promise.resolve(new Response("async")));
 
     expect(await (await route(new Request("http://localhost/"))).text()).toBe(

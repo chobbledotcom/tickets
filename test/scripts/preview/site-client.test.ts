@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createSiteClient, type Send } from "#scripts/preview/site-client.ts";
 
 const FORM = `<form method="post" action="/save">
@@ -100,7 +100,7 @@ const UNUSABLE_PAGES: [
 /* jscpd:ignore-end */
 
 describe("createSiteClient", () => {
-  test("reads a page, with the status, the address it names, and its html", async () => {
+  it("reads a page, with the status, the address it names, and its html", async () => {
     const { send } = site(
       () =>
         new Response("<p>x</p>", {
@@ -118,7 +118,7 @@ describe("createSiteClient", () => {
     );
   });
 
-  test("says that an answer names no address with null", async () => {
+  it("says that an answer names no address with null", async () => {
     const { send } = site();
 
     expect(
@@ -127,7 +127,7 @@ describe("createSiteClient", () => {
   });
 
   for (const [name, fields, entries] of BODIES) {
-    test(name, async () => {
+    it(name, async () => {
       const { requests, send } = site();
 
       await createSiteClient("https://s.example", send).submit(
@@ -142,7 +142,7 @@ describe("createSiteClient", () => {
     });
   }
 
-  test("posts to the action of the form, to the same site, as a url-encoded form", async () => {
+  it("posts to the action of the form, to the same site, as a url-encoded form", async () => {
     const { requests, send } = site();
 
     await createSiteClient("https://s.example", send).submit(
@@ -164,7 +164,7 @@ describe("createSiteClient", () => {
     expect(new URL(requests[0]?.url ?? "").pathname).toBe("/page");
   });
 
-  test("finds the form by the address of the page when no action is named", async () => {
+  it("finds the form by the address of the page when no action is named", async () => {
     const { requests, send } = site();
 
     await createSiteClient("https://s.example", send).submit("/save", {});
@@ -172,7 +172,7 @@ describe("createSiteClient", () => {
     expect(requests[1]?.url).toBe("https://s.example/save");
   });
 
-  test("fails with the actions that the page offers when it has no such form", async () => {
+  it("fails with the actions that the page offers when it has no such form", async () => {
     const { send } = site();
 
     await expect(
@@ -187,7 +187,7 @@ describe("createSiteClient", () => {
   });
 
   for (const [name, html, action, message] of UNUSABLE_PAGES) {
-    test(name, async () => {
+    it(name, async () => {
       const send: Send = () => Promise.resolve(new Response(html));
 
       await expect(
@@ -196,7 +196,7 @@ describe("createSiteClient", () => {
     });
   }
 
-  test("sends an empty body for a form that has no inputs", async () => {
+  it("sends an empty body for a form that has no inputs", async () => {
     const requests: Request[] = [];
     const send: Send = (request) => {
       requests.push(request.clone());
@@ -208,7 +208,7 @@ describe("createSiteClient", () => {
     expect(await bodyOf(requests[1])).toBe("");
   });
 
-  test("keeps the cookies that the site sets, and drops the ones that it expires", async () => {
+  it("keeps the cookies that the site sets, and drops the ones that it expires", async () => {
     const { requests, send } = site((request) => {
       const { pathname } = new URL(request.url);
       if (pathname === "/set") {

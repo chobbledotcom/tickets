@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
@@ -65,7 +65,7 @@ describeWithEnv(
       return piiOfToken(target.ticket_token);
     };
 
-    test("keeping the source address keeps the source's pin", async () => {
+    it("keeping the source address keeps the source's pin", async () => {
       const pii = await mergePins({
         keep: "source",
         sourceAddress: "1 Source Road",
@@ -77,7 +77,7 @@ describeWithEnv(
       expect(pii.lng).toBe("-1.2");
     });
 
-    test("an identical address keeps the other side's only pin (source kept)", async () => {
+    it("an identical address keeps the other side's only pin (source kept)", async () => {
       const pii = await mergePins({
         keep: "source",
         sourceAddress: "2 Same Road",
@@ -88,7 +88,7 @@ describeWithEnv(
       expect(pii.lng).toBe("-1.2");
     });
 
-    test("an identical address keeps the other side's only pin (target kept)", async () => {
+    it("an identical address keeps the other side's only pin (target kept)", async () => {
       const pii = await mergePins({
         keep: "target",
         sourceAddress: "3 Same Road",
@@ -99,7 +99,7 @@ describeWithEnv(
       expect(pii.lng).toBe("-1.2");
     });
 
-    test("keeping the target address keeps no pin when addresses differ", async () => {
+    it("keeping the target address keeps no pin when addresses differ", async () => {
       const pii = await mergePins({
         keep: "target",
         sourceAddress: "1 Source Road",
@@ -110,7 +110,7 @@ describeWithEnv(
       expect(pii.lng).toBe("");
     });
 
-    test("an identical address keeps the target's pin when the source is kept", async () => {
+    it("an identical address keeps the target's pin when the source is kept", async () => {
       const pii = await mergePins({
         keep: "source",
         sourceAddress: "4 Same Road",
@@ -121,7 +121,7 @@ describeWithEnv(
       expect(pii.lng).toBe("0.1");
     });
 
-    test("a half-set pin is not treated as pinned", async () => {
+    it("a half-set pin is not treated as pinned", async () => {
       const pii = await mergePins({
         keep: "source",
         sourceAddress: "5 Same Road",
@@ -132,7 +132,7 @@ describeWithEnv(
       expect(pii.lng).toBe("");
     });
 
-    test("an unchanged contact keeps its record untouched during the merge", async () => {
+    it("an unchanged contact keeps its record untouched during the merge", async () => {
       const { sourceToken, target } = await mergePair({
         source: { email: "jane@example.com" },
       });
@@ -152,7 +152,7 @@ describeWithEnv(
       expect(await blob()).toBe(before);
     });
 
-    test("a forgotten contact is not recreated by an unchanged merge", async () => {
+    it("a forgotten contact is not recreated by an unchanged merge", async () => {
       const { sourceToken, target } = await mergePair({
         source: { email: "jane@example.com" },
       });

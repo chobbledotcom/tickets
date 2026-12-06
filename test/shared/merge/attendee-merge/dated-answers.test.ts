@@ -2,7 +2,7 @@
  * same listing. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { countStoredAnswersByDate } from "#test-utils/db-helpers/line-answers.ts";
@@ -14,7 +14,7 @@ import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.
 import { mergedLineTexts, saveLineAnswer } from "./helpers.ts";
 
 describeWithEnv("a merge of answers on booking rows", { db: true }, () => {
-  test("keeps each answer on its own date", async () => {
+  it("keeps each answer on its own date", async () => {
     const listing = await createDailyTestListing({ maxAttendees: 10 });
     const target = await bookTestAttendee(
       [{ date: "2026-06-01", listingId: listing.id }],
@@ -33,7 +33,7 @@ describeWithEnv("a merge of answers on booking rows", { db: true }, () => {
   });
 
   for (const quantity of [0, 1]) {
-    test(`keeps a folded answer on its package even with quantity ${quantity}`, async () => {
+    it(`keeps a folded answer on its package even with quantity ${quantity}`, async () => {
       const listing = await createDailyTestListing({ maxAttendees: 10 });
       const parent = await createTestListing();
       const path = { parentListingId: parent.id };

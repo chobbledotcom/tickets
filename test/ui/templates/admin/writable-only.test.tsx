@@ -1,13 +1,13 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   WritableDangerLink,
   WritableOnly,
 } from "#templates/admin/writable-only.tsx";
 import { withEnv } from "#test-utils/env.ts";
 
-test("renders writable danger links with their destructive styling", () => {
+it("renders writable danger links with their destructive styling", () => {
   using _env = withEnv({ READ_ONLY_FROM: undefined });
   const html = String(
     <WritableDangerLink href="/delete">Delete</WritableDangerLink>,
@@ -15,7 +15,7 @@ test("renders writable danger links with their destructive styling", () => {
   expect(html).toBe('<p><a class="danger" href="/delete">Delete</a></p>');
 });
 
-test("WritableOnly renders its children in writable mode", () => {
+it("WritableOnly renders its children in writable mode", () => {
   using _env = withEnv({ READ_ONLY_FROM: undefined });
   const html = String(
     <WritableOnly>
@@ -30,7 +30,7 @@ test("WritableOnly renders its children in writable mode", () => {
 // `new SafeHtml(null).toString()` is the literal text "null", so writable-only
 // controls rendered the word "null" on read-only pages. It must return an
 // empty SafeHtml so the controls truly disappear.
-test("WritableOnly renders nothing (not literal 'null') in read-only mode", () => {
+it("WritableOnly renders nothing (not literal 'null') in read-only mode", () => {
   using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
   const html = String(
     <WritableOnly>
@@ -43,7 +43,7 @@ test("WritableOnly renders nothing (not literal 'null') in read-only mode", () =
 
 // Regression (same root cause): WritableDangerLink wraps content in
 // <WritableOnly>, so its read-only output must be empty too.
-test("WritableDangerLink renders nothing in read-only mode", () => {
+it("WritableDangerLink renders nothing in read-only mode", () => {
   using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
   const html = String(
     <WritableDangerLink href="/delete">Delete</WritableDangerLink>,

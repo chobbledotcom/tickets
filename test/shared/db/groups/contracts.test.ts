@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -36,7 +36,7 @@ const insertMinimalGroup = async (name: string) => {
 };
 
 describeWithEnv("db > group storage contracts", { db: true }, () => {
-  test("omitted group flags default to false", async () => {
+  it("omitted group flags default to false", async () => {
     const inserted = await insertMinimalGroup("Default Flags");
     expect(await records.groups.find(inserted.id)).toMatchObject({
       hidden: false,
@@ -45,7 +45,7 @@ describeWithEnv("db > group storage contracts", { db: true }, () => {
     });
   });
 
-  test("a group write refreshes an already-read group cache", async () => {
+  it("a group write refreshes an already-read group cache", async () => {
     expect(await groups.getAll()).toEqual([]);
 
     const group = await insertMinimalGroup("Cache Refresh");
@@ -53,7 +53,7 @@ describeWithEnv("db > group storage contracts", { db: true }, () => {
     expect((await groups.getAll()).map(({ id }) => id)).toEqual([group.id]);
   });
 
-  test("a second read inside the cache window does not query again", async () => {
+  it("a second read inside the cache window does not query again", async () => {
     await insertMinimalGroup("Cache Window");
     await groups.getAll();
 
@@ -62,13 +62,13 @@ describeWithEnv("db > group storage contracts", { db: true }, () => {
     expect(roundTrips).toBe(0);
   });
 
-  test("cache stats identify the group cache", () => {
+  it("cache stats identify the group cache", () => {
     expect(
       getAllCacheStats().filter(({ name }) => name === "groups"),
     ).toHaveLength(1);
   });
 
-  test("missing batch membership fails at the shared lookup", () => {
+  it("missing batch membership fails at the shared lookup", () => {
     expect(() => listingGroups.idsFor(new Map(), 42)).toThrow(
       "Missing map key 42",
     );
@@ -76,7 +76,7 @@ describeWithEnv("db > group storage contracts", { db: true }, () => {
 });
 
 describeWithEnv("db > group listing read contracts", { db: true }, () => {
-  test("the batched default includes inactive members", async () => {
+  it("the batched default includes inactive members", async () => {
     const group = await createTestGroup({ name: "Batch Members" });
     const active = await createTestListing({ groupId: group.id, name: "Live" });
     const inactive = await createTestListing({
@@ -95,7 +95,7 @@ describeWithEnv("db > group listing read contracts", { db: true }, () => {
     ).toEqual([active.id, inactive.id].toSorted());
   });
 
-  test("rejects a stored group membership with id zero", async () => {
+  it("rejects a stored group membership with id zero", async () => {
     const group = await createTestGroup({ name: "Invalid group id" });
     const listing = await createTestListing({ name: "Invalid group member" });
     await execute(sql`UPDATE groups SET id = 0 WHERE id = ${group.id}`);
@@ -106,7 +106,7 @@ describeWithEnv("db > group listing read contracts", { db: true }, () => {
     await expect(getListingsByGroupIds([0])).rejects.toThrow();
   });
 
-  test("the single-group read includes inactive members", async () => {
+  it("the single-group read includes inactive members", async () => {
     const group = await createTestGroup({ name: "Single Members" });
     const inactive = await createTestListing({
       groupId: group.id,
@@ -121,7 +121,7 @@ describeWithEnv("db > group listing read contracts", { db: true }, () => {
 });
 
 describeWithEnv("db > group validation contracts", { db: true }, () => {
-  test("the package error names the first listing that cannot be a member", async () => {
+  it("the package error names the first listing that cannot be a member", async () => {
     const first = await createTestListing({
       canPayMore: true,
       name: "First Offender",
@@ -137,7 +137,7 @@ describeWithEnv("db > group validation contracts", { db: true }, () => {
     );
   });
 
-  test("every group name is read in one go", async () => {
+  it("every group name is read in one go", async () => {
     const first = await createTestGroup({ name: "Name Map One" });
     const second = await createTestGroup({ name: "Name Map Two" });
 
@@ -151,7 +151,7 @@ describeWithEnv("db > group validation contracts", { db: true }, () => {
 });
 
 describeWithEnv("db > group package write contracts", { db: true }, () => {
-  test("several package quantities are stored in one update", async () => {
+  it("several package quantities are stored in one update", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Quantities",
@@ -180,7 +180,7 @@ describeWithEnv("db > group package write contracts", { db: true }, () => {
     ]);
   });
 
-  test("a membership created in the same transaction receives its quantity", async () => {
+  it("a membership created in the same transaction receives its quantity", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Fresh Member",
@@ -204,7 +204,7 @@ describeWithEnv("db > group package write contracts", { db: true }, () => {
     expect(rows.find((r) => r.listingId === member.id)?.quantity).toBe(2);
   });
 
-  test("bulk deactivation updates every member", async () => {
+  it("bulk deactivation updates every member", async () => {
     const group = await createTestGroup({ name: "Deactivate Group" });
     const listing = await createTestListing({
       groupId: group.id,
@@ -215,7 +215,7 @@ describeWithEnv("db > group package write contracts", { db: true }, () => {
     expect((await getListingWithCount(listing.id))?.active).toBe(false);
   });
 
-  test("bulk activation updates every member", async () => {
+  it("bulk activation updates every member", async () => {
     const group = await createTestGroup({ name: "Activate Group" });
     const listing = await createTestListing({
       active: false,

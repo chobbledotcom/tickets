@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { PaymentUserError } from "#shared/payment-helpers.ts";
@@ -96,7 +96,7 @@ describe("square-provider", () => {
   const debug = setupSquareProviderSuite();
 
   describe("retrieveSession", () => {
-    test("logs and returns null when the order does not exist", async () => {
+    it("logs and returns null when the order does not exist", async () => {
       await withMocks(
         () =>
           stub(squareApi, "readOrder", () =>
@@ -113,7 +113,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("hands a paid order with no total to the refund path", async () => {
+    it("hands a paid order with no total to the refund path", async () => {
       // Square answered without a money object. Number(null) would read as a
       // real free order, so the halves stay null and the boundary refuses the
       // charge — leaving the captured payment refundable rather than booked.
@@ -149,7 +149,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("returns paid when payment status is COMPLETED", async () => {
+    it("returns paid when payment status is COMPLETED", async () => {
       await withMocks(
         () => paidPay1Mocks("order_completed"),
         async (mocks) => {
@@ -164,7 +164,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("normalises a non-canonical order date to canonical ISO", async () => {
+    it("normalises a non-canonical order date to canonical ISO", async () => {
       // Square timestamps can omit milliseconds; the ledger needs .sssZ.
       await withMocks(
         () => paidPay1Mocks("order_dated", "2026-06-20T09:00:00Z"),
@@ -176,7 +176,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("returns paid when order state is OPEN but payment is COMPLETED", async () => {
+    it("returns paid when order state is OPEN but payment is COMPLETED", async () => {
       await withMocks(
         () => ({
           order: stub(squareApi, "readOrder", () =>
@@ -215,7 +215,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("returns unpaid when order state is OPEN and payment is not COMPLETED", async () => {
+    it("returns unpaid when order state is OPEN and payment is not COMPLETED", async () => {
       await withMocks(
         () => ({
           order: stub(squareApi, "readOrder", () =>
@@ -251,7 +251,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("returns unpaid when order state is OPEN and no tenders exist", async () => {
+    it("returns unpaid when order state is OPEN and no tenders exist", async () => {
       await withMocks(
         () =>
           stub(squareApi, "readOrder", () =>
@@ -280,7 +280,7 @@ describe("square-provider", () => {
   });
 
   describe("createCheckoutSession", () => {
-    test("returns error result when createPaymentLink throws PaymentUserError", async () => {
+    it("returns error result when createPaymentLink throws PaymentUserError", async () => {
       const listing = testListing({
         fields: "email" as const,
         unitPrice: 1000,
@@ -291,7 +291,7 @@ describe("square-provider", () => {
       );
     });
 
-    test("propagates generic createPaymentLink errors", async () => {
+    it("propagates generic createPaymentLink errors", async () => {
       const listing = testListing({
         fields: "email" as const,
         unitPrice: 1000,
@@ -315,7 +315,7 @@ describe("square-provider", () => {
   });
 
   describe("createCheckoutSession", () => {
-    test("returns error result when createPaymentLink throws PaymentUserError", async () => {
+    it("returns error result when createPaymentLink throws PaymentUserError", async () => {
       const intent = {
         address: "",
         date: null,

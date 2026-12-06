@@ -23,7 +23,7 @@
  */
 
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { requiredMapValue } from "#fp";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
@@ -236,7 +236,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     return wrong;
   };
 
-  test("covers every route the surface declares", () => {
+  it("covers every route the surface declares", () => {
     // Guards the walks below: a surface that stopped declaring its routes
     // would otherwise make this suite pass by testing nothing.
     // The scanner's ticket-cache and name-search reads are record routes
@@ -246,11 +246,11 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(recordPages.length).toBe(32);
   });
 
-  test("refuses a page to a role it does not declare", async () => {
+  it("refuses a page to a role it does not declare", async () => {
     expect(await askOutsiders(roleOnly, ["GET"])).toEqual([]);
   });
 
-  test("never forbids a role the page does declare", async () => {
+  it("never forbids a role the page does declare", async () => {
     const refused: string[] = [];
     for (const destination of [...roleOnly, ...recordPages]) {
       for (const adminLevel of destination.audience) {
@@ -268,13 +268,13 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(refused).toEqual([]);
   });
 
-  test("refuses a record page before looking the record up", async () => {
+  it("refuses a record page before looking the record up", async () => {
     // A record page is asked with GET only: its write methods belong to the
     // write walks below.
     expect(await askOutsiders(recordPages, ["GET"])).toEqual([]);
   });
 
-  test("refuses a write from a role the route does not declare", async () => {
+  it("refuses a write from a role the route does not declare", async () => {
     // The token is real, so a request that gets past the role gate would go
     // on to do the write. Nothing is written while this passes, and a gate
     // that admits too much shows up as an answer that is not a refusal.
@@ -286,7 +286,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(wrong).toEqual([]);
   });
 
-  test("never refuses a write from a role the route does declare", async () => {
+  it("never refuses a write from a role the route does declare", async () => {
     // The mirror of the walk above. Without it a handler could answer 403 to
     // every role, and the refusal walk would still pass while the route was
     // reachable by nobody. What the write then does is each feature's own
@@ -300,7 +300,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(refused).toEqual([]);
   });
 
-  test("covers the write routes the surface declares", () => {
+  it("covers the write routes the surface declares", () => {
     expect(writableRoutes().length).toBe(226);
     expect(insiderWritableRoutes().length).toBe(223);
     // The DELETE beside the confirmed POST deletes: each method's gate is
@@ -315,7 +315,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
 });
 
 describe("the routes this suite cannot ask", () => {
-  test("are the writes at a path no route declares", async () => {
+  it("are the writes at a path no route declares", async () => {
     // A write with no declared path takes its roles from its handler alone,
     // and nothing above compares the two. Every write now declares a path, so
     // the gap cannot widen unnoticed.

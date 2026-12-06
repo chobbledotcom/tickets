@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb, queryOne } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -37,7 +37,7 @@ describeWithEnv(
   { db: true, env: { NTFY_URL: undefined }, triggers: true },
   () => {
     describe("GET /admin/calendar/export", () => {
-      test("redirects to calendar when no date provided", async () => {
+      it("redirects to calendar when no date provided", async () => {
         const response = await fetchCalendarResponse("/admin/calendar/export");
         expectRedirectWithFlash(
           "/admin/calendar",
@@ -46,7 +46,7 @@ describeWithEnv(
         )(response);
       });
 
-      test("returns CSV with correct headers", async () => {
+      it("returns CSV with correct headers", async () => {
         const { date } = await setupDailyBooking();
 
         const response = await fetchCalendarResponse(
@@ -55,7 +55,7 @@ describeWithEnv(
         expectCsvDownloadHeaders(response, `calendar_${date}_attendees.csv`);
       });
 
-      test("includes Listing and Date columns in CSV", async () => {
+      it("includes Listing and Date columns in CSV", async () => {
         const { listing, date } = await setupDailyBooking();
 
         const response = await fetchCalendarResponse(
@@ -72,7 +72,7 @@ describeWithEnv(
         assertStringIncludes(lines[1] ?? "", "Customer");
       });
 
-      test("includes attendees from multiple listings", async () => {
+      it("includes attendees from multiple listings", async () => {
         const { listing1, listing2 } = await setupTwoDailyBookings();
 
         const response = await fetchCalendarResponse(
@@ -87,7 +87,7 @@ describeWithEnv(
         ]);
       });
 
-      test("returns empty CSV when no attendees for date", async () => {
+      it("returns empty CSV when no attendees for date", async () => {
         const validDate = tomorrow();
         await createDailyTestListing();
 
@@ -100,7 +100,7 @@ describeWithEnv(
         assertStringIncludes(lines[0] ?? "", "Listing,Type,Date,Name");
       });
 
-      test("includes standard listing attendees in CSV export", async () => {
+      it("includes standard listing attendees in CSV export", async () => {
         const listing = await createTestListing({
           date: "2026-06-15T14:00",
           name: "Concert",
@@ -117,7 +117,7 @@ describeWithEnv(
         expectIncludesAll(csv, ["Concert", "CSV Fan"]);
       });
 
-      test("includes mixed daily and standard attendees in CSV export", async () => {
+      it("includes mixed daily and standard attendees in CSV export", async () => {
         const listingDate = addDays(testDate(todayInTz("UTC")), 3);
         const { dailyListing } = await setupMixedBookings(
           listingDate,
@@ -137,7 +137,7 @@ describeWithEnv(
         ]);
       });
 
-      test("exports newest bookings first", async () => {
+      it("exports newest bookings first", async () => {
         const { attendeeOn, date, listing1, listing2 } =
           await setupTwoDailyBookingAttendees();
         // Pin the registration stamps so the expected order is exact no
@@ -158,7 +158,7 @@ describeWithEnv(
         assertStringIncludes(lines[2] ?? "", "User A");
       });
 
-      test("adds logistics run-sheet columns for logistics bookings", async () => {
+      it("adds logistics run-sheet columns for logistics bookings", async () => {
         await withSetting(featureSetting("logistics"), async () => {
           const vanOne = (
             await records.logistics_agents.insert({ name: "Van One" })

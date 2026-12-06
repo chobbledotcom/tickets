@@ -11,7 +11,7 @@
  * are the words the door reads. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   drain,
   savedEntry,
@@ -54,7 +54,7 @@ describe("scanner offline switch", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("records the switch, downloads every page, then turns offline mode on", async () => {
+  it("records the switch, downloads every page, then turns offline mode on", async () => {
     // The first page is in and the second is still on its way: the door
     // sees how far the download got, and the switch is not on yet.
     const { fetchStub, h, secondPage } = await startHeldDownload(fresh);
@@ -83,7 +83,7 @@ describe("scanner offline switch", {
     expect(askedUrls(fetchStub)).toEqual([FIRST_PAGE, `${FIRST_PAGE}?from=c7`]);
   });
 
-  test("shows no numbers until the first page answers", async () => {
+  it("shows no numbers until the first page answers", async () => {
     const firstPage = Promise.withResolvers<Response>();
     using _fetch = stubFetch(() => firstPage.promise);
     const h = fresh();
@@ -104,7 +104,7 @@ describe("scanner offline switch", {
     await whenStatusShows(h.statusEl, READY);
   });
 
-  test("shows no more people than the total when bookings land mid-download", async () => {
+  it("shows no more people than the total when bookings land mid-download", async () => {
     using _fetch = stubFetch(
       doorWith({
         "": cachePage("first", "c3", 2, 2),
@@ -121,7 +121,7 @@ describe("scanner offline switch", {
     );
   });
 
-  test("leaves the switch off and asks for a reload when the door refuses the first page", async () => {
+  it("leaves the switch off and asks for a reload when the door refuses the first page", async () => {
     using fetchStub = stubFetch(() =>
       Response.json({ error: "Not authenticated" }, { status: 401 }),
     );
@@ -136,7 +136,7 @@ describe("scanner offline switch", {
     expectSwitchOff(h);
   });
 
-  test("keeps the saved list and leaves the switch off when the connection drops mid-download", async () => {
+  it("keeps the saved list and leaves the switch off when the connection drops mid-download", async () => {
     using _fetch = stubFetch(
       Response.json(cachePage("first", "c7", 250, 251)),
       new Error("offline"),
@@ -149,7 +149,7 @@ describe("scanner offline switch", {
     expect(progress(h).className).toContain("hidden");
   });
 
-  test("stops the download and stores nothing when the switch is clicked again", async () => {
+  it("stops the download and stores nothing when the switch is clicked again", async () => {
     const { fetchStub, h, secondPage } = await startHeldDownload(fresh);
     using _fetch = fetchStub;
 
@@ -164,7 +164,7 @@ describe("scanner offline switch", {
     expect(toggle(h).getAttribute("aria-busy")).toBe(null);
   });
 
-  test("keeps the new download's progress when a stopped one ends after it starts", async () => {
+  it("keeps the new download's progress when a stopped one ends after it starts", async () => {
     // The first download's second page and the new download's first page
     // both wait, so the stopped download ends while the new one still runs.
     const stoppedPage = Promise.withResolvers<Response>();
@@ -195,7 +195,7 @@ describe("scanner offline switch", {
     expect(toggle(h).getAttribute("aria-busy")).toBe(null);
   });
 
-  test("deletes the saved list when the door turns offline mode off", async () => {
+  it("deletes the saved list when the door turns offline mode off", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({
       onLine: false,
@@ -206,7 +206,7 @@ describe("scanner offline switch", {
     expect(h.window.localStorage.getItem(LIST_KEY)).toBe(null);
   });
 
-  test("downloads a fresh list on load while the switch is on, without a new record", async () => {
+  it("downloads a fresh list on load while the switch is on, without a new record", async () => {
     using fetchStub = stubFetch(
       doorWith({ "": cachePage("fresh", null, 1, 1) }),
     );
@@ -218,7 +218,7 @@ describe("scanner offline switch", {
     expect(askedUrls(fetchStub)).toEqual([FIRST_PAGE]);
   });
 
-  test("keeps the switch on and the saved list when the load's download finds no connection", async () => {
+  it("keeps the switch on and the saved list when the load's download finds no connection", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({
       seed: switchOnWithList,
@@ -229,7 +229,7 @@ describe("scanner offline switch", {
     expect(toggle(h).getAttribute("aria-pressed")).toBe("true");
   });
 
-  test("downloads nothing on load while another door's switch is on", async () => {
+  it("downloads nothing on load while another door's switch is on", async () => {
     using fetchStub = refusingDoor();
     const h = fresh({
       seed: (store) =>
@@ -242,7 +242,7 @@ describe("scanner offline switch", {
     );
   });
 
-  test("drops the list and says so when the store refuses the switch", async () => {
+  it("drops the list and says so when the store refuses the switch", async () => {
     using _fetch = stubFetch(doorWith({ "": cachePage("first", null, 1, 1) }));
     const h = fresh();
     // The store takes the list, then refuses the switch's own write.
@@ -269,7 +269,7 @@ describe("scanner offline switch", {
     expect(stored.getItem(MODE_KEY)).toBe(null);
   });
 
-  test("keeps the saved list when a refresh no longer fits the store", async () => {
+  it("keeps the saved list when a refresh no longer fits the store", async () => {
     const firstPage = Promise.withResolvers<Response>();
     using _fetch = stubFetch(() => firstPage.promise);
     const h = fresh({ seed: switchOnWithList });

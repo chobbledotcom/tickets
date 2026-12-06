@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { transitionRefundAuthority } from "#db/provider-refund-authority-change.ts";
 import { readyRefund } from "#payment/refund-authority.ts";
@@ -50,7 +50,7 @@ const ownerSendTarget = (
 });
 
 describeWithEnv("owner refund revision fences", { db: true }, () => {
-  test("a stale owner send cannot touch a newer ready revision", async () => {
+  it("a stale owner send cannot touch a newer ready revision", async () => {
     const {
       answer: rendered,
       dependencies,
@@ -102,7 +102,7 @@ describeWithEnv("owner refund revision fences", { db: true }, () => {
     ).toEqual(before);
   });
 
-  test("an owner send reports a revision won after its provider read", async () => {
+  it("an owner send reports a revision won after its provider read", async () => {
     const { answer: prepared, payment } = await prepareReady(
       "txn-owner-send-cas-race",
     );

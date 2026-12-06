@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import {
   dayCountPriceStatements,
@@ -115,7 +115,7 @@ describe("dayCountPriceStatements", () => {
   ];
 
   for (const [name, listingId, dayPrices, rows] of cases) {
-    test(name, () => {
+    it(name, () => {
       expectScopedReplace(
         dayCountPriceStatements(listingId, dayPrices),
         dayCountDelete,
@@ -157,7 +157,7 @@ describe("groupDayPriceStatements", () => {
   ];
 
   for (const [name, groupId, members, rows] of cases) {
-    test(name, () => {
+    it(name, () => {
       expectGroupDayReplace(groupId, members, rows);
     });
   }
@@ -168,7 +168,7 @@ const groupFlatDelete =
   "DELETE FROM listing_prices WHERE listing_prices.price_id = ? AND listing_prices.price_type = ?";
 
 describe("groupFlatPriceStatements", () => {
-  test("emits a group-scoped delete, then ONE multi-row insert for all overrides", () => {
+  it("emits a group-scoped delete, then ONE multi-row insert for all overrides", () => {
     // A positive override and an explicit free (0) both get a row.
     expectScopedReplace(
       groupFlatPriceStatements(12, [
@@ -185,7 +185,7 @@ describe("groupFlatPriceStatements", () => {
     );
   });
 
-  test("skips members with a null or absent price (no override → no row)", () => {
+  it("skips members with a null or absent price (no override → no row)", () => {
     // Only the delete plus the one real override survive.
     expectScopedReplace(
       groupFlatPriceStatements(3, [
@@ -199,7 +199,7 @@ describe("groupFlatPriceStatements", () => {
     );
   });
 
-  test("emits only the group-scoped delete when there are no members", () => {
+  it("emits only the group-scoped delete when there are no members", () => {
     expectScopedReplace(groupFlatPriceStatements(7, []), groupFlatDelete, [
       "7",
       "group",
@@ -208,15 +208,15 @@ describe("groupFlatPriceStatements", () => {
 });
 
 describe("removeGroupPricesStatement", () => {
-  test("returns null when no groups are being left", () => {
+  it("returns null when no groups are being left", () => {
     expect(removeGroupPricesStatement([5], [])).toBeNull();
   });
 
-  test("returns null when no listings are named", () => {
+  it("returns null when no listings are named", () => {
     expect(removeGroupPricesStatement([], [1])).toBeNull();
   });
 
-  test("drops the listing's flat + per-day rows for each left group in one statement", () => {
+  it("drops the listing's flat + per-day rows for each left group in one statement", () => {
     const stmt = removeGroupPricesStatement([5], [1, 12])!;
     // Flat rows matched by exact group id; per-day rows by the "<id>/%" glob (the
     // trailing "/" keeps group 1's glob from matching group 12's price_ids).
@@ -227,7 +227,7 @@ describe("removeGroupPricesStatement", () => {
     ]);
   });
 
-  test("drops several listings' rows for one left group in one statement", () => {
+  it("drops several listings' rows for one left group in one statement", () => {
     const stmt = removeGroupPricesStatement([5, 6, 7], [1])!;
     expect(placed(stmt).args).toEqual([5, 6, 7, "1", "1/%"]);
     assertStringIncludes(placed(stmt).sql, "listing_id IN (?, ?, ?)");
@@ -235,7 +235,7 @@ describe("removeGroupPricesStatement", () => {
 });
 
 describeWithEnv("listing_prices persistence", { db: true }, () => {
-  test("admin create writes day_count rows and projects them back on read", async () => {
+  it("admin create writes day_count rows and projects them back on read", async () => {
     // day_prices is no longer a column — the write path persists day_count rows,
     // and the entity's day_prices is projected back from them on read.
     const listing = await createDayPricedListing({ 1: 400, 3: 1000 });
@@ -250,7 +250,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     expect(await getListingDayPrices(listing.id)).toEqual({ 1: 400, 3: 1000 });
   });
 
-  test("editing day prices replaces the day_count rows (a dropped count is removed)", async () => {
+  it("editing day prices replaces the day_count rows (a dropped count is removed)", async () => {
     const listing = await createDayPricedListing({ 1: 500, 2: 800 });
     expect(await getListingDayPrices(listing.id)).toEqual({ 1: 500, 2: 800 });
     // Remove the 2-day price and raise the 1-day price.
@@ -263,7 +263,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     expect(edited.dayPrices).toEqual({ 1: 550 });
   });
 
-  test("a day-count row whose price is not a number fails the read loudly", async () => {
+  it("a day-count row whose price is not a number fails the read loudly", async () => {
     // Before the parse, a drifted row let parseDayPrices quietly drop the day
     // from the projection, so an editor read a price that was not the stored
     // one — or none at all.
@@ -276,21 +276,21 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     );
   });
 
-  test("deleting a listing removes its price rows", async () => {
+  it("deleting a listing removes its price rows", async () => {
     const listing = await createDayPricedListing({ 1: 640 });
     expect((await priceRows(listing.id)).length).toBe(2);
     await deleteListing(listing.id);
     expect(await priceRows(listing.id)).toEqual([]);
   });
 
-  test("updating a missing listing writes no price rows", async () => {
+  it("updating a missing listing writes no price rows", async () => {
     // The table wrapper only re-syncs when the update returns a row; a missing
     // id yields null and must not touch listing_prices.
     expect(await updateListing(987655, { unitPrice: 500 })).toBeNull();
     expect(await priceRows(987655)).toEqual([]);
   });
 
-  test("updating day prices directly via the wrapper replaces the day_count rows", async () => {
+  it("updating day prices directly via the wrapper replaces the day_count rows", async () => {
     const listing = await createDayPricedListing({ 1: 400 });
     const updated = await updateListing(listing.id, {
       customisableDays: true,
@@ -301,7 +301,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     expect(await getListingDayPrices(listing.id)).toEqual({ 2: 900, 3: 1300 });
   });
 
-  test("a partial update that omits day prices leaves the day_count rows intact", async () => {
+  it("a partial update that omits day prices leaves the day_count rows intact", async () => {
     const listing = await createDayPricedListing({ 1: 400, 2: 700 });
     // A direct partial update (no dayPrices) must not clobber the day_count rows.
     const row = await updateListing(listing.id, { active: false });
@@ -327,7 +327,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
       sql`INSERT INTO group_listings (group_id, listing_id) VALUES (${groupId}, ${listingId})`,
     );
 
-  test("getGroupDayPrices folds only its own group's current members — a prefix-sharing id never matches and a removed member's stale rows are invisible", async () => {
+  it("getGroupDayPrices folds only its own group's current members — a prefix-sharing id never matches and a removed member's stale rows are invisible", async () => {
     await seedMembership(1, 5);
     await seedGroupDayRow(5, "1/2", 700);
     await seedGroupDayRow(5, "1/3", 900);
@@ -344,7 +344,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     expect(map.has(16)).toBe(false);
   });
 
-  test("getGroupDayPricesByGroupIds splits rows by group and skips unrequested groups and stale rows", async () => {
+  it("getGroupDayPricesByGroupIds splits rows by group and skips unrequested groups and stale rows", async () => {
     await seedMembership(21, 7);
     await seedMembership(21, 17);
     await seedMembership(22, 8);

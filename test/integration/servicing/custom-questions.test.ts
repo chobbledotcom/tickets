@@ -14,7 +14,7 @@
  */
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
@@ -59,7 +59,7 @@ const listingWithAnsweredHold = async () => {
 };
 
 describeWithEnv("servicing §11 — custom questions", { db: true }, () => {
-  test("create-mode loader returns the selected listings' questions (no attendee id)", async () => {
+  it("create-mode loader returns the selected listings' questions (no attendee id)", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "L" });
     const { questionId } = await attachQuestion(listing.id);
     const { questions } = await getQuestionsWithListingIds([listing.id]);
@@ -69,7 +69,7 @@ describeWithEnv("servicing §11 — custom questions", { db: true }, () => {
     );
   });
 
-  test("answers entered at creation are saved against the new servicing id", async () => {
+  it("answers entered at creation are saved against the new servicing id", async () => {
     const { id, questionId, answerId } = await listingWithAnsweredHold();
     expect(await answersFor(id)).toContainEqual({
       answer_id: answerId,
@@ -77,7 +77,7 @@ describeWithEnv("servicing §11 — custom questions", { db: true }, () => {
     });
   });
 
-  test("editing a servicing event saves its answers", async () => {
+  it("editing a servicing event saves its answers", async () => {
     const { id, listing, answerId } = await listingWithAnsweredHold();
     // Save an edit with the answer still selected: it persists (no answer drop).
     await updateServicingEvent(id, {
@@ -90,7 +90,7 @@ describeWithEnv("servicing §11 — custom questions", { db: true }, () => {
     expect(rows[0]?.answer_id).toBe(answerId);
   });
 
-  test("saving a servicing event without questionAnswers preserves existing answers", async () => {
+  it("saving a servicing event without questionAnswers preserves existing answers", async () => {
     // Regression: the admin form no longer renders question fields, so
     // updateServicingEvent receives no questionAnswers. Previously this wiped
     // all stored answers because saveAttendeeAnswers deletes before re-inserting.

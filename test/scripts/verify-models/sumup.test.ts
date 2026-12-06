@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   RECOVERY_EVENTS,
@@ -13,7 +13,7 @@ import { registeredModel } from "./registered-model.ts";
 
 const { data: sumupModelData, controls } = registeredModel("SumupRecovery");
 
-test("the checkout-identity control retains an id but loses reader agreement", async () => {
+it("the checkout-identity control retains an id but loses reader agreement", async () => {
   const clean = records(await sumupModelData(), "RecoveryMoves");
   const corrupted = records(await controls[0].data(), "RecoveryMoves");
   expect(
@@ -34,7 +34,7 @@ test("the checkout-identity control retains an id but loses reader agreement", a
 });
 
 describe("SumUp recovery checker data", () => {
-  test("keeps paid evidence separate from money that can be pruned", async () => {
+  it("keeps paid evidence separate from money that can be pruned", async () => {
     const data = await sumupModelData();
     const facts = records(data, "RecoveryNodeFacts");
 
@@ -74,7 +74,7 @@ describe("SumUp recovery checker data", () => {
     );
   });
 
-  test("carries checkout id presence and reader agreement into live moves", async () => {
+  it("carries checkout id presence and reader agreement into live moves", async () => {
     const data = await sumupModelData();
     const representatives = records(data, "RecoveryRepresentatives");
     const moves = records(data, "RecoveryMoves");
@@ -134,7 +134,7 @@ describe("SumUp recovery checker data", () => {
     );
   });
 
-  test("classifies reads as checks without classifying checkout creation", async () => {
+  it("classifies reads as checks without classifying checkout creation", async () => {
     const data = await sumupModelData();
     const checks = members(data, "CheckEvents");
     expect(checks).toEqual(
@@ -158,7 +158,7 @@ describe("SumUp recovery checker data", () => {
     expect(members(data, "CheckableStates")).not.toContain("unpaid");
   });
 
-  test("omits refusals and continues through later representatives and events", async () => {
+  it("omits refusals and continues through later representatives and events", async () => {
     const moves = records(await sumupModelData(), "RecoveryMoves");
     expect(moves.some((move) => move.sourceState === "finished")).toBe(false);
     expect(moves.some((move) => move.sourceState === "unpaid")).toBe(false);
@@ -185,7 +185,7 @@ describe("SumUp recovery checker data", () => {
     });
   });
 
-  test("preserves a checkout-id-free output from an allowed live transition", async () => {
+  it("preserves a checkout-id-free output from an allowed live transition", async () => {
     // A temporary no-id self-loop exercises the output fact with the real reader.
     const original = Object.getOwnPropertyDescriptor(
       RECOVERY_MOVES.staged,
@@ -214,7 +214,7 @@ describe("SumUp recovery checker data", () => {
     }
   });
 
-  test("records checkout id disagreement instead of inventing reader evidence", async () => {
+  it("records checkout id disagreement instead of inventing reader evidence", async () => {
     const node = RECOVERY_NODES.find((node) => node.id === "finished");
     if (!node) throw new Error("Missing finished recovery fixture");
     const row = requireValue(
@@ -239,7 +239,7 @@ describe("SumUp recovery checker data", () => {
     }
   });
 
-  test("aborts when a declared move fails to write the required checkout id", async () => {
+  it("aborts when a declared move fails to write the required checkout id", async () => {
     const created = RECOVERY_EVENTS.find(
       (event) => event.id === "checkout_created",
     );

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 
 /** One rule case: what it checks, the input, and the refusal, or null when
  *  the rule passes the input through unchanged. */
@@ -14,7 +14,7 @@ export const describeRuleCases = <Input>(
 ): void => {
   describe(title, () => {
     for (const [name, input, error] of cases) {
-      test(name, () => {
+      it(name, () => {
         expect(rule(input)).toEqual(
           error === null ? { ok: true, value: input } : { error, ok: false },
         );

@@ -1,17 +1,17 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { findIssues } from "#scripts/check-empty-catch/rules.ts";
 
 describe("check-empty-catch rules", () => {
-  test("flags a catch block that holds nothing", () => {
+  it("flags a catch block that holds nothing", () => {
     const issues = findIssues("one.ts", "try {\n  save();\n} catch (e) {}\n");
     expect(issues).toHaveLength(1);
     expect(issues[0]?.caught).toBe("catch (e)");
     expect(issues[0]?.line).toBe(3);
   });
 
-  test("flags a parameterless empty catch, inside a nested function", () => {
+  it("flags a parameterless empty catch, inside a nested function", () => {
     const issues = findIssues(
       "two.ts",
       "const run = () => {\n  try {\n    save();\n  } catch {}\n};\n",
@@ -21,7 +21,7 @@ describe("check-empty-catch rules", () => {
     expect(issues[0]?.line).toBe(4);
   });
 
-  test("lets a catch that states its fallback in a comment stand", () => {
+  it("lets a catch that states its fallback in a comment stand", () => {
     expect(
       findIssues(
         "three.ts",
@@ -30,7 +30,7 @@ describe("check-empty-catch rules", () => {
     ).toEqual([]);
   });
 
-  test("lets a catch that recovers stand", () => {
+  it("lets a catch that recovers stand", () => {
     expect(
       findIssues(
         "four.ts",
@@ -39,7 +39,7 @@ describe("check-empty-catch rules", () => {
     ).toEqual([]);
   });
 
-  test("flags a swallowed promise callback", () => {
+  it("flags a swallowed promise callback", () => {
     const issues = findIssues(
       "five.ts",
       "addPendingWork(touch().catch(() => {}));\n",
@@ -49,7 +49,7 @@ describe("check-empty-catch rules", () => {
     expect(issues[0]?.line).toBe(1);
   });
 
-  test("lets a promise callback that states its fallback stand", () => {
+  it("lets a promise callback that states its fallback stand", () => {
     expect(
       findIssues(
         "seven.ts",
@@ -58,25 +58,25 @@ describe("check-empty-catch rules", () => {
     ).toEqual([]);
   });
 
-  test("lets a promise callback that recovers stand", () => {
+  it("lets a promise callback that recovers stand", () => {
     expect(findIssues("eight.ts", "touch().catch(() => save());\n")).toEqual(
       [],
     );
   });
 
-  test("leaves an empty callback on another member alone", () => {
+  it("leaves an empty callback on another member alone", () => {
     expect(findIssues("nine.ts", "items.map(() => {});\n")).toEqual([]);
   });
 
-  test("leaves a catch call with no callback alone", () => {
+  it("leaves a catch call with no callback alone", () => {
     expect(findIssues("ten.ts", "touch().catch();\n")).toEqual([]);
   });
 
-  test("leaves a named handler alone, empty or not", () => {
+  it("leaves a named handler alone, empty or not", () => {
     expect(findIssues("eleven.ts", "touch().catch(handleIt);\n")).toEqual([]);
   });
 
-  test("flags an empty function-expression callback", () => {
+  it("flags an empty function-expression callback", () => {
     const issues = findIssues(
       "thirteen.ts",
       "touch().catch(function () {});\n",
@@ -85,13 +85,13 @@ describe("check-empty-catch rules", () => {
     expect(issues[0]?.caught).toBe(".catch");
   });
 
-  test("flags an empty callback reached through a computed catch", () => {
+  it("flags an empty callback reached through a computed catch", () => {
     const issues = findIssues("fourteen.ts", 'touch()["catch"](() => {});\n');
     expect(issues).toHaveLength(1);
     expect(issues[0]?.caught).toBe(".catch");
   });
 
-  test("flags an empty rejection handler passed to then", () => {
+  it("flags an empty rejection handler passed to then", () => {
     // Spelled computed so the repo's own no-.then rule does not read the
     // fixture as a real call.
     const issues = findIssues(
@@ -103,27 +103,27 @@ describe("check-empty-catch rules", () => {
     expect(issues[0]?.line).toBe(1);
   });
 
-  test("leaves a then call with no rejection handler alone", () => {
+  it("leaves a then call with no rejection handler alone", () => {
     expect(findIssues("seventeen.ts", 'touch()["then"](useIt);\n')).toEqual([]);
   });
 
-  test("lets a recovering then rejection handler stand", () => {
+  it("lets a recovering then rejection handler stand", () => {
     expect(
       findIssues("eighteen.ts", 'touch()["then"](useIt, () => save());\n'),
     ).toEqual([]);
   });
 
-  test("leaves a computed member with a non-string key alone", () => {
+  it("leaves a computed member with a non-string key alone", () => {
     expect(findIssues("fifteen.ts", "touch()[0](() => {});\n")).toEqual([]);
   });
 
-  test("lets a callback that recovers inside braces stand", () => {
+  it("lets a callback that recovers inside braces stand", () => {
     expect(
       findIssues("twelve.ts", "touch().catch(() => {\n  save();\n});\n"),
     ).toEqual([]);
   });
 
-  test("reports the finding with the rule's fix", () => {
+  it("reports the finding with the rule's fix", () => {
     const [issue] = findIssues("six.ts", "try {\n} catch (e) {}\n");
     expect(issue?.rule).toBe("empty-catch");
     assertStringIncludes(issue?.problem ?? "", "no statement");

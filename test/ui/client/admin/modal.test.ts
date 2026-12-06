@@ -1,7 +1,7 @@
 /** DOM contracts for the admin modal shell. Browser contracts cover layout. */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   allowAdminModalLeave,
@@ -35,7 +35,7 @@ import {
 describe("the admin modal shell", () => {
   afterEach(cleanupModals);
 
-  test("opens a window with its title, its controls, and the content", () => {
+  it("opens a window with its title, its controls, and the content", () => {
     const window = page();
     const content = document.createElement("div");
     content.textContent = "Preview text";
@@ -63,7 +63,7 @@ describe("the admin modal shell", () => {
     ).toBe(true);
   });
 
-  test("refuses settings that break the schema", () => {
+  it("refuses settings that break the schema", () => {
     page();
     const broken = [
       { key: "only", title: "T" },
@@ -77,12 +77,12 @@ describe("the admin modal shell", () => {
     }
   });
 
-  test("refuses to open without the page's template", () => {
+  it("refuses to open without the page's template", () => {
     const window = page("<p>No template here</p>");
     expect(() => open(window)).toThrow("Missing element: template#admin-modal");
   });
 
-  test("raises a modal already open under the same key", () => {
+  it("raises a modal already open under the same key", () => {
     const window = page();
     const first = open(window);
     const raised = open(window, { ...SETTINGS, title: "Other words" });
@@ -96,7 +96,7 @@ describe("the admin modal shell", () => {
     ).toBe("First");
   });
 
-  test("stacks the windows in the order they were used", () => {
+  it("stacks the windows in the order they were used", () => {
     const window = page();
     const first = open(window);
     const second = open(window, OTHER_SETTINGS);
@@ -108,7 +108,7 @@ describe("the admin modal shell", () => {
     expect(stackOf(window)).toEqual([1001, 1000]);
   });
 
-  test("closing one window leaves the rest in order", () => {
+  it("closing one window leaves the rest in order", () => {
     const window = page();
     const first = open(window);
     const second = open(window, OTHER_SETTINGS);
@@ -126,7 +126,7 @@ describe("the admin modal shell", () => {
     expect(second.isConnected).toBe(false);
   });
 
-  test("reopens after native close without a queued old close removing it", () => {
+  it("reopens after native close without a queued old close removing it", () => {
     const window = page();
     const first = open(window);
     first.open = false;
@@ -137,7 +137,7 @@ describe("the admin modal shell", () => {
     expect(dialogsIn(window)).toEqual([second]);
   });
 
-  test("drags the window from its title bar with a captured pointer", () => {
+  it("drags the window from its title bar with a captured pointer", () => {
     const ready = dragPage();
     pressTitleBar(ready);
     expect(ready.capture.captured).toEqual([7]);
@@ -156,7 +156,7 @@ describe("the admin modal shell", () => {
     expect(ready.dialog.classList.contains("is-dragging")).toBe(false);
   });
 
-  test("keeps a drag bound to its first pointer", () => {
+  it("keeps a drag bound to its first pointer", () => {
     const ready = dragPage();
     pressTitleBar(ready);
     for (const type of ["pointerdown", "pointermove", "pointerup"]) {
@@ -170,7 +170,7 @@ describe("the admin modal shell", () => {
   });
 
   for (const stop of ["pointercancel", "lostpointercapture"]) {
-    test(`stops the drag after ${stop}`, () => {
+    it(`stops the drag after ${stop}`, () => {
       const ready = dragPage();
       pressTitleBar(ready);
       fireEvent(
@@ -187,7 +187,7 @@ describe("the admin modal shell", () => {
     });
   }
 
-  test("keeps the window inside the screen on every drag move", () => {
+  it("keeps the window inside the screen on every drag move", () => {
     const ready = dragPage();
     pressTitleBar(ready);
     movePointer(ready, 5000, 5000);
@@ -200,7 +200,7 @@ describe("the admin modal shell", () => {
     expect(placed(ready.dialog)).toEqual({ left: 0, top: 0 });
   });
 
-  test("keeps an oversized window's title bar and controls on the screen", () => {
+  it("keeps an oversized window's title bar and controls on the screen", () => {
     const ready = dragPage(2000, 2000);
     pressTitleBar(ready);
     movePointer(ready, 50, 50);
@@ -211,7 +211,7 @@ describe("the admin modal shell", () => {
     });
   });
 
-  test("does not start a drag from a control or with another button", () => {
+  it("does not start a drag from a control or with another button", () => {
     const ready = dragPage();
     const close = requireElement<HTMLButtonElement>(
       ready.dialog,
@@ -226,7 +226,7 @@ describe("the admin modal shell", () => {
     expect(ready.dialog.classList.contains("is-dragging")).toBe(false);
   });
 
-  test("does not drag on a full-screen shape", () => {
+  it("does not drag on a full-screen shape", () => {
     const ready = dragPage();
     Object.defineProperty(ready.window, "matchMedia", {
       value: () => ({ matches: true }),
@@ -236,7 +236,7 @@ describe("the admin modal shell", () => {
     expect(ready.capture.captured).toEqual([]);
   });
 
-  test("ignores a pointer move and a release with no press", () => {
+  it("ignores a pointer move and a release with no press", () => {
     const ready = dragPage();
     const start = placed(ready.dialog);
     movePointer(ready, 10, 10);
@@ -246,7 +246,7 @@ describe("the admin modal shell", () => {
     expect(ready.capture.released).toEqual([]);
   });
 
-  test("minimises to the title bar and opens again from that bar", () => {
+  it("minimises to the title bar and opens again from that bar", () => {
     const ready = dragPage();
     const title = requireElement<HTMLElement>(
       ready.dialog,
@@ -277,7 +277,7 @@ describe("the admin modal shell", () => {
     expect(placed(ready.dialog)).toEqual(moved);
   });
 
-  test("opens a minimised window from its own button, but not from a control", () => {
+  it("opens a minimised window from its own button, but not from a control", () => {
     const { dialog, window } = oneWindow();
     const minimise = requireElement<HTMLButtonElement>(
       dialog,
@@ -296,7 +296,7 @@ describe("the admin modal shell", () => {
     expect(dialogsIn(window)).toHaveLength(0);
   });
 
-  test("warns before the page unloads while any window is open", () => {
+  it("warns before the page unloads while any window is open", () => {
     const window = page();
     const first = open(window);
     const second = open(window, OTHER_SETTINGS);
@@ -316,7 +316,7 @@ describe("the admin modal shell", () => {
     expect(last.defaultPrevented).toBe(false);
   });
 
-  test("lets a modal form leave without the warning", () => {
+  it("lets a modal form leave without the warning", () => {
     const window = page();
     open(window);
 
@@ -329,7 +329,7 @@ describe("the admin modal shell", () => {
     expect(refused.defaultPrevented).toBe(true);
   });
 
-  test("returns the existing content without replacing it on duplicate open", () => {
+  it("returns the existing content without replacing it on duplicate open", () => {
     const window = page();
     const content = document.createElement("div");
     content.textContent = "Fetched images";
@@ -342,7 +342,7 @@ describe("the admin modal shell", () => {
     expect(replacement.isConnected).toBe(false);
   });
 
-  test("closes by key synchronously and preserves an immediately reopened shell", () => {
+  it("closes by key synchronously and preserves an immediately reopened shell", () => {
     const window = page();
     const first = open(window);
     closeAdminModal(SETTINGS.key);

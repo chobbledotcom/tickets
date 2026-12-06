@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getContactRecord,
   getVisits,
@@ -18,13 +18,13 @@ const rowExists = async (hash: string): Promise<boolean> =>
   (await getVisits(hash)) > 0;
 
 describeWithEnv("contact activity from bookings", { db: true }, () => {
-  test("booking with an email records a visit", async () => {
+  it("booking with an email records a visit", async () => {
     const listing = await createTestListing({ maxAttendees: 5, name: "Gig" });
     await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
     expect(await getVisits(await hashEmail("alice@example.com"))).toBe(1);
   });
 
-  test("booking with a phone records a phone visit", async () => {
+  it("booking with a phone records a phone visit", async () => {
     const listing = await createTestListing({ maxAttendees: 5, name: "Gig" });
     await createTestAttendeeDirect(
       listing.id,
@@ -36,7 +36,7 @@ describeWithEnv("contact activity from bookings", { db: true }, () => {
     expect(await getVisits(await hashPhone("07700 900222"))).toBe(1);
   });
 
-  test("a multi-listing order records one visit, not one per booking", async () => {
+  it("a multi-listing order records one visit, not one per booking", async () => {
     const a = await createTestListing({ maxAttendees: 5, name: "A" });
     const b = await createTestListing({ maxAttendees: 5, name: "B" });
     const { attendeesApi } = await import("#db/attendees/api.ts");
@@ -49,13 +49,13 @@ describeWithEnv("contact activity from bookings", { db: true }, () => {
     expect(await getVisits(await hashEmail("multi@example.com"))).toBe(1);
   });
 
-  test("booking without an email or phone records no row", async () => {
+  it("booking without an email or phone records no row", async () => {
     const listing = await createTestListing({ maxAttendees: 5, name: "Gig" });
     await createTestAttendeeDirect(listing.id, "Nameless", "");
     expect(await rowExists(await hashEmail(""))).toBe(false);
   });
 
-  test("a default order counts as a public booking", async () => {
+  it("a default order counts as a public booking", async () => {
     const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "Pub" });
     await bookTestAttendee(
@@ -71,7 +71,7 @@ describeWithEnv("contact activity from bookings", { db: true }, () => {
     expect(record.adminBookingCount).toBe(0);
   });
 
-  test("an admin-source order counts as an admin booking", async () => {
+  it("an admin-source order counts as an admin booking", async () => {
     const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "Adm" });
     const { attendeesApi } = await import("#db/attendees/api.ts");

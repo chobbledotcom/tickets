@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import {
@@ -29,12 +29,12 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
   const errorSpy = useErrorLogSpy();
 
   describe("GET /payment/cancel", () => {
-    test("returns error for missing session_id", async () => {
+    it("returns error for missing session_id", async () => {
       const response = await handleRequest(mockRequest("/payment/cancel"));
       await expectHtmlResponse(response, 400, "Invalid payment callback");
     });
 
-    test("returns error when session not found", async () => {
+    it("returns error when session not found", async () => {
       const { stub } = await import("@std/testing/mock");
       const { stripeApi } = await import("#shared/stripe.ts");
       await setupStripe();
@@ -57,7 +57,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("returns error for invalid session metadata", async () => {
+    it("returns error for invalid session metadata", async () => {
       await setupStripe();
 
       await withMocks(
@@ -83,7 +83,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("refunds and refuses a paid session the boundary could not read", async () => {
+    it("refunds and refuses a paid session the boundary could not read", async () => {
       await setupStripe();
 
       const { stripePaymentProvider } = await import(
@@ -139,7 +139,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
     // The page itself, and which page it offers to try again, are covered
     // directly in test/features/api/payment-processing/cancel.test.ts. This
     // one proves the route reaches it for a real checkout.
-    test("renders the cancel page for a real checkout", async () => {
+    it("renders the cancel page for a real checkout", async () => {
       const listing = await createStripeTestListing();
 
       await withMocks(

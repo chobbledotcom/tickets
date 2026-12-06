@@ -9,7 +9,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Page } from "playwright";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -57,7 +57,7 @@ describeWithBrowser(
       return dialog;
     };
 
-    test("opens the picker over the saved picture and appends a choice", async () => {
+    it("opens the picker over the saved picture and appends a choice", async () => {
       const { listing, images } = await listingWithImages("Gallery edit", [
         "Harbour",
       ]);
@@ -123,7 +123,7 @@ describeWithBrowser(
       });
     });
 
-    test("removes a saved picture and persists the remaining one", async () => {
+    it("removes a saved picture and persists the remaining one", async () => {
       const { listing, images } = await listingWithImages("Gallery remove", [
         "Harbour",
         "Lighthouse",

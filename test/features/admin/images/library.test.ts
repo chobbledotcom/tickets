@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getAllImages } from "#db/images.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -44,7 +44,7 @@ describeWithEnv(
   "admin image library list and upload",
   { db: true, storage: "cdn" },
   () => {
-    test("lists the images while storage is on, and none while it is off", async () => {
+    it("lists the images while storage is on, and none while it is off", async () => {
       await makeImage("Sunrise banner");
       await expectHtmlResponse(
         await adminGet("/admin/images"),
@@ -70,7 +70,7 @@ describeWithEnv(
         ),
       );
 
-    test("sends an upload with no file back to the upload form", async () => {
+    it("sends an upload with no file back to the upload form", async () => {
       const response = await postWithoutFile({
         altText: "Missing file alt",
         name: "Missing file",
@@ -84,7 +84,7 @@ describeWithEnv(
       expect(await getAllImages()).toEqual([]);
     });
 
-    test("an upload creates the image, logs it, and opens its edit page", async () => {
+    it("an upload creates the image, logs it, and opens its edit page", async () => {
       await withStorageMock(async () => {
         const response = await postImageUpload(
           "/admin/images",
@@ -133,7 +133,7 @@ describeWithEnv(
       );
 
     describe("the edit page", () => {
-      test("offers news posts to an owner, and not to a manager", async () => {
+      it("offers news posts to an owner, and not to a manager", async () => {
         const post = await createTestNewsPost("Linkable post");
         const listing = await createTestListing({ name: "Linkable listing" });
         const image = await makeImage("Library image");
@@ -166,7 +166,7 @@ describeWithEnv(
     };
 
     describe("saving the edit form", () => {
-      test("blocks a manager from an image a news post uses, with an error flash", async () => {
+      it("blocks a manager from an image a news post uses, with an error flash", async () => {
         const image = await imageOnNewsPost("Managed image", "Guarded post");
         const managerCookie = await createTestManagerSession();
 
@@ -193,7 +193,7 @@ describeWithEnv(
           newsLinkedNames: ["Renamed"],
         },
       ]) {
-        test(name, async () => {
+        it(name, async () => {
           const post = await createTestNewsPost("Linked post");
           const listing = await createTestListing({ name: "Linked listing" });
           const image = await makeImage("Free image");

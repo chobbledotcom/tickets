@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   type CoverageFailure,
@@ -61,13 +61,13 @@ const runWithCapturedErrors = async <Result>(
 };
 
 describe("findCoverageFailures", () => {
-  test("returns null when no record names a source file", () => {
+  it("returns null when no record names a source file", () => {
     expect(findCoverageFailures("end_of_record\nDA:1,0\nend_of_record\n")).toBe(
       null,
     );
   });
 
-  test("reports uncovered lines and branches with their line numbers", () => {
+  it("reports uncovered lines and branches with their line numbers", () => {
     const failures = findCoverageFailures(failingRecord("/tmp/probe.ts"))!;
 
     expect(failures.length).toBe(1);
@@ -86,7 +86,7 @@ describe("findCoverageFailures", () => {
     });
   });
 
-  test("keeps a relative SF path as the file name", () => {
+  it("keeps a relative SF path as the file name", () => {
     const failures = findCoverageFailures(
       linesOf("src/rel.ts", ["DA:1,0", "LF:1", "LH:0"]),
     )!;
@@ -95,7 +95,7 @@ describe("findCoverageFailures", () => {
     expect(failures[0]?.sourceFile).toBe("src/rel.ts");
   });
 
-  test("drops files that the gate excludes by name", () => {
+  it("drops files that the gate excludes by name", () => {
     const excluded = failingRecord(
       `${projectRoot}/scripts/compact-test-reporter.ts`,
     );
@@ -105,7 +105,7 @@ describe("findCoverageFailures", () => {
     );
   });
 
-  test("reports a lines-only failure when branch totals are healthy", () => {
+  it("reports a lines-only failure when branch totals are healthy", () => {
     const failures = findCoverageFailures(
       linesOf("/tmp/lines-only.ts", [
         "DA:1,4",
@@ -121,7 +121,7 @@ describe("findCoverageFailures", () => {
     expect(failures[0]?.branches).toBe(undefined);
   });
 
-  test("counts fewer hits than found lines as gaps with no line numbers", () => {
+  it("counts fewer hits than found lines as gaps with no line numbers", () => {
     const failures = findCoverageFailures(
       linesOf("/tmp/unknown-lines.ts", [
         "DA:1,9",
@@ -136,7 +136,7 @@ describe("findCoverageFailures", () => {
     expect(failures[0]?.lines).toEqual({ covered: 2, total: 3, uncovered: [] });
   });
 
-  test("reports a branches-only failure when line totals are missing", () => {
+  it("reports a branches-only failure when line totals are missing", () => {
     const failures = findCoverageFailures(
       linesOf("/tmp/branches-only.ts", ["BRDA:5,0,0,0", "BRF:2", "BRH:1"]),
     )!;
@@ -149,7 +149,7 @@ describe("findCoverageFailures", () => {
     expect(failures[0]?.lines).toBe(undefined);
   });
 
-  test("reports nothing for records whose metrics are complete", () => {
+  it("reports nothing for records whose metrics are complete", () => {
     const failures = findCoverageFailures(
       cleanRecord("src/clean.ts") + failingRecord("/x.ts"),
     )!;
@@ -160,7 +160,7 @@ describe("findCoverageFailures", () => {
 });
 
 describe("printFailureSummary", () => {
-  test("prints source lines around each uncovered line", async () => {
+  it("prints source lines around each uncovered line", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "sourced.txt");
       await Deno.writeTextFile(
@@ -189,7 +189,7 @@ describe("printFailureSummary", () => {
     });
   });
 
-  test("prints no snippet block when the source file is missing", async () => {
+  it("prints no snippet block when the source file is missing", async () => {
     const failure: CoverageFailure = {
       branches: { covered: 0, total: 1, uncovered: [1] },
       file: "gone.ts",
@@ -203,7 +203,7 @@ describe("printFailureSummary", () => {
     assert(!text.includes("snippets"));
   });
 
-  test("prints snippets for a failure that only has branches", async () => {
+  it("prints snippets for a failure that only has branches", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "branchy.txt");
       await Deno.writeTextFile(source, "alpha\nbeta\ngamma\n");
@@ -220,7 +220,7 @@ describe("printFailureSummary", () => {
     });
   });
 
-  test("prints the unknown range when no line is dead", async () => {
+  it("prints the unknown range when no line is dead", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "unknown.txt");
       await Deno.writeTextFile(source, "only one line here\n");
@@ -237,7 +237,7 @@ describe("printFailureSummary", () => {
     });
   });
 
-  test("caps the visible snippet lines and counts the rest", async () => {
+  it("caps the visible snippet lines and counts the rest", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "long.txt");
       await Deno.writeTextFile(
@@ -270,7 +270,7 @@ describe("printCoverageReport", () => {
       linesOf("/tmp/x.ts", ["DA:1,0", "LF:1", "LH:0", "BRF:0", "BRH:0"]),
     )!;
 
-  test("returns 0 and names the clean state for no failures", async () => {
+  it("returns 0 and names the clean state for no failures", async () => {
     const logged = spy(console, "log");
     try {
       expect(await printCoverageReport([])).toBe(0);
@@ -283,11 +283,11 @@ describe("printCoverageReport", () => {
     );
   });
 
-  test("returns 1 for missing coverage data", async () => {
+  it("returns 1 for missing coverage data", async () => {
     expect(await printCoverageReport(null)).toBe(1);
   });
 
-  test("returns 1 for failures and prints the rules", async () => {
+  it("returns 1 for failures and prints the rules", async () => {
     const { errors, result } = await runWithCapturedErrors(() =>
       printCoverageReport(withLinesFailing()),
     );
@@ -296,7 +296,7 @@ describe("printCoverageReport", () => {
     assertStringIncludes(errors.join("\n"), "Test quality rules");
   });
 
-  test("prints no GitHub annotations outside a CI run", async () => {
+  it("prints no GitHub annotations outside a CI run", async () => {
     const { errors } = await withEnvironment(
       { GITHUB_ACTIONS: undefined },
       () =>
@@ -306,7 +306,7 @@ describe("printCoverageReport", () => {
     assert(!errors.join("\n").includes("::error"));
   });
 
-  test("prints GitHub annotations in a CI run and caps them", async () => {
+  it("prints GitHub annotations in a CI run and caps them", async () => {
     const entries = Array.from(
       { length: 101 },
       (_, i) => `BRDA:${i + 1},0,0,0`,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -36,19 +36,19 @@ const colorSelectFields = (invalidMessage?: string): Field[] => [
 describe("validateForm", () => {
   beforeAll(() => ensureMessageGroups(["validation"]));
 
-  test("rejects empty required field", () => {
+  it("rejects empty required field", () => {
     const result = validateForm(new FormParams({ name: "" }), requiredName);
     expect(result.valid).toBe(false);
     if (!result.valid) expect(result.error).toBe("Name is required");
   });
 
-  test("rejects whitespace-only required field", () => {
+  it("rejects whitespace-only required field", () => {
     expect(
       validateForm(new FormParams({ name: "   " }), requiredName).valid,
     ).toBe(false);
   });
 
-  test("passes required field with value and trims it", () => {
+  it("passes required field with value and trims it", () => {
     const result = validateForm(
       new FormParams({ name: "  John  " }),
       requiredName,
@@ -57,7 +57,7 @@ describe("validateForm", () => {
     if (result.valid) expect(result.values.name).toBe("John");
   });
 
-  test("parses number field to a numeric value", () => {
+  it("parses number field to a numeric value", () => {
     const fields: Field[] = [
       field({ label: "Qty", name: "qty", required: true, type: "number" }),
     ];
@@ -66,7 +66,7 @@ describe("validateForm", () => {
     if (result.valid) expect(result.values.qty).toBe(42);
   });
 
-  test("returns null for empty optional number", () => {
+  it("returns null for empty optional number", () => {
     const fields: Field[] = [
       field({ label: "Price", name: "price", type: "number" }),
     ];
@@ -75,21 +75,21 @@ describe("validateForm", () => {
     if (result.valid) expect(result.values.price).toBeNull();
   });
 
-  test("returns empty string for empty optional text", () => {
+  it("returns empty string for empty optional text", () => {
     const fields: Field[] = [field({ label: "Note", name: "note" })];
     const result = validateForm(new FormParams({ note: "" }), fields);
     expect(result.valid).toBe(true);
     if (result.valid) expect(result.values.note).toBe("");
   });
 
-  test("returns null for an empty optional select", () => {
+  it("returns null for an empty optional select", () => {
     expect(validateForm(new FormParams(), colorSelectFields())).toEqual({
       valid: true,
       values: { color: null },
     });
   });
 
-  test("runs custom validate function and surfaces its error", () => {
+  it("runs custom validate function and surfaces its error", () => {
     const fields: Field[] = [
       field({
         label: "Code",
@@ -103,7 +103,7 @@ describe("validateForm", () => {
     if (!result.valid) expect(result.error).toBe("Code must be 3 characters");
   });
 
-  test("rejects a value longer than the field's maxlength", () => {
+  it("rejects a value longer than the field's maxlength", () => {
     const fields: Field[] = [
       field({ label: "Bio", maxlength: 5, name: "bio" }),
     ];
@@ -114,7 +114,7 @@ describe("validateForm", () => {
     }
   });
 
-  test("accepts a value exactly at the field's maxlength", () => {
+  it("accepts a value exactly at the field's maxlength", () => {
     const fields: Field[] = [
       field({ label: "Bio", maxlength: 5, name: "bio" }),
     ];
@@ -123,7 +123,7 @@ describe("validateForm", () => {
     if (result.valid) expect(result.values.bio).toBe("abcde");
   });
 
-  test("rejects a non-empty value when maxlength is zero", () => {
+  it("rejects a non-empty value when maxlength is zero", () => {
     const result = validateForm(new FormParams({ bio: "x" }), [
       field({ label: "Bio", maxlength: 0, name: "bio" }),
     ]);
@@ -133,7 +133,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("rejects an input longer than 250 when no maxlength is declared", () => {
+  it("rejects an input longer than 250 when no maxlength is declared", () => {
     const fields: Field[] = [field({ label: "Location", name: "location" })];
     const result = validateForm(
       new FormParams({ location: "L".repeat(251) }),
@@ -145,7 +145,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("accepts an input at exactly 250", () => {
+  it("accepts an input at exactly 250", () => {
     const fields: Field[] = [field({ label: "Location", name: "location" })];
     const result = validateForm(
       new FormParams({ location: "L".repeat(250) }),
@@ -154,7 +154,7 @@ describe("validateForm", () => {
     expect(result.valid).toBe(true);
   });
 
-  test("caps a textarea at the textarea limit when none is declared", () => {
+  it("caps a textarea at the textarea limit when none is declared", () => {
     const long = "T".repeat(10_241);
     const fields: Field[] = [
       field({ label: "Notes", name: "notes", type: "textarea" }),
@@ -166,7 +166,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("skips custom validate for empty optional field", () => {
+  it("skips custom validate for empty optional field", () => {
     const fields: Field[] = [
       field({
         label: "Code",
@@ -177,7 +177,7 @@ describe("validateForm", () => {
     expect(validateForm(new FormParams({ code: "" }), fields).valid).toBe(true);
   });
 
-  test("uses a field parser instead of the built-in value", () => {
+  it("uses a field parser instead of the built-in value", () => {
     const fields: Field[] = [
       field({ label: "Code", name: "code", parse: () => "parsed" }),
     ];
@@ -187,7 +187,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("keeps an explicitly empty required message", () => {
+  it("keeps an explicitly empty required message", () => {
     expect(
       validateForm(new FormParams(), [
         field({
@@ -200,13 +200,13 @@ describe("validateForm", () => {
     ).toEqual({ error: "", valid: false });
   });
 
-  test("keeps an explicitly empty invalid message", () => {
+  it("keeps an explicitly empty invalid message", () => {
     expect(
       validateForm(new FormParams({ color: "blue" }), colorSelectFields("")),
     ).toEqual({ error: "", valid: false });
   });
 
-  test("accepts a declared select value", () => {
+  it("accepts a declared select value", () => {
     expect(
       validateForm(new FormParams({ color: "red" }), colorSelectFields()),
     ).toEqual({
@@ -215,13 +215,13 @@ describe("validateForm", () => {
     });
   });
 
-  test("rejects an undeclared select value with the default message", () => {
+  it("rejects an undeclared select value with the default message", () => {
     expect(
       validateForm(new FormParams({ color: "blue" }), colorSelectFields()),
     ).toEqual({ error: "Color is invalid.", valid: false });
   });
 
-  test("rejects parsers that return unusable values", () => {
+  it("rejects parsers that return unusable values", () => {
     for (const [name, parse] of [
       ["missing", () => null],
       ["infinite", () => Number.POSITIVE_INFINITY],
@@ -234,7 +234,7 @@ describe("validateForm", () => {
     }
   });
 
-  test("leaves a blank box empty instead of reading its default", () => {
+  it("leaves a blank box empty instead of reading its default", () => {
     const fields: Field[] = [
       field({ defaultValue: "fallback", label: "Code", name: "code" }),
     ];
@@ -244,7 +244,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("keeps a submitted value instead of its default", () => {
+  it("keeps a submitted value instead of its default", () => {
     const fields: Field[] = [
       field({ defaultValue: "fallback", label: "Code", name: "code" }),
     ];
@@ -254,7 +254,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("collects checkbox-group values from multiple form entries", () => {
+  it("collects checkbox-group values from multiple form entries", () => {
     const form = new FormParams();
     form.append("days", "Monday");
     form.append("days", "Wednesday");
@@ -263,7 +263,7 @@ describe("validateForm", () => {
     if (result.valid) expect(result.values.days).toBe("Monday,Wednesday");
   });
 
-  test("normalizes checkbox-group values to option order", () => {
+  it("normalizes checkbox-group values to option order", () => {
     const form = new FormParams("days=Wednesday&days=Monday&days=Wednesday");
 
     expect(validateForm(form, dayCheckboxFields())).toEqual({
@@ -272,7 +272,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("rejects a bad checkbox value mixed into valid selections", () => {
+  it("rejects a bad checkbox value mixed into valid selections", () => {
     expect(
       validateForm(
         new FormParams("days=Monday&days=Funday&days=Wednesday"),
@@ -281,13 +281,13 @@ describe("validateForm", () => {
     ).toEqual({ error: "Choose listed days only.", valid: false });
   });
 
-  test("keeps an explicitly empty invalid checkbox message", () => {
+  it("keeps an explicitly empty invalid checkbox message", () => {
     expect(
       validateForm(new FormParams("days=Funday"), dayCheckboxFields("")),
     ).toEqual({ error: "", valid: false });
   });
 
-  test("keeps a custom validation error for a bad checkbox value", () => {
+  it("keeps a custom validation error for a bad checkbox value", () => {
     const fields = dayCheckboxFields();
     fields[0]!.validate = () => "Choose a valid day.";
     expect(validateForm(new FormParams("days=Funday"), fields)).toEqual({
@@ -296,7 +296,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("returns empty string for empty checkbox-group", () => {
+  it("returns empty string for empty checkbox-group", () => {
     const fields: Field[] = [
       field({
         label: "Days",
@@ -310,7 +310,7 @@ describe("validateForm", () => {
     if (result.valid) expect(result.values.days).toBe("");
   });
 
-  test("rejects an empty required checkbox group", () => {
+  it("rejects an empty required checkbox group", () => {
     const fields = dayCheckboxFields();
     fields[0]!.required = true;
     expect(validateForm(new FormParams(), fields)).toEqual({
@@ -319,7 +319,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("runs checkbox-group validation on selected values", () => {
+  it("runs checkbox-group validation on selected values", () => {
     const fields = dayCheckboxFields();
     fields[0]!.validate = () => "Days cannot be combined.";
     expect(
@@ -327,7 +327,7 @@ describe("validateForm", () => {
     ).toEqual({ error: "Days cannot be combined.", valid: false });
   });
 
-  test("does not run checkbox-group validation without a selection", () => {
+  it("does not run checkbox-group validation without a selection", () => {
     const fields = dayCheckboxFields();
     fields[0]!.validate = () => "Unexpected validation.";
     expect(validateForm(new FormParams(), fields)).toEqual({
@@ -336,7 +336,7 @@ describe("validateForm", () => {
     });
   });
 
-  test("skips file fields and returns null", () => {
+  it("skips file fields and returns null", () => {
     const fields: Field[] = [
       field({ label: "Image", name: "image", type: "file" }),
     ];
@@ -350,7 +350,7 @@ describe("validateForm", () => {
       field({ label: "Closes At", name: "closesAt", type: "datetime" }),
     ];
 
-    test("combines date and time parts into a datetime string", () => {
+    it("combines date and time parts into a datetime string", () => {
       const result = validateForm(
         new FormParams({
           closesAtDate: "2099-06-15",
@@ -364,7 +364,7 @@ describe("validateForm", () => {
       }
     });
 
-    test("returns an empty string when both date and time are empty", () => {
+    it("returns an empty string when both date and time are empty", () => {
       const result = validateForm(
         new FormParams({ closesAtDate: "", closesAtTime: "" }),
         datetimeField,
@@ -373,7 +373,7 @@ describe("validateForm", () => {
       if (result.valid) expect(result.values.closesAt).toBe("");
     });
 
-    test("defaults time to 00:00 when only date is provided", () => {
+    it("defaults time to 00:00 when only date is provided", () => {
       const result = validateForm(
         new FormParams({ closesAtDate: "2099-06-15", closesAtTime: "" }),
         datetimeField,
@@ -384,7 +384,7 @@ describe("validateForm", () => {
       }
     });
 
-    test("rejects time without date", () => {
+    it("rejects time without date", () => {
       const result = validateForm(
         new FormParams({ closesAtDate: "", closesAtTime: "14:30" }),
         datetimeField,
@@ -397,7 +397,7 @@ describe("validateForm", () => {
       }
     });
 
-    test("rejects empty required datetime", () => {
+    it("rejects empty required datetime", () => {
       const fields: Field[] = [
         field({
           label: "Closes At",

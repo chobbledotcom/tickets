@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
@@ -82,7 +82,7 @@ describeWithEnv(
   "e2e: multi-day bookings — switching to daily with undated bookings",
   { db: true },
   () => {
-    test("the switch serves the assign page and saves nothing", async () => {
+    it("the switch serves the assign page and saves nothing", async () => {
       const listing = await hallWithTwoBookings();
 
       const response = await postSwitch(listing);
@@ -101,7 +101,7 @@ describeWithEnv(
       for (const row of rows) expect(row.start_at).toBeNull();
     });
 
-    test("a chosen date moves every undated booking and completes the switch", async () => {
+    it("a chosen date moves every undated booking and completes the switch", async () => {
       const listing = await hallWithTwoBookings();
       const day = (await bookableStartDates(listing.id))[0]!;
       await confirmSwitchOfTwo(listing, day);
@@ -120,7 +120,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("a switch that leaves an overflowing group behind still moves the bookings", async () => {
+    it("a switch that leaves an overflowing group behind still moves the bookings", async () => {
       // The listing sits in a group whose cap its places already overflow.
       // The switch save itself carries no ticked group, so it removes the
       // membership — the move must judge the group set the save leaves
@@ -146,7 +146,7 @@ describeWithEnv(
       expect(await listingGroupIdsOf(listing.id)).toEqual([]);
     });
 
-    test("a date without room is refused with its reason and nothing moves", async () => {
+    it("a date without room is refused with its reason and nothing moves", async () => {
       const listing = await hallWithTwoBookings();
       const day = (await bookableStartDates(listing.id))[0]!;
       // The dateless cap would refuse a third booking, so it is widened for
@@ -189,7 +189,7 @@ describeWithEnv(
       expect(moved).toHaveLength(1);
     });
 
-    test("the page says so plainly when no date can hold the bookings", async () => {
+    it("the page says so plainly when no date can hold the bookings", async () => {
       const listing = await hallWithTwoBookings();
       // The cap drops after the setup, so no offered day can hold the two
       // bookings the switch would have to move.
@@ -206,7 +206,7 @@ describeWithEnv(
       );
     });
 
-    test("the admin JSON API refuses the switch with its reason", async () => {
+    it("the admin JSON API refuses the switch with its reason", async () => {
       const listing = await hallWithTwoBookings();
 
       const { apiRequest } = await import("#test-utils/session.ts");
@@ -222,7 +222,7 @@ describeWithEnv(
       await expectListingType(listing.id, "standard");
     });
 
-    test("an ordinary save of a listing with undated bookings is not refused", async () => {
+    it("an ordinary save of a listing with undated bookings is not refused", async () => {
       const listing = await hallWithTwoBookings();
 
       const response = await postSwitch(listing, { listingType: "standard" });
@@ -233,7 +233,7 @@ describeWithEnv(
       await expectListingType(listing.id, "standard");
     });
 
-    test("the assign page carries the pending switch, not the stored row", async () => {
+    it("the assign page carries the pending switch, not the stored row", async () => {
       // The organiser's switch save raised room and chose daily; the page the
       // gate serves must still submit those values, or the confirm save would
       // quietly write the stored row back and drop the switch.
@@ -251,7 +251,7 @@ describeWithEnv(
       expect(type).toBe("daily");
     });
 
-    test("a switch form that fails validation stops with the edit error", async () => {
+    it("a switch form that fails validation stops with the edit error", async () => {
       const listing = await hallWithTwoBookings();
       const { postListingEdit } = await import(
         "#test-utils/listing-parents/helpers.ts"
@@ -266,7 +266,7 @@ describeWithEnv(
       expect(page).toContain("Listing name is required");
     });
 
-    test("a confirmed switch that strips the page's reach is refused", async () => {
+    it("a confirmed switch that strips the page's reach is refused", async () => {
       // The listing is a child page that sells an opt-in add-on. Unchecking
       // "bookable by itself" takes its page away, so the reachability guard
       // refuses the confirmed switch and the assign page carries the reason.

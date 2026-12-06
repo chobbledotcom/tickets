@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { booleanJsonField } from "#db/settings/json-field.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
@@ -38,7 +38,7 @@ const settingsVersion = async (): Promise<number> => {
 };
 
 describeWithEnv("db > settings JSON fields", { db: true }, () => {
-  test("writes booleans and syncs the setting snapshot and version", async () => {
+  it("writes booleans and syncs the setting snapshot and version", async () => {
     const beforeEnable = await settingsVersion();
     const enabled = await writeFeatureBoolean(
       enabledMoneyFeatures,
@@ -73,7 +73,7 @@ describeWithEnv("db > settings JSON fields", { db: true }, () => {
     expect(parseEnabledFeatures(reenabled).money).toBe(true);
   });
 
-  test("does not store a boolean when its condition is false", async () => {
+  it("does not store a boolean when its condition is false", async () => {
     expect(
       await writeFeatureBoolean(emptyFeatures, "$.site", true, sql`FALSE`),
     ).toBeNull();
@@ -84,7 +84,7 @@ describeWithEnv("db > settings JSON fields", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("validates an unchanged stored object", async () => {
+  it("validates an unchanged stored object", async () => {
     await execute(
       sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${CONFIG_KEYS.ENABLED_FEATURES}, ${'{"money":true,"site":"false"}'})`,
     );
@@ -94,7 +94,7 @@ describeWithEnv("db > settings JSON fields", { db: true }, () => {
     ).rejects.toThrow("Stored value does not match its schema");
   });
 
-  test("rolls back the JSON change when its settings version write fails", async () => {
+  it("rolls back the JSON change when its settings version write fails", async () => {
     await writeFeatureBoolean(emptyFeatures, "$.money", false, sql`TRUE`);
     await execute(sql`
       CREATE TRIGGER fail_settings_version

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -31,7 +31,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("merge with answer conflicts", () => {
-      test("GET merge page renders answer decision table when conflicts exist", async () => {
+      it("GET merge page renders answer decision table when conflicts exist", async () => {
         const { a1, a2, target, sourceToken } = await mergePairWithQuestion(
           "Favourite colour?",
           ["Red", "Blue"],
@@ -55,7 +55,7 @@ describeWithEnv(
         );
       });
 
-      test("POST merge applies selected answer winners", async () => {
+      it("POST merge applies selected answer winners", async () => {
         const { response } = await expectAnswerConflictMerged(
           "Size?",
           ["Small", "Large"],
@@ -64,7 +64,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("Merged"), true);
       });
 
-      test("POST merge reports skipped bookings in flash", async () => {
+      it("POST merge reports skipped bookings in flash", async () => {
         const { response } = await submitBookingDecision("skip_source");
         expect(response.status).toBe(302);
         expectFlash(
@@ -74,7 +74,7 @@ describeWithEnv(
         );
       });
 
-      test("stale preview version rejected", async () => {
+      it("stale preview version rejected", async () => {
         const { target, sourceToken } = await mergePair();
 
         // Submit with wrong version — bounced back to the Actions tab's merge
@@ -91,23 +91,23 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("out of date"), false);
       });
 
-      test("POST merge with clear answer choice clears the answer", async () => {
+      it("POST merge with clear answer choice clears the answer", async () => {
         await expectAnswerConflictMerged("Diet?", ["Vegan", "Keto"], "clear");
       });
 
-      test("POST merge with target answer choice keeps target answer", async () => {
+      it("POST merge with target answer choice keeps target answer", async () => {
         await expectAnswerConflictMerged("Shirt?", ["M", "L"], "target");
       });
 
-      test("POST merge auto-adopts source-only non-conflicting answer", async () => {
+      it("POST merge auto-adopts source-only non-conflicting answer", async () => {
         await expectNonConflictingAnswerMerged("Colour?", "Green", "source");
       });
 
-      test("POST merge keeps target-only non-conflicting answer", async () => {
+      it("POST merge keeps target-only non-conflicting answer", async () => {
         await expectNonConflictingAnswerMerged("Food?", "Pizza", "target");
       });
 
-      test("take_source on one path leaves the target's other package path alone", async () => {
+      it("take_source on one path leaves the target's other package path alone", async () => {
         // The target booked the same listing twice — through package 7 and on
         // its own row. Taking the source for the STANDALONE conflict must
         // replace only that slot; the package row survives untouched.
@@ -140,7 +140,7 @@ describeWithEnv(
         ]);
       });
 
-      test("POST merge with take_source replaces target booking", async () => {
+      it("POST merge with take_source replaces target booking", async () => {
         const { listing1, target, sourceToken } = await mergePair({
           sameListing: true,
           source: { quantity: 3 },

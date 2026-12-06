@@ -2,7 +2,7 @@
  *  and the two negative controls the checker must reject. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   invoiceFlowFacts,
   isOpenInvoiceRefusal,
@@ -31,14 +31,14 @@ const cleanFacts = (): Promise<readonly Fact[]> =>
   factsOf(invoiceFlowModelData);
 
 describe("invoice flow checker data", () => {
-  test("every clean fact agrees with the action that made it", async () => {
+  it("every clean fact agrees with the action that made it", async () => {
     const facts = await cleanFacts();
 
     expect(facts.filter((fact) => fact.safe !== true)).toEqual([]);
     expect(facts).toHaveLength(20);
   });
 
-  test("a create beside the open invoice is refused by the index", async () => {
+  it("a create beside the open invoice is refused by the index", async () => {
     const refused = attempts(
       await cleanFacts(),
       "create",
@@ -50,7 +50,7 @@ describe("invoice flow checker data", () => {
     expect(refused.every((fact) => fact.statusAfter === "absent")).toBe(true);
   });
 
-  test("a create on a free number while the other is closed lands", async () => {
+  it("a create on a free number while the other is closed lands", async () => {
     const accepted = attempts(
       await cleanFacts(),
       "create",
@@ -62,7 +62,7 @@ describe("invoice flow checker data", () => {
     expect(accepted.every((fact) => fact.statusAfter === "new")).toBe(true);
   });
 
-  test("a cancel closes only an open invoice", async () => {
+  it("a cancel closes only an open invoice", async () => {
     const facts = await cleanFacts();
     const open = attempts(
       facts,
@@ -83,7 +83,7 @@ describe("invoice flow checker data", () => {
     );
   });
 
-  test("a settle pays the open invoice only when its balance guard held", async () => {
+  it("a settle pays the open invoice only when its balance guard held", async () => {
     const facts = attempts(
       await cleanFacts(),
       "settle",
@@ -98,7 +98,7 @@ describe("invoice flow checker data", () => {
     expect(unmatched.every((fact) => fact.statusAfter === "new")).toBe(true);
   });
 
-  test("a settle leaves a closed invoice closed", async () => {
+  it("a settle leaves a closed invoice closed", async () => {
     const closed = attempts(
       await cleanFacts(),
       "settle",
@@ -112,7 +112,7 @@ describe("invoice flow checker data", () => {
     );
   });
 
-  test("the second-open control corrupts every create that met an open one", async () => {
+  it("the second-open control corrupts every create that met an open one", async () => {
     const clean = await cleanFacts();
     const victims = clean.filter(
       (fact) =>
@@ -137,7 +137,7 @@ describe("invoice flow checker data", () => {
       });
   });
 
-  test("the reopened control corrupts every cancel on a cancelled invoice", async () => {
+  it("the reopened control corrupts every cancel on a cancelled invoice", async () => {
     const clean = await cleanFacts();
     const victims = clean.filter(
       (fact) => fact.kind === "cancel" && fact.statusBefore === "cancelled",
@@ -159,13 +159,13 @@ describe("invoice flow checker data", () => {
       });
   });
 
-  test("an unexpected insert failure escapes instead of refusing", async () => {
+  it("an unexpected insert failure escapes instead of refusing", async () => {
     await expect(
       invoiceFlowFacts({ run: () => Promise.reject(new Error("boom")) }),
     ).rejects.toThrow("boom");
   });
 
-  test("only the open-invoice index failure is a refusal", () => {
+  it("only the open-invoice index failure is a refusal", () => {
     expect(
       isOpenInvoiceRefusal(
         new Error("UNIQUE constraint failed: invoices.attendee_id"),

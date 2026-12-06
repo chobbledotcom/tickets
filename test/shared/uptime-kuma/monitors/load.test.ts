@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { resetI18nForTest, t } from "#i18n";
 import { MAINTENANCE_REQUEST_DEADLINE_MS } from "#shared/maintenance/definition.ts";
@@ -22,11 +22,11 @@ import {
 } from "./support.test.ts";
 
 describe("Uptime Kuma built-site monitor state", () => {
-  test("uses the required shared group name", () => {
+  it("uses the required shared group name", () => {
     expect(UPTIME_KUMA_GROUP_NAME).toBe("Chobble Tickets");
   });
 
-  test("does not connect when Kuma is not configured", async () => {
+  it("does not connect when Kuma is not configured", async () => {
     using _env = withEnv({
       CAN_BUILD_SITES: "true",
       UPTIME_KUMA_PASSWORD: undefined,
@@ -45,7 +45,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     expect(connections).toBe(0);
   });
 
-  test("shows a missing monitor when the shared group does not exist", async () => {
+  it("shows a missing monitor when the shared group does not exist", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([]);
 
@@ -54,7 +54,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   });
 
-  test("shows a missing monitor without a retained key", async () => {
+  it("shows a missing monitor without a retained key", async () => {
     const outcome = await runWithKeylessSite((site) =>
       uptimeKumaMonitorService.load(site),
     );
@@ -63,7 +63,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     expect(outcome.connections).toBe(0);
   });
 
-  test("shows a matching monitor from the shared group", async () => {
+  it("shows a matching monitor from the shared group", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([group(), siteMonitor()]);
 
@@ -82,7 +82,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     expect(fake.disconnected()).toBe(true);
   });
 
-  test("matches an equivalent scheduled URL with trailing slashes", async () => {
+  it("matches an equivalent scheduled URL with trailing slashes", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
@@ -94,7 +94,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     );
   });
 
-  test("shows a paused matching monitor", async () => {
+  it("shows a paused matching monitor", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
@@ -109,7 +109,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     );
   });
 
-  test("ignores unrelated groups and monitors with the shared group name", async () => {
+  it("ignores unrelated groups and monitors with the shared group name", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
@@ -129,7 +129,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     );
   });
 
-  test("does not mistake a monitor outside the shared group for this one", async () => {
+  it("does not mistake a monitor outside the shared group for this one", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([group(), siteMonitor(99)]);
 
@@ -138,7 +138,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   });
 
-  test("does not treat a GET check as the scheduled maintenance monitor", async () => {
+  it("does not treat a GET check as the scheduled maintenance monitor", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([group(), { ...siteMonitor(), method: "GET" }]);
 
@@ -147,7 +147,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   });
 
-  test("matches a lowercase POST method", async () => {
+  it("matches a lowercase POST method", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([group(), { ...siteMonitor(), method: "post" }]);
 
@@ -172,7 +172,7 @@ describe("Uptime Kuma built-site monitor state", () => {
       name: "a check that times out before maintenance can finish",
     },
   ]) {
-    test(`does not reuse ${scenario.name}`, async () => {
+    it(`does not reuse ${scenario.name}`, async () => {
       using _env = withEnv(kumaEnv);
       using _fake = connectFake([
         group(),
@@ -185,7 +185,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   }
 
-  test("reuses a check whose timeout equals the maintenance deadline", async () => {
+  it("reuses a check whose timeout equals the maintenance deadline", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
@@ -200,7 +200,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     );
   });
 
-  test("does not reuse a monitor that rejects the scheduled 204 response", async () => {
+  it("does not reuse a monitor that rejects the scheduled 204 response", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([group(), siteMonitor(11, ["200"])]);
 
@@ -209,7 +209,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   });
 
-  test("matches a monitor that accepts exactly the scheduled 204 response", async () => {
+  it("matches a monitor that accepts exactly the scheduled 204 response", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([group(), siteMonitor(11, ["204"])]);
 
@@ -219,7 +219,7 @@ describe("Uptime Kuma built-site monitor state", () => {
   });
 
   for (const acceptedStatusCodes of [["200-399"], ["100-599"]]) {
-    test(`matches a monitor whose ${acceptedStatusCodes[0]} range includes 204`, async () => {
+    it(`matches a monitor whose ${acceptedStatusCodes[0]} range includes 204`, async () => {
       using _env = withEnv(kumaEnv);
       using _fake = connectFake([
         group(),
@@ -233,7 +233,7 @@ describe("Uptime Kuma built-site monitor state", () => {
   }
 
   for (const acceptedStatusCodes of [["205-399"], ["100-203"]]) {
-    test(`ignores a monitor whose ${acceptedStatusCodes[0]} range excludes 204`, async () => {
+    it(`ignores a monitor whose ${acceptedStatusCodes[0]} range excludes 204`, async () => {
       using _env = withEnv(kumaEnv);
       using _fake = connectFake([
         group(),
@@ -250,7 +250,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     ["no bearer authorization", null],
     ["the wrong bearer authorization", "Bearer wrong"],
   ] as const) {
-    test(`does not treat a POST check with ${label} as the monitor`, async () => {
+    it(`does not treat a POST check with ${label} as the monitor`, async () => {
       using _env = withEnv(kumaEnv);
       using _fake = connectFake([group(), { ...siteMonitor(), authorization }]);
 
@@ -260,7 +260,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   }
 
-  test("shows connection failures without leaking credentials", async () => {
+  it("shows connection failures without leaking credentials", async () => {
     using _env = withEnv(kumaEnv);
     using _connect = stub(uptimeKumaClientApi, "connect", () =>
       Promise.reject(new Error("connection refused")),
@@ -272,7 +272,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   });
 
-  test("uses catalog copy for a malformed connection failure", async () => {
+  it("uses catalog copy for a malformed connection failure", async () => {
     using _env = withEnv({
       ...kumaEnv,
       I18N_REPLACEMENTS: "failed|stopped",
@@ -343,7 +343,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     messageKey: string;
     name: string;
   }>) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       using _env = withEnv(kumaEnv);
       using fake = connectFake([]);
       fake.client.login = () =>
@@ -356,7 +356,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   }
 
-  test("finds a monitor across duplicate shared groups", async () => {
+  it("finds a monitor across duplicate shared groups", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([group(11), group(12), siteMonitor(12)]);
 
@@ -365,7 +365,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     );
   });
 
-  test("reports duplicate monitors as an ambiguous setup", async () => {
+  it("reports duplicate monitors as an ambiguous setup", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
@@ -380,7 +380,7 @@ describe("Uptime Kuma built-site monitor state", () => {
     });
   });
 
-  test("disconnects when login fails", async () => {
+  it("disconnects when login fails", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([]);
     fake.client.login = () => Promise.reject(new Error("login failed"));

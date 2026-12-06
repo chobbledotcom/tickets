@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -17,7 +17,7 @@ describeWithEnv(
   "server > parents gate > questions & thank-you URL",
   { db: true, triggers: true },
   () => {
-    test("a parent's configured thank-you URL survives folding a child", async () => {
+    it("a parent's configured thank-you URL survives folding a child", async () => {
       const { parent } = await makeParent({
         parent: { thankYouUrl: "https://example.com/thanks-parent" },
       });
@@ -29,7 +29,7 @@ describeWithEnv(
       );
     });
 
-    test("a paid parent's thank-you URL is carried into the checkout intent", async () => {
+    it("a paid parent's thank-you URL is carried into the checkout intent", async () => {
       // The paid path folds a required paid child, making the order
       // multi-listing; the webhook's single-listing thank-you derivation would
       // drop the parent's URL, so it must be set explicitly on the intent.
@@ -63,7 +63,7 @@ describeWithEnv(
       }
     });
 
-    test("an inactive child makes its parent sold out (rejected)", async () => {
+    it("an inactive child makes its parent sold out (rejected)", async () => {
       const { parent, child } = await makeParent({
         parent: { name: "Base unit" },
       });
@@ -78,7 +78,7 @@ describeWithEnv(
       );
     });
 
-    test("an inactive child is skipped, leaving an active sibling to fold", async () => {
+    it("an inactive child is skipped, leaving an active sibling to fold", async () => {
       const { parent, children } = await makeParent({ children: [{}, {}] });
       const [dead, live] = [children[0]!, children[1]!];
       await deactivateTestListing(dead.id);

@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";
 
 describe("screenshot page readiness", () => {
-  test("waits for resources, requests, fonts, and two browser paints in order", async () => {
+  it("waits for resources, requests, fonts, and two browser paints in order", async () => {
     const calls: string[] = [];
     await waitForScreenshotPage({
       evaluate: (expression) => {

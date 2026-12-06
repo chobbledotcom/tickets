@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import {
   configureSite,
   type Pace,
@@ -50,7 +50,7 @@ describeWithEnv(
     beforeEach(createTestDb);
     afterEach(resetDb);
 
-    test("sets up a new site, signs in, and saves each provider", async () => {
+    it("sets up a new site, signs in, and saves each provider", async () => {
       expect(await configure()).toEqual({
         ok: true,
         value: ["Setup completed.", "sumup configured.", "square configured."],
@@ -62,7 +62,7 @@ describeWithEnv(
       expect(settings).toContain('id="square-test-btn"');
     });
 
-    test("leaves a site that a person already set up as it is", async () => {
+    it("leaves a site that a person already set up as it is", async () => {
       const person = createApp(inProcess);
       await person.submit("/setup/", {
         acceptAgreement: "yes",
@@ -80,7 +80,7 @@ describeWithEnv(
       expect(settings).not.toContain("-test-btn");
     });
 
-    test("leaves a site as it is on a second pass", async () => {
+    it("leaves a site as it is on a second pass", async () => {
       await configure();
 
       expect(await configure()).toEqual({

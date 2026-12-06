@@ -1,4 +1,4 @@
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { ConfirmationEmailTemplateForm } from "#templates/admin/settings/email-tpl-confirmation.tsx";
 import { LOOP_EXAMPLE } from "#templates/components/email-template-reference.tsx";
@@ -12,11 +12,11 @@ import {
 describe("confirmation email template form", () => {
   const html = String(ConfirmationEmailTemplateForm(advancedDefaultState));
 
-  test("the reference table shows every declared variable with its description", () => {
+  it("the reference table shows every declared variable with its description", () => {
     expectVariablesShown(html);
   });
 
-  test("the reference shows the worked loop and the notes", () => {
+  it("the reference shows the worked loop and the notes", () => {
     expectIncludesAll(html, [
       `<pre>${shown(LOOP_EXAMPLE)}</pre>`,
       t("settings.advanced.email_variables.filters_note"),
@@ -24,7 +24,7 @@ describe("confirmation email template form", () => {
     ]);
   });
 
-  test("the form wires its action, anchors, and links exactly", () => {
+  it("the form wires its action, anchors, and links exactly", () => {
     expectIncludesAll(html, [
       'action="/admin/settings/email-templates/confirmation"',
       'id="settings-email-tpl-confirmation"',

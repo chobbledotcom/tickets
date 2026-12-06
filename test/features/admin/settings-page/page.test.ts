@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import type { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { buildFlashCookie } from "#shared/cookies.ts";
@@ -68,12 +68,12 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   };
 
   describe("GET /admin/settings", () => {
-    test("shows settings page when authenticated", async () => {
+    it("shows settings page when authenticated", async () => {
       const response = await adminGet("/admin/settings");
       await expectHtmlResponse(response, 200, "Settings", "Change Password");
     });
 
-    test("selects the exact empty payment state", async () => {
+    it("selects the exact empty payment state", async () => {
       const html = await (await adminGet("/admin/settings")).text();
       expect(html).toMatch(
         /<input checked name="paymentProvider" type="radio" value="none">/,
@@ -81,7 +81,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assertStringIncludes(html, "None (payments disabled)");
     });
 
-    test("shows that an empty Square webhook key is not configured", async () => {
+    it("shows that an empty Square webhook key is not configured", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.accessToken("square-token");
 
@@ -96,7 +96,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("shows a flash with no form target as a page-level banner", async () => {
+    it("shows a flash with no form target as a page-level banner", async () => {
       const response = await awaitTestRequest(
         `/admin/settings?flash=${FLASH_TEST_ID}`,
         {
@@ -112,7 +112,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectIncludesAll(html, ['class="success"', "Test success message"]);
     });
 
-    test("displays success message on the matching form when form param is provided", async () => {
+    it("displays success message on the matching form when form param is provided", async () => {
       const html = await expectSettingsFormFlash(
         "/admin/settings",
         "settings-business-email",
@@ -128,7 +128,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assertStringIncludes(formMatch![0], "Business email updated");
     });
 
-    test("does not show success on non-matching forms", async () => {
+    it("does not show success on non-matching forms", async () => {
       const flashMessage = "Business email updated";
       const targetFormId = "settings-business-email";
       const html = await expectSettingsFormFlash(
@@ -157,7 +157,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(html.split(flashMessage).length - 1).toBe(1);
     });
 
-    test("does not render the country form (locale is write-once, set at /setup)", async () => {
+    it("does not render the country form (locale is write-once, set at /setup)", async () => {
       const response = await adminGet("/admin/settings");
       const html = await response.text();
       // Country/locale can only be set during setup, then changed by an admin
@@ -166,7 +166,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assert(!html.includes("/admin/settings/country"));
     });
 
-    test("each settings form has an id attribute", async () => {
+    it("each settings form has an id attribute", async () => {
       const response = await adminGet("/admin/settings");
       const html = await response.text();
       expectIncludesAll(html, [
@@ -180,7 +180,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assert(!html.includes("/admin/settings/show-public-site"));
     });
 
-    test("shows settings sub-navigation", async () => {
+    it("shows settings sub-navigation", async () => {
       const response = await adminGet("/admin/settings");
       const html = await response.text();
       expectIncludesAll(html, [
@@ -192,7 +192,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("GET /admin/settings-advanced", () => {
-    test("shows advanced settings page when authenticated", async () => {
+    it("shows advanced settings page when authenticated", async () => {
       const response = await adminGet("/admin/settings-advanced");
       await expectHtmlResponse(
         response,
@@ -202,7 +202,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("the email variable table describes every variable", async () => {
+    it("the email variable table describes every variable", async () => {
       const html = await (await adminGet("/admin/settings-advanced")).text();
 
       // Rendering the page reads every row, and a missing key throws there, so
@@ -213,7 +213,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       ]);
     });
 
-    test("shows exact empty host settings and scheduled-key state", async () => {
+    it("shows exact empty host settings and scheduled-key state", async () => {
       using _env = withEnv({
         APPLE_WALLET_PASS_TYPE_ID: undefined,
         BUNNY_API_KEY: undefined,
@@ -238,7 +238,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("shows the exact configured wallet host labels", async () => {
+    it("shows the exact configured wallet host labels", async () => {
       settings.appleWallet.setHostConfigForTest({
         passTypeId: "pass.com.host.tickets",
         signingCert: "cert-data",
@@ -263,7 +263,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("shows the exact DNS suffix without a pending preview", async () => {
+    it("shows the exact DNS suffix without a pending preview", async () => {
       using _env = withEnv({
         BUNNY_API_KEY: "bunny-key",
         BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets.test",
@@ -279,7 +279,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assert(!html.includes('<input name="subdomain" type="hidden"'));
     });
 
-    test("splits an exact subdomain preview from its full domain", async () => {
+    it("splits an exact subdomain preview from its full domain", async () => {
       using _env = withEnv({
         BUNNY_API_KEY: "bunny-key",
         BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets.test",
@@ -297,7 +297,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       ]);
     });
 
-    test("uses an empty full domain when a preview result has one line", async () => {
+    it("uses an empty full domain when a preview result has one line", async () => {
       using _env = withEnv({
         BUNNY_API_KEY: "bunny-key",
         BUNNY_DNS_ZONE_ID: "zone-id",
@@ -312,7 +312,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       ]);
     });
 
-    test("shows an unvalidated custom domain and exact empty CDN target", () =>
+    it("shows an unvalidated custom domain and exact empty CDN target", () =>
       withCdnHostname({ error: "unavailable", ok: false }, async () => {
         await settings.update.customDomain("tickets.example.com");
 
@@ -325,7 +325,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         assert(!html.includes("Last validated:"));
       }));
 
-    test("shows the exact validated custom domain and CDN target", () =>
+    it("shows the exact validated custom domain and CDN target", () =>
       withCdnHostname({ hostname: "site.b-cdn.net", ok: true }, async () => {
         const cookie = await secureAdminCookie();
         await settings.update.customDomain("tickets.example.com");
@@ -347,7 +347,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         ]);
       }));
 
-    test("keeps an empty custom domain empty when Bunny CDN is configured", () =>
+    it("keeps an empty custom domain empty when Bunny CDN is configured", () =>
       withCdnHostname({ hostname: "site.b-cdn.net", ok: true }, async () => {
         const html = await (await adminGet("/admin/settings-advanced")).text();
 
@@ -355,25 +355,25 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         assert(!html.includes("Last validated:"));
       }));
 
-    test("shows warning about careful changes", async () => {
+    it("shows warning about careful changes", async () => {
       const response = await adminGet("/admin/settings-advanced");
       const html = await response.text();
       assertStringIncludes(html, "Be careful changing settings on this page");
     });
 
-    test("renders with a payment provider configured", async () => {
+    it("renders with a payment provider configured", async () => {
       await settings.update.paymentProvider("square");
       const response = await adminGet("/admin/settings-advanced");
       await expectHtmlResponse(response, 200, "Advanced Settings");
     });
 
-    test("shows breadcrumb back to settings", async () => {
+    it("shows breadcrumb back to settings", async () => {
       const response = await adminGet("/admin/settings-advanced");
       const html = await response.text();
       expectIncludesAll(html, ['href="/admin/settings"', "Settings"]);
     });
 
-    test("each advanced settings form has an id attribute", async () => {
+    it("each advanced settings form has an id attribute", async () => {
       const response = await adminGet("/admin/settings-advanced");
       const html = await response.text();
       expectIncludesAll(html, [
@@ -386,7 +386,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       ]);
     });
 
-    test("shows host email label when host email is configured", async () => {
+    it("shows host email label when host email is configured", async () => {
       using _env = withEnv({
         HOST_EMAIL_API_KEY: "key-123",
         HOST_EMAIL_FROM_ADDRESS: "noreply@example.com",
@@ -398,7 +398,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assert(!html.includes("None (disabled)"));
     });
 
-    test("displays success message on the matching form when form param is provided", async () => {
+    it("displays success message on the matching form when form param is provided", async () => {
       await expectSettingsFormFlash(
         "/admin/settings-advanced",
         "settings-show-public-api",

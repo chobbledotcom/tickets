@@ -3,7 +3,7 @@
  * its number. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   addGlowPack,
   attendeeIds,
@@ -19,7 +19,7 @@ describeWithEnv(
   "the attendee page after a parent listing is deleted",
   { db: true },
   () => {
-    test("still shows the answers of the child line, naming the parent by its number", async () => {
+    it("still shows the answers of the child line, naming the parent by its number", async () => {
       const shop = await withPupilName(await openDiscos());
       const glow = await addGlowPack(shop, [shop.discoA]);
       await book(shop, [1, 0], {

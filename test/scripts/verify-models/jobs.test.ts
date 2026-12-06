@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ModelDataSource } from "#scripts/verify-models/data.ts";
 import {
   modelNames,
@@ -70,7 +70,7 @@ const modelWith = (
 };
 
 describe("model fact preparation", () => {
-  test("finishes each database fixture before the next producer starts", () =>
+  it("finishes each database fixture before the next producer starts", () =>
     withTempDir(async (root) => {
       const seeded = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
@@ -105,7 +105,7 @@ describe("model fact preparation", () => {
       expect(events).toEqual(["seed", "read", "corrupt one", "corrupt two"]);
     }));
 
-  test("gives every check a work directory of its own", () =>
+  it("gives every check a work directory of its own", () =>
     withTempDir(async (root) => {
       const reads = new Map<string, number>();
       const readClean =
@@ -166,7 +166,7 @@ describe("model fact preparation", () => {
       ]);
     }));
 
-  test("checks the scope of a reduced control before that control", () =>
+  it("checks the scope of a reduced control before that control", () =>
     withTempDir(async (root) => {
       const modules: VerificationModule[] = [
         modelWith(
@@ -199,7 +199,7 @@ describe("model fact preparation", () => {
       ).toEqual(["kept facts", "kept facts with the fault"]);
     }));
 
-  test("propagates an extraction failure before any later producer runs", () =>
+  it("propagates an extraction failure before any later producer runs", () =>
     withTempDir(async (root) => {
       const failure = new Error("The stored refund leg is absent.");
       const events: string[] = [];
@@ -225,7 +225,7 @@ describe("model fact preparation", () => {
       expect(events).toEqual(["read", "corrupt one"]);
     }));
 
-  test("refuses a name that no registered model has", () =>
+  it("refuses a name that no registered model has", () =>
     withTempDir(async (root) => {
       const modules: VerificationModule[] = [
         { context: [], kind: "helper", module: "SharedRules" },
@@ -251,19 +251,19 @@ describe("model selection", () => {
   ]);
   const modules = [helper, first, second];
 
-  test("lists the models and leaves out helpers", () => {
+  it("lists the models and leaves out helpers", () => {
     expect(modelNames(modules)).toEqual(["First", "Second"]);
   });
 
-  test("keeps every module when no model is named", () => {
+  it("keeps every module when no model is named", () => {
     expect(modulesFor(modules, undefined)).toEqual(modules);
   });
 
-  test("keeps the helpers and the one named model", () => {
+  it("keeps the helpers and the one named model", () => {
     expect(modulesFor(modules, "Second")).toEqual([helper, second]);
   });
 
-  test("rejects a name that no model has", () => {
+  it("rejects a name that no model has", () => {
     expect(() => modulesFor(modules, "SharedRules")).toThrow(
       "No registered model has the name SharedRules.",
     );

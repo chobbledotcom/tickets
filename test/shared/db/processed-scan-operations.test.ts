@@ -3,7 +3,7 @@
  * lands nowhere while a reused id naming another ticket admits. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, withTransaction } from "#db/client.ts";
 import {
   claimScanOperation,
@@ -28,7 +28,7 @@ const delivery = (
 });
 
 describeWithEnv("the scan delivery ledger", { db: true }, () => {
-  test("claims a fresh delivery inside the caller's transaction", async () => {
+  it("claims a fresh delivery inside the caller's transaction", async () => {
     const claimed = await withTransaction((tx) =>
       claimScanOperation(delivery("op-ledger-1", "digest-a", 2))(tx),
     );
@@ -39,7 +39,7 @@ describeWithEnv("the scan delivery ledger", { db: true }, () => {
     });
   });
 
-  test("answers false when the same id and digest retry", async () => {
+  it("answers false when the same id and digest retry", async () => {
     await withTransaction((tx) =>
       claimScanOperation(delivery("op-ledger-2", "digest-b"))(tx),
     );
@@ -50,7 +50,7 @@ describeWithEnv("the scan delivery ledger", { db: true }, () => {
     expect(retry).toBe(false);
   });
 
-  test("claims again when a reused id names another ticket's digest", async () => {
+  it("claims again when a reused id names another ticket's digest", async () => {
     await withTransaction((tx) =>
       claimScanOperation(delivery("op-ledger-3", "digest-c"))(tx),
     );
@@ -67,11 +67,11 @@ describeWithEnv("the scan delivery ledger", { db: true }, () => {
     });
   });
 
-  test("answers null for a delivery the ledger holds nothing about", async () => {
+  it("answers null for a delivery the ledger holds nothing about", async () => {
     expect(await deliveredScanOperation("op-ledger-4", "digest-e")).toBeNull();
   });
 
-  test("settles a partly drained admission beside the listings its admission planned", async () => {
+  it("settles a partly drained admission beside the listings its admission planned", async () => {
     // Another door took tickets on one listing between the delivery's
     // decision and its write, so the write moved fewer places than the
     // delivery claimed. The stored admission keeps the listings the
@@ -99,7 +99,7 @@ describeWithEnv("the scan delivery ledger", { db: true }, () => {
     });
   });
 
-  test("keeps the claim's quantity when the write moves nothing", async () => {
+  it("keeps the claim's quantity when the write moves nothing", async () => {
     // A racing door took every ticket before the write ran, so the write
     // moved nothing. The record keeps the quantity the delivery claimed,
     // and the retry answers that claim.
@@ -122,7 +122,7 @@ describeWithEnv("the scan delivery ledger", { db: true }, () => {
     });
   });
 
-  test("keeps the row free of tokens and guest details", async () => {
+  it("keeps the row free of tokens and guest details", async () => {
     await withTransaction((tx) =>
       claimScanOperation(delivery("op-ledger-5", "digest-f"))(tx),
     );

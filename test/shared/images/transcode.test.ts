@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decodeImage } from "#shared/images/codecs.ts";
 import {
   FULL_IMAGE_TARGET,
@@ -23,7 +23,7 @@ const webpDims = async (
 };
 
 describe("transcodeToWebp", () => {
-  test("produces one WebP per target, each downscaled to its max width", async () => {
+  it("produces one WebP per target, each downscaled to its max width", async () => {
     const png = await makeTestPng(2000, 1000);
     const [full, thumb] = await transcodeToWebp(png, "image/png", [
       FULL_IMAGE_TARGET,
@@ -34,7 +34,7 @@ describe("transcodeToWebp", () => {
     expect(await webpDims(thumb!)).toEqual({ height: 240, width: 480 });
   });
 
-  test("does not upscale a source smaller than the target width", async () => {
+  it("does not upscale a source smaller than the target width", async () => {
     const png = await makeTestPng(300, 150);
     const [thumb] = await transcodeToWebp(png, "image/png", [
       THUMB_IMAGE_TARGET,
@@ -43,7 +43,7 @@ describe("transcodeToWebp", () => {
     expect(await webpDims(thumb!)).toEqual({ height: 150, width: 300 });
   });
 
-  test("decodes a JPEG source", async () => {
+  it("decodes a JPEG source", async () => {
     const [full] = await transcodeToWebp(testJpeg(), "image/jpeg", [
       FULL_IMAGE_TARGET,
     ]);
@@ -51,7 +51,7 @@ describe("transcodeToWebp", () => {
     expect(await webpDims(full!)).toEqual({ height: 90, width: 120 });
   });
 
-  test("bakes a JPEG's EXIF orientation into the pixels", async () => {
+  it("bakes a JPEG's EXIF orientation into the pixels", async () => {
     // Orientation 6 stores the sensor's pixels a quarter-turn off the upright
     // view; the wasm decoder ignores the tag, so the transform must bake it
     // in — the upright photo is portrait, not the stored landscape.
@@ -61,7 +61,7 @@ describe("transcodeToWebp", () => {
     expect(await webpDims(full!)).toEqual({ height: 120, width: 90 });
   });
 
-  test("returns an empty list when given no targets", async () => {
+  it("returns an empty list when given no targets", async () => {
     const png = await makeTestPng(40, 40);
     expect(await transcodeToWebp(png, "image/png", [])).toEqual([]);
   });

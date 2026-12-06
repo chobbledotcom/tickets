@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { databaseHostFor } from "#db/host.ts";
 
 describe("database host", () => {
@@ -15,12 +15,12 @@ describe("database host", () => {
   ];
 
   for (const [url, expected] of cases) {
-    test(`reads ${url || "(blank)"} as ${expected}`, () => {
+    it(`reads ${url || "(blank)"} as ${expected}`, () => {
       expect(databaseHostFor(url)).toBe(expected);
     });
   }
 
-  test("does not treat a lookalike hostname as a hosted database", () => {
+  it("does not treat a lookalike hostname as a hosted database", () => {
     expect(databaseHostFor("libsql://bunnydb.net.example.com")).toBe("other");
     expect(databaseHostFor("libsql://turso.io.example.com")).toBe("other");
   });

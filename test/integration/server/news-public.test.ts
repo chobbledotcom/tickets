@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, insertImageRecord } from "#db/images.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -42,7 +42,7 @@ const serveHeadPages = async (): Promise<void> => {
 
 describeWithEnv("server (public news)", { db: true }, () => {
   describe("gate + resolution", () => {
-    test("redirects to admin login before any lookup when the site is off", async () => {
+    it("redirects to admin login before any lookup when the site is off", async () => {
       const post = await createTestNewsPost("Hidden while off");
       expectRedirect(
         await handleRequest(mockRequest("/news")),
@@ -54,7 +54,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
       );
     });
 
-    test("404s the list when no posts exist and unknown post ids", () =>
+    it("404s the list when no posts exist and unknown post ids", () =>
       withSetting(featureSetting("site"), async () => {
         expectStatus(404)(await handleRequest(mockRequest("/news")));
         expectStatus(404)(
@@ -66,7 +66,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
   describe("/news list", () => {
     useSetting(featureSetting("site"));
 
-    test("lists posts newest first as linked cards with name, snippet, and first image", () =>
+    it("lists posts newest first as linked cards with name, snippet, and first image", () =>
       withSetting({ website_title: "Acme Site" }, async () => {
         await createTestNewsPost("Older Post", {
           created: "2026-07-01T10:00:00.000Z",
@@ -101,7 +101,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
         ]);
       }));
 
-    test("the list page's title is just News when the site has no name", async () => {
+    it("the list page's title is just News when the site has no name", async () => {
       await createTestNewsPost("Nav-worthy");
       assertStringIncludes(
         await assertPublicHtml("/news"),
@@ -109,7 +109,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
       );
     });
 
-    test("every public page advertises the news RSS feed once a post exists", async () => {
+    it("every public page advertises the news RSS feed once a post exists", async () => {
       const post = await createTestNewsPost("Feed-worthy");
       await serveHeadPages();
       expectStatus(200)(await handleRequest(mockRequest("/feeds/news.rss")));
@@ -118,7 +118,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
       }
     });
 
-    test("no public page advertises the news RSS feed while no post exists", async () => {
+    it("no public page advertises the news RSS feed while no post exists", async () => {
       await serveHeadPages();
       expectStatus(404)(await handleRequest(mockRequest("/feeds/news.rss")));
       for (const path of HEAD_PAGES) {
@@ -135,7 +135,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
   describe("/news/:slug post page", () => {
     useSetting(featureSetting("site"));
 
-    test("renders the name, date, markdown content, and SEO meta", () =>
+    it("renders the name, date, markdown content, and SEO meta", () =>
       withSetting({ website_title: "Acme Site" }, async () => {
         const post = await createTestNewsPost("Big Launch", {
           content: "It is **finally** here",
@@ -157,7 +157,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
         assert(!html.includes("14:30"));
       }));
 
-    test("falls back to the post name for the title; no meta tag when empty", async () => {
+    it("falls back to the post name for the title; no meta tag when empty", async () => {
       const post = await createTestNewsPost("Plain Post");
       const html = await assertPublicHtml(`/news/${post.slug}`);
       assertStringIncludes(html, "<title>Plain Post</title>");
@@ -166,7 +166,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
       assert(!html.includes("news-gallery"));
     });
 
-    test("a single image renders full-size with no thumbs or radios to swap", async () => {
+    it("a single image renders full-size with no thumbs or radios to swap", async () => {
       const post = await createTestNewsPost("One Image");
       // No alt text stored: the full image's alt falls back to the image name.
       const image = await insertImageRecord({
@@ -185,7 +185,7 @@ describeWithEnv("server (public news)", { db: true }, () => {
       assert(!html.includes("news-gallery-thumb"));
     });
 
-    test("multiple images render the CSS-only gallery: first checked, one thumb per image", async () => {
+    it("multiple images render the CSS-only gallery: first checked, one thumb per image", async () => {
       const post = await createTestNewsPost("Gallery Post");
       const first = await makeImage("First Pic");
       const second = await makeImage("Second Pic");

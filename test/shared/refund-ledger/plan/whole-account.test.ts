@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   modifierAccount,
@@ -83,7 +83,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     ]);
   };
 
-  test("reverses the booking so revenue and the attendee return to zero", async () => {
+  it("reverses the booking so revenue and the attendee return to zero", async () => {
     await postBooking({
       amountPaid: 5000,
       lines: [{ gross: 5000, listingId: 1 }],
@@ -94,7 +94,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     expect(cash.destination).toEqual(WORLD);
   });
 
-  test("reverses a many-listing booking in a bounded number of round-trips", async () => {
+  it("reverses a many-listing booking in a bounded number of round-trips", async () => {
     // Regression: a booking spanning many listings has one sale leg per listing,
     // so reversing it once issued a read-per-leg interactive transaction that held
     // the write lock open long enough for the primary to abort it
@@ -121,7 +121,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     });
   });
 
-  test("reverses a sale-less paid order (surcharge with no sale leg)", async () => {
+  it("reverses a sale-less paid order (surcharge with no sale leg)", async () => {
     await postBooking({
       amountPaid: 500,
       lines: [{ gross: 0, listingId: 1 }],
@@ -137,7 +137,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     await expectSingleRefundCash(500);
   });
 
-  test("recognises only a nonempty provider-payment account", async () => {
+  it("recognises only a nonempty provider-payment account", async () => {
     expect(isPaymentOnlyAccount([])).toBe(false);
     await postTransfers([
       {
@@ -156,7 +156,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("does not treat an unclassified ledger leg as provider payment", async () => {
+  it("does not treat an unclassified ledger leg as provider payment", async () => {
     await postTransfers([
       {
         amount: 500,
@@ -173,7 +173,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("reverses a balance-settled reservation as one whole account", async () => {
+  it("reverses a balance-settled reservation as one whole account", async () => {
     await postBooking({
       amountPaid: 2000,
       lines: [{ gross: 10000, listingId: 1 }],
@@ -197,7 +197,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     expect(await refundCashAmounts()).toEqual([2000, 8000]);
   });
 
-  test("reverses an owed booking plus a covered balance payment", async () => {
+  it("reverses an owed booking plus a covered balance payment", async () => {
     await postBooking({
       amountPaid: 0,
       eventId: "owed-booking",
@@ -221,7 +221,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     expect(await refundCashAmounts()).toEqual([5000]);
   });
 
-  test("skips a reservation that is not paid in full", async () => {
+  it("skips a reservation that is not paid in full", async () => {
     // Deposit booking: 2000 paid against a 10000 sale, still owes 8000. A
     // single deposit refund must not reverse the whole sale here.
     await postBooking({
@@ -234,7 +234,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     await expectRefundNeedsObligationReview();
   });
 
-  test("is idempotent — a second refund writes nothing but still reports posted", async () => {
+  it("is idempotent — a second refund writes nothing but still reports posted", async () => {
     await postBooking();
     await recordAttendeeRefund(ATTENDEE, [sessionReference("sess-1")]);
     const afterFirst = (await allTransfers()).length;
@@ -246,14 +246,14 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     expect((await allTransfers()).length).toBe(afterFirst);
   });
 
-  test("skips a booking that predates the ledger (no legs to reverse)", async () => {
+  it("skips a booking that predates the ledger (no legs to reverse)", async () => {
     expect(
       await recordAttendeeRefund(ATTENDEE, [sessionReference("sess-1")]),
     ).toEqual(refundLedgerResult([], [sessionReference("sess-1")]));
     expect((await allTransfers()).length).toBe(0);
   });
 
-  test("reverses an attendee carrying more than one fully-paid booking order", async () => {
+  it("reverses an attendee carrying more than one fully-paid booking order", async () => {
     await postBooking({ eventId: "sess-1" });
     await postBooking({ eventId: "sess-2" });
     const references = [sessionReference("sess-1"), sessionReference("sess-2")];
@@ -264,7 +264,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     expect(await refundCashAmounts()).toEqual([5000, 5000]);
   });
 
-  test("lets one legacy payment reference cover one old unmatched payment group", async () => {
+  it("lets one legacy payment reference cover one old unmatched payment group", async () => {
     await postBooking({ eventId: "old-pruned-session" });
 
     await expectRecordedRefundClearsAttendeeAndRevenue(ATTENDEE, 1, [
@@ -272,7 +272,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     ]);
   });
 
-  test("fails closed when no reference covers the provider payment group", async () => {
+  it("fails closed when no reference covers the provider payment group", async () => {
     await postBooking({ eventId: "recorded-session" });
 
     await expectRefundNeedsManualAdjustment([
@@ -280,7 +280,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     ]);
   });
 
-  test("fails closed when a fully paid account includes manual payment", async () => {
+  it("fails closed when a fully paid account includes manual payment", async () => {
     await postPartPaidBookingWithManualCredit({
       eventGroup: "manual-pay",
       kind: "manual_attendee_payment",
@@ -290,7 +290,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     await expectRefundNeedsObligationReview();
   });
 
-  test("fails closed when a fully paid account includes a write-off correction", async () => {
+  it("fails closed when a fully paid account includes a write-off correction", async () => {
     await postPartPaidBookingWithManualCredit({
       eventGroup: "manual-writeoff",
       kind: KIND.adjustment,
@@ -300,7 +300,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     await expectRefundNeedsObligationReview();
   });
 
-  test("logs and does not throw when the refund post conflicts", async () => {
+  it("logs and does not throw when the refund post conflicts", async () => {
     await postBooking();
     const stored = await transfersByAccount(attendeeAccount(ATTENDEE));
     const sale = stored.find((l) => l.kind === "sale")!;

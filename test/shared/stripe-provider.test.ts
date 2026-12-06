@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { expectClosedCheckoutFailure } from "#test-utils/checkout-failure.ts";
@@ -19,7 +19,7 @@ import {
 import { describeStripe } from "#test-utils/stripe/harness.ts";
 
 describeStripe("stripe-provider", () => {
-  test("identifies itself as Stripe", () => {
+  it("identifies itself as Stripe", () => {
     expect(stripePaymentProvider.type).toBe("stripe");
   });
 
@@ -59,7 +59,7 @@ describeStripe("stripe-provider", () => {
 
     // A session with no id is a checkout nobody can be sent to, and every
     // provider refuses that the same way.
-    test("refuses a created session that names no id", async () => {
+    it("refuses a created session that names no id", async () => {
       const client = await stripeClient();
       await whileCreating(
         client,
@@ -72,7 +72,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("propagates a checkout API failure", async () => {
+    it("propagates a checkout API failure", async () => {
       const client = await stripeClient();
       await whileCreating(
         client,
@@ -85,7 +85,7 @@ describeStripe("stripe-provider", () => {
   });
 
   describe("retrieveSession - edge cases", () => {
-    test("returns null for session without items", async () => {
+    it("returns null for session without items", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -109,7 +109,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns null for Stripe's explicit not-found answer", async () => {
+    it("returns null for Stripe's explicit not-found answer", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -122,7 +122,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns null when metadata is missing name or email", async () => {
+    it("returns null when metadata is missing name or email", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -144,7 +144,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns valid session for multi-ticket checkout", async () => {
+    it("returns valid session for multi-ticket checkout", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -172,7 +172,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns valid session for single-listing checkout", async () => {
+    it("returns valid session for single-listing checkout", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -202,7 +202,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns amountTotal when session has numeric amount_total", async () => {
+    it("returns amountTotal when session has numeric amount_total", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -229,7 +229,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("reads an expired session as a failed checkout", async () => {
+    it("reads an expired session as a failed checkout", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -258,7 +258,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns a refundable rejection when the session has no currency", async () => {
+    it("returns a refundable rejection when the session has no currency", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -297,7 +297,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("returns a refundable rejection when amount_total is null", async () => {
+    it("returns a refundable rejection when amount_total is null", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,
@@ -334,7 +334,7 @@ describeStripe("stripe-provider", () => {
       );
     });
 
-    test("normalizes the Stripe creation time", async () => {
+    it("normalizes the Stripe creation time", async () => {
       const client = await stripeClient();
       await whileRetrieving(
         client,

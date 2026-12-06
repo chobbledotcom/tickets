@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { markProviderRefundsReturned } from "#test-utils/payment-references.ts";
@@ -7,7 +7,7 @@ import { chargeMoney, fullyRefundedMoney } from "#test-utils/payment-state.ts";
 import { expectNewCompletedRefresh, refresh, runHarness } from "./helpers.ts";
 
 describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
-  test("records exact returned evidence without asking the provider to send", async () => {
+  it("records exact returned evidence without asking the provider to send", async () => {
     const run = runHarness({ observed: fullyRefundedMoney() });
 
     await expectNewCompletedRefresh(run);
@@ -21,7 +21,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("marks the exact returned rows while releasing a missed ledger post", async () => {
+  it("marks the exact returned rows while releasing a missed ledger post", async () => {
     const run = runHarness({
       existingReview: { kind: "partially_returned_obligation" },
       observed: fullyRefundedMoney(),
@@ -39,7 +39,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.reviewChanges).toEqual([new Map()]);
   });
 
-  test("reuses a completed marker without a provider read or send", async () => {
+  it("reuses a completed marker without a provider read or send", async () => {
     const run = runHarness({ observed: null, paymentOnly: false });
     await markProviderRefundsReturned(run.references);
 
@@ -49,7 +49,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.calls.confirm).toBe(1);
   });
 
-  test("releases after durable money facts even when confirmation fails", async () => {
+  it("releases after durable money facts even when confirmation fails", async () => {
     const run = runHarness({
       confirmationError: new Error("activity unavailable"),
       observed: fullyRefundedMoney(),
@@ -61,7 +61,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("keeps a returned authority due when local recording cannot start", async () => {
+  it("keeps a returned authority due when local recording cannot start", async () => {
     const run = runHarness({ observed: fullyRefundedMoney() });
 
     await expect(
@@ -76,7 +76,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("keeps recorded row facts when authority retirement fails", async () => {
+  it("keeps recorded row facts when authority retirement fails", async () => {
     const run = runHarness({ observed: fullyRefundedMoney() });
 
     await expect(
@@ -91,7 +91,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("records a returned reference while its independent sibling remains", async () => {
+  it("records a returned reference while its independent sibling remains", async () => {
     const run = runHarness({
       observed: fullyRefundedMoney(),
       siblingObserved: chargeMoney(),

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import {
   groupRemainingForSpan,
@@ -78,7 +78,7 @@ describeWithEnv(
       return remainingFromSnapshot(snapshot, listings, lengthOf);
     };
 
-    test("reads nine booking lengths in the same calls as one", async () => {
+    it("reads nine booking lengths in the same calls as one", async () => {
       const date = startDate();
       const one = await listingsOfLengths("Single", [1]);
       const nine = await listingsOfLengths("Many", [1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -91,7 +91,7 @@ describeWithEnv(
       expect(await calls(nine)).toBe(await calls(one));
     });
 
-    test("says the same as reading each booking length on its own", async () => {
+    it("says the same as reading each booking length on its own", async () => {
       const date = startDate();
       const listings = await listingsOfLengths("Agrees", [1, 2, 3]);
       // A booking on the third day is inside the 3-day stay and outside the
@@ -115,7 +115,7 @@ describeWithEnv(
       expect(fromSnapshot.get(listings[2]!.id)).toBe(6);
     });
 
-    test("judges a group over the widest length any of its listings takes", async () => {
+    it("judges a group over the widest length any of its listings takes", async () => {
       const date = startDate();
       const group = await createTestGroup({ maxAttendees: 10, name: "Shared" });
       const short = await createDailyTestListing({
@@ -144,7 +144,7 @@ describeWithEnv(
       ).toBe(6);
     });
 
-    test("reads a listing with no date by its running total", async () => {
+    it("reads a listing with no date by its running total", async () => {
       const listing = await createTestListing({
         maxAttendees: 8,
         name: "Dateless",
@@ -162,7 +162,7 @@ describeWithEnv(
       expect(remaining.get(listing.id)).toBe(reread);
     });
 
-    test("still reads a dateless listing by its total when a date is chosen", async () => {
+    it("still reads a dateless listing by its total when a date is chosen", async () => {
       const date = startDate();
       // In a capped group, so the reading has to fetch the group's date-less
       // figure for it — the daily listing alongside cannot stand in.
@@ -198,7 +198,7 @@ describeWithEnv(
       expect(remaining.get(oneNight!.id)).toBe(10);
     });
 
-    test("a group's limit lowers what its listing has left", async () => {
+    it("a group's limit lowers what its listing has left", async () => {
       const date = startDate();
       const group = await createTestGroup({ maxAttendees: 4, name: "Capped" });
       const listing = await createDailyTestListing({
@@ -216,7 +216,7 @@ describeWithEnv(
       ).toBe(4);
     });
 
-    test("reads one day for a stay of no days at all", async () => {
+    it("reads one day for a stay of no days at all", async () => {
       const date = startDate();
       const [listing] = await listingsOfLengths("Zero", [1]);
       await bookUnits(listing!.id, 4, date);
@@ -228,7 +228,7 @@ describeWithEnv(
       expect(remaining.get(listing!.id)).toBe(6);
     });
 
-    test("skips the membership lookup when the caller already knows it", async () => {
+    it("skips the membership lookup when the caller already knows it", async () => {
       const date = startDate();
       const listings = await listingsOfLengths("Known", [2]);
       const membership = await listingGroups.getIdsByKeys(
@@ -245,7 +245,7 @@ describeWithEnv(
       expect(withKnown).toBe(withLookup - 1);
     });
 
-    test("reads each capped group's lowest remaining over one span", async () => {
+    it("reads each capped group's lowest remaining over one span", async () => {
       const group = await createTestGroup({
         maxAttendees: 4,
         name: "Span pool",

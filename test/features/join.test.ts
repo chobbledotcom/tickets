@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createInvitedUser, getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
@@ -29,7 +29,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("the join form", () => {
     // The expected labels, hints, and bounds are written out here so a
     // changed form definition fails this test instead of moving along.
-    test("serves both password boxes with their labels, hints, and bounds", async () => {
+    it("serves both password boxes with their labels, hints, and bounds", async () => {
       const { joinForm } = await import("#routes/join.ts");
       const html = joinForm.render();
       expectIncludesAll(html, [
@@ -53,7 +53,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("login flow", () => {
-    test("login with username and password", async () => {
+    it("login with username and password", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: TEST_ADMIN_PASSWORD,
@@ -63,7 +63,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       await expectAdminLoginSuccess(response);
     });
 
-    test("login with wrong username returns 401", async () => {
+    it("login with wrong username returns 401", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: TEST_ADMIN_PASSWORD,
@@ -77,7 +77,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(response);
     });
 
-    test("login with wrong password returns 401", async () => {
+    it("login with wrong password returns 401", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: "wrongpassword",
@@ -91,18 +91,18 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(response);
     });
 
-    test("login page shows username field", async () => {
+    it("login page shows username field", async () => {
       await assertPublicHtml("/admin/", "username");
     });
   });
 
   describe("join flow", () => {
-    test("GET /join/:code returns 404 for invalid code", async () => {
+    it("GET /join/:code returns 404 for invalid code", async () => {
       const response = await handleRequest(mockRequest("/join/invalidcode123"));
       await expectHtmlResponse(response, 404, "invalid");
     });
 
-    test("GET /join/:code returns join page for valid invite", async () => {
+    it("GET /join/:code returns join page for valid invite", async () => {
       const { inviteCode } = await createTestInvite("joiner");
 
       const joinResponse = await handleRequest(
@@ -113,7 +113,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expectIncludesAll(joinHtml, ["joiner", "password"]);
     });
 
-    test("GET /join/complete shows confirmation page", async () => {
+    it("GET /join/complete shows confirmation page", async () => {
       await assertPublicHtml(
         "/join/complete",
         "Password set",
@@ -122,7 +122,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("POST /join/:code self-activates the invited user", async () => {
+    it("POST /join/:code self-activates the invited user", async () => {
       const { inviteCode } = await createTestInvite("joiner2");
 
       const joinPostResponse = await submitJoinForm(inviteCode, {
@@ -144,7 +144,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(user!.kekVersion).toBe(2);
     });
 
-    test("POST /join/:code tells a stale replay the invite is invalid", async () => {
+    it("POST /join/:code tells a stale replay the invite is invalid", async () => {
       // Race/replay: the invite is consumed elsewhere after this request has
       // already read a (now stale) row that still shows the handoff. The guarded
       // single-use UPDATE in acceptInvite then changes no row, and the handler
@@ -185,7 +185,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("POST /join/:code rejects mismatched passwords", async () => {
+    it("POST /join/:code rejects mismatched passwords", async () => {
       const { inviteCode } = await createTestInvite("joiner3");
 
       const joinPostResponse = await submitJoinForm(inviteCode, {
@@ -200,7 +200,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(joinPostResponse);
     });
 
-    test("POST /join/:code rejects short passwords", async () => {
+    it("POST /join/:code rejects short passwords", async () => {
       const { inviteCode } = await createTestInvite("joiner4");
 
       const joinPostResponse = await submitJoinForm(inviteCode, {
@@ -217,7 +217,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("join flow (expired invite)", () => {
-    test("GET /join/:code returns 410 for expired invite", async () => {
+    it("GET /join/:code returns 410 for expired invite", async () => {
       const expiry = new Date(Date.now() - 1000).toISOString();
       const { hashInviteCode } = await import("#db/users.ts");
       const codeHash = await hashInviteCode("expired-code-123");
@@ -229,7 +229,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       await expectHtmlResponse(response, 410, "expired");
     });
 
-    test("POST /join/:code returns 410 for expired invite", async () => {
+    it("POST /join/:code returns 410 for expired invite", async () => {
       const expiry = new Date(Date.now() - 1000).toISOString();
       const { hashInviteCode } = await import("#db/users.ts");
       const codeHash = await hashInviteCode("expired-post-123");
@@ -247,7 +247,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("join flow (CSRF validation)", () => {
-    test("POST /join/:code rejects invalid CSRF token", async () => {
+    it("POST /join/:code rejects invalid CSRF token", async () => {
       const { inviteCode } = await createTestInvite("csrf-test-user");
 
       const response = await handleRequest(
@@ -264,7 +264,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(response);
     });
 
-    test("POST /join/:code rejects missing CSRF token", async () => {
+    it("POST /join/:code rejects missing CSRF token", async () => {
       const { inviteCode } = await createTestInvite("csrf-missing-user");
 
       const response = await handleRequest(
@@ -277,7 +277,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(response.status).toBe(302);
     });
 
-    test("POST /join/:code rejects form without csrfToken field", async () => {
+    it("POST /join/:code rejects form without csrfToken field", async () => {
       const { inviteCode } = await createTestInvite("csrf-nofield-user");
 
       const body = "password=newpassword123&passwordConfirm=newpassword123";
@@ -294,7 +294,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(response.status).toBe(302);
     });
 
-    test("POST /join/:code rejects missing password fields", async () => {
+    it("POST /join/:code rejects missing password fields", async () => {
       const { inviteCode } = await createTestInvite("validation-user");
 
       const response = await submitJoinForm(inviteCode, {
@@ -306,7 +306,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("join.ts edge cases", () => {
-    test("POST /join/:code withValidInvite extracts code from params", async () => {
+    it("POST /join/:code withValidInvite extracts code from params", async () => {
       const response = await handleRequest(
         mockFormRequest("/join/nonexistent-code", {
           csrfToken: "csrf",

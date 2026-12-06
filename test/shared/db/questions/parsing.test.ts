@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -41,7 +41,7 @@ describe("parseQuestionAnswers free-text handling", () => {
     expect(result).toEqual({ answerIds: [], ok: true, textAnswers: [] });
   };
 
-  test("collects a trimmed free-text answer", () => {
+  it("collects a trimmed free-text answer", () => {
     const form = new URLSearchParams({ question1: "  Front row  " });
 
     const result = parseQuestionAnswers({ optional: false })(form, [
@@ -55,7 +55,7 @@ describe("parseQuestionAnswers free-text handling", () => {
     });
   });
 
-  test("rejects a blank required free-text answer", () => {
+  it("rejects a blank required free-text answer", () => {
     const form = new URLSearchParams({ question1: "   " });
 
     const result = parseQuestionAnswers({ optional: false })(form, [
@@ -65,11 +65,11 @@ describe("parseQuestionAnswers free-text handling", () => {
     expect(result).toEqual({ error: "Please answer: Notes?", ok: false });
   });
 
-  test("allows a blank optional free-text answer", () => {
+  it("allows a blank optional free-text answer", () => {
     expectOptionalFreeTextEmpty(new URLSearchParams());
   });
 
-  test("rejects an over-length required free-text answer", () => {
+  it("rejects an over-length required free-text answer", () => {
     const form = new URLSearchParams({
       question1: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
     });
@@ -81,7 +81,7 @@ describe("parseQuestionAnswers free-text handling", () => {
     expect(result).toEqual({ error: "Answer is too long: Notes?", ok: false });
   });
 
-  test("rejects a supplied over-length optional free-text answer", () => {
+  it("rejects a supplied over-length optional free-text answer", () => {
     const result = parseQuestionAnswers({ optional: true })(
       new URLSearchParams({
         question1: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
@@ -92,7 +92,7 @@ describe("parseQuestionAnswers free-text handling", () => {
     expect(result).toEqual({ error: "Answer is too long: Notes?", ok: false });
   });
 
-  test("parses choice and free-text questions side by side", () => {
+  it("parses choice and free-text questions side by side", () => {
     const form = new URLSearchParams({
       question1: "10",
       question2: "Window seat",
@@ -147,7 +147,7 @@ describe("parseQuestionAnswers deactivated answers", () => {
     text: `Question ${id}`,
   });
 
-  test("rejects a deactivated answer on the public path", () => {
+  it("rejects a deactivated answer on the public path", () => {
     const form = new URLSearchParams({ question1: "11" });
     const result = parseQuestionAnswers({ optional: false })(form, [
       withInactive(1),
@@ -158,7 +158,7 @@ describe("parseQuestionAnswers deactivated answers", () => {
     });
   });
 
-  test("keeps a deactivated answer the attendee already chose on admin edit", () => {
+  it("keeps a deactivated answer the attendee already chose on admin edit", () => {
     const form = new URLSearchParams({ question1: "11" });
     const result = parseQuestionAnswers({ optional: true })(form, [
       withInactive(1),
@@ -166,7 +166,7 @@ describe("parseQuestionAnswers deactivated answers", () => {
     expect(result).toEqual({ answerIds: [11], ok: true, textAnswers: [] });
   });
 
-  test("does not require a choice question with no active answers", () => {
+  it("does not require a choice question with no active answers", () => {
     const form = new URLSearchParams();
     const result = parseQuestionAnswers({ optional: false })(form, [
       allInactive(1),
@@ -179,7 +179,7 @@ describe("parseQuestionAnswers malformed input", () => {
   // Regression: `Number.parseInt("10xyz", 10)` returned `10`, so a crafted
   // submission could match answer id 10 by accident. The parser now uses
   // `parsePositiveIntId`, which rejects any non-digit string before coercing.
-  test("rejects a numeric-prefixed value instead of matching the prefix", () => {
+  it("rejects a numeric-prefixed value instead of matching the prefix", () => {
     const form = new URLSearchParams({ question1: "10xyz" });
     const result = parseQuestionAnswers({ optional: false })(form, [radio(1)]);
     expect(result).toEqual({
@@ -188,7 +188,7 @@ describe("parseQuestionAnswers malformed input", () => {
     });
   });
 
-  test("rejects a non-numeric value", () => {
+  it("rejects a non-numeric value", () => {
     const form = new URLSearchParams({ question1: "abc" });
     const result = parseQuestionAnswers({ optional: false })(form, [radio(1)]);
     expect(result).toEqual({

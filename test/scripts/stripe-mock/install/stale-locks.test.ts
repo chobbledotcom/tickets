@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   downloadStripeMock,
   installLockPath,
@@ -65,28 +65,28 @@ const installsPast = async (
 };
 
 describe("a lock left behind by an install that never finished", () => {
-  test("is taken over once it is old enough", async () => {
+  it("is taken over once it is old enough", async () => {
     expect(await installsPast(`someone-else\n${LONG_AGO.getTime()}`)).toBe(
       true,
     );
   });
 
-  test("is taken over when it says a time from the very start of the clock", async () => {
+  it("is taken over when it says a time from the very start of the clock", async () => {
     // The file itself was touched a moment ago, so only reading the time it
     // claims — 1970, however unlikely — can tell that it is abandoned.
     expect(await installsPast("someone-else\n1", new Date())).toBe(true);
   });
 
-  test("is judged by the file's own age when it says no time at all", async () => {
+  it("is judged by the file's own age when it says no time at all", async () => {
     expect(await installsPast("someone-else\nnot-a-time")).toBe(true);
   });
 
-  test("is judged by the file's own age when it is from an older install", async () => {
+  it("is judged by the file's own age when it is from an older install", async () => {
     // Older installs wrote the time alone, with nobody's name against it.
     expect(await installsPast(String(LONG_AGO.getTime()))).toBe(true);
   });
 
-  test("is judged by the file's age when its time has nothing after it", async () => {
+  it("is judged by the file's age when its time has nothing after it", async () => {
     // A time with a newline after it and nothing else is not a record we ever
     // write, so the file's own age decides — and this file is new.
     expect(await installsPast(`${LONG_AGO.getTime()}\n`, new Date())).toBe(
@@ -94,7 +94,7 @@ describe("a lock left behind by an install that never finished", () => {
     );
   });
 
-  test("is left alone while it is still fresh", async () => {
+  it("is left alone while it is still fresh", async () => {
     expect(await installsPast(`someone-else\n${Date.now()}`, new Date())).toBe(
       false,
     );

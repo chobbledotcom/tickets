@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -13,7 +13,7 @@ import { mockFormRequest } from "#test-utils/mocks.ts";
 import { createTestEditorSession } from "#test-utils/session.ts";
 
 describeWithEnv("the admin markdown preview", { db: true }, () => {
-  test("resolves an img#id reference to the image's uid URL", async () => {
+  it("resolves an img#id reference to the image's uid URL", async () => {
     const image = await makeImage("Hero");
     const editor = await createTestEditorSession();
     const response = await handleRequest(
@@ -32,7 +32,7 @@ describeWithEnv("the admin markdown preview", { db: true }, () => {
     assert(!body.includes("/image/id/"));
   });
 
-  test("leaves an unknown img#id reference to its alt text", async () => {
+  it("leaves an unknown img#id reference to its alt text", async () => {
     const editor = await createTestEditorSession({
       username: "previeweditor2",
     });

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ICONS_PATH } from "#shared/asset-paths.ts";
 import {
   ActionButton,
@@ -18,7 +18,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("Icon", () => {
-  test("renders a sprite reference sized via the icon class", () => {
+  it("renders a sprite reference sized via the icon class", () => {
     const html = String(Icon({ name: "plus" }));
     expectIncludesAll(html, [
       'class="icon"',
@@ -28,7 +28,7 @@ describe("Icon", () => {
     ]);
   });
 
-  test("names the video icon for the guide link", () => {
+  it("names the video icon for the guide link", () => {
     expect(String(Icon({ name: "video" }))).toContain(
       `href="${ICONS_PATH}#video"`,
     );
@@ -36,7 +36,7 @@ describe("Icon", () => {
 });
 
 describe("ActionButton", () => {
-  test("renders a primary button-styled link with an icon and label", () => {
+  it("renders a primary button-styled link with an icon and label", () => {
     const html = String(
       ActionButton({
         children: "Add holiday",
@@ -52,14 +52,14 @@ describe("ActionButton", () => {
     ]);
   });
 
-  test("omits the icon when none is given", () => {
+  it("omits the icon when none is given", () => {
     const html = String(ActionButton({ children: "Continue", href: "/next" }));
     assertStringIncludes(html, 'class="btn"');
     assert(!html.includes("<svg"));
     assertStringIncludes(html, "<span>Continue</span>");
   });
 
-  test("applies the secondary variant class", () => {
+  it("applies the secondary variant class", () => {
     const html = String(
       ActionButton({
         children: "Build New Site",
@@ -70,7 +70,7 @@ describe("ActionButton", () => {
     assertStringIncludes(html, 'class="btn secondary"');
   });
 
-  test("applies the outline variant class", () => {
+  it("applies the outline variant class", () => {
     const html = String(
       ActionButton({ children: "Try again", href: "/x", variant: "outline" }),
     );
@@ -79,7 +79,7 @@ describe("ActionButton", () => {
 });
 
 describe("SubmitButton", () => {
-  test("renders a submit button with a leading icon and label", () => {
+  it("renders a submit button with a leading icon and label", () => {
     const html = String(SubmitButton({ children: "Save Theme", icon: "save" }));
     expectIncludesAll(html, [
       'type="submit"',
@@ -88,7 +88,7 @@ describe("SubmitButton", () => {
     ]);
   });
 
-  test("passes through a class for button modifiers", () => {
+  it("passes through a class for button modifiers", () => {
     const html = String(
       SubmitButton({
         children: "Reset Database",
@@ -99,7 +99,7 @@ describe("SubmitButton", () => {
     expectIncludesAll(html, ['class="danger"', `href="${ICONS_PATH}#trash-2"`]);
   });
 
-  test("passes through an id for script-targeted buttons", () => {
+  it("passes through an id for script-targeted buttons", () => {
     const html = String(
       SubmitButton({
         children: "Save Changes",
@@ -110,7 +110,7 @@ describe("SubmitButton", () => {
     assertStringIncludes(html, 'id="listing-edit-submit"');
   });
 
-  test("renders disabled only when requested", () => {
+  it("renders disabled only when requested", () => {
     assertStringIncludes(
       String(SubmitButton({ children: "Save", disabled: true, icon: "save" })),
       " disabled",
@@ -124,7 +124,7 @@ describe("SubmitButton", () => {
 });
 
 describe("save buttons", () => {
-  test("renders the form action wrapper and primary save button", () => {
+  it("renders the form action wrapper and primary save button", () => {
     const html = String(SaveActions({ children: "Store changes" }));
     expectIncludesAll(html, [
       '<p class="form-actions">',
@@ -133,7 +133,7 @@ describe("save buttons", () => {
     ]);
   });
 
-  test("renders each standard translated label", () => {
+  it("renders each standard translated label", () => {
     assertStringIncludes(
       String(SaveChangesButton()),
       "<span>Save Changes</span>",
@@ -143,7 +143,7 @@ describe("save buttons", () => {
 });
 
 describe("conditional links", () => {
-  test("renders SpanOrLink as the requested element", () => {
+  it("renders SpanOrLink as the requested element", () => {
     const span = String(
       SpanOrLink({
         asSpan: true,
@@ -165,7 +165,7 @@ describe("conditional links", () => {
     expect(link).toBe('<a class="btn" href="/next">Continue</a>');
   });
 
-  test("keeps enabled button links clickable by default", () => {
+  it("keeps enabled button links clickable by default", () => {
     expect(
       String(
         MaybeButtonLink({
@@ -177,7 +177,7 @@ describe("conditional links", () => {
     ).toBe('<a class="btn" href="/next">Continue</a>');
   });
 
-  test("renders disabled button links as inert spans", () => {
+  it("renders disabled button links as inert spans", () => {
     expect(
       String(
         MaybeButtonLink({
@@ -193,7 +193,7 @@ describe("conditional links", () => {
 });
 
 describe("BackButton", () => {
-  test("renders a compact button-styled link with a back-arrow icon", () => {
+  it("renders a compact button-styled link with a back-arrow icon", () => {
     const html = String(
       BackButton({ children: "Back to attendee", href: "/admin/attendees/7" }),
     );
@@ -207,7 +207,7 @@ describe("BackButton", () => {
 });
 
 describe("GuideLink", () => {
-  test("renders a muted help link with a book icon", () => {
+  it("renders a muted help link with a book icon", () => {
     const html = String(
       GuideLink({ children: "Holidays guide", href: "/admin/guide#holidays" }),
     );
@@ -221,7 +221,7 @@ describe("GuideLink", () => {
 });
 
 describe("GuideVideoLink", () => {
-  test("renders the video affordance with its tooltip and guide title", () => {
+  it("renders the video affordance with its tooltip and guide title", () => {
     const href =
       "https://assets.example.com/static/guides/abc/create-a-listing/index.html";
     const html = String(

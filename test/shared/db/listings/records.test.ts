@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { getListingDayPrices } from "#db/listing-prices.ts";
@@ -33,12 +33,12 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 
 describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
   describe("batch queries", () => {
-    test("getListingsBySlugs returns empty array for empty slugs", async () => {
+    it("getListingsBySlugs returns empty array for empty slugs", async () => {
       const result = await getListingsBySlugs([]);
       expect(result).toEqual([]);
     });
 
-    test("getStoredListingsWithCountsByIds asks the database nothing for no ids", async () => {
+    it("getStoredListingsWithCountsByIds asks the database nothing for no ids", async () => {
       await withRequestContext(async () => {
         enableQueryLog();
         expect(await getStoredListingsWithCountsByIds([])).toEqual([]);
@@ -46,7 +46,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
       });
     });
 
-    test("getListingsBySlugs returns listings in slug order", async () => {
+    it("getListingsBySlugs returns listings in slug order", async () => {
       const listing1 = await createTestListing({
         maxAttendees: 10,
         name: "Batch A",
@@ -64,7 +64,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
       expect(results[1]?.id).toBe(listing1.id);
     });
 
-    test("getListingsBySlugs returns null for missing slugs", async () => {
+    it("getListingsBySlugs returns null for missing slugs", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Exists",
@@ -79,7 +79,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
   });
 
   describe("bounded name lookups", () => {
-    test("reads the listing choices and their sort fields, including inactive listings", async () => {
+    it("reads the listing choices and their sort fields, including inactive listings", async () => {
       const alpha = await createTestListing({
         maxAttendees: 10,
         name: "Alpha",
@@ -101,11 +101,11 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
       });
     });
 
-    test("getAllListingLinkOptions returns an empty list with no listings", async () => {
+    it("getAllListingLinkOptions returns an empty list with no listings", async () => {
       expect(await getAllListingLinkOptions()).toEqual([]);
     });
 
-    test("listingNamesByIds returns decrypted names only for the given ids", async () => {
+    it("listingNamesByIds returns decrypted names only for the given ids", async () => {
       const alpha = await createTestListing({
         maxAttendees: 10,
         name: "Alpha",
@@ -118,7 +118,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
       expect(names.has(beta.id)).toBe(false);
     });
 
-    test("listingNamesByIds returns an empty map for no ids", async () => {
+    it("listingNamesByIds returns an empty map for no ids", async () => {
       const names = await listingNamesByIds([]);
       expect(names.size).toBe(0);
     });
@@ -129,7 +129,7 @@ describeWithEnv(
   "db > listings > getStoredListingWithCount",
   { db: true, triggers: true },
   () => {
-    test("returns the listing's own stored values, not inherited defaults", async () => {
+    it("returns the listing's own stored values, not inherited defaults", async () => {
       // Set the default first; creating the listing then invalidates the
       // listings cache, so the resolving read sees the default live.
       await settings.update.listingDefaults({ hidden: true });
@@ -144,23 +144,23 @@ describeWithEnv(
       expect((await getStoredListingWithCount(listing.id))?.hidden).toBe(false);
     });
 
-    test("returns null for a missing listing", async () => {
+    it("returns null for a missing listing", async () => {
       expect(await getStoredListingWithCount(99999)).toBeNull();
     });
 
-    test("required listing lookup names a missing listing", async () => {
+    it("required listing lookup names a missing listing", async () => {
       await expect(requireListingWithCount(99999)).rejects.toThrow(
         "Listing not found: 99999",
       );
     });
 
-    test("required listing batch names the first missing listing", async () => {
+    it("required listing batch names the first missing listing", async () => {
       await expect(
         requireListingsWithCountsByIds([99998, 99999]),
       ).rejects.toThrow("Listing not found: 99998");
     });
 
-    test("required listing lookup returns the listing it names", async () => {
+    it("required listing lookup returns the listing it names", async () => {
       const listing = await createTestListing({ name: "Present And Counted" });
       expect((await requireListingWithCount(listing.id)).name).toBe(
         "Present And Counted",
@@ -197,7 +197,7 @@ describeWithEnv(
       return row?.unit_price;
     };
 
-    test("an insert stores day prices, mirrors the base price, and carries no image", async () => {
+    it("an insert stores day prices, mirrors the base price, and carries no image", async () => {
       const listing = await insertPriced();
       expect(listing.imageUrl).toBe("");
       expect(listing.imageThumbUrl).toBe("");
@@ -206,7 +206,7 @@ describeWithEnv(
       expect(await storedBasePrice(listing.id)).toBe(700);
     });
 
-    test("an update rewrites the day prices and re-mirrors the base price", async () => {
+    it("an update rewrites the day prices and re-mirrors the base price", async () => {
       const listing = await insertPriced();
       await updateListing(listing.id, {
         dayPrices: { 3: 900 },
@@ -218,7 +218,7 @@ describeWithEnv(
       expect(await storedBasePrice(listing.id)).toBe(800);
     });
 
-    test("a booked listing's profit is its income minus its cost", async () => {
+    it("a booked listing's profit is its income minus its cost", async () => {
       const { listing } = await setupListingAndAttendee({
         email: "profit@example.com",
         listing: { unitPrice: 600 },
@@ -236,7 +236,7 @@ describeWithEnv(
   "db > listings > cache wiring",
   { db: true, triggers: true },
   () => {
-    test("a warm read asks nothing, and dependency writes empty the cache", async () => {
+    it("a warm read asks nothing, and dependency writes empty the cache", async () => {
       await createTestListing({ name: "Cache Warmth" });
       await getAllListings();
       await withRequestContext(async () => {
@@ -278,7 +278,7 @@ describeWithEnv(
       }
     });
 
-    test("cache stats identify the listings cache by name", async () => {
+    it("cache stats identify the listings cache by name", async () => {
       assertArrayIncludes(
         getAllCacheStats().map((stat) => stat.name),
         ["listings"],

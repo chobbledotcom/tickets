@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { escapeRegExp } from "#shared/regexp.ts";
 
 describe("escapeRegExp", () => {
@@ -22,27 +22,27 @@ describe("escapeRegExp", () => {
     "\\",
   ];
 
-  test("makes every special character match itself", () => {
+  it("makes every special character match itself", () => {
     for (const special of SPECIAL) {
       expect(new RegExp(escapeRegExp(special)).test(special)).toBe(true);
     }
   });
 
-  test("leaves a literal that needs no escaping alone", () => {
+  it("leaves a literal that needs no escaping alone", () => {
     expect(escapeRegExp("listings")).toBe("listings");
   });
 
-  test("stops a dot from matching a character it is not", () => {
+  it("stops a dot from matching a character it is not", () => {
     expect(new RegExp(escapeRegExp("a.c")).test("abc")).toBe(false);
     expect(new RegExp(escapeRegExp("a.c")).test("a.c")).toBe(true);
   });
 
-  test("escapes every special character in one literal, not just the first", () => {
+  it("escapes every special character in one literal, not just the first", () => {
     expect(new RegExp(escapeRegExp("a.b*c")).test("a.b*c")).toBe(true);
     expect(new RegExp(escapeRegExp("a.b*c")).test("axbbc")).toBe(false);
   });
 
-  test("has nothing to escape in an empty literal", () => {
+  it("has nothing to escape in an empty literal", () => {
     expect(escapeRegExp("")).toBe("");
   });
 });

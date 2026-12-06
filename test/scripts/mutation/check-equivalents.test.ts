@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { shortHash } from "#scripts/checksum.ts";
 import {
   checkEquivalentMutants,
@@ -47,7 +47,7 @@ const check = (state: { registryDir: string; root: string }) =>
   });
 
 describe("checking the equivalent-mutant registry resolves", () => {
-  test("says nothing when every entry points at a real mutant", async () => {
+  it("says nothing when every entry points at a real mutant", async () => {
     const state = await project([]);
     using _dir = state.dir;
     await Deno.writeTextFile(
@@ -58,7 +58,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     expect(await check(state)).toEqual([]);
   });
 
-  test("skips comments and blank lines", async () => {
+  it("skips comments and blank lines", async () => {
     const state = await project([]);
     using _dir = state.dir;
     await Deno.writeTextFile(
@@ -72,7 +72,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
   /** A file may be named anything, including something that starts with the
    * mark a comment starts with. Written escaped, its entry is still an entry,
    * and the checker still opens the file it names. */
-  test("resolves an entry for a source whose name starts with a comment mark", async () => {
+  it("resolves an entry for a source whose name starts with a comment mark", async () => {
     const state = await project([]);
     using _dir = state.dir;
     await Deno.writeTextFile(join(state.root, "src", "# read.ts"), source);
@@ -84,7 +84,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     expect(await check(state)).toEqual([]);
   });
 
-  test("does not suggest either of two same-operator sites for a stale entry", async () => {
+  it("does not suggest either of two same-operator sites for a stale entry", async () => {
     const writtenSource =
       "export const a = (x: number | null) => x ?? 1;\n" +
       "export const b = (x: number | null) => x ?? 1;\n";
@@ -102,7 +102,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
 
   /** A mutation the file no longer produces anywhere suppresses nothing, so
    * the entry has to go — and naming that beats a generic rename question. */
-  test("says to delete a stale entry whose mutation no longer occurs", async () => {
+  it("says to delete a stale entry whose mutation no longer occurs", async () => {
     const state = await projectWith(
       ["src/read.ts::whatever~0000000  ?? → ||  audited:0000000"],
       "export const read = (x: number | null) => x || 0;\n",
@@ -118,7 +118,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
 
   /** `keysFor` generates exhaustively, so an entry naming a replacement the
    * one-each default mode never produces still resolves. */
-  test("resolves an entry whose mutation only exhaustive generation makes", async () => {
+  it("resolves an entry whose mutation only exhaustive generation makes", async () => {
     const state = await project([]);
     using _dir = state.dir;
     const mutant = generateMutants(source, state.sourcePath, true).find(
@@ -133,7 +133,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     expect(await check(state)).toEqual([]);
   });
 
-  test("refuses the project and parent directories as source paths", async () => {
+  it("refuses the project and parent directories as source paths", async () => {
     const entry = "::x~0000000 0 → 1 audited:0000000";
     const state = await project([`.${entry}`, `..${entry}`]);
     using _dir = state.dir;
@@ -144,7 +144,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     ]);
   });
 
-  test("reports the whole stale key when its path contains spaces", async () => {
+  it("reports the whole stale key when its path contains spaces", async () => {
     const relPath = "src/a b/c d/read.ts";
     const state = await projectWith(
       [`${relPath}::noSuchThing~0000000  ?? → ||  audited:0000000`],
@@ -168,7 +168,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
 
   // A branch that deletes or renames a source still has to be told which line
   // to remove, so a missing file reads as stale rather than killing the run.
-  test("reports an entry whose source file is gone", async () => {
+  it("reports an entry whose source file is gone", async () => {
     const state = await project([
       "src/read.ts::gone~0000000  ?? \u2192 ||  audited:0000000   # its source was deleted",
     ]);
@@ -182,7 +182,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     assertStringIncludes(problems[0] ?? "", "src/read.ts::gone~0000000");
   });
 
-  test("reports the same entry recorded twice", async () => {
+  it("reports the same entry recorded twice", async () => {
     const state = await project([]);
     using _dir = state.dir;
     const entry = `src/read.ts::${state.anchor}  ?? → ||  audited:0000000`;
@@ -202,7 +202,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
    * other spelling resolves to the same file here while never matching what the
    * runner suppresses.
    */
-  test("refuses a path that reaches out of the project and back", async () => {
+  it("refuses a path that reaches out of the project and back", async () => {
     const state = await project([]);
     using _dir = state.dir;
     const outAndBack = `../${state.root.split("/").at(-1)}/src/read.ts`;
@@ -220,7 +220,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     );
   });
 
-  test("refuses an absolute path", async () => {
+  it("refuses an absolute path", async () => {
     const state = await project([]);
     using _dir = state.dir;
     await Deno.writeTextFile(
@@ -237,7 +237,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     );
   });
 
-  test("refuses a path escaping the project", async () => {
+  it("refuses a path escaping the project", async () => {
     const state = await project([
       "../outside.ts::whatever~0000000  ?? → ||  audited:0000000",
     ]);
@@ -249,7 +249,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     assertStringIncludes(problems[0] ?? "", "path escapes the project");
   });
 
-  test("raises on a line that is neither comment nor entry", async () => {
+  it("raises on a line that is neither comment nor entry", async () => {
     const state = await project(["not an entry at all"]);
     using _dir = state.dir;
 
@@ -258,7 +258,7 @@ describe("checking the equivalent-mutant registry resolves", () => {
     );
   });
 
-  test("stamps a source file for a new or re-derived entry", async () => {
+  it("stamps a source file for a new or re-derived entry", async () => {
     const state = await project([]);
     using _dir = state.dir;
 

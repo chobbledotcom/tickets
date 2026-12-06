@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Locator, Page } from "playwright";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -196,7 +196,7 @@ describeWithBrowser(
       );
     };
 
-    test("dims everything except the one thing that has the focus", async () => {
+    it("dims everything except the one thing that has the focus", async () => {
       await withTwoPreviews(async (page, first) => {
         // The newest window has the focus: the page and the older window
         // are dim.
@@ -230,7 +230,7 @@ describeWithBrowser(
       });
     });
 
-    test("refocuses a window when a press lands on its iframe", async () => {
+    it("refocuses a window when a press lands on its iframe", async () => {
       await withPreview(contract, async (page, dialog) => {
         await dialog.locator(".admin-modal-body").evaluate((body) => {
           const frame = document.createElement("iframe");
@@ -256,7 +256,7 @@ describeWithBrowser(
       });
     });
 
-    test("keeps the page usable and stacks the windows in use order", async () => {
+    it("keeps the page usable and stacks the windows in use order", async () => {
       await withTwoPreviews(async (page, first, second) => {
         // Two windows are open, and neither is modal: the page behind stays
         // out of the top layer, so its controls still take input.
@@ -295,7 +295,7 @@ describeWithBrowser(
       });
     });
 
-    test("drags the window by its title bar and keeps it on the screen", async () => {
+    it("drags the window by its title bar and keeps it on the screen", async () => {
       await withPreview(contract, async (page, dialog) => {
         const bar = dialog.locator(".admin-modal-bar");
         const cursor = async (): Promise<string> =>
@@ -328,7 +328,7 @@ describeWithBrowser(
       });
     });
 
-    test("minimises to its title bar and opens again from that bar", async () => {
+    it("minimises to its title bar and opens again from that bar", async () => {
       await withPreview(contract, async (page, dialog) => {
         const before = await boxOf(dialog);
         await dialog.locator(".admin-modal-minimise").click();
@@ -365,7 +365,7 @@ describeWithBrowser(
       });
     });
 
-    test("opens full screen on a phone, where dragging is off", async () => {
+    it("opens full screen on a phone, where dragging is off", async () => {
       await withSignedInPage(
         contract.browser,
         contract.baseUrl,
@@ -402,7 +402,7 @@ describeWithBrowser(
       );
     });
 
-    test("keeps the window on screen after its preview grows", async () => {
+    it("keeps the window on screen after its preview grows", async () => {
       await withPreview(contract, async (page, dialog) => {
         await dialog
           .getByText(t("modal.preview.empty"), { exact: true })
@@ -425,7 +425,7 @@ describeWithBrowser(
       });
     });
 
-    test("reopens a key immediately after its close control", async () => {
+    it("reopens a key immediately after its close control", async () => {
       await withPreview(contract, async (page) => {
         const states = await page.evaluate(() => {
           const close =
@@ -454,7 +454,7 @@ describeWithBrowser(
       });
     });
 
-    test("warns before the page unloads while a window is open", async () => {
+    it("warns before the page unloads while a window is open", async () => {
       await withPreview(contract, async (page, dialog) => {
         expect(await leaveIsWarned(page)).toBe(true);
 

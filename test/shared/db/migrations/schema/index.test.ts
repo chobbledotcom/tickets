@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   APP_SCHEMA,
   SCHEMA,
@@ -18,7 +18,7 @@ import { taxTables } from "#db/migrations/schema/tables-tax.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "#db/migrations/schema/version.ts";
 
 describe("db > migrations > schema assembly", () => {
-  test("puts every group in the order the foreign keys need", () => {
+  it("puts every group in the order the foreign keys need", () => {
     // A table has to be created after the tables it points at, so this order
     // is the schema, not a tidy way of listing it.
     expect(SCHEMA).toEqual([
@@ -34,11 +34,11 @@ describe("db > migrations > schema assembly", () => {
     ]);
   });
 
-  test("names the tables in that same order", () => {
+  it("names the tables in that same order", () => {
     expect(SCHEMA_TABLE_NAMES).toEqual(SCHEMA.map(([name]) => name));
   });
 
-  test("leaves the migrations bookkeeping table out of the app schema", () => {
+  it("leaves the migrations bookkeeping table out of the app schema", () => {
     // The bookkeeping table is the app's own record of what it has run, so a
     // site's schema is compared without it.
     assertArrayIncludes(SCHEMA_TABLE_NAMES, [SCHEMA_MIGRATIONS_TABLE]);

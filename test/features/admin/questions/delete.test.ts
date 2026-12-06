@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect, expectStatus } from "#test-utils/assertions.ts";
@@ -14,7 +14,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("rollback on a failed order write", () => {
-      test("a failed order write leaves no half-made question behind", async () => {
+      it("a failed order write leaves no half-made question behind", async () => {
         // The insert and the order write run in one transaction, so the
         // question must roll back with a failed append.
         await withFailingOrderTrigger("questions", async () => {
@@ -30,7 +30,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/questions/:id/delete", () => {
-      test("deleting removes the question, logs it, and says so", async () => {
+      it("deleting removes the question, logs it, and says so", async () => {
         const id = await createQuestion("Doomed question?");
 
         const { response } = await adminFormPost(

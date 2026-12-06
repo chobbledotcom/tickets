@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import dropListingAttendeeRefundedMigration from "#db/migrations/2026-06-22_drop_listing_attendee_refunded.ts";
 import { recreateTable } from "#db/migrations/schema-sync.ts";
@@ -22,14 +22,14 @@ describeWithEnv(
   "db > migrations > 2026-06-22_drop_listing_attendee_refunded",
   { db: true, triggers: true },
   () => {
-    test("drops the refunded column from listing_attendees", async () => {
+    it("drops the refunded column from listing_attendees", async () => {
       await seedPreDropLedgerColumns();
       assertArrayIncludes(await columnNames("listing_attendees"), ["refunded"]);
       await runMigration();
       assert(!(await columnNames("listing_attendees")).includes("refunded"));
     });
 
-    test("preserves the existing booking rows it rebuilds", async () => {
+    it("preserves the existing booking rows it rebuilds", async () => {
       const { attendee, listing } = await listingWithAttendee(
         50,
         "Refunded Row",

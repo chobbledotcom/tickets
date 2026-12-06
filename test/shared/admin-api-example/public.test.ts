@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import { documented } from "./helpers.ts";
 
@@ -13,7 +13,7 @@ const ROUTES = PUBLIC_API_ENDPOINTS.map(({ description, method, path }) => ({
 }));
 
 describe("documented public endpoints", () => {
-  test("expose exactly the browsing, booking, and package routes", () => {
+  it("expose exactly the browsing, booking, and package routes", () => {
     expect(ROUTES).toEqual([
       {
         description: "List all active, non-hidden listings",
@@ -52,7 +52,7 @@ describe("documented public endpoints", () => {
     ]);
   });
 
-  test("document their booking request bodies exactly", () => {
+  it("document their booking request bodies exactly", () => {
     expect(
       JSON.parse(
         documented(PUBLIC_API_ENDPOINTS, "POST", "/api/listings/:slug/book")
@@ -77,7 +77,7 @@ describe("documented public endpoints", () => {
     });
   });
 
-  test("state the whole documented package bundle", () => {
+  it("state the whole documented package bundle", () => {
     const response = JSON.parse(
       documented(PUBLIC_API_ENDPOINTS, "GET", "/api/packages/:slug").response,
     );
@@ -125,7 +125,7 @@ describe("documented public endpoints", () => {
     });
   });
 
-  test("name the fields of each booking body, and no booking has an update", () => {
+  it("name the fields of each booking body, and no booking has an update", () => {
     const listing = documented(
       PUBLIC_API_ENDPOINTS,
       "POST",
@@ -168,7 +168,7 @@ describe("documented public endpoints", () => {
     ]);
   });
 
-  test("document a children entry with the keys the server reads", () => {
+  it("document a children entry with the keys the server reads", () => {
     /** The documented entry keys of one booking path's `children`. */
     const childKeysOf = (path: string) =>
       documented(PUBLIC_API_ENDPOINTS, "POST", path).fields!.find(
@@ -188,7 +188,7 @@ describe("documented public endpoints", () => {
     );
   });
 
-  test("every key of a booking example is a documented field", () => {
+  it("every key of a booking example is a documented field", () => {
     for (const path of [
       "/api/listings/:slug/book",
       "/api/packages/:slug/book",

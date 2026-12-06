@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import {
@@ -50,7 +50,7 @@ describeWithEnv(
       await body(saved);
     };
 
-    test("saves the form's markdown to the site's variable", async () => {
+    it("saves the form's markdown to the site's variable", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8200",
         name: "Writer Site",
@@ -73,7 +73,7 @@ describeWithEnv(
       });
     });
 
-    test("GET resolves the stored message's img#N reference for a read-only viewer", async () => {
+    it("GET resolves the stored message's img#N reference for a read-only viewer", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8200",
         name: "Reader Site",
@@ -97,7 +97,7 @@ describeWithEnv(
       assert(!html.includes("img#"));
     });
 
-    test("saves markdown indentation without trimming", async () => {
+    it("saves markdown indentation without trimming", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8206",
         name: "Indent Site",
@@ -121,7 +121,7 @@ describeWithEnv(
       });
     });
 
-    test("rejects text past the stored byte limit", async () => {
+    it("rejects text past the stored byte limit", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8201",
         name: "Long Site",
@@ -170,7 +170,7 @@ describeWithEnv(
       return await followed.text();
     };
 
-    test("re-fills the refused draft over the stored text", async () => {
+    it("re-fills the refused draft over the stored text", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8203",
         name: "Retry Site",
@@ -185,7 +185,7 @@ describeWithEnv(
       assertStringIncludes(html, "The support message could not be saved");
     });
 
-    test("keeps the refused draft above the error when the follow-up read fails", async () => {
+    it("keeps the refused draft above the error when the follow-up read fails", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8204",
         name: "Outage Site",
@@ -205,7 +205,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps a refused empty draft empty over the stored text", async () => {
+    it("keeps a refused empty draft empty over the stored text", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8205",
         name: "Clear Site",
@@ -225,7 +225,7 @@ describeWithEnv(
       assert(!html.includes("# Old text"));
     });
 
-    test("shows the Bunny error when the write fails", async () => {
+    it("shows the Bunny error when the write fails", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8202",
         name: "Refused Site",

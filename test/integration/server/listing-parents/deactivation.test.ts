@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
@@ -94,7 +94,7 @@ describeWithEnv(
   "server > listing parents > deactivation & deletion",
   { db: true },
   () => {
-    test("deactivating the only active non-child page of a child add-on is rejected", async () => {
+    it("deactivating the only active non-child page of a child add-on is rejected", async () => {
       // An opt-in add-on is scoped to {child, thatPage}. The child is suppressed
       // (it has no standalone page), so the add-on is reachable only through
       // `thatPage`. Deactivating `thatPage` — an ordinary listing with NO edges of
@@ -147,12 +147,12 @@ describeWithEnv(
     ];
 
     for (const { name, request, setup } of apiDeactivateCases) {
-      test(name, async () => {
+      it(name, async () => {
         await expectApiDeactivateRefused(await setup(), request);
       });
     }
 
-    test("API deactivate of a listing unrelated to any child add-on still succeeds", async () => {
+    it("API deactivate of a listing unrelated to any child add-on still succeeds", async () => {
       // The guard must not block an ordinary API deactivation: a plain listing
       // rescuing no child-scoped add-on toggles inactive normally.
       const plain = await createTestListing({ name: "Plain" });
@@ -160,7 +160,7 @@ describeWithEnv(
       expect((await getListingWithCount(plain.id))?.active).toBe(false);
     });
 
-    test("deactivating a listing unrelated to any child add-on still succeeds", async () => {
+    it("deactivating a listing unrelated to any child add-on still succeeds", async () => {
       // A plain listing not rescuing any child-scoped add-on deactivates normally
       // — the orphan guard must not block ordinary deactivations.
       const plain = await createTestListing({ name: "Plain" });
@@ -172,7 +172,7 @@ describeWithEnv(
       expect((await getListingWithCount(plain.id))?.active).toBe(false);
     });
 
-    test("the deactivate confirmation GET renders the orphaned-add-on error and does NOT redirect to itself", async () => {
+    it("the deactivate confirmation GET renders the orphaned-add-on error and does NOT redirect to itself", async () => {
       // Wiring the orphan guard as a `preValidate` made the confirmation GET
       // redirect to /deactivate (its own URL) in a loop instead of rendering. The
       // fix renders the page (200) WITH the error, and only the POST blocks. Here
@@ -190,7 +190,7 @@ describeWithEnv(
       expect((await getListingWithCount(thatPage.id))?.active).toBe(true);
     });
 
-    test("deleting the only rescuing page of a {child, thatPage}-scoped add-on is blocked", async () => {
+    it("deleting the only rescuing page of a {child, thatPage}-scoped add-on is blocked", async () => {
       // The delete path prunes edges but bypassed the reachability guard the
       // deactivate paths use: deleting `thatPage` (the sole active non-child page
       // of a {child, thatPage}-scoped opt-in add-on) would leave the add-on
@@ -207,7 +207,7 @@ describeWithEnv(
       expect(await getListingWithCount(thatPage.id)).not.toBe(null);
     });
 
-    test("the unverified direct delete (verify_identifier=false) is also blocked by the orphan guard", async () => {
+    it("the unverified direct delete (verify_identifier=false) is also blocked by the orphan guard", async () => {
       // The direct-delete branch (no typed-identifier confirmation) must run the
       // same guard as the confirmed path: it shares no code with the confirmed
       // handler, so it needs its own block.
@@ -215,7 +215,7 @@ describeWithEnv(
       await expectDirectDeleteRefused(thatPage.id);
     });
 
-    test("the unverified direct delete reports a refusal raised inside the write transaction", async () => {
+    it("the unverified direct delete reports a refusal raised inside the write transaction", async () => {
       // Another isolate can commit a deactivation after this isolate's outer
       // guard read its stale cache. The transactional guard then refuses, and
       // the direct delete must report that refusal instead of success.
@@ -229,7 +229,7 @@ describeWithEnv(
       await expectDirectDeleteRefused(pageOne.id);
     });
 
-    test("API delete of the only rescuing page of a child add-on is blocked, leaving it", async () => {
+    it("API delete of the only rescuing page of a child add-on is blocked, leaving it", async () => {
       // The admin JSON API delete must run the same guard as the HTML delete.
       const { thatPage } = await rescuingPageSetup();
       await expectApiAddOnError(
@@ -241,7 +241,7 @@ describeWithEnv(
       expect(await getListingWithCount(thatPage.id)).not.toBe(null);
     });
 
-    test("a rescuing page deactivated after the first commit makes the deactivation refuse", async () => {
+    it("a rescuing page deactivated after the first commit makes the deactivation refuse", async () => {
       // The race the transaction closes: admin A deactivates rescuer one (the
       // guard passes: rescuer two still rescues the add-on), and once A has
       // committed, admin B deactivates rescuer two. B's guard re-reads
@@ -270,7 +270,7 @@ describeWithEnv(
       await expectStaysActive(pageTwo.id);
     });
 
-    test("a stale loaded row does not skip the stored toggle", async () => {
+    it("a stale loaded row does not skip the stored toggle", async () => {
       // toggleListingActive must decide from the stored state inside the write
       // transaction: a replica-lagged load can read the opposite of the
       // truth, and deciding noChange from it would leave the listing in the
@@ -285,7 +285,7 @@ describeWithEnv(
       expect((await getListingWithCount(listing.id))?.active).toBe(false);
     });
 
-    test("deleting a listing unrelated to any child add-on still works", async () => {
+    it("deleting a listing unrelated to any child add-on still works", async () => {
       // The guard must not block an ordinary delete.
       const plain = await createTestListing({ name: "Disposable" });
       await assertJson(

@@ -2,7 +2,7 @@
  *  transfer schema that derive from it. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
 import type { FieldKind, FieldSpec } from "#shared/rest/field-specs.ts";
@@ -96,7 +96,7 @@ const expectRules = (rules: ValueRule[]): void => {
 };
 
 describe("field values", () => {
-  test("apiFieldsOf gives each field the wire views of its own kind", () => {
+  it("apiFieldsOf gives each field the wire views of its own kind", () => {
     const views = apiFieldsOf(FIELDS);
     const cases: [v.GenericSchema, unknown, object][] = [
       [views.start_date.create, 5, refused("start_date has an invalid value")],
@@ -119,7 +119,7 @@ describe("field values", () => {
     expect(v.is(views.seats.update, 0)).toBe(false);
   });
 
-  test("a count takes whole numbers from its own minimum", () => {
+  it("a count takes whole numbers from its own minimum", () => {
     expectRules([
       [{ kind: "count", min: 0 }, [0], [-1, Number.MAX_SAFE_INTEGER + 1]],
       [{ kind: "count", min: 1 }, [], [0, 1.5]],
@@ -127,7 +127,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("a question display type takes only the display types", () => {
+  it("a question display type takes only the display types", () => {
     expectRules([
       [
         { kind: "questionDisplayType" },
@@ -137,7 +137,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("each listing kind takes only the values its column holds", () => {
+  it("each listing kind takes only the values its column holds", () => {
     expectRules([
       [{ kind: "price" }, [0], [-1]],
       [{ kind: "weekdays" }, [["Monday"]], [["monday"]]],
@@ -157,7 +157,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("a datetime takes only a UTC time of a real day, and a listing date also takes empty", () => {
+  it("a datetime takes only a UTC time of a real day, and a listing date also takes empty", () => {
     expectRules([
       [
         { kind: "datetime" },
@@ -168,7 +168,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("a rating takes a whole star count or none, and an address takes a web address or none", () => {
+  it("a rating takes a whole star count or none, and an address takes a web address or none", () => {
     expectRules([
       [{ kind: "rating" }, [null, 1, 5], [0, 6, 2.5, "3"]],
       [
@@ -179,7 +179,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("a date takes only a real calendar day", () => {
+  it("a date takes only a real calendar day", () => {
     expectRules([
       [
         { kind: "date" },
@@ -189,7 +189,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("a contact list comes back tidy, and a bad entry names its rule", () => {
+  it("a contact list comes back tidy, and a bad entry names its rule", () => {
     const rule = (kind: FieldKind) => fieldValueSchema({ key: "x", kind });
     expect([
       viewAnswer(rule("contactFields"), " email , phone "),
@@ -202,7 +202,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("the API refusal names the field, with the rule for a date or a duration", () => {
+  it("the API refusal names the field, with the rule for a date or a duration", () => {
     const refusals = FIELDS.map((field) => [field.key, apiRefusal(field)]);
     expect(Object.fromEntries(refusals)).toEqual({
       closesAt: "closes_at must be a UTC instant of a real calendar day",
@@ -217,7 +217,7 @@ describe("field values", () => {
     });
   });
 
-  test("only a count takes the whole-number form rule", () => {
+  it("only a count takes the whole-number form rule", () => {
     const kinds = Object.keys(FIELD_KINDS) as FieldKind[];
     expect(kinds.filter((kind) => isWholeNumberField({ kind }))).toEqual([
       "count",
@@ -227,7 +227,7 @@ describe("field values", () => {
     ]);
   });
 
-  test("the transfer schema reads every field by input name, exactly", () => {
+  it("the transfer schema reads every field by input name, exactly", () => {
     const schema = transferSchema([
       { key: "name", kind: "name", required: true },
       { key: "maxQuantity", kind: "count", min: 1 },

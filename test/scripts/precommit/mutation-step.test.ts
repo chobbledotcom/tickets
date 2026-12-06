@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RunCommand } from "#scripts/precommit/git.ts";
 import {
   type ChangedFiles,
@@ -18,7 +18,7 @@ import { capturedFail, capturedOk } from "#test-utils/captured-output.ts";
 const fail = (stderr = ""): CapturedOutput => capturedFail(1, stderr);
 
 describe("partitionChanged", () => {
-  test("collects src .ts and .tsx files as sources, and no .js file", () => {
+  it("collects src .ts and .tsx files as sources, and no .js file", () => {
     const { sources } = partitionChanged([
       "src/shared/dates.ts",
       "src/ui/templates/page.tsx",
@@ -30,7 +30,7 @@ describe("partitionChanged", () => {
     ]);
   });
 
-  test("collects direct tests and Cucumber Features as tests", () => {
+  it("collects direct tests and Cucumber Features as tests", () => {
     const { tests } = partitionChanged([
       "test/lib/dates.test.ts",
       "test/templates/admin/attendees.test.tsx",
@@ -47,7 +47,7 @@ describe("partitionChanged", () => {
     ]);
   });
 
-  test("drops non-src non-test paths from both buckets", () => {
+  it("drops non-src non-test paths from both buckets", () => {
     const result = partitionChanged([
       "AGENTS.md",
       "deno.json",
@@ -58,35 +58,35 @@ describe("partitionChanged", () => {
     expect(result).toEqual({ sources: [], tests: [] });
   });
 
-  test("ignores a test-shaped file outside the test tree", () => {
+  it("ignores a test-shaped file outside the test tree", () => {
     expect(partitionChanged(["e2e-payments/src/tunnel.test.ts"])).toEqual({
       sources: [],
       tests: [],
     });
   });
 
-  test("ignores a non-TypeScript file inside the Cucumber support tree", () => {
+  it("ignores a non-TypeScript file inside the Cucumber support tree", () => {
     expect(partitionChanged(["test/specs/support/fixture.json"])).toEqual({
       sources: [],
       tests: [],
     });
   });
 
-  test("ignores a non-Feature file inside the specs tree", () => {
+  it("ignores a non-Feature file inside the specs tree", () => {
     expect(partitionChanged(["specs/README.md"])).toEqual({
       sources: [],
       tests: [],
     });
   });
 
-  test("ignores a Feature file outside the specs tree", () => {
+  it("ignores a Feature file outside the specs tree", () => {
     expect(partitionChanged(["docs/tour.feature"])).toEqual({
       sources: [],
       tests: [],
     });
   });
 
-  test("separates a mixed changed set into sources and tests", () => {
+  it("separates a mixed changed set into sources and tests", () => {
     const result = partitionChanged([
       "src/shared/dates.ts",
       "test/lib/dates.test.ts",
@@ -121,7 +121,7 @@ const recordingGit = (
 };
 
 describe("changedFiles", () => {
-  test("diffs origin/main...HEAD for the branch's files", async () => {
+  it("diffs origin/main...HEAD for the branch's files", async () => {
     const git = recordingGit({
       base: "origin/main",
       diff: capturedOk("src/a.ts\n"),
@@ -136,7 +136,7 @@ describe("changedFiles", () => {
     ]);
   });
 
-  test("asks git whether each candidate base ref exists", async () => {
+  it("asks git whether each candidate base ref exists", async () => {
     const git = recordingGit({ base: "main", diff: capturedOk("") });
     await changedFiles(git.run);
     expect(git.calls().slice(0, 2)).toEqual([
@@ -145,13 +145,13 @@ describe("changedFiles", () => {
     ]);
   });
 
-  test("falls back to local main when origin/main is absent", async () => {
+  it("falls back to local main when origin/main is absent", async () => {
     const git = recordingGit({ base: "main", diff: capturedOk("") });
     await changedFiles(git.run);
     expect(git.diffArgs()?.at(-1)).toBe("main...HEAD");
   });
 
-  test("trims whitespace and drops blank lines, partitioned", async () => {
+  it("trims whitespace and drops blank lines, partitioned", async () => {
     const changed = await changedFiles(
       fakeGit({
         base: "origin/main",
@@ -164,13 +164,13 @@ describe("changedFiles", () => {
     });
   });
 
-  test("returns null when neither origin/main nor main exists", async () => {
+  it("returns null when neither origin/main nor main exists", async () => {
     expect(
       await changedFiles(fakeGit({ diff: capturedOk("src/a.ts\n") })),
     ).toBe(null);
   });
 
-  test("returns null on a shallow clone with no merge base", async () => {
+  it("returns null on a shallow clone with no merge base", async () => {
     const changed = await changedFiles(
       fakeGit({
         base: "origin/main",
@@ -180,7 +180,7 @@ describe("changedFiles", () => {
     expect(changed).toBe(null);
   });
 
-  test("throws when the diff fails for any other reason", async () => {
+  it("throws when the diff fails for any other reason", async () => {
     await expect(
       changedFiles(
         fakeGit({ base: "origin/main", diff: fail("bad revision") }),
@@ -190,7 +190,7 @@ describe("changedFiles", () => {
 });
 
 describe("mutationNoticeSummary", () => {
-  test("joins the notice lines and drops the rest", () => {
+  it("joins the notice lines and drops the rest", () => {
     const stdout = [
       "Running baseline tests…",
       `${MUTATION_NOTICE_PREFIX}stale base, run git fetch`,
@@ -203,7 +203,7 @@ describe("mutationNoticeSummary", () => {
     );
   });
 
-  test("returns a lone notice on its own", () => {
+  it("returns a lone notice on its own", () => {
     expect(
       mutationNoticeSummary(
         ["baseline ok", `${MUTATION_NOTICE_PREFIX}stale base`].join("\n"),
@@ -211,7 +211,7 @@ describe("mutationNoticeSummary", () => {
     ).toBe(`${MUTATION_NOTICE_PREFIX}stale base`);
   });
 
-  test("returns undefined when there are no notices", () => {
+  it("returns undefined when there are no notices", () => {
     expect(mutationNoticeSummary("All mutants were detected.\n")).toBe(
       undefined,
     );
@@ -242,7 +242,7 @@ describe("runMutationStep", () => {
     expect(logs).toEqual(expectedLogs);
   };
 
-  test("skips with a notice when the diff cannot be scoped", async () => {
+  it("skips with a notice when the diff cannot be scoped", async () => {
     await expectSkip(
       fakeGit({ diff: capturedOk("src/a.ts\ntest/a.test.ts\n") }),
       [
@@ -253,7 +253,7 @@ describe("runMutationStep", () => {
     );
   });
 
-  test("skips with a fetch hint when the changed set looks stale-base huge", async () => {
+  it("skips with a fetch hint when the changed set looks stale-base huge", async () => {
     const sources = Array.from(
       { length: STALE_BASE_SOURCE_LIMIT + 1 },
       (_, i) => `src/f${i}.ts`,
@@ -271,7 +271,7 @@ describe("runMutationStep", () => {
     );
   });
 
-  test("still runs at exactly the stale-base limit", async () => {
+  it("still runs at exactly the stale-base limit", async () => {
     const sources = Array.from(
       { length: STALE_BASE_SOURCE_LIMIT },
       (_, i) => `src/f${i}.ts`,
@@ -293,7 +293,7 @@ describe("runMutationStep", () => {
     expect(mutatedSources).toBe(STALE_BASE_SOURCE_LIMIT);
   });
 
-  test("passes without running mutation when no src files changed", async () => {
+  it("passes without running mutation when no src files changed", async () => {
     await expectSkip(
       fakeGit({
         base: "origin/main",
@@ -303,7 +303,7 @@ describe("runMutationStep", () => {
     );
   });
 
-  test("still runs when changed sources have no matching tests", async () => {
+  it("still runs when changed sources have no matching tests", async () => {
     // Skipping here would pass the very case the run exists to reject: a
     // changed source with no test at its mirror. It runs with no selected
     // tests so the direct-test requirement is what decides.
@@ -324,7 +324,7 @@ describe("runMutationStep", () => {
     expect(mutated).toEqual({ sources: ["src/a.ts", "src/b.ts"], tests: [] });
   });
 
-  test("mutates changed src against every matching direct test", async () => {
+  it("mutates changed src against every matching direct test", async () => {
     const logs: string[] = [];
     let received: ChangedFiles | null = null;
     const code = await runMutationStep({
@@ -351,7 +351,7 @@ describe("runMutationStep", () => {
     ]);
   });
 
-  test("propagates a survivor failure from the mutation runner", async () => {
+  it("propagates a survivor failure from the mutation runner", async () => {
     const code = await runMutationStep({
       allTestFiles: () => Promise.resolve(["test/a.test.ts"]),
       log: () => {},
@@ -364,7 +364,7 @@ describe("runMutationStep", () => {
     expect(code).toBe(1);
   });
 
-  test("treats 'no mutable operators' (exit 2) as a pass", async () => {
+  it("treats 'no mutable operators' (exit 2) as a pass", async () => {
     const code = await runMutationStep({
       allTestFiles: () => Promise.resolve(["test/types.test.ts"]),
       log: () => {},
@@ -379,43 +379,43 @@ describe("runMutationStep", () => {
 });
 
 describe("codeShape", () => {
-  test("drops a comment and the blank line it leaves behind", () => {
+  it("drops a comment and the blank line it leaves behind", () => {
     expect(codeShape("// note\nconst a = 1;\n")).toBe("const a = 1;");
   });
 
-  test("reads the same for a comment of any length", () => {
+  it("reads the same for a comment of any length", () => {
     const short = "/** one */\nconst a = 1;\n";
     const long = "/**\n * one\n * two\n * three\n */\nconst a = 1;\n";
     expect(codeShape(long)).toBe(codeShape(short));
   });
 
-  test("reads the same when a trailing comment moves above its code", () => {
+  it("reads the same when a trailing comment moves above its code", () => {
     const trailing = "const a = 1; // note\n";
     const above = "// note\nconst a = 1;\n";
     expect(codeShape(trailing)).toBe(codeShape(above));
   });
 
-  test("reads the same when a mid-line comment changes length", () => {
+  it("reads the same when a mid-line comment changes length", () => {
     const short = "const a = /* x */ 1;";
     const long = "const a = /* a much longer note */ 1;";
     expect(codeShape(long)).toBe(codeShape(short));
   });
 
-  test("still sees whitespace changed inside a string literal", () => {
+  it("still sees whitespace changed inside a string literal", () => {
     expect(codeShape('const a = "p  q";')).not.toBe(
       codeShape('const a = "p q";'),
     );
   });
 
-  test("still sees a changed string literal", () => {
+  it("still sees a changed string literal", () => {
     expect(codeShape('const a = "x";')).not.toBe(codeShape('const a = "y";'));
   });
 
-  test("still sees a changed operator", () => {
+  it("still sees a changed operator", () => {
     expect(codeShape("a > b;")).not.toBe(codeShape("a >= b;"));
   });
 
-  test("keeps a // inside a string as code", () => {
+  it("keeps a // inside a string as code", () => {
     expect(codeShape('const u = "http://x";')).toBe('const u = "http://x";');
   });
 });
@@ -428,7 +428,7 @@ describe("changedFiles — comment-only sources", () => {
         : "/** short */\nconst a = 1;\n",
     );
 
-  test("drops a source whose only change is its comments", async () => {
+  it("drops a source whose only change is its comments", async () => {
     const changed = await changedFiles(
       fakeGit({
         base: "origin/main",
@@ -439,7 +439,7 @@ describe("changedFiles — comment-only sources", () => {
     expect(changed?.sources).toEqual([]);
   });
 
-  test("keeps a source whose code changed too", async () => {
+  it("keeps a source whose code changed too", async () => {
     const changed = await changedFiles(
       fakeGit({
         base: "origin/main",
@@ -455,7 +455,7 @@ describe("changedFiles — comment-only sources", () => {
     expect(changed?.sources).toEqual(["src/a.ts"]);
   });
 
-  test("keeps a source the base revision cannot show, which is new", async () => {
+  it("keeps a source the base revision cannot show, which is new", async () => {
     const changed = await changedFiles(
       fakeGit({
         base: "origin/main",
@@ -469,7 +469,7 @@ describe("changedFiles — comment-only sources", () => {
     expect(changed?.sources).toEqual(["src/a.ts"]);
   });
 
-  test("leaves changed tests alone, which are not mutated anyway", async () => {
+  it("leaves changed tests alone, which are not mutated anyway", async () => {
     const changed = await changedFiles(
       fakeGit({
         base: "origin/main",

@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 
 describe("providerLineCopy", () => {
-  test("describes a plan line by the months one unit buys", () => {
+  it("describes a plan line by the months one unit buys", () => {
     expect(
       providerLineCopy(
         checkoutItem({
@@ -25,7 +25,7 @@ describe("providerLineCopy", () => {
     ).toEqual({ description: "1 month", name: "Site plan: Plan" });
   });
 
-  test("describes a renewal tier by its months per unit", () => {
+  it("describes a renewal tier by its months per unit", () => {
     expect(
       providerLineCopy(
         checkoutItem({
@@ -37,7 +37,7 @@ describe("providerLineCopy", () => {
     ).toEqual({ description: "2 months", name: "Site plan: Monthly" });
   });
 
-  test("keeps item wording for ordinary lines", () => {
+  it("keeps item wording for ordinary lines", () => {
     expect(providerLineCopy(checkoutItem({ name: "Gala" }), 1)).toEqual({
       description: "Items (x1)",
       name: "Item: Gala",

@@ -5,7 +5,7 @@
 // in test/features/admin/parity/site-pages.test.ts.
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { addPageItem, getAllPageItems } from "#db/site-page-items.ts";
 import { t } from "#i18n";
@@ -85,7 +85,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   };
 
   describe("GET /api/admin/site-pages", () => {
-    test("lists content pages with their parent page", async () => {
+    it("lists content pages with their parent page", async () => {
       const { child, parent } = await nestedPages();
 
       await assertJson(apiRequest("/api/admin/site-pages"), 200, (body) => {
@@ -104,7 +104,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   });
 
   describe("GET /api/admin/site-pages/:pageId", () => {
-    test("returns one page with every stored field", async () => {
+    it("returns one page with every stored field", async () => {
       const page = await createTestSitePage("visit", {
         content: "Walks and talks.",
         hidden: true,
@@ -131,7 +131,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("works with cookie+CSRF auth", async () => {
+    it("works with cookie+CSRF auth", async () => {
       const page = await createTestSitePage("cookie-page");
       await assertJson(
         handleRequest(
@@ -149,7 +149,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   });
 
   describe("POST /api/admin/site-pages", () => {
-    test("creates a page with the posted fields", async () => {
+    it("creates a page with the posted fields", async () => {
       const posted = {
         content: "Pack light.",
         hidden: true,
@@ -176,7 +176,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("defaults a silent body to a visible page with empty meta", async () => {
+    it("defaults a silent body to a visible page with empty meta", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { name: "Bare", slug: "bare" },
@@ -191,7 +191,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("stores a slug at the form's length cap", async () => {
+    it("stores a slug at the form's length cap", async () => {
       const slug = "a".repeat(250);
       await assertJson(
         apiRequest("/api/admin/site-pages", {
@@ -207,7 +207,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   });
 
   describe("PUT /api/admin/site-pages/:pageId", () => {
-    test("updates the supplied fields and keeps the rest", async () => {
+    it("updates the supplied fields and keeps the rest", async () => {
       const page = await createTestSitePage("visit", {
         content: "Old text",
         metaTitle: "Visit",
@@ -228,7 +228,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("updates every field the form edits", async () => {
+    it("updates every field the form edits", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
       const edited = {
         content: "New text",
@@ -251,7 +251,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       await expectStoredPage(page.id, camelCaseKeys(edited));
     });
 
-    test("flips the Hidden flag and the nav model follows", async () => {
+    it("flips the Hidden flag and the nav model follows", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
       const key = sitePageItemTargets.key(
         sitePageItemTargets.of("page")(page.id),
@@ -277,7 +277,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       expect(after.activeRootId).toBeNull();
     });
 
-    test("nests the page under another page and back", async () => {
+    it("nests the page under another page and back", async () => {
       const parent = await createTestSitePage("visit", { name: "Visit" });
       const child = await createTestSitePage("extras", { name: "Extras" });
 
@@ -295,7 +295,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("moves a nested page to a different parent in one request", async () => {
+    it("moves a nested page to a different parent in one request", async () => {
       const parent = await createTestSitePage("visit", { name: "Visit" });
       const child = await createTestSitePage("extras", { name: "Extras" });
       const second = await createTestSitePage("more", { name: "More" });
@@ -312,7 +312,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("keeps a nested page in place when the update re-sends its parent", async () => {
+    it("keeps a nested page in place when the update re-sends its parent", async () => {
       const { child, parent } = await nestedPages();
 
       await putPageUnder(child.id, parent.id);
@@ -323,7 +323,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       expect(edges.map((edge) => edge.pageId)).toEqual([parent.id]);
     });
 
-    test("refuses nesting a page under itself", async () => {
+    it("refuses nesting a page under itself", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
       await expectUpdateRefused(
         page.id,
@@ -332,7 +332,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("refuses a parent that would close a cycle", async () => {
+    it("refuses a parent that would close a cycle", async () => {
       const { child, parent } = await nestedPages();
 
       await expectUpdateRefused(
@@ -342,7 +342,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("refuses a parent that is not a page id or null", async () => {
+    it("refuses a parent that is not a page id or null", async () => {
       const page = await createTestSitePage("visit");
       for (const parent of ["visit", 1.5]) {
         await expectUpdateRefused(
@@ -353,7 +353,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       }
     });
 
-    test("refuses a slug a listing owns with the form's message", async () => {
+    it("refuses a slug a listing owns with the form's message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
       const listing = await createTestListing({ name: "Kayak" });
 
@@ -364,7 +364,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("refuses a parent that names no page with the form's message", async () => {
+    it("refuses a parent that names no page with the form's message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
 
       await expectUpdateRefused(
@@ -374,7 +374,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
     });
 
-    test("logs the update the way the form's save does", async () => {
+    it("logs the update the way the form's save does", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
       await apiRequest(`/api/admin/site-pages/${page.id}`, {
         body: { content: "Rewritten" },
@@ -385,7 +385,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   });
 
   describe("the update transaction", () => {
-    test("rolls the write back when the parent move loses its eligibility check", async () => {
+    it("rolls the write back when the parent move loses its eligibility check", async () => {
       const page = await createTestSitePage("visit", {
         content: "Old text",
         name: "Visit",
@@ -419,7 +419,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/site-pages/:pageId", () => {
-    test("deletes on a matching name confirmation", async () => {
+    it("deletes on a matching name confirmation", async () => {
       const { child, parent } = await nestedPages();
 
       await assertApiDeleteOk(`/api/admin/site-pages/${parent.id}`, "Visit");

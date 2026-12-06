@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ConfirmForm } from "#templates/components/save-form.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("ConfirmForm", () => {
-  test("defaults to danger styling", () => {
+  it("defaults to danger styling", () => {
     const html = String(
       ConfirmForm({
         action: "/x",
@@ -21,7 +21,7 @@ describe("ConfirmForm", () => {
     assert(!html.includes("#check"));
   });
 
-  test("gives a non-danger confirm the check icon", () => {
+  it("gives a non-danger confirm the check icon", () => {
     const html = String(
       ConfirmForm({
         action: "/x",
@@ -35,7 +35,7 @@ describe("ConfirmForm", () => {
     assert(!html.includes('class="danger"'));
   });
 
-  test("renders the confirm_identifier input by default", () => {
+  it("renders the confirm_identifier input by default", () => {
     const html = String(
       ConfirmForm({
         action: "/x",
@@ -52,14 +52,14 @@ describe("ConfirmForm", () => {
     ]);
   });
 
-  test("omits the confirm input when confirmName is false", () => {
+  it("omits the confirm input when confirmName is false", () => {
     const html = String(
       ConfirmForm({ action: "/x", buttonText: "OK", confirmName: false }),
     );
     assert(!html.includes('name="confirmIdentifier"'));
   });
 
-  test("wraps children in a prose div", () => {
+  it("wraps children in a prose div", () => {
     const html = String(
       ConfirmForm({
         action: "/x",
@@ -71,7 +71,7 @@ describe("ConfirmForm", () => {
     expectIncludesAll(html, ['class="prose"', "Warning text"]);
   });
 
-  test("renders a hidden return_url input when returnUrl is given", () => {
+  it("renders a hidden return_url input when returnUrl is given", () => {
     const html = String(
       ConfirmForm({
         action: "/x",
@@ -83,7 +83,7 @@ describe("ConfirmForm", () => {
     expectIncludesAll(html, ['name="returnUrl"', 'value="/back"']);
   });
 
-  test("renders the form with the given id", () => {
+  it("renders the form with the given id", () => {
     const html = String(
       ConfirmForm({
         action: "/x",
@@ -95,7 +95,7 @@ describe("ConfirmForm", () => {
     assertStringIncludes(html, 'id="restore-confirm"');
   });
 
-  test("renders hidden inputs for each hiddenFields entry", () => {
+  it("renders hidden inputs for each hiddenFields entry", () => {
     const html = String(
       ConfirmForm({
         action: "/x",

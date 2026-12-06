@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { fromFileUrl } from "@std/path";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadScreenshotScenario } from "#scripts/screenshots/scenario.ts";
 
 const loadFixture = (name: string) =>
@@ -10,27 +10,27 @@ const loadFixture = (name: string) =>
     ),
   );
 
-test("loads a screenshot scenario without a setup username", async () => {
+it("loads a screenshot scenario without a setup username", async () => {
   const scenario = await loadFixture("without-username");
 
-  expect(scenario.setupUsername).toBeUndefined();
+  expect(scenario.setupUsername).toBe(undefined);
   await scenario.run({} as never);
 });
 
-test("loads a screenshot scenario with a setup username", async () => {
+it("loads a screenshot scenario with a setup username", async () => {
   const scenario = await loadFixture("with-username");
 
   expect(scenario.adminSetup).toBe(true);
   expect(scenario.setupUsername).toBe("site-owner");
 });
 
-test("rejects an empty screenshot setup username", async () => {
+it("rejects an empty screenshot setup username", async () => {
   await expect(loadFixture("empty-username")).rejects.toThrow(
     "Invalid screenshot scenario",
   );
 });
 
-test("rejects a whitespace-only screenshot setup username", async () => {
+it("rejects a whitespace-only screenshot setup username", async () => {
   await expect(loadFixture("blank-username")).rejects.toThrow(
     "Invalid screenshot scenario",
   );
@@ -48,14 +48,14 @@ for (const name of [
   "invalid-selector",
   "invalid-full-page",
 ]) {
-  test(`rejects the malformed ${name} screenshot scenario`, async () => {
+  it(`rejects the malformed ${name} screenshot scenario`, async () => {
     await expect(loadFixture(name)).rejects.toThrow(
       "Invalid screenshot scenario",
     );
   });
 }
 
-test("rejects a scenario with both element and full-page capture", async () => {
+it("rejects a scenario with both element and full-page capture", async () => {
   await expect(loadFixture("conflicting-options")).rejects.toThrow(
     "cannot use elementSelector and fullPage together",
   );

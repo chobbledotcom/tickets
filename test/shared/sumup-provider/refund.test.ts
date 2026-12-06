@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
@@ -68,7 +68,7 @@ const refund = async (
 };
 
 describe("sending a SumUp refund", () => {
-  test("refuses another provider's authority before sending", async () => {
+  it("refuses another provider's authority before sending", async () => {
     const stripeRequest = authorizeDurableRefundSend(
       { charge: chargeMoney(1000), paymentReference: "txn_9" },
       {
@@ -89,13 +89,13 @@ describe("sending a SumUp refund", () => {
     expect(send.calls).toHaveLength(0);
   });
 
-  test("does not look again after a send SumUp never took", async () => {
+  it("does not look again after a send SumUp never took", async () => {
     expect(
       await refund({ kind: "not_sent", reason: "not_configured" }),
     ).toEqual({ kind: "not_sent", reason: "not_configured" });
   });
 
-  test("recognises money returned beside a send SumUp refused", async () => {
+  it("recognises money returned beside a send SumUp refused", async () => {
     const fresh = fullyRefundedMoney(1000);
     expect(
       await refund(
@@ -109,7 +109,7 @@ describe("sending a SumUp refund", () => {
     });
   });
 
-  test("keeps a refusal when nothing has moved since", async () => {
+  it("keeps a refusal when nothing has moved since", async () => {
     expect(await refund({ kind: "rejected", reason: "rejected" })).toEqual({
       kind: "rejected",
       reason: "rejected",
@@ -118,7 +118,7 @@ describe("sending a SumUp refund", () => {
 
   // A refused send did not start the refund on its way, so a pending one
   // belongs to somebody else and cannot be called this send's.
-  test("does not credit a refused send with a refund that is on its way", async () => {
+  it("does not credit a refused send with a refund that is on its way", async () => {
     expect(
       await refund(
         { kind: "rejected", reason: "rejected" },
@@ -127,7 +127,7 @@ describe("sending a SumUp refund", () => {
     ).toEqual({ kind: "uncertain", reason: "observed_refund" });
   });
 
-  test("credits a send that left with the refund it started", async () => {
+  it("credits a send that left with the refund it started", async () => {
     const fresh = wholeChargePending();
     expect(await refund({ kind: "sent" }, foundCharge(fresh))).toEqual({
       amount: gbp(1000),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getRefundPaymentReferencesForAttendee } from "#db/payment-references.ts";
@@ -62,7 +62,7 @@ describeWithEnv(
 
     setupErrorSpy();
 
-    test("holds an uncertain send through delete until fresh evidence settles it", async () => {
+    it("holds an uncertain send through delete until fresh evidence settles it", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
       const attendee = bookedAttendee(
         await bookAttendee(listing, {
@@ -153,7 +153,7 @@ describeWithEnv(
       expect(retrySends).toBe(0);
       expect(settled.refundedCount).toBe(1);
       expect(await protectedStateOf(SESSION_ID)).toBe("");
-      await expect(deleteAttendee(attendee.id)).resolves.toBeUndefined();
+      await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
     });
   },
 );

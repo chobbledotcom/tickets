@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   GroupEditPanel,
   type PackageMemberValues,
@@ -14,7 +14,7 @@ describe("admin group form templates", () => {
   beforeAll(setupAdminPageTest);
   useSetting({ currency: "GBP" });
 
-  test("renders saved group values and boolean choices in the edit form", () => {
+  it("renders saved group values and boolean choices in the edit form", () => {
     const group = testGroup({
       description: "A <strong>group</strong>",
       hidden: true,
@@ -51,7 +51,7 @@ describe("admin group form templates", () => {
     );
   });
 
-  test("renders package member overrides and defaults without losing a free price", () => {
+  it("renders package member overrides and defaults without losing a free price", () => {
     const group = testGroup({ id: 3, isPackage: true });
     const listings = [
       testListingWithCount({ id: 8, name: "Free override", unitPrice: 1250 }),
@@ -98,7 +98,7 @@ describe("admin group form templates", () => {
     );
   });
 
-  test("shows a member's stored quantity as it is rather than lifting it to one", () => {
+  it("shows a member's stored quantity as it is rather than lifting it to one", () => {
     // The fallback serves the member row that is not there; a stored quantity
     // is shown as stored, so a zero stays visible for the operator to fix.
     const group = testGroup({ isPackage: true });
@@ -116,7 +116,7 @@ describe("admin group form templates", () => {
     );
   });
 
-  test("renders available package day prices with saved values and listing placeholders", () => {
+  it("renders available package day prices with saved values and listing placeholders", () => {
     const group = testGroup({ isPackage: true });
     const listing = testListingWithCount({
       customisableDays: true,
@@ -155,7 +155,7 @@ describe("admin group form templates", () => {
     );
   });
 
-  test("renders the package member empty state instead of a table", () => {
+  it("renders the package member empty state instead of a table", () => {
     const html = String(
       GroupEditPanel({
         group: testGroup({ isPackage: true }),

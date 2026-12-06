@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { runSumupRecovery } from "#shared/sumup/recovery-run.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -16,7 +16,7 @@ import {
 const CHECKOUT_ID = "co_late";
 
 describeWithEnv("server > SumUp callback after recovery", { db: true }, () => {
-  test("a callback arriving after the check books nobody a second time", async () => {
+  it("a callback arriving after the check books nobody a second time", async () => {
     // The check runs hours after the payment, so a very late callback — a
     // queued retry, or the buyer finally returning to the page — can arrive
     // once the row is already closed. Closed rows refuse every move, so the
@@ -48,7 +48,7 @@ describeWithEnv("server > SumUp callback after recovery", { db: true }, () => {
     }
   });
 
-  test("the buyer returning to the page after the check sees their booking", async () => {
+  it("the buyer returning to the page after the check sees their booking", async () => {
     const { reference, sessionId } =
       await stageSignedSumupCheckout("co_late_return");
     await makeSumupCheckoutDue("co_late_return");

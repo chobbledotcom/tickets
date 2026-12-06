@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TxScope } from "#db/client.ts";
 import type {
   DeleteVerdict,
@@ -100,7 +100,7 @@ const writesFor = <Error extends string = never>(
   });
 
 describe("the record rule steps", () => {
-  test("a validator rule passes the input and hands the stored id", async () => {
+  it("a validator rule passes the input and hands the stored id", async () => {
     const seen: (number | undefined)[] = [];
     const rule = ruleFromValidator<IdNameInput, IdNameRow>((_input, id) => {
       seen.push(id);
@@ -114,7 +114,7 @@ describe("the record rule steps", () => {
     expect(seen).toEqual([5, undefined]);
   });
 
-  test("a validator rule refuses with the validator's message", async () => {
+  it("a validator rule refuses with the validator's message", async () => {
     const rule = ruleFromValidator<IdNameInput, IdNameRow>(() =>
       Promise.resolve("Bad name"),
     );
@@ -122,7 +122,7 @@ describe("the record rule steps", () => {
     expect(await rule({ name: "A" }, null)).toEqual(errorResult("Bad name"));
   });
 
-  test("a ruled command runs on the ruled value and hands the rule the stored row", async () => {
+  it("a ruled command runs on the ruled value and hands the rule the stored row", async () => {
     await expectRuledWrite(1, (rule, stored) =>
       ruledCommand<IdNameRow, IdNameInput>({
         input: { name: "raw" },
@@ -137,7 +137,7 @@ describe("the record rule steps", () => {
     );
   });
 
-  test("a ruled command answers the rule's refusal without running", async () => {
+  it("a ruled command answers the rule's refusal without running", async () => {
     const verdict = await ruledCommand<IdNameRow, IdNameInput>({
       input: { name: "raw" },
       rule: refuseRule,
@@ -153,7 +153,7 @@ describe("the load and delete steps", () => {
   const load = (id: number) =>
     Promise.resolve(id === 1 ? { id: 1, name: "Stored" } : null);
 
-  test("deletes a present row and skips an absent log", async () => {
+  it("deletes a present row and skips an absent log", async () => {
     const removed: number[] = [];
     const verdict = await deleteIfPresent(7, {
       destroy: (row: { id: number }) => {
@@ -166,7 +166,7 @@ describe("the load and delete steps", () => {
     expect(removed).toEqual([7]);
   });
 
-  test("answers not found for an absent row", async () => {
+  it("answers not found for an absent row", async () => {
     const verdict = await deleteIfPresent(7, {
       destroy: () => Promise.reject(new Error("must not run")),
       load: () => Promise.resolve(null),
@@ -174,7 +174,7 @@ describe("the load and delete steps", () => {
     expect(verdict).toEqual({ kind: "not-found" });
   });
 
-  test("a delete command destroys the row, then logs it", async () => {
+  it("a delete command destroys the row, then logs it", async () => {
     const steps: string[] = [];
     const remove = deleteCommand<IdNameRow>(
       load,
@@ -218,7 +218,7 @@ describe("the result writes of a record", () => {
       ),
   });
 
-  test("a create runs the rule with no stored row, writes, and logs the row", async () => {
+  it("a create runs the rule with no stored row, writes, and logs the row", async () => {
     const { facts, steps } = recordFacts();
 
     expect(await writes(facts).create({ name: "New" })).toEqual({
@@ -230,7 +230,7 @@ describe("the result writes of a record", () => {
     expect(steps.txs).toEqual([undefined]);
   });
 
-  test("a create answers the rule's refusal and the error's message", async () => {
+  it("a create answers the rule's refusal and the error's message", async () => {
     const { facts, steps } = recordFacts();
     const commands = writes(facts);
 
@@ -245,7 +245,7 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual([]);
   });
 
-  test("an update loads the row with the actor and hands it to the rule", async () => {
+  it("an update loads the row with the actor and hands it to the rule", async () => {
     const { facts, steps } = recordFacts();
 
     expect(await writes(facts).update?.(1, { name: "Renamed" }, ACTOR)).toEqual(
@@ -256,7 +256,7 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual(["'Renamed' updated"]);
   });
 
-  test("an update answers not-found for an absent row and for its error", async () => {
+  it("an update answers not-found for an absent row and for its error", async () => {
     const { facts, steps } = recordFacts();
     const commands = writes(facts);
 
@@ -270,7 +270,7 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual([]);
   });
 
-  test("a delete loads the row with the actor, deletes it, and logs it", async () => {
+  it("a delete loads the row with the actor, deletes it, and logs it", async () => {
     destroyed.length = 0;
     const { facts, steps } = recordFacts();
     const commands = writes(facts);
@@ -287,7 +287,7 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual(["'Stored' deleted"]);
   });
 
-  test("a record with no update declares none, and a create verb renames its line", async () => {
+  it("a record with no update declares none, and a create verb renames its line", async () => {
     const { facts, steps } = recordFacts();
     const commands = writesFor({ createVerb: "uploaded" })(facts);
 
@@ -299,7 +299,7 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual(["'Photo' uploaded"]);
   });
 
-  test("an error with no not-found code answers its message", async () => {
+  it("an error with no not-found code answers its message", async () => {
     const { facts } = recordFacts();
     const commands = writesFor<"gone">({
       create: () => Promise.resolve(errorResult("gone")),
@@ -312,7 +312,7 @@ describe("the result writes of a record", () => {
     });
   });
 
-  test("a refusable delete hands the input over and answers its message", async () => {
+  it("a refusable delete hands the input over and answers its message", async () => {
     const { facts, steps } = recordFacts();
     const inputs: unknown[] = [];
     const commands = resultWrites<IdNameRow, IdNameInput, never, DeleteVerdict>(
@@ -345,7 +345,7 @@ describe("the result writes of a record", () => {
 });
 
 describeWithEnv("the shared-transaction result writes", { db: true }, () => {
-  test("the write and its activity line run in one transaction", async () => {
+  it("the write and its activity line run in one transaction", async () => {
     const { facts, steps } = recordFacts();
     const writeTxs: TxScope[] = [];
     const commands = writesFor({

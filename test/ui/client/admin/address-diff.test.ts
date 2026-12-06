@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   diffAddressWords,
   renderAddressDiff,
@@ -13,7 +13,7 @@ import { diffSpec } from "#test-utils/address-lookup-dom.ts";
 import { installFakeDom, restoreDocument } from "#test-utils/fake-dom.ts";
 
 describe("diffAddressWords", () => {
-  test("marks only the chosen words missing from the typed address", () => {
+  it("marks only the chosen words missing from the typed address", () => {
     expect(
       diffAddressWords("10 Downing Street", "10 Downing Street, LONDON"),
     ).toEqual([
@@ -22,20 +22,20 @@ describe("diffAddressWords", () => {
     ]);
   });
 
-  test("ignores case and punctuation when comparing", () => {
+  it("ignores case and punctuation when comparing", () => {
     expect(diffAddressWords("10, downing STREET", "10 Downing Street")).toEqual(
       [{ changed: false, text: "10 Downing Street" }],
     );
   });
 
-  test("groups consecutive changed words into one run", () => {
+  it("groups consecutive changed words into one run", () => {
     expect(diffAddressWords("1 Old Lane", "1 New Long Road")).toEqual([
       { changed: false, text: "1" },
       { changed: true, text: "New Long Road" },
     ]);
   });
 
-  test("everything is changed against an empty typed address", () => {
+  it("everything is changed against an empty typed address", () => {
     expect(diffAddressWords("", "1 Road")).toEqual([
       { changed: true, text: "1 Road" },
     ]);
@@ -47,7 +47,7 @@ describe("renderAddressDiff", () => {
     restoreDocument();
   });
 
-  test("shows the heading and marks the differing words", () => {
+  it("shows the heading and marks the differing words", () => {
     const [output] = installFakeDom([diffSpec()]);
     renderAddressDiff("10 Downing Street", "10 Downing Street, LONDON");
     expect(output!.hidden).toBe(false);
@@ -57,24 +57,24 @@ describe("renderAddressDiff", () => {
     expect(marks.map((mark) => mark.textContent)).toEqual(["LONDON "]);
   });
 
-  test("stays hidden when the chosen address matches the typed one", () => {
+  it("stays hidden when the chosen address matches the typed one", () => {
     const [output] = installFakeDom([diffSpec()]);
     renderAddressDiff("10 Downing Street", "10 downing street");
     expect(output!.hidden).toBe(true);
   });
 
-  test("stays hidden when nothing was typed before choosing", () => {
+  it("stays hidden when nothing was typed before choosing", () => {
     const [output] = installFakeDom([diffSpec()]);
     renderAddressDiff("   ", "10 Downing Street");
     expect(output!.hidden).toBe(true);
   });
 
-  test("does nothing on pages without the notice element", () => {
+  it("does nothing on pages without the notice element", () => {
     installFakeDom([]);
     expect(() => renderAddressDiff("a", "b")).not.toThrow();
   });
 
-  test("a notice missing its heading copy falls back to blank text", () => {
+  it("a notice missing its heading copy falls back to blank text", () => {
     // The server always renders data-diff-heading; a stripped element still
     // shows the marked words rather than the string "undefined".
     const bare = diffSpec();

@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { logRefundLedgerError } from "#shared/refund-ledger/log.ts";
 import { initSentry } from "#shared/sentry.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -14,7 +14,7 @@ describe("refund ledger diagnostics", () => {
 
   afterEach(resetSentry);
 
-  test("keeps console detail safe and sends the caught stack to Sentry", async () => {
+  it("keeps console detail safe and sends the caught stack to Sentry", async () => {
     using _env = withEnv({
       NTFY_URL: undefined,
       SENTRY_URL: "https://ledger@bugs.example.test/2",

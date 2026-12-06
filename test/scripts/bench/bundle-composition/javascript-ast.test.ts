@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { countJavaScriptAstNodes } from "#scripts/bench/bundle-composition/javascript-ast.ts";
 
 describe("bundle JavaScript AST", () => {
-  test("counts the syntax nodes the parser builds", () => {
+  it("counts the syntax nodes the parser builds", () => {
     expect(countJavaScriptAstNodes("const answer = 1 + 2;")).toBe(7);
   });
 
-  test("rejects invalid bundle JavaScript", () => {
+  it("rejects invalid bundle JavaScript", () => {
     expect(() => countJavaScriptAstNodes("const =")).toThrow(
       "bundle.js does not parse: Unexpected token",
     );

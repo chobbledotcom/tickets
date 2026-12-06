@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -27,7 +27,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("payment processing refund outcomes", { db: true }, () => {
-  test("releases the reservation without repeating a rejected refund", async () => {
+  it("releases the reservation without repeating a rejected refund", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 5,
@@ -63,7 +63,7 @@ describeWithEnv("payment processing refund outcomes", { db: true }, () => {
     expect(refundState.calls).toHaveLength(2);
   });
 
-  test("keeps a price-changed booking as a refunded placeholder", async () => {
+  it("keeps a price-changed booking as a refunded placeholder", async () => {
     await setupStripe();
     const id = "cs_direct_price_changed";
     const { data, listing } = await singleListingPayment(id, 1000, 800);
@@ -81,7 +81,7 @@ describeWithEnv("payment processing refund outcomes", { db: true }, () => {
     );
   });
 
-  test("finishes the crashed placeholder's refund on replay, never a second create", async () => {
+  it("finishes the crashed placeholder's refund on replay, never a second create", async () => {
     await setupStripe();
     const id = "cs_placeholder_create_reply_lost";
     const { data, listing } = await singleListingPayment(id, 1000, 800);
@@ -150,7 +150,7 @@ describeWithEnv("payment processing refund outcomes", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("keeps and refunds a booking that loses the capacity race", async () => {
+  it("keeps and refunds a booking that loses the capacity race", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 1,
@@ -182,7 +182,7 @@ describeWithEnv("payment processing refund outcomes", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("answers 500 and releases the reservation when an uncertain create rolled back", async () => {
+  it("answers 500 and releases the reservation when an uncertain create rolled back", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 5,

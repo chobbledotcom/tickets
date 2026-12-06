@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   AdminApiError,
   type AdminApiResponse,
@@ -56,14 +56,14 @@ const sendCustomRoute = async (
 };
 
 describe("admin api client", () => {
-  test("list refuses a resource that serves no list route", async () => {
+  it("list refuses a resource that serves no list route", async () => {
     const { transport } = stubTransport({});
     await expect(
       adminApiList(transport, ADMIN_API_RESOURCES.attendees),
     ).rejects.toThrow("admin api attendees serves no list route");
   });
 
-  test("list builds the table's path and validates the envelope", async () => {
+  it("list builds the table's path and validates the envelope", async () => {
     const { calls, transport } = stubTransport({
       attributes: [ATTRIBUTE],
     });
@@ -75,7 +75,7 @@ describe("admin api client", () => {
     expect(listed.attributes[0]!.name).toBe("Game Length");
   });
 
-  test("create sends the body and validates the single envelope", async () => {
+  it("create sends the body and validates the single envelope", async () => {
     const { calls, transport } = stubTransport({ attribute: ATTRIBUTE });
     const created = await adminApiWrite(
       transport,
@@ -88,7 +88,7 @@ describe("admin api client", () => {
     expect(created.attribute.id).toBe(3);
   });
 
-  test("update builds the id path", async () => {
+  it("update builds the id path", async () => {
     const updated = stubTransport({ attribute: ATTRIBUTE });
     await adminApiWrite(
       updated.transport,
@@ -102,7 +102,7 @@ describe("admin api client", () => {
     ]);
   });
 
-  test("child verbs build the parent and child id paths", async () => {
+  it("child verbs build the parent and child id paths", async () => {
     const created = stubTransport({ attribute: ATTRIBUTE });
     await adminApiChildCreate(
       created.transport,
@@ -116,14 +116,14 @@ describe("admin api client", () => {
     ]);
   });
 
-  test("get reads one row through the single envelope", async () => {
+  it("get reads one row through the single envelope", async () => {
     const { calls, transport } = stubTransport({ attribute: ATTRIBUTE });
     const got = await adminApiGet(transport, ADMIN_API_RESOURCES.attributes, 3);
     expect(calls).toEqual([{ method: "GET", path: "/api/admin/attributes/3" }]);
     expect(got.attribute.id).toBe(3);
   });
 
-  test("delete sends the confirmation body and validates the status answer", async () => {
+  it("delete sends the confirmation body and validates the status answer", async () => {
     const { calls, transport } = stubTransport({ status: "ok" });
     const deleted = await adminApiDelete(
       transport,
@@ -137,7 +137,7 @@ describe("admin api client", () => {
     expect(deleted.status).toBe("ok");
   });
 
-  test("the child delete answers through the shared status envelope", async () => {
+  it("the child delete answers through the shared status envelope", async () => {
     const deleted = stubTransport({ status: "ok" });
     const answer = await adminApiChildCall(
       deleted.transport,
@@ -154,7 +154,7 @@ describe("admin api client", () => {
     expect(answer).toEqual({ status: "ok" });
   });
 
-  test("a custom route sends the table's method and substituted id", async () => {
+  it("a custom route sends the table's method and substituted id", async () => {
     const toggled = stubTransport({ status: "inactive" });
     const answer = await adminApiCustomRoute(
       toggled.transport,
@@ -168,7 +168,7 @@ describe("admin api client", () => {
     expect(answer).toEqual({ status: "inactive" });
   });
 
-  test("an unknown custom route throws instead of building a path", async () => {
+  it("an unknown custom route throws instead of building a path", async () => {
     const failure = await adminApiCustomRoute(
       stubTransport({}).transport,
       ADMIN_API_RESOURCES.groups,
@@ -180,7 +180,7 @@ describe("admin api client", () => {
     );
   });
 
-  test("a custom route sends its query string and refuses a wrong id", async () => {
+  it("a custom route sends its query string and refuses a wrong id", async () => {
     const sources = ADMIN_API_RESOURCES["external-sources"];
     expect(
       await sendCustomRoute(sources, "linkLookup", undefined, {
@@ -204,7 +204,7 @@ describe("admin api client", () => {
     );
   });
 
-  test("a malformed response throws with the resource and field named", async () => {
+  it("a malformed response throws with the resource and field named", async () => {
     const { transport } = stubTransport({
       attributes: [{ id: "not-a-number" }, { id: "also-bad" }],
     });
@@ -221,7 +221,7 @@ describe("admin api client", () => {
     assertStringIncludes((failure as Error).message, "; attributes.1.id");
   });
 
-  test("an informational status is refused like any non-2xx answer", async () => {
+  it("an informational status is refused like any non-2xx answer", async () => {
     const { transport } = stubTransport({ attributes: [ATTRIBUTE] }, 150);
     const failure = await adminApiList(
       transport,
@@ -231,7 +231,7 @@ describe("admin api client", () => {
     expect((failure as AdminApiError).status).toBe(150);
   });
 
-  test("a schema-invalid success keeps the served status", async () => {
+  it("a schema-invalid success keeps the served status", async () => {
     const { transport } = stubTransport({}, 200);
     const failure = await adminApiList(
       transport,
@@ -246,7 +246,7 @@ describe("admin api client", () => {
     );
   });
 
-  test("a non-2xx status throws AdminApiError with the server's message", async () => {
+  it("a non-2xx status throws AdminApiError with the server's message", async () => {
     const { transport } = stubTransport({ error: "kaboom" }, 418);
     const failure = await adminApiChildCreate(
       transport,
@@ -260,7 +260,7 @@ describe("admin api client", () => {
     expect((failure as Error).message).toBe("kaboom (status 418)");
   });
 
-  test("a non-2xx answer without an error string names the status alone", async () => {
+  it("a non-2xx answer without an error string names the status alone", async () => {
     const { transport } = stubTransport({ detail: "nope" }, 500);
     const failure = await adminApiList(
       transport,
@@ -272,7 +272,7 @@ describe("admin api client", () => {
     );
   });
 
-  test("a 3xx or 304 status throws before the envelope validates", async () => {
+  it("a 3xx or 304 status throws before the envelope validates", async () => {
     const redirected = stubTransport({ attributes: [ATTRIBUTE] }, 302);
     const failure = await adminApiList(
       redirected.transport,
@@ -294,7 +294,7 @@ describe("admin api client", () => {
     );
   });
 
-  test("an unknown child key throws instead of building a path", async () => {
+  it("an unknown child key throws instead of building a path", async () => {
     const { transport } = stubTransport({ attribute: ATTRIBUTE });
     const childFailure = await adminApiChildCreate(
       transport,

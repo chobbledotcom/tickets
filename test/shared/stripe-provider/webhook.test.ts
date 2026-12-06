@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
@@ -7,7 +7,7 @@ import { stripeCheckoutSession } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
 
 describeStripe("stripe-provider resolveWebhookSession", () => {
-  test("throws for an invalid webhook payment status", async () => {
+  it("throws for an invalid webhook payment status", async () => {
     await expect(
       stripePaymentProvider.resolveWebhookSession({
         data: {
@@ -24,7 +24,7 @@ describeStripe("stripe-provider resolveWebhookSession", () => {
     ).rejects.toThrow();
   });
 
-  test("throws for malformed checkout fields when the webhook has a session ID", async () => {
+  it("throws for malformed checkout fields when the webhook has a session ID", async () => {
     await expect(
       stripePaymentProvider.resolveWebhookSession({
         data: {
@@ -66,7 +66,7 @@ describeStripe("stripe-provider resolveWebhookSession", () => {
       }),
     },
   ]) {
-    test(name, async () => {
+    it(name, async () => {
       using _retrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(session),
       );
@@ -85,7 +85,7 @@ describeStripe("stripe-provider resolveWebhookSession", () => {
     ["without a session ID", withoutId],
     ["with a blank session ID", stripeCheckoutSession({ id: "" })],
   ] as const) {
-    test(`returns null for a webhook checkout object ${name}`, async () => {
+    it(`returns null for a webhook checkout object ${name}`, async () => {
       expect(
         await stripePaymentProvider.resolveWebhookSession({
           data: { object },

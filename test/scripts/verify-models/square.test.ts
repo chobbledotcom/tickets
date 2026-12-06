@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   LINK_END_EVENTS,
@@ -11,7 +11,7 @@ import { registeredModel } from "./registered-model.ts";
 
 const { data: squareModelData, controls } = registeredModel("SquareLinkEnd");
 
-test("the payable-link control removes a pending link's cancellation handle", async () => {
+it("the payable-link control removes a pending link's cancellation handle", async () => {
   const clean = records(await squareModelData(), "LinkAttempts");
   const corrupted = records(await controls[0].data(), "LinkAttempts");
   const lost = corrupted.filter(
@@ -33,7 +33,7 @@ test("the payable-link control removes a pending link's cancellation handle", as
   ).toEqual(clean);
 });
 
-test("keeps a sealed order through the retry deadline measured from the Square link bind, and removes it after", async () => {
+it("keeps a sealed order through the retry deadline measured from the Square link bind, and removes it after", async () => {
   expect(records(await squareModelData(), "PaidOrderFacts")).toEqual([
     { at: "native_before", handleGone: true, kept: true },
     { at: "margin_at", handleGone: true, kept: true },
@@ -41,7 +41,7 @@ test("keeps a sealed order through the retry deadline measured from the Square l
   ]);
 });
 
-test("keeps released text through the retries after the end that the expiry task saw, and removes it after them and the payments retention", async () => {
+it("keeps released text through the retries after the end that the expiry task saw, and removes it after them and the payments retention", async () => {
   expect(records(await squareModelData(), "ReleasedTextFacts")).toEqual([
     {
       at: "retry_at",
@@ -83,7 +83,7 @@ const answerControls = [
 ] as const;
 
 for (const [index, name, table, at] of answerControls) {
-  test(`the control "${name}" flips only the ${at} sample`, async () => {
+  it(`the control "${name}" flips only the ${at} sample`, async () => {
     const clean = records(await squareModelData(), table);
     const control = requireValue(controls[index], `No control ${name}.`);
     expect(control.name).toBe(name);
@@ -111,7 +111,7 @@ const representativeOf = (id: string) =>
   );
 
 describe("Square link end checker data", () => {
-  test("records real accepted transitions and unchanged refused attempts", async () => {
+  it("records real accepted transitions and unchanged refused attempts", async () => {
     const data = await squareModelData();
     const attempts = records(data, "LinkAttempts");
     expect(attempts).toContainEqual({
@@ -179,7 +179,7 @@ describe("Square link end checker data", () => {
     });
   });
 
-  test("does not turn a failed required move into a refusal", async () => {
+  it("does not turn a failed required move into a refusal", async () => {
     const failure = new Error("required Square move failed");
     using _run = stub(eventOf("claim_due"), "run", () => {
       throw failure;
@@ -187,7 +187,7 @@ describe("Square link end checker data", () => {
     await expect(squareModelData()).rejects.toThrow(failure.message);
   });
 
-  test("keeps successful tampered refusals and mutated transition outputs visible", async () => {
+  it("keeps successful tampered refusals and mutated transition outputs visible", async () => {
     const representative = representativeOf("pending");
     const originalState = representative.state.state;
     using _run = stub(eventOf("delete_inconclusive"), "run", (row) => {
@@ -227,7 +227,7 @@ describe("Square link end checker data", () => {
     expect(representative.state.state).toBe(originalState);
   });
 
-  test("retains the source even if a refused attempt mutates before throwing", async () => {
+  it("retains the source even if a refused attempt mutates before throwing", async () => {
     const created = eventOf("checkout_created");
     const original = created.run;
     using _run = stub(created, "run", (row) => {
@@ -247,7 +247,7 @@ describe("Square link end checker data", () => {
     expect(representativeOf("pending").state.state).toBe("pending");
   });
 
-  test("does not replace representative state or money flags with expected values", async () => {
+  it("does not replace representative state or money flags with expected values", async () => {
     const row = representativeOf("gone").state;
     const event = eventOf("claim_due");
     const stateDescriptor = requireValue(
@@ -291,7 +291,7 @@ describe("Square link end checker data", () => {
     }
   });
 
-  test("executes raw replies while retaining independent external evidence", async () => {
+  it("executes raw replies while retaining independent external evidence", async () => {
     const facts = records(await squareModelData(), "ReplyFacts");
     expect(facts).toContainEqual({
       eventId: "delete_answered_cancelled",
@@ -324,7 +324,7 @@ describe("Square link end checker data", () => {
     }
   });
 
-  test("distinguishes native expiry from the strict retention boundary", async () => {
+  it("distinguishes native expiry from the strict retention boundary", async () => {
     const facts = records(await squareModelData(), "AgeFacts");
     expect(facts).toContainEqual({
       ageState: "native_before",
@@ -348,7 +348,7 @@ describe("Square link end checker data", () => {
     });
   });
 
-  test("allows time to cross safety boundaries without moving backwards", async () => {
+  it("allows time to cross safety boundaries without moving backwards", async () => {
     const moves = records(await squareModelData(), "AgeMoves");
     for (const later of ["native_at", "retention_at", "margin_after"]) {
       expect(moves).toContainEqual({ sourceAge: "zero", targetAge: later });

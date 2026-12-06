@@ -6,7 +6,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import {
   getLogisticsAssignments,
@@ -39,7 +39,7 @@ import {
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("attendee Logistics tab — demo mode", { db: true }, () => {
-  test("a demo instance masks the address and clears the pin before saving", async () => {
+  it("a demo instance masks the address and clears the pin before saving", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Demo Person", [{ listingId: listing.id }]);
     setDemoModeForTest(true);
@@ -83,12 +83,12 @@ describeWithEnv("the Edit tab and the Logistics pin", { db: true }, () => {
     return { lat: saved.lat, lng: saved.lng };
   };
 
-  test("an edit that keeps the address keeps the pin", async () => {
+  it("an edit that keeps the address keeps the pin", async () => {
     const pin = await editAfterPinning("10 Downing Street, LONDON, SW1A 2AA");
     expect(pin).toEqual({ lat: "51.503396", lng: "-0.127640" });
   });
 
-  test("an edit that changes the address clears the now-stale pin", async () => {
+  it("an edit that changes the address clears the now-stale pin", async () => {
     const pin = await editAfterPinning("11 Downing Street, LONDON, SW1A 2AB");
     expect(pin).toEqual({ lat: "", lng: "" });
   });
@@ -98,7 +98,7 @@ describeWithEnv(
   "attendee Logistics tab — failed save keeps the selectors",
   { db: true },
   () => {
-    test("a 400 re-render shows the submitted times, not the saved ones", async () => {
+    it("a 400 re-render shows the submitted times, not the saved ones", async () => {
       const { id, listing, van } = await deliveredListingSetup(
         "Keep Van",
         "Keep Input",
@@ -151,7 +151,7 @@ describeWithEnv(
   "attendee Logistics tab — Other customers",
   { db: true },
   () => {
-    test("lists overlapping attendees with links to their Logistics tabs", async () => {
+    it("lists overlapping attendees with links to their Logistics tabs", async () => {
       const daily = await createDailyTestListing({ maxQuantity: 5 });
       const current = await makeAttendee("Current Person", [
         { date: "2030-01-10", durationDays: 2, listingId: daily.id },
@@ -173,7 +173,7 @@ describeWithEnv(
       assert(!html.includes(`/admin/attendees/${elsewhere}/logistics`));
     });
 
-    test("shows the overlapping bookings' leg times and quantity", async () => {
+    it("shows the overlapping bookings' leg times and quantity", async () => {
       const daily = await createDailyTestListing({ maxQuantity: 5 });
       const current = await makeAttendee("Times Current", [
         { date: "2030-01-10", durationDays: 1, listingId: daily.id },
@@ -211,7 +211,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a booking in the gap between two bookings is not listed", async () => {
+    it("a booking in the gap between two bookings is not listed", async () => {
       const daily = await createDailyTestListing({ maxQuantity: 5 });
       const current = await makeAttendee("Gap Current", [
         { date: "2030-01-01", durationDays: 1, listingId: daily.id },
@@ -229,7 +229,7 @@ describeWithEnv(
       assert(!html.includes("Gap Middle Person"));
     });
 
-    test("the section is hidden when nothing overlaps", async () => {
+    it("the section is hidden when nothing overlaps", async () => {
       const daily = await createDailyTestListing({ maxQuantity: 5 });
       const alone = await makeAttendee("Alone Person", [
         { date: "2030-01-10", durationDays: 1, listingId: daily.id },
@@ -238,7 +238,7 @@ describeWithEnv(
       assert(!html.includes("Other customers"));
     });
 
-    test("the section is hidden for a date-less booking", async () => {
+    it("the section is hidden for a date-less booking", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const daily = await createDailyTestListing({ maxQuantity: 5 });
       await makeAttendee("Dated Person", [
@@ -264,7 +264,7 @@ describe("bookedIntervals and overlapsAnyInterval", () => {
     existing: bookings.map((booking) => ({ booking })),
   });
 
-  test("collects one window per real dated booking", () => {
+  it("collects one window per real dated booking", () => {
     const intervals = bookedIntervals(
       entityWith([
         {
@@ -291,7 +291,7 @@ describe("bookedIntervals and overlapsAnyInterval", () => {
     ]);
   });
 
-  test("ignores no-quantity and date-less bookings", () => {
+  it("ignores no-quantity and date-less bookings", () => {
     const intervals = bookedIntervals(
       entityWith([
         {
@@ -305,7 +305,7 @@ describe("bookedIntervals and overlapsAnyInterval", () => {
     expect(intervals).toEqual([]);
   });
 
-  test("a booking in the gap between two windows does not overlap", () => {
+  it("a booking in the gap between two windows does not overlap", () => {
     const intervals = [
       { endAt: "2030-01-02", startAt: "2030-01-01" },
       { endAt: "2030-01-11", startAt: "2030-01-10" },

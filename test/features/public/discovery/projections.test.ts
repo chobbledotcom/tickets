@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import {
   applyBookingPageParentSoldOut,
@@ -15,7 +15,7 @@ const ticketListing = (id: number, active = true) =>
   );
 
 describe("parent sold-out projections", () => {
-  test("sets both sold-out fields on a classified parent", () => {
+  it("sets both sold-out fields on a classified parent", () => {
     const parent = ticketListing(1);
     const [result] = applyParentSoldOut([parent], {
       addOnChildIds: new Set(),
@@ -28,7 +28,7 @@ describe("parent sold-out projections", () => {
     expect(result!.maxPurchasable).toBe(0);
   });
 
-  test("requires children before the booking page marks a parent sold out", () => {
+  it("requires children before the booking page marks a parent sold out", () => {
     const parent = ticketListing(1);
     const inactiveChild = ticketListing(2, false);
     const caps = {

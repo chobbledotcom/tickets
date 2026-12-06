@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseImportSpecifiers } from "#scripts/unit-tests-report-imports.ts";
 
 const SCRIPT_URL = new URL(
@@ -36,14 +36,14 @@ const loadSmokeScript = async (): Promise<SmokeScript> => {
 };
 
 describe("Bunny crypto smoke script", () => {
-  test("has no project imports when uploaded directly", () => {
+  it("has no project imports when uploaded directly", () => {
     expect(parseImportSpecifiers(SCRIPT_SOURCE)).toEqual([
       "@bunny.net/edgescript-sdk",
       "node:crypto",
     ]);
   });
 
-  test("keeps Node and Web Crypto encryption interoperable", async () => {
+  it("keeps Node and Web Crypto encryption interoperable", async () => {
     const result = await (await loadSmokeScript()).run();
 
     expect(result.nodeCryptoLoaded).toBe(true);

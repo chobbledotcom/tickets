@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { SAVE_LABEL, settle, usePaymentButtonPage } from "./page.ts";
 
 /** A passing answer with more than one line. */
@@ -19,11 +19,11 @@ const passing = {
 describe("pressing a payment test-connection button", () => {
   const page = usePaymentButtonPage();
 
-  test("does nothing on a page without a test button", () => {
+  it("does nothing on a page without a test button", () => {
     expect(() => page.bare("<p>No payment settings here</p>")).not.toThrow();
   });
 
-  test("does nothing when the page carries no result box", () => {
+  it("does nothing when the page carries no result box", () => {
     expect(() =>
       page.bare(
         '<button id="stripe-test-btn" type="button">Test connection</button>',
@@ -37,7 +37,7 @@ describe("pressing a payment test-connection button", () => {
       ["square", { lines: ["Access Token: Valid (sandbox mode)"], ok: true }],
     ];
   for (const [provider, data] of providerRoutes) {
-    test(`asks ${provider}'s own test route, with the form's token`, async () => {
+    it(`asks ${provider}'s own test route, with the form's token`, async () => {
       const { asked } = await page.press(provider, { data });
       expect(asked).toEqual([
         {
@@ -51,14 +51,14 @@ describe("pressing a payment test-connection button", () => {
     });
   }
 
-  test("posts an empty token when the form carries none", async () => {
+  it("posts an empty token when the form carries none", async () => {
     const open = page.open("stripe", [passing], false);
     open.button.click();
     await settle();
     expect(open.asked[0]?.body).toBe("csrfToken=");
   });
 
-  test("shuts the button while it waits, then puts the page's label back", async () => {
+  it("shuts the button while it waits, then puts the page's label back", async () => {
     const hold = Promise.withResolvers<void>();
     const open = page.open("stripe", [{ ...passing, hold }]);
 
@@ -76,7 +76,7 @@ describe("pressing a payment test-connection button", () => {
     expect(open.button.textContent).toBe(SAVE_LABEL);
   });
 
-  test("shows the testing label the page ships, even an empty one", async () => {
+  it("shows the testing label the page ships, even an empty one", async () => {
     const hold = Promise.withResolvers<void>();
     const bare = (_provider: string, withToken: boolean): string =>
       `<form>
@@ -97,7 +97,7 @@ describe("pressing a payment test-connection button", () => {
     expect(open.button.textContent).toBe(SAVE_LABEL);
   });
 
-  test("keeps the page's label while it waits when none other is shipped", async () => {
+  it("keeps the page's label while it waits when none other is shipped", async () => {
     const hold = Promise.withResolvers<void>();
     const noLabel = (_provider: string, withToken: boolean): string =>
       `<form>
@@ -115,7 +115,7 @@ describe("pressing a payment test-connection button", () => {
     await settle();
   });
 
-  test("shows the server's lines, one per row", async () => {
+  it("shows the server's lines, one per row", async () => {
     const { lines } = await page.press("stripe", passing);
     expect(lines).toEqual([
       "API Key: Valid (test mode)",
@@ -123,7 +123,7 @@ describe("pressing a payment test-connection button", () => {
     ]);
   });
 
-  test("shows a passing answer in green", async () => {
+  it("shows a passing answer in green", async () => {
     const { result } = await page.press("stripe", passing);
     expect(result.classList.contains("hidden")).toBe(false);
     expect(result.classList.contains("success")).toBe(true);
@@ -131,7 +131,7 @@ describe("pressing a payment test-connection button", () => {
     expect(result.classList.contains("stripe-test-result")).toBe(true);
   });
 
-  test("shows a refused answer in red", async () => {
+  it("shows a refused answer in red", async () => {
     const { result } = await page.press("stripe", {
       data: { lines: ["API Key: Invalid - bad key"], ok: false },
     });
@@ -139,7 +139,7 @@ describe("pressing a payment test-connection button", () => {
     expect(result.classList.contains("error")).toBe(true);
   });
 
-  test("says so when the test request never lands", async () => {
+  it("says so when the test request never lands", async () => {
     const { lines, result } = await page.press("stripe", {
       throws: new Error("offline"),
     });
@@ -147,7 +147,7 @@ describe("pressing a payment test-connection button", () => {
     expect(result.classList.contains("error")).toBe(true);
   });
 
-  test("says so when the failure carries no message of its own", async () => {
+  it("says so when the failure carries no message of its own", async () => {
     const { lines } = await page.press("stripe", {
       throws: "not an error",
     });
@@ -156,7 +156,7 @@ describe("pressing a payment test-connection button", () => {
 
   // The button stays wired after a test: an operator who fixes something and
   // presses again gets a fresh answer, not a dead control.
-  test("asks again on a second press", async () => {
+  it("asks again on a second press", async () => {
     const open = page.open("stripe", [passing]);
 
     open.button.click();
@@ -173,7 +173,7 @@ describe("pressing a payment test-connection button", () => {
 
   // A second press must read as its own answer, not as the first one with
   // more text under it and the first run's colour still on the box.
-  test("replaces the last answer rather than adding to it", async () => {
+  it("replaces the last answer rather than adding to it", async () => {
     const refused = {
       data: { lines: ["API Key: Invalid - revoked"], ok: false },
     };
@@ -195,7 +195,7 @@ describe("pressing a payment test-connection button", () => {
     expect(open.result.classList.contains("error")).toBe(true);
   });
 
-  test("puts a refused answer away while the next one is asked for", async () => {
+  it("puts a refused answer away while the next one is asked for", async () => {
     const refused = {
       data: { lines: ["API Key: Invalid - revoked"], ok: false },
     };
@@ -217,7 +217,7 @@ describe("pressing a payment test-connection button", () => {
     expect(open.result.classList.contains("success")).toBe(true);
   });
 
-  test("puts a passing answer away as well while the next one is asked for", async () => {
+  it("puts a passing answer away as well while the next one is asked for", async () => {
     const hold = Promise.withResolvers<void>();
     const open = page.open("stripe", [passing, { ...passing, hold }]);
 

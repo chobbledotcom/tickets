@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runCompactDenoTest } from "#scripts/compact-test-reporter.ts";
 import { capturingConsole } from "#test-utils/captured-console.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
@@ -57,7 +57,7 @@ describe("running deno test with the compact reporter", () => {
     }
   };
 
-  test("reports a passing file and exits with its code", async () => {
+  it("reports a passing file and exits with its code", async () => {
     const { code, logs } = await runOver('Deno.test("works", () => {});');
 
     expect(code).toBe(0);
@@ -67,7 +67,7 @@ describe("running deno test with the compact reporter", () => {
     assertArrayIncludes(logs, ["ok   works"]);
   });
 
-  test("reports a failing file and exits with its code", async () => {
+  it("reports a failing file and exits with its code", async () => {
     const { code, logs } = await runOver(
       'Deno.test("breaks", () => { throw new Error("nope"); });',
     );
@@ -77,7 +77,7 @@ describe("running deno test with the compact reporter", () => {
     assertStringIncludes(logs.join("\n"), "nope");
   });
 
-  test("shows an error line a dying child printed on stdout", async () => {
+  it("shows an error line a dying child printed on stdout", async () => {
     const dir: TempPath = tempDir();
     try {
       const { errors, value } = await capturingConsole(() =>
@@ -101,7 +101,7 @@ describe("running deno test with the compact reporter", () => {
     }
   });
 
-  test("lets a report path failure other than a missing file surface", async () => {
+  it("lets a report path failure other than a missing file surface", async () => {
     const dir: TempPath = tempDir();
     try {
       // A filled directory cannot be removed, so the run must surface the
@@ -119,7 +119,7 @@ describe("running deno test with the compact reporter", () => {
     }
   });
 
-  test("names the uncaught-error file a failing run's JUnit report holds", async () => {
+  it("names the uncaught-error file a failing run's JUnit report holds", async () => {
     const dir: TempPath = tempDir();
     try {
       Deno.writeTextFileSync(
@@ -151,7 +151,7 @@ describe("running deno test with the compact reporter", () => {
     }
   });
 
-  test("does not name the files a stale report at the run's path holds", async () => {
+  it("does not name the files a stale report at the run's path holds", async () => {
     const dir: TempPath = tempDir();
     try {
       Deno.writeTextFileSync(
@@ -179,7 +179,7 @@ describe("running deno test with the compact reporter", () => {
     }
   });
 
-  test("fails a filtered run that matched no test", async () => {
+  it("fails a filtered run that matched no test", async () => {
     const { code, logs } = await runOver('Deno.test("other test", () => {});', {
       nameFilter: "no such leaf",
     });
@@ -188,7 +188,7 @@ describe("running deno test with the compact reporter", () => {
     assertArrayIncludes(logs, ["No test matched --filter no such leaf."]);
   });
 
-  test("fails a filtered run whose only matches are skipped tests", async () => {
+  it("fails a filtered run whose only matches are skipped tests", async () => {
     const { code, logs } = await runOver(
       'Deno.test("ignored", { ignore: true }, () => {});',
       { nameFilter: "ignored" },
@@ -198,7 +198,7 @@ describe("running deno test with the compact reporter", () => {
     assertArrayIncludes(logs, ["No test matched --filter ignored."]);
   });
 
-  test("passes a filtered run that matched a test", async () => {
+  it("passes a filtered run that matched a test", async () => {
     const { code, logs } = await runOver(
       'Deno.test("a matching test", () => {});',
       { nameFilter: "matching" },

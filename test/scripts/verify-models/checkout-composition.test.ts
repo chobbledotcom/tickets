@@ -3,7 +3,7 @@
  *  keep the safety verdicts honest. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sum } from "#fp";
 import {
   compositionFacts,
@@ -160,13 +160,13 @@ const EXACT_ORDERS: Readonly<
 };
 
 describe("checkout composition proof data", () => {
-  test("carries one order fact per scenario, in scenario order", () => {
+  it("carries one order fact per scenario, in scenario order", () => {
     expect(facts.orderFacts.map((orderFact) => orderFact.orderTag)).toEqual(
       SCENARIOS.map((scenario) => scenario.sampleTag),
     );
   });
 
-  test("every order carries its exact totals", () => {
+  it("every order carries its exact totals", () => {
     for (const orderFact of facts.orderFacts) {
       expect(orderFact.feeCount).toBe(0);
       expect(orderFact.feeSubtotal).toBe(orderFact.subtotal);
@@ -174,13 +174,13 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("every order total equals line plus extra charges", () => {
+  it("every order total equals line plus extra charges", () => {
     for (const orderFact of facts.orderFacts) {
       expect(orderFact.total).toBe(orderFact.lineTotal + orderFact.extraTotal);
     }
   });
 
-  test("the add passes' extra charges equal the extras", () => {
+  it("the add passes' extra charges equal the extras", () => {
     for (const orderFact of facts.orderFacts) {
       const addedTotal = sum(
         passFactsOf(orderFact.orderTag).map((passFact) => passFact.added),
@@ -191,13 +191,13 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("no reservation balance goes below zero", () => {
+  it("no reservation balance goes below zero", () => {
     for (const orderFact of facts.orderFacts) {
       expect(orderFact.remainingBalance).toBeGreaterThanOrEqual(0);
     }
   });
 
-  test("carries one pass fact per modifier of every order", () => {
+  it("carries one pass fact per modifier of every order", () => {
     for (const scenario of SCENARIOS) {
       expect(passFactsOf(scenario.sampleTag).map((p) => p.passIndex)).toEqual(
         scenario.modifiers.map((_, index) => index + 1),
@@ -205,13 +205,13 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("every pass reads the pre-modifier base", () => {
+  it("every pass reads the pre-modifier base", () => {
     for (const passFact of facts.passFacts) {
       expect(passFact.scopedSubtotal).toBe(passFact.origSubtotal);
     }
   });
 
-  test("a reduce pass removes exactly the clamped amount and no unit drops below zero", () => {
+  it("a reduce pass removes exactly the clamped amount and no unit drops below zero", () => {
     for (const passFact of facts.passFacts) {
       if (passFact.kind === "reduce") {
         const expected = Math.min(passFact.requested, passFact.currentSubtotal);
@@ -236,7 +236,7 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("every reduce pass touches at least one unit, and only reduce passes do", () => {
+  it("every reduce pass touches at least one unit, and only reduce passes do", () => {
     const reduceKeys = new Set(
       facts.passFacts
         .filter((passFact) => passFact.kind === "reduce")
@@ -256,7 +256,7 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("every pass carries production's recorded base and its own pre-modifier base", () => {
+  it("every pass carries production's recorded base and its own pre-modifier base", () => {
     for (const scenario of SCENARIOS) {
       const applications = applyModifiers(
         scenario.items.map((item) => ({
@@ -276,7 +276,7 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("the recorded fee basis agrees with the derived subtotal", () => {
+  it("the recorded fee basis agrees with the derived subtotal", () => {
     for (const scenario of SCENARIOS) {
       const orderFact = facts.orderFacts.find(
         (candidate) => candidate.orderTag === scenario.sampleTag,
@@ -296,7 +296,7 @@ describe("checkout composition proof data", () => {
     }
   });
 
-  test("emitted pricing facts conserve totals and clamp reductions", async () => {
+  it("emitted pricing facts conserve totals and clamp reductions", async () => {
     const data = await registeredModel("CheckoutComposition").data();
     for (const order of records(data, "Orders")) {
       expect(order.total).toBe(

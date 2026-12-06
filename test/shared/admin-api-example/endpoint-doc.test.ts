@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   childDocBase,
@@ -115,15 +115,15 @@ const TOWN_STOPS = [
 ];
 
 describe("endpoint docs", () => {
-  test("an example body is written with two-space indents", () => {
+  it("an example body is written with two-space indents", () => {
     expect(json({ name: "Tour" })).toBe('{\n  "name": "Tour"\n}');
   });
 
-  test("a child route sits under its parent's id", () => {
+  it("a child route sits under its parent's id", () => {
     expect(childDocBase(TOUR, "stops")).toBe(STOPS);
   });
 
-  test("a child surface documents its add, its change, and its delete", () => {
+  it("a child surface documents its add, its change, and its delete", () => {
     const docs = childWriteDocs([TOUR, "stops"], {
       createBody: { text: "Harbour" },
       created: { stop: { id: 1 } },
@@ -143,7 +143,7 @@ describe("endpoint docs", () => {
     );
   });
 
-  test("a list of choices adds one last, renames one, and deletes by the old text", () => {
+  it("a list of choices adds one last, renames one, and deletes by the old text", () => {
     const town = { id: 9, name: "Old town" };
     const docs = choiceWriteDocs([TOUR, "stops"], {
       added: { id: 3, text: "Market" },
@@ -166,7 +166,7 @@ describe("endpoint docs", () => {
     );
   });
 
-  test("a resource documents its five routes with the fields of its body schemas", () => {
+  it("a resource documents its five routes with the fields of its body schemas", () => {
     const example = { id: 9, name: "Harbour walk" };
     const docs = docsOf(TOUR, {
       createBody: { name: "Old town" },
@@ -197,7 +197,7 @@ describe("endpoint docs", () => {
     ]);
   });
 
-  test("a resource with a declared field list documents the list and its extra body keys", () => {
+  it("a resource with a declared field list documents the list and its extra body keys", () => {
     const [, , create, update] = docsOf(ADMIN_API_RESOURCES.holidays);
     const [, , groupCreate, groupUpdate] = docsOf({ ...TOUR, path: "groups" });
 
@@ -208,7 +208,7 @@ describe("endpoint docs", () => {
     expect(fieldKeys(groupUpdate)).toContain("slug");
   });
 
-  test("a resource with no field list and no pair of body schemas stops the docs", () => {
+  it("a resource with no field list and no pair of body schemas stops the docs", () => {
     const { attendees } = ADMIN_API_RESOURCES;
     const oneSchema = v.object({});
     const refusal = "Customer has no declared field list and no body schemas";
@@ -222,7 +222,7 @@ describe("endpoint docs", () => {
     }
   });
 
-  test("a resource with a declared field list stops docs that name no viewer", () => {
+  it("a resource with a declared field list stops docs that name no viewer", () => {
     const withoutViewer = () =>
       crudDocs({
         createBody: {},
@@ -238,13 +238,13 @@ describe("endpoint docs", () => {
     );
   });
 
-  test("a resource with no declared field list closes and hides no key", () => {
+  it("a resource with no declared field list closes and hides no key", () => {
     const keys = docKeysOf(TOUR, undefined);
 
     expect([[...keys.closed], [...keys.hidden]]).toEqual([[], []]);
   });
 
-  test("the doc keys of a listing follow the access of the viewer", () => {
+  it("the doc keys of a listing follow the access of the viewer", () => {
     const keysFor = (access: typeof OPEN_ACCESS) => {
       const keys = docKeysOf(ADMIN_API_RESOURCES.listings, access);
       return { closed: [...keys.closed], hidden: [...keys.hidden] };
@@ -262,7 +262,7 @@ describe("endpoint docs", () => {
     });
   });
 
-  test("a closed key leaves the table and both bodies, and a hidden key leaves the answers", () => {
+  it("a closed key leaves the table and both bodies, and a hidden key leaves the answers", () => {
     const docs = crudDocsFor({
       features: { ...OPEN_ACCESS.features, logistics: false },
       locks: OPEN_ACCESS.locks,
@@ -306,7 +306,7 @@ describe("endpoint docs", () => {
     expect(fieldKeys(docs[2])).toContain("name");
   });
 
-  test("the docs of a resource stay while its feature is on, and go while it is off", () => {
+  it("the docs of a resource stay while its feature is on, and go while it is off", () => {
     const docs = docsOf(TOUR);
     const shownWith = (on: boolean, entry: AdminApiResource) =>
       shownFor({ access: OPEN_ACCESS, features: everyFeature(on) })(

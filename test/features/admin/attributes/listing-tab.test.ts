@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect, expectStatus } from "#test-utils/assertions.ts";
@@ -12,7 +12,7 @@ import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("server (listing attributes tab save)", { db: true }, () => {
   describe("POST /admin/listing/:id/attributes", () => {
-    test("saving a listing's options stores them, logs them, and says so", async () => {
+    it("saving a listing's options stores them, logs them, and says so", async () => {
       const attribute = await createTestAttributeWithOptions("Difficulty", [
         "Easy",
         "Hard",
@@ -40,7 +40,7 @@ describeWithEnv("server (listing attributes tab save)", { db: true }, () => {
       ]);
     });
 
-    test("the save is refused while the attributes feature is off", async () => {
+    it("the save is refused while the attributes feature is off", async () => {
       const listing = await createTestListing({ name: "No feature" });
 
       const { response } = await adminFormPost(

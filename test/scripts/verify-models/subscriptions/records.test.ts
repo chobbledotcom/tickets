@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute, executeBatch } from "#db/client.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -104,7 +104,7 @@ const preservedPlanControls = [
 ] as const;
 
 describe("subscription record production facts", () => {
-  test("refuses every live removal without changing records or money", async () => {
+  it("refuses every live removal without changing records or money", async () => {
     const { operations } = await collectRecordFacts();
     expect(operations).toHaveLength(218);
     expect(operations.map((fact) => fact.scenario)).toEqual(
@@ -128,7 +128,7 @@ describe("subscription record production facts", () => {
     }
   });
 
-  test("retains the admitted delete preview and the live writer refusal", async () => {
+  it("retains the admitted delete preview and the live writer refusal", async () => {
     const fact = await runRecordScenario(scenario("delete-race"));
     expect(fact).toMatchObject({
       accepted: false,
@@ -140,7 +140,7 @@ describe("subscription record production facts", () => {
     });
   });
 
-  test("keeps exact plan columns on edits and real merge copies", async () => {
+  it("keeps exact plan columns on edits and real merge copies", async () => {
     for (const operation of [
       "edit-preserve",
       "merge-move",
@@ -163,7 +163,7 @@ describe("subscription record production facts", () => {
     }
   });
 
-  test("permits ended and ordinary removals, including quantity zero", async () => {
+  it("permits ended and ordinary removals, including quantity zero", async () => {
     for (const status of ["canceled", "incomplete_expired", ""]) {
       for (const operation of [
         "edit-drop",
@@ -178,7 +178,7 @@ describe("subscription record production facts", () => {
     }
   });
 
-  test("projects the independent booking universe without subscription deduplication", async () => {
+  it("projects the independent booking universe without subscription deduplication", async () => {
     const facts = await withSubscriptionDb(() => projectionFacts());
     expect(facts.observed).toEqual(facts.expected);
     expect(
@@ -207,7 +207,7 @@ describe("subscription record production facts", () => {
     );
   });
 
-  test("exposes wrong persisted identity and amount before extraction", async () => {
+  it("exposes wrong persisted identity and amount before extraction", async () => {
     const fact = await scenarioAfterWrite(
       "merge-move",
       sql`UPDATE listing_attendees SET subscription_id = 'sub_wrong', recurring_price = 999 WHERE listing_id = 11`,
@@ -230,13 +230,13 @@ describe("subscription record production facts", () => {
       { moneyCorrect: false, moneyUnchanged: false },
     ],
   ] as const) {
-    test(title, async () => {
+    it(title, async () => {
       const fact = await scenarioAfterWrite("delete", statement);
       expect(fact).toMatchObject({ accepted: false, ...expected });
     });
   }
 
-  test("exposes omitted and misattributed projection rows", async () => {
+  it("exposes omitted and misattributed projection rows", async () => {
     const facts = await withSubscriptionDb(() =>
       projectionFacts(async () => {
         await executeBatch([
@@ -260,7 +260,7 @@ describe("subscription record production facts", () => {
     });
   });
 
-  test("exposes a live plan removed after an edit, delete, or merge refusal", async () => {
+  it("exposes a live plan removed after an edit, delete, or merge refusal", async () => {
     for (const operation of ["edit-drop", "delete", "merge-drop-source"]) {
       const fact = await scenarioAfterWrite(
         operation,
@@ -274,7 +274,7 @@ describe("subscription record production facts", () => {
     }
   });
 
-  test("exposes each corrupted frozen merge-plan column independently", async () => {
+  it("exposes each corrupted frozen merge-plan column independently", async () => {
     for (const [column, value, observed] of [
       ["recurring_tax", 114, "tax"],
       ["recurring_interval", "year", "interval"],
@@ -296,7 +296,7 @@ describe("subscription record production facts", () => {
     }
   });
 
-  test("keeps two stored bookings even when their provider identity is equal", async () => {
+  it("keeps two stored bookings even when their provider identity is equal", async () => {
     const facts = await withSubscriptionDb(() =>
       projectionFacts(async () => {
         await executeBatch([
@@ -316,7 +316,7 @@ describe("subscription record production facts", () => {
     ).toEqual([201, 2, 1]);
   });
 
-  test("propagates unexpected faults and restores the fixture scope", async () => {
+  it("propagates unexpected faults and restores the fixture scope", async () => {
     const fault = new Error("Unexpected boundary fault");
     await expect(
       runRecordScenario(scenario("merge-move"), () => Promise.reject(fault)),
@@ -326,7 +326,7 @@ describe("subscription record production facts", () => {
     );
   });
 
-  test("exports effective named control data with separate phases", async () => {
+  it("exports effective named control data with separate phases", async () => {
     const baseline = await collectRecordFacts();
     expect(controls.map((control) => control.name)).toEqual([
       ...preservedPlanControls.map(([name]) => name),
@@ -413,7 +413,7 @@ describe("subscription record production facts", () => {
     }
   });
 
-  test("leaves the process database URL alone", async () => {
+  it("leaves the process database URL alone", async () => {
     using _env = withEnv({ DB_URL: "file:/tmp/models-keep-db-url.db" });
     await withSubscriptionDb(async () => {
       expect(Deno.env.get("DB_URL")).toBe("file:/tmp/models-keep-db-url.db");

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -271,7 +271,7 @@ const answersOf = ({ answer, check }: Refusal): Answers =>
   answer === "" ? {} : { [check.probe]: answer };
 
 describe("the workflow credential check", () => {
-  test("passes when every service accepts its secret", async () => {
+  it("passes when every service accepts its secret", async () => {
     expect(await check(allEnv, allNames, allAccepted)).toEqual({
       calls: CHECKS.map(({ call }) => call),
       code: 0,
@@ -280,7 +280,7 @@ describe("the workflow credential check", () => {
     });
   });
 
-  test("skips a check with no credential set, and asks nothing", async () => {
+  it("skips a check with no credential set, and asks nothing", async () => {
     expect(await check({}, allNames, {})).toEqual({
       calls: [],
       code: 0,
@@ -289,7 +289,7 @@ describe("the workflow credential check", () => {
     });
   });
 
-  test("checks the Bunny key alone when the run has no script id", async () => {
+  it("checks the Bunny key alone when the run has no script id", async () => {
     const outcome = await check({ BUNNY_ACCESS_KEY: "bunny-key" }, ["bunny"], {
       [BUNNY_SCRIPTS]: "200",
     });
@@ -304,7 +304,7 @@ describe("the workflow credential check", () => {
     });
   });
 
-  test("accepts a main instance that ignores the tier", async () => {
+  it("accepts a main instance that ignores the tier", async () => {
     const main = checkNamed("main-instance");
     const outcome = await check(main.env, [main.name], { [main.probe]: "200" });
 
@@ -312,7 +312,7 @@ describe("the workflow credential check", () => {
   });
 
   for (const refusal of REFUSALS) {
-    test(`fails when ${refusal.when}`, async () => {
+    it(`fails when ${refusal.when}`, async () => {
       const refused = refusal.check;
       const outcome = await check(
         refused.env,
@@ -329,7 +329,7 @@ describe("the workflow credential check", () => {
     });
   }
 
-  test("reports every refusal in one run", async () => {
+  it("reports every refusal in one run", async () => {
     const outcome = await check(allEnv, ["bunny", "main-instance", "site"], {
       ...allAccepted,
       [checkNamed("bunny").probe]: "401",
@@ -350,7 +350,7 @@ describe("the workflow credential check", () => {
     });
   });
 
-  test("refuses a check it does not know", async () => {
+  it("refuses a check it does not know", async () => {
     const outcome = await check({}, ["database"], {});
 
     expect(outcome).toEqual({

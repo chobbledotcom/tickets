@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminDeactivateListingPage,
   adminListingDeletePage,
@@ -21,7 +21,7 @@ const listing = testListingWithCount({
 describe("listing lifecycle confirm pages", () => {
   beforeAll(setupAdminPageTest);
 
-  test("delete page renders the warning, prompt, and dangerous submit", () => {
+  it("delete page renders the warning, prompt, and dangerous submit", () => {
     const html = adminListingDeletePage(listing, OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -39,7 +39,7 @@ describe("listing lifecycle confirm pages", () => {
     ]);
   });
 
-  test("delete page renders a rejected-submit error", () => {
+  it("delete page renders a rejected-submit error", () => {
     const html = adminListingDeletePage(
       listing,
       OWNER_SESSION,
@@ -49,7 +49,7 @@ describe("listing lifecycle confirm pages", () => {
     assertStringIncludes(html, "Listing name does not match.");
   });
 
-  test("deactivate page lists every effect with the dangerous submit", () => {
+  it("deactivate page lists every effect with the dangerous submit", () => {
     const html = adminDeactivateListingPage(listing, OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -67,7 +67,7 @@ describe("listing lifecycle confirm pages", () => {
     ]);
   });
 
-  test("reactivate page explains the effect with a non-dangerous submit", () => {
+  it("reactivate page explains the effect with a non-dangerous submit", () => {
     const html = adminReactivateListingPage(listing, OWNER_SESSION);
 
     expectIncludesAll(html, [

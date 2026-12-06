@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { setDb } from "#db/client.ts";
 import { initDb, invalidateInitDbCache } from "#db/migrations.ts";
 import { tables } from "#db/select/tables.ts";
@@ -20,7 +20,7 @@ describe("db > listing_attendees migration from legacy schema (backfill)", () =>
   const h = createLegacyMigrationHarness();
   afterEach(h.cleanup);
 
-  test("migration backfills listing_attendees, listing duration, and processed_payments", async () => {
+  it("migration backfills listing_attendees, listing duration, and processed_payments", async () => {
     const client = await h.createLegacyDb();
 
     await client.execute(await listingRowStatement("Test Listing", { id: 1 }));
@@ -81,7 +81,7 @@ describe("db > listing_attendees migration from legacy schema (backfill)", () =>
     expect(payments.rows[0]!.attendee_id).toBe(1);
   });
 
-  test("skips table recreation when attendees already matches schema", async () => {
+  it("skips table recreation when attendees already matches schema", async () => {
     setupTestEncryptionKey();
     const client = await h.newFileDb();
     setDb(client);

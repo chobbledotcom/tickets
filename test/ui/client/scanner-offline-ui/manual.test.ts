@@ -10,7 +10,7 @@
  * saved list and a pick joins the offline queue. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TicketCacheEntry } from "#shared/ticket-cache.ts";
 import {
   cameraFakes,
@@ -101,7 +101,7 @@ describe("scanner manual check-in while offline mode is on", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("finds a person in the saved list and queues the pick", async () => {
+  it("finds a person in the saved list and queues the pick", async () => {
     using fetchStub = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     const options = await searchSavedList(
@@ -129,7 +129,7 @@ describe("scanner manual check-in while offline mode is on", {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("answers the saved people in name order, like the search route", async () => {
+  it("answers the saved people in name order, like the search route", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     const options = await searchSavedList(
@@ -146,7 +146,7 @@ describe("scanner manual check-in while offline mode is on", {
     ]);
   });
 
-  test("tells the door when the device holds no saved list", async () => {
+  it("tells the door when the device holds no saved list", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     nameBox(h).value = "ad";
@@ -160,7 +160,7 @@ describe("scanner manual check-in while offline mode is on", {
     ).toHaveLength(0);
   });
 
-  test("queues a ticket once when a scan and a pick wait on the same ask", async () => {
+  it("queues a ticket once when a scan and a pick wait on the same ask", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
 

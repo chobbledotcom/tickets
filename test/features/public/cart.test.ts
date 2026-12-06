@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleCartBySlugs } from "#routes/public/cart.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -37,13 +37,13 @@ const countOf = (html: string, needle: string): number =>
   html.split(needle).length - 1;
 
 describeWithEnv("cart slug resolution", { db: true }, () => {
-  test("falls through when no slug names a package", async () => {
+  it("falls through when no slug names a package", async () => {
     const listing = await createTestListing({ maxAttendees: 5, name: "Solo" });
 
     expect(await cartResponse([listing.slug])).toBeNull();
   });
 
-  test("shows a package beside a listing added by its own slug", async () => {
+  it("shows a package beside a listing added by its own slug", async () => {
     const { group } = await createFreePackage("Camp kit", "Kit tent");
     const solo = await createTestListing({
       maxQuantity: 5,
@@ -60,7 +60,7 @@ describeWithEnv("cart slug resolution", { db: true }, () => {
     ]);
   });
 
-  test("keeps one row for a listing named twice", async () => {
+  it("keeps one row for a listing named twice", async () => {
     const { group } = await createFreePackage("Twice kit", "Twice tent");
     const solo = await createTestListing({
       maxQuantity: 5,
@@ -72,7 +72,7 @@ describeWithEnv("cart slug resolution", { db: true }, () => {
     expect(countOf(html, `name="quantity${solo.id}"`)).toBe(1);
   });
 
-  test("keeps one section for a package named twice", async () => {
+  it("keeps one section for a package named twice", async () => {
     const { group } = await createFreePackage("Repeated kit", "Repeated tent");
     const other = await createFreePackage("Other kit", "Other tent");
 
@@ -81,7 +81,7 @@ describeWithEnv("cart slug resolution", { db: true }, () => {
     expect(countOf(html, `name="packageQuantity${other.group.id}"`)).toBe(1);
   });
 
-  test("drops a listing that is no longer on sale", async () => {
+  it("drops a listing that is no longer on sale", async () => {
     const { group } = await createFreePackage("Live kit", "Live tent");
     const gone = await createTestListing({
       maxQuantity: 5,
@@ -95,7 +95,7 @@ describeWithEnv("cart slug resolution", { db: true }, () => {
     assertStringIncludes(html, "Live tent");
   });
 
-  test("shows a package on its own", async () => {
+  it("shows a package on its own", async () => {
     const { group } = await createFreePackage("Lone kit", "Lone tent");
 
     const html = await cartHtml([group.slug]);

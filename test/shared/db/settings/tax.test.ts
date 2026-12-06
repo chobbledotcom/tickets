@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getCurrentSettingsVersion } from "#db/settings/cache.ts";
 import { parseTaxPolicy, serializeTaxPolicy } from "#db/settings/tax.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
@@ -7,7 +7,7 @@ import { NO_TAX, type TaxPolicy } from "#shared/tax/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("db > tax settings", { db: true }, () => {
-  test("tax saves preserve other settings already loaded in the same request", async () => {
+  it("tax saves preserve other settings already loaded in the same request", async () => {
     await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY, CONFIG_KEYS.CUSTOM_CSS]);
     const publicKey = settings.publicKey;
     expect(publicKey).not.toBe("");
@@ -24,7 +24,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
       rateBasisPoints: 2000,
     });
   });
-  test("canonical serialization ignores input property order", () => {
+  it("canonical serialization ignores input property order", () => {
     expect(
       serializeTaxPolicy({
         mode: "calculate_from_total",
@@ -34,13 +34,13 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     expect(parseTaxPolicy("")).toEqual(NO_TAX);
   });
 
-  test("a successful write advances the shared settings version", async () => {
+  it("a successful write advances the shared settings version", async () => {
     const version = await getCurrentSettingsVersion();
     await settings.update.tax({ mode: "add_to_total", rateBasisPoints: 725 });
     expect(await getCurrentSettingsVersion()).toBe(version + 1);
   });
 
-  test("runtime-invalid policy writes leave the policy and version unchanged", async () => {
+  it("runtime-invalid policy writes leave the policy and version unchanged", async () => {
     await settings.update.tax(NO_TAX);
     const version = await getCurrentSettingsVersion();
     for (const rateBasisPoints of [
@@ -57,7 +57,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     expect(await getCurrentSettingsVersion()).toBe(version);
   });
 
-  test("only one competing save can use the same expected policy", async () => {
+  it("only one competing save can use the same expected policy", async () => {
     await settings.update.tax(NO_TAX);
     const results = await Promise.all([
       settings.update.tax(
@@ -71,7 +71,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
   });
-  test("missing and empty values mean No tax", async () => {
+  it("missing and empty values mean No tax", async () => {
     await settings.loadKeys([CONFIG_KEYS.TAX]);
     expect(settings.tax).toEqual(NO_TAX);
     await settings.setRaw(CONFIG_KEYS.TAX, "");
@@ -86,7 +86,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     { mode: "add_to_total", rateBasisPoints: 2001 },
     { mode: "calculate_from_total", rateBasisPoints: 725 },
   ] satisfies TaxPolicy[]) {
-    test(`saves and reloads ${JSON.stringify(policy)} as plaintext`, async () => {
+    it(`saves and reloads ${JSON.stringify(policy)} as plaintext`, async () => {
       expect(await settings.update.tax(policy)).toBe(true);
       expect(settings.tax).toEqual(policy);
       expect(settings.getCachedRaw(CONFIG_KEYS.TAX)).toBe(
@@ -98,7 +98,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     });
   }
 
-  test("stale expected policies do not change stored money policy or version", async () => {
+  it("stale expected policies do not change stored money policy or version", async () => {
     const policy = { mode: "add_to_total", rateBasisPoints: 2000 } as const;
     await settings.update.tax(policy);
     const version = await getCurrentSettingsVersion();
@@ -110,7 +110,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     expect(settings.tax).toEqual(policy);
   });
 
-  test("compares the database rather than a stale snapshot", async () => {
+  it("compares the database rather than a stale snapshot", async () => {
     await settings.update.tax(NO_TAX);
     settings.setForTest({ tax: JSON.stringify(NO_TAX) });
     try {
@@ -138,7 +138,7 @@ describeWithEnv("db > tax settings", { db: true }, () => {
     '{"mode":"add_to_total","rateBasisPoints":-1}',
     '{"mode":"add_to_total","rateBasisPoints":1.5}',
   ]) {
-    test(`rejects malformed stored policy ${stored}`, async () => {
+    it(`rejects malformed stored policy ${stored}`, async () => {
       await settings.setRaw(CONFIG_KEYS.TAX, stored);
       settings.invalidateCache();
       await settings.loadKeys([CONFIG_KEYS.TAX]);

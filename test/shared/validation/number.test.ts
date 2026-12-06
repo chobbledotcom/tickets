@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   clampInteger,
   parseNonNegativeInt,
@@ -25,16 +25,16 @@ const expectRejected = (
 describe("clampInteger", () => {
   const clampDays = clampInteger(1, 90);
 
-  test("clamps valid integers outside the range", () => {
+  it("clamps valid integers outside the range", () => {
     expect(clampDays(-2)).toBe(1);
     expect(clampDays(500)).toBe(90);
   });
 
-  test("leaves valid integers within the range unchanged", () => {
+  it("leaves valid integers within the range unchanged", () => {
     expect(clampDays(37)).toBe(37);
   });
 
-  test("rejects malformed numbers", () => {
+  it("rejects malformed numbers", () => {
     for (const value of [
       1.5,
       Number.NaN,
@@ -47,7 +47,7 @@ describe("clampInteger", () => {
 });
 
 describe("parseNonNegativeInt", () => {
-  test("accepts zero and positive decimal integers, including leading zeros", () => {
+  it("accepts zero and positive decimal integers, including leading zeros", () => {
     expectParsed(parseNonNegativeInt, [
       ["0", 0],
       ["12", 12],
@@ -56,17 +56,17 @@ describe("parseNonNegativeInt", () => {
     ]);
   });
 
-  test("rejects signs, fractions, exponents and trailing junk", () => {
+  it("rejects signs, fractions, exponents and trailing junk", () => {
     expectRejected(parseNonNegativeInt, ["", "-1", "+1", "1.5", "1e2", "2x"]);
   });
 
-  test("rejects integers above JavaScript's safe range", () => {
+  it("rejects integers above JavaScript's safe range", () => {
     expect(parseNonNegativeInt(String(Number.MAX_SAFE_INTEGER + 1))).toBeNull();
   });
 });
 
 describe("parsePositiveInt", () => {
-  test("accepts positive plain decimal integers", () => {
+  it("accepts positive plain decimal integers", () => {
     expectParsed(parsePositiveInt, [
       ["1", 1],
       ["007", 7],
@@ -74,7 +74,7 @@ describe("parsePositiveInt", () => {
     ]);
   });
 
-  test("rejects zero, signs, fractions, exponents and trailing junk", () => {
+  it("rejects zero, signs, fractions, exponents and trailing junk", () => {
     expectRejected(parsePositiveInt, ["0", "-1", "+1", "1.5", "1e2", "1abc"]);
   });
 });

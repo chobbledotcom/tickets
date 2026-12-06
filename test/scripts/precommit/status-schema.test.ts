@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   PRECOMMIT_STATUS_DIR,
@@ -20,11 +20,11 @@ const waiting = {
 };
 
 describe("precommit status schema", () => {
-  test("names the shared relative record directory", () => {
+  it("names the shared relative record directory", () => {
     expect(PRECOMMIT_STATUS_DIR).toBe(".diagnostics/precommit");
   });
 
-  test("accepts only UUID JSON filenames", () => {
+  it("accepts only UUID JSON filenames", () => {
     expect(
       v.is(PrecommitStatusFilenameSchema, `${crypto.randomUUID()}.json`),
     ).toBe(true);
@@ -33,7 +33,7 @@ describe("precommit status schema", () => {
     }
   });
 
-  test("derives safe step labels from the actual checks", () => {
+  it("derives safe step labels from the actual checks", () => {
     expect(PRECOMMIT_STEP_NAMES).toEqual(getSteps().map((step) => step.name));
     for (const step of PRECOMMIT_STEP_NAMES) {
       expect(
@@ -42,7 +42,7 @@ describe("precommit status schema", () => {
     }
   });
 
-  test("accepts queued, completed-step, and terminal records", () => {
+  it("accepts queued, completed-step, and terminal records", () => {
     for (const changes of [
       {},
       { state: "running", step: "lint", stepCompletedAt: timestamp },
@@ -58,7 +58,7 @@ describe("precommit status schema", () => {
     }
   });
 
-  test("rejects invalid state facts and extra private fields", () => {
+  it("rejects invalid state facts and extra private fields", () => {
     for (const changes of [
       { pid: 0 },
       { pid: 1.5 },

@@ -8,7 +8,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { initOrderGallery } from "#src/ui/client/admin/order-gallery.ts";
 import {
@@ -127,12 +127,12 @@ describe("initOrderGallery", () => {
     clock.time = null;
   });
 
-  test("does nothing on a page without the gallery form", () => {
+  it("does nothing on a page without the gallery form", () => {
     dom.installDom("<p>No gallery here</p>");
     expect(() => initOrderGallery()).not.toThrow();
   });
 
-  test("records the order cards were ticked in, add and remove", async () => {
+  it("records the order cards were ticked in, add and remove", async () => {
     const page = harness();
     page.tick("select_package_7", true);
     page.tick("select_5", true);
@@ -147,7 +147,7 @@ describe("initOrderGallery", () => {
     await settle();
   });
 
-  test("records a selected card only once", async () => {
+  it("records a selected card only once", async () => {
     const page = harness();
     page.tick("select_package_7", true);
     page.tick("select_package_7", true);
@@ -155,14 +155,14 @@ describe("initOrderGallery", () => {
     await settle();
   });
 
-  test("does not record a card that was unticked before it was selected", async () => {
+  it("does not record a card that was unticked before it was selected", async () => {
     const page = harness();
     page.tick("select_package_7", false);
     expect(page.orderField.value).toBe("");
     await settle();
   });
 
-  test("removes the second selected card from the recorded order", async () => {
+  it("removes the second selected card from the recorded order", async () => {
     const page = harness();
     page.tick("select_package_7", true);
     page.tick("select_5", true);
@@ -171,7 +171,7 @@ describe("initOrderGallery", () => {
     await settle();
   });
 
-  test("a change outside any card leaves the recorded order alone", async () => {
+  it("a change outside any card leaves the recorded order alone", async () => {
     const page = harness();
     page.tick("select_5", true);
     page.tick("loose", true);
@@ -183,7 +183,7 @@ describe("initOrderGallery", () => {
     await settle();
   });
 
-  test("collapses rapid changes into one availability request", async () => {
+  it("collapses rapid changes into one availability request", async () => {
     const page = harness();
     page.tick("select_package_7", true);
     page.tick("select_5", true);
@@ -200,7 +200,7 @@ describe("initOrderGallery", () => {
     );
   });
 
-  test("omits file entries from the availability query", async () => {
+  it("omits file entries from the availability query", async () => {
     const page = harness();
     page.changeField('input[name="start_date"]');
     await settle();
@@ -209,7 +209,7 @@ describe("initOrderGallery", () => {
     ]);
   });
 
-  test("waits for the debounce delay before checking availability", async () => {
+  it("waits for the debounce delay before checking availability", async () => {
     const page = harness();
     page.tick("select_package_7", true);
     await clock.time!.tickAsync(EXPECTED_REFRESH_DELAY_MS - 1);
@@ -220,7 +220,7 @@ describe("initOrderGallery", () => {
     expect(page.requests).toHaveLength(1);
   });
 
-  test("applies returned states: labels, greying, and the date nudge", async () => {
+  it("applies returned states: labels, greying, and the date nudge", async () => {
     const page = harness();
     page.responses.push({
       body: {
@@ -271,7 +271,7 @@ describe("initOrderGallery", () => {
     expect(page.dateWrap.classList.contains("order-date--needed")).toBe(false);
   });
 
-  test("a ticked card is never disabled even when its state no longer fits", async () => {
+  it("a ticked card is never disabled even when its state no longer fits", async () => {
     const page = harness();
     page.responses.push({
       body: {
@@ -285,7 +285,7 @@ describe("initOrderGallery", () => {
     expect(page.cardFor("listing:5").dataset.orderState).toBe("unavailable");
   });
 
-  test("disables an unticked card when it is unavailable", async () => {
+  it("disables an unticked card when it is unavailable", async () => {
     const page = harness();
     page.responses.push({
       body: {
@@ -298,13 +298,13 @@ describe("initOrderGallery", () => {
     expect(page.boxFor("select_5").disabled).toBe(true);
   });
 
-  test("ignores non-OK responses and cards the payload does not name", async () => {
+  it("ignores non-OK responses and cards the payload does not name", async () => {
     const page = harness();
     page.responses.push({ body: {}, ok: false });
     page.tick("select_5", true);
     await settle();
     expect(page.requests).toHaveLength(1);
-    expect(page.cardFor("listing:5").dataset.orderState).toBeUndefined();
+    expect(page.cardFor("listing:5").dataset.orderState).toBe(undefined);
 
     // A payload naming only one card leaves the other untouched.
     page.responses.push({
@@ -314,23 +314,23 @@ describe("initOrderGallery", () => {
     page.tick("select_5", false);
     await settle();
     expect(page.cardFor("package:7").dataset.orderState).toBe("available");
-    expect(page.cardFor("listing:5").dataset.orderState).toBeUndefined();
+    expect(page.cardFor("listing:5").dataset.orderState).toBe(undefined);
   });
 
-  test("treats a payload without states as no news at all", async () => {
+  it("treats a payload without states as no news at all", async () => {
     const page = harness();
     page.responses.push({ body: { dateNeeded: false }, ok: true });
     page.tick("select_5", true);
     await settle();
-    expect(page.cardFor("listing:5").dataset.orderState).toBeUndefined();
+    expect(page.cardFor("listing:5").dataset.orderState).toBe(undefined);
     expect(page.dateWrap.classList.contains("order-date--needed")).toBe(false);
   });
 
-  test("survives a fetch rejection (offline) without applying anything", async () => {
+  it("survives a fetch rejection (offline) without applying anything", async () => {
     const page = harness();
     stash.set("fetch", () => Promise.reject(new Error("offline")));
     page.tick("select_5", true);
     await settle();
-    expect(page.cardFor("listing:5").dataset.orderState).toBeUndefined();
+    expect(page.cardFor("listing:5").dataset.orderState).toBe(undefined);
   });
 });

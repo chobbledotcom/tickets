@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { deleteAnswer, deleteQuestion } from "#db/questions/delete.ts";
@@ -36,13 +36,13 @@ const seedAnsweredQuestion = async () => {
 
 describeWithEnv("db > questions > delete", { db: true }, () => {
   describe("deleteQuestion", () => {
-    test("removes the question", async () => {
+    it("removes the question", async () => {
       const { question } = await seedAnsweredQuestion();
       await deleteQuestion(question.id);
       expect(await countIn("questions")).toBe(0);
     });
 
-    test("leaves no answer row, whether saved before or after the delete", async () => {
+    it("leaves no answer row, whether saved before or after the delete", async () => {
       const { attendee, chosen, question } = await seedAnsweredQuestion();
       await deleteQuestion(question.id);
       expect(await countIn("attendee_answers")).toBe(0);
@@ -50,7 +50,7 @@ describeWithEnv("db > questions > delete", { db: true }, () => {
       expect(await countIn("attendee_answers")).toBe(0);
     });
 
-    test("takes its answers, its selections and its listing links with it", async () => {
+    it("takes its answers, its selections and its listing links with it", async () => {
       const { question } = await seedAnsweredQuestion();
       await deleteQuestion(question.id);
       expect(await countIn("answers")).toBe(0);
@@ -58,7 +58,7 @@ describeWithEnv("db > questions > delete", { db: true }, () => {
       expect(await countIn("listing_questions")).toBe(0);
     });
 
-    test("leaves another question's rows alone", async () => {
+    it("leaves another question's rows alone", async () => {
       const { question } = await seedAnsweredQuestion();
       const other = await createQuestionWithAnswers("Colour?", ["Red"]);
       await deleteQuestion(question.id);
@@ -69,20 +69,20 @@ describeWithEnv("db > questions > delete", { db: true }, () => {
   });
 
   describe("deleteAnswer", () => {
-    test("removes the answer and the selections pointing at it", async () => {
+    it("removes the answer and the selections pointing at it", async () => {
       const { chosen } = await seedAnsweredQuestion();
       await deleteAnswer(chosen.id);
       expect(await countIn("answers")).toBe(1);
       expect(await countIn("attendee_answers")).toBe(0);
     });
 
-    test("leaves the question it belonged to standing", async () => {
+    it("leaves the question it belonged to standing", async () => {
       const { chosen } = await seedAnsweredQuestion();
       await deleteAnswer(chosen.id);
       expect(await countIn("questions")).toBe(1);
     });
 
-    test("leaves the question's listing links alone", async () => {
+    it("leaves the question's listing links alone", async () => {
       const { chosen } = await seedAnsweredQuestion();
       await deleteAnswer(chosen.id);
       expect(await countIn("listing_questions")).toBe(1);

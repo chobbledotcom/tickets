@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -57,7 +57,7 @@ const expectLogged = async (text: string): Promise<void> => {
 
 describeWithEnv("server (catalog transfer)", { db: true }, () => {
   describe("GET export", () => {
-    test("downloads a listing as a JSON attachment", async () => {
+    it("downloads a listing as a JSON attachment", async () => {
       const listing = await createTestListing({ name: "Exportable" });
       const response = await adminGet(
         `/admin/listing/${listing.id}/export.json`,
@@ -73,7 +73,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       expect(blob.listing.name).toBe("Exportable");
     });
 
-    test("downloads a group as a JSON attachment", async () => {
+    it("downloads a group as a JSON attachment", async () => {
       const group = await createTestGroup({ name: "Group X" });
       const response = await adminGet(`/admin/groups/${group.id}/export.json`);
       expectStatus(200)(response);
@@ -82,7 +82,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       expect(blob.group.name).toBe("Group X");
     });
 
-    test("falls back to the kind when a name has no slug characters", async () => {
+    it("falls back to the kind when a name has no slug characters", async () => {
       // A name of only punctuation slugifies to empty, so the filename uses the
       // entity kind rather than producing a dangling "listing-.json".
       const listing = await createTestListing({ name: "★☆★" });
@@ -95,7 +95,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       );
     });
 
-    test("returns 422 (not 500) when a row holds an unexportable value", async () => {
+    it("returns 422 (not 500) when a row holds an unexportable value", async () => {
       // The JSON API accepts bookable_days without validating the names, so a
       // stored row can hold a value the transfer schema rejects. Exporting it
       // must surface an operator-facing error, never a raw 500.
@@ -112,7 +112,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       assertStringIncludes(await response.text(), "can't be exported");
     });
 
-    test("returns 422 when a group row holds an unexportable value", async () => {
+    it("returns 422 when a group row holds an unexportable value", async () => {
       const group = await createTestGroup({ name: "Bad Group" });
       // A negative capacity can't be represented by the transfer schema.
       await execute(
@@ -125,7 +125,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
   });
 
   describe("import page", () => {
-    test("renders the upload form", async () => {
+    it("renders the upload form", async () => {
       const response = await adminGet("/admin/catalog/import");
       expectStatus(200)(response);
       const html = await response.text();
@@ -134,7 +134,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
   });
 
   describe("POST import", () => {
-    test("is disabled in demo mode", async () => {
+    it("is disabled in demo mode", async () => {
       const { setDemoModeForTest } = await import("#shared/demo/mode.ts");
       setDemoModeForTest(true);
       try {
@@ -158,7 +158,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       }
     });
 
-    test("creates a listing from an uploaded blob and redirects", async () => {
+    it("creates a listing from an uploaded blob and redirects", async () => {
       const group = await createTestGroup({ name: "Host Group" });
       const response = await importUpload({
         groups: [{ group: "Host Group" }],
@@ -180,7 +180,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       await expectLogged("Imported One");
     });
 
-    test("creates a group from an uploaded blob", async () => {
+    it("creates a group from an uploaded blob", async () => {
       const response = await importUpload({
         group: { name: "Imported Group" },
         kind: "group",
@@ -194,7 +194,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       await expectLogged("Imported Group");
     });
 
-    test("rejects an invalid JSON file", async () => {
+    it("rejects an invalid JSON file", async () => {
       const response = await importFile({
         data: "{ not json",
         name: "bad.json",
@@ -206,7 +206,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects a missing file", async () => {
+    it("rejects a missing file", async () => {
       const response = await importFile();
       await expectFlashRedirect(
         "/admin/catalog/import",
@@ -215,7 +215,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       )(response);
     });
 
-    test("surfaces a validation error (duplicate name) as a flash", async () => {
+    it("surfaces a validation error (duplicate name) as a flash", async () => {
       await createTestListing({ name: "Clash" });
       const response = await importUpload({
         kind: "listing",
@@ -226,7 +226,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       expectIncludesAll(location, ["/admin/catalog/import", "flash="]);
     });
 
-    test("imports a bundle and flashes the created counts", async () => {
+    it("imports a bundle and flashes the created counts", async () => {
       const response = await importUpload({
         groups: [{ group: { name: "Bundle Day" }, members: [] }],
         kind: "bundle",
@@ -252,7 +252,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       await expectLogged("Bundle import: 2 listings and 1 groups created");
     });
 
-    test("surfaces a bundle failure as a flash and creates nothing", async () => {
+    it("surfaces a bundle failure as a flash and creates nothing", async () => {
       await createTestListing({ name: "Bundle Clash" });
       const response = await importUpload({
         groups: [],

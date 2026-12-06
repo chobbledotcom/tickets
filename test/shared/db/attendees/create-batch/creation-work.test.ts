@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > creation work", { db: true }, () => {
-  test("passes the stored attendee id to creation work", async () => {
+  it("passes the stored attendee id to creation work", async () => {
     const listing = await createTestListing({ maxAttendees: 1 });
     let workAttendeeId = 0;
 
@@ -28,7 +28,7 @@ describeWithEnv("db > attendees > creation work", { db: true }, () => {
     expect(await getAttendeesRaw(listing.id)).toHaveLength(1);
   });
 
-  test("skips creation work when a booking does not insert", async () => {
+  it("skips creation work when a booking does not insert", async () => {
     const listing = await createTestListing({ maxAttendees: 0 });
     let workRan = false;
 

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type LinkedItemGroup,
   type LinkedItemOption,
@@ -25,7 +25,7 @@ const render = (groups: LinkedItemGroup[]): string =>
   String(LinkedItemsCheckboxes({ groups, name: "linked" }));
 
 describe("LinkedItemsCheckboxes", () => {
-  test("renders one labelled checkbox row per type with the linked count", () => {
+  it("renders one labelled checkbox row per type with the linked count", () => {
     const html = render([
       {
         label: "Listings",
@@ -44,7 +44,7 @@ describe("LinkedItemsCheckboxes", () => {
     ]);
   });
 
-  test("keeps each option under its own type's row", () => {
+  it("keeps each option under its own type's row", () => {
     const html = render([
       { label: "Listings", options: [option("listing:1")] },
       { label: "Groups", options: [option("group:2")] },
@@ -90,7 +90,7 @@ describe("LinkedItemsCheckboxes", () => {
   ];
 
   for (const { name, checked, blocks } of gridCases) {
-    test(name, () => {
+    it(name, () => {
       const options = Array.from({ length: blocks.flat().length }, (_, index) =>
         option(String(index + 1), { checked: checked.includes(index + 1) }),
       );
@@ -116,7 +116,7 @@ describe("LinkedItemsCheckboxes", () => {
     });
   }
 
-  test("renders a single populated type as one line without a list", () => {
+  it("renders a single populated type as one line without a list", () => {
     const html = render([
       {
         label: "Listings",
@@ -134,7 +134,7 @@ describe("LinkedItemsCheckboxes", () => {
     assert(!html.includes("Groups"));
   });
 
-  test("sorts deactivated options last and renders them muted", () => {
+  it("sorts deactivated options last and renders them muted", () => {
     const html = render([
       {
         label: "Listings",
@@ -161,7 +161,7 @@ describe("LinkedItemsCheckboxes", () => {
     );
   });
 
-  test("disables a blocked option and shows its refusal beside it", () => {
+  it("disables a blocked option and shows its refusal beside it", () => {
     const html = render([
       {
         label: "Listings",
@@ -181,7 +181,7 @@ describe("LinkedItemsCheckboxes", () => {
     assert(!html.includes('<small class="muted">Label listing:2</small>'));
   });
 
-  test("sorts already-linked options to the front, keeping the rest in order", () => {
+  it("sorts already-linked options to the front, keeping the rest in order", () => {
     const html = render([
       {
         label: "Listings",
@@ -202,7 +202,7 @@ describe("LinkedItemsCheckboxes", () => {
     expect(third).toBeGreaterThan(first);
   });
 
-  test("a linked deactivated option still leads over an unlinked active one", () => {
+  it("a linked deactivated option still leads over an unlinked active one", () => {
     const html = render([
       {
         label: "Listings",
@@ -223,7 +223,7 @@ describe("LinkedItemsCheckboxes", () => {
     expect(unlinkedLive).toBeGreaterThan(linkedOld);
   });
 
-  test("counts only checked options, including deactivated ones", () => {
+  it("counts only checked options, including deactivated ones", () => {
     const html = render([
       {
         label: "Listings",
@@ -237,7 +237,7 @@ describe("LinkedItemsCheckboxes", () => {
     assertStringIncludes(html, "<strong>Linked listings:</strong>");
   });
 
-  test("applies a custom heading and renders the leading control first", () => {
+  it("applies a custom heading and renders the leading control first", () => {
     const html = String(
       LinkedItemsCheckboxes({
         groups: [{ label: "Listings", options: [option("listing:1")] }],
@@ -262,7 +262,7 @@ describe("LinkedItemsCheckboxes", () => {
 });
 
 describe("toLinkedItemOptions", () => {
-  test("maps id/name/active rows and checks the selected ids", () => {
+  it("maps id/name/active rows and checks the selected ids", () => {
     const options = toLinkedItemOptions(
       [
         { active: true, id: 1, name: "First" },
@@ -277,7 +277,7 @@ describe("toLinkedItemOptions", () => {
     ]);
   });
 
-  test("accepts an array of selected ids and leaves unlisted ones unchecked", () => {
+  it("accepts an array of selected ids and leaves unlisted ones unchecked", () => {
     const options = toLinkedItemOptions(
       [{ active: true, id: 5, name: "Only" }],
       [],

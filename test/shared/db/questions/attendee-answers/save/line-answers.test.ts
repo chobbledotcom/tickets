@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { execute, queryAll } from "#db/client.ts";
 import {
@@ -108,7 +108,7 @@ const bookWithTwoPaths = async (
 };
 
 describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
-  test("files each line's answer against that line's booking row", async () => {
+  it("files each line's answer against that line's booking row", async () => {
     const saved = await savedOnTwoDiscos(onBoth("Ava", "Ben"));
     expect(saved.rows.map((row) => row.listing_id)).toEqual([saved.a, saved.b]);
     expect(await saved.read()).toEqual([
@@ -117,14 +117,14 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     ]);
   });
 
-  test("keeps both lines' answers when two children share a name", async () => {
+  it("keeps both lines' answers when two children share a name", async () => {
     const saved = await savedOnTwoDiscos(onBoth("Sam", "Sam"));
     expect(new Set(saved.rows.map((row) => row.string_id)).size).toBe(1);
     expect(saved.rows).toHaveLength(2);
     expect(await usedCounts()).toEqual([2]);
   });
 
-  test("keeps the last answer when one ticket repeats a question", async () => {
+  it("keeps the last answer when one ticket repeats a question", async () => {
     const saved = await savedOnTwoDiscos(({ a, q }) => ({
       lineAnswers: [
         testLineAnswer(a, q, "First"),
@@ -136,7 +136,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     ]);
   });
 
-  test("files one answer for each ticket of a line", async () => {
+  it("files one answer for each ticket of a line", async () => {
     const disco = await createTestListing({ name: "Disco A" });
     const attendee = await bookTestAttendee(
       [{ listingId: disco.id, quantity: 2 }],
@@ -154,7 +154,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     ]);
   });
 
-  test("files nothing for a listing the attendee did not book", async () => {
+  it("files nothing for a listing the attendee did not book", async () => {
     const other = await createTestListing({ name: "Disco C" });
     const saved = await savedOnTwoDiscos(({ q }) => ({
       lineAnswers: [testLineAnswer(other.id, q, "Cy")],
@@ -162,14 +162,14 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     expect(saved.rows).toEqual([]);
   });
 
-  test("files nothing for a question that no longer exists", async () => {
+  it("files nothing for a question that no longer exists", async () => {
     const saved = await savedOnTwoDiscos(({ a }) => ({
       lineAnswers: [testLineAnswer(a, 999_999, "Ava")],
     }));
     expect(saved.rows).toEqual([]);
   });
 
-  test("a booking-level save leaves the line answers alone", async () => {
+  it("a booking-level save leaves the line answers alone", async () => {
     const note = await createQuestion("Note", { displayType: "free_text" });
     const saved = await savedOnTwoDiscos(({ a, q }) => ({
       lineAnswers: [testLineAnswer(a, q, "Ava")],
@@ -185,7 +185,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     ]);
   });
 
-  test("takes the answers with the booking row", async () => {
+  it("takes the answers with the booking row", async () => {
     const saved = await savedOnTwoDiscos(onBoth("Ava", "Ben"));
     await execute(
       deleteFrom(tables.listing_attendees).where({
@@ -199,7 +199,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     expect(await usedCounts()).toEqual([0, 1]);
   });
 
-  test("files each answer on the one row of its slot, when a listing is booked under a parent and in a package", async () => {
+  it("files each answer on the one row of its slot, when a listing is booked under a parent and in a package", async () => {
     const parent = await createTestListing({ name: "Parent" });
     const child = await createTestListing({ name: "Child" });
     const attendee = await bookWithTwoPaths(parent.id, child.id);
@@ -218,7 +218,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     ]);
   });
 
-  test("the create batch copies the original line ciphertext but keeps booking-level comparisons separate", async () => {
+  it("the create batch copies the original line ciphertext but keeps booking-level comparisons separate", async () => {
     const disco = await createTestListing({ name: "Disco A" });
     const { question: pupil } = await seedListingLevelQuestion([disco.id]);
     const note = await createQuestion("Note", {

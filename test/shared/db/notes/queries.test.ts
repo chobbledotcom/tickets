@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { execute, queryOne } from "#db/client.ts";
 import {
@@ -76,7 +76,7 @@ const makeNoteRowPair = async (
 };
 
 describeWithEnv("db > notes", { db: true }, () => {
-  test("loads notes scoped to one listing's attendees only", async () => {
+  it("loads notes scoped to one listing's attendees only", async () => {
     const [listing, other] = await createListingPair({ maxAttendees: 50 });
     const mine = await createTestAttendee(
       listing.id,
@@ -101,7 +101,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(notes[0]!.note).toBe("Note on this listing");
   });
 
-  test("loadNotesForListing returns [] without a key unwrap when none exist", async () => {
+  it("loadNotesForListing returns [] without a key unwrap when none exist", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     await createTestAttendee(
       listing.id,
@@ -115,7 +115,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(key.calls).toHaveLength(0);
   });
 
-  test("stores and reads back a decrypted system note", async () => {
+  it("stores and reads back a decrypted system note", async () => {
     const attendeeId = await makeAttendee();
     await createSystemNote(
       attendeeNotes(attendeeId),
@@ -134,7 +134,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     });
   });
 
-  test("stores and reads back a decrypted owner note", async () => {
+  it("stores and reads back a decrypted owner note", async () => {
     const attendeeId = await makeAttendee();
     await createOwnerNote(
       attendeeNotes(attendeeId),
@@ -152,7 +152,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     });
   });
 
-  test("never stores note text in plaintext", async () => {
+  it("never stores note text in plaintext", async () => {
     const attendeeId = await makeAttendee();
     await createSystemNote(attendeeNotes(attendeeId), "system secret");
     // The symmetric encryption format is the enc:1: envelope, not the plaintext.
@@ -168,7 +168,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     assert(!ownerStored!.note.includes("owner secret"));
   });
 
-  test("keeps only the first app-written note for one indexed name", async () => {
+  it("keeps only the first app-written note for one indexed name", async () => {
     const target = attendeeNotes(await makeAttendee());
     const name = {
       key: "one-confirmation",
@@ -185,7 +185,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(notes[0]!.note).toBe("first");
   });
 
-  test("refuses an app-written note whose indexed name is empty", async () => {
+  it("refuses an app-written note whose indexed name is empty", async () => {
     const target = attendeeNotes(await makeAttendee());
 
     await expect(
@@ -197,7 +197,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(await getNoteRows("attendee", [target.id])).toEqual([]);
   });
 
-  test("returns an attendee's notes oldest first", async () => {
+  it("returns an attendee's notes oldest first", async () => {
     const attendeeId = await makeAttendee();
     await createSystemNote(attendeeNotes(attendeeId), "first");
     await createOwnerNote(attendeeNotes(attendeeId), "second");
@@ -210,7 +210,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(notes.map((n) => n.note)).toEqual(["first", "second", "third"]);
   });
 
-  test("groups notes for several attendees by attendee id", async () => {
+  it("groups notes for several attendees by attendee id", async () => {
     const a = await makeAttendee("Alice Notes");
     const b = await makeAttendee("Bob Notes");
     await createSystemNote(attendeeNotes(a), "a1");
@@ -226,11 +226,11 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(grouped.get(b)?.map((n) => n.note)).toEqual(["b1"]);
   });
 
-  test("getNoteRows returns nothing for an empty attendee list", async () => {
+  it("getNoteRows returns nothing for an empty attendee list", async () => {
     expect(await getNoteRows("attendee", [])).toEqual([]);
   });
 
-  test("loadNotesForAttendees derives the key only when notes exist", async () => {
+  it("loadNotesForAttendees derives the key only when notes exist", async () => {
     const withNotes = await makeAttendee("Has Notes");
     const withoutNotes = await makeAttendee("No Notes");
     await createSystemNote(attendeeNotes(withNotes), "hi");
@@ -249,7 +249,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(lazyKey.calls).toHaveLength(1);
   });
 
-  test("getAttendeeNote loads one note scoped to its attendee", async () => {
+  it("getAttendeeNote loads one note scoped to its attendee", async () => {
     const owner = await makeAttendee("Scoped Owner");
     const other = await makeAttendee("Other Owner");
     await createSystemNote(attendeeNotes(owner), "scoped note");
@@ -265,7 +265,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(await getNote(attendeeNotes(owner), 9_999_999, pk)).toBeNull();
   });
 
-  test("deleteAttendeeNote removes only the scoped note", async () => {
+  it("deleteAttendeeNote removes only the scoped note", async () => {
     const {
       first: owner,
       firstRow,
@@ -286,7 +286,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect((await getNoteRows("attendee", [other]))[0]?.id).toBe(secondRow.id);
   });
 
-  test("noteDeleteStatement clears only the chosen records' notes", async () => {
+  it("noteDeleteStatement clears only the chosen records' notes", async () => {
     const { first: keep, second: drop } = await makeNotePair(
       { name: "Keep Notes", text: "kept" },
       { name: "Drop Notes", text: "dropped" },
@@ -302,7 +302,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(await getNoteRows("attendee", [keep])).toHaveLength(1);
   });
 
-  test("deletes nothing, and asks the database nothing, for an empty list", async () => {
+  it("deletes nothing, and asks the database nothing, for an empty list", async () => {
     const owner = await makeAttendee("Nothing To Delete");
     await createSystemNote(attendeeNotes(owner), "kept");
 

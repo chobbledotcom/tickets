@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type GuideEntry,
   type GuideSection,
@@ -57,7 +57,7 @@ const entryIds = (): Set<string> =>
   );
 
 describe("guide anchor links", () => {
-  test("every /admin/guide#anchor resolves to a real section or faq entry", () => {
+  it("every /admin/guide#anchor resolves to a real section or faq entry", () => {
     const ids = new Set([...sectionIds(), ...entryIds()]);
     const broken: string[] = [];
     for (const file of walkSourceFiles(SRC_DIR, [".ts", ".tsx", ".json"])) {
@@ -72,13 +72,13 @@ describe("guide anchor links", () => {
     expect(broken).toEqual([]);
   });
 
-  test("PENDING_SECTIONS has no stale entry (its section now exists)", () => {
+  it("PENDING_SECTIONS has no stale entry (its section now exists)", () => {
     const ids = sectionIds();
     const stale = [...PENDING_SECTIONS].filter((anchor) => ids.has(anchor));
     expect(stale).toEqual([]);
   });
 
-  test("every in-page #anchor inside the guide resolves", () => {
+  it("every in-page #anchor inside the guide resolves", () => {
     const ids = new Set([...sectionIds(), ...entryIds()]);
     const html = String(renderGuideSections(sections()));
     const broken = [...html.matchAll(/href="#([a-z0-9_-]+)"/g)]

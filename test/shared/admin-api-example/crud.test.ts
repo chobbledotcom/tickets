@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { compact } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
@@ -35,7 +35,7 @@ const TZ_SUFFIX = /(?:Z|[+-]\d{2}:\d{2})$/i;
 const asStored = (date: string): string => new Date(date).toISOString();
 
 describe("documented admin CRUD endpoints", () => {
-  test("a created listing is answered with in full, and nothing more", () => {
+  it("a created listing is answered with in full, and nothing more", () => {
     // The strict shape refuses a key the record does not have, so a total that
     // is removed or renamed cannot linger in the documented answer.
     const created = JSON.parse(
@@ -45,7 +45,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(() => v.parse(AdminListingSchema, created)).not.toThrow();
   });
 
-  test("the admin listing list also shows the groups a listing is in", () => {
+  it("the admin listing list also shows the groups a listing is in", () => {
     const listEndpoint = documented(
       ADMIN_API_ENDPOINTS,
       "GET",
@@ -55,7 +55,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(() => v.parse(AdminListingSchema, parsed.listings[0])).not.toThrow();
   });
 
-  test("the listing create example shows pay-more pricing", () => {
+  it("the listing create example shows pay-more pricing", () => {
     const request = JSON.parse(
       documented(ADMIN_API_ENDPOINTS, "POST", "/api/admin/listings").request!,
     );
@@ -63,7 +63,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(request.can_pay_more).toBe(true);
   });
 
-  test("the documented listing bodies teach with real values", () => {
+  it("the documented listing bodies teach with real values", () => {
     // These bodies are what a caller copies. An example that hides the
     // listing, charges nothing, books nobody, or lets names transfer teaches
     // nothing, so each teaching value is pinned exactly.
@@ -85,7 +85,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(update.max_attendees).toBe(30);
   });
 
-  test("the documented group record keeps the values the guide teaches", () => {
+  it("the documented group record keeps the values the guide teaches", () => {
     const group = JSON.parse(
       documented(ADMIN_API_ENDPOINTS, "GET", "/api/admin/groups/:groupId")
         .response,
@@ -106,7 +106,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(create.max_attendees).toBe(50);
   });
 
-  test("the documented attendee example is one the endpoint could send", () => {
+  it("the documented attendee example is one the endpoint could send", () => {
     const attendee = JSON.parse(
       documented(
         ADMIN_API_ENDPOINTS,
@@ -192,7 +192,7 @@ describe("documented admin CRUD endpoints", () => {
       },
     );
 
-  test("a create answers with the record as it was just stored", () => {
+  it("a create answers with the record as it was just stored", () => {
     for (const { create, createResponse, example } of documentedResources()) {
       // Everything the caller asked for comes back as they asked for it...
       for (const [field, value] of Object.entries(create)) {
@@ -205,7 +205,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("a documented date is one the system could store", () => {
+  it("a documented date is one the system could store", () => {
     // A friendly date is refused outright, and a date with no timezone is
     // guessed at rather than refused. Every documented date must therefore say
     // its timezone and read back exactly as written — in an answer as much as
@@ -236,7 +236,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("the image upload answers the stored record, not the request", () => {
+  it("the image upload answers the stored record, not the request", () => {
     // The body carries the file's bytes as base64 text, so merging the body
     // into the answer would document a field no answer ever holds.
     const endpoint = documented(
@@ -256,7 +256,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(created.thumb_url).not.toBe(created.url);
   });
 
-  test("a created listing keeps the settings it is given by default", () => {
+  it("a created listing keeps the settings it is given by default", () => {
     // The create body says nothing about these, so the answer must show what
     // the stored defaults give it — not what the example record happens to
     // hold. Both are read from the column definitions themselves.
@@ -272,7 +272,7 @@ describe("documented admin CRUD endpoints", () => {
     );
   });
 
-  test("an update answers with the record as it now reads", () => {
+  it("an update answers with the record as it now reads", () => {
     for (const { example, update, updateResponse } of documentedResources()) {
       // Every field the update asked to change comes back changed, and the
       // rest of the record is unchanged.
@@ -280,7 +280,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("each admin resource is returned under its own name", () => {
+  it("each admin resource is returned under its own name", () => {
     const singleResponses = ADMIN_API_ENDPOINTS.filter(
       (e: EndpointDoc) => e.method === "GET" && e.path.includes(":"),
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
@@ -302,7 +302,7 @@ describe("documented admin CRUD endpoints", () => {
     ]);
   });
 
-  test("a resource that serves some routes documents only those", () => {
+  it("a resource that serves some routes documents only those", () => {
     const redirects = ADMIN_API_ENDPOINTS.filter((e: EndpointDoc) =>
       e.path.startsWith("/api/admin/redirects"),
     ).map((e: EndpointDoc) => `${e.method} ${e.path}`);
@@ -313,7 +313,7 @@ describe("documented admin CRUD endpoints", () => {
     ]);
   });
 
-  test("a delete answers with a plain ok", () => {
+  it("a delete answers with a plain ok", () => {
     const deletes = ADMIN_API_ENDPOINTS.filter(
       (e: EndpointDoc) => e.method === "DELETE",
     );
@@ -339,7 +339,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("the listing list says which admin level is reading it", () => {
+  it("the listing list says which admin level is reading it", () => {
     const listEndpoint = documented(
       ADMIN_API_ENDPOINTS,
       "GET",
@@ -352,7 +352,7 @@ describe("documented admin CRUD endpoints", () => {
     );
   });
 
-  test("a delete example confirms the exact name of the thing it deletes", () => {
+  it("a delete example confirms the exact name of the thing it deletes", () => {
     // The real endpoints refuse a delete whose confirm_identifier is not the
     // stored name, so a documented pair that disagreed would be rejected.
     for (const { del, name } of documentedResources()) {
@@ -360,7 +360,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("the question answer delete example confirms an answer the example question carries", () => {
+  it("the question answer delete example confirms an answer the example question carries", () => {
     // The real route refuses a delete whose confirm_identifier is not that
     // answer's text, so the documented pair must agree with the example
     // question's answer list.
@@ -381,7 +381,7 @@ describe("documented admin CRUD endpoints", () => {
     ).toBe(true);
   });
 
-  test("the documented example bodies say what they mean", () => {
+  it("the documented example bodies say what they mean", () => {
     const listingCreate = JSON.parse(
       documented(ADMIN_API_ENDPOINTS, "POST", "/api/admin/listings").request!,
     );
@@ -421,7 +421,7 @@ describe("documented admin CRUD endpoints", () => {
     expect(groupCreate.max_attendees).toBe(50);
   });
 
-  test("every documented example is a real, named, stored record", () => {
+  it("every documented example is a real, named, stored record", () => {
     for (const { example, name } of documentedResources()) {
       expect(isBlank(name)).toBe(false);
       // An id addresses a stored row and goes straight into a URL, so a
@@ -431,7 +431,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("an update example only names fields it changes", () => {
+  it("an update example only names fields it changes", () => {
     // A field set to the value the record already has teaches nothing, so
     // every field in an update example must differ from the example record.
     for (const { example, update } of documentedResources()) {
@@ -450,7 +450,7 @@ describe("documented admin CRUD endpoints", () => {
     }
   });
 
-  test("the documented holiday runs from its start to its end", () => {
+  it("the documented holiday runs from its start to its end", () => {
     const holiday = JSON.parse(
       documented(ADMIN_API_ENDPOINTS, "GET", "/api/admin/holidays/:holidayId")
         .response,
@@ -464,7 +464,7 @@ describe("documented admin CRUD endpoints", () => {
     );
   });
 
-  test("the documented group shows every field a group carries", () => {
+  it("the documented group shows every field a group carries", () => {
     const group = JSON.parse(
       documented(ADMIN_API_ENDPOINTS, "GET", "/api/admin/groups/:groupId")
         .response,

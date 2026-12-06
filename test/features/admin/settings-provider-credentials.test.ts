@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { defineProviderCredentialsRoute } from "#routes/admin/settings-provider-credentials.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
@@ -85,7 +85,7 @@ const saveCredentialsWhile = async (
 };
 
 describeWithEnv("provider credential route", { db: true }, () => {
-  test("saves credentials, selects the provider, and logs the change", async () => {
+  it("saves credentials, selects the provider, and logs the change", async () => {
     const { routes, saveFields, saveSecret } = makeProviderRoute();
     const response = await post(routes.save, {
       merchant: "merchant-1",
@@ -104,7 +104,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     );
   });
 
-  test("keeps sales off while updating credentials", async () => {
+  it("keeps sales off while updating credentials", async () => {
     await settings.update.setPaymentProviderNone();
     const { routes, saveSecret } = makeProviderRoute();
     await post(routes.save, {
@@ -117,7 +117,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     expect(settings.paymentProviderSetting).toBe("none");
   });
 
-  test("keeps sales off when they are disabled during a credential save", async () => {
+  it("keeps sales off when they are disabled during a credential save", async () => {
     await settings.update.paymentProvider("square");
     await saveCredentialsWhile(settings.update.setPaymentProviderNone);
 
@@ -125,7 +125,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     expect(settings.paymentProviderSetting).toBe("none");
   });
 
-  test("keeps a provider selected during a stale credential save", async () => {
+  it("keeps a provider selected during a stale credential save", async () => {
     await settings.update.paymentProvider("stripe");
     await saveCredentialsWhile(() => settings.update.paymentProvider("square"));
 
@@ -133,7 +133,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     expect(settings.lastActivePaymentProvider).toBe("square");
   });
 
-  test("does not save credentials while another settings task runs", async () => {
+  it("does not save credentials while another settings task runs", async () => {
     await settings.update.currentTask("custom-domain");
     try {
       const { routes, saveFields, saveSecret } = makeProviderRoute();
@@ -150,7 +150,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     }
   });
 
-  test("keeps sales off when the legacy provider setting is missing", async () => {
+  it("keeps sales off when the legacy provider setting is missing", async () => {
     await settings.update.clearPaymentProvider();
     await storeProviderSecret();
     const { routes } = makeProviderRoute();
@@ -160,7 +160,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     expect(settings.paymentProviderSetting).toBe("none");
   });
 
-  test("allows an empty field when a secret is already stored", async () => {
+  it("allows an empty field when a secret is already stored", async () => {
     await storeProviderSecret();
     const { routes, saveFields, saveSecret } = makeProviderRoute();
     const response = await post(routes.save, {
@@ -173,7 +173,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     expect(saveFields).toHaveBeenCalledWith({ merchant: "updated-merchant" });
   });
 
-  test("requires an empty secret when none is stored", async () => {
+  it("requires an empty secret when none is stored", async () => {
     const { routes, saveFields } = makeProviderRoute();
     const response = await post(routes.save, {
       merchant: "merchant-1",

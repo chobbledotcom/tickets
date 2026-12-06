@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import {
@@ -21,7 +21,7 @@ const REDIRECT =
 
 describeCustomDomain("custom domain validation", (enable) => {
   describe("POST /admin/settings/custom-domain/validate", () => {
-    test("rejects when Bunny CDN is not configured", async () => {
+    it("rejects when Bunny CDN is not configured", async () => {
       const { response } = await adminFormPost(PATH);
       expectRedirectWithFlash(
         REDIRECT,
@@ -30,7 +30,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       )(response);
     });
 
-    test("rejects when no custom domain is saved", async () => {
+    it("rejects when no custom domain is saved", async () => {
       enable();
       const { response } = await adminFormPost(PATH);
       expectRedirectWithFlash(
@@ -40,7 +40,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       )(response);
     });
 
-    test("saves the validation time and logs success", async () => {
+    it("saves the validation time and logs success", async () => {
       enable();
       await settings.update.customDomain("tickets.example.com");
       await withValidatedDomain(async () => {
@@ -54,7 +54,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       });
     });
 
-    test("blocks validation until provider recovery is complete", async () => {
+    it("blocks validation until provider recovery is complete", async () => {
       enable();
       await settings.update.customDomain("tickets.example.com");
       await requirePaymentProviderRecovery();
@@ -69,7 +69,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       });
     });
 
-    test("reports a Bunny validation failure", async () => {
+    it("reports a Bunny validation failure", async () => {
       enable();
       await settings.update.customDomain("tickets.example.com");
       await withMockBunnyCdnApi(
@@ -91,7 +91,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       );
     });
 
-    test("holds the validation task lock during the Bunny call", async () => {
+    it("holds the validation task lock during the Bunny call", async () => {
       enable();
       await settings.update.customDomain("tickets.example.com");
       await withMockBunnyCdnApi(
@@ -118,7 +118,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       }
     };
 
-    test("rejects a save when another task is running", async () => {
+    it("rejects a save when another task is running", async () => {
       enable();
       await whileTaskRuns(async () => {
         const { response } = await adminFormPost(
@@ -133,7 +133,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       });
     });
 
-    test("rejects validation when another task is running", async () => {
+    it("rejects validation when another task is running", async () => {
       enable();
       await settings.update.customDomain("tickets.example.com");
       await whileTaskRuns(async () => {
@@ -146,7 +146,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       });
     });
 
-    test("clears the task after successful and failed validation", async () => {
+    it("clears the task after successful and failed validation", async () => {
       enable();
       await withValidatedDomain(async () => {
         await adminFormPost("/admin/settings/custom-domain", {
@@ -171,7 +171,7 @@ describeCustomDomain("custom domain validation", (enable) => {
       );
     });
 
-    test("clears the task when validation throws", async () => {
+    it("clears the task when validation throws", async () => {
       enable();
       const original = bunnyCdnApi.validateCustomDomain;
       bunnyCdnApi.validateCustomDomain = () => {

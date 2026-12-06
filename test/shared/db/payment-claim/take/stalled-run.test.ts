@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   CLAIM_MIRROR,
@@ -20,7 +20,7 @@ describeWithEnv(
   () => {
     checkPaymentSeam();
 
-    test("a stalled checking fence can be resumed", async () => {
+    it("a stalled checking fence can be resumed", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-inherit-unresolved",
         "pi_inherit_unresolved",
@@ -40,7 +40,7 @@ describeWithEnv(
       });
     });
 
-    test("a fresh row receives a checking fence", async () => {
+    it("a fresh row receives a checking fence", async () => {
       const attendeeId = await bookedWithPayment("sess-grant", "pi_grant");
       const result = await claimCurrentAttendeeRows([attendeeId]);
       expect(result).toMatchObject({ kind: "claimed" });
@@ -48,7 +48,7 @@ describeWithEnv(
       expect([...result.phases.values()]).toEqual(["checking"]);
     });
 
-    test("a stalled release does not strip its successor", async () => {
+    it("a stalled release does not strip its successor", async () => {
       const attendeeId = await bookedWithPayment("sess-stall", "pi_stall");
       const stalled = await claimCurrentAttendeeRows([attendeeId]);
       if (stalled.kind !== "claimed") {
@@ -70,7 +70,7 @@ describeWithEnv(
       });
     });
 
-    test("a stale hold on somebody else's row still blocks", async () => {
+    it("a stale hold on somebody else's row still blocks", async () => {
       const other = await bookedWithPayment("sess-p1", "pi_shared_stale");
       const ours = await bookedWithPayment("sess-p2", "pi_shared_stale");
       await putRowState("sess-p1", await staleClaimSlot(other), CLAIM_MIRROR);
@@ -81,7 +81,7 @@ describeWithEnv(
       });
     });
 
-    test("a crashed shared claim resumes from the attendee who started it", async () => {
+    it("a crashed shared claim resumes from the attendee who started it", async () => {
       const first = await bookedWithPayment(
         "sess-shared-owner-a",
         "pi_shared_owner",

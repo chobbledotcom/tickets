@@ -4,7 +4,7 @@
  *  ledger, no refund, and no sends. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
 import { encrypt } from "#crypto/encryption.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -47,7 +47,7 @@ describeWithEnv(
   () => {
     const fetchSpy = stubFetchEachTest(() => new Response());
 
-    test("a rejecting registration activity write rolls the batch back", async () => {
+    it("a rejecting registration activity write rolls the batch back", async () => {
       const fetchCallsBefore = fetchSpy.calls.length;
       const listing = await setupWithListing();
       await execute(
@@ -89,7 +89,7 @@ describeWithEnv(
       expect(fetchSpy.calls.slice(fetchCallsBefore)).toHaveLength(0);
     });
 
-    test("a late finalize failure answers 503 twice and refunds nothing", async () => {
+    it("a late finalize failure answers 503 twice and refunds nothing", async () => {
       const listing = await setupWithListing();
       const session = {
         id: "cs_proven_rollback",

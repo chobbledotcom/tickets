@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -42,7 +42,7 @@ const expectMembersBookedOnDate = async (
 
 describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
   describe("GET /payment/success (ticket)", () => {
-    test("processes ticket payment success", async () => {
+    it("processes ticket payment success", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({
@@ -109,7 +109,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("stamps package_group_id on a paid package booking", async () => {
+    it("stamps package_group_id on a paid package booking", async () => {
       // The webhook/redirect package path threads intent.packageGroupId onto the
       // created booking rows, so tickets/emails group the order by the persisted
       // id rather than membership equality.
@@ -166,7 +166,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("a paid DAILY package books every member on the signed date", async () => {
+    it("a paid DAILY package books every member on the signed date", async () => {
       // A dated package rides the order-level `date` metadata; the webhook's
       // tree revalidation must accept the tagged dated lines (no false drift)
       // and persist each member's row on that date.
@@ -232,7 +232,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("a paid CUSTOMISABLE package revalidates per-day overrides for the signed day count", async () => {
+    it("a paid CUSTOMISABLE package revalidates per-day overrides for the signed day count", async () => {
       // The boat's 2-day price is overridden inside this package (1000, not its
       // own 1200); the hut keeps its own 2-day price. The webhook's
       // expectedItemPrice must re-derive both from CURRENT config — a mismatch
@@ -311,7 +311,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("returns error for invalid ticket metadata", async () => {
+    it("returns error for invalid ticket metadata", async () => {
       await setupStripe();
 
       const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
@@ -343,7 +343,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("shows an owner the staff panel when the checkout is still unpaid", async () => {
+    it("shows an owner the staff panel when the checkout is still unpaid", async () => {
       // The TICKETS-84 shape: the redirect lands while SumUp still reports the
       // checkout unpaid. The owner testing the flow must see why, in place.
       await setupStripe();

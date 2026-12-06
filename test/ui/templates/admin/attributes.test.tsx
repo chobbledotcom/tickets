@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import type { AttributeListingRow } from "#routes/admin/attribute-page-data.ts";
 import {
@@ -68,7 +68,7 @@ describe("adminAttributesPage (writable list)", () => {
   const html = (): string =>
     adminAttributesPage([ATTRIBUTE, ATTRIBUTE_B], OWNER_SESSION);
 
-  test("shows the submitted name in place of the stored one", () => {
+  it("shows the submitted name in place of the stored one", () => {
     const html = adminAttributePage(
       ATTRIBUTE,
       OWNER_SESSION,
@@ -83,11 +83,11 @@ describe("adminAttributesPage (writable list)", () => {
     assert(!html.includes('value="Colour"'));
   });
 
-  test("marks the attributes nav link active", () => {
+  it("marks the attributes nav link active", () => {
     assertStringIncludes(html(), 'class="active" href="/admin/attributes"');
   });
 
-  test("renders the add-attribute form with its action and id", () => {
+  it("renders the add-attribute form with its action and id", () => {
     assertStringIncludes(
       html(),
       '<form action="/admin/attributes" autocomplete="off" method="POST" id="new-attribute">',
@@ -95,14 +95,14 @@ describe("adminAttributesPage (writable list)", () => {
     assertStringIncludes(html(), 'id="new-attribute">');
   });
 
-  test("renders the reorder column and move controls when writable", () => {
+  it("renders the reorder column and move controls when writable", () => {
     // The reorder flag is on: the Order header and the move arrows both show.
     assertStringIncludes(html(), '<th class="col-reorder"></th>');
     assertStringIncludes(html(), "/admin/attributes/1/move-after");
     assertStringIncludes(html(), "/admin/attributes/2/move-before");
   });
 
-  test("links to the listings guide section", () => {
+  it("links to the listings guide section", () => {
     assertStringIncludes(
       html(),
       '<a class="guide-link" href="/admin/guide#listings">',
@@ -120,21 +120,21 @@ describe("adminAttributePage (detail)", () => {
       listings,
     });
 
-  test("marks the attributes nav link active", () => {
+  it("marks the attributes nav link active", () => {
     expect(
       withListings([]).includes('class="active" href="/admin/attributes"'),
     ).toBe(true);
   });
 
-  test("renders the add-option form with its id", () => {
+  it("renders the add-option form with its id", () => {
     assertStringIncludes(withListings([]), 'id="new-attribute-option">');
   });
 
-  test("shows the options reorder column when writable", () => {
+  it("shows the options reorder column when writable", () => {
     assertStringIncludes(withListings([]), '<th class="col-reorder"></th>');
   });
 
-  test("falls back to a zero count for an option no listing uses", () => {
+  it("falls back to a zero count for an option no listing uses", () => {
     // Option 11 (Blue) is absent from the counts map, so its cell shows 0.
     assertStringIncludes(
       withListings([]),
@@ -147,32 +147,32 @@ describe("adminAttributePage (detail)", () => {
     );
   });
 
-  test("shows the empty state when no listing uses the attribute", () => {
+  it("shows the empty state when no listing uses the attribute", () => {
     const html = withListings([]);
     assertStringIncludes(html, NO_LISTINGS_TEXT);
     assert(!html.includes('href="/admin/listing/'));
   });
 
-  test("shows the listings table (not the empty state) for one listing", () => {
+  it("shows the listings table (not the empty state) for one listing", () => {
     const html = withListings([ACTIVE_LISTING]);
     assertStringIncludes(html, '<a href="/admin/listing/5">Active Show</a>');
     assert(!html.includes(NO_LISTINGS_TEXT));
   });
 
-  test("renders the listing and options column headers", () => {
+  it("renders the listing and options column headers", () => {
     assertStringIncludes(
       withListings([ACTIVE_LISTING]),
       "<th>Listing</th><th>Options</th>",
     );
   });
 
-  test("renders each listing's joined option texts", () => {
+  it("renders each listing's joined option texts", () => {
     // showOptions is true here, so the option-texts column appears and the
     // texts are joined with ", ".
     assertStringIncludes(withListings([ACTIVE_LISTING]), "<td>Red, Blue</td>");
   });
 
-  test("mutes deactivated listings and leaves active ones unstyled", () => {
+  it("mutes deactivated listings and leaves active ones unstyled", () => {
     const html = withListings([ACTIVE_LISTING, DEACTIVATED_LISTING]);
     expectIncludesAll(html, [
       '<td><a href="/admin/listing/5">Active Show</a></td>',
@@ -180,7 +180,7 @@ describe("adminAttributePage (detail)", () => {
     ]);
   });
 
-  test("links to the attribute delete page", () => {
+  it("links to the attribute delete page", () => {
     assertStringIncludes(
       withListings([]),
       '<a class="danger" href="/admin/attributes/1/delete">Delete attribute</a>',
@@ -197,22 +197,22 @@ describe("adminAttributeOptionEditPage", () => {
       ACTIVE_LISTING,
     ]);
 
-  test("marks the attributes nav link active", () => {
+  it("marks the attributes nav link active", () => {
     assertStringIncludes(html(), 'class="active" href="/admin/attributes"');
   });
 
-  test("links back to the parent attribute", () => {
+  it("links back to the parent attribute", () => {
     assertStringIncludes(
       html(),
       '<a class="btn small" href="/admin/attributes/1">',
     );
   });
 
-  test("frames the listings count in the prose block", () => {
+  it("frames the listings count in the prose block", () => {
     assertStringIncludes(html(), '<div class="prose"><h2>');
   });
 
-  test("omits the options column and texts (showOptions is false)", () => {
+  it("omits the options column and texts (showOptions is false)", () => {
     // Only the Listing header, no Options column and no joined-texts cell.
     assertStringIncludes(html(), "<thead><tr><th>Listing</th></tr></thead>");
     assertStringIncludes(
@@ -222,7 +222,7 @@ describe("adminAttributeOptionEditPage", () => {
     assert(!html().includes("<td>Red, Blue</td>"));
   });
 
-  test("links to the option delete page with danger styling", () => {
+  it("links to the option delete page with danger styling", () => {
     assertStringIncludes(
       html(),
       '<a class="danger" href="/admin/attributes/1/options/10/delete">Delete option</a>',
@@ -234,7 +234,7 @@ describe("attribute delete pages", () => {
   beforeAll(setupAttributePageTest);
   afterAll(resetFeaturePageTest);
 
-  test("attribute delete page marks the nav active and posts to delete", () => {
+  it("attribute delete page marks the nav active and posts to delete", () => {
     const html = adminAttributeDeletePage(ATTRIBUTE, OWNER_SESSION);
     expectIncludesAll(html, [
       'class="active" href="/admin/attributes"',
@@ -243,7 +243,7 @@ describe("attribute delete pages", () => {
     ]);
   });
 
-  test("option delete page marks the nav active and posts to delete", () => {
+  it("option delete page marks the nav active and posts to delete", () => {
     const html = adminAttributeOptionDeletePage(
       { parent: ATTRIBUTE, row: OPTION },
       OWNER_SESSION,
@@ -262,7 +262,7 @@ describe("ListingAttributesPanel", () => {
 
   const LISTING = testListingWithCount({ id: 7, name: "Panel Listing" });
 
-  test("links to manage attributes and pre-checks selected options", () => {
+  it("links to manage attributes and pre-checks selected options", () => {
     const html = String(
       ListingAttributesPanel({
         attributes: [ATTRIBUTE],
@@ -276,7 +276,7 @@ describe("ListingAttributesPanel", () => {
     ]);
   });
 
-  test("shows the empty state with a create link when there are no attributes", () => {
+  it("shows the empty state with a create link when there are no attributes", () => {
     const html = String(
       ListingAttributesPanel({
         attributes: [],
@@ -292,7 +292,7 @@ describe("ListingAttributesPanel", () => {
     ]);
   });
 
-  test("says an attribute has no options yet rather than showing none", () => {
+  it("says an attribute has no options yet rather than showing none", () => {
     const html = String(
       ListingAttributesPanel({
         attributes: [ATTRIBUTE_B],
@@ -305,7 +305,7 @@ describe("ListingAttributesPanel", () => {
     assert(!html.includes('name="optionIds"'));
   });
 
-  test("offers the one option an attribute has", () => {
+  it("offers the one option an attribute has", () => {
     const oneOption: AttributeWithOptions = {
       ...ATTRIBUTE,
       options: [OPTION],
@@ -326,7 +326,7 @@ describe("ListingAttributesPanel", () => {
     assert(!html.includes("No options for this attribute yet."));
   });
 
-  test("flows each attribute's options as a wrapping row", () => {
+  it("flows each attribute's options as a wrapping row", () => {
     const html = String(
       ListingAttributesPanel({
         attributes: [ATTRIBUTE],
@@ -343,7 +343,7 @@ describe("attribute pages in read-only mode", () => {
   beforeAll(setupAttributePageTest);
   afterAll(resetFeaturePageTest);
 
-  test("keeps the list readable without create or reorder controls", () => {
+  it("keeps the list readable without create or reorder controls", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = adminAttributesPage([ATTRIBUTE], OWNER_SESSION);
     expectIncludesAll(html, ["Colour", 'href="/admin/attributes/1"']);
@@ -352,7 +352,7 @@ describe("attribute pages in read-only mode", () => {
     assert(!html.includes("/admin/attributes/1/move-"));
   });
 
-  test("keeps details readable without edit or delete controls", () => {
+  it("keeps details readable without edit or delete controls", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = adminAttributePage(ATTRIBUTE, OWNER_SESSION, undefined, {
       listingCounts: new Map([[10, 2]]),
@@ -371,7 +371,7 @@ describe("attribute option arrows", () => {
   beforeAll(setupAttributePageTest);
   afterAll(resetFeaturePageTest);
 
-  test("use their declared action routes", () => {
+  it("use their declared action routes", () => {
     const html = adminAttributePage(ATTRIBUTE, OWNER_SESSION, undefined, {
       listingCounts: new Map(),
       listings: [],

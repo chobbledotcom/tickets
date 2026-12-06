@@ -2,7 +2,7 @@
 // evaluation this suite verifies.
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -13,7 +13,7 @@ import { adminGet } from "#test-utils/session.ts";
 import { enablePublicApi, enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("route message loading", { db: true }, () => {
-  test("a static response leaves feature messages unloaded", () =>
+  it("a static response leaves feature messages unloaded", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -25,7 +25,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("a disabled public page rejects before loading public copy", () =>
+  it("a disabled public page rejects before loading public copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -37,7 +37,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("disabled news rejects before loading news copy", () =>
+  it("disabled news rejects before loading news copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -49,7 +49,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("a disabled content page rejects before loading page copy", () =>
+  it("a disabled content page rejects before loading page copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -61,7 +61,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("a disabled contact page rejects before loading contact copy", () =>
+  it("a disabled contact page rejects before loading contact copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -73,7 +73,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("an enabled public page loads public copy but not admin copy", () =>
+  it("an enabled public page loads public copy but not admin copy", () =>
     withColdMessages(async () => {
       await enablePublicSite();
       const { handleRequest } = await import("#routes");
@@ -87,7 +87,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("a ticket page loads QR copy", async () => {
+  it("a ticket page loads QR copy", async () => {
     const listing = await createTestListing();
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -105,7 +105,7 @@ describeWithEnv("route message loading", { db: true }, () => {
     });
   });
 
-  test("an inherited admin segment leaves admin copy unloaded", () =>
+  it("an inherited admin segment leaves admin copy unloaded", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -117,7 +117,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("an unsigned admin request rejects before loading admin copy", () =>
+  it("an unsigned admin request rejects before loading admin copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -129,7 +129,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("the setup route loads setup copy", () =>
+  it("the setup route loads setup copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -139,7 +139,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       expect(t("setup.title")).toBe("Setup");
     }));
 
-  test("the scheduled route leaves builder copy unloaded", () =>
+  it("the scheduled route leaves builder copy unloaded", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -156,7 +156,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("the admin API rejects before loading resource copy", () =>
+  it("the admin API rejects before loading resource copy", () =>
     withColdMessages(async () => {
       const { handleRequest } = await import("#routes");
 
@@ -171,7 +171,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("an unknown admin API route leaves public API copy unloaded", () =>
+  it("an unknown admin API route leaves public API copy unloaded", () =>
     withColdMessages(async () => {
       await enablePublicApi();
 
@@ -183,7 +183,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("an admin segment leaves unrelated area copy unloaded", () =>
+  it("an admin segment leaves unrelated area copy unloaded", () =>
     withColdMessages(async () => {
       const response = await adminGet("/admin/listings");
 
@@ -197,7 +197,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       );
     }));
 
-  test("the attendee segment loads its shared notes copy", () =>
+  it("the attendee segment loads its shared notes copy", () =>
     withColdMessages(async () => {
       const response = await adminGet("/admin/attendees");
 
@@ -205,7 +205,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       expect(t("notes.add_link")).toBe("Add a note");
     }));
 
-  test("the guide segment loads its own copy", () =>
+  it("the guide segment loads its own copy", () =>
     withColdMessages(async () => {
       const response = await adminGet("/admin/guide");
 
@@ -216,7 +216,7 @@ describeWithEnv("route message loading", { db: true }, () => {
       expect(t("admin.attendee_table.column.name.label")).toBe("Name");
     }));
 
-  test("the formatting page loads only formatting guide copy", () =>
+  it("the formatting page loads only formatting guide copy", () =>
     withColdMessages(async () => {
       const response = await adminGet("/admin/formatting");
 

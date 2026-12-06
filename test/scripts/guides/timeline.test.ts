@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { frameAt, parseGuideTimeline } from "#scripts/guides/timeline.ts";
 import {
   expectEachRefused,
@@ -21,7 +21,7 @@ const timeline = guideTimeline(
 );
 
 describe("guide timeline", () => {
-  test("reads a recorded timeline and finds the showing frame", () => {
+  it("reads a recorded timeline and finds the showing frame", () => {
     const parsed = parseGuideTimeline(timeline);
 
     expect(parsed.frames).toHaveLength(2);
@@ -35,7 +35,7 @@ describe("guide timeline", () => {
     ]);
   });
 
-  test("accepts WebP frames for the HTML player", () => {
+  it("accepts WebP frames for the HTML player", () => {
     const webp = {
       ...timeline,
       frames: [{ atMs: 0, file: "frame-00001.webp" }],
@@ -43,7 +43,7 @@ describe("guide timeline", () => {
     expect(parseGuideTimeline(webp).frames[0]?.file).toBe("frame-00001.webp");
   });
 
-  test("rejects a timeline the renderer cannot replay", () => {
+  it("rejects a timeline the renderer cannot replay", () => {
     expectEachRefused(parseGuideTimeline, [
       [{ ...timeline, frames: [] }, "length"],
       [

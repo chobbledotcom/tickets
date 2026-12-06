@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
 import { base64ToBase64Url } from "#crypto/utils.ts";
@@ -17,18 +17,18 @@ describe("signCsrfToken", () => {
     setupTestEncryptionKey();
   });
 
-  test("produces a token with s1. prefix", async () => {
+  it("produces a token with s1. prefix", async () => {
     const token = await signCsrfToken();
     expect(token.startsWith("s1.")).toBe(true);
   });
 
-  test("produces a token with four dot-separated parts", async () => {
+  it("produces a token with four dot-separated parts", async () => {
     const token = await signCsrfToken();
     const parts = token.split(".");
     expect(parts.length).toBe(4);
   });
 
-  test("includes a numeric timestamp", async () => {
+  it("includes a numeric timestamp", async () => {
     const token = await signCsrfToken();
     const parts = token.split(".");
     const timestamp = Number.parseInt(parts[1]!, 10);
@@ -37,7 +37,7 @@ describe("signCsrfToken", () => {
     expect(Math.abs(timestamp - nowS)).toBeLessThan(5);
   });
 
-  test("generates unique tokens on each call", async () => {
+  it("generates unique tokens on each call", async () => {
     const a = await signCsrfToken();
     const b = await signCsrfToken();
     expect(a).not.toBe(b);
@@ -49,38 +49,38 @@ describe("verifySignedCsrfToken", () => {
     setupTestEncryptionKey();
   });
 
-  test("accepts a freshly signed token", async () => {
+  it("accepts a freshly signed token", async () => {
     const token = await signCsrfToken();
     expect(await verifySignedCsrfToken(token)).toBe(true);
   });
 
-  test("rejects a token with tampered HMAC", async () => {
+  it("rejects a token with tampered HMAC", async () => {
     const token = await signCsrfToken();
     const tampered = `${token.slice(0, -4)}XXXX`;
     expect(await verifySignedCsrfToken(tampered)).toBe(false);
   });
 
-  test("rejects a token with tampered nonce", async () => {
+  it("rejects a token with tampered nonce", async () => {
     const token = await signCsrfToken();
     const parts = token.split(".");
     parts[2] = "tampered-nonce-value";
     expect(await verifySignedCsrfToken(parts.join("."))).toBe(false);
   });
 
-  test("rejects a token with tampered timestamp", async () => {
+  it("rejects a token with tampered timestamp", async () => {
     const token = await signCsrfToken();
     const parts = token.split(".");
     parts[1] = "9999999999";
     expect(await verifySignedCsrfToken(parts.join("."))).toBe(false);
   });
 
-  test("rejects an expired token", async () => {
+  it("rejects an expired token", async () => {
     const token = await signCsrfToken();
     // Verify with maxAge=-1 so the token is already expired
     expect(await verifySignedCsrfToken(token, -1)).toBe(false);
   });
 
-  test("rejects a token once real elapsed time exceeds maxAge", async () => {
+  it("rejects a token once real elapsed time exceeds maxAge", async () => {
     using time = new FakeTime(1_000_000_000_000);
     const token = await signCsrfToken();
     // Accepted while still inside the window...
@@ -90,7 +90,7 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(token, 60)).toBe(false);
   });
 
-  test("accepts a token for one hour by default, and not a second longer", async () => {
+  it("accepts a token for one hour by default, and not a second longer", async () => {
     using time = new FakeTime(1_000_000_000_000);
     const token = await signCsrfToken();
     time.tick(3_600_000);
@@ -99,7 +99,7 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(token)).toBe(false);
   });
 
-  test("accepts a token dated up to 60s in the future, and not a second later", async () => {
+  it("accepts a token dated up to 60s in the future, and not a second later", async () => {
     const signedAt = async (ms: number): Promise<string> => {
       using _clock = new FakeTime(ms);
       return await signCsrfToken();
@@ -112,7 +112,7 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(pastLimit)).toBe(false);
   });
 
-  test("rejects a token dated more than 60s in the future", async () => {
+  it("rejects a token dated more than 60s in the future", async () => {
     // Sign under a far-future clock so the token's timestamp is well ahead
     // of "now"; FakeTime cannot move backwards, so verify under a separate
     // present-time clock. The gap (decades) far exceeds the 60s skew window.
@@ -125,24 +125,24 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(signedInFuture)).toBe(false);
   });
 
-  test("rejects a plain (unsigned) token", async () => {
+  it("rejects a plain (unsigned) token", async () => {
     expect(await verifySignedCsrfToken("plain-random-token")).toBe(false);
   });
 
-  test("rejects an empty string", async () => {
+  it("rejects an empty string", async () => {
     expect(await verifySignedCsrfToken("")).toBe(false);
   });
 
-  test("rejects a token with wrong number of parts", async () => {
+  it("rejects a token with wrong number of parts", async () => {
     expect(await verifySignedCsrfToken("s1.only-two-parts")).toBe(false);
     expect(await verifySignedCsrfToken("s1.a.b.c.d.extra")).toBe(false);
   });
 
-  test("rejects a token with empty parts", async () => {
+  it("rejects a token with empty parts", async () => {
     expect(await verifySignedCsrfToken("s1..nonce.hmac")).toBe(false);
   });
 
-  test("rejects a correctly-signed token whose nonce is empty", async () => {
+  it("rejects a correctly-signed token whose nonce is empty", async () => {
     // An attacker crafts a token with a valid HMAC but an empty nonce slot.
     // The signature itself verifies, so only the explicit empty-part guard
     // rejects it — a weaker guard would accept the malformed token.
@@ -153,7 +153,7 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(token)).toBe(false);
   });
 
-  test("rejects a token with non-numeric timestamp", async () => {
+  it("rejects a token with non-numeric timestamp", async () => {
     expect(await verifySignedCsrfToken("s1.notanumber.nonce.hmac")).toBe(false);
   });
 });
@@ -163,11 +163,11 @@ describe("getCurrentCsrfToken (request-scoped)", () => {
     setupTestEncryptionKey();
   });
 
-  test("returns an empty token before the scope signs one", async () => {
+  it("returns an empty token before the scope signs one", async () => {
     expect(await withRequestContext(() => getCurrentCsrfToken())).toBe("");
   });
 
-  test("returns the token signed in the current scope", async () => {
+  it("returns the token signed in the current scope", async () => {
     const { signed, current } = await withRequestContext(async () => {
       const signed = await signCsrfToken();
       return { current: getCurrentCsrfToken(), signed };
@@ -176,7 +176,7 @@ describe("getCurrentCsrfToken (request-scoped)", () => {
     expect(current).toMatch(/^s1\.\d+\./);
   });
 
-  test("re-signing within a scope replaces the rendered token", async () => {
+  it("re-signing within a scope replaces the rendered token", async () => {
     const { first, second, rendered } = await withRequestContext(async () => {
       const first = await signCsrfToken();
       const second = await signCsrfToken();
@@ -186,7 +186,7 @@ describe("getCurrentCsrfToken (request-scoped)", () => {
     expect(rendered).toBe(second); // replaced outright, not appended to `first`
   });
 
-  test("concurrent request scopes each render their own token", async () => {
+  it("concurrent request scopes each render their own token", async () => {
     const request = () =>
       withRequestContext(async () => {
         const signed = await signCsrfToken();
@@ -202,7 +202,7 @@ describe("getCurrentCsrfToken (request-scoped)", () => {
   });
 });
 
-test("the message for a refused form says to try again", () => {
+it("the message for a refused form says to try again", () => {
   expect(csrfInvalidFormMessage()).toBe(
     "Invalid or expired form. Please try again.",
   );

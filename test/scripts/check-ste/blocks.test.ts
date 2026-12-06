@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { findIssues } from "#scripts/check-ste/rules.ts";
 
 /** The normalised context of every STE finding in `content`. */
@@ -7,7 +7,7 @@ const contextsOf = (content: string): string[] =>
   findIssues(content).map(({ context }) => context);
 
 describe("STE Markdown block contract", () => {
-  test("finds phrases across soft wraps at their source line", () => {
+  it("finds phrases across soft wraps at their source line", () => {
     expect(
       findIssues(
         "The change has\nbeen applied in\norder to help,\nmaking this easy.",
@@ -19,7 +19,7 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("does not join distinct prose blocks", () => {
+  it("does not join distinct prose blocks", () => {
     for (const content of [
       "It has\n\nbeen done.",
       "# It has\nbeen done.",
@@ -33,7 +33,7 @@ describe("STE Markdown block contract", () => {
     }
   });
 
-  test("quotes inside excluded code cannot conceal later prose", () => {
+  it("quotes inside excluded code cannot conceal later prose", () => {
     for (const content of [
       '```\n"\n```\nIt should fail.\n```\n"\n```',
       '`"` It should fail. `"`',
@@ -45,12 +45,12 @@ describe("STE Markdown block contract", () => {
     }
   });
 
-  test("code fences do not conceal earlier prose quotes", () => {
+  it("code fences do not conceal earlier prose quotes", () => {
     const content = 'Say "example\n```\n"\n```\nIt should fail.';
     expect(findIssues(content).map(({ line }) => line)).toEqual([5]);
   });
 
-  test("reads container prose but not container code or real tables", () => {
+  it("reads container prose but not container code or real tables", () => {
     expect(
       findIssues(
         [
@@ -81,7 +81,7 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("keeps prose around multiline inline code and comments", () => {
+  it("keeps prose around multiline inline code and comments", () => {
     const content =
       "Use `code\nshould` but should fail. <!-- hidden\nshould --> It could fail.";
     expect(
@@ -95,7 +95,7 @@ describe("STE Markdown block contract", () => {
     ).toEqual([]);
   });
 
-  test("reads formatted text and link labels but not destinations", () => {
+  it("reads formatted text and link labels but not destinations", () => {
     expect(
       findIssues(
         "It **has**\nbeen done. [It should fail](https://example.com/should).",
@@ -108,7 +108,7 @@ describe("STE Markdown block contract", () => {
     ).toEqual([]);
   });
 
-  test("judges quoted prose but not a quoted error message", () => {
+  it("judges quoted prose but not a quoted error message", () => {
     expect(
       findIssues('Say "It should\nfail". It could fail.').map(
         ({ problem }) => problem,
@@ -118,7 +118,7 @@ describe("STE Markdown block contract", () => {
     expect(findIssues('Say the error "has been" now.')).toEqual([]);
   });
 
-  test("keeps context stable under soft wraps and exempt span lengths", () => {
+  it("keeps context stable under soft wraps and exempt span lengths", () => {
     const before = contextsOf(
       'It should use `x` and the error "bad example" now.',
     );
@@ -132,7 +132,7 @@ describe("STE Markdown block contract", () => {
     ).not.toEqual(before);
   });
 
-  test("flags the named filler phrase and unambiguous contractions", () => {
+  it("flags the named filler phrase and unambiguous contractions", () => {
     expect(
       findIssues("It is worth\nnoting. Here's where's how's This'll.").map(
         ({ problem }) => problem,
@@ -146,13 +146,13 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("keeps code placeholders distinct from literal percent signs", () => {
+  it("keeps code placeholders distinct from literal percent signs", () => {
     expect(contextsOf("It should use `value`.")).not.toEqual(
       contextsOf("It should use %."),
     );
   });
 
-  test("keeps source columns after nested markup and exempt spans", () => {
+  it("keeps source columns after nested markup and exempt spans", () => {
     expect(
       findIssues(
         '> - Say "long example". It should fail.\r\n>   It could fail.',
@@ -163,7 +163,7 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("keeps image labels as prose", () => {
+  it("keeps image labels as prose", () => {
     expect(
       findIssues("![It could fail](https://example.com)").map(
         ({ problem }) => problem,
@@ -171,7 +171,7 @@ describe("STE Markdown block contract", () => {
     ).toEqual(['"could"']);
   });
 
-  test("reads nested lists with tabs", () => {
+  it("reads nested lists with tabs", () => {
     expect(
       findIssues("- First\n\t- It should fail.\n\t\tIt could fail.").map(
         ({ line, problem }) => [line, problem],
@@ -182,7 +182,7 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("reads prose around inline markup the machine owns", () => {
+  it("reads prose around inline markup the machine owns", () => {
     expect(
       findIssues(
         [
@@ -202,7 +202,7 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("reads a task list's text but not its checkbox marker", () => {
+  it("reads a task list's text but not its checkbox marker", () => {
     expect(
       findIssues("- [x] It should fail.\n- [ ] It could fail.").map(
         ({ line, problem }) => [problem, line],
@@ -213,7 +213,7 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("skips the block html but reads the prose around it", () => {
+  it("skips the block html but reads the prose around it", () => {
     expect(
       findIssues(
         "<div>should stay hidden</div>\n\nIt should fail.\n\n<p>would too</p>",
@@ -221,7 +221,7 @@ describe("STE Markdown block contract", () => {
     ).toEqual([['"should"', 3]]);
   });
 
-  test("an empty heading still reads as one block", () => {
+  it("an empty heading still reads as one block", () => {
     expect(
       findIssues("#\n\nIt should fail.").map(({ problem }) => problem),
     ).toEqual(['"should"']);

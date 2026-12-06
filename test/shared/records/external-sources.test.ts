@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
 import {
   expectCreateThenDelete,
@@ -41,7 +41,7 @@ const RULE_CASES: readonly [
 
 describe("the external source rule", () => {
   for (const [title, name, urlPattern, answer] of RULE_CASES) {
-    test(title, async () => {
+    it(title, async () => {
       expect(
         await externalSourceRecord.rule({ name, urlPattern }, null),
       ).toEqual(
@@ -54,7 +54,7 @@ describe("the external source rule", () => {
 });
 
 describeRecord(externalSourceRecord, "Source", null, () => {
-  test("creates a source, reads it back, and logs it", async () => {
+  it("creates a source, reads it back, and logs it", async () => {
     await expectWrittenAndLogged(
       withTestSession(() =>
         externalSourceRecord.create({ name: "Stripe", urlPattern: PATTERN }),
@@ -64,7 +64,7 @@ describeRecord(externalSourceRecord, "Source", null, () => {
     );
   });
 
-  test("deletes a source and logs it", async () => {
+  it("deletes a source and logs it", async () => {
     await withTestSession(async () => {
       await expectCreateThenDelete(
         externalSourceRecord,

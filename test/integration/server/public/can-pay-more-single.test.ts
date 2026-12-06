@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { payMoreListing } from "#test/integration/server/public/can-pay-more-listing.ts";
 import {
@@ -48,7 +48,7 @@ describeWithEnv(
         expect(attendees.length).toBe(1);
       };
 
-      test("GET shows price input when can_pay_more is enabled", async () => {
+      it("GET shows price input when can_pay_more is enabled", async () => {
         const listing = await payMoreListing();
         const html = await getTicketHtml(listing);
         expect(html).toMatch(/name="customPrice(\d+)?"/);
@@ -60,7 +60,7 @@ describeWithEnv(
         ]);
       });
 
-      test("GET does not show price input when can_pay_more is disabled", async () => {
+      it("GET does not show price input when can_pay_more is disabled", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           unitPrice: 1000,
@@ -69,7 +69,7 @@ describeWithEnv(
         expect(html).not.toMatch(/name="customPrice(\d+)?"/);
       });
 
-      test("GET shows price input for can_pay_more listings with zero unit_price", async () => {
+      it("GET shows price input for can_pay_more listings with zero unit_price", async () => {
         const listing = await payMoreListing({ unitPrice: undefined });
         const html = await getTicketHtml(listing);
         expect(html).toMatch(/name="customPrice(\d+)?"/);
@@ -80,7 +80,7 @@ describeWithEnv(
         ]);
       });
 
-      test("GET shows optional price input for free can_pay_more listings", async () => {
+      it("GET shows optional price input for free can_pay_more listings", async () => {
         const listing = await payMoreListing({ unitPrice: 0 });
         const html = await getTicketHtml(listing);
         expect(html).toMatch(/name="customPrice(\d+)?"/);
@@ -91,7 +91,7 @@ describeWithEnv(
         ]);
       });
 
-      test("POST free can_pay_more with custom price redirects to checkout", async () => {
+      it("POST free can_pay_more with custom price redirects to checkout", async () => {
         await setupStripe();
         const listing = await payMoreListing({ unitPrice: 0 });
         const response = await submitTicketForm(listing.slug, {
@@ -103,7 +103,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("POST free can_pay_more with empty price registers for free", async () => {
+      it("POST free can_pay_more with empty price registers for free", async () => {
         const listing = await payMoreListing({ unitPrice: 0 });
         const response = await submitTicketForm(listing.slug, {
           customPrice: "",
@@ -114,7 +114,7 @@ describeWithEnv(
         await expectFreeRegistrationNotCheckout(listing, response);
       });
 
-      test("POST free can_pay_more with zero price registers for free", async () => {
+      it("POST free can_pay_more with zero price registers for free", async () => {
         const listing = await payMoreListing({ unitPrice: 0 });
         const response = await submitTicketForm(listing.slug, {
           customPrice: "0",
@@ -125,7 +125,7 @@ describeWithEnv(
         await expectFreeRegistrationNotCheckout(listing, response);
       });
 
-      test("POST rejects price below minimum", async () => {
+      it("POST rejects price below minimum", async () => {
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
           customPrice: "5.00",
@@ -137,7 +137,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("minimum"), false);
       });
 
-      test("POST accepts price at minimum and redirects to checkout", async () => {
+      it("POST accepts price at minimum and redirects to checkout", async () => {
         await setupStripe();
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
@@ -149,7 +149,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("POST accepts price above minimum and redirects to checkout", async () => {
+      it("POST accepts price above minimum and redirects to checkout", async () => {
         await setupStripe();
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
@@ -161,7 +161,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("POST rejects price above maximum", async () => {
+      it("POST rejects price above maximum", async () => {
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
           customPrice: "150.00",
@@ -173,7 +173,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("maximum"), false);
       });
 
-      test("POST preserves form values when price exceeds maximum", async () => {
+      it("POST preserves form values when price exceeds maximum", async () => {
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
           customPrice: "150.00",
@@ -185,7 +185,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("maximum"), false);
       });
 
-      test("POST accepts price at maximum", async () => {
+      it("POST accepts price at maximum", async () => {
         await setupStripe();
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
@@ -197,19 +197,19 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("GET shows min price in label", async () => {
+      it("GET shows min price in label", async () => {
         const listing = await payMoreListing();
         const html = await getTicketHtml(listing);
         assertStringIncludes(html, "£10 minimum");
       });
 
-      test("GET shows max price for free can_pay_more listing", async () => {
+      it("GET shows max price for free can_pay_more listing", async () => {
         const listing = await payMoreListing({ unitPrice: 0 });
         const html = await getTicketHtml(listing);
         assertStringIncludes(html, "up to £100");
       });
 
-      test("POST rejects empty custom_price for paid can_pay_more listing", async () => {
+      it("POST rejects empty custom_price for paid can_pay_more listing", async () => {
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
           customPrice: "",
@@ -221,7 +221,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("enter a price"), false);
       });
 
-      test("POST rejects invalid custom_price", async () => {
+      it("POST rejects invalid custom_price", async () => {
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
           customPrice: "abc",
@@ -233,7 +233,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("valid price"), false);
       });
 
-      test("POST rejects negative custom_price", async () => {
+      it("POST rejects negative custom_price", async () => {
         const listing = await payMoreListing();
         const response = await submitTicketForm(listing.slug, {
           customPrice: "-5.00",
@@ -245,7 +245,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("valid price"), false);
       });
 
-      test("admin edit page shows can_pay_more checked for enabled listing", async () => {
+      it("admin edit page shows can_pay_more checked for enabled listing", async () => {
         const listing = await payMoreListing();
         const response = await awaitTestRequest(
           `/admin/listing/${listing.id}/edit`,
@@ -257,7 +257,7 @@ describeWithEnv(
         expect(hasCheckedInput(html, "canPayMore", "1")).toBe(true);
       });
 
-      test("admin edit page shows can_pay_more unchecked for disabled listing", async () => {
+      it("admin edit page shows can_pay_more unchecked for disabled listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           unitPrice: 1000,
@@ -273,7 +273,7 @@ describeWithEnv(
         expect(hasCheckedInput(html, "canPayMore", "1")).toBe(false);
       });
 
-      test("POST respects custom max_price", async () => {
+      it("POST respects custom max_price", async () => {
         const listing = await payMoreListing({ maxPrice: 2000 });
         const response = await submitTicketForm(listing.slug, {
           customPrice: "25.00",
@@ -285,7 +285,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("maximum"), false);
       });
 
-      test("POST accepts price within custom max_price", async () => {
+      it("POST accepts price within custom max_price", async () => {
         await setupStripe();
         const listing = await payMoreListing({ maxPrice: 5000 });
         const response = await submitTicketForm(listing.slug, {

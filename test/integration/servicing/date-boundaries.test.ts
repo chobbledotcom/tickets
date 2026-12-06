@@ -7,7 +7,7 @@
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -24,7 +24,7 @@ import {
 } from "#test-utils/servicing.ts";
 
 describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => {
-  test("a servicing hold spanning a year boundary consumes capacity for both years correctly", async () => {
+  it("a servicing hold spanning a year boundary consumes capacity for both years correctly", async () => {
     // ISO 8601 lexicographic ordering must hold across the year rollover:
     // '2026-12-31T00:00:00Z' < '2027-01-01T00:00:00Z' < '2027-01-02T00:00:00Z'.
     const listing = await createDailyTestListing({
@@ -45,7 +45,7 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     expect(await getListingRemainingForRange(listing.id, "2027-01-02")).toBe(5);
   });
 
-  test("a servicing hold on Feb 29 (leap day) and the day after rolls over correctly", async () => {
+  it("a servicing hold on Feb 29 (leap day) and the day after rolls over correctly", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 5,
       name: "L",
@@ -63,7 +63,7 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     expect(await getListingRemainingForRange(listing.id, "2028-03-02")).toBe(5);
   });
 
-  test("the admin home 'upcoming service events' includes a hold dated today (boundary inclusion)", async () => {
+  it("the admin home 'upcoming service events' includes a hold dated today (boundary inclusion)", async () => {
     // The upcoming-events filter likely uses start_at >= today. A hold dated
     // today must appear (today is "upcoming", not "past").
     const listing = await createDailyTestListing({
@@ -79,7 +79,7 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     expectIncludesAll(body, ["Today Service", `/admin/servicing/${id}`]);
   });
 
-  test("a past-dated hold is excluded from the upcoming-events list (boundary exclusion)", async () => {
+  it("a past-dated hold is excluded from the upcoming-events list (boundary exclusion)", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 5,
       name: "L",
@@ -92,7 +92,7 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     assert(!body.includes("Ancient Service"));
   });
 
-  test("an undated servicing event always appears in upcoming regardless of created date", async () => {
+  it("an undated servicing event always appears in upcoming regardless of created date", async () => {
     // Old filter: COALESCE(DATE(ea.start_at), SUBSTR(a.created, 1, 10)) >= ?
     // Ages out undated events whose `created` timestamp falls before today.
     // Fix: (ea.start_at IS NULL OR DATE(ea.start_at) >= ?) — no date = always upcoming.

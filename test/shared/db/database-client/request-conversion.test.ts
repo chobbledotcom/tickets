@@ -1,7 +1,7 @@
 import type { Config } from "@libsql/client";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { createDatabaseClient, databaseFetch } from "#db/database-client.ts";
 import { sql } from "#db/sql.ts";
@@ -118,7 +118,7 @@ const jsonPost = (signal: AbortSignal) =>
   });
 
 describe("database request conversion", () => {
-  test("rebuilds the engine's request as a native request at the fetch boundary", async () => {
+  it("rebuilds the engine's request as a native request at the fetch boundary", async () => {
     const remote = hranaTestFetch();
     const { boundary, fetched } = captureBoundary((request) =>
       remote.fetch(request),
@@ -147,7 +147,7 @@ describe("database request conversion", () => {
     expect(executed?.stmt?.sql).toBe("SELECT 42");
   });
 
-  test("forwards a caller's init to the fetch boundary unchanged", async () => {
+  it("forwards a caller's init to the fetch boundary unchanged", async () => {
     const engineInit: RequestInit = {
       body: "override-body",
       cache: "no-store",
@@ -175,7 +175,7 @@ describe("database request conversion", () => {
     expect(sent.request.url).toBe("https://pipeline.test/v2/pipeline");
   });
 
-  test("keeps the adapter when the caller's fetch is undefined", async () => {
+  it("keeps the adapter when the caller's fetch is undefined", async () => {
     const remote = hranaTestFetch();
     const { boundary, fetched } = captureBoundary((request) =>
       remote.fetch(request),
@@ -199,7 +199,7 @@ describe("database request conversion", () => {
     expect(sent.request.url).toBe("https://pipeline.test/v2/pipeline");
   });
 
-  test("carries a binary request body to the boundary byte for byte", async () => {
+  it("carries a binary request body to the boundary byte for byte", async () => {
     // 0x9f 0x92 0x96 0xff are not valid UTF-8; a text read replaces them
     // with the replacement character before the boundary sees them.
     const bytes = new Uint8Array([0, 0x9f, 0x92, 0x96, 0xff, 1]);
@@ -220,7 +220,7 @@ describe("database request conversion", () => {
     expect(sentBytes).toEqual(bytes);
   });
 
-  test("dispatches a bodyless GET without a request body", async () => {
+  it("dispatches a bodyless GET without a request body", async () => {
     const { boundary, fetched } = captureBoundary();
     try {
       const engineRequest = new Request("https://pipeline.test/v2/pipeline", {
@@ -236,7 +236,7 @@ describe("database request conversion", () => {
     expect(sent.request.body).toBeNull();
   });
 
-  test("rejects an already-aborted input before the dispatch", async () => {
+  it("rejects an already-aborted input before the dispatch", async () => {
     const controller = new AbortController();
     controller.abort();
     const { boundary, fetched } = captureBoundary();
@@ -250,7 +250,7 @@ describe("database request conversion", () => {
     expect(boundary).toEqual([]);
   });
 
-  test("an input-only abort after the dispatch cancels the fetch", async () => {
+  it("an input-only abort after the dispatch cancels the fetch", async () => {
     const controller = new AbortController();
     const gate = heldReply();
     const { boundary, fetched } = captureBoundary(() => gate.promise);
@@ -267,7 +267,7 @@ describe("database request conversion", () => {
     }
   });
 
-  test("an input abort does not cancel a request that carries an init signal", async () => {
+  it("an input abort does not cancel a request that carries an init signal", async () => {
     const inputController = new AbortController();
     const initController = new AbortController();
     let canned: Response | undefined;
@@ -301,7 +301,7 @@ describe("database request conversion", () => {
     }
   });
 
-  test("aborting the explicit init signal cancels the held fetch", async () => {
+  it("aborting the explicit init signal cancels the held fetch", async () => {
     const inputController = new AbortController();
     const initController = new AbortController();
     const gate = heldReply();
@@ -320,7 +320,7 @@ describe("database request conversion", () => {
     }
   });
 
-  test("runs the dispatch guard after every await, before the boundary", async () => {
+  it("runs the dispatch guard after every await, before the boundary", async () => {
     // The engine request is a stand-in whose body read the test gates: the
     // adapter reads url, method, headers, signal, body, and arrayBuffer
     // through the object's own API, which is exactly what this shape

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createSitePage } from "#db/site-pages.ts";
 import { handleRequest } from "#routes";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -20,7 +20,7 @@ const makePage = (slug: string, name: string) =>
   });
 
 describeWithEnv("public /page/:slug route", { db: true }, () => {
-  test("renders a page's name and content by its slug", async () => {
+  it("renders a page's name and content by its slug", async () => {
     await enablePublicSite();
     await makePage("about-us", "About Us");
     const response = await handleRequest(mockRequest("/page/about-us"));
@@ -29,7 +29,7 @@ describeWithEnv("public /page/:slug route", { db: true }, () => {
     expectIncludesAll(body, ["About Us", "Everything about About Us."]);
   });
 
-  test("renders a page's img#N reference as the image's uid URL", async () => {
+  it("renders a page's img#N reference as the image's uid URL", async () => {
     await enablePublicSite();
     const image = await makeImage("TrailMap");
     await createSitePage({
@@ -47,13 +47,13 @@ describeWithEnv("public /page/:slug route", { db: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("an unknown slug 404s", async () => {
+  it("an unknown slug 404s", async () => {
     await enablePublicSite();
     const response = await handleRequest(mockRequest("/page/no-such-page"));
     expect(response.status).toBe(404);
   });
 
-  test("a slug owned by a listing cannot become a page", async () => {
+  it("a slug owned by a listing cannot become a page", async () => {
     await enablePublicSite();
     const { createTestListing } = await import(
       "#test-utils/db-helpers/listings.ts"

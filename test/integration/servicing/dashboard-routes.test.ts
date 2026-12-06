@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, it as test } from "@std/testing/bdd";
+import { beforeAll, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -22,7 +22,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 describeWithEnv("admin servicing routes", { db: true }, () => {
   beforeAll(setupAdminPageTest);
 
-  test("the servicing list route renders service-event row details", async () => {
+  it("the servicing list route renders service-event row details", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 5,
       name: "Route Room",
@@ -56,7 +56,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     assert(!html.includes("Deleted Route Listing"));
   });
 
-  test("the servicing update route updates name and booking quantity", async () => {
+  it("the servicing update route updates name and booking quantity", async () => {
     const { id, listing } = await createServicingHold({
       name: "Before Route Update",
       quantity: 3,
@@ -89,7 +89,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     expect(updated.bookings[0]!.quantity).toBe(1);
   });
 
-  test("the servicing update route records costs when amount is present", async () => {
+  it("the servicing update route records costs when amount is present", async () => {
     const { id, listing } = await createServicingHold({
       name: "Route Cost",
     });
@@ -106,7 +106,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     );
   });
 
-  test("servicing create rejects retained zero-quantity and over-capacity holds", async () => {
+  it("servicing create rejects retained zero-quantity and over-capacity holds", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 1,
       name: "Validation Room",

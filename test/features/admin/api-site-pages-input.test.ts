@@ -3,7 +3,7 @@
 // update. The happy paths and the write-path refusals live in
 // api-site-pages.test.ts.
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sitePages } from "#db/site-pages.ts";
 import { t } from "#i18n";
 import { assertJson } from "#test-utils/assertions.ts";
@@ -16,7 +16,7 @@ describeWithSitePages(
   "Admin API - Site page input refusals",
   { db: true },
   () => {
-    test("refuses a non-string name with the field message", async () => {
+    it("refuses a non-string name with the field message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { name: 42, slug: "named-42" },
@@ -29,7 +29,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a missing or empty name with the field message", async () => {
+    it("refuses a missing or empty name with the field message", async () => {
       const page = await createTestSitePage("renamed", { name: "Renamed" });
       const cases = [
         {
@@ -54,7 +54,7 @@ describeWithSitePages(
       expect(all.map((page) => page.slug)).not.toContain("no-name");
     });
 
-    test("refuses a missing slug with the slug rule's message", async () => {
+    it("refuses a missing slug with the slug rule's message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { name: "No slug" },
@@ -72,7 +72,7 @@ describeWithSitePages(
       expect(all.map((page) => page.slug)).not.toContain("");
     });
 
-    test("refuses a non-boolean hidden flag with the field message", async () => {
+    it("refuses a non-boolean hidden flag with the field message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { hidden: "yes", name: "Boxy", slug: "boxy" },
@@ -85,7 +85,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a reserved slug with the form's message", async () => {
+    it("refuses a reserved slug with the form's message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { name: "Home page", slug: "home" },
@@ -100,7 +100,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a slug a listing owns with the form's message", async () => {
+    it("refuses a slug a listing owns with the form's message", async () => {
       const listing = await createTestListing({ name: "Kayak" });
       await assertJson(
         apiRequest("/api/admin/site-pages", {
@@ -116,7 +116,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a name past the form's length cap with its message", async () => {
+    it("refuses a name past the form's length cap with its message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { name: "x".repeat(251), slug: "long-name" },
@@ -134,7 +134,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a slug past the form's length cap with its message", async () => {
+    it("refuses a slug past the form's length cap with its message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages", {
           body: { name: "Long slug", slug: "a".repeat(251) },
@@ -152,7 +152,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a non-string content value with the field message", async () => {
+    it("refuses a non-string content value with the field message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
 
       await assertJson(
@@ -167,7 +167,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses content past the form's length cap with its message", async () => {
+    it("refuses content past the form's length cap with its message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
 
       await assertJson(
@@ -187,7 +187,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a meta description past the form's length cap with its message", async () => {
+    it("refuses a meta description past the form's length cap with its message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
 
       await assertJson(
@@ -207,7 +207,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a meta title past the form's length cap with its message", async () => {
+    it("refuses a meta title past the form's length cap with its message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
 
       await assertJson(
@@ -227,7 +227,7 @@ describeWithSitePages(
       );
     });
 
-    test("refuses a slug outside the URL-safe shape with the slug rule's message", async () => {
+    it("refuses a slug outside the URL-safe shape with the slug rule's message", async () => {
       const page = await createTestSitePage("visit", { name: "Visit" });
 
       await assertJson(
@@ -244,7 +244,7 @@ describeWithSitePages(
       );
     });
 
-    test("a fixed page takes its content and refuses every other page field", async () => {
+    it("a fixed page takes its content and refuses every other page field", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/terms", {
           body: { content: "Agree to the rules." },

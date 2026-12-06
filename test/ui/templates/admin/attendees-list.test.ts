@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { SystemNote } from "#db/notes/types.ts";
 import type {
   AttendeeListSetup,
@@ -99,7 +99,7 @@ const twoListings = (): ListingWithCount[] => [
 describe("adminAttendeesListPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the page title, nav, and heading", () => {
+  it("renders the page title, nav, and heading", () => {
     const html = listPage();
     expectIncludesAll(html, [
       "<title>Customers</title>",
@@ -110,7 +110,7 @@ describe("adminAttendeesListPage", () => {
     assert(!html.includes("<h1>Attendees</h1>"));
   });
 
-  test("renders the listing filter as a GET form when several listings exist", () => {
+  it("renders the listing filter as a GET form when several listings exist", () => {
     const html = listPage({ listings: twoListings() });
     expectIncludesAll(html, [
       'action="/admin/attendees"',
@@ -119,12 +119,12 @@ describe("adminAttendeesListPage", () => {
     ]);
   });
 
-  test("hides the listing filter when only one listing exists", () => {
+  it("hides the listing filter when only one listing exists", () => {
     const html = listPage();
     assert(!html.includes('name="listing"'));
   });
 
-  test("the listing form carries the other active choices as hidden inputs", () => {
+  it("the listing form carries the other active choices as hidden inputs", () => {
     const html = listPage({
       listings: twoListings(),
       state: buildState({ sort: "oldest", type: "daily" }),
@@ -135,7 +135,7 @@ describe("adminAttendeesListPage", () => {
     ]);
   });
 
-  test("lists attendee rows with their listing name", () => {
+  it("lists attendee rows with their listing name", () => {
     // The dropdown offers "Filter Option"; the row is booked on a different
     // "Booked Listing". Asserting the latter proves the table cell renders the
     // row's own listing name rather than merely echoing the filter dropdown.
@@ -148,12 +148,12 @@ describe("adminAttendeesListPage", () => {
     assert(!html.includes("No customers yet"));
   });
 
-  test("shows the empty message when there are no rows", () => {
+  it("shows the empty message when there are no rows", () => {
     const html = listPage({ rows: [] });
     assertStringIncludes(html, "No customers yet");
   });
 
-  test("surfaces a red notes summary for attendees that have notes", () => {
+  it("surfaces a red notes summary for attendees that have notes", () => {
     const noteRow: SystemNote = {
       created: "2026-06-23T10:00:00.000Z",
       entityId: 1,
@@ -173,12 +173,12 @@ describe("adminAttendeesListPage", () => {
     ]);
   });
 
-  test("offers no check-in control — the browser table is read-only", () => {
+  it("offers no check-in control — the browser table is read-only", () => {
     const html = listPage({ rows: [aliceRow()] });
     assert(!html.includes(">Check in<"));
   });
 
-  test("keeps the rows in the order the query chose", () => {
+  it("keeps the rows in the order the query chose", () => {
     // Rows arrive newest-first from the query; the table's own name order
     // would flip this pair, so this pins that the page trusts the given order.
     const html = listPage({
@@ -192,22 +192,22 @@ describe("adminAttendeesListPage", () => {
     );
   });
 
-  test("shows no date column — dates belong to a listing's own list", () => {
+  it("shows no date column — dates belong to a listing's own list", () => {
     const html = listPage({ rows: [aliceRow()] });
     assert(!html.includes(">Date<"));
   });
 
-  test("links the attendees section of the guide", () => {
+  it("links the attendees section of the guide", () => {
     const html = listPage();
     assertStringIncludes(html, 'href="/admin/guide#attendees"');
   });
 
-  test("renders no notes summary when no listed attendee has notes", () => {
+  it("renders no notes summary when no listed attendee has notes", () => {
     const html = listPage({ rows: [aliceRow()] });
     assert(!html.includes("have notes"));
   });
 
-  test("renders a plain CSV export link when no filters are active", () => {
+  it("renders a plain CSV export link when no filters are active", () => {
     const html = listPage();
     expectIncludesAll(html, [
       'class="table-actions"',
@@ -216,7 +216,7 @@ describe("adminAttendeesListPage", () => {
     ]);
   });
 
-  test("the CSV export link carries the active listing and type filters", () => {
+  it("the CSV export link carries the active listing and type filters", () => {
     const html = listPage({
       listings: [testListingWithCount({ id: 7, name: "Festival" })],
       state: buildState({ listingId: 7, type: "daily" }),
@@ -227,12 +227,12 @@ describe("adminAttendeesListPage", () => {
     );
   });
 
-  test("lists every listing in the filter, plus an All option", () => {
+  it("lists every listing in the filter, plus an All option", () => {
     const html = listPage({ listings: twoListings() });
     expectIncludesAll(html, ["All listings", "Gala Night", "Quiz Evening"]);
   });
 
-  test("flags deactivated listings in the filter", () => {
+  it("flags deactivated listings in the filter", () => {
     const html = listPage({
       listings: [
         testListingWithCount({ active: false, id: 1, name: "Old Show" }),
@@ -243,12 +243,12 @@ describe("adminAttendeesListPage", () => {
     assert(!html.includes("Live Show (deactivated)"));
   });
 
-  test("selects the All option when no listing filter is active", () => {
+  it("selects the All option when no listing filter is active", () => {
     const html = listPage({ listings: twoListings() });
     assertStringIncludes(html, 'selected value="">');
   });
 
-  test("selects the active listing option when filtered", () => {
+  it("selects the active listing option when filtered", () => {
     const html = listPage({
       listings: twoListings(),
       state: buildState({ listingId: 2 }),
@@ -257,7 +257,7 @@ describe("adminAttendeesListPage", () => {
   });
 
   describe("the sort bar", () => {
-    test("marks the active sort and links the other", () => {
+    it("marks the active sort and links the other", () => {
       const newest = listPage();
       expectIncludesAll(newest, [
         "Sort: <strong><u>Newest first</u></strong>",
@@ -271,7 +271,7 @@ describe("adminAttendeesListPage", () => {
       ]);
     });
 
-    test("sort links keep the listing filter and reset the page", () => {
+    it("sort links keep the listing filter and reset the page", () => {
       const html = listPage({
         hasNext: true,
         listings: [testListingWithCount({ id: 7, name: "Festival" })],
@@ -284,12 +284,12 @@ describe("adminAttendeesListPage", () => {
     });
   });
 
-  test("omits pagination entirely on a single page", () => {
+  it("omits pagination entirely on a single page", () => {
     const html = listPage({ hasNext: false, state: buildState({ page: 0 }) });
     assert(!html.includes('class="pagination"'));
   });
 
-  test("shows a Next link (only) on the first of several pages", () => {
+  it("shows a Next link (only) on the first of several pages", () => {
     const html = listPage({ hasNext: true });
     expectIncludesAll(html, [
       'class="pagination"',
@@ -300,7 +300,7 @@ describe("adminAttendeesListPage", () => {
     assert(!html.includes("Previous"));
   });
 
-  test("shows a Previous link (only) on the last page", () => {
+  it("shows a Previous link (only) on the last page", () => {
     const html = listPage({ hasNext: false, state: buildState({ page: 1 }) });
     expectIncludesAll(html, [
       "Previous",
@@ -312,7 +312,7 @@ describe("adminAttendeesListPage", () => {
     assert(!html.includes("Next"));
   });
 
-  test("preserves the listing filter and sort order in paging links", () => {
+  it("preserves the listing filter and sort order in paging links", () => {
     const html = listPage({
       hasNext: true,
       listings: [testListingWithCount({ id: 7, name: "Festival" })],
@@ -326,7 +326,7 @@ describe("adminAttendeesListPage", () => {
     ]);
   });
 
-  test("numbers the current page (1-based) in the pagination", () => {
+  it("numbers the current page (1-based) in the pagination", () => {
     const first = listPage({ hasNext: true });
     assertStringIncludes(first, "<span>Page 1</span>");
     const third = listPage({ hasNext: true, state: buildState({ page: 2 }) });
@@ -345,7 +345,7 @@ describe("adminAttendeesListPage", () => {
       }),
     ];
 
-    test("renders the bar with the active type bold and the rest as links", () => {
+    it("renders the bar with the active type bold and the rest as links", () => {
       const html = listPage({
         listings: twoCategories(),
         state: buildState({ type: "daily" }),
@@ -358,12 +358,12 @@ describe("adminAttendeesListPage", () => {
       ]);
     });
 
-    test("omits the bar entirely when only one category is present", () => {
+    it("omits the bar entirely when only one category is present", () => {
       const html = listPage();
       assert(!html.includes("Showing:"));
     });
 
-    test("type links reset the listing and page filters but keep the sort", () => {
+    it("type links reset the listing and page filters but keep the sort", () => {
       const html = listPage({
         listings: twoCategories(),
         state: buildState({ listingId: 7, page: 4, sort: "oldest" }),
@@ -389,7 +389,7 @@ describe("adminAttendeesListPage", () => {
       row(3, "Cleo", 8, "Day Pass"),
     ];
 
-    test("reports the filtered result count and the type label", () => {
+    it("reports the filtered result count and the type label", () => {
       const html = listPage({
         rows: rowsOfThree(),
         state: buildState({ type: "daily" }),
@@ -400,7 +400,7 @@ describe("adminAttendeesListPage", () => {
       ]);
     });
 
-    test("pluralises a single filtered result", () => {
+    it("pluralises a single filtered result", () => {
       const html = listPage({
         rows: [row(1, "Alice", 8, "Day Pass")],
         state: buildState({ type: "daily" }),
@@ -408,7 +408,7 @@ describe("adminAttendeesListPage", () => {
       assertStringIncludes(html, "Showing 1 customer for");
     });
 
-    test("shows no result-count line when no type filter is active", () => {
+    it("shows no result-count line when no type filter is active", () => {
       // A non-zero row count must still stay hidden while the type is "all".
       const html = listPage({
         rows: rowsOfThree(),

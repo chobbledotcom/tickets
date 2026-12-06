@@ -1,6 +1,6 @@
 /** Answer and identity behavior for attendee merges. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import {
   getAttendeeAnswersByQuestion,
@@ -94,7 +94,7 @@ const expectMergeKeepsTargetAnswer = async (
 
 describeWithEnv("attendee merge service", { db: true }, () => {
   describe("applyAttendeeMerge answers and identity", () => {
-    test("applies PII and answer decisions correctly", async () => {
+    it("applies PII and answer decisions correctly", async () => {
       const listing1 = await createTestListing({
         maxAttendees: 10,
         name: "E1",
@@ -159,7 +159,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
     });
 
-    test("preserves the target's free-text answers through a merge", async () => {
+    it("preserves the target's free-text answers through a merge", async () => {
       const { target, source } = await createMergePair();
       const textQuestion = await createFreeTextQuestion();
       await saveTextAnswer(target.id, textQuestion.id, "Coeliac");
@@ -167,7 +167,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       await expectMergedTextAnswer(source, target, textQuestion.id, "Coeliac");
     });
 
-    test("adopts a source-only free-text answer in a merge", async () => {
+    it("adopts a source-only free-text answer in a merge", async () => {
       const { target, source } = await createMergePair();
       const textQuestion = await createFreeTextQuestion();
       await saveTextAnswer(source.id, textQuestion.id, "Vegan");
@@ -195,7 +195,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ];
 
     for (const [name, sameListing, forTarget, forSource, kept] of LINE_MERGES) {
-      test(`a merge ${name}`, async () => {
+      it(`a merge ${name}`, async () => {
         const { listing, listing2, source, target } = await createMergePair({
           sameListing,
         });
@@ -207,7 +207,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     }
 
-    test("clears answers when decision is clear", async () => {
+    it("clears answers when decision is clear", async () => {
       const { listing, target, source } = await createMergePair();
       const { question, answers } = await createQuestionWithAnswers(
         listing.id,
@@ -235,7 +235,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expect(finalAnswers.has(question.id)).toBe(false);
     });
 
-    test("adopts source answers when target has none", async () => {
+    it("adopts source answers when target has none", async () => {
       const { listing, target, source } = await createMergePair();
       const { question, answers } = await createQuestionWithAnswers(
         listing.id,
@@ -257,7 +257,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expect(finalAnswers.get(question.id)?.answerId).toBe(answers[1]!.id);
     });
 
-    test("returns accurate summary counts", async () => {
+    it("returns accurate summary counts", async () => {
       const listing1 = await createTestListing({ maxAttendees: 10 });
       const listing2 = await createTestListing({ maxAttendees: 10 });
       const target = await createAttendee(listing1.id, "Alice");
@@ -293,7 +293,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     });
 
-    test("keeps the target's answer when the conflict decision is target", async () => {
+    it("keeps the target's answer when the conflict decision is target", async () => {
       const { listing, target, source } = await createMergePair({
         sameListing: true,
       });
@@ -324,7 +324,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
     });
 
-    test("keeps the target's answer when the source has none", async () => {
+    it("keeps the target's answer when the source has none", async () => {
       const { listing, target, source } = await createMergePair();
       const { question, answers } = await createQuestionWithAnswers(
         listing.id,
@@ -342,7 +342,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
     });
 
-    test("keeps an agreed-upon answer the same on both sides", async () => {
+    it("keeps an agreed-upon answer the same on both sides", async () => {
       const { listing, target, source } = await createMergePair({
         sameListing: true,
       });

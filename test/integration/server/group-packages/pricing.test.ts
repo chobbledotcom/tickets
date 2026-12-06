@@ -9,7 +9,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -29,7 +29,7 @@ describeWithEnv(
   "server (admin group packages) — prices and quantities",
   { db: true },
   () => {
-    test("create POST persists the is_package flag", async () => {
+    it("create POST persists the is_package flag", async () => {
       const { response } = await adminFormPost("/admin/groups", {
         isPackage: "1",
         maxAttendees: "0",
@@ -41,7 +41,7 @@ describeWithEnv(
       expect(allGroups[allGroups.length - 1]!.isPackage).toBe(true);
     });
 
-    test("edit POST saves is_package, per-listing prices and quantities", async () => {
+    it("edit POST saves is_package, per-listing prices and quantities", async () => {
       const group = await createTestGroup({ name: "Pkg", slug: "pkg" });
       const a = await member(group, "A", { maxQuantity: 2 });
       const b = await member(group, "B");
@@ -75,7 +75,7 @@ describeWithEnv(
       expect(qty.get(b.id)).toBe(1);
     });
 
-    test("edit POST saves per-day prices for customisable members and the form round-trips them", async () => {
+    it("edit POST saves per-day prices for customisable members and the form round-trips them", async () => {
       const { getGroupDayPrices } = await import("#db/listing-prices.ts");
       const group = await createTestGroup({ name: "DayPkg", slug: "day-pkg" });
       const flex = await member(group, "Flex", {
@@ -125,7 +125,7 @@ describeWithEnv(
       expect((await getGroupDayPrices(group.id)).size).toBe(0);
     });
 
-    test("edit POST defaults a malformed or out-of-range quantity to 1", async () => {
+    it("edit POST defaults a malformed or out-of-range quantity to 1", async () => {
       const group = await createTestGroup({ name: "BadQty", slug: "bad-qty" });
       const prefix = await member(group, "Prefix");
       const zero = await member(group, "Zero");
@@ -151,7 +151,7 @@ describeWithEnv(
       expect(qty.get(huge.id)).toBe(1);
     });
 
-    test("edit POST persists the hide-package-listings flag", async () => {
+    it("edit POST persists the hide-package-listings flag", async () => {
       const group = await createTestGroup({ name: "HideG", slug: "hide-g" });
       await member(group, "HM");
 
@@ -165,7 +165,7 @@ describeWithEnv(
       );
     });
 
-    test("edit POST treats a negative or non-numeric package price as no override", async () => {
+    it("edit POST treats a negative or non-numeric package price as no override", async () => {
       const group = await createTestGroup({ name: "Bad", slug: "bad" });
       const a = await member(group, "Neg");
       const b = await member(group, "NaN");
@@ -184,7 +184,7 @@ describeWithEnv(
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 
-    test("edit POST rejects a leading-numeric typo instead of parsing a prefix", async () => {
+    it("edit POST rejects a leading-numeric typo instead of parsing a prefix", async () => {
       const group = await createTestGroup({ name: "Typo", slug: "typo" });
       const a = await member(group, "Letters");
       const b = await member(group, "Comma");
@@ -204,7 +204,7 @@ describeWithEnv(
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 
-    test("edit POST rejects an out-of-range package price as no override", async () => {
+    it("edit POST rejects an out-of-range package price as no override", async () => {
       const group = await createTestGroup({ name: "Huge", slug: "huge" });
       const a = await member(group, "Big");
 
@@ -222,7 +222,7 @@ describeWithEnv(
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 
-    test("edit POST without is_package clears the package flag and overrides", async () => {
+    it("edit POST without is_package clears the package flag and overrides", async () => {
       const group = await createTestGroup({ name: "Clr", slug: "clr" });
       const a = await member(group, "CA");
 
@@ -243,7 +243,7 @@ describeWithEnv(
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 
-    test("edit GET renders the package price table pre-filled from overrides", async () => {
+    it("edit GET renders the package price table pre-filled from overrides", async () => {
       const group = await createTestGroup({ name: "Show", slug: "show" });
       const a = await member(group, "Shown A", { maxQuantity: 5 });
       // A second member with no override exercises the "blank input" branch.
@@ -273,7 +273,7 @@ describeWithEnv(
       ]);
     });
 
-    test("edit GET shows the empty-group prompt when there are no listings", async () => {
+    it("edit GET shows the empty-group prompt when there are no listings", async () => {
       const group = await createTestGroup({ name: "Empty", slug: "empty" });
       await expectHtmlResponse(
         await adminGet(`/admin/groups/${group.id}/edit`),

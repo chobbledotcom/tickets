@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   bookingEventGroup,
   mapBooking,
@@ -71,7 +71,7 @@ const stampOfFirstLine = async (attendeeId: number): Promise<string> => {
 };
 
 describeWithEnv("checkout-complete > postBookingLegsTx", { db: true }, () => {
-  test("posts the legs and stamps every row of the order", async () => {
+  it("posts the legs and stamps every row of the order", async () => {
     const { attendeeId, firstOrderLegs } = await attendeeWithPostedOrder();
 
     expect(await stampOfFirstLine(attendeeId)).toBe(
@@ -79,7 +79,7 @@ describeWithEnv("checkout-complete > postBookingLegsTx", { db: true }, () => {
     );
   });
 
-  test("a one-leg order still stamps the row", async () => {
+  it("a one-leg order still stamps the row", async () => {
     // An owed booking posts only its sale leg; the stamp must not wait for
     // a second leg to exist.
     const { attendeeId, firstOrderLegs } = await attendeeWithPostedOrder(0);
@@ -94,7 +94,7 @@ describeWithEnv("checkout-complete > postBookingLegsTx", { db: true }, () => {
   // who already holds an order (the state a merge leaves) must keep that
   // order's rows pointing at its legs when a later order posts: the stamp
   // fills only rows still carrying no order, never overwrites one.
-  test("stamps only rows the order created, never an earlier order's rows", async () => {
+  it("stamps only rows the order created, never an earlier order's rows", async () => {
     const { attendeeId, firstOrderLegs, nextOrderLegs } =
       await attendeeWithPostedOrder();
 
@@ -106,7 +106,7 @@ describeWithEnv("checkout-complete > postBookingLegsTx", { db: true }, () => {
     );
   });
 
-  test("apiCreateLedgerPoster posts the sale at custom prices plus payments and adjustments", async () => {
+  it("apiCreateLedgerPoster posts the sale at custom prices plus payments and adjustments", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       name: "API Poster Fair",
@@ -148,7 +148,7 @@ describeWithEnv("checkout-complete > postBookingLegsTx", { db: true }, () => {
     expect(new Set(legs.map((leg) => leg.eventGroup)).size).toBe(1);
   });
 
-  test("a refund of an API-created order reverses every posted leg exactly", async () => {
+  it("a refund of an API-created order reverses every posted leg exactly", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       name: "API Refund Fair",

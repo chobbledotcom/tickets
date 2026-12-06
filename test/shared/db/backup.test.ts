@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { unzipSync, zipSync } from "fflate";
 import {
@@ -54,7 +54,7 @@ const exportInSnapshot = async (table: string): Promise<string> =>
 
 describeWithEnv("backup", { db: true }, () => {
   describe("backupBudget", () => {
-    test("prices a small database at the fixed dump and storage calls", async () => {
+    it("prices a small database at the fixed dump and storage calls", async () => {
       // Outside a request scope the full 50-call allowance is reported, and
       // every fixture table fits its first page: 3 dump + 3 storage calls.
       expect(await backupBudget()).toEqual({
@@ -64,7 +64,7 @@ describeWithEnv("backup", { db: true }, () => {
       });
     });
 
-    test("fits exactly when the allowance equals the need", async () => {
+    it("fits exactly when the allowance equals the need", async () => {
       const { needed } = await backupBudget();
       // Counting the rows spends one call, so an allowance one above the
       // need leaves exactly `needed` available — still a fit.
@@ -75,7 +75,7 @@ describeWithEnv("backup", { db: true }, () => {
       });
     });
 
-    test("refuses when one call short of the need", async () => {
+    it("refuses when one call short of the need", async () => {
       const { needed } = await backupBudget();
       expect(await budgetWithAllowance(needed)).toEqual({
         available: needed - 1,
@@ -86,7 +86,7 @@ describeWithEnv("backup", { db: true }, () => {
   });
 
   describe("splitStatements", () => {
-    test("splits on semicolon-newline boundaries", () => {
+    it("splits on semicolon-newline boundaries", () => {
       const stmts = splitStatements(
         "INSERT INTO a VALUES (1);\nINSERT INTO b VALUES (2);",
       );
@@ -95,35 +95,35 @@ describeWithEnv("backup", { db: true }, () => {
       expect(stmts[1]).toBe("INSERT INTO b VALUES (2);");
     });
 
-    test("normalizes Windows newlines inside quoted values", () => {
+    it("normalizes Windows newlines inside quoted values", () => {
       expect(
         splitStatements("INSERT INTO a VALUES ('first\r\nsecond');"),
       ).toEqual(["INSERT INTO a VALUES ('first\nsecond');"]);
     });
 
-    test("returns empty array for empty input", () => {
+    it("returns empty array for empty input", () => {
       expect(splitStatements("")).toHaveLength(0);
       expect(splitStatements("   ")).toHaveLength(0);
     });
 
-    test("handles trailing newline", () => {
+    it("handles trailing newline", () => {
       const stmts = splitStatements("INSERT INTO a VALUES (1);\n");
       expect(stmts).toHaveLength(1);
     });
 
-    test("adds a terminator to a final statement that has none", () => {
+    it("adds a terminator to a final statement that has none", () => {
       expect(splitStatements("mutated")).toEqual(["mutated;"]);
     });
 
-    test("keeps a terminator on the final statement", () => {
+    it("keeps a terminator on the final statement", () => {
       expect(splitStatements("SELECT 1;")).toEqual(["SELECT 1;"]);
     });
 
-    test("ignores empty statements", () => {
+    it("ignores empty statements", () => {
       expect(splitStatements(";\nSELECT 1;")).toEqual(["SELECT 1;"]);
     });
 
-    test("keeps semicolon-newlines inside quoted CSS values", () => {
+    it("keeps semicolon-newlines inside quoted CSS values", () => {
       const cssInsert =
         "INSERT INTO settings (key, value) VALUES ('custom_css', '/* 🐸 Splish-Splash — a bright kids'' theme 🐳 */\n" +
         ":root {\n  --color-bg: #f2fcff;\n  --color-text: #0d3b45;\n}');";
@@ -138,7 +138,7 @@ describeWithEnv("backup", { db: true }, () => {
   });
 
   describe("createBackupZip", () => {
-    test("creates zip with .sql files and manifest", async () => {
+    it("creates zip with .sql files and manifest", async () => {
       await createTestListing({ name: "Zip Test" });
       const zipData = await createBackupZip();
       const files = unzipSync(zipData);
@@ -165,13 +165,13 @@ describeWithEnv("backup", { db: true }, () => {
   });
 
   describe("inspectBackupZip", () => {
-    test("reads manifest from backup zip", async () => {
+    it("reads manifest from backup zip", async () => {
       const { manifest } = inspectBackupZip(await createBackupZip());
       expect(manifest).not.toBeNull();
       expect(manifest!.schemaHash).toBe(SCHEMA_HASH);
     });
 
-    test("returns null for zip without manifest", () => {
+    it("returns null for zip without manifest", () => {
       expect(
         inspectBackupZip(
           zipSync({
@@ -189,7 +189,7 @@ describeWithEnv("backup", { db: true }, () => {
       ).toBeNull();
     });
 
-    test("rejects a manifest with an invalid shape", () => {
+    it("rejects a manifest with an invalid shape", () => {
       const encoder = new TextEncoder();
       const zip = zipSync({
         "manifest.json": encoder.encode(JSON.stringify({ wrong: "shape" })),
@@ -197,7 +197,7 @@ describeWithEnv("backup", { db: true }, () => {
       expect(() => inspectBackupZip(zip)).toThrow("Backup manifest is invalid");
     });
 
-    test("rejects a manifest missing required fields", () => {
+    it("rejects a manifest missing required fields", () => {
       const encoder = new TextEncoder();
       const zip = zipSync({
         "manifest.json": encoder.encode(
@@ -207,13 +207,13 @@ describeWithEnv("backup", { db: true }, () => {
       expect(() => inspectBackupZip(zip)).toThrow("Backup manifest is invalid");
     });
 
-    test("rejects an archive with no restorable SQL", () => {
+    it("rejects an archive with no restorable SQL", () => {
       expect(() => inspectBackupZip(zipSync({}))).toThrow(
         "Backup contains no restorable SQL statements",
       );
     });
 
-    test("lists every populated table whose data is missing", () => {
+    it("lists every populated table whose data is missing", () => {
       const cases = [
         [{ listings: 1 }, "listings"],
         [{ attendees: 2, listings: 1 }, "attendees, listings"],
@@ -236,7 +236,7 @@ describeWithEnv("backup", { db: true }, () => {
       }
     });
 
-    test("counts SQL statements across files in zip", async () => {
+    it("counts SQL statements across files in zip", async () => {
       await createTestListing({ name: "Count Test" });
       const inspection = inspectBackupZip(await createBackupZip());
       expect(inspection.statementCount).toBeGreaterThanOrEqual(2);
@@ -254,20 +254,20 @@ describeWithEnv("backup", { db: true }, () => {
         .join("\n")}`;
     };
 
-    test("restores data from SQL statements", async () => {
+    it("restores data from SQL statements", async () => {
       await createTestListing({ name: "Before Restore" });
       const dump = await exportInSnapshot("listings");
       await restoreFromSql(dump);
       expect(await storedListingNames()).toEqual(["Before Restore"]);
     });
 
-    test("clears existing data before restoring", async () => {
+    it("clears existing data before restoring", async () => {
       await createTestListing({ name: "Gone" });
       await restoreFromSql("");
       expect(await storedListingNames()).toEqual([]);
     });
 
-    test("initDb re-checks markers after a restore instead of trusting the ready cache", async () => {
+    it("initDb re-checks markers after a restore instead of trusting the ready cache", async () => {
       await initDb(); // the client is confirmed ready and cached
 
       // Restore a backup whose markers predate the current schema.
@@ -284,7 +284,7 @@ describeWithEnv("backup", { db: true }, () => {
       expect(result.rows[0]?.value).toBe(SCHEMA_HASH);
     });
 
-    test("refuses one future migration before wiping existing data", async () => {
+    it("refuses one future migration before wiping existing data", async () => {
       await createTestListing({ name: "Still here" });
 
       await expect(
@@ -295,7 +295,7 @@ describeWithEnv("backup", { db: true }, () => {
       expect(await storedListingNames()).toEqual(["Still here"]);
     });
 
-    test("explains every future migration and how to proceed", async () => {
+    it("explains every future migration and how to proceed", async () => {
       const ids = [
         "2099-01-01_first_future_change",
         "2099-01-02_second_future_change",
@@ -311,7 +311,7 @@ describeWithEnv("backup", { db: true }, () => {
       );
     });
 
-    test("marks failures after reset with their exact cause", async () => {
+    it("marks failures after reset with their exact cause", async () => {
       const error = await restoreFromSql("", ({ stage }) => {
         if (stage === "rebuilding") throw new Error("rebuild stopped");
       }).catch((caught: unknown) => caught);
@@ -323,7 +323,7 @@ describeWithEnv("backup", { db: true }, () => {
   });
 
   describe("restoreFromZip", () => {
-    test("round-trips backup and restore", async () => {
+    it("round-trips backup and restore", async () => {
       await createTestListing({ name: "Zip Restore Test" });
       const zip = await createBackupZip();
       const progress: Array<{ stage: string; statementCount: number }> = [];
@@ -341,7 +341,7 @@ describeWithEnv("backup", { db: true }, () => {
       );
     });
 
-    test("preserves CSS with emojis and semicolon-newlines through roundtrip", async () => {
+    it("preserves CSS with emojis and semicolon-newlines through roundtrip", async () => {
       const css =
         "/* 🐸 Splish-Splash — a bright kids' theme 🐳 */\n\n" +
         ":root {\n  --color-bg: #f2fcff;\n  --color-text: #0d3b45;\n}";
@@ -355,7 +355,7 @@ describeWithEnv("backup", { db: true }, () => {
       expect(restored).toEqual([{ value: css }]);
     });
 
-    test("allows a manifest backup to omit empty table files", async () => {
+    it("allows a manifest backup to omit empty table files", async () => {
       const encoder = new TextEncoder();
       const partial = zipSync({
         "manifest.json": encoder.encode(
@@ -377,7 +377,7 @@ describeWithEnv("backup", { db: true }, () => {
       expect(rows[0]!.value).toBe("v");
     });
 
-    test("lists unsupported table data before wiping the database", async () => {
+    it("lists unsupported table data before wiping the database", async () => {
       await createTestListing({ name: "Still here" });
       const cases = [
         [["events"], "events"],
@@ -405,7 +405,7 @@ describeWithEnv("backup", { db: true }, () => {
     const sqlOf = (stmt: string | { sql: string }): string =>
       typeof stmt === "string" ? stmt : stmt.sql;
 
-    test("succeeds even when a stale read says the wiped database is up to date", async () => {
+    it("succeeds even when a stale read says the wiped database is up to date", async () => {
       // After the restore wipes every table, a lagging read replica can still
       // serve the old settings rows. The restore must never consult that state:
       // when it did (via initDb's state check), the stale "up to date" answer
@@ -440,7 +440,7 @@ describeWithEnv("backup", { db: true }, () => {
       expect(await storedListingNames()).toEqual(["Stale Read Survivor"]);
     });
 
-    test("succeeds even when a schema snapshot still shows the pre-wipe tables", async () => {
+    it("succeeds even when a schema snapshot still shows the pre-wipe tables", async () => {
       // resetDatabase()'s drops can also outrun the live-schema snapshot the
       // rebuild takes — even on the primary (read-your-writes propagation lag,
       // the effect VERIFY_RETRY_BACKOFF_MS documents). A stale snapshot that

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type EmailMessage, sendEmail } from "#shared/email.ts";
 import {
   minimalEmailMessage,
@@ -45,7 +45,7 @@ describe("sendEmail with attachments", () => {
     return file;
   };
 
-  test("Resend includes attachments with filename and content", async () => {
+  it("Resend includes attachments with filename and content", async () => {
     await sendEmail(testEmailConfig, msgWithAttachment);
 
     expect(fetch.getFetchJsonBody().attachments).toEqual([
@@ -53,7 +53,7 @@ describe("sendEmail with attachments", () => {
     ]);
   });
 
-  test("Postmark includes Attachments with Name, Content, ContentType", async () => {
+  it("Postmark includes Attachments with Name, Content, ContentType", async () => {
     await sendWithProvider("postmark", msgWithAttachment);
 
     expect(fetch.getFetchJsonBody().Attachments).toEqual([
@@ -65,7 +65,7 @@ describe("sendEmail with attachments", () => {
     ]);
   });
 
-  test("SendGrid includes attachments with content, filename, type, disposition", async () => {
+  it("SendGrid includes attachments with content, filename, type, disposition", async () => {
     await sendWithProvider("sendgrid", msgWithAttachment);
 
     expect(fetch.getFetchJsonBody().attachments).toEqual([
@@ -78,7 +78,7 @@ describe("sendEmail with attachments", () => {
     ]);
   });
 
-  test("Mailgun sends each part under the field its role names", async () => {
+  it("Mailgun sends each part under the field its role names", async () => {
     await sendWithProvider("mailgun-us", msgWithAttachment);
 
     const file = mailgunPart("attachment");
@@ -95,7 +95,7 @@ describe("sendEmail with attachments", () => {
     expect(fetch.getFetchFormBody(1).get("attachment")).toBe(null);
   });
 
-  test("omits attachments field when no attachments provided", async () => {
+  it("omits attachments field when no attachments provided", async () => {
     await sendEmail(testEmailConfig, minimalEmailMessage);
 
     const body = fetch.getFetchJsonBody();
@@ -143,7 +143,7 @@ describe("sendEmail with attachments", () => {
     ] as const;
 
     for (const one of JSON_CASES) {
-      test(`${one.provider} names the id that the body's cid reference uses`, async () => {
+      it(`${one.provider} names the id that the body's cid reference uses`, async () => {
         await sendWithProvider(one.provider, msgWithInline);
 
         const body = fetch.getFetchJsonBody();

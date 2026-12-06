@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { validateSpecSources } from "#scripts/specs/profile.ts";
 import {
   expectInvalid,
@@ -11,7 +11,7 @@ import {
 } from "./profile-fixture.ts";
 
 describe("Cucumber specification profile", () => {
-  test("builds a stable story catalog from valid Gherkin", () => {
+  it("builds a stable story catalog from valid Gherkin", () => {
     const first = validateSpecSources([source()], registry);
     const second = validateSpecSources([source()], registry);
 
@@ -50,7 +50,7 @@ describe("Cucumber specification profile", () => {
     ]);
   });
 
-  test("sorts sources before building the catalog", () => {
+  it("sorts sources before building the catalog", () => {
     const second = source(
       validFeature
         .replaceAll("payments.capacity-after-payment", "payments.other")
@@ -68,13 +68,13 @@ describe("Cucumber specification profile", () => {
     ]);
   });
 
-  test("reports malformed Gherkin at its source", () => {
+  it("reports malformed Gherkin at its source", () => {
     expect(() =>
       validateSpecSources([source("Feature Broken")], registry),
     ).toThrow("specs/payments/capacity.feature:1");
   });
 
-  test("requires one known story owner risk actor and edition", () => {
+  it("requires one known story owner risk actor and edition", () => {
     const cases = [
       ["@story:payments.capacity-after-payment\n", "", "@story:"],
       ["@owner:payments", "@owner:unknown", "@owner:unknown"],
@@ -89,7 +89,7 @@ describe("Cucumber specification profile", () => {
     }
   });
 
-  test("rejects duplicate singular Feature tags and unknown tags", () => {
+  it("rejects duplicate singular Feature tags and unknown tags", () => {
     expect(() =>
       validateSpecSources(
         [source(replace("@owner:payments", "@owner:payments @owner:payments"))],
@@ -111,7 +111,7 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("requires every Scenario to belong to a described Rule", () => {
+  it("requires every Scenario to belong to a described Rule", () => {
     expect(() =>
       validateSpecSources(
         [
@@ -137,7 +137,7 @@ describe("Cucumber specification profile", () => {
     ).toThrow("Rule description is required");
   });
 
-  test("requires stable Rule and Scenario ids", () => {
+  it("requires stable Rule and Scenario ids", () => {
     expect(() =>
       validateSpecSources(
         [source(replace("  @rule:payments.available-place-is-booked\n", ""))],
@@ -152,7 +152,7 @@ describe("Cucumber specification profile", () => {
     ).toThrow("@case:");
   });
 
-  test("rejects duplicate ids across files", () => {
+  it("rejects duplicate ids across files", () => {
     expect(() =>
       validateSpecSources(
         [source(), source(validFeature, "specs/payments/duplicate.feature")],
@@ -161,14 +161,14 @@ describe("Cucumber specification profile", () => {
     ).toThrow("Duplicate @story:payments.capacity-after-payment");
   });
 
-  test("rejects the same id across metadata kinds", () => {
+  it("rejects the same id across metadata kinds", () => {
     expectInvalid(
       replace("payment.place-available", "payments.capacity-after-payment"),
       "Duplicate @case:payments.capacity-after-payment",
     );
   });
 
-  test("validates Scenario Outline case ids and placeholders", () => {
+  it("validates Scenario Outline case ids and placeholders", () => {
     expect(
       validateSpecSources(
         [source(outlineFeature)],
@@ -212,14 +212,14 @@ describe("Cucumber specification profile", () => {
     ).not.toThrow();
   });
 
-  test("rejects a Scenario Outline without Examples", () => {
+  it("rejects a Scenario Outline without Examples", () => {
     expectInvalid(
       outlineFeature.replace(/\n {6}Examples:[\s\S]*$/, "\n"),
       "Scenario Outline needs Examples",
     );
   });
 
-  test("rejects a Scenario Outline without an authored placeholder", () => {
+  it("rejects a Scenario Outline without an authored placeholder", () => {
     expectInvalid(
       outlineFeature
         .replace("Payment result <case_id>", "Payment result")
@@ -228,14 +228,14 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("rejects whitespace around a placeholder name", () => {
+  it("rejects whitespace around a placeholder name", () => {
     expectInvalid(
       outlineFeature.replace("<places>", "< places >"),
       "No Examples column for placeholder < places >",
     );
   });
 
-  test("rejects Examples on a plain Scenario", () => {
+  it("rejects Examples on a plain Scenario", () => {
     expectInvalid(
       `${validFeature}
       Examples:
@@ -246,14 +246,14 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("rejects a Scenario without steps", () => {
+  it("rejects a Scenario without steps", () => {
     expectInvalid(
       validFeature.replace(/\n {6}Given[\s\S]*$/, "\n"),
       "Scenario needs a step",
     );
   });
 
-  test("rejects misplaced tags on Examples", () => {
+  it("rejects misplaced tags on Examples", () => {
     expectInvalid(
       outlineFeature.replace(
         "      Examples:",
@@ -263,7 +263,7 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("rejects malformed and misplaced metadata tags", () => {
+  it("rejects malformed and misplaced metadata tags", () => {
     expectInvalid(
       replace("@risk:high", "@risk:high @surface"),
       "Unknown tag @surface",
@@ -278,7 +278,7 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("rejects incomplete and inconsistent Examples tables", () => {
+  it("rejects incomplete and inconsistent Examples tables", () => {
     expectInvalid(
       outlineFeature.replace(/ {8}\| payment\.one-left[\s\S]*$/, ""),
       "Scenario Outline needs Examples",
@@ -335,7 +335,7 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("keeps Outline ids only in Examples", () => {
+  it("keeps Outline ids only in Examples", () => {
     expectInvalid(
       outlineFeature.replace(
         "    Scenario Outline:",
@@ -345,7 +345,7 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("requires executable Rules and a described Feature", () => {
+  it("requires executable Rules and a described Feature", () => {
     expectInvalid(
       validFeature.replace(
         / {4}@case:[\s\S]*$/,
@@ -369,7 +369,7 @@ describe("Cucumber specification profile", () => {
     );
   });
 
-  test("allows a Feature and Rule Background", () => {
+  it("allows a Feature and Rule Background", () => {
     const withBackgrounds = validFeature
       .replace(
         "  @rule:",
@@ -384,11 +384,11 @@ describe("Cucumber specification profile", () => {
     ).toHaveLength(1);
   });
 
-  test("requires a Feature in each source", () => {
+  it("requires a Feature in each source", () => {
     expectInvalid("# This file has no Feature\n", "Feature is required");
   });
 
-  test("keeps registered surfaces at their authored scope", () => {
+  it("keeps registered surfaces at their authored scope", () => {
     const scoped = outlineFeature
       .replace("@risk:high", "@risk:high @surface:webhook")
       .replace("  @rule:", "  @surface:return\n  @rule:")
@@ -406,7 +406,7 @@ describe("Cucumber specification profile", () => {
     ]);
   });
 
-  test("rejects malformed ids", () => {
+  it("rejects malformed ids", () => {
     expect(() =>
       validateSpecSources(
         [source(replace("payment.place-available", "Payment.place"))],

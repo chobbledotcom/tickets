@@ -6,7 +6,7 @@
 // generates the same cases; the zones and instants are fixed, so the
 // properties never read the wall clock or the ambient timezone.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as fc from "fast-check";
 import { addDays } from "#shared/dates.ts";
 import {
@@ -86,7 +86,7 @@ const expectDayBoundaries = (tz: string, day: string): void => {
 };
 
 describe("timezone conversion properties", () => {
-  test("a day start in any supported zone labels back as that day", () => {
+  it("a day start in any supported zone labels back as that day", () => {
     fc.assert(
       fc.property(anyDay, fc.constantFrom(...ZONES), (day, tz) => {
         expectDayBoundaries(tz, day);
@@ -95,7 +95,7 @@ describe("timezone conversion properties", () => {
     );
   });
 
-  test("each zone's own DST transition days hold both day boundaries", () => {
+  it("each zone's own DST transition days hold both day boundaries", () => {
     // Sampled day/zone pairs can miss the date a zone actually transitions
     // on, so every zone's 2026 spring-forward and fall-back days are named
     // here with their own zone.
@@ -118,7 +118,7 @@ describe("timezone conversion properties", () => {
     }
   });
 
-  test("the two local renderers agree on every instant and zone", () => {
+  it("the two local renderers agree on every instant and zone", () => {
     fc.assert(
       fc.property(epochMs, fc.constantFrom(...ZONES), (ms, tz) => {
         const iso = new Date(ms).toISOString();
@@ -130,7 +130,7 @@ describe("timezone conversion properties", () => {
     );
   });
 
-  test("the short formatter is total and well-shaped everywhere", () => {
+  it("the short formatter is total and well-shaped everywhere", () => {
     fc.assert(
       fc.property(epochMs, fc.constantFrom(...ZONES), (ms, tz) => {
         const rendered = formatDatetimeShortInTz(

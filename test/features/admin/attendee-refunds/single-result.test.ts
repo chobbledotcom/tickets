@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { singleRefundResultError } from "#routes/admin/attendee-refunds/single-result.ts";
 import type { RefundBatchResult } from "#routes/admin/refunds/provider.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
@@ -76,14 +76,14 @@ const ERROR_RESULTS: readonly ErrorResultCase[] = [
 
 describe("single refund result", () => {
   for (const { message, name, result, url } of ERROR_RESULTS) {
-    test(`sends ${name} to its safe page`, async () => {
+    it(`sends ${name} to its safe page`, async () => {
       const response = await singleRefundResultError(result, ATTENDEE_ID, "");
       expect(response).not.toBeNull();
       expectRedirectWithFlash(url, message, false)(requireResponse(response));
     });
   }
 
-  test("honours an Actions return URL", async () => {
+  it("honours an Actions return URL", async () => {
     const response = await singleRefundResultError(
       { kind: "blocked", reason: "refund_in_progress" },
       ATTENDEE_ID,
@@ -96,7 +96,7 @@ describe("single refund result", () => {
     )(requireResponse(response));
   });
 
-  test("needs no error page after one complete refund", async () => {
+  it("needs no error page after one complete refund", async () => {
     const response = await singleRefundResultError(
       counts({ refundedCount: 1 }),
       ATTENDEE_ID,

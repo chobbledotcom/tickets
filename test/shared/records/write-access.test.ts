@@ -1,7 +1,7 @@
 /** What one writer can set on this site now, from the site's own state. */
 
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { LISTING_WRITE_KEYS } from "#shared/records/listing-fields.ts";
@@ -40,7 +40,7 @@ describeWithEnv("write access", { db: true }, () => {
     setDemoModeForTest(false);
   });
 
-  test("a site with every field feature on closes no feature", () => {
+  it("a site with every field feature on closes no feature", () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     settings.setForTest(
       featureSetting("attributes", "logistics", "subscriptions"),
@@ -59,7 +59,7 @@ describeWithEnv("write access", { db: true }, () => {
     expect([...closedFieldsFor(LISTING_WRITE_KEYS, "owner")]).toEqual([]);
   });
 
-  test("each field feature follows its own switch", () => {
+  it("each field feature follows its own switch", () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
     const featuresWith = (
       ...on: ("attributes" | "logistics" | "subscriptions")[]
@@ -81,14 +81,14 @@ describeWithEnv("write access", { db: true }, () => {
     ]);
   });
 
-  test("site building follows CAN_BUILD_SITES alone", () => {
+  it("site building follows CAN_BUILD_SITES alone", () => {
     settings.setForTest(featureSetting("attributes", "logistics"));
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
 
     expect(writeAccessFor("owner").features.builder).toBe(true);
   });
 
-  test("each lock follows the writer and the demo", () => {
+  it("each lock follows the writer and the demo", () => {
     const locksOf = (level: "editor" | "manager" | "owner" | undefined) =>
       writeAccessFor(level).locks;
 
@@ -107,7 +107,7 @@ describeWithEnv("write access", { db: true }, () => {
     expect(locksOf("owner").demo).toBe(true);
   });
 
-  test("an answer on a bare site leaves out every key of a feature that is off", () => {
+  it("an answer on a bare site leaves out every key of a feature that is off", () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
     settings.setForTest(featureSetting());
 
@@ -117,7 +117,7 @@ describeWithEnv("write access", { db: true }, () => {
     });
   });
 
-  test("a manager on a bare site cannot set the feature keys or the owner key", () => {
+  it("a manager on a bare site cannot set the feature keys or the owner key", () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
     settings.setForTest(featureSetting("attributes"));
 

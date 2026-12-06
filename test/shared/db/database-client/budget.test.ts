@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   executeBatch,
   queryBatch,
@@ -20,7 +20,7 @@ describe("primary pipeline budget and retries", () => {
   afterEach(() => setDb(null));
 
   for (const scoped of [false, true]) {
-    test(`charges one call for ${scoped ? "scoped" : "explicit"} primary reads`, async () => {
+    it(`charges one call for ${scoped ? "scoped" : "explicit"} primary reads`, async () => {
       using _env = withEnv({ DB_URL: "libsql://pipeline.test" });
       using remote = hranaTestDatabase();
       setDb(remote.client);
@@ -43,7 +43,7 @@ describe("primary pipeline budget and retries", () => {
   }
 
   for (const status of [421, 502, 503, 504]) {
-    test(`retries the whole primary read after HTTP ${status}`, async () => {
+    it(`retries the whole primary read after HTTP ${status}`, async () => {
       let attempts = 0;
       using remote = hranaTestDatabase({
         reply: (body) =>
@@ -67,7 +67,7 @@ describe("primary pipeline budget and retries", () => {
     });
   }
 
-  test("does not replay a native write after an upstream failure", async () => {
+  it("does not replay a native write after an upstream failure", async () => {
     using remote = hranaTestDatabase({
       reply: () => new Response(null, { status: 503 }),
     });

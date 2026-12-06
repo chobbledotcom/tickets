@@ -4,7 +4,7 @@
  * functions across every stored shape; this file pins the fine grain. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { openPaymentReview } from "#payment/review.ts";
 import type { PaymentRowState } from "#payment/row-state.ts";
 import {
@@ -33,7 +33,7 @@ const claimed = (rest: Omit<PaymentRowState, "claim"> = {}): PaymentRowState =>
 const release: PaymentRowSettlement = { claim: "release", phase: "checking" };
 
 describe("payment > row transitions", () => {
-  test("the checking fence copies the attendee set and stamps its identity", () => {
+  it("the checking fence copies the attendee set and stamps its identity", () => {
     expect(CLAIM).toEqual({
       attendeeIds: [4, 7],
       commandId: COMMAND,
@@ -43,7 +43,7 @@ describe("payment > row transitions", () => {
     });
   });
 
-  test("claimHeldBy accepts only the exact hold", () => {
+  it("claimHeldBy accepts only the exact hold", () => {
     const held = { ...HELD, phase: "checking" as const };
     expect(claimHeldBy(CLAIM, held)).toBe(true);
     expect(claimHeldBy(undefined, held)).toBe(false);
@@ -51,12 +51,12 @@ describe("payment > row transitions", () => {
     expect(claimHeldBy(CLAIM, { ...held, heldSince: RETURNED_AT })).toBe(false);
   });
 
-  test("granting overwrites an admitted stale fence in place", () => {
+  it("granting overwrites an admitted stale fence in place", () => {
     const stale = { ...CLAIM, commandId: "stale-run" };
     expect(grantClaim({ claim: stale }, CLAIM)).toEqual({ claim: CLAIM });
   });
 
-  test("a settlement that does not hold the row settles nothing", () => {
+  it("a settlement that does not hold the row settles nothing", () => {
     expect(settledRowState({}, release, HELD, RETURNED_AT)).toBeNull();
     expect(
       settledRowState(
@@ -76,7 +76,7 @@ describe("payment > row transitions", () => {
     ).toBeNull();
   });
 
-  test("a plain release keeps everything else on the row", () => {
+  it("a plain release keeps everything else on the row", () => {
     const review = openPaymentReview({ kind: "shared_reference" });
     const state = claimed({ review, unrecorded: { returnedAt: RETURNED_AT } });
     expect(settledRowState(state, release, HELD, "ignored")).toEqual({
@@ -85,14 +85,14 @@ describe("payment > row transitions", () => {
     });
   });
 
-  test("recording the money takes the books-behind word off", () => {
+  it("recording the money takes the books-behind word off", () => {
     const state = claimed({ unrecorded: { returnedAt: RETURNED_AT } });
     expect(
       settledRowState(state, { ...release, books: "recorded" }, HELD, "x"),
     ).toEqual({});
   });
 
-  test("finding unrecorded money keeps the date the first mark stored", () => {
+  it("finding unrecorded money keeps the date the first mark stored", () => {
     const first = settledRowState(
       claimed(),
       { ...release, books: "unrecorded" },
@@ -109,7 +109,7 @@ describe("payment > row transitions", () => {
     expect(again).toEqual({ unrecorded: { returnedAt: RETURNED_AT } });
   });
 
-  test("resolving a review the row does not hold keeps the one it does", () => {
+  it("resolving a review the row does not hold keeps the one it does", () => {
     const review = openPaymentReview({
       kind: "partially_returned_obligation",
     });
@@ -127,7 +127,7 @@ describe("payment > row transitions", () => {
     ).toEqual({ review });
   });
 
-  test("resolving the review the row holds takes it off", () => {
+  it("resolving the review the row holds takes it off", () => {
     const review = openPaymentReview({ kind: "shared_reference" });
     expect(
       settledRowState(
@@ -142,7 +142,7 @@ describe("payment > row transitions", () => {
     ).toEqual({});
   });
 
-  test("re-opening the same reason keeps the case the owner already saw", () => {
+  it("re-opening the same reason keeps the case the owner already saw", () => {
     const seen = {
       ...openPaymentReview({ kind: "shared_reference" }),
       acknowledgedAt: RETURNED_AT,
@@ -160,7 +160,7 @@ describe("payment > row transitions", () => {
     ).toEqual({ review: seen });
   });
 
-  test("a different reason replaces the case with a fresh unseen one", () => {
+  it("a different reason replaces the case with a fresh unseen one", () => {
     const old = openPaymentReview({ kind: "shared_reference" });
     const settled = settledRowState(
       claimed({ review: old }),
@@ -176,10 +176,10 @@ describe("payment > row transitions", () => {
     );
     expect(settled?.review?.reason.kind).toBe("partially_returned_obligation");
     expect(settled?.review?.caseId).not.toBe(old.caseId);
-    expect(settled?.review?.acknowledgedAt).toBeUndefined();
+    expect(settled?.review?.acknowledgedAt).toBe(undefined);
   });
 
-  test("a terminal outcome lands only on a slot with no live work", () => {
+  it("a terminal outcome lands only on a slot with no live work", () => {
     expect(withOutcome({}, { error: "Card declined" })).toEqual({
       outcome: { error: "Card declined" },
     });

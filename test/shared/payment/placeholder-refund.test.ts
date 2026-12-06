@@ -3,14 +3,14 @@
  * system note names the reason, the code, and the ledger link. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   placeholderRefund,
   placeholderRefundNote,
 } from "#payment/placeholder-refund.ts";
 
 describe("payment > placeholder refund reasons", () => {
-  test("every code carries exactly its wording and alert", () => {
+  it("every code carries exactly its wording and alert", () => {
     const specs = (
       [
         "capacity_full",
@@ -65,7 +65,7 @@ describe("payment > placeholder refund reasons", () => {
     ]);
   });
 
-  test("a spec carries its code, wording, and detail", () => {
+  it("a spec carries its code, wording, and detail", () => {
     expect(
       placeholderRefund("malformed_charge")("session cs_1 unreadable"),
     ).toEqual({
@@ -81,7 +81,7 @@ describe("payment > placeholder refund reasons", () => {
     });
   });
 
-  test("the refunded note says the money went back and names the ledger", () => {
+  it("the refunded note says the money went back and names the ledger", () => {
     const note = placeholderRefundNote(
       7,
       placeholderRefund("malformed_charge")("x"),
@@ -92,7 +92,7 @@ describe("payment > placeholder refund reasons", () => {
     );
   });
 
-  test("the unrefunded note points at Refund recovery instead", () => {
+  it("the unrefunded note points at Refund recovery instead", () => {
     const note = placeholderRefundNote(
       9,
       placeholderRefund("sold_out")("x"),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -77,7 +77,7 @@ describeSquare(() => {
   const errors = setupErrorSpy();
 
   describe("refundCharge", () => {
-    test("uses the admitted charge without reading the payment again", async () => {
+    it("uses the admitted charge without reading the payment again", async () => {
       await withSquareClient(
         {
           refundsRefundPayment: () =>
@@ -118,7 +118,7 @@ describeSquare(() => {
       );
     });
 
-    test("reports a named PENDING refund as accepted", async () => {
+    it("reports a named PENDING refund as accepted", async () => {
       expect(await refundOutcomeFor(squareRefund("PENDING"))).toEqual({
         amount: gbp(4200),
         kind: "accepted",
@@ -138,7 +138,7 @@ describeSquare(() => {
       ["REJECTED", "rejected"],
       ["FAILED", "failed"],
     ] as const) {
-      test(`reports ${status} as ${reason}`, async () => {
+      it(`reports ${status} as ${reason}`, async () => {
         expect(await refundOutcomeFor(squareRefund(status))).toEqual({
           kind: "rejected",
           reason,
@@ -146,7 +146,7 @@ describeSquare(() => {
       });
     }
 
-    test("keeps a refund for another payment uncertain", async () => {
+    it("keeps a refund for another payment uncertain", async () => {
       expect(
         await refundOutcomeFor(
           squareRefund("COMPLETED", { paymentId: "pay_other" }),
@@ -158,7 +158,7 @@ describeSquare(() => {
       ["amount", { amount: 4199n, currency: "GBP" }],
       ["currency", { amount: 4200n, currency: "USD" }],
     ] as const) {
-      test(`keeps a refund with the wrong ${name} uncertain`, async () => {
+      it(`keeps a refund with the wrong ${name} uncertain`, async () => {
         expect(
           await refundOutcomeFor(squareRefund("COMPLETED", { amountMoney })),
         ).toEqual({ kind: "uncertain", reason: "mismatched_money" });
@@ -182,7 +182,7 @@ describeSquare(() => {
         }),
       ],
     ] as const) {
-      test(`keeps a ${name} answer uncertain`, async () => {
+      it(`keeps a ${name} answer uncertain`, async () => {
         const outcome = await withSquareAnswer(body, () =>
           squareApi.refundCharge(refundRequest()),
         );
@@ -195,7 +195,7 @@ describeSquare(() => {
       });
     }
 
-    test("reuses the idempotency key for the same payment", async () => {
+    it("reuses the idempotency key for the same payment", async () => {
       await withSquareClient(
         {
           refundsRefundPayment: () => Promise.resolve(squareRefund("PENDING")),

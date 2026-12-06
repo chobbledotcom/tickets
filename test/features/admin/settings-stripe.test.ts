@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
@@ -76,7 +76,7 @@ describeAdminSettings(() => {
       ["rejects invalid stripe key format", "invalid_key_123"],
       ["rejects restricted key format", "rk_test_abc123"],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         await settings.update.paymentProvider("stripe");
         const { response } = await adminFormPost("/admin/settings/stripe", {
           stripeSecretKey: key,
@@ -85,7 +85,7 @@ describeAdminSettings(() => {
       });
     }
 
-    test("updates Stripe key successfully", async () => {
+    it("updates Stripe key successfully", async () => {
       await stubWebhookAndPostStripe(
         "sk_test_new_key_123",
         async (response) => {
@@ -100,7 +100,7 @@ describeAdminSettings(() => {
       );
     });
 
-    test("settings page shows Stripe is not configured initially", async () => {
+    it("settings page shows Stripe is not configured initially", async () => {
       await settings.update.paymentProvider("stripe");
       await expectHtml(await adminGet("/admin/settings"), {
         contains: [
@@ -113,7 +113,7 @@ describeAdminSettings(() => {
       });
     });
 
-    test("settings page shows Stripe is configured after setting key", async () => {
+    it("settings page shows Stripe is configured after setting key", async () => {
       await stubWebhookAndPostStripe("sk_test_configured", async () => {
         await expectHtml(await adminGet("/admin/settings"), {
           contains: [
@@ -125,19 +125,19 @@ describeAdminSettings(() => {
       });
     });
 
-    test("settings page shows test mode badge for sk_test_ key", async () => {
+    it("settings page shows test mode badge for sk_test_ key", async () => {
       await stubWebhookAndPostStripe("sk_test_mode_check", async () => {
         await expectStripeModeBadge(await adminGet("/admin/settings"), "test");
       });
     });
 
-    test("settings page shows live mode badge for sk_live_ key", async () => {
+    it("settings page shows live mode badge for sk_live_ key", async () => {
       await stubWebhookAndPostStripe("sk_live_mode_check", async () => {
         await expectStripeModeBadge(await adminGet("/admin/settings"), "live");
       });
     });
 
-    test("backfills mode indicator when key exists but mode was never stored", async () => {
+    it("backfills mode indicator when key exists but mode was never stored", async () => {
       // Simulate pre-sentinel setup: key stored directly without mode
       await settings.update.stripe.secretKey("sk_test_backfill");
       await settings.update.paymentProvider("stripe");
@@ -147,7 +147,7 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/stripe/test", () => {
-    test("returns JSON lines when API key is not configured", async () => {
+    it("returns JSON lines when API key is not configured", async () => {
       await postStripeTest(
         {
           apiKey: { error: "No Stripe secret key configured", valid: false },
@@ -164,7 +164,7 @@ describeAdminSettings(() => {
       );
     });
 
-    test("returns success when API key and webhooks are valid", async () => {
+    it("returns success when API key and webhooks are valid", async () => {
       await postStripeTest(
         {
           apiKey: { mode: "test", valid: true },
@@ -191,7 +191,7 @@ describeAdminSettings(() => {
       );
     });
 
-    test("returns partial failure when API key valid but no webhooks", async () => {
+    it("returns partial failure when API key valid but no webhooks", async () => {
       await postStripeTest(
         {
           apiKey: { mode: "test", valid: true },
@@ -210,7 +210,7 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/stripe (webhook setup failure)", () => {
-    test("shows error when webhook setup fails", async () => {
+    it("shows error when webhook setup fails", async () => {
       const mockSetupWebhook = stub(stripeApi, "setupWebhookEndpoint", () =>
         Promise.resolve({
           error: "Connection refused",
@@ -235,7 +235,7 @@ describeAdminSettings(() => {
       }
     });
 
-    test("surfaces cleanup failure after saving all new credentials", async () => {
+    it("surfaces cleanup failure after saving all new credentials", async () => {
       await activateStripe("whsec_old", "we_old", "sk_test_old_key");
       await settings.update.paymentProvider("square");
 
@@ -299,7 +299,7 @@ describeAdminSettings(() => {
     ];
 
     for (const entry of rotationCases) {
-      test(entry.name, async () => {
+      it(entry.name, async () => {
         await activateStripe("whsec_old", "we_old", entry.oldKey);
         await withMocks(
           () => ({
@@ -332,7 +332,7 @@ describeAdminSettings(() => {
     }
   });
 
-  test("logs activity when Stripe key is configured", async () => {
+  it("logs activity when Stripe key is configured", async () => {
     await stubWebhookAndPostStripe("sk_test_log_key", async () => {
       const logs = await getAllActivityLog();
       expect(

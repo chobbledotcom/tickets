@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getNoteRows, getNotesFor } from "#db/notes/queries.ts";
 import { type NoteTarget, noteTargets } from "#db/notes/target.ts";
 import { t } from "#i18n";
@@ -70,7 +70,7 @@ const expectNotes = async (
 
 const noteRoutesSuite = (kind: NoteKind): void => {
   describeWithEnv(`admin > ${kind.label} notes routes`, { db: true }, () => {
-    test("GET renders the add-note form for an existing record", async () => {
+    it("GET renders the add-note form for an existing record", async () => {
       const { id } = await kind.create("What size?");
       const response = await adminGet(kind.notePath(id));
       expect(response.status).toBe(200);
@@ -78,13 +78,13 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       expectIncludesAll(html, [`action="${kind.notePath(id)}"`, 'name="note"']);
     });
 
-    test("GET on a missing record is a 404", async () => {
+    it("GET on a missing record is a 404", async () => {
       const missing = kind.notePath(999999);
       const response = await adminGet(missing);
       expect(response.status).toBe(404);
     });
 
-    test("POST creates an owner note and returns to the record page", async () => {
+    it("POST creates an owner note and returns to the record page", async () => {
       const { id } = await kind.create("Noted record");
       const { response } = await adminFormPost(kind.notePath(id), {
         note: "Check the wording before the season",
@@ -98,7 +98,7 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       await expectNotes(kind, id, ["Check the wording before the season"]);
     });
 
-    test("keeps notes from an editor, the staff floor the routes declare", async () => {
+    it("keeps notes from an editor, the staff floor the routes declare", async () => {
       const { id } = await kind.create("Editor refused");
       const { cookie } = await createTestEditorSession();
       const response = await postFormAs(kind.notePath(id), cookie, {
@@ -117,7 +117,7 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       assert(!html.includes(kind.notePath(id)));
     });
 
-    test("POST with a blank note re-renders the form with an error and saves nothing", async () => {
+    it("POST with a blank note re-renders the form with an error and saves nothing", async () => {
       const { id } = await kind.create("Blank note");
       const { response } = await adminFormPost(kind.notePath(id), {
         note: "   ",
@@ -127,14 +127,14 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       expect(await getNoteRows(kind.entity, [id])).toEqual([]);
     });
 
-    test("POST on a missing record is a 404", async () => {
+    it("POST on a missing record is a 404", async () => {
       const { response } = await adminFormPost(kind.notePath(999999), {
         note: "orphan",
       });
       expect(response.status).toBe(404);
     });
 
-    test("GET renders the are-you-sure delete page for a note", async () => {
+    it("GET renders the are-you-sure delete page for a note", async () => {
       const { id } = await kind.create("Deletable note");
       await adminFormPost(kind.notePath(id), { note: "deletable" });
       const [row] = await getNoteRows(kind.entity, [id]);
@@ -147,13 +147,13 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       assert(!html.includes('name="confirmIdentifier"'));
     });
 
-    test("GET delete on a missing note is a 404", async () => {
+    it("GET delete on a missing note is a 404", async () => {
       const { id } = await kind.create("Missing note");
       const response = await adminGet(`${kind.notePath(id)}/424242/delete`);
       expect(response.status).toBe(404);
     });
 
-    test("POST delete removes the note and returns to the record page", async () => {
+    it("POST delete removes the note and returns to the record page", async () => {
       const { id } = await kind.create("Delete the note");
       await adminFormPost(kind.notePath(id), { note: "to be deleted" });
       const [row] = await getNoteRows(kind.entity, [id]);
@@ -169,7 +169,7 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       expect(await getNoteRows(kind.entity, [id])).toEqual([]);
     });
 
-    test("POST delete on a missing note is a 404", async () => {
+    it("POST delete on a missing note is a 404", async () => {
       const { id } = await kind.create("Missing note delete");
       const { response } = await adminFormPost(
         `${kind.notePath(id)}/424242/delete`,

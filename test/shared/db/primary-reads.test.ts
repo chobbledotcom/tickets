@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   createPrimaryCacheRefill,
   mustReadFromPrimary,
@@ -27,7 +27,7 @@ const refillHarness = (catchUpMs?: number) => {
 };
 
 describe("db > primary reads", () => {
-  test("uses the primary only inside its async scope", async () => {
+  it("uses the primary only inside its async scope", async () => {
     expect(mustReadFromPrimary()).toBe(false);
 
     await runWithPrimaryReads(async () => {
@@ -38,7 +38,7 @@ describe("db > primary reads", () => {
     expect(mustReadFromPrimary()).toBe(false);
   });
 
-  test("cache refills use the primary only during the catch-up window", async () => {
+  it("cache refills use the primary only during the catch-up window", async () => {
     const { clock, fetch, reads, refill } = refillHarness(10);
 
     await refill.fetch(fetch);
@@ -52,7 +52,7 @@ describe("db > primary reads", () => {
     expect(reads).toEqual([false, true, true, false]);
   });
 
-  test("the default catch-up window is the module's 30 seconds", async () => {
+  it("the default catch-up window is the module's 30 seconds", async () => {
     const { clock, fetch, reads, refill } = refillHarness();
     // No catchUpMs argument: the module default (30_000ms) must hold the
     // primary reads for a fresh replica's real catch-up time.
@@ -65,7 +65,7 @@ describe("db > primary reads", () => {
     expect(reads).toEqual([true, false]);
   });
 
-  test("reads the replica before any invalidation", async () => {
+  it("reads the replica before any invalidation", async () => {
     const { fetch, reads, refill } = refillHarness(10);
 
     await refill.fetch(fetch);
@@ -73,7 +73,7 @@ describe("db > primary reads", () => {
     expect(reads).toEqual([false]);
   });
 
-  test("each invalidation sets its window from its own moment", async () => {
+  it("each invalidation sets its window from its own moment", async () => {
     const { clock, fetch, reads, refill } = refillHarness(10);
 
     refill.afterInvalidation(true);

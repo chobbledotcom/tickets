@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   detailHtml,
   registerListingTemplateHooks,
@@ -11,12 +11,12 @@ import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 describe("adminListingPage export button", () => {
   registerListingTemplateHooks();
 
-  test("renders export CSV button", () => {
+  it("renders export CSV button", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 2 }));
     expectIncludesAll(html, ["/admin/listing/1/export", "Export CSV"]);
   });
 
-  test("the export link carries the active check-in filter", () => {
+  it("the export link carries the active check-in filter", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 1 }), {
       activeFilter: "in",
       attendees: [testAttendee({ checked_in: 1 })],
@@ -43,12 +43,12 @@ describe("adminListingPage filter links", () => {
     testAttendee({ checked_in: 0, id: 2, name: "Not Checked In User" }),
   ];
 
-  test("renders All / Checked In / Checked Out links", () => {
+  it("renders All / Checked In / Checked Out links", () => {
     const html = linkHtml();
     expectIncludesAll(html, ["All", "Checked In", "Checked Out"]);
   });
 
-  test("bolds All when no filter is active", () => {
+  it("bolds All when no filter is active", () => {
     const html = linkHtml();
     expectIncludesAll(html, [
       "<strong><u>All</u></strong>",
@@ -57,7 +57,7 @@ describe("adminListingPage filter links", () => {
     ]);
   });
 
-  test("bolds Checked In when filter is in", () => {
+  it("bolds Checked In when filter is in", () => {
     const html = linkHtml("in");
     expectIncludesAll(html, [
       "<strong><u>Checked In</u></strong>",
@@ -65,12 +65,12 @@ describe("adminListingPage filter links", () => {
     ]);
   });
 
-  test("bolds Checked Out when filter is out", () => {
+  it("bolds Checked Out when filter is out", () => {
     const html = linkHtml("out");
     assertStringIncludes(html, "<strong><u>Checked Out</u></strong>");
   });
 
-  test("filters to only checked-in attendees when filter is in", () => {
+  it("filters to only checked-in attendees when filter is in", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 2 }), {
       activeFilter: "in",
       attendees: namedPair(),
@@ -79,7 +79,7 @@ describe("adminListingPage filter links", () => {
     assert(!html.includes("Not Checked In User"));
   });
 
-  test("filters to only checked-out attendees when filter is out", () => {
+  it("filters to only checked-out attendees when filter is out", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 2 }), {
       activeFilter: "out",
       attendees: [
@@ -91,7 +91,7 @@ describe("adminListingPage filter links", () => {
     assertStringIncludes(html, "Bob Remote");
   });
 
-  test("shows all attendees when filter is all", () => {
+  it("shows all attendees when filter is all", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 2 }), {
       activeFilter: "all",
       attendees: namedPair(),
@@ -99,7 +99,7 @@ describe("adminListingPage filter links", () => {
     expectIncludesAll(html, ["Checked In User", "Not Checked In User"]);
   });
 
-  test("includes return_filter hidden field in checkin form", () => {
+  it("includes return_filter hidden field in checkin form", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 1 }), {
       activeFilter: "in",
       attendees: [testAttendee({ checked_in: 1 })],
@@ -111,7 +111,7 @@ describe("adminListingPage filter links", () => {
 describe("adminListingPage add attendee", () => {
   registerListingTemplateHooks();
 
-  test("offers the add-attendee form beneath the roster", () => {
+  it("offers the add-attendee form beneath the roster", () => {
     const html = detailHtml(testListingWithCount({ attendeeCount: 0 }));
     assertStringIncludes(html, 'id="add-attendee"');
   });
@@ -127,7 +127,7 @@ describe("adminListingPage failed payments", () => {
     testAttendee({ id: 2, payment_id: "", price_paid: "1000" }),
   ];
 
-  test("shows Failed Payments section when incomplete attendees exist", () => {
+  it("shows Failed Payments section when incomplete attendees exist", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 3, unitPrice: 1000 }),
       { attendees: paidPlusFailed() },
@@ -139,7 +139,7 @@ describe("adminListingPage failed payments", () => {
     ]);
   });
 
-  test("hides Failed Payments section when no incomplete attendees", () => {
+  it("hides Failed Payments section when no incomplete attendees", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 1, unitPrice: 1000 }),
       {
@@ -151,7 +151,7 @@ describe("adminListingPage failed payments", () => {
     assert(!html.includes("Failed Payments"));
   });
 
-  test("hides Failed Payments section when an empty-payment-id attendee has a processed reference", () => {
+  it("hides Failed Payments section when an empty-payment-id attendee has a processed reference", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 1, unitPrice: 1000 }),
       {
@@ -165,7 +165,7 @@ describe("adminListingPage failed payments", () => {
     assertStringIncludes(html, "John Doe");
   });
 
-  test("hides Failed Payments section for free listings", () => {
+  it("hides Failed Payments section for free listings", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 1, unitPrice: 0 }),
       { attendees: [testAttendee({ id: 1, price_paid: "0" })] },
@@ -173,7 +173,7 @@ describe("adminListingPage failed payments", () => {
     assert(!html.includes("Failed Payments"));
   });
 
-  test("excludes incomplete attendees from attendee count", () => {
+  it("excludes incomplete attendees from attendee count", () => {
     const html = detailHtml(
       testListingWithCount({
         attendeeCount: 3,
@@ -186,7 +186,7 @@ describe("adminListingPage failed payments", () => {
     assertStringIncludes(html, "2 / 100");
   });
 
-  test("excludes incomplete attendees from checked-in count", () => {
+  it("excludes incomplete attendees from checked-in count", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 2, unitPrice: 1000 }),
       {
@@ -210,7 +210,7 @@ describe("adminListingPage failed payments", () => {
     assertStringIncludes(html, "1 / 1");
   });
 
-  test("excludes incomplete attendees from revenue", () => {
+  it("excludes incomplete attendees from revenue", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 2, unitPrice: 1000 }),
       {
@@ -224,7 +224,7 @@ describe("adminListingPage failed payments", () => {
     assert(!html.includes("£30"));
   });
 
-  test("failed payments table has delete button but no check-in or refund", () => {
+  it("failed payments table has delete button but no check-in or refund", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 1, unitPrice: 1000 }),
       {
@@ -255,14 +255,14 @@ describe("adminListingPage failed payments", () => {
 describe("adminListingPage Renewal tag", () => {
   registerListingTemplateHooks();
 
-  test("renders Renewal tag for tier listings with months_per_unit > 0", () => {
+  it("renders Renewal tag for tier listings with months_per_unit > 0", () => {
     const html = detailHtml(testListingWithCount({ monthsPerUnit: 3 }), {
       allowedDomain: "",
     });
     assertStringIncludes(html, "Renewal");
   });
 
-  test("does not render Renewal tag for listings with months_per_unit = 0", () => {
+  it("does not render Renewal tag for listings with months_per_unit = 0", () => {
     const html = detailHtml(testListingWithCount({ monthsPerUnit: 0 }), {
       allowedDomain: "",
     });
@@ -291,14 +291,14 @@ describe("adminListingPage daily roster detail table", () => {
       }),
     });
 
-  test("shows the revenue row for a paid listing", () => {
+  it("shows the revenue row for a paid listing", () => {
     const html = dailyRosterHtml(1000, [
       testAttendee({ id: 1, payment_id: "pi_ok", price_paid: "1000" }),
     ]);
     expectIncludesAll(html, ["Total Revenue", "£10"]);
   });
 
-  test("hides the revenue row for a free listing", () => {
+  it("hides the revenue row for a free listing", () => {
     const html = dailyRosterHtml(0, [testAttendee({ price_paid: "0" })]);
     assert(!html.includes("Total Revenue"));
   });

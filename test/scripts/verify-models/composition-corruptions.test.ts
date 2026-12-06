@@ -3,7 +3,7 @@
  *  fact is missing. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type {
   OrderFact,
   PassFact,
@@ -23,7 +23,7 @@ const recordsOf = (data: string, name: string): DataRecord[] =>
   records(data, name) as DataRecord[];
 
 describe("checkout composition negative controls", () => {
-  test("corrupting the second pass compounds on the first", async () => {
+  it("corrupting the second pass compounds on the first", async () => {
     const data = await compoundingDiscountData();
     const passes = recordsOf(data, "Passes");
     const second = passes.find(
@@ -35,7 +35,7 @@ describe("checkout composition negative controls", () => {
     expect(second.scopedSubtotal).not.toBe(second.origSubtotal);
   });
 
-  test("corrupting the discount overshoots the units", async () => {
+  it("corrupting the discount overshoots the units", async () => {
     const data = await overshootDiscountData();
     const passes = recordsOf(data, "Passes");
     const victim = passes.find(
@@ -47,7 +47,7 @@ describe("checkout composition negative controls", () => {
     );
   });
 
-  test("corrupting the fee basis charges a stale subtotal", async () => {
+  it("corrupting the fee basis charges a stale subtotal", async () => {
     const data = await staleFeeData();
     const orders = recordsOf(data, "Orders");
     const victim = orders.find(
@@ -57,7 +57,7 @@ describe("checkout composition negative controls", () => {
     expect(victim.feeSubtotal).not.toBe(victim.subtotal);
   });
 
-  test("throws when the pass to corrupt is missing", async () => {
+  it("throws when the pass to corrupt is missing", async () => {
     await expect(
       corruptCompositionData("compounding", {
         orderFacts: [],
@@ -69,7 +69,7 @@ describe("checkout composition negative controls", () => {
     );
   });
 
-  test("throws when the discount to corrupt has no overshoot", async () => {
+  it("throws when the discount to corrupt has no overshoot", async () => {
     const singlePass: PassFact = {
       added: 0,
       currentSubtotal: 500,
@@ -92,7 +92,7 @@ describe("checkout composition negative controls", () => {
     );
   });
 
-  test("throws when the order to corrupt is missing", async () => {
+  it("throws when the order to corrupt is missing", async () => {
     await expect(
       corruptCompositionData("stale fee", {
         orderFacts: [],
@@ -104,7 +104,7 @@ describe("checkout composition negative controls", () => {
     );
   });
 
-  test("throws when the second pass reads no reduced subtotal", async () => {
+  it("throws when the second pass reads no reduced subtotal", async () => {
     const secondPass: PassFact = {
       added: 0,
       currentSubtotal: 2000,
@@ -127,7 +127,7 @@ describe("checkout composition negative controls", () => {
     );
   });
 
-  test("throws when the discount to corrupt is missing", async () => {
+  it("throws when the discount to corrupt is missing", async () => {
     await expect(
       corruptCompositionData("overshooting discount", {
         orderFacts: [],
@@ -139,7 +139,7 @@ describe("checkout composition negative controls", () => {
     );
   });
 
-  test("throws when the fee basis is not stale", async () => {
+  it("throws when the fee basis is not stale", async () => {
     const orderFact: OrderFact = {
       baseLineTotal: 1700,
       extraTotal: 0,

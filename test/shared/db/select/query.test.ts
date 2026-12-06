@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   among,
   desc,
@@ -18,7 +18,7 @@ import { sql } from "#db/sql.ts";
 import { placed } from "#test-utils/sql-text.ts";
 
 describe("from", () => {
-  test("reads named values of one table under its singular word", () => {
+  it("reads named values of one table under its singular word", () => {
     expect(
       placed(
         from(tables.listings)
@@ -34,13 +34,13 @@ describe("from", () => {
     });
   });
 
-  test("reads every row when it says no condition", () => {
+  it("reads every row when it says no condition", () => {
     expect(
       from(tables.holidays).select((holiday) => ({ id: holiday.id })).sql,
     ).toBe("SELECT holiday.id AS id FROM holidays AS holiday");
   });
 
-  test("adds each where call to the conditions", () => {
+  it("adds each where call to the conditions", () => {
     const read = from(tables.listings)
       .where((listing) => equal(listing.active, literal(1)))
       .where((listing) => [greaterThan(listing.maxAttendees, 0), true])
@@ -50,7 +50,7 @@ describe("from", () => {
     );
   });
 
-  test("groups, orders and limits", () => {
+  it("groups, orders and limits", () => {
     expect(
       placed(
         from(tables.listing_attendees)
@@ -68,7 +68,7 @@ describe("from", () => {
     });
   });
 
-  test("keeps the read it was built from unchanged", () => {
+  it("keeps the read it was built from unchanged", () => {
     const all = from(tables.holidays);
     all.limit(1).where((holiday) => equal(holiday.id, 1));
     expect(all.values((holiday) => holiday.id).sql).toBe(
@@ -110,12 +110,12 @@ describe("joins", () => {
   ] as const;
 
   for (const [title, read, text] of alongReferences) {
-    test(title, () => {
+    it(title, () => {
       expect(read.sql).toBe(text);
     });
   }
 
-  test("join the rows that refer back to the parent", () => {
+  it("join the rows that refer back to the parent", () => {
     const memberships = via(tables.group_listings, "listing", { group: {} });
     expect(
       from(tables.listings, { memberships }).values(
@@ -133,7 +133,7 @@ describe("joins", () => {
     );
   });
 
-  test("join on a condition where no reference leads", () => {
+  it("join on a condition where no reference leads", () => {
     const read = from(tables.listing_attendees)
       .as("line")
       .join("membership", tables.group_listings, (line) =>
@@ -151,7 +151,7 @@ describe("joins", () => {
     });
   });
 
-  test("refuse a key that is not a reference", () => {
+  it("refuse a key that is not a reference", () => {
     // @ts-expect-error this reference of the child does not point at listings
     from(tables.listings, { rows: via(tables.group_listings, "group") });
     expect(() =>
@@ -176,7 +176,7 @@ describe("joins", () => {
   ] as const;
 
   for (const [what, key, joined, message] of refusedJoins) {
-    test(`refuse ${what}`, () => {
+    it(`refuse ${what}`, () => {
       expect(() =>
         from(tables.listings)
           .join(key, joined, () => true)
@@ -192,7 +192,7 @@ describe("a read inside another", () => {
       equal(line.listingId, listingId),
     );
 
-  test("asks whether a row exists", () => {
+  it("asks whether a row exists", () => {
     expect(
       placed(
         from(tables.listings)
@@ -204,7 +204,7 @@ describe("a read inside another", () => {
     );
   });
 
-  test("reads one value as an expression", () => {
+  it("reads one value as an expression", () => {
     expect(
       placed(
         from(tables.listings).select((listing) => ({
@@ -216,7 +216,7 @@ describe("a read inside another", () => {
     );
   });
 
-  test("names the values a column can take", () => {
+  it("names the values a column can take", () => {
     expect(
       placed(
         from(tables.listings)
@@ -234,7 +234,7 @@ describe("a read inside another", () => {
     });
   });
 
-  test("names the values a column cannot take", () => {
+  it("names the values a column cannot take", () => {
     expect(
       from(tables.listings)
         .where((listing) =>
@@ -249,7 +249,7 @@ describe("a read inside another", () => {
     );
   });
 
-  test("refuses to hide a table of the outer read", () => {
+  it("refuses to hide a table of the outer read", () => {
     const everyListing = from(tables.listings);
     expect(() =>
       from(tables.listings)
@@ -267,7 +267,7 @@ describe("a read inside another", () => {
     );
   });
 
-  test("lets two sibling reads share a word", () => {
+  it("lets two sibling reads share a word", () => {
     const read = from(tables.groups).select((group) => ({
       first: bookedBy(group.id).scalar((line) => sum(line.quantity)),
       second: bookedBy(group.id).scalar((line) => sum(line.quantity)),
@@ -277,7 +277,7 @@ describe("a read inside another", () => {
 });
 
 describe("matchesNothing", () => {
-  test("is true only when a condition can pass no row", () => {
+  it("is true only when a condition can pass no row", () => {
     const some = from(tables.listings).where((listing) =>
       among(listing.id, [1]),
     );
@@ -295,24 +295,24 @@ describe("the statement of a read", () => {
       .where((listing) => among(listing.id, wanted))
       .values((listing) => listing.id);
 
-  test("carries the mark of a read that no row can pass", () => {
+  it("carries the mark of a read that no row can pass", () => {
     expect(matchesNothing(ids([]))).toBe(true);
     expect(matchesNothing(ids([1]))).toBe(false);
   });
 
-  test("leaves the statement as valid SQL for a batch", () => {
+  it("leaves the statement as valid SQL for a batch", () => {
     expect(ids([]).sql).toBe(
       "SELECT listing.id FROM listings AS listing WHERE listing.id IN (NULL)",
     );
   });
 
-  test("carries no mark where it is written by hand", () => {
+  it("carries no mark where it is written by hand", () => {
     expect(matchesNothing(sql`SELECT 1 WHERE 0`)).toBe(false);
   });
 });
 
 describe("a column list written by hand", () => {
-  test("goes into the read as it is, with every clause in SQL order", () => {
+  it("goes into the read as it is, with every clause in SQL order", () => {
     expect(
       from(tables.listings)
         .where((listing) => equal(listing.active, 1))
@@ -325,7 +325,7 @@ describe("a column list written by hand", () => {
     );
   });
 
-  test("binds the values of a join before the conditions, then the limit", () => {
+  it("binds the values of a join before the conditions, then the limit", () => {
     expect(
       from(tables.questions)
         .leftJoin("listingQuestion", tables.listing_questions, (question) =>
@@ -337,7 +337,7 @@ describe("a column list written by hand", () => {
     ).toEqual([7, 8, 2]);
   });
 
-  test("adds no WHERE for an empty list of conditions", () => {
+  it("adds no WHERE for an empty list of conditions", () => {
     expect(
       from(tables.listings)
         .where(() => [])
@@ -347,7 +347,7 @@ describe("a column list written by hand", () => {
 });
 
 describe("aggregate", () => {
-  test("reads the one value of a read that folds every row", () => {
+  it("reads the one value of a read that folds every row", () => {
     expect(
       from(tables.listing_attendees).aggregate((line) => sum(line.quantity))
         .sql,
@@ -356,7 +356,7 @@ describe("aggregate", () => {
     );
   });
 
-  test("refuses a grouped read, which has many rows", () => {
+  it("refuses a grouped read, which has many rows", () => {
     expect(() =>
       from(tables.listing_attendees)
         .groupBy((line) => [line.listingId])
@@ -366,14 +366,14 @@ describe("aggregate", () => {
 });
 
 describe("statements written by hand", () => {
-  test("take the columns of a table under the word they name it by", () => {
+  it("take the columns of a table under the word they name it by", () => {
     const line = tableNode(tables.listing_attendees, "la");
     expect(sql`SELECT ${line.quantity} FROM listing_attendees AS la`.sql).toBe(
       "SELECT la.quantity FROM listing_attendees AS la",
     );
   });
 
-  test("give their one column to an IN test", () => {
+  it("give their one column to an IN test", () => {
     expect(
       placed(
         from(tables.listings)

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { createListing } from "#db/listings/records.ts";
 import {
@@ -12,31 +12,31 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("name-registry", { db: true }, () => {
-  test("a name is free on an empty catalog", async () => {
+  it("a name is free on an empty catalog", async () => {
     expect(await isNameTakenAnywhere("Anything")).toBe(false);
   });
 
-  test("a listing name is taken by that listing", async () => {
+  it("a listing name is taken by that listing", async () => {
     await createTestListing({ name: "Solo Show" });
     expect(await isNameTakenAnywhere("Solo Show")).toBe(true);
     // Case- and whitespace-insensitive, so an import can't smuggle a near-dup.
     expect(await isNameTakenAnywhere("  solo show ")).toBe(true);
   });
 
-  test("a listing name collides with a group of the same name", async () => {
+  it("a listing name collides with a group of the same name", async () => {
     await createTestGroup({ name: "Shared Name" });
     // A LISTING may not take a GROUP's name — the two share one namespace.
     expect(await isNameTakenAnywhere("Shared Name")).toBe(true);
   });
 
-  test("a group name collides with a listing of the same name", async () => {
+  it("a group name collides with a listing of the same name", async () => {
     await createTestListing({ name: "Overlap" });
     expect(
       await isNameTakenAnywhere("Overlap", { id: 99999, kind: "group" }),
     ).toBe(true);
   });
 
-  test("excluding the owning row lets it keep its own name", async () => {
+  it("excluding the owning row lets it keep its own name", async () => {
     const listing = await createTestListing({ name: "Keep Me" });
     expect(
       await isNameTakenAnywhere("Keep Me", { id: listing.id, kind: "listing" }),
@@ -47,12 +47,12 @@ describeWithEnv("name-registry", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("a blank or whitespace-only name is never taken", async () => {
+  it("a blank or whitespace-only name is never taken", async () => {
     expect(await isNameTakenAnywhere("")).toBe(false);
     expect(await isNameTakenAnywhere("   ")).toBe(false);
   });
 
-  test("matchName resolves a unique listing and group by name", async () => {
+  it("matchName resolves a unique listing and group by name", async () => {
     const listing = await createTestListing({ name: "Findable" });
     const group = await createTestGroup({ name: "Group One" });
     const index = await loadCatalogNameIndex();
@@ -66,7 +66,7 @@ describeWithEnv("name-registry", { db: true }, () => {
     });
   });
 
-  test("an unnamed legacy row is dropped from the index", async () => {
+  it("an unnamed legacy row is dropped from the index", async () => {
     // A whitespace-only name (legacy data predating the required-name rule)
     // must not occupy the empty-string key — it never participates in
     // uniqueness or name lookup.
@@ -87,7 +87,7 @@ describeWithEnv("name-registry", { db: true }, () => {
     });
   });
 
-  test("matchName reports a missing name", async () => {
+  it("matchName reports a missing name", async () => {
     const index = await loadCatalogNameIndex();
     expect(matchName(index.listing, "Ghost")).toEqual({
       ok: false,
@@ -95,7 +95,7 @@ describeWithEnv("name-registry", { db: true }, () => {
     });
   });
 
-  test("matchName reports an ambiguous legacy duplicate", async () => {
+  it("matchName reports an ambiguous legacy duplicate", async () => {
     // Insert straight through the table (bypassing the uniqueness validator) to
     // simulate legacy data that predates the rule: two listings, one name.
     const slugA = "dup-a";

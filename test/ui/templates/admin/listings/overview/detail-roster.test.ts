@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ListingDeactivatedBanner } from "#templates/admin/listings/overview.tsx";
 import {
   registerListingTemplateHooks,
@@ -13,7 +13,7 @@ describe("adminListingPage roster and attendees", () => {
 
   const listing = testListingWithCount({ attendeeCount: 2 });
 
-  test("shows thank you URL in copyable input", () => {
+  it("shows thank you URL in copyable input", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -27,7 +27,7 @@ describe("adminListingPage roster and attendees", () => {
     ]);
   });
 
-  test("shows public URL with allowed domain", () => {
+  it("shows public URL with allowed domain", () => {
     const html = renderListingDetail({
       allowedDomain: "example.com",
       attendees: [],
@@ -40,7 +40,7 @@ describe("adminListingPage roster and attendees", () => {
     ]);
   });
 
-  test("shows collapsed embed codes with allowed domain and iframe param", () => {
+  it("shows collapsed embed codes with allowed domain and iframe param", () => {
     const html = renderListingDetail({
       allowedDomain: "example.com",
       attendees: [],
@@ -61,7 +61,7 @@ describe("adminListingPage roster and attendees", () => {
     ]);
   });
 
-  test("iframe embed is a plain iframe without resizer scripts", () => {
+  it("iframe embed is a plain iframe without resizer scripts", () => {
     const html = renderListingDetail({
       allowedDomain: "example.com",
       attendees: [],
@@ -70,7 +70,7 @@ describe("adminListingPage roster and attendees", () => {
     assert(!html.includes("iframeResize"));
   });
 
-  test("renders empty attendees state", () => {
+  it("renders empty attendees state", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -79,7 +79,7 @@ describe("adminListingPage roster and attendees", () => {
     assertStringIncludes(html, "No customers yet");
   });
 
-  test("renders attendees table", () => {
+  it("renders attendees table", () => {
     const attendees = [testAttendee()];
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -89,7 +89,7 @@ describe("adminListingPage roster and attendees", () => {
     expectIncludesAll(html, ["John Doe", "john@example.com"]);
   });
 
-  test("escapes attendee data", () => {
+  it("escapes attendee data", () => {
     const attendees = [testAttendee({ name: "<script>evil()</script>" })];
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -99,7 +99,7 @@ describe("adminListingPage roster and attendees", () => {
     assertStringIncludes(html, "&lt;script&gt;");
   });
 
-  test("includes back link", () => {
+  it("includes back link", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -108,7 +108,7 @@ describe("adminListingPage roster and attendees", () => {
     assertStringIncludes(html, "/admin/");
   });
 
-  test("shows phone column when attendee has phone", () => {
+  it("shows phone column when attendee has phone", () => {
     const attendees = [testAttendee({ phone: "+1 555 123 4567" })];
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -118,7 +118,7 @@ describe("adminListingPage roster and attendees", () => {
     expectIncludesAll(html, ["<th>Phone</th>", "+1 555 123 4567"]);
   });
 
-  test("hides phone column when no attendees have phone", () => {
+  it("hides phone column when no attendees have phone", () => {
     const attendees = [testAttendee({ phone: "" })];
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -128,7 +128,7 @@ describe("adminListingPage roster and attendees", () => {
     assert(!html.includes("<th>Phone</th>"));
   });
 
-  test("hides email column when no attendees have email", () => {
+  it("hides email column when no attendees have email", () => {
     const attendees = [testAttendee({ email: "" })];
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -139,7 +139,7 @@ describe("adminListingPage roster and attendees", () => {
     assert(!html.includes("<th>Email</th>"));
   });
 
-  test("shows danger-text class when near capacity", () => {
+  it("shows danger-text class when near capacity", () => {
     const nearFullListing = testListingWithCount({
       attendeeCount: 91,
       maxAttendees: 100,
@@ -152,7 +152,7 @@ describe("adminListingPage roster and attendees", () => {
     expectIncludesAll(html, ['class="danger-text"', "9 remain"]);
   });
 
-  test("does not show danger-text class when not near capacity", () => {
+  it("does not show danger-text class when not near capacity", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -161,7 +161,7 @@ describe("adminListingPage roster and attendees", () => {
     assert(!html.includes('class="danger-text"'));
   });
 
-  test("shows deactivated alert for inactive listings", () => {
+  it("shows deactivated alert for inactive listings", () => {
     const html = String(ListingDeactivatedBanner({ active: false }));
     expectIncludesAll(html, [
       'class="error"',
@@ -169,12 +169,12 @@ describe("adminListingPage roster and attendees", () => {
     ]);
   });
 
-  test("does not show deactivated alert for active listings", () => {
+  it("does not show deactivated alert for active listings", () => {
     const html = String(ListingDeactivatedBanner({ active: true }));
     assert(!html.includes("This listing is deactivated and cannot be bought"));
   });
 
-  test("shows ticket column header", () => {
+  it("shows ticket column header", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -183,7 +183,7 @@ describe("adminListingPage roster and attendees", () => {
     assertStringIncludes(html, "<th>Order</th>");
   });
 
-  test("shows ticket token as link to public ticket URL", () => {
+  it("shows ticket token as link to public ticket URL", () => {
     const attendees = [testAttendee({ ticket_token: "abc123" })];
     const html = renderListingDetail({
       allowedDomain: "mysite.com",
@@ -193,7 +193,7 @@ describe("adminListingPage roster and attendees", () => {
     expectIncludesAll(html, ['href="https://mysite.com/t/abc123"', "abc123"]);
   });
 
-  test("renders empty date cell for attendee without date on daily listing", () => {
+  it("renders empty date cell for attendee without date on daily listing", () => {
     const dailyListing = testListingWithCount({
       attendeeCount: 1,
       listingType: "daily",
@@ -207,7 +207,7 @@ describe("adminListingPage roster and attendees", () => {
     assertStringIncludes(html, "<th>Date</th>");
   });
 
-  test("shows unlimited booking window when maximum_days_after is 0", () => {
+  it("shows unlimited booking window when maximum_days_after is 0", () => {
     const dailyListing = testListingWithCount({
       listingType: "daily",
       maximumDaysAfter: 0,
@@ -220,7 +220,7 @@ describe("adminListingPage roster and attendees", () => {
     assertStringIncludes(html, "unlimited");
   });
 
-  test("shows numeric booking window when maximum_days_after is nonzero", () => {
+  it("shows numeric booking window when maximum_days_after is nonzero", () => {
     const dailyListing = testListingWithCount({
       listingType: "daily",
       maximumDaysAfter: 30,
@@ -234,7 +234,7 @@ describe("adminListingPage roster and attendees", () => {
     assert(!html.includes("unlimited"));
   });
 
-  test("shows danger-text for daily listing at capacity with date filter", () => {
+  it("shows danger-text for daily listing at capacity with date filter", () => {
     const dailyListing = testListingWithCount({
       attendeeCount: 0,
       listingType: "daily",
@@ -250,7 +250,7 @@ describe("adminListingPage roster and attendees", () => {
     expectIncludesAll(html, ['class="danger-text"', "0 remain"]);
   });
 
-  test("shows danger-text on the total count for a near-capacity daily listing without a date filter", () => {
+  it("shows danger-text on the total count for a near-capacity daily listing without a date filter", () => {
     const dailyListing = testListingWithCount({
       attendeeCount: 91,
       listingType: "daily",
@@ -268,7 +268,7 @@ describe("adminListingPage roster and attendees", () => {
 describe("adminListingPage optional fields", () => {
   registerListingTemplateHooks();
 
-  test("hides thank you URL row when no thank_you_url", () => {
+  it("hides thank you URL row when no thank_you_url", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       thankYouUrl: "",
@@ -281,7 +281,7 @@ describe("adminListingPage optional fields", () => {
     assert(!html.includes("Thank You URL"));
   });
 
-  test("shows webhook URL in copyable input when present", () => {
+  it("shows webhook URL in copyable input when present", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       webhookUrl: "https://hooks.example.com/notify",
@@ -298,7 +298,7 @@ describe("adminListingPage optional fields", () => {
     ]);
   });
 
-  test("hides embed rows for a child listing", () => {
+  it("hides embed rows for a child listing", () => {
     const listing = testListingWithCount({ attendeeCount: 0 });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -314,7 +314,7 @@ describe("adminListingPage optional fields", () => {
 describe("adminListingPage listing date and location", () => {
   registerListingTemplateHooks();
 
-  test("shows Listing Date row when listing has a date", () => {
+  it("shows Listing Date row when listing has a date", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       date: "2026-06-15T14:00:00.000Z",
@@ -330,7 +330,7 @@ describe("adminListingPage listing date and location", () => {
     ]);
   });
 
-  test("does not show Listing Date row when date is empty", () => {
+  it("does not show Listing Date row when date is empty", () => {
     const listing = testListingWithCount({ attendeeCount: 0, date: "" });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -340,7 +340,7 @@ describe("adminListingPage listing date and location", () => {
     assert(!html.includes("Listing Date"));
   });
 
-  test("shows Location row when listing has a location", () => {
+  it("shows Location row when listing has a location", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       location: "Village Hall",
@@ -353,7 +353,7 @@ describe("adminListingPage listing date and location", () => {
     expectIncludesAll(html, ["<th>Location</th>", "Village Hall"]);
   });
 
-  test("does not show Location row when location is empty", () => {
+  it("does not show Location row when location is empty", () => {
     const listing = testListingWithCount({ attendeeCount: 0, location: "" });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -363,7 +363,7 @@ describe("adminListingPage listing date and location", () => {
     assert(!html.includes("<th>Location</th>"));
   });
 
-  test("shows both Listing Date and Location when both are set", () => {
+  it("shows both Listing Date and Location when both are set", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       date: "2026-06-15T14:00:00.000Z",

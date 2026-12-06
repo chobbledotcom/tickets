@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   anyNonStandaloneChild,
   getNonStandaloneChildIds,
@@ -26,14 +26,14 @@ describeWithEnv(
       return { child, parent };
     };
 
-    test("a plain child (bookable_alone = 0) IS non-standalone", async () => {
+    it("a plain child (bookable_alone = 0) IS non-standalone", async () => {
       const { child } = await parentWithChild(false);
       const ids = await getNonStandaloneChildIds([child.id]);
       expect(ids.has(child.id)).toBe(true);
       expect(await anyNonStandaloneChild([child.id])).toBe(true);
     });
 
-    test("a bookable_alone child is EXCLUDED — it keeps a standalone page", async () => {
+    it("a bookable_alone child is EXCLUDED — it keeps a standalone page", async () => {
       const { child } = await parentWithChild(true);
       // Still a child (listingParents has parent ids for it),
       // but the narrowed gate predicate drops it: its own page is allowed.
@@ -42,13 +42,13 @@ describeWithEnv(
       expect(await anyNonStandaloneChild([child.id])).toBe(false);
     });
 
-    test("a non-child listing is never in the set", async () => {
+    it("a non-child listing is never in the set", async () => {
       const solo = await createTestListing({ name: "Solo" });
       expect((await getNonStandaloneChildIds([solo.id])).size).toBe(0);
       expect(await anyNonStandaloneChild([solo.id])).toBe(false);
     });
 
-    test("mixes plain and flagged children in one call", async () => {
+    it("mixes plain and flagged children in one call", async () => {
       const { child: plain } = await parentWithChild(false, " A");
       const { child: flagged } = await parentWithChild(true, " B");
       const ids = await getNonStandaloneChildIds([plain.id, flagged.id]);
@@ -57,7 +57,7 @@ describeWithEnv(
       expect(await anyNonStandaloneChild([plain.id, flagged.id])).toBe(true);
     });
 
-    test("empty input short-circuits with no query", async () => {
+    it("empty input short-circuits with no query", async () => {
       expect((await getNonStandaloneChildIds([])).size).toBe(0);
       expect(await anyNonStandaloneChild([])).toBe(false);
     });

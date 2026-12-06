@@ -3,7 +3,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { findBuiltSiteByIdPrimary, updateBuiltSite } from "#db/built-sites.ts";
@@ -232,7 +232,7 @@ describeWithEnv(
     env: { BUNNY_API_KEY: "host-key", CAN_BUILD_SITES: "true" },
   },
   () => {
-    test("offers the rotation for a database the host manages", async () => {
+    it("offers the rotation for a database the host manages", async () => {
       const site = await keySite("Managed Key");
 
       const html = await secretsTabHtml(site.id);
@@ -247,7 +247,7 @@ describeWithEnv(
       assert(!html.includes("old-key"));
     });
 
-    test("names the refusal for a local database instead of a button", async () => {
+    it("names the refusal for a local database instead of a button", async () => {
       const site = await createTestBuiltSite({
         dbUrl: LOCAL_DB_URL,
         hostingId: "8301",
@@ -339,7 +339,7 @@ describeWithEnv(
       pushError,
       flash,
     ] of ROUTE_CASES) {
-      test(name, async () => {
+      it(name, async () => {
         const site = await caseSite(database);
         const newKeyIssued = step === "finish" && !issueError;
 
@@ -359,7 +359,7 @@ describeWithEnv(
       });
     }
 
-    test("answers the POST with a redirect to the timer page", async () => {
+    it("answers the POST with a redirect to the timer page", async () => {
       await withKeySite({}, async (site, { invalidate, issue }) => {
         const response = await postRotation(site.id);
 
@@ -374,7 +374,7 @@ describeWithEnv(
       });
     });
 
-    test("serves the timer page with its one-minute reload", async () => {
+    it("serves the timer page with its one-minute reload", async () => {
       await withKeySite({}, async (site) => {
         const response = await timerPageOf(site.id);
 
@@ -388,7 +388,7 @@ describeWithEnv(
       });
     });
 
-    test("keeps the same link when the timer page reloads", async () => {
+    it("keeps the same link when the timer page reloads", async () => {
       await withKeySite({}, async (site) => {
         const first = await timerPageLink(site.id);
         const second = finishUrlOf(
@@ -399,7 +399,7 @@ describeWithEnv(
       });
     });
 
-    test("opens a timer link once, after its pause, and never for an older start", async () => {
+    it("opens a timer link once, after its pause, and never for an older start", async () => {
       await withKeySite({}, async (site, calls) => {
         using time = new FakeTime(Date.now());
         const first = await timerPageLink(site.id);
@@ -432,7 +432,7 @@ describeWithEnv(
         "A database key change is already running. Wait for it to finish before you try again.",
       ],
     ] as const) {
-      test(`refuses the timer page for rotation state ${state}`, async () => {
+      it(`refuses the timer page for rotation state ${state}`, async () => {
         const site = await caseSite("bunny");
         await updateBuiltSite(site.id, () => ({
           databaseKeyRotationStarted: state,
@@ -442,7 +442,7 @@ describeWithEnv(
     }
 
     for (const updating of [false, true]) {
-      test(`only update mode blocks completion: ${updating}`, async () => {
+      it(`only update mode blocks completion: ${updating}`, async () => {
         await withKeySite({}, async (site, calls) => {
           const link = await timerPageLink(site.id);
           using _mode = withEnv({
@@ -462,7 +462,7 @@ describeWithEnv(
       });
     }
 
-    test("keeps the old key when the link has no signature", async () => {
+    it("keeps the old key when the link has no signature", async () => {
       const { id } = await keySite();
 
       using _issue = stub(bunnyDbProvider, "issueDatabaseToken", () =>
@@ -476,7 +476,7 @@ describeWithEnv(
       expect(await storedKey(id)).toBe("old-key");
     });
 
-    test("refuses a timer link signed for another site", async () => {
+    it("refuses a timer link signed for another site", async () => {
       const first = await keySite("First");
       const second = await keySite("Second");
 

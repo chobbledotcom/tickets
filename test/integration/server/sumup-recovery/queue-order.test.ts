@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -24,7 +24,7 @@ const checkedIds = async (): Promise<string[]> =>
   ).map((row) => row.sumup_id);
 
 describeWithEnv("server > SumUp recovery queue order", { db: true }, () => {
-  test("a checkout that never settles stops holding up the others", async () => {
+  it("a checkout that never settles stops holding up the others", async () => {
     // Oldest-first with a fixed batch would let one permanently unanswerable
     // checkout be re-read forever while newer ones are never looked at. Every
     // check moves the row's own next check forward, which puts it behind

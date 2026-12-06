@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
@@ -41,7 +41,7 @@ const deleteCases = [
 
 describeWithEnv("db > api keys", { db: true }, () => {
   describe("creating and finding a key", () => {
-    test("hands back the token once and finds the key by it", async () => {
+    it("hands back the token once and finds the key by it", async () => {
       const { id, second } = await twoKeys(
         "Test Key",
         "Second",
@@ -61,7 +61,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
       expect(Number.isNaN(Date.parse(found?.created ?? ""))).toBe(false);
     });
 
-    test("wraps the data key under the token, and only that token", async () => {
+    it("wraps the data key under the token, and only that token", async () => {
       const { apiKey } = await createTestApiKeyFull();
       const found = await getApiKeyByToken(apiKey);
       if (found === null) throw new Error("the key was not stored");
@@ -73,13 +73,13 @@ describeWithEnv("db > api keys", { db: true }, () => {
       ).rejects.toThrow();
     });
 
-    test("answers null for a token no key carries", async () => {
+    it("answers null for a token no key carries", async () => {
       expect(await getApiKeyByToken("nonexistent-token")).toBeNull();
     });
   });
 
   describe("listing a user's keys", () => {
-    test("lists each key with its decrypted name, oldest first", async () => {
+    it("lists each key with its decrypted name, oldest first", async () => {
       const { id } = await twoKeys("Key A", "Key B");
 
       const keys = await getApiKeysForUser(1);
@@ -95,11 +95,11 @@ describeWithEnv("db > api keys", { db: true }, () => {
       ]);
     });
 
-    test("lists nothing for a user with no keys", async () => {
+    it("lists nothing for a user with no keys", async () => {
       expect(await getApiKeysForUser(999)).toEqual([]);
     });
 
-    test("finds one key by id only for its own user", async () => {
+    it("finds one key by id only for its own user", async () => {
       const { id } = await createTestApiKeyFull("Lookup Key");
 
       expect(await findApiKeyForUser(id, 1)).toEqual({
@@ -110,7 +110,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
       expect(await findApiKeyForUser(999_999, 1)).toBeNull();
     });
 
-    test("selects only the fields each display read returns", async () => {
+    it("selects only the fields each display read returns", async () => {
       const { id } = await createTestApiKeyFull("Narrow read");
 
       await withRequestContext(async () => {
@@ -127,7 +127,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
 
   describe("deleting a key", () => {
     for (const { deleted, kept, name, user } of deleteCases) {
-      test(name, async () => {
+      it(name, async () => {
         const { id } = await createTestApiKeyFull("Kept");
 
         expect(await deleteApiKey(id, user)).toBe(deleted);
@@ -139,7 +139,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
   });
 
   describe("stamping last use", () => {
-    test("stamps last_used on the touched row only", async () => {
+    it("stamps last_used on the touched row only", async () => {
       const { id, second: other } = await twoKeys("Touch Test", "Untouched");
 
       await touchApiKeyLastUsed(id);
@@ -150,7 +150,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
       expect(after.find((key) => key.id === other.id)?.lastUsed).toBe("");
     });
 
-    test("throws the test-override error to its caller", async () => {
+    it("throws the test-override error to its caller", async () => {
       // The request layer swallows the failure, so this function must throw.
       setTouchOverride(new Error("touch failed"));
       try {

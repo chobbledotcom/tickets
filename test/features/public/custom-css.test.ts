@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -16,27 +16,27 @@ const customCss = (): Promise<Response> =>
   handleRequest(mockRequest("/custom.css"));
 
 describe("custom.css asset helpers", () => {
-  test("isCssResponse is true for a text/css response", () => {
+  it("isCssResponse is true for a text/css response", () => {
     const res = new Response("", {
       headers: { "content-type": "text/css; charset=utf-8" },
     });
     expect(isCssResponse(res)).toBe(true);
   });
 
-  test("isCssResponse is false for an HTML response", () => {
+  it("isCssResponse is false for an HTML response", () => {
     const res = new Response("<h1>nope</h1>", {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
     expect(isCssResponse(res)).toBe(false);
   });
 
-  test("isCssResponse is false when no content-type header is present", () => {
+  it("isCssResponse is false when no content-type header is present", () => {
     const res = new Response("", { headers: {} });
     res.headers.delete("content-type");
     expect(isCssResponse(res)).toBe(false);
   });
 
-  test("emptyCustomCssResponse is an empty, uncached stylesheet", async () => {
+  it("emptyCustomCssResponse is an empty, uncached stylesheet", async () => {
     const res = emptyCustomCssResponse();
     assertStringIncludes(res.headers.get("content-type") ?? "", "text/css");
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -45,7 +45,7 @@ describe("custom.css asset helpers", () => {
 });
 
 describeWithEnv("custom.css handler", { db: true, triggers: true }, () => {
-  test("serves an empty text/css body by default", async () => {
+  it("serves an empty text/css body by default", async () => {
     const res = await customCss();
     expect(res.status).toBe(200);
     assertStringIncludes(res.headers.get("content-type") ?? "", "text/css");
@@ -55,7 +55,7 @@ describeWithEnv("custom.css handler", { db: true, triggers: true }, () => {
     expect(await res.text()).toBe("");
   });
 
-  test("serves the saved custom CSS verbatim", async () => {
+  it("serves the saved custom CSS verbatim", async () => {
     const css = "body { background: rebeccapurple; }";
     await settings.update.customCss(css);
     const res = await customCss();
@@ -63,12 +63,12 @@ describeWithEnv("custom.css handler", { db: true, triggers: true }, () => {
     expect(await res.text()).toBe(css);
   });
 
-  test("a non-/custom.css path under the prefix is not handled (404)", async () => {
+  it("a non-/custom.css path under the prefix is not handled (404)", async () => {
     const res = await handleRequest(mockRequest("/custom.css/extra"));
     expect(res.status).toBe(404);
   });
 
-  test("preserves the tracking-param redirect instead of coercing to empty CSS", async () => {
+  it("preserves the tracking-param redirect instead of coercing to empty CSS", async () => {
     // The CSS coercion must not swallow the 301 that strips tracking params;
     // the clean URL is where the real stylesheet is then served.
     const res = await handleRequest(
@@ -78,7 +78,7 @@ describeWithEnv("custom.css handler", { db: true, triggers: true }, () => {
     expect(res.headers.get("location")).toBe("/custom.css?v=1");
   });
 
-  test("a page's CSP names the fonts origin only once the CSS uses it", async () => {
+  it("a page's CSP names the fonts origin only once the CSS uses it", async () => {
     // Every page the layout renders links /custom.css, so the policy must
     // follow the stylesheet's contents, not the route.
     await enablePublicSite();

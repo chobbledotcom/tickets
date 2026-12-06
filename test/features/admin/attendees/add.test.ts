@@ -9,7 +9,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
@@ -38,7 +38,7 @@ const bookingLine = (listingId: number) =>
   );
 
 describeWithEnv("adding to a listing with no dates", { db: true }, () => {
-  test("books them with no day attached", async () => {
+  it("books them with no day attached", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Anytime",
@@ -61,7 +61,7 @@ describeWithEnv("adding to a listing with no dates", { db: true }, () => {
     });
   });
 
-  test("leaves the details the listing never asked for empty", async () => {
+  it("leaves the details the listing never asked for empty", async () => {
     const listing = await createTestListing({
       fields: "phone",
       maxAttendees: 10,
@@ -82,7 +82,7 @@ describeWithEnv("adding to a listing with no dates", { db: true }, () => {
     });
   });
 
-  test("leaves the phone empty when the listing asks for an email", async () => {
+  it("leaves the phone empty when the listing asks for an email", async () => {
     const listing = await createTestListing({
       fields: "email",
       maxAttendees: 10,
@@ -101,7 +101,7 @@ describeWithEnv("adding to a listing with no dates", { db: true }, () => {
     });
   });
 
-  test("does not ask for a stay length it never offers", async () => {
+  it("does not ask for a stay length it never offers", async () => {
     // Letting the visitor choose a length only means anything for a daily
     // listing, so a standard one carrying the flag still books in one go.
     const listing = await createTestListing({
@@ -124,7 +124,7 @@ describeWithEnv("adding to a listing with no dates", { db: true }, () => {
     )(response);
   });
 
-  test("records the addition in the listing's history", async () => {
+  it("records the addition in the listing's history", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Logged",
@@ -168,7 +168,7 @@ describeWithEnv("adding to a daily listing", { db: true }, () => {
     };
   };
 
-  test("books them for the listing's own length", async () => {
+  it("books them for the listing's own length", async () => {
     const listing = await dailyListing({ durationDays: 2, name: "Two Nights" });
 
     expect(await stayFor(listing.id, { name: "Two Night Stay" })).toEqual({
@@ -177,7 +177,7 @@ describeWithEnv("adding to a daily listing", { db: true }, () => {
     });
   });
 
-  test("uses the length the operator chose when the listing lets them", async () => {
+  it("uses the length the operator chose when the listing lets them", async () => {
     const listing = await dailyListing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800, 3: 2500 },
@@ -190,7 +190,7 @@ describeWithEnv("adding to a daily listing", { db: true }, () => {
     ).toEqual({ end: "2026-09-03", start: "2026-09-01" });
   });
 
-  test("refuses one with no day at all", async () => {
+  it("refuses one with no day at all", async () => {
     const listing = await dailyListing({ name: "Needs A Day" });
 
     const { response } = await addTo(listing.id, {
@@ -203,7 +203,7 @@ describeWithEnv("adding to a daily listing", { db: true }, () => {
     expect(await bookingLine(listing.id)).toBe(null);
   });
 
-  test("refuses a length the listing does not offer", async () => {
+  it("refuses a length the listing does not offer", async () => {
     const listing = await dailyListing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -225,7 +225,7 @@ describeWithEnv("adding to a daily listing", { db: true }, () => {
 });
 
 describeWithEnv("an addition that cannot be made", { db: true }, () => {
-  test("comes back with the reason rather than a confirmation", async () => {
+  it("comes back with the reason rather than a confirmation", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Nameless",
@@ -244,7 +244,7 @@ describeWithEnv("an addition that cannot be made", { db: true }, () => {
     expect(await bookingLine(listing.id)).toBe(null);
   });
 
-  test("says so when the listing has no places left", async () => {
+  it("says so when the listing has no places left", async () => {
     const listing = await createTestListing({
       maxAttendees: 1,
       name: "One Place",

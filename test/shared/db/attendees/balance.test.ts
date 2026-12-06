@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import {
@@ -72,7 +72,7 @@ const expectOrderSummary = async (
 };
 
 describeWithEnv("db > settle attendee balance", { db: true }, () => {
-  test("clears the balance, moves to the paid status and logs it", async () => {
+  it("clears the balance, moves to the paid status and logs it", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const paid = await requirePaidDefaultStatus();
     const settlement = settle();
@@ -99,7 +99,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     );
   });
 
-  test("clears a non-reservation balance without replacing its status", async () => {
+  it("clears a non-reservation balance without replacing its status", async () => {
     const { attendeeId } = await createNonReservationAttendee(1500);
     const before = await getAttendeeBalanceState(attendeeId);
 
@@ -111,7 +111,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(after?.statusId).toBe(before?.statusId);
   });
 
-  test("finalizes a balance session with its provider reference only when the amount still matches", async () => {
+  it("finalizes a balance session with its provider reference only when the amount still matches", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await reserveSession("balance-ref-ok");
 
@@ -137,7 +137,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
   // charges once and then works from that snapshot. A balance landing
   // underneath it is refunded by nobody, and the run reports success. The
   // callback must stand down and retry rather than write.
-  test("refuses to finalize a balance while a refund run holds the attendee", async () => {
+  it("refuses to finalize a balance while a refund run holds the attendee", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     // Their deposit charge, with a refund run holding it.
     await reserveSession("deposit-held");
@@ -166,7 +166,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     await expectRefundReferences(attendeeId, []);
   });
 
-  test("refuses a tagged balance while another attendee holds its old raw identity", async () => {
+  it("refuses a tagged balance while another attendee holds its old raw identity", async () => {
     const holder = await createReservedAttendee(1);
     const target = await createReservedAttendee(1500);
     const reference = "pi_alias_held_elsewhere";
@@ -197,7 +197,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     ).toBe(null);
   });
 
-  test("does not finalize a balance session reference on amount mismatch", async () => {
+  it("does not finalize a balance session reference on amount mismatch", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await reserveSession("balance-ref-mismatch");
 
@@ -219,7 +219,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(row?.paymentReference).toBe("");
   });
 
-  test("is idempotent once the balance is cleared", async () => {
+  it("is idempotent once the balance is cleared", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await settleAttendeeBalance(attendeeId, 1500, settle());
     expect(await settleAttendeeBalance(attendeeId, 1500, settle())).toEqual({
@@ -228,7 +228,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     });
   });
 
-  test("settles a one-penny balance", async () => {
+  it("settles a one-penny balance", async () => {
     const { attendeeId } = await createReservedAttendee(1);
     expect(await settleAttendeeBalance(attendeeId, 1, settle())).toEqual({
       settled: true,
@@ -238,14 +238,14 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     );
   });
 
-  test("reports not_found for a missing attendee", async () => {
+  it("reports not_found for a missing attendee", async () => {
     expect(await settleAttendeeBalance(9999, 1500, settle())).toEqual({
       reason: "not_found",
       settled: false,
     });
   });
 
-  test("refuses to settle when the live balance no longer matches what was paid", async () => {
+  it("refuses to settle when the live balance no longer matches what was paid", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     // The checkout was created for 1000, but the live balance is 1500 (e.g. the
     // owner raised it after checkout). Settling must be refused rather than
@@ -259,7 +259,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(state?.remainingBalance).toBe(1500);
   });
 
-  test("settles exactly once when two callbacks race for the same amount", async () => {
+  it("settles exactly once when two callbacks race for the same amount", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const [a, b] = await Promise.all([
       settleAttendeeBalance(attendeeId, 1500, settle()),
@@ -271,7 +271,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(state?.remainingBalance).toBe(0);
   });
 
-  test("fails when no paid-default status is configured", async () => {
+  it("fails when no paid-default status is configured", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await getDb().execute(
       sql`UPDATE attendee_statuses SET is_paid_default = 0`,
@@ -286,7 +286,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(state?.remainingBalance).toBe(1500);
   });
 
-  test("settles an attendee that has no booking lines", async () => {
+  it("settles an attendee that has no booking lines", async () => {
     await getDb().execute(
       sql`INSERT INTO attendees (created, pii_blob) VALUES ('2024-01-01T00:00:00Z', '')`,
     );
@@ -310,7 +310,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(log[0]!.listingId).toBe(null);
   });
 
-  test("order summary is empty for an attendee with no bookings", async () => {
+  it("order summary is empty for an attendee with no bookings", async () => {
     await getDb().execute(
       sql`INSERT INTO attendees (created, pii_blob) VALUES ('2024-01-01T00:00:00Z', '')`,
     );
@@ -325,7 +325,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     });
   });
 
-  test("order summary combines cash paid with the outstanding balance", async () => {
+  it("order summary combines cash paid with the outstanding balance", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
 
     await expectOrderSummary(attendeeId, {
@@ -334,7 +334,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     });
   });
 
-  test("order summary uses recorded payments when attendee state is missing", async () => {
+  it("order summary uses recorded payments when attendee state is missing", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       thankYouUrl: "https://example.com",
@@ -358,7 +358,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     });
   });
 
-  test("order summary preserves the original order price after a full refund", async () => {
+  it("order summary preserves the original order price after a full refund", async () => {
     const { attendeeId, listingId } = await createReservedAttendee(0);
     const reference = {
       index: `sale-${listingId}-${attendeeId}`,
@@ -370,7 +370,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     await expectOrderSummary(attendeeId, { depositPaid: 0, fullPrice: 100 });
   });
 
-  test("order summary includes a later manual attendee charge", async () => {
+  it("order summary includes a later manual attendee charge", async () => {
     const { attendeeId } = await createReservedAttendee(0);
     await postManualLedgerEntry({
       account: attendeeAccount(attendeeId),
@@ -387,7 +387,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     });
   });
 
-  test("order summary skips bookings whose listing no longer exists", async () => {
+  it("order summary skips bookings whose listing no longer exists", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await getDb().execute(
       sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (98765, ${attendeeId}, 1)`,
@@ -396,7 +396,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     await expectOrderSummary(attendeeId, { lineCount: 1 });
   });
 
-  test("order summary loads booking listings with one joined read", async () => {
+  it("order summary loads booking listings with one joined read", async () => {
     const { attendeeId, listingId } = await createReservedAttendee(1500);
     const one = await withRequestContext(async () => {
       enableQueryLog();
@@ -429,7 +429,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(multiple.queryCount).toBe(one.queryCount);
   });
 
-  test("marks the attendee's open invoice paid", async () => {
+  it("marks the attendee's open invoice paid", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const number = await nextInvoiceNumber();
     await createInvoice({
@@ -445,7 +445,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect((await records.invoices.find(number))?.status).toBe("paid");
   });
 
-  test("leaves a cancelled invoice cancelled when the balance settles", async () => {
+  it("leaves a cancelled invoice cancelled when the balance settles", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const number = await nextInvoiceNumber();
     await createInvoice({

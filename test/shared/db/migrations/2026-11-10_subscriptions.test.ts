@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import { execute, executeBatch, getDb } from "#db/client.ts";
 import subscriptions from "#db/migrations/2026-11-10_subscriptions.ts";
@@ -47,7 +47,7 @@ const removeSubscriptions = (): Promise<unknown> =>
   ]);
 
 describeWithEnv("db > migrations > subscriptions", { db: true }, () => {
-  test("starts every stored listing and booking row with no subscription", async () => {
+  it("starts every stored listing and booking row with no subscription", async () => {
     await executeBatch([
       sql`INSERT INTO listings (id, created, max_attendees) VALUES (9101, '2026-11-01', 5)`,
       sql`INSERT INTO listing_attendees (attendee_id, listing_id) VALUES (1, 9101)`,
@@ -79,7 +79,7 @@ describeWithEnv("db > migrations > subscriptions", { db: true }, () => {
     expect(triggers.rows.map((row) => row.name)).toEqual(TRIGGERS);
   });
 
-  test("turns the subscriptions feature off in a feature list saved before it existed", async () => {
+  it("turns the subscriptions feature off in a feature list saved before it existed", async () => {
     const before = { ...parseEnabledFeatures(""), apiKeys: true };
     const { subscriptions: _absent, ...saved } = before;
     await execute(

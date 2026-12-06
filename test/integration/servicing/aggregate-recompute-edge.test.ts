@@ -10,7 +10,7 @@
  * no longer be inserted and the recompute no longer needs to defend against it.)
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getListingWithCount,
   invalidateListingsCache,
@@ -45,7 +45,7 @@ describeWithEnv(
   "servicing edge cases — aggregate recompute",
   { db: true },
   () => {
-    test("editing a servicing hold's quantity fires the UPDATE trigger and shifts booked_quantity", async () => {
+    it("editing a servicing hold's quantity fires the UPDATE trigger and shifts booked_quantity", async () => {
       const { event, listing } = await createServicingHold({
         listing: { maxAttendees: 10, name: "L" },
         quantity: 2,
@@ -59,7 +59,7 @@ describeWithEnv(
       expect((await reloadAggregates(listing.id))?.attendeeCount).toBe(4);
     });
 
-    test("a mixed-kind listing (servicing + real attendee) splits booked_quantity and tickets_count", async () => {
+    it("a mixed-kind listing (servicing + real attendee) splits booked_quantity and tickets_count", async () => {
       // Production reality: a listing can hold both a servicing event (counts
       // toward booked_quantity, not tickets_count) and a real attendee (counts
       // toward both). The split must hold for the mixed case, not just each
@@ -72,7 +72,7 @@ describeWithEnv(
       });
     });
 
-    test("recomputing aggregates on a mixed-kind listing preserves the split", async () => {
+    it("recomputing aggregates on a mixed-kind listing preserves the split", async () => {
       const listing = await setupListingLWithHoldAndAttendee();
       // 3 servicing + 1 real book 4 places, and only the real attendee is a
       // ticket, so the recompute and the triggers must keep that split.
@@ -82,7 +82,7 @@ describeWithEnv(
       );
     });
 
-    test("editing a servicing hold's quantity to 0 (if allowed) drops booked_quantity by the original", async () => {
+    it("editing a servicing hold's quantity to 0 (if allowed) drops booked_quantity by the original", async () => {
       // The validation suite rejects quantity=0 on create; but an edit to 0
       // is a different path. Pin the contract: if the edit succeeds, the
       // trigger must drop the held quantity from booked_quantity.

@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pendingRefundMoney, refresh, runHarness } from "./helpers.ts";
 
 describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
-  test("releases the row fence while durable authority observes a refund", async () => {
+  it("releases the row fence while durable authority observes a refund", async () => {
     const run = runHarness({
       observed: pendingRefundMoney(),
     });
@@ -21,7 +21,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("reports readiness evidence and releases a fresh unread claim", async () => {
+  it("reports readiness evidence and releases a fresh unread claim", async () => {
     const run = runHarness({
       readiness: {
         kind: "not_ready",
@@ -48,7 +48,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("fails loudly when a completed marker loses provider evidence", async () => {
+  it("fails loudly when a completed marker loses provider evidence", async () => {
     const run = runHarness({ observed: null });
 
     await expect(
@@ -69,7 +69,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
   });
 
-  test("fails loudly when observation reaches an owner revision fence", async () => {
+  it("fails loudly when observation reaches an owner revision fence", async () => {
     const run = runHarness();
 
     await expect(
@@ -95,7 +95,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
       { kind: "tagged", provider: "stripe", reference: "pi_other" },
     ],
   ] as const) {
-    test(`rejects an authority answer for a different ${name}`, async () => {
+    it(`rejects an authority answer for a different ${name}`, async () => {
       const run = runHarness();
 
       await expect(
@@ -117,7 +117,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     settle: () => Promise.reject(new Error("nothing was claimed")),
   });
 
-  test("does not prepare after another live refund owns the claim", async () => {
+  it("does not prepare after another live refund owns the claim", async () => {
     const run = runHarness();
     const claim = refusingClaim({
       blockedBy: { kind: "held" },
@@ -133,7 +133,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(run.calls.prepare).toBe(0);
   });
 
-  test("does not prepare after the loaded payment set changes", async () => {
+  it("does not prepare after the loaded payment set changes", async () => {
     const run = runHarness();
     const claim = refusingClaim({ kind: "changed" });
 
@@ -154,7 +154,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     ["no attendee", 0],
     ["more than one attendee", 2],
   ] as const) {
-    test(`fails when readiness returns ${name}`, async () => {
+    it(`fails when readiness returns ${name}`, async () => {
       const run = runHarness();
       const candidates = Array.from({ length: count }).flatMap(
         () => run.ready.candidates,

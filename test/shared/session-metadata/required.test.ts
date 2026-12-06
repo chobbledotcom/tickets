@@ -2,16 +2,16 @@
  * it names a sealed order, or it carries a buyer and lines of its own. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hasRequiredSessionMetadata } from "#shared/session-metadata.ts";
 
 describe("hasRequiredSessionMetadata", () => {
-  test("returns false for null/undefined", () => {
+  it("returns false for null/undefined", () => {
     expect(hasRequiredSessionMetadata(null)).toBe(false);
     expect(hasRequiredSessionMetadata(undefined)).toBe(false);
   });
 
-  test("returns false when name is missing or empty", () => {
+  it("returns false when name is missing or empty", () => {
     expect(hasRequiredSessionMetadata({ email: "a@b.com", items: "[]" })).toBe(
       false,
     );
@@ -24,13 +24,13 @@ describe("hasRequiredSessionMetadata", () => {
     ).toBe(false);
   });
 
-  test("returns false when items missing", () => {
+  it("returns false when items missing", () => {
     expect(
       hasRequiredSessionMetadata({ email: "a@b.com", name: "Alice" }),
     ).toBe(false);
   });
 
-  test("returns true for valid single-listing (email optional)", () => {
+  it("returns true for valid single-listing (email optional)", () => {
     expect(hasRequiredSessionMetadata({ items: "[]", name: "Alice" })).toBe(
       true,
     );
@@ -39,7 +39,7 @@ describe("hasRequiredSessionMetadata", () => {
     ).toBe(true);
   });
 
-  test("returns true for valid multi-listing metadata", () => {
+  it("returns true for valid multi-listing metadata", () => {
     expect(
       hasRequiredSessionMetadata({
         email: "a@b.com",
@@ -49,7 +49,7 @@ describe("hasRequiredSessionMetadata", () => {
     ).toBe(true);
   });
 
-  test("returns false when a present metadata value is not text", () => {
+  it("returns false when a present metadata value is not text", () => {
     const fromProvider = JSON.parse(
       '{"email":123,"items":"[]","name":"Alice"}',
     );
@@ -57,7 +57,7 @@ describe("hasRequiredSessionMetadata", () => {
     expect(hasRequiredSessionMetadata(fromProvider)).toBe(false);
   });
 
-  test("returns true for a sealed order token with no buyer or lines", () => {
+  it("returns true for a sealed order token with no buyer or lines", () => {
     expect(hasRequiredSessionMetadata({ bundle: "a-token" })).toBe(true);
     expect(hasRequiredSessionMetadata({ bundle: "" })).toBe(false);
   });

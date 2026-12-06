@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { defineForm } from "#shared/forms/definition.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -55,7 +55,7 @@ describe("defineForm", () => {
     },
   );
 
-  test("renders native datetime-local fields", () => {
+  it("renders native datetime-local fields", () => {
     const form = defineForm({
       fields: [
         { label: "When", name: "when", type: "datetime-local" },
@@ -83,7 +83,7 @@ describe("defineForm", () => {
       ] as const,
     });
 
-  test("uses the schema message when a required value is missing", () => {
+  it("uses the schema message when a required value is missing", () => {
     const form = formWithMessages();
     expect(form.validate(new FormParams({ amount: "" }))).toEqual({
       error: "Enter an amount.",
@@ -91,7 +91,7 @@ describe("defineForm", () => {
     });
   });
 
-  test("uses the schema message when a parsed value is invalid", () => {
+  it("uses the schema message when a parsed value is invalid", () => {
     const form = formWithMessages();
     expect(form.validate(new FormParams({ amount: "1.5" }))).toEqual({
       error: "Enter a whole amount.",
@@ -99,7 +99,7 @@ describe("defineForm", () => {
     });
   });
 
-  test("uses a default message when a non-empty value parses to null", () => {
+  it("uses a default message when a non-empty value parses to null", () => {
     const form = defineForm({
       fields: [
         {
@@ -117,7 +117,7 @@ describe("defineForm", () => {
     });
   });
 
-  test("rejects a non-finite parsed number", () => {
+  it("rejects a non-finite parsed number", () => {
     const form = defineForm({
       fields: [
         {
@@ -135,7 +135,7 @@ describe("defineForm", () => {
     });
   });
 
-  test("validates and parses typed values", () => {
+  it("validates and parses typed values", () => {
     const form = defineForm({
       fields: [
         {
@@ -153,7 +153,7 @@ describe("defineForm", () => {
     if (result.valid) expect(result.values.age).toBe(25);
   });
 
-  test("render returns fields HTML", () => {
+  it("render returns fields HTML", () => {
     const form = defineForm({
       fields: [
         { label: "Name", name: "name", required: true, type: "text" },
@@ -164,7 +164,7 @@ describe("defineForm", () => {
     expectIncludesAll(html, ["Alice", 'name="name"']);
   });
 
-  test("field render returns single field HTML", () => {
+  it("field render returns single field HTML", () => {
     const form = defineForm({
       fields: [{ label: "Color", name: "color", type: "text" }] as const,
     });
@@ -173,7 +173,7 @@ describe("defineForm", () => {
     assertStringIncludes(html, "blue");
   });
 
-  test("returns an empty string for a blank optional text field", () => {
+  it("returns an empty string for a blank optional text field", () => {
     const form = defineForm({
       fields: [{ label: "Note", name: "note", type: "text" }] as const,
     });
@@ -186,7 +186,7 @@ describe("defineForm", () => {
     }
   });
 
-  test("returns an empty string for a blank optional datetime field", () => {
+  it("returns an empty string for a blank optional datetime field", () => {
     const form = defineForm({
       fields: [{ label: "When", name: "when", type: "datetime" }] as const,
     });
@@ -199,7 +199,7 @@ describe("defineForm", () => {
     }
   });
 
-  test("returns an empty string for an unchecked checkbox group", () => {
+  it("returns an empty string for an unchecked checkbox group", () => {
     const form = defineForm({
       fields: [
         {
@@ -219,7 +219,7 @@ describe("defineForm", () => {
     }
   });
 
-  test("optional select field normalizes empty string to null", () => {
+  it("optional select field normalizes empty string to null", () => {
     const form = defineForm({
       fields: [
         {
@@ -236,7 +236,7 @@ describe("defineForm", () => {
     if (result.valid) expect(result.values.date).toBeNull();
   });
 
-  test("optional number field preserves numeric value", () => {
+  it("optional number field preserves numeric value", () => {
     const form = defineForm({
       fields: [
         {
@@ -252,7 +252,7 @@ describe("defineForm", () => {
     if (result.valid) expect(result.values.qty).toBe(5);
   });
 
-  test("optional number field preserves a zero value (not coerced to null)", () => {
+  it("optional number field preserves a zero value (not coerced to null)", () => {
     const form = defineForm({
       fields: [{ label: "Qty", name: "qty", type: "number" }] as const,
     });
@@ -264,7 +264,7 @@ describe("defineForm", () => {
     if (result.valid) expect(result.values.qty).toBe(0);
   });
 
-  test("rejects trailing text in a number field", () => {
+  it("rejects trailing text in a number field", () => {
     const form = defineForm({
       fields: [{ label: "Quantity", name: "qty", type: "number" }] as const,
     });
@@ -275,7 +275,7 @@ describe("defineForm", () => {
     });
   });
 
-  test("preserves a decimal number instead of truncating it", () => {
+  it("preserves a decimal number instead of truncating it", () => {
     const form = defineForm({
       fields: [{ label: "Value", name: "value", type: "number" }] as const,
     });
@@ -286,7 +286,7 @@ describe("defineForm", () => {
     });
   });
 
-  test("runs custom validate when provided", () => {
+  it("runs custom validate when provided", () => {
     const form = defineForm({
       fields: [
         { label: "Code", name: "code", required: true, type: "text" },
@@ -302,7 +302,7 @@ describe("defineForm", () => {
     expect(pass.valid).toBe(true);
   });
 
-  test("returns base validation error without running custom validate", () => {
+  it("returns base validation error without running custom validate", () => {
     const form = defineForm({
       fields: [
         { label: "Name", name: "name", required: true, type: "text" },

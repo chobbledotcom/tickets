@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const DEVENV_NIX_PATH = "devenv.nix";
@@ -19,7 +19,7 @@ describe("CI devenv profile", () => {
   // every shell entry runs `deno task precommit` first, so each check step
   // waits minutes before it starts. See the "Runtime Environment" section of
   // AGENTS.md.
-  test("disables the commit-time Git hook", async () => {
+  it("disables the commit-time Git hook", async () => {
     const nix = await Deno.readTextFile(DEVENV_NIX_PATH);
 
     assertStringIncludes(profileModule(nix, "ci"), "git-hooks.enable = false;");
@@ -27,7 +27,7 @@ describe("CI devenv profile", () => {
 
   // Apalache is a release archive that no binary cache serves, and it needs
   // Java. Only `deno task verify:models` runs it.
-  test("only the models profile carries Apalache", async () => {
+  it("only the models profile carries Apalache", async () => {
     const nix = await Deno.readTextFile(DEVENV_NIX_PATH);
 
     expect({
@@ -45,7 +45,7 @@ describe("CI devenv profile", () => {
   // The model jobs need only Deno, Java, and Apalache. They install these with
   // scripts/ci/setup-model-tools.sh, because the devenv setup takes longer
   // than most checks.
-  test("the model check jobs install their tools without devenv", async () => {
+  it("the model check jobs install their tools without devenv", async () => {
     const workflow = await Deno.readTextFile(TEST_WORKFLOW_PATH);
 
     expectIncludesAll(workflow, [
@@ -60,7 +60,7 @@ describe("CI devenv profile", () => {
 
   // The default profile carries Chromium, Apalache, Java, and the Git hook.
   // A workflow names the profile that holds only what its job runs.
-  test("no workflow uses the default devenv profile", () => {
+  it("no workflow uses the default devenv profile", () => {
     const workflows = [...Deno.readDirSync(WORKFLOW_DIR)].map((entry) => ({
       name: entry.name,
       text: Deno.readTextFileSync(`${WORKFLOW_DIR}/${entry.name}`),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   buildAttendeeEditBatch,
   loadExistingLines,
@@ -53,7 +53,7 @@ describeWithEnv(
   { db: true },
   () => {
     for (const status of CANCELLABLE_STATUSES) {
-      test(`rolls back the whole stale edit after a merge copies a subscription with status ${status}`, async () => {
+      it(`rolls back the whole stale edit after a merge copies a subscription with status ${status}`, async () => {
         const { listing1: ordinary, listing2: subscribed } =
           await twoListings();
         const {
@@ -132,7 +132,7 @@ describeWithEnv(
       });
     }
 
-    test("keeps an already removed ordinary line a no-op in a stale edit", async () => {
+    it("keeps an already removed ordinary line a no-op in a stale edit", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { attendee, replacement, statements } = await attendeeWithStaleEdit(
         [{ listingId: listing.id, quantity: 1 }],
@@ -171,7 +171,7 @@ describeWithEnv(
       return edit;
     };
 
-    test("rolls back a stale edit that removes a line which gained an answer", async () => {
+    it("rolls back a stale edit that removes a line which gained an answer", async () => {
       const { attendee, existing, statements } =
         await answeredStaleEdit("refuse");
 
@@ -180,7 +180,7 @@ describeWithEnv(
       expect(await loadExistingLines(attendee.id)).toEqual(existing);
     });
 
-    test("a stale edit that may delete answers removes the line and its answer", async () => {
+    it("a stale edit that may delete answers removes the line and its answer", async () => {
       const { attendee, replacement, statements } =
         await answeredStaleEdit("delete");
 

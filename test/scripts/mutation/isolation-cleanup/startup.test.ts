@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
 import {
@@ -48,7 +48,7 @@ const runAfterUnreadableRun = async (root: string): Promise<string> => {
 };
 
 describe("clearing up before a mutation run", () => {
-  test("clears out a run folder whose record cannot be read", async () => {
+  it("clears out a run folder whose record cannot be read", async () => {
     await withTempDir(async (root) => {
       const folder = await runAfterUnreadableRun(root);
 
@@ -56,7 +56,7 @@ describe("clearing up before a mutation run", () => {
     });
   });
 
-  test("leaves an unreadable run folder alone while its claim is fresh", async () => {
+  it("leaves an unreadable run folder alone while its claim is fresh", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
       const folder = await writeUnreadableRun(root);
@@ -70,7 +70,7 @@ describe("clearing up before a mutation run", () => {
     });
   });
 
-  test("gives up when a run's claim cannot be asked about at all", async () => {
+  it("gives up when a run's claim cannot be asked about at all", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
       const folder = await writeUnreadableRun(root);
@@ -96,7 +96,7 @@ describe("clearing up before a mutation run", () => {
     });
   });
 
-  test("leaves alone a folder this runner did not name", async () => {
+  it("leaves alone a folder this runner did not name", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
       const theirs = join(runsRoot(root), "someone-elses-work");
@@ -110,7 +110,7 @@ describe("clearing up before a mutation run", () => {
     });
   });
 
-  test("reports an earlier run it cannot clear out", async () => {
+  it("reports an earlier run it cannot clear out", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
       const old = markFinished(

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   ageClaimToStale,
@@ -22,7 +22,7 @@ import {
 } from "#test/scripts/stale-claim/helpers.ts";
 
 describe("a holder whose touches stop landing or land elsewhere", () => {
-  test("carries on when every touch fails but the claim stays its own", async () => {
+  it("carries on when every touch fails but the claim stays its own", async () => {
     await withClaimDir((path) =>
       holdWhileTouchesFail(path, async ({ held, time }) => {
         // The file ages unwritten for the whole window — but nobody took the
@@ -37,7 +37,7 @@ describe("a holder whose touches stop landing or land elsewhere", () => {
     );
   });
 
-  test("carries on past a failed touch, touching again so the blip heals", async () => {
+  it("carries on past a failed touch, touching again so the blip heals", async () => {
     await withClaimDir((path) =>
       holdWhileTouchesFail(path, async ({ held, recover, time }) => {
         await tickBy(time, 10);
@@ -54,13 +54,14 @@ describe("a holder whose touches stop landing or land elsewhere", () => {
         });
         held.release();
         await held.holding;
+        await expect(Deno.stat(path)).rejects.toThrow();
       }),
     );
   });
 });
 
 describe("a holder whose claim is taken while it works", () => {
-  test("stops touching and reports a claim another taker now holds", async () => {
+  it("stops touching and reports a claim another taker now holds", async () => {
     await withClaimDir(async (path) => {
       // A taker judged the aged claim abandoned and took it.
       const { held, takenRecord, time } = await holdThenLoseClaim(path);
@@ -77,7 +78,7 @@ describe("a holder whose claim is taken while it works", () => {
     });
   });
 
-  test("reports a claim that vanished mid-run without re-creating it", async () => {
+  it("reports a claim that vanished mid-run without re-creating it", async () => {
     await withClaimDir(async (path) => {
       const { held, time } = await holdOnFakeClock(path);
       using _clock = time;
@@ -92,7 +93,7 @@ describe("a holder whose claim is taken while it works", () => {
     });
   });
 
-  test("stops looking at a claim it has learned is lost", async () => {
+  it("stops looking at a claim it has learned is lost", async () => {
     await withClaimDir(async (path) => {
       const { held, time } = await holdThenLoseClaim(path);
       using _clock = time;
@@ -111,7 +112,7 @@ describe("a holder whose claim is taken while it works", () => {
     });
   });
 
-  test("reports at release a taking no touch was awake to see", async () => {
+  it("reports at release a taking no touch was awake to see", async () => {
     await withClaimDir(async (path) => {
       // Touches far rarer than the hold is long: the only ownership check
       // left is the release's own.
@@ -128,7 +129,7 @@ describe("a holder whose claim is taken while it works", () => {
 });
 
 describe("keeping somebody else's claim fresh for them", () => {
-  test("touches it from the very first moment, keeping their name on it", async () => {
+  it("touches it from the very first moment, keeping their name on it", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `their-supervisor\n${LONG_AGO_MS}`);
 
@@ -147,7 +148,7 @@ describe("keeping somebody else's claim fresh for them", () => {
     });
   });
 
-  test("reports a claim taken while it was being kept fresh", async () => {
+  it("reports a claim taken while it was being kept fresh", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `their-supervisor\n${Date.now()}`);
       using time = new FakeTime();
@@ -166,7 +167,7 @@ describe("keeping somebody else's claim fresh for them", () => {
     });
   });
 
-  test("waits at the takers' door before reading who to keep fresh for", async () => {
+  it("waits at the takers' door before reading who to keep fresh for", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `their-supervisor\n${Date.now()}`);
       // The owner's own touch is mid-write: it holds the guard. Reading the
@@ -196,7 +197,7 @@ describe("keeping somebody else's claim fresh for them", () => {
     });
   });
 
-  test("refuses a claim that names nobody to keep it fresh for", async () => {
+  it("refuses a claim that names nobody to keep it fresh for", async () => {
     await withClaimDir(async (path) => {
       // A record from before owners were named carries a time alone.
       await writeClaim(path, String(Date.now()));
@@ -207,7 +208,7 @@ describe("keeping somebody else's claim fresh for them", () => {
     });
   });
 
-  test("refuses when there is no claim there at all", async () => {
+  it("refuses when there is no claim there at all", async () => {
     await withClaimDir(async (path) => {
       // Missing means missing — not the "names no owner" of a real record.
       await expect(
@@ -218,7 +219,7 @@ describe("keeping somebody else's claim fresh for them", () => {
 });
 
 describe("aging a claim for an owner who cannot release it", () => {
-  test("refuses to age a claim that is no longer that owner's", async () => {
+  it("refuses to age a claim that is no longer that owner's", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `new-owner\n${Date.now()}`);
 
@@ -232,7 +233,7 @@ describe("aging a claim for an owner who cannot release it", () => {
     });
   });
 
-  test("refuses to age a claim that has already gone", async () => {
+  it("refuses to age a claim that has already gone", async () => {
     await withClaimDir(async (path) => {
       await expect(ageClaimToStale(path, "their-supervisor")).rejects.toThrow(
         "was lost while the work ran",

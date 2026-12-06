@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { twoListingsAttendees } from "#test/integration/server/attendee-read-helpers.ts";
 import { expectBasicTicketBookingRedirectsToThanks } from "#test/integration/server/public/basic-ticket-booking.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("POST /ticket/:slug", () => {
-      test("returns 404 for non-existent slug", async () => {
+      it("returns 404 for non-existent slug", async () => {
         const response = await handleRequest(
           mockFormRequest("/ticket/non-existent", {
             email: "john@example.com",
@@ -40,7 +40,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("processes registration for group slug", async () => {
+      it("processes registration for group slug", async () => {
         const group = await createTestGroup({
           name: "Post Group",
           slug: "post-group",
@@ -89,7 +89,7 @@ describeWithEnv(
         expect(attendees2[0]?.quantity).toBe(2);
       });
 
-      test("rejects group registration when group capacity exceeded", async () => {
+      it("rejects group registration when group capacity exceeded", async () => {
         const group = await createTestGroup({
           maxAttendees: 3,
           name: "Cap Group",
@@ -158,7 +158,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for inactive listing", async () => {
+      it("returns 404 for inactive listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -174,7 +174,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("rejects request without CSRF token", async () => {
+      it("rejects request without CSRF token", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -185,7 +185,7 @@ describeWithEnv(
         });
       });
 
-      test("preserves form data on CSRF failure", async () => {
+      it("preserves form data on CSRF failure", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -196,7 +196,7 @@ describeWithEnv(
         });
       });
 
-      test("does not leak saved form data into subsequent GET request", async () => {
+      it("does not leak saved form data into subsequent GET request", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -217,7 +217,7 @@ describeWithEnv(
         assert(!html.includes("stale@example.com"));
       });
 
-      test("does not leak saved form data from validation error into next POST", async () => {
+      it("does not leak saved form data from validation error into next POST", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -241,7 +241,7 @@ describeWithEnv(
         );
       });
 
-      test("validates required fields", async () => {
+      it("validates required fields", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -258,7 +258,7 @@ describeWithEnv(
         );
       });
 
-      test("validates name is required", async () => {
+      it("validates name is required", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -270,7 +270,7 @@ describeWithEnv(
         expect(response.status).toBe(302);
       });
 
-      test("validates email is required", async () => {
+      it("validates email is required", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -282,11 +282,11 @@ describeWithEnv(
         expect(response.status).toBe(302);
       });
 
-      test("creates attendee and redirects to thank you page", async () => {
+      it("creates attendee and redirects to thank you page", async () => {
         await expectBasicTicketBookingRedirectsToThanks();
       });
 
-      test("shows order success for purchase_only listing", async () => {
+      it("shows order success for purchase_only listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           purchaseOnly: true,
@@ -306,7 +306,7 @@ describeWithEnv(
         assertStringIncludes(html, "Thank you for your order");
       });
 
-      test("rejects when listing is full", async () => {
+      it("rejects when listing is full", async () => {
         const listing = await createTestListing({
           maxAttendees: 1,
           thankYouUrl: "https://example.com",
@@ -328,7 +328,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for unsupported method on ticket route", async () => {
+      it("returns 404 for unsupported method on ticket route", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",

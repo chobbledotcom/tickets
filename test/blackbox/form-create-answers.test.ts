@@ -2,7 +2,7 @@
  * the booking was asked, the same as an API create. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   addQuestion,
   attendeeIds,
@@ -13,7 +13,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("answers of a form-created attendee", { db: true }, () => {
-  test("shows a listing answer given after the create as a change from no answer", async () => {
+  it("shows a listing answer given after the create as a change from no answer", async () => {
     const shop = await openDiscos();
     const { api, discoA, owner } = shop;
     const line = await addQuestion(owner, "Listing note", "listing", discoA);

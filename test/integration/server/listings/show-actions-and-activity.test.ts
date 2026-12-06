@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
@@ -31,7 +31,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("GET /admin/listing/:id", () => {
-      test("a check-in flashes a confirmation naming the attendee and in/out status", async () => {
+      it("a check-in flashes a confirmation naming the attendee and in/out status", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           thankYouUrl: "https://example.com",
@@ -65,7 +65,7 @@ describeWithEnv(
           "Checked Ada Lovelace out",
         )(outResponse);
       });
-      test("keeps the email action enabled when the date filter hides emailable attendees", async () => {
+      it("keeps the email action enabled when the date filter hides emailable attendees", async () => {
         const visibleDate = addDays(testDate(todayInTz("UTC")), 1);
         const hiddenDate = addDays(testDate(todayInTz("UTC")), 2);
         const listing = await createDailyListing();
@@ -89,7 +89,7 @@ describeWithEnv(
         );
         assert(!html.includes("btn--disabled"));
       });
-      test("Overview collates counts, revenue and notes without loading attendees", async () => {
+      it("Overview collates counts, revenue and notes without loading attendees", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Collated Overview",
@@ -150,7 +150,7 @@ describeWithEnv(
           "Grace Hopper",
         ]);
       });
-      test("shows the full activity log on the Activity tab", async () => {
+      it("shows the full activity log on the Activity tab", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Activity Listing",
@@ -165,7 +165,7 @@ describeWithEnv(
         const html = await response.text();
         assertStringIncludes(html, "A notable listing event");
       });
-      test("offers the reactivate action for a deactivated listing", async () => {
+      it("offers the reactivate action for a deactivated listing", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Reactivatable Listing",

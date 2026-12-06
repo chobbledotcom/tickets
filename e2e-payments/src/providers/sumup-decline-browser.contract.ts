@@ -20,7 +20,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   withContractBrowser,
   withRoutedCheckoutPage,
@@ -53,7 +53,7 @@ const CANNED_CHECKOUT = `<!doctype html>
 </script>`;
 
 describe("SumUp decline banner browser contract", () => {
-  test("fails at once with the true cause when the page declines", async () => {
+  it("fails at once with the true cause when the page declines", async () => {
     await withContractBrowser((browser) =>
       withRoutedCheckoutPage(
         browser,

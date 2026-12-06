@@ -1,6 +1,6 @@
 /** Pure tests for the half-open date ranges that servicing holds use. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expandDailyRange, overlapsDay } from "#db/attendees/capacity/range.ts";
 import { dateToRange } from "#db/capacity.ts";
 import { addDays } from "#shared/dates.ts";
@@ -54,14 +54,14 @@ describe("servicing §0 — capacity overlap predicate is half-open", () => {
   ];
 
   for (const [label, start, end, expected] of cases) {
-    test(`${label} ⇒ overlaps=${expected}`, () => {
+    it(`${label} ⇒ overlaps=${expected}`, () => {
       const pred = overlapsDay(day);
       const row = { end_at: end, quantity: 1, start_at: start };
       expect(pred(row)).toBe(expected);
     });
   }
 
-  test("a multi-day hold overlaps each contained day but neither adjacent day", () => {
+  it("a multi-day hold overlaps each contained day but neither adjacent day", () => {
     // A two-night holding "room-cleaning" 2026-06-24 → 2026-06-26 (half-open)
     // overlaps 24 and 25 but NOT 23 or 26 — the §2 row-by-row invariant.
     const hold = {
@@ -77,11 +77,11 @@ describe("servicing §0 — capacity overlap predicate is half-open", () => {
 });
 
 describe("servicing §0 — expandDailyRange includes start and excludes start+duration", () => {
-  test("single-day range (durationDays=1) yields just the start date", () => {
+  it("single-day range (durationDays=1) yields just the start date", () => {
     expect(expandDailyRange(testDate("2026-06-24"), 1)).toEqual(["2026-06-24"]);
   });
 
-  test("a three-day range is start, start+1, start+2 (start is included, start+duration is the excluded bound)", () => {
+  it("a three-day range is start, start+1, start+2 (start is included, start+duration is the excluded bound)", () => {
     expect(expandDailyRange(testDate("2026-06-24"), 3)).toEqual([
       "2026-06-24",
       "2026-06-25",
@@ -89,7 +89,7 @@ describe("servicing §0 — expandDailyRange includes start and excludes start+d
     ]);
   });
 
-  test("adjacent ranges tile with no overlap and no gap (boundary cases)", () => {
+  it("adjacent ranges tile with no overlap and no gap (boundary cases)", () => {
     // `[24, 27)` and `[27, 28)` are back-to-back without overlap.
     const first = expandDailyRange(testDate("2026-06-24"), 3);
     const second = expandDailyRange(testDate("2026-06-27"), 1);

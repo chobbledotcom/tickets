@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { waitForRows } from "#test/scripts/specs/fixtures/concurrent.steps.ts";
 
 describe("waitForRows", () => {
-  test("returns at once when every row has already written", async () => {
+  it("returns at once when every row has already written", async () => {
     const path = await Deno.makeTempFile();
     await Deno.writeTextFile(path, "one\ntwo\n");
-    await waitForRows(path);
+    expect(await waitForRows(path)).toBe(undefined);
   });
 
-  test("polls until the missing row's line appears", async () => {
+  it("polls until the missing row's line appears", async () => {
     const path = await Deno.makeTempFile();
     await Deno.writeTextFile(path, "one\n");
     // The second row's line arrives just after the first poll.

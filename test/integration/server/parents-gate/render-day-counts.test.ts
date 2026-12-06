@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -217,7 +217,7 @@ describeWithEnv(
     ];
     runContainsCases(DAY_COUNT_UNION_CASES);
 
-    test("a multi-listing page does NOT constrain the shared day counts by one parent's child", async () => {
+    it("a multi-listing page does NOT constrain the shared day counts by one parent's child", async () => {
       // The day-count union constraint is SINGLE-listing only: on a multi-listing
       // page the day-count selector is shared, so a parent's restrictive child must
       // not remove a span a sibling page listing still needs (the per-parent
@@ -241,7 +241,7 @@ describeWithEnv(
       expectIncludesAll(html, [">1 day", ">2 days"]);
     });
 
-    test("a customisable parent builds its day-count union from SELECTABLE children only", async () => {
+    it("a customisable parent builds its day-count union from SELECTABLE children only", async () => {
       // An INACTIVE 1-day child must contribute no spans (and must not preserve
       // every parent span via its "any" null result); the ACTIVE 2-day child
       // alone drives the union, so only the 2-day option renders.

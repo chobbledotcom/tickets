@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { hranaTestFetch } from "#test-utils/hrana.ts";
@@ -22,7 +22,7 @@ const rejectsBeforeSqlWork = async (requests: unknown): Promise<string[]> => {
 };
 
 describe("Hrana protocol fixture", () => {
-  test("refuses a resumed session instead of discarding its state", async () => {
+  it("refuses a resumed session instead of discarding its state", async () => {
     const remote = hranaTestFetch();
     await expect(
       remote.fetch(
@@ -36,7 +36,7 @@ describe("Hrana protocol fixture", () => {
   });
 
   for (const type of ["and", "or", "is_autocommit", "unknown"]) {
-    test(`rejects unsupported condition ${type} before SQL work`, async () => {
+    it(`rejects unsupported condition ${type} before SQL work`, async () => {
       const selected = await rejectsBeforeSqlWork([
         {
           batch: {
@@ -55,7 +55,7 @@ describe("Hrana protocol fixture", () => {
     ["a step beyond uint32", 4294967296],
     ["a step reference to itself", 0],
   ] as const) {
-    test(`rejects ${name} in a condition before SQL work`, async () => {
+    it(`rejects ${name} in a condition before SQL work`, async () => {
       const selected = await rejectsBeforeSqlWork([
         {
           batch: {
@@ -68,7 +68,7 @@ describe("Hrana protocol fixture", () => {
     });
   }
 
-  test("refuses an unknown stored SQL id", async () => {
+  it("refuses an unknown stored SQL id", async () => {
     const remote = hranaTestFetch();
     const response = await remote.fetch(
       new Request("https://pipeline.test/v2/pipeline", {
@@ -91,7 +91,7 @@ describe("Hrana protocol fixture", () => {
     });
   });
 
-  test("runs an error-conditioned step only after the named step fails", async () => {
+  it("runs an error-conditioned step only after the named step fails", async () => {
     const selected: string[] = [];
     const remote = hranaTestFetch((sql) => {
       selected.push(sql);

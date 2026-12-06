@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 
 import {
@@ -30,7 +30,7 @@ describe("per-path stand-in names (several bundles per page)", () => {
   ];
   const childIds = (memberId: number): number[] => (memberId === 2 ? [9] : []);
 
-  test("covers a hidden package's members AND their required children", () => {
+  it("covers a hidden package's members AND their required children", () => {
     const standIns = packageStandIns(packages, childIds);
     expect(standIns.byListingId.get(1)).toBe("Secret Box");
     expect(standIns.byListingId.get(2)).toBe("Secret Box");
@@ -39,14 +39,14 @@ describe("per-path stand-in names (several bundles per page)", () => {
     expect(standIns.byGroupId.get(7)).toBe("Secret Box");
   });
 
-  test("a visible package's members are never concealed", () => {
+  it("a visible package's members are never concealed", () => {
     const standIns = packageStandIns(packages, childIds);
     expect(standIns.byListingId.has(3)).toBe(false);
     expect(standIns.byListingId.size).toBe(3);
     expect(standIns.byGroupId.has(8)).toBe(false);
   });
 
-  test("concealLineNames renames the hidden package's own tagged lines", () => {
+  it("concealLineNames renames the hidden package's own tagged lines", () => {
     const standIns = packageStandIns(packages, childIds);
     const items = [
       { listingId: 1, name: "Secret A", packageGroupId: 7, unitPrice: 500 },
@@ -57,7 +57,7 @@ describe("per-path stand-in names (several bundles per page)", () => {
     expect(result.map((i) => i.unitPrice)).toEqual([500, 700]);
   });
 
-  test("a listing shared with a hidden package keeps its name on its OTHER paths", () => {
+  it("a listing shared with a hidden package keeps its name on its OTHER paths", () => {
     // Listing 1 is a hidden package's member, but this order books it through
     // the VISIBLE package and its own standalone row — neither line belongs
     // to the hidden bundle, so renaming them would mislabel what each line
@@ -76,7 +76,7 @@ describe("per-path stand-in names (several bundles per page)", () => {
     ).toEqual(["Secret A", "Secret A"]);
   });
 
-  test("two hidden packages sharing a listing each name their OWN line", () => {
+  it("two hidden packages sharing a listing each name their OWN line", () => {
     const standIns = packageStandIns(
       [
         packages[0]!,
@@ -98,7 +98,7 @@ describe("per-path stand-in names (several bundles per page)", () => {
     ).toEqual(["Secret Box", "Mystery Kit"]);
   });
 
-  test("concealLineNames is a no-op when nothing is concealed", () => {
+  it("concealLineNames is a no-op when nothing is concealed", () => {
     const items = [{ listingId: 3, name: "Open Thing" }];
     expect(
       concealLineNames(
@@ -109,7 +109,7 @@ describe("per-path stand-in names (several bundles per page)", () => {
     ).toBe(items);
   });
 
-  test("a named child does not reveal a tagged package line", () => {
+  it("a named child does not reveal a tagged package line", () => {
     const standIns = packageStandIns(packages, childIds);
     const items = [
       { listingId: 2, name: "Secret B", packageGroupId: 7 },
@@ -125,7 +125,7 @@ describe("per-path stand-in names (several bundles per page)", () => {
     ).toEqual(["Secret Box", "Secret Box"]);
   });
 
-  test("a child error names its actual concealed parent package", () => {
+  it("a child error names its actual concealed parent package", () => {
     const standIns = packageStandIns(
       [
         ...packages,
@@ -141,15 +141,15 @@ describe("per-path stand-in names (several bundles per page)", () => {
     const nameFor = standInNameFor(standIns, new Set([3]));
     expect(nameFor(9, [2])).toBe("Secret Box");
     expect(nameFor(9, [4])).toBe("Second Box");
-    expect(nameFor(9, [3])).toBeUndefined();
-    expect(nameFor(9, [4, 3])).toBeUndefined();
+    expect(nameFor(9, [3])).toBe(undefined);
+    expect(nameFor(9, [4, 3])).toBe(undefined);
     expect(nameFor(9, [4, 2])).toBe("Second Box");
-    expect(nameFor(3, [2])).toBeUndefined();
+    expect(nameFor(3, [2])).toBe(undefined);
     expect(nameFor(9)).toBe("Second Box");
-    expect(nameFor(99)).toBeUndefined();
+    expect(nameFor(99)).toBe(undefined);
   });
 
-  test("an empty-named hidden package still conceals its children", () => {
+  it("an empty-named hidden package still conceals its children", () => {
     // The parent's empty stand-in wins; the child's own missing entry must
     // not turn the empty name into "not concealed".
     const standIns = packageStandIns(
@@ -177,14 +177,14 @@ describe("hasNamedBookingPath", () => {
     [[2, 1], true],
     [[2, 99], false],
   ] as const) {
-    test(`identifies a named path in ${JSON.stringify(ids)}`, () => {
+    it(`identifies a named path in ${JSON.stringify(ids)}`, () => {
       expect(hasNamedBookingPath(DISPLAYS, ids)).toBe(expected);
     });
   }
 });
 
 describe("ctxStandInNames", () => {
-  test("conceals a hidden package's members and their children", () => {
+  it("conceals a hidden package's members and their children", () => {
     const standIns = ctxStandInNames({
       childrenByParentId: new Map([
         [
@@ -216,7 +216,7 @@ describe("ctxStandInNames", () => {
     expect([...standIns.byGroupId]).toEqual([[7, "Mystery Box"]]);
   });
 
-  test("names nothing for a package that shows its listings", () => {
+  it("names nothing for a package that shows its listings", () => {
     const standIns = ctxStandInNames({
       childrenByParentId: new Map(),
       packages: [

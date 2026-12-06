@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
@@ -100,7 +100,7 @@ describeWithEnv(
     const sentBodies = (): string[] =>
       fetchStub.calls.map((call) => String(call.args[1]?.body ?? ""));
 
-    test("a paid site plan assigns a pooled site, one term, and sends the setup email", async () => {
+    it("a paid site plan assigns a pooled site, one term, and sends the setup email", async () => {
       using _build = forbidBuild();
       const plan = await createOneMonthPlan();
       await insertBuiltSite("Pooled", "pooled.b-cdn.net", "", "", true, "3001");
@@ -125,7 +125,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("an empty pool keeps the paid booking and warns the operator", async () => {
+    it("an empty pool keeps the paid booking and warns the operator", async () => {
       using _build = forbidBuild();
       using _env = withEnv({ NTFY_URL: "https://ntfy.test/topic" });
       using _error = stub(console, "error", () => {});

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import {
   builtSites,
@@ -44,7 +44,7 @@ describeWithEnv(
           unitPrice,
         });
 
-      test("generates renewal token and pushes READ_ONLY_FROM + RENEWAL_URL on assignment", async () => {
+      it("generates renewal token and pushes READ_ONLY_FROM + RENEWAL_URL on assignment", async () => {
         await createTierListing();
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");
 
@@ -75,7 +75,7 @@ describeWithEnv(
         assertStringIncludes(renewalUrlCall[2], "/renew/?t=");
       });
 
-      test("skips assignment and logs DATA_INVALID when initial_site_months is 0", async () => {
+      it("skips assignment and logs DATA_INVALID when initial_site_months is 0", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
         using _env = withEnv({ NTFY_URL: "https://ntfy.test/topic" });
         const errorSpy = silencedErrors();
@@ -109,7 +109,7 @@ describeWithEnv(
         ).toBe(true);
       });
 
-      test("skips assignment and logs CONFIG_MISSING when no qualifying tier listings exist", async () => {
+      it("skips assignment and logs CONFIG_MISSING when no qualifying tier listings exist", async () => {
         await deactivateAllTierListings();
 
         using _build = forbidBuildDuringAssignment();
@@ -140,7 +140,7 @@ describeWithEnv(
         }
       });
 
-      test("picks the cheapest qualifying tier listing", async () => {
+      it("picks the cheapest qualifying tier listing", async () => {
         const cheap = await createTierListing(300);
         await createTierListing(900);
 
@@ -149,7 +149,7 @@ describeWithEnv(
         expect(result!.id).toBe(cheap.id);
       });
 
-      test("with two qualifying tier listings, assignment still succeeds (tier is picked at renew time)", async () => {
+      it("with two qualifying tier listings, assignment still succeeds (tier is picked at renew time)", async () => {
         await createTierListing(300);
         await createTierListing(900);
 
@@ -163,7 +163,7 @@ describeWithEnv(
         );
       });
 
-      test("with quantity=3, one site is assigned with months = initial x quantity", async () => {
+      it("with quantity=3, one site is assigned with months = initial x quantity", async () => {
         await createTierListing();
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2003");
@@ -186,7 +186,7 @@ describeWithEnv(
         ).toHaveLength(1);
       });
 
-      test("a no-quantity line books no site and sends no email", async () => {
+      it("a no-quantity line books no site and sends no email", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
 
         await assignAndNotifyBuiltSites([siteEntry({ quantity: 0 })]);
@@ -196,7 +196,7 @@ describeWithEnv(
         expect(suite.fetchStub.calls.length).toBe(0);
       });
 
-      test("Bunny push failure on one site of three leaves that site's readOnlyFrom empty, others persist", async () => {
+      it("Bunny push failure on one site of three leaves that site's readOnlyFrom empty, others persist", async () => {
         await createTierListing();
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "1001");
         await insertBuiltSite("Site B", "b.test.net", "", "", true, "1002");
@@ -252,7 +252,7 @@ describeWithEnv(
         }
       });
 
-      test("RENEWAL_URL push failure leaves the token reserved unconfirmed", async () => {
+      it("RENEWAL_URL push failure leaves the token reserved unconfirmed", async () => {
         await createTierListing();
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");

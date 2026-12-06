@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeStatuses,
   attendeeStatusOrder,
@@ -23,7 +23,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 
 describeWithEnv("db > attendee statuses", { db: true }, () => {
-  test("the migration seeds a single non-reservation default status", async () => {
+  it("the migration seeds a single non-reservation default status", async () => {
     const statuses = await attendeeStatuses.getAll();
     expect(statuses).toHaveLength(1);
     const seed = statuses[0]!;
@@ -35,13 +35,13 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(seed.sortOrder).toBe(0);
   });
 
-  test("the seeded status is the word an operator sees", async () => {
+  it("the seeded status is the word an operator sees", async () => {
     // The name is what an attendee's status reads as until anyone renames it,
     // so it has to be a real word rather than blank.
     expect(DEFAULT_ATTENDEE_STATUS_NAME).toBe("Confirmed");
   });
 
-  test("saving a status that is not a default leaves it alone", async () => {
+  it("saving a status that is not a default leaves it alone", async () => {
     const other = await records.attendee_statuses.insert({
       name: "Waitlist",
       sortOrder: 1,
@@ -58,7 +58,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect((await getAttendeeStatus(other.id))?.name).toBe("Waitlist renamed");
   });
 
-  test("a default status may be saved while keeping its defaults", async () => {
+  it("a default status may be saved while keeping its defaults", async () => {
     const seed = (await attendeeStatuses.getAll())[0]!;
 
     // Keeping a default is not giving it up, so this must save rather than be
@@ -75,7 +75,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect((await getAttendeeStatus(seed.id))?.name).toBe("Still confirmed");
   });
 
-  test("a new status taking the defaults takes them off the old one", async () => {
+  it("a new status taking the defaults takes them off the old one", async () => {
     const seed = (await attendeeStatuses.getAll())[0]!;
 
     const created = await attendeeStatusWrites.save(
@@ -94,7 +94,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(previous?.isPaidDefault).toBe(false);
   });
 
-  test("required default status lookups return the seed", async () => {
+  it("required default status lookups return the seed", async () => {
     const [pub, paid] = await Promise.all([
       requirePublicDefaultStatus(),
       requirePaidDefaultStatus(),
@@ -103,7 +103,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(paid?.name).toBe(DEFAULT_ATTENDEE_STATUS_NAME);
   });
 
-  test("getAttendeeStatus returns by id and null when missing", async () => {
+  it("getAttendeeStatus returns by id and null when missing", async () => {
     const [seed] = await attendeeStatuses.getAll();
     expect((await getAttendeeStatus(seed!.id))?.name).toBe(
       DEFAULT_ATTENDEE_STATUS_NAME,
@@ -111,7 +111,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(await getAttendeeStatus(9999)).toBeNull();
   });
 
-  test("requirePublicStatusId throws when the required default is missing", async () => {
+  it("requirePublicStatusId throws when the required default is missing", async () => {
     const [seed] = await attendeeStatuses.getAll();
     expect(await requirePublicStatusId()).toBe(seed!.id);
     await getDb().execute(
@@ -123,12 +123,12 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     );
   });
 
-  test("ensureDefaultAttendeeStatus is idempotent once a status exists", async () => {
+  it("ensureDefaultAttendeeStatus is idempotent once a status exists", async () => {
     await ensureDefaultAttendeeStatus();
     expect(await attendeeStatuses.getAll()).toHaveLength(1);
   });
 
-  test("inserting statuses returns them ordered by sort_order then id", async () => {
+  it("inserting statuses returns them ordered by sort_order then id", async () => {
     const reserved = await records.attendee_statuses.insert({
       isReservation: true,
       name: "Reserved",
@@ -155,7 +155,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(storedWaitlist?.isReservation).toBe(false);
   });
 
-  test("ordered rows swap two statuses' sort_order", async () => {
+  it("ordered rows swap two statuses' sort_order", async () => {
     const a = await records.attendee_statuses.insert({
       name: "A",
       sortOrder: 5,
@@ -169,7 +169,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect((await getAttendeeStatus(a.id))?.sortOrder).toBe(1);
   });
 
-  test("update changes fields and invalidates the cache", async () => {
+  it("update changes fields and invalidates the cache", async () => {
     const created = await records.attendee_statuses.insert({
       name: "Pending",
     });
@@ -182,13 +182,13 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(updated?.reservationAmount).toBe("25");
   });
 
-  test("deleteById removes a status", async () => {
+  it("deleteById removes a status", async () => {
     const created = await records.attendee_statuses.insert({ name: "Temp" });
     await records.attendee_statuses.delete(created.id);
     expect(await getAttendeeStatus(created.id)).toBeNull();
   });
 
-  test("status name is encrypted at rest", async () => {
+  it("status name is encrypted at rest", async () => {
     const created = await records.attendee_statuses.insert({
       name: "VIP Guest",
     });
@@ -201,7 +201,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect((await getAttendeeStatus(created.id))?.name).toBe("VIP Guest");
   });
 
-  test("ensureDefaultAttendeeStatus seeds and backfills null-status attendees", async () => {
+  it("ensureDefaultAttendeeStatus seeds and backfills null-status attendees", async () => {
     // Wipe the seed and insert an attendee with no status.
     await getDb().execute(sql`DELETE FROM attendee_statuses`);
     attendeeStatuses.invalidate();
@@ -231,7 +231,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect(Number(backfilled.rows[0]!.status_id)).toBe(statuses[0]!.id);
   });
 
-  test("concurrent default changes leave one public and paid default", async () => {
+  it("concurrent default changes leave one public and paid default", async () => {
     const first = await records.attendee_statuses.insert({ name: "First" });
     const second = await records.attendee_statuses.insert({
       name: "Second",
@@ -293,7 +293,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     ).toHaveLength(1);
   });
 
-  test("a failed default change restores the previous defaults", async () => {
+  it("a failed default change restores the previous defaults", async () => {
     const seed = (await attendeeStatuses.getAll())[0]!;
     const candidate = await records.attendee_statuses.insert({
       name: "Candidate",
@@ -328,7 +328,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     ]);
   });
 
-  test("a stale edit cannot clear a newly selected default", async () => {
+  it("a stale edit cannot clear a newly selected default", async () => {
     const candidate = await records.attendee_statuses.insert({
       name: "Candidate",
     });
@@ -361,7 +361,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
     expect((await requirePublicDefaultStatus()).id).toBe(candidate.id);
   });
 
-  test("createAttendeeAtomic persists status_id and remaining_balance", async () => {
+  it("createAttendeeAtomic persists status_id and remaining_balance", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       thankYouUrl: "https://example.com",

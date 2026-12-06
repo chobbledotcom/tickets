@@ -6,7 +6,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -21,7 +21,7 @@ import { tx } from "#test-utils/ledger.ts";
 import { renderAdminPage } from "#test-utils/servicing.ts";
 
 describeWithEnv("the admin ledger page", { db: true }, () => {
-  test("offers every group's name as a scope option", async () => {
+  it("offers every group's name as a scope option", async () => {
     await createTestGroup({ name: "Weekend runs" });
 
     const html = await ledgerPageHtml("/admin/ledger");
@@ -29,7 +29,7 @@ describeWithEnv("the admin ledger page", { db: true }, () => {
     assertStringIncludes(html, "Weekend runs");
   });
 
-  test("offers a group-linked listing by name in the listing scope", async () => {
+  it("offers a group-linked listing by name in the listing scope", async () => {
     const group = await createTestGroup({ name: "Sprint week" });
     const listing = await createTestListing({ name: "Sprint night" });
     await assignListingsToGroup([listing.id], group.id);
@@ -44,7 +44,7 @@ describeWithEnv("the admin ledger page", { db: true }, () => {
   const SCOPED_SEED_DATE = "2030-07-08T00:00:00.000Z";
   const SCOPED_SEED_RANGE = "from=2030-07-08&to=2030-07-09";
 
-  test("the listing scope stats head with the listing's name and total its own figures", async () => {
+  it("the listing scope stats head with the listing's name and total its own figures", async () => {
     const listing = await createTestListing({ name: "Scoped solo" });
     const other = await createTestListing({ name: "Scoped aside" });
     await postTransfers([
@@ -76,7 +76,7 @@ describeWithEnv("the admin ledger page", { db: true }, () => {
     expect(body.includes(formatSignedCurrency(30000, true))).toBe(false);
   });
 
-  test("the group scope stats total the group's listings, not the group's id", async () => {
+  it("the group scope stats total the group's listings, not the group's id", async () => {
     const group = await createTestGroup({ name: "Scoped pair" });
     const left = await createTestListing({ name: "Scoped left" });
     const right = await createTestListing({ name: "Scoped right" });
@@ -177,7 +177,7 @@ describeWithEnv("the admin ledger page", { db: true }, () => {
     return row.slice(cellStart + 4, cellEnd);
   };
 
-  test("shows servicing costs and the net beside the total income", async () => {
+  it("shows servicing costs and the net beside the total income", async () => {
     await seedLedger(true);
     const body = await renderAdminPage(SEED_RANGE);
 
@@ -202,7 +202,7 @@ describeWithEnv("the admin ledger page", { db: true }, () => {
     expect(netAt).toBeLessThan(dueAt);
   });
 
-  test("the net cell helper rejects a labelled row whose cell sits in a later row", () => {
+  it("the net cell helper rejects a labelled row whose cell sits in a later row", () => {
     // Bong's trace: a labelled row with no value cell, followed by a row
     // that carries the amount. The helper must not read past the labelled
     // row for its value.
@@ -211,7 +211,7 @@ describeWithEnv("the admin ledger page", { db: true }, () => {
     expect(() => netCellValue(malformed)).toThrow();
   });
 
-  test("a ledger with no service costs shows the net equal to the income", async () => {
+  it("a ledger with no service costs shows the net equal to the income", async () => {
     await seedLedger(false);
     const body = await renderAdminPage(SEED_RANGE);
 

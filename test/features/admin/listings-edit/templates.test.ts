@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -31,11 +31,11 @@ const expectPicker = (html: string): void => {
 };
 
 describeWithEnv("opening the new listing form", { db: true }, () => {
-  test("offers the type picker when no template is named", async () => {
+  it("offers the type picker when no template is named", async () => {
     expectPicker(await pageAt("/admin/listing/new"));
   });
 
-  test("opens the form for a named template and remembers it", async () => {
+  it("opens the form for a named template and remembers it", async () => {
     const html = await pageAt("/admin/listing/new?template=one-off-event");
 
     assertStringIncludes(html, FORM_HEADING);
@@ -51,14 +51,14 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     assertStringIncludes(physical, 'value="address" checked');
   });
 
-  test("treats an unknown template as the custom form", async () => {
+  it("treats an unknown template as the custom form", async () => {
     const html = await pageAt("/admin/listing/new?template=custom");
 
     assertStringIncludes(html, FORM_HEADING);
     expect(carriedTemplate(html)).toBe("custom");
   });
 
-  test("links the guide video when the build published one", async () => {
+  it("links the guide video when the build published one", async () => {
     const video = "https://assets.example.com/static/guides/x-abc.mp4";
     const previous = Deno.env.get("GUIDE_VIDEOS");
     Deno.env.set(
@@ -74,7 +74,7 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     }
   });
 
-  test("hides the guide link when the build published no video", async () => {
+  it("hides the guide link when the build published no video", async () => {
     const previous = Deno.env.get("GUIDE_VIDEOS");
     Deno.env.delete("GUIDE_VIDEOS");
     try {
@@ -85,11 +85,11 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     }
   });
 
-  test("sends a logistics template back to the picker while the feature is off", async () => {
+  it("sends a logistics template back to the picker while the feature is off", async () => {
     expectPicker(await pageAt("/admin/listing/new?template=hireable-item"));
   });
 
-  test("opens the same logistics template once the feature is on", async () => {
+  it("opens the same logistics template once the feature is on", async () => {
     settings.setForTest(featureSetting("logistics"));
     try {
       const html = await pageAt("/admin/listing/new?template=hireable-item");
@@ -101,7 +101,7 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     }
   });
 
-  test("picker shows hireable as a live card once the feature is on", async () => {
+  it("picker shows hireable as a live card once the feature is on", async () => {
     settings.setForTest(featureSetting("logistics"));
     try {
       const html = await pageAt("/admin/listing/new");
@@ -133,18 +133,18 @@ describeWithEnv("the subscription card", { db: true }, () => {
     return live ? "live" : "disabled";
   };
 
-  test("is disabled, and its form refused, while the feature is off", async () => {
+  it("is disabled, and its form refused, while the feature is off", async () => {
     await setupStripe();
     expect(await subscriptionCard()).toBe("disabled");
     expectPicker(await pageAt(FORM_PATH));
   });
 
-  test("stays disabled with the feature on until Stripe takes payments", () =>
+  it("stays disabled with the feature on until Stripe takes payments", () =>
     withSetting(featureSetting("subscriptions"), async () => {
       expect(await subscriptionCard()).toBe("disabled");
     }));
 
-  test("opens a monthly plan once the feature is on and Stripe is set up", async () => {
+  it("opens a monthly plan once the feature is on and Stripe is set up", async () => {
     await setupStripe();
     await withSetting(featureSetting("subscriptions"), async () => {
       expect(await subscriptionCard()).toBe("live");
@@ -156,7 +156,7 @@ describeWithEnv("the subscription card", { db: true }, () => {
 });
 
 describeWithEnv("a rejected create keeps its template", { db: true }, () => {
-  test("keeps the template the operator submitted", async () => {
+  it("keeps the template the operator submitted", async () => {
     // The submitted shape infers one-off-event, so a page that re-derived the
     // template instead of reading the submitted one would say so.
     const html = await rejectedCreate(
@@ -167,7 +167,7 @@ describeWithEnv("a rejected create keeps its template", { db: true }, () => {
     expect(carriedTemplate(html)).toBe("weekly-event");
   });
 
-  test("works the template out from a dated one-off shape", async () => {
+  it("works the template out from a dated one-off shape", async () => {
     const html = await rejectedCreate({
       date: "2026-09-01T10:00",
       listingType: "standard",
@@ -176,13 +176,13 @@ describeWithEnv("a rejected create keeps its template", { db: true }, () => {
     expect(carriedTemplate(html)).toBe("one-off-event");
   });
 
-  test("works it out from a daily shape with no date", async () => {
+  it("works it out from a daily shape with no date", async () => {
     const html = await rejectedCreate({ listingType: "daily" });
 
     expect(carriedTemplate(html)).toBe("weekly-event");
   });
 
-  test("works it out from a no-check-in shape", async () => {
+  it("works it out from a no-check-in shape", async () => {
     const html = await rejectedCreate({
       listingType: "standard",
       purchaseOnly: true,
@@ -191,7 +191,7 @@ describeWithEnv("a rejected create keeps its template", { db: true }, () => {
     expect(carriedTemplate(html)).toBe("online-digital");
   });
 
-  test("works it out from a shape that also uses logistics", async () => {
+  it("works it out from a shape that also uses logistics", async () => {
     settings.setForTest(featureSetting("logistics"));
     try {
       const html = await rejectedCreate({
@@ -206,7 +206,7 @@ describeWithEnv("a rejected create keeps its template", { db: true }, () => {
     }
   });
 
-  test("carries no template when the shape matches none", async () => {
+  it("carries no template when the shape matches none", async () => {
     // Standard, no date, check-in wanted, no logistics is the Custom card's
     // shape, which no template signature claims.
     const html = await rejectedCreate({ listingType: "standard" });

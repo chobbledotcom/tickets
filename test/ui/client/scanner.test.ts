@@ -14,7 +14,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
   el,
@@ -29,7 +29,7 @@ describe("scanner bundle", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("reacts to the camera being unavailable", async () => {
+  it("reacts to the camera being unavailable", async () => {
     const h = fresh();
     el(h.document, "scanner-start").click();
     await h.window.happyDOM.waitUntilComplete();
@@ -40,19 +40,19 @@ describe("scanner bundle", {
     assertStringIncludes(h.statusEl.className, "scanner-status-error");
   });
 
-  test("names the element a lookup misses, as a broken page should", () => {
+  it("names the element a lookup misses, as a broken page should", () => {
     const h = fresh();
     expect(() => el(h.document, "scanner-page-does-not-carry-this")).toThrow(
       "The scanner page carries no scanner-page-does-not-carry-this",
     );
   });
 
-  test("a page without the camera element is a broken page, not a working scan", () => {
+  it("a page without the camera element is a broken page, not a working scan", () => {
     const page = SCANNER_PAGE.replace(/<video[^>]*><\/video>/, "");
     expect(() => useScanner(page)).toThrow("Missing element: #scanner-video");
   });
 
-  test("reads a token from a check-in URL, a raw token, and nothing else", () => {
+  it("reads a token from a check-in URL, a raw token, and nothing else", () => {
     const { extractToken } = fresh().module;
 
     expect(extractToken("http://localhost/checkin/abc123-_")).toBe("abc123-_");
@@ -61,7 +61,7 @@ describe("scanner bundle", {
     expect(extractToken("not a token!")).toBeNull();
   });
 
-  test("posts a scan to the door the page carries, with the page's token", async () => {
+  it("posts a scan to the door the page carries, with the page's token", async () => {
     const h = fresh();
     using _fetch = stubFetch((url, init) => {
       expect(url).toBe("/admin/groups/5/scan");
@@ -87,7 +87,7 @@ describe("scanner bundle", {
     });
   });
 
-  test("fails loudly on an answer that is not JSON", async () => {
+  it("fails loudly on an answer that is not JSON", async () => {
     const h = fresh();
     using _fetch = stubFetch(new Response("<html>Log in</html>"));
 
@@ -97,7 +97,7 @@ describe("scanner bundle", {
     ).rejects.toThrow("The request to /x answered 200 without JSON");
   });
 
-  test("renders each answer the door can give", () => {
+  it("renders each answer the door can give", () => {
     const h = fresh();
     const show = (answer: Record<string, unknown>) =>
       h.module.sayAnswer(answer, h.wording, h.say);

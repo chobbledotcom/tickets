@@ -12,7 +12,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { getDb } from "#db/client.ts";
@@ -35,14 +35,14 @@ const seedStatus = async () => (await attendeeStatuses.getAll())[0]!;
 
 describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   describe("GET /admin/settings/statuses", () => {
-    test("links status names to their canonical entity pages", async () => {
+    it("links status names to their canonical entity pages", async () => {
       const seed = await seedStatus();
       const html = await (await adminGet(PATH)).text();
       assertStringIncludes(html, `href="${PATH}/${seed.id}"`);
       assert(!html.includes(`href="${PATH}/${seed.id}/edit"`));
     });
 
-    test("shows status names without links in read-only mode", async () => {
+    it("shows status names without links in read-only mode", async () => {
       using _env = withEnv({
         READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
       });
@@ -54,7 +54,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/statuses (create)", () => {
-    test("logs a created status with its full activity name", async () => {
+    it("logs a created status with its full activity name", async () => {
       await adminFormPost(PATH, { name: "Invited" });
 
       const entries = await withTestSession(() => getAllActivityLog());
@@ -69,7 +69,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
     // the states a booking can be in" tells the same refusal in the
     // organiser's own words, and a Cucumber run does not count towards
     // coverage.
-    test("rejects a status that is both a reservation and the paid default", async () => {
+    it("rejects a status that is both a reservation and the paid default", async () => {
       const { response } = await adminFormPost(PATH, {
         isPaidDefault: "1",
         isReservation: "1",
@@ -83,7 +83,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects a missing name", async () => {
+    it("rejects a missing name", async () => {
       const { response } = await adminFormPost(PATH, { name: "" });
       await expectFlashRedirect(
         `${PATH}/new`,
@@ -94,7 +94,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   });
 
   describe("GET /admin/settings/statuses/:id/delete", () => {
-    test("returns 404 for a missing status", async () => {
+    it("returns 404 for a missing status", async () => {
       const response = await adminGet(`${PATH}/9999/delete`);
       expect(response.status).toBe(404);
     });
@@ -103,7 +103,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   describe("POST /admin/settings/statuses/:id/delete", () => {
     // The only direct cover of the refusal that keeps the public default. The
     // story tells it too, in the organiser's own words.
-    test("refuses to delete the public default", async () => {
+    it("refuses to delete the public default", async () => {
       const seed = await seedStatus();
       await records.attendee_statuses.insert({ name: "Spare" });
       const { response } = await adminFormPost(`${PATH}/${seed.id}/delete`, {
@@ -116,7 +116,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       )(response);
     });
 
-    test("refuses to delete a status that is in use", async () => {
+    it("refuses to delete a status that is in use", async () => {
       const inUse = await records.attendee_statuses.insert({
         name: "Active",
       });
@@ -135,7 +135,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       )(response);
     });
 
-    test("deletes a spare, unused status", async () => {
+    it("deletes a spare, unused status", async () => {
       const spare = await records.attendee_statuses.insert({
         name: "Disposable",
       });
@@ -146,14 +146,14 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       expect(await getAttendeeStatus(spare.id)).toBeNull();
     });
 
-    test("returns 404 deleting a missing status", async () => {
+    it("returns 404 deleting a missing status", async () => {
       const { response } = await adminFormPost(`${PATH}/9999/delete`, {
         confirmIdentifier: "anything",
       });
       expect(response.status).toBe(404);
     });
 
-    test("refuses to delete the paid default", async () => {
+    it("refuses to delete the paid default", async () => {
       // Move the paid default onto a new (non-public) status, then delete it.
       await adminFormPost(PATH, { isPaidDefault: "1", name: "Settled" });
       const settled = (await attendeeStatuses.getAll()).find(
@@ -171,7 +171,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/statuses/:id/move", () => {
-    test("a move with no anchor changes nothing and says the list changed", async () => {
+    it("a move with no anchor changes nothing and says the list changed", async () => {
       const seed = await seedStatus();
       const before = await attendeeStatuses.getAll();
       const { response } = await adminFormPost(
@@ -185,7 +185,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       expect(await attendeeStatuses.getAll()).toEqual(before);
     });
 
-    test("returns 404 moving a missing status", async () => {
+    it("returns 404 moving a missing status", async () => {
       const { response } = await adminFormPost(`${PATH}/9999/move-before`, {
         anchor: "1",
       });

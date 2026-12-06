@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import * as stripeWebhook from "#shared/stripe/webhook.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { activateStripe } from "#test-utils/settings.ts";
@@ -23,7 +23,7 @@ describeStripe("stripe", () => {
       await activateStripe(TEST_SECRET);
     });
 
-    test("returns error when webhook secret not configured", async () => {
+    it("returns error when webhook secret not configured", async () => {
       // Reset DB to have no webhook secret configured
       await resetDb();
       await createTestDb();
@@ -37,7 +37,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("returns error for invalid signature header format", async () => {
+    it("returns error for invalid signature header format", async () => {
       const result = await verifyWebhookSignature(
         '{"test": true}',
         "invalid-header",
@@ -48,7 +48,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("returns error for missing timestamp in header", async () => {
+    it("returns error for missing timestamp in header", async () => {
       const result = await verifyWebhookSignature(
         '{"test": true}',
         "v1=abc123",
@@ -59,7 +59,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("returns error for missing signature in header", async () => {
+    it("returns error for missing signature in header", async () => {
       const result = await verifyWebhookSignature('{"test": true}', "t=1234");
       expect(result.valid).toBe(false);
       if (!result.valid) {
@@ -67,7 +67,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("returns error for timestamp outside tolerance window", async () => {
+    it("returns error for timestamp outside tolerance window", async () => {
       // Sign with an old timestamp (more than 5 minutes ago)
       const oldTimestamp = Math.floor(Date.now() / 1000) - 400; // 400 seconds ago
       const payload = '{"test": true}';
@@ -81,7 +81,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("returns error for invalid signature", async () => {
+    it("returns error for invalid signature", async () => {
       const timestamp = Math.floor(Date.now() / 1000);
       const result = await verifyWebhookSignature(
         '{"test": true}',
@@ -93,7 +93,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("returns error for invalid JSON payload", async () => {
+    it("returns error for invalid JSON payload", async () => {
       const payload = "not valid json {{{";
       const result = await verifyWebhookSignature(
         payload,
@@ -105,7 +105,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("verifies valid signature successfully", async () => {
+    it("verifies valid signature successfully", async () => {
       const listing: stripeWebhook.StripeWebhookEvent = {
         data: {
           object: {
@@ -134,7 +134,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("accepts a delivery signed inside the tolerance window", async () => {
+    it("accepts a delivery signed inside the tolerance window", async () => {
       const oldTimestamp = Math.floor(Date.now() / 1000) - 100;
       const payload = '{"id": "evt_123", "type": "test"}';
       const header = await signedHeader(TEST_SECRET, payload, oldTimestamp);

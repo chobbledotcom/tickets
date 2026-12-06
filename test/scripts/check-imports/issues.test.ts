@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { findImportIssues } from "#scripts/check-imports/rules.ts";
 import { ALIASES, messages } from "./fixtures.ts";
 
 describe("findImportIssues", () => {
-  test("leaves an import beside a re-export of the same module alone", () => {
+  it("leaves an import beside a re-export of the same module alone", () => {
     const source = 'import { a } from "#types";\nexport { b } from "#types";\n';
     expect(messages(source)).toEqual([]);
   });
 
-  test("flags one module imported by two statements", () => {
+  it("flags one module imported by two statements", () => {
     const source =
       'import type { A } from "#types";\nimport { b } from "#types";\n';
     expect(messages(source)).toEqual([
@@ -17,7 +17,7 @@ describe("findImportIssues", () => {
     ]);
   });
 
-  test("flags an empty named import beside another named import", () => {
+  it("flags an empty named import beside another named import", () => {
     const source =
       'import {} from "#types";\nimport { value } from "#types";\n';
     expect(messages(source)).toEqual([
@@ -25,13 +25,13 @@ describe("findImportIssues", () => {
     ]);
   });
 
-  test("points the split-import finding at the second statement", () => {
+  it("points the split-import finding at the second statement", () => {
     const source =
       'import type { A } from "#types";\nimport { b } from "#types";\n';
     expect(findImportIssues("sample.ts", source, ALIASES)[0]?.line).toBe(2);
   });
 
-  test("accepts a namespace import beside named ones", () => {
+  it("accepts a namespace import beside named ones", () => {
     const source =
       'import * as t from "#types";\nimport { b } from "#types";\n';
     expect(messages(source)).toEqual([]);
@@ -59,12 +59,12 @@ describe("findImportIssues", () => {
       [],
     ],
   ] as const) {
-    test(name, () => {
+    it(name, () => {
       expect(messages(source)).toEqual([...expected]);
     });
   }
 
-  test("leaves package, relative, and unknown specifiers alone", () => {
+  it("leaves package, relative, and unknown specifiers alone", () => {
     for (const source of [
       'import { expect } from "@std/expect";\n',
       'import { a } from "./sibling.ts";\n',
@@ -74,7 +74,7 @@ describe("findImportIssues", () => {
     }
   });
 
-  test("reports both kinds of issue in line order", () => {
+  it("reports both kinds of issue in line order", () => {
     const source = [
       'import { a } from "#shared/db/client.ts";',
       'import type { B } from "#types";',

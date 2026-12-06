@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   hasAnyListingDefault,
   LISTING_DEFAULT_FIELDS,
@@ -34,12 +34,12 @@ const fullDefaults: ListingDefaults = {
 };
 
 describe("shared > listing-defaults > resolveListingDefaults", () => {
-  test("returns the listing unchanged when use_defaults is off", () => {
+  it("returns the listing unchanged when use_defaults is off", () => {
     const listing = testListing({ hidden: false, useDefaults: false });
     expect(resolveListingDefaults(listing, fullDefaults, true)).toBe(listing);
   });
 
-  test("a narrow row inherits only the fields it selected", () => {
+  it("a narrow row inherits only the fields it selected", () => {
     // A read that selects some columns must come back with those columns'
     // effective values, and must not gain the ones it never asked for.
     const narrow = {
@@ -58,7 +58,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     ]);
   });
 
-  test("refuses to judge a rule on values the row did not select", () => {
+  it("refuses to judge a rule on values the row did not select", () => {
     // hidden's rule reads months_per_unit, so a row carrying one without the
     // other cannot be resolved — that is a bug in the read, not a default-off.
     expect(() =>
@@ -70,7 +70,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     ).toThrow("monthsPerUnit");
   });
 
-  test("overlays every set default when use_defaults is on", () => {
+  it("overlays every set default when use_defaults is on", () => {
     const listing = testListing({
       bookableDays: ["Sunday"],
       hidden: false,
@@ -91,7 +91,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     expect(resolved.webhookUrl).toBe("https://example.com/hook");
   });
 
-  test("leaves fields without a default untouched", () => {
+  it("leaves fields without a default untouched", () => {
     const listing = testListing({
       hidden: false,
       useDefaults: true,
@@ -108,7 +108,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     expect(resolved.usesLogistics).toBe(true);
   });
 
-  test("does not apply the logistics default while logistics is off", () => {
+  it("does not apply the logistics default while logistics is off", () => {
     const listing = testListing({ useDefaults: true, usesLogistics: false });
     // hasLogistics off → the stored uses_logistics=true default stays inert.
     expect(
@@ -122,7 +122,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     ).toBe(true);
   });
 
-  test("never makes a renewal tier visible via a hidden default", () => {
+  it("never makes a renewal tier visible via a hidden default", () => {
     const tier = testListing({
       hidden: true,
       monthsPerUnit: 12,
@@ -140,7 +140,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     );
   });
 
-  test("a renewal tier still inherits every non-hidden default", () => {
+  it("a renewal tier still inherits every non-hidden default", () => {
     // The hidden gate withholds only `hidden` — the rest of the overlay still
     // applies, so the gate must not suppress the whole fold for a tier.
     const tier = testListing({
@@ -165,7 +165,7 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
     expect(resolved.bookableDays).toEqual(["Monday"]); // applied
   });
 
-  test("does not mutate the original listing", () => {
+  it("does not mutate the original listing", () => {
     const listing = testListing({ hidden: false, useDefaults: true });
     resolveListingDefaults(listing, { hidden: true }, true);
     expect(listing.hidden).toBe(false);
@@ -173,17 +173,17 @@ describe("shared > listing-defaults > resolveListingDefaults", () => {
 });
 
 describe("shared > listing-defaults > hasAnyListingDefault", () => {
-  test("false for an empty defaults object", () => {
+  it("false for an empty defaults object", () => {
     expect(hasAnyListingDefault({})).toBe(false);
   });
 
-  test("true when at least one default is set", () => {
+  it("true when at least one default is set", () => {
     expect(hasAnyListingDefault({ hidden: false })).toBe(true);
   });
 });
 
 describe("shared > listing-defaults > setListingDefaultFields", () => {
-  test("returns only the set fields, in display order", () => {
+  it("returns only the set fields, in display order", () => {
     const fields = setListingDefaultFields({
       hidden: true,
       usesLogistics: true,
@@ -192,7 +192,7 @@ describe("shared > listing-defaults > setListingDefaultFields", () => {
     expect(fields.map((f) => f.field)).toEqual(["usesLogistics", "hidden"]);
   });
 
-  test("is empty when nothing is set", () => {
+  it("is empty when nothing is set", () => {
     expect(setListingDefaultFields({})).toEqual([]);
   });
 });
@@ -202,17 +202,17 @@ describe("shared > listing-defaults > i18n + input-name builders", () => {
     (f) => f.field === "usesLogistics",
   ) as (typeof LISTING_DEFAULT_FIELDS)[number];
 
-  test("builds the form input name from the field", () => {
+  it("builds the form input name from the field", () => {
     expect(listingDefaultInputName(usesLogistics)).toBe("defaultUsesLogistics");
   });
 
-  test("builds the label key from the column", () => {
+  it("builds the label key from the column", () => {
     expect(listingDefaultLabelKey(usesLogistics)).toBe(
       "listing_defaults.field.uses_logistics.label",
     );
   });
 
-  test("builds the hint key from the column", () => {
+  it("builds the hint key from the column", () => {
     expect(listingDefaultHintKey(usesLogistics)).toBe(
       "listing_defaults.field.uses_logistics.hint",
     );
@@ -220,48 +220,48 @@ describe("shared > listing-defaults > i18n + input-name builders", () => {
 });
 
 describe("shared > listing-defaults > CSS marker classes", () => {
-  test("kebab-cases the field name", () => {
+  it("kebab-cases the field name", () => {
     expect(listingDefaultFieldClass("usesLogistics")).toBe(
       "listing-form--default-uses-logistics",
     );
   });
 
-  test("emits one class per set default", () => {
+  it("emits one class per set default", () => {
     expect(
       listingDefaultFormClasses({ hidden: true, usesLogistics: true }),
     ).toBe("listing-form--default-uses-logistics listing-form--default-hidden");
   });
 
-  test("is empty when nothing is set", () => {
+  it("is empty when nothing is set", () => {
     expect(listingDefaultFormClasses({})).toBe("");
   });
 });
 
 describe("shared > listing-defaults > parse/serialize round-trip", () => {
-  test("round-trips a full defaults object", () => {
+  it("round-trips a full defaults object", () => {
     const json = serializeListingDefaults(fullDefaults);
     expect(parseListingDefaults(json)).toEqual(fullDefaults);
   });
 
-  test("round-trips a single-field default through storage", () => {
+  it("round-trips a single-field default through storage", () => {
     const json = serializeListingDefaults({ minimumDaysBefore: 3 });
     expect(json).toBe('{"minimumDaysBefore":3}');
     expect(parseListingDefaults(json)).toEqual({ minimumDaysBefore: 3 });
   });
 
-  test("serialize persists only the configured keys", () => {
+  it("serialize persists only the configured keys", () => {
     expect(serializeListingDefaults({ hidden: true })).toBe('{"hidden":true}');
     expect(serializeListingDefaults({})).toBe("{}");
   });
 
-  test("an absent setting parses to no defaults", () => {
+  it("an absent setting parses to no defaults", () => {
     // The getter passes through whatever the snapshot holds; before any save
     // that is undefined (and an empty string for a cleared key).
     expect(parseListingDefaults(undefined)).toEqual({});
     expect(parseListingDefaults("")).toEqual({});
   });
 
-  test("rejects malformed JSON and invalid stored fields", () => {
+  it("rejects malformed JSON and invalid stored fields", () => {
     expect(() => parseListingDefaults("{")).toThrow(
       /^Invalid stored JSON in settings\.listing_defaults:/,
     );
@@ -275,7 +275,7 @@ describe("shared > listing-defaults > parse/serialize round-trip", () => {
     expect(() => parseListingDefaults('{"maximumDaysAfter":-1}')).toThrow();
   });
 
-  test("allows zero-day booking windows", () => {
+  it("allows zero-day booking windows", () => {
     expect(
       parseListingDefaults(
         serializeListingDefaults({
@@ -286,7 +286,7 @@ describe("shared > listing-defaults > parse/serialize round-trip", () => {
     ).toEqual({ maximumDaysAfter: 0, minimumDaysBefore: 0 });
   });
 
-  test("names the setting when serialization rejects invalid defaults", () => {
+  it("names the setting when serialization rejects invalid defaults", () => {
     expect(() =>
       serializeListingDefaults(JSON.parse('{"hidden":"yes"}')),
     ).toThrow(/^Invalid value for stored JSON in settings\.listing_defaults$/);
@@ -294,14 +294,14 @@ describe("shared > listing-defaults > parse/serialize round-trip", () => {
 });
 
 describe("shared > listing-defaults > LISTING_DEFAULT_FIELDS", () => {
-  test("every field maps a unique key and column", () => {
+  it("every field maps a unique key and column", () => {
     const keys = LISTING_DEFAULT_FIELDS.map((f) => f.key);
     const fields = LISTING_DEFAULT_FIELDS.map((f) => f.field);
     expect(new Set(keys).size).toBe(keys.length);
     expect(new Set(fields).size).toBe(fields.length);
   });
 
-  test("every field has a label and hint translation", () => {
+  it("every field has a label and hint translation", () => {
     // The label/hint keys are built dynamically, so the static forward i18n
     // coverage scan can't verify them — adding a field without translations
     // (as `hidden` once was) would otherwise ship a raw key to the page. With
@@ -316,7 +316,7 @@ describe("shared > listing-defaults > LISTING_DEFAULT_FIELDS", () => {
 });
 
 describe("shared > listing-defaults > resolveListingDate", () => {
-  test("a daily listing's date reads as empty", () => {
+  it("a daily listing's date reads as empty", () => {
     const listing = testListing({
       date: "2020-06-15T18:00:00.000Z",
       listingType: "daily",
@@ -324,7 +324,7 @@ describe("shared > listing-defaults > resolveListingDate", () => {
     expect(resolveListingDate(listing).date).toBe("");
   });
 
-  test("a standard listing keeps its own date", () => {
+  it("a standard listing keeps its own date", () => {
     const listing = testListing({
       date: "2020-06-15T18:00:00.000Z",
       listingType: "standard",
@@ -332,12 +332,12 @@ describe("shared > listing-defaults > resolveListingDate", () => {
     expect(resolveListingDate(listing)).toBe(listing);
   });
 
-  test("a narrow row that never selected a date needs no overlay", () => {
+  it("a narrow row that never selected a date needs no overlay", () => {
     const narrow = { id: 1, listing_type: "daily" as const };
     expect(resolveListingDate(narrow)).toBe(narrow);
   });
 
-  test("a narrow row selects listing_type beside date or cannot be resolved", () => {
+  it("a narrow row selects listing_type beside date or cannot be resolved", () => {
     expect(() =>
       resolveListingDate({ date: "2020-06-15T18:00:00.000Z", id: 1 }),
     ).toThrow("listingType");
@@ -345,7 +345,7 @@ describe("shared > listing-defaults > resolveListingDate", () => {
 });
 
 describe("showUseDefaultsToggle", () => {
-  test("the toggle shows once a default exists, unless the writer cannot set it", () => {
+  it("the toggle shows once a default exists, unless the writer cannot set it", () => {
     const defaults: ListingDefaults = { hidden: true };
     const locked = new Map([["useDefaults", "editor"]] as const);
     expect([

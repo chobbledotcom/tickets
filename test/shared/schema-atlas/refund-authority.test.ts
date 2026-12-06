@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { refundAuthorityAtlas } from "#shared/schema-atlas/refund-authority.ts";
 import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
 
@@ -27,7 +27,7 @@ const expectExits = (state: string, expected: readonly string[]): void => {
 };
 
 describe("the refund authority atlas", () => {
-  test("declares its identity, keys, and every node's place on the map", () => {
+  it("declares its identity, keys, and every node's place on the map", () => {
     expect(machine.id).toBe("refund");
     expect(machine.titleKey).toBe("schema.refund.title");
     expect(machine.introKey).toBe("schema.refund.intro");
@@ -86,7 +86,7 @@ describe("the refund authority atlas", () => {
     ]);
   });
 
-  test("declares exactly one start state and every state is reachable", () => {
+  it("declares exactly one start state and every state is reachable", () => {
     const starts = machine.states.filter((state) => state.start === true);
     expect(starts.map((state) => state.id)).toEqual(["ready"]);
     expect([...reachableFromStart()].sort()).toEqual(
@@ -94,7 +94,7 @@ describe("the refund authority atlas", () => {
     );
   });
 
-  test("every edge names a state the machine declares", () => {
+  it("every edge names a state the machine declares", () => {
     for (const state of machine.states) {
       for (const edge of state.edges) {
         expect(byId.has(edge.to), `${state.id} -> ${edge.to}`).toBe(true);
@@ -102,7 +102,7 @@ describe("the refund authority atlas", () => {
     }
   });
 
-  test("the send path runs ready → armed → observing and never re-arms keyless", () => {
+  it("the send path runs ready → armed → observing and never re-arms keyless", () => {
     expectExits("ready", [
       "arm=>send_armed",
       "provider_returned=>returned",
@@ -118,17 +118,17 @@ describe("the refund authority atlas", () => {
     assert(!edgeIds("ready").includes("replay=>send_armed"));
   });
 
-  test("a settled partial return is an owner decision with one exit", () => {
+  it("a settled partial return is an owner decision with one exit", () => {
     // The dead-end fix, pinned as a map shape: confirming the money that came
     // back is the ONLY way out — no re-check, no not-sent re-arm.
     expectExits("choice_returned", ["owner_confirms_returned=>returned"]);
   });
 
-  test("a proved-not-sent conflict offers only the re-arm", () => {
+  it("a proved-not-sent conflict offers only the re-arm", () => {
     expectExits("choice_not_sent", ["owner_confirms_not_sent=>ready"]);
   });
 
-  test("an inconclusive check stays a check and never offers an owner exit", () => {
+  it("an inconclusive check stays a check and never offers an owner exit", () => {
     expectExits("check", [
       "provider_returned=>returned",
       "conflict_returned=>choice_returned",
@@ -138,7 +138,7 @@ describe("the refund authority atlas", () => {
     expect(edgeIds("check").some((edge) => edge.includes("owner"))).toBe(false);
   });
 
-  test("the open owner choice admits both answers and fresh evidence", () => {
+  it("the open owner choice admits both answers and fresh evidence", () => {
     assertArrayIncludes(edgeIds("choice_open"), [
       "owner_confirms_returned=>returned",
     ]);
@@ -148,12 +148,12 @@ describe("the refund authority atlas", () => {
     assertArrayIncludes(edgeIds("choice_open"), ["conflict_wait=>check"]);
   });
 
-  test("money back ends at recorded, which is terminal", () => {
+  it("money back ends at recorded, which is terminal", () => {
     expectExits("returned", ["record_in_money=>recorded"]);
     expectExits("recorded", []);
   });
 
-  test("each actor kind appears, and owner edges exist only from decisions and recording", () => {
+  it("each actor kind appears, and owner edges exist only from decisions and recording", () => {
     const actors = new Set(
       machine.states.flatMap((state) => state.edges.map((edge) => edge.actor)),
     );
@@ -170,7 +170,7 @@ describe("the refund authority atlas", () => {
     ]);
   });
 
-  test("carries the lifecycle's own facts for every state", () => {
+  it("carries the lifecycle's own facts for every state", () => {
     for (const state of machine.states) {
       expect(state.facts.map((fact) => fact.labelKey)).toEqual([
         "schema.fact.cleared_by",

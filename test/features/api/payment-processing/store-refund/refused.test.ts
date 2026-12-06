@@ -2,7 +2,7 @@
  * its named error, never hang on the callback that never ran. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";
@@ -20,7 +20,7 @@ describeWithEnv(
   "a placeholder store the attendee write refuses",
   { db: true },
   () => {
-    test("throws the refusal instead of waiting on the never-run callback", async () => {
+    it("throws the refusal instead of waiting on the never-run callback", async () => {
       const intent = bookingIntent([{ e: 77, p: 500, q: 1 }]);
       const session = paymentSession("cs_store_refused", 500, intent);
       using refused = stub(attendeesApi, "createAttendeeAtomic", () =>

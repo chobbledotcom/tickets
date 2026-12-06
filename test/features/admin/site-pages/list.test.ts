@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { addPageItem } from "#db/site-page-items.ts";
@@ -16,12 +16,12 @@ import { BASE, create, findPage } from "./helpers.ts";
 
 describeWithEnv("server (admin site pages)", { db: true }, () => {
   describe("list + new", () => {
-    test("empty state renders the no-pages message", async () => {
+    it("empty state renders the no-pages message", async () => {
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
       assertStringIncludes(html, "No pages yet");
     });
 
-    test("GET new renders the create form with a slug field but no public link", async () => {
+    it("GET new renders the create form with a slug field but no public link", async () => {
       const html = await expectHtmlResponse(await adminGet(`${BASE}/new`), 200);
       expectIncludesAll(html, [
         "Create Page",
@@ -34,7 +34,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       assert(!html.includes("Public link"));
     });
 
-    test("reorder arrows appear only where a move is possible", async () => {
+    it("reorder arrows appear only where a move is possible", async () => {
       await create("a1");
       await create("a2");
       await create("a3");
@@ -51,7 +51,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       assert(!html.includes(`${BASE}/${last.id}/move-after`));
     });
 
-    test("list shows root and nested pages with reorder arrows", async () => {
+    it("list shows root and nested pages with reorder arrows", async () => {
       await create("root-a");
       await create("root-b");
       const parent = await findPage("root-a");
@@ -71,7 +71,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       ]);
     });
 
-    test("lists the pages from their nav columns, without a full-row read", async () => {
+    it("lists the pages from their nav columns, without a full-row read", async () => {
       await create("nav-only");
       const db = getDb();
       const realExecute = db.execute.bind(db);
@@ -86,7 +86,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       assertStringIncludes(html, "/page/nav-only");
     });
 
-    test("removes the order column in read-only mode", async () => {
+    it("removes the order column in read-only mode", async () => {
       await create("read-only-page");
       using _env = withEnv({
         READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",

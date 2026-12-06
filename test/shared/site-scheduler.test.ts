@@ -1,6 +1,6 @@
 import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
 import {
@@ -62,7 +62,7 @@ describeWithEnv(
     restoreStubsAfterEach(stubs);
 
     const site = () => insertScheduledTestSite(null);
-    test("refuses to replace a live primary key with no encrypted parent copy", async () => {
+    it("refuses to replace a live primary key with no encrypted parent copy", async () => {
       const child = await site();
       stubs.push(
         stub(bunnyHostingProvider, "getSecretNames", () =>
@@ -80,13 +80,13 @@ describeWithEnv(
       expect((await findBuiltSiteById(child.id))?.scheduledTaskKey).toBeNull();
     });
 
-    test("fails loudly when the child record does not exist", async () => {
+    it("fails loudly when the child record does not exist", async () => {
       await expect(provisionSiteScheduler(999_999)).rejects.toThrow(
         "Built site not found",
       );
     });
 
-    test("reuses the primary key when a replica read is stale", async () => {
+    it("reuses the primary key when a replica read is stale", async () => {
       const child = await site();
       const staleRead = await captureReplicaSiteRead(child.id);
       const key = await ensureBuiltSiteSchedulerKey(child.id);
@@ -110,7 +110,7 @@ describeWithEnv(
       expect(pushed).toEqual([key]);
     });
 
-    test("requires provider access before provisioning", async () => {
+    it("requires provider access before provisioning", async () => {
       const child = await insertScheduledTestSite(null);
       await updateBuiltSite(child.id, () => ({ hostingId: "" }));
 
@@ -121,7 +121,7 @@ describeWithEnv(
       });
     });
 
-    test("surfaces a provider secret-list failure", async () => {
+    it("surfaces a provider secret-list failure", async () => {
       const child = await site();
       stubs.push(
         stub(bunnyHostingProvider, "getSecretNames", () =>
@@ -135,7 +135,7 @@ describeWithEnv(
       });
     });
 
-    test("retains one active key when provider setup fails", async () => {
+    it("retains one active key when provider setup fails", async () => {
       const child = await site();
       stubBunnySchedulerSecrets(stubs, [], { error: "host down", ok: false });
 
@@ -145,7 +145,7 @@ describeWithEnv(
       expect((await findBuiltSiteById(child.id))?.scheduledTaskKey).toBe(first);
     });
 
-    test("requires an empty 204 from the live child", async () => {
+    it("requires an empty 204 from the live child", async () => {
       const child = await site();
       stubBunnySchedulerSecrets(stubs, [], { ok: true });
       using fetchStub = stubFetch(new Response(null, { status: 200 }));
@@ -165,7 +165,7 @@ describeWithEnv(
       );
     });
 
-    test("reports a failed live verification request", async () => {
+    it("reports a failed live verification request", async () => {
       const child = await site();
       stubBunnySchedulerSecrets(stubs, [], { ok: true });
       using _fetch = stubFetch(new Error("network down"));
@@ -194,13 +194,13 @@ describeWithEnv(
       return String(fetchStub.calls[0]!.args[0]);
     };
 
-    test("verifies only the child origin when its URL includes a path", async () => {
+    it("verifies only the child origin when its URL includes a path", async () => {
       expect(
         await expectVerifiedFetchUrl("HTTPS://child.example.test/unsafe/path"),
       ).toBe("https://child.example.test/scheduled");
     });
 
-    test("verifies a bunny.run child at its stable b-cdn.net address", async () => {
+    it("verifies a bunny.run child at its stable b-cdn.net address", async () => {
       expect(await expectVerifiedFetchUrl("child.bunny.run")).toBe(
         "https://child.b-cdn.net/scheduled",
       );

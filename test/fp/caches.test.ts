@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { asString, bracket, firstMatch, lazyRef, once, ttlCache } from "#fp";
 
 const logBracket = (asPromise = false) => {
@@ -45,12 +45,12 @@ const timedTtl = (ttl: number) => {
 
 describe("fp caches and resources", () => {
   describe("asString", () => {
-    test("returns string values unchanged", () => {
+    it("returns string values unchanged", () => {
       expect(asString("hello")).toBe("hello");
       expect(asString("")).toBe("");
     });
 
-    test("returns empty string for non-string values", () => {
+    it("returns empty string for non-string values", () => {
       expect(asString(42)).toBe("");
       expect(asString(null)).toBe("");
       expect(asString(undefined)).toBe("");
@@ -60,27 +60,27 @@ describe("fp caches and resources", () => {
   });
 
   describe("firstMatch", () => {
-    test("returns the first defined result", async () => {
+    it("returns the first defined result", async () => {
       expect(await firstMatch([() => undefined, () => "b", () => "c"])).toBe(
         "b",
       );
     });
 
-    test("treats null as a match and stops there", async () => {
+    it("treats null as a match and stops there", async () => {
       expect(await firstMatch([() => null, () => "late"])).toBe(null);
     });
 
-    test("returns undefined when every producer declines", async () => {
+    it("returns undefined when every producer declines", async () => {
       expect(await firstMatch([() => undefined, () => undefined])).toBe(
         undefined,
       );
     });
 
-    test("returns undefined for no producers", async () => {
+    it("returns undefined for no producers", async () => {
       expect(await firstMatch<string>([])).toBe(undefined);
     });
 
-    test("awaits async producers in order", async () => {
+    it("awaits async producers in order", async () => {
       expect(
         await firstMatch([
           () => Promise.resolve(undefined),
@@ -89,7 +89,7 @@ describe("fp caches and resources", () => {
       ).toBe("async");
     });
 
-    test("does not call producers after the first match", async () => {
+    it("does not call producers after the first match", async () => {
       let laterCalled = false;
       const result = await firstMatch([
         () => "first",
@@ -104,7 +104,7 @@ describe("fp caches and resources", () => {
   });
 
   describe("once", () => {
-    test("computes value once and caches", () => {
+    it("computes value once and caches", () => {
       let callCount = 0;
       const getValue = once(() => {
         callCount++;
@@ -119,7 +119,7 @@ describe("fp caches and resources", () => {
   });
 
   describe("lazyRef", () => {
-    test("computes value lazily", () => {
+    it("computes value lazily", () => {
       let callCount = 0;
       const [get] = lazyRef(() => {
         callCount++;
@@ -133,7 +133,7 @@ describe("fp caches and resources", () => {
       expect(callCount).toBe(1);
     });
 
-    test("can be reset with set(null)", () => {
+    it("can be reset with set(null)", () => {
       let callCount = 0;
       const [get, set] = lazyRef(() => {
         callCount++;
@@ -145,7 +145,7 @@ describe("fp caches and resources", () => {
       expect(get()).toBe("computed-2");
     });
 
-    test("can be set to a specific value", () => {
+    it("can be set to a specific value", () => {
       const [get, set] = lazyRef(() => "default");
       set("overridden");
       expect(get()).toBe("overridden");
@@ -153,11 +153,11 @@ describe("fp caches and resources", () => {
   });
 
   describe("bracket", () => {
-    test("acquires and releases resource", async () => {
+    it("acquires and releases resource", async () => {
       expect(await bracketUse()).toEqual(BRACKET_USE);
     });
 
-    test("releases resource even on error", async () => {
+    it("releases resource even on error", async () => {
       const { log, withResource } = logBracket();
       await expect(
         withResource(() => {
@@ -168,23 +168,23 @@ describe("fp caches and resources", () => {
       expect(log).toEqual(["acquire", "use", "release"]);
     });
 
-    test("works with async acquire and release", async () => {
+    it("works with async acquire and release", async () => {
       expect(await bracketUse(true)).toEqual(BRACKET_USE);
     });
   });
 
   describe("ttlCache", () => {
-    test("stores and retrieves values within TTL", () => {
+    it("stores and retrieves values within TTL", () => {
       const { cache } = timedTtl(1000);
       cache.set("a", 1);
       expect(cache.get("a")).toBe(1);
     });
 
-    test("returns undefined for missing keys", () => {
+    it("returns undefined for missing keys", () => {
       expect(timedTtl(1000).cache.get("missing")).toBe(undefined);
     });
 
-    test("expires entries after TTL", () => {
+    it("expires entries after TTL", () => {
       const { cache, setTime } = timedTtl(100);
       cache.set("a", 1);
       setTime(50);
@@ -196,7 +196,7 @@ describe("fp caches and resources", () => {
       expect(cache.size()).toBe(0);
     });
 
-    test("clear empties the cache", () => {
+    it("clear empties the cache", () => {
       const { cache } = timedTtl(1000);
       cache.set("x", 10);
       cache.set("y", 20);
@@ -205,7 +205,7 @@ describe("fp caches and resources", () => {
       expect(cache.get("y")).toBe(undefined);
     });
 
-    test("each entry has independent TTL", () => {
+    it("each entry has independent TTL", () => {
       const { cache, setTime } = timedTtl(100);
       cache.set("early", 1);
       setTime(60);
@@ -215,7 +215,7 @@ describe("fp caches and resources", () => {
       expect(cache.get("late")).toBe(2);
     });
 
-    test("size tracks entries and clear", () => {
+    it("size tracks entries and clear", () => {
       const { cache } = timedTtl(1000);
       expect(cache.size()).toBe(0);
       cache.set("p", 1);
@@ -227,7 +227,7 @@ describe("fp caches and resources", () => {
       expect(cache.size()).toBe(0);
     });
 
-    test("drops the oldest entry when a new key arrives at the cap", () => {
+    it("drops the oldest entry when a new key arrives at the cap", () => {
       const cache = ttlCache<string, number>(1000, () => 0, 2);
       cache.set("first", 1);
       cache.set("second", 2);
@@ -238,7 +238,7 @@ describe("fp caches and resources", () => {
       expect(cache.get("third")).toBe(3);
     });
 
-    test("re-storing a known key at the cap evicts nothing", () => {
+    it("re-storing a known key at the cap evicts nothing", () => {
       const cache = ttlCache<string, number>(1000, () => 0, 2);
       cache.set("keep", 1);
       cache.set("update", 2);
@@ -248,7 +248,7 @@ describe("fp caches and resources", () => {
       expect(cache.get("update")).toBe(20);
     });
 
-    test("a refreshed entry is not the one evicted at the cap", () => {
+    it("a refreshed entry is not the one evicted at the cap", () => {
       const cache = ttlCache<string, number>(1000, () => 0, 2);
       cache.set("refreshed", 1);
       cache.set("stale", 2);
@@ -261,7 +261,7 @@ describe("fp caches and resources", () => {
       expect(cache.get("new")).toBe(3);
     });
 
-    test("grows without limit when no cap is given", () => {
+    it("grows without limit when no cap is given", () => {
       const cache = ttlCache<number, number>(1000, () => 0);
       for (let i = 0; i < 1010; i++) {
         cache.set(i, i);

@@ -1,6 +1,6 @@
 /** Cancellation must keep the booking identity even without paid renewals. */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { enableQueryLog } from "#db/query-log.ts";
@@ -61,7 +61,7 @@ const expectNoRenewalMoney = async () =>
 
 describeWithEnv("subscription cancellation identity", { db: true }, () => {
   for (const [name, invoices] of withoutRenewals) {
-    test(`cancels with ${name} and records no renewal`, async () => {
+    it(`cancels with ${name} and records no renewal`, async () => {
       await subscribe("Ada", { ...MONTHLY, status: "active" });
       const [row] = await getSubscribedRows();
       await withCancellation(invoices, async () => {
@@ -73,7 +73,7 @@ describeWithEnv("subscription cancellation identity", { db: true }, () => {
       await expectNoRenewalMoney();
     });
 
-    test(`refuses a replaced subscription with ${name}`, async () => {
+    it(`refuses a replaced subscription with ${name}`, async () => {
       await subscribe("Ada", { ...MONTHLY, status: "active" });
       const [row] = await getSubscribedRows();
       await withCancellation(
@@ -97,7 +97,7 @@ describeWithEnv("subscription cancellation identity", { db: true }, () => {
   }
 
   for (const change of ["attendee", "listing", "id"] as const) {
-    test(`refuses a replaced booking ${change} without paid invoices`, async () => {
+    it(`refuses a replaced booking ${change} without paid invoices`, async () => {
       await subscribe("Ada", { ...MONTHLY, status: "active" });
       const [row] = await getSubscribedRows();
       const other = await subscribe("Ben", MONTHLY);
@@ -127,7 +127,7 @@ describeWithEnv("subscription cancellation identity", { db: true }, () => {
     });
   }
 
-  test("does no SQL work for an unchanged status without paid renewals", async () => {
+  it("does no SQL work for an unchanged status without paid renewals", async () => {
     await subscribe("Ada", { ...MONTHLY, status: "active" });
     const [row] = await getSubscribedRows();
     await withCancellation(
@@ -145,7 +145,7 @@ describeWithEnv("subscription cancellation identity", { db: true }, () => {
     await expectNoRenewalMoney();
   });
 
-  test("refuses a failed checkout whose subscription Stripe still charges", async () => {
+  it("refuses a failed checkout whose subscription Stripe still charges", async () => {
     await withMocks(
       () => ({
         cancel: stub(stripeApi, "cancelSubscription", () =>

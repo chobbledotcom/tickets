@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
@@ -50,7 +50,7 @@ import {
 
 describeWithEnv("listings form", { db: true }, () => {
   describe("create", () => {
-    test("a minimal form makes a free standard listing open on every day", () =>
+    it("a minimal form makes a free standard listing open on every day", () =>
       (async () => {
         const row = await createListing();
         expect(row.name).toBe("Parsed listing");
@@ -62,7 +62,7 @@ describeWithEnv("listings form", { db: true }, () => {
         expect(row.closesAt).toBeNull();
       })());
 
-    test("refuses a quantity below the field's declared minimum", async () => {
+    it("refuses a quantity below the field's declared minimum", async () => {
       for (const [field, value] of [
         ["maxAttendees", "0"],
         ["minQuantity", "0"],
@@ -79,7 +79,7 @@ describeWithEnv("listings form", { db: true }, () => {
       }
     });
 
-    test("accepts quantities at the declared minimum", async () => {
+    it("accepts quantities at the declared minimum", async () => {
       const row = await createListing({
         maxAttendees: "1",
         maxQuantity: "1",
@@ -90,12 +90,12 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(row.minQuantity).toBe(1);
     });
 
-    test("a zero unit price stays an explicit zero", async () => {
+    it("a zero unit price stays an explicit zero", async () => {
       const row = await createListing({ unitPrice: "0" });
       expect(row.unitPrice).toBe(0);
     });
 
-    test("a priced form stores the currency's minor units", async () => {
+    it("a priced form stores the currency's minor units", async () => {
       const row = await createListing({
         maxPrice: "12.5",
         unitPrice: "12.34",
@@ -104,7 +104,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(row.maxPrice).toBe(1250);
     });
 
-    test("datetimes normalize to UTC, and blanks stay blank", async () => {
+    it("datetimes normalize to UTC, and blanks stay blank", async () => {
       const dated = await createListing({
         closesAtDate: "2026-06-15",
         closesAtTime: "14:30",
@@ -119,7 +119,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(blank.date).toBe("");
     });
 
-    test("chosen bookable days are kept as chosen, even a single one", async () => {
+    it("chosen bookable days are kept as chosen, even a single one", async () => {
       for (const days of [["Monday", "Thursday"], ["Friday"]]) {
         expect(
           (await createListing({ bookableDays: days, name: days.join(" ") }))
@@ -128,7 +128,7 @@ describeWithEnv("listings form", { db: true }, () => {
       }
     });
 
-    test("a listing with no closing date stores nothing in that column", async () => {
+    it("a listing with no closing date stores nothing in that column", async () => {
       const row = await createListing();
       const stored = await getDb().execute(
         sql`SELECT listing.closes_at FROM listings AS listing WHERE listing.id = ${row.id}`,
@@ -136,7 +136,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(stored.rows[0]!.closes_at).toBeNull();
     });
 
-    test("duplicating a listing copies the source's attribute choices", async () => {
+    it("duplicating a listing copies the source's attribute choices", async () => {
       const attribute = await createTestAttributeWithOptions("Size", [
         "Small",
         "Large",
@@ -156,7 +156,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await listingAttributeOptions.getIds(fresh.id)).toEqual([]);
     });
 
-    test("duplicating a package member refuses a copied pick count above the copy's cap", async () => {
+    it("duplicating a package member refuses a copied pick count above the copy's cap", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Duplicate cap pkg",
@@ -199,7 +199,7 @@ describeWithEnv("listings form", { db: true }, () => {
       ).toBe(false);
     });
 
-    test("day prices are read for days one up to the duration only", async () => {
+    it("day prices are read for days one up to the duration only", async () => {
       const row = await createListing({
         dayPrice1: "10",
         dayPrice2: "",
@@ -210,7 +210,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await getListingDayPrices(row.id)).toEqual({ 1: 1000, 3: 3000 });
     });
 
-    test("without a duration, only the single-day price is read", async () => {
+    it("without a duration, only the single-day price is read", async () => {
       const row = await createListing({
         dayPrice1: "15",
         dayPrice2: "20",
@@ -231,7 +231,7 @@ describeWithEnv("listings form", { db: true }, () => {
       ],
     ]);
 
-    test("ticked groups are saved", async () => {
+    it("ticked groups are saved", async () => {
       const group = await createTestGroup({ name: "Form group" });
       const row = await createListing({
         groupIds: [String(group.id)],
@@ -242,7 +242,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(links.rows.map((r) => r.group_id)).toEqual([group.id]);
     });
 
-    test("a group box that is not a group id is refused, not dropped", async () => {
+    it("a group box that is not a group id is refused, not dropped", async () => {
       const group = await createTestGroup({ name: "Form group" });
       const result = await tryCreateListing({
         groupIds: [String(group.id), "0", "-4"],
@@ -253,7 +253,7 @@ describeWithEnv("listings form", { db: true }, () => {
       });
     });
 
-    test("the use-defaults tick is refused until the site holds defaults", async () => {
+    it("the use-defaults tick is refused until the site holds defaults", async () => {
       expect(await tryCreateListing({ useDefaults: "1" })).toEqual({
         error: t("fields.validation.unshown_field"),
         ok: false,
@@ -264,14 +264,14 @@ describeWithEnv("listings form", { db: true }, () => {
       expect([ticked.useDefaults, plain.useDefaults]).toEqual([true, false]);
     });
 
-    test("the checked duration is the form's count, never a blank", () => {
+    it("the checked duration is the form's count, never a blank", () => {
       const blank = () => checkedDurationDays({ durationDays: null });
 
       expect(checkedDurationDays({ durationDays: 3 })).toBe(3);
       expect(blank).toThrow("The booking duration form box holds no count");
     });
 
-    test("one picture chosen on the form links to the new listing", async () => {
+    it("one picture chosen on the form links to the new listing", async () => {
       const image = await makeImage("Chosen");
       const form = listingForm();
       const view = listingFormView("owner");
@@ -283,7 +283,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(linked.map((one) => one.id)).toEqual([image.id]);
     });
 
-    test("answers a missing row when the write loses the new listing", async () => {
+    it("answers a missing row when the write loses the new listing", async () => {
       using _create = stub(listingRecord, "create", () =>
         Promise.resolve({ kind: "not-found" as const }),
       );
@@ -295,7 +295,7 @@ describeWithEnv("listings form", { db: true }, () => {
   });
 
   describe("update", () => {
-    test("answers not found when the row vanished before the update", async () => {
+    it("answers not found when the row vanished before the update", async () => {
       const { id } = await createListing();
       const update = buildUpdateListingResource(
         (await getStoredListingWithCount(id))!,
@@ -311,7 +311,7 @@ describeWithEnv("listings form", { db: true }, () => {
       });
     });
 
-    test("answers not found when the write loses the row", async () => {
+    it("answers not found when the write loses the row", async () => {
       const created = await createListing();
       using _update = stub(listingRecord, "update", () =>
         Promise.resolve({ kind: "not-found" as const }),
@@ -323,7 +323,7 @@ describeWithEnv("listings form", { db: true }, () => {
       });
     });
 
-    test("answers a record refusal with its message", async () => {
+    it("answers a record refusal with its message", async () => {
       const first = await createListing();
       const second = await createListing({ name: "Second listing" });
 
@@ -333,20 +333,20 @@ describeWithEnv("listings form", { db: true }, () => {
       });
     });
 
-    test("the slug is normalized and its lookup code recomputed", async () => {
+    it("the slug is normalized and its lookup code recomputed", async () => {
       const created = await createListing();
       const row = await updateListing(created.id, { slug: "  New-Slug  " });
       expect(row.slug).toBe("new-slug");
       expect(row.slugIndex).toBe(await hmacHash("new-slug"));
     });
 
-    test("a refused update fails with the refusal it got", async () => {
+    it("a refused update fails with the refusal it got", async () => {
       const { id } = await createListing();
       const refused = updateListing(id, { name: "" });
       await expect(refused).rejects.toThrow('update failed: {"error":');
     });
 
-    test("an empty-date save of a daily listing keeps its stored date", async () => {
+    it("an empty-date save of a daily listing keeps its stored date", async () => {
       // The form's date box hides while the listing is daily, so the save
       // submits an empty date. The guard must see the STORED row: fed the
       // effective row, the date is already empty and the save would wipe it.
@@ -361,7 +361,7 @@ describeWithEnv("listings form", { db: true }, () => {
       );
     });
 
-    test("clearing the price on an update stores a real zero", async () => {
+    it("clearing the price on an update stores a real zero", async () => {
       const created = await createListing({ unitPrice: "12.34" });
       expect(created.unitPrice).toBe(1234);
 
@@ -375,7 +375,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(stored.rows[0]!.unit_price).toBe(0);
     });
 
-    test("a daily listing keeps an emptied day selection empty", async () => {
+    it("a daily listing keeps an emptied day selection empty", async () => {
       // A create with no days ticked opens every day by default...
       const created = await createListing({ listingType: "daily" });
       expect(created.bookableDays).toEqual([...VALID_DAY_NAMES]);
@@ -384,13 +384,13 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(row.bookableDays).toEqual([]);
     });
 
-    test("a standard listing's emptied day selection reopens every day", async () => {
+    it("a standard listing's emptied day selection reopens every day", async () => {
       const created = await createListing({ bookableDays: ["Monday"] });
       const row = await updateListing(created.id, {});
       expect(row.bookableDays).toEqual([...VALID_DAY_NAMES]);
     });
 
-    test("an unreadable day price rejects an update with a plain message", async () => {
+    it("an unreadable day price rejects an update with a plain message", async () => {
       const created = await createListing({ durationDays: "2" });
       const result = await saveListingEdit(created.id, {
         dayPrice1: "abc",
@@ -404,7 +404,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await getListingDayPrices(created.id)).toEqual({});
     });
 
-    test("refuses a max_quantity below a package membership quantity", async () => {
+    it("refuses a max_quantity below a package membership quantity", async () => {
       const group = await createTestGroup({ name: "Cap package" });
       const created = await createListing({
         groupIds: [String(group.id)],
@@ -462,7 +462,7 @@ describeWithEnv("listings form", { db: true }, () => {
         };
       };
 
-      test("a bare switch is refused with the guard's message", async () => {
+      it("a bare switch is refused with the guard's message", async () => {
         const { result } = await saveSwitch(false, []);
 
         expect(result).toEqual({
@@ -471,7 +471,7 @@ describeWithEnv("listings form", { db: true }, () => {
         });
       });
 
-      test("a confirmed switch dates the booking and writes the groups", async () => {
+      it("a confirmed switch dates the booking and writes the groups", async () => {
         const group = await createTestGroup({ name: "Switch group" });
         const { date, id, result } = await saveSwitch(true, [String(group.id)]);
 

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
 import type { ValidatedSession } from "#routes/api/webhook-types.ts";
@@ -65,7 +65,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
       (entry) => entry.message === "Registration notification delivery failed.",
     ).length;
 
-  test("a booking on a listing that collects no email sets no flags", async () => {
+  it("a booking on a listing that collects no email sets no flags", async () => {
     // The listing's contact fields name no email, and no webhook is set, so
     // the booking owes no send and both flags stay down.
     const listing = await createTestListing({
@@ -92,7 +92,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     });
   });
 
-  test("a paid booking's pending flags clear when its sends are accepted", async () => {
+  it("a paid booking's pending flags clear when its sends are accepted", async () => {
     // Both sends were accepted, so both flags are down. The webhook fixture
     // puts a webhook on the listing, so the webhook flag is set by the
     // booking and cleared by the accepted send, not merely never raised.
@@ -102,7 +102,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     });
   });
 
-  test("a paid booking's flags stay up when the sends are refused", async () => {
+  it("a paid booking's flags stay up when the sends are refused", async () => {
     // A provider that accepts nothing: every send the booking owes is
     // refused, so both flags stay up for the admin.
     fetch.restubFetch(() => new Response("", { status: 500 }));
@@ -112,7 +112,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     });
   });
 
-  test("an owner-copy refusal no flag represents keeps its failure activity", async () => {
+  it("an owner-copy refusal no flag represents keeps its failure activity", async () => {
     // The listing collects no email and sets no webhook, so the booking
     // raises no flags. The configured business email makes the owner copy
     // the only refused send: its refusal is no pending flag's subject, so
@@ -140,7 +140,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     expect(await deliveryFailureLines()).toBe(1);
   });
 
-  test("the buyer flag clears when only the owner copy is refused", async () => {
+  it("the buyer flag clears when only the owner copy is refused", async () => {
     // The buyer's confirmation was accepted; the owner copy's refusal is a
     // different message and must not keep the buyer's flag up. The owner
     // copy's refusal reports through the failure activity instead.
@@ -153,7 +153,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     expect(await deliveryFailureLines()).toBe(1);
   });
 
-  test("the buyer flag stays up when only the owner copy is accepted", async () => {
+  it("the buyer flag stays up when only the owner copy is accepted", async () => {
     // The buyer's confirmation was refused; the owner copy's acceptance
     // must not clear the buyer's flag. The raised flag carries the buyer
     // refusal, so no failure activity is written.
@@ -166,7 +166,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     expect(await deliveryFailureLines()).toBe(0);
   });
 
-  test("the buyer flag clears when a template error rides the send", async () => {
+  it("the buyer flag clears when a template error rides the send", async () => {
     // The stored confirmation template fails to render: the fallback still
     // delivers the buyer's message. The buyer flag clears on that
     // acceptance, the template incident keeps its error report, and no
@@ -201,7 +201,7 @@ describeWithEnv("payment processing pending flags", { db: true }, () => {
     expect(await deliveryFailureLines()).toBe(0);
   });
 
-  test("a refused owner copy keeps its activity when a template error rides the send", async () => {
+  it("a refused owner copy keeps its activity when a template error rides the send", async () => {
     // The confirmation template fails to render and the owner copy is
     // refused: the buyer's acceptance still clears its flag, and the owner
     // copy's refusal keeps its failure activity beside the incident.

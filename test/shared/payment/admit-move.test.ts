@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   mirroredMoveRefusalOrNull,
   mirrorFor,
@@ -46,7 +46,7 @@ const moveRefusal = (
 ): string | null => mirroredMoveRefusalOrNull(states.map(mirrorFor), move);
 
 describe("payment > admit move", () => {
-  test("every row hold declares its route, owner choice, and priority", () => {
+  it("every row hold declares its route, owner choice, and priority", () => {
     const declarations = Object.fromEntries(
       Object.entries(PAYMENT_ROW_LIFECYCLE).map(([name, rule]) => [
         name,
@@ -79,7 +79,7 @@ describe("payment > admit move", () => {
   describe("a claim stops both writers", () => {
     const cases: RowMove[] = ["delete", "merge"];
     for (const move of cases) {
-      test(`${move} is refused while a refund holds the row`, () => {
+      it(`${move} is refused while a refund holds the row`, () => {
         expect(moveRefusal([CLAIMED], move)).toBe(CLAIM_REFUSAL);
       });
     }
@@ -88,13 +88,13 @@ describe("payment > admit move", () => {
   describe("an owner review parts the two writers", () => {
     // A delete destroys the row the marker rides on, and that marker is the
     // promise someone will look at this person's money.
-    test("delete waits for the owner to look at the payment", () => {
+    it("delete waits for the owner to look at the payment", () => {
       expect(moveRefusal([UNDER_REVIEW], "delete")).toBe(REVIEW_REFUSAL);
     });
 
     // A merge only relocates it: the marker arrives on the merged person and
     // the review is still there to do.
-    test("merge carries the review across instead of refusing", () => {
+    it("merge carries the review across instead of refusing", () => {
       expect(moveRefusal([UNDER_REVIEW], "merge")).toBeNull();
     });
   });
@@ -103,52 +103,52 @@ describe("payment > admit move", () => {
     // Deleting destroys the payment row, and that row is the repair target for
     // the correction somebody was just asked to make — while the payout stays
     // missing from the ledger.
-    test("delete waits until the money is on the books", () => {
+    it("delete waits until the money is on the books", () => {
       expect(moveRefusal([UNRECORDED], "delete")).toBe(UNRECORDED_REFUSAL);
     });
 
     // A merge relocates the row, so the mark rides across and the correction
     // is still there to make afterwards.
-    test("merge carries the mark across instead of refusing", () => {
+    it("merge carries the mark across instead of refusing", () => {
       expect(moveRefusal([UNRECORDED], "merge")).toBeNull();
     });
   });
 
   describe("what does not hold a row up", () => {
-    test("a payment that already ended stops neither writer", () => {
+    it("a payment that already ended stops neither writer", () => {
       expect(moveRefusal([SETTLED], "delete")).toBeNull();
       expect(moveRefusal([SETTLED], "merge")).toBeNull();
     });
 
-    test("rows in the middle of nothing stop neither writer", () => {
+    it("rows in the middle of nothing stop neither writer", () => {
       expect(moveRefusal([FREE, FREE], "delete")).toBeNull();
     });
 
-    test("an attendee with no payment rows at all is free to go", () => {
+    it("an attendee with no payment rows at all is free to go", () => {
       expect(moveRefusal([], "delete")).toBeNull();
     });
   });
 
-  test("one busy row among free ones is enough to refuse", () => {
+  it("one busy row among free ones is enough to refuse", () => {
     // The writer takes every row it is shown, so the answer is about the worst
     // of them, not the first.
     expect(moveRefusal([FREE, FREE, CLAIMED], "delete")).toBe(CLAIM_REFUSAL);
   });
 
-  test("money that may be moving right now is named before a pending review", () => {
+  it("money that may be moving right now is named before a pending review", () => {
     expect(moveRefusal([UNDER_REVIEW, CLAIMED], "delete")).toBe(CLAIM_REFUSAL);
   });
 
-  test("a review still refuses a delete when no claim is live", () => {
+  it("a review still refuses a delete when no claim is live", () => {
     expect(moveRefusal([SETTLED, UNDER_REVIEW], "delete")).toBe(REVIEW_REFUSAL);
   });
 
   describe("the operator-facing work", () => {
-    test("clear rows need no recovery action", () => {
+    it("clear rows need no recovery action", () => {
       expect(paymentWorkFor([FREE, SETTLED])).toEqual({ status: "clear" });
     });
 
-    test("every live state names its status", () => {
+    it("every live state names its status", () => {
       expect(paymentWorkFor([UNDER_REVIEW])).toEqual({
         status: "needs_review",
       });
@@ -158,7 +158,7 @@ describe("payment > admit move", () => {
       expect(paymentWorkFor([CLAIMED])).toEqual({ status: "moving" });
     });
 
-    test("claim, owner review, then ledger repair is the one shared priority", () => {
+    it("claim, owner review, then ledger repair is the one shared priority", () => {
       expect(paymentWorkFor([UNDER_REVIEW, UNRECORDED])).toEqual({
         status: "needs_review",
       });
@@ -167,7 +167,7 @@ describe("payment > admit move", () => {
       });
     });
 
-    test("local work is resolved before canonical provider recovery", () => {
+    it("local work is resolved before canonical provider recovery", () => {
       expect(paymentWorkFor([UNDER_REVIEW], true)).toEqual({
         status: "needs_review",
       });
@@ -177,7 +177,7 @@ describe("payment > admit move", () => {
       expect(paymentWorkFor([CLAIMED], true)).toEqual({ status: "moving" });
     });
 
-    test("non-sensitive mirrors use that same summary and priority", () => {
+    it("non-sensitive mirrors use that same summary and priority", () => {
       expect(paymentWorkForMirrors([""], false)).toEqual({ status: "clear" });
       expect(paymentWorkForMirrors([], true)).toEqual({
         status: "needs_provider_recovery",
@@ -237,26 +237,26 @@ describe("payment > admit move", () => {
     ];
 
     for (const { checks, name } of shownWords) {
-      test(name, () => {
+      it(name, () => {
         for (const [state, word] of checks) expect(mirrorFor(state)).toBe(word);
       });
     }
 
-    test("the SQL guard makes the same decision from those words", () => {
+    it("the SQL guard makes the same decision from those words", () => {
       expect(mirroredMoveRefusalOrNull(["review", "claim"], "delete")).toBe(
         CLAIM_REFUSAL,
       );
       expect(mirroredMoveRefusalOrNull(["unrecorded"], "merge")).toBeNull();
     });
 
-    test("an unknown word fails loudly instead of freeing the row", () => {
+    it("an unknown word fails loudly instead of freeing the row", () => {
       expect(() => mirroredMoveRefusalOrNull(["mystery"], "delete")).toThrow(
         "Unknown protected payment state: mystery",
       );
     });
   });
 
-  test("the SQL work predicates render the table's own words", () => {
+  it("the SQL work predicates render the table's own words", () => {
     expect(rowWorkMirrorSql("payment.", "claim").sql).toBe(
       "payment.protected_state = 'claim'",
     );

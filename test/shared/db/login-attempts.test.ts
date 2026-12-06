@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { queryOne } from "#db/client.ts";
 import {
@@ -11,7 +11,7 @@ import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("login attempt limiting", { db: true }, () => {
-  test("locks at the configured threshold until the exact deadline", async () => {
+  it("locks at the configured threshold until the exact deadline", async () => {
     using time = new FakeTime(1_800_000_000_000);
     const limiter = makeIpRateLimiter("test:", 2, 1000);
 
@@ -28,7 +28,7 @@ describeWithEnv("login attempt limiting", { db: true }, () => {
     expect(await limiter.isLimited("203.0.113.10")).toBe(false);
   });
 
-  test("concurrent attempts each count and lock at the threshold", async () => {
+  it("concurrent attempts each count and lock at the threshold", async () => {
     const limiter = makeIpRateLimiter("race:", 5, 1000);
     const ip = "203.0.113.20";
 
@@ -48,7 +48,7 @@ describeWithEnv("login attempt limiting", { db: true }, () => {
     expect(await limiter.isLimited(ip)).toBe(true);
   });
 
-  test("stamps last_attempt so stale counters can be pruned", async () => {
+  it("stamps last_attempt so stale counters can be pruned", async () => {
     using time = new FakeTime(1_800_000_000_000);
     const limiter = makeIpRateLimiter("stamp:", 5, 1000);
     const ip = "203.0.113.21";
@@ -64,7 +64,7 @@ describeWithEnv("login attempt limiting", { db: true }, () => {
     ).toEqual({ last_attempt: 1_800_000_060_000 });
   });
 
-  test("clears failed attempts after a successful login", async () => {
+  it("clears failed attempts after a successful login", async () => {
     const ip = "203.0.113.11";
     await loginLimiter.record(ip);
     expect(

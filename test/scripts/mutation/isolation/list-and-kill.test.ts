@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
 import {
@@ -48,7 +48,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     return { calls, result };
   };
 
-  test("runs invalid, help, and empty list commands", async () => {
+  it("runs invalid, help, and empty list commands", async () => {
     await withTempDir(async (root) => {
       const invalid = await captureMutationCommand([], root);
       expect(invalid.result).toBe(1);
@@ -69,7 +69,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("lists running runs only while their claim is fresh", async () => {
+  it("lists running runs only while their claim is fresh", async () => {
     await withTempDir(async (root) => {
       // A live pid is not enough: with nobody's claim on the folder, the
       // supervisor is gone and the run reads as stale.
@@ -119,7 +119,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("lists stale records without shelling anything out", async () => {
+  it("lists stale records without shelling anything out", async () => {
     await withTempDir(async (root) => {
       const stale = runningRun("stale", root, 99_999_999);
       await writeRunRecord(stale);
@@ -141,7 +141,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("signals claimed runs and reports missing or stale targets", async () => {
+  it("signals claimed runs and reports missing or stale targets", async () => {
     await withTempDir(async (root) => {
       const live = runningRun("live", root, Deno.pid);
       const noPid = runningWithoutPid("nopid", root);
@@ -194,7 +194,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("signals a run's supervisor, never the child pid beside it", async () => {
+  it("signals a run's supervisor, never the child pid beside it", async () => {
     await withTempDir(async (root) => {
       // The record as a kill between the child's exit and the record write
       // finds it: the child's pid is still in it — and live, since the system
@@ -218,7 +218,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("still signals a run whose child has ended, through its supervisor", async () => {
+  it("still signals a run whose child has ended, through its supervisor", async () => {
     await withTempDir(async (root) => {
       // The record once the child's status resolved: its pid has already
       // left it, and the supervisor is bringing the run's kept files back.
@@ -237,7 +237,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("never signals a pid its run's supervisor has walked away from", async () => {
+  it("never signals a pid its run's supervisor has walked away from", async () => {
     await withTempDir(async (root) => {
       // The record's pid is alive, but it may have been handed to an
       // unrelated program after the supervisor died: with no fresh claim to
@@ -255,7 +255,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("reports claimed runs that cannot be signalled", async () => {
+  it("reports claimed runs that cannot be signalled", async () => {
     await withTempDir(async (root) => {
       const live = runningRun("live", root, Deno.pid);
       await writeRunRecord(live);
@@ -271,7 +271,7 @@ describe("listing, signalling and cleaning isolated runs", () => {
     });
   });
 
-  test("reports missing clean targets", async () => {
+  it("reports missing clean targets", async () => {
     await withTempDir(async (root) => {
       const clean = await captureMutationCommand(["--clean", "missing"], root);
 

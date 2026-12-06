@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   deleteAttendee,
   repointAttendeeDependents,
@@ -56,7 +56,7 @@ const externalIds = async (sourceId: number): Promise<string[]> =>
   );
 
 describeWithEnv("db > external links follow their record", { db: true }, () => {
-  test("removes an attendee's links and keeps the other attendee's", async () => {
+  it("removes an attendee's links and keeps the other attendee's", async () => {
     const source = await createTestExternalSource("Invoices");
     const listing = await createTestListing();
     const gone = (
@@ -74,7 +74,7 @@ describeWithEnv("db > external links follow their record", { db: true }, () => {
     expect(await externalIds(source.id)).toEqual(["INV-2", "LIST-1"]);
   });
 
-  test("moves an attendee's links to the surviving attendee", async () => {
+  it("moves an attendee's links to the surviving attendee", async () => {
     const source = await createTestExternalSource("Invoices");
     const listing = await createTestListing();
     const sourceAttendee = (
@@ -99,7 +99,7 @@ describeWithEnv("db > external links follow their record", { db: true }, () => {
     expect(moved.map((link) => link.externalId)).toEqual(["INV-1"]);
   });
 
-  test("removes a listing's links with the listing", async () => {
+  it("removes a listing's links with the listing", async () => {
     const source = await createTestExternalSource("Shipping labels");
     const kept = await createTestListing({ name: "Pottery day" });
     const gone = await createTestListing({ name: "Watercolour day" });
@@ -111,7 +111,7 @@ describeWithEnv("db > external links follow their record", { db: true }, () => {
     expect(await externalIds(source.id)).toEqual(["SHIP-2"]);
   });
 
-  test("removes a group's links with the group", async () => {
+  it("removes a group's links with the group", async () => {
     const source = await createTestExternalSource("Imports");
     const gone = await createTestGroup({ name: "Watercolour" });
     const kept = await createTestGroup({ name: "Pottery" });

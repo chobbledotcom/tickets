@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import type { EmailEntry } from "#shared/email.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
@@ -91,7 +91,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     return entries;
   };
 
-  test("logs eight booking lines in the same reads as one", async () => {
+  it("logs eight booking lines in the same reads as one", async () => {
     const one = await orderEntries("Single", 1);
     const eight = await orderEntries("Many", 8);
     const calls = (entries: EmailEntry[]): Promise<number> =>
@@ -104,7 +104,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     expect(await calls(eight)).toBe(await calls(one));
   });
 
-  test("prices six booked packages in the same reads as one", async () => {
+  it("prices six booked packages in the same reads as one", async () => {
     const one = await packagedEntries("Single", 1);
     const six = await packagedEntries("Many", 6);
     const calls = (entries: EmailEntry[]): Promise<number> =>
@@ -115,7 +115,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     expect(await calls(six)).toBe(await calls(one));
   });
 
-  test("does not read package facts when email and webhooks are off", async () => {
+  it("does not read package facts when email and webhooks are off", async () => {
     const entries = await packagedEntries("Disabled", 1, "");
 
     // A generous limit keeps the counter honest: a call past a tight limit
@@ -129,7 +129,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     ).toBe(1);
   });
 
-  test("loads free package facts once when a webhook is enabled", async () => {
+  it("loads free package facts once when a webhook is enabled", async () => {
     const entries = await packagedEntries("Enabled", 1);
 
     expect(
@@ -141,7 +141,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     ).toBe(4);
   });
 
-  test("shares one package fact load between webhook and email", async () => {
+  it("shares one package fact load between webhook and email", async () => {
     const entries = await packagedEntries("Shared", 1);
     await configureTestEmail();
 
@@ -156,7 +156,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     ).toBe(6);
   });
 
-  test("reads package facts before an oversized webhook list refuses the send", async () => {
+  it("reads package facts before an oversized webhook list refuses the send", async () => {
     // Seventeen distinct webhook URLs pass MAX_REGISTRATION_WEBHOOK_URLS, so
     // the send refuses before its own facts read; the queue has already
     // priced the notification once. The || → && mutant skips that read and
@@ -181,7 +181,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     ).toBe(5);
   });
 
-  test("uses supplied package facts without reading the database", async () => {
+  it("uses supplied package facts without reading the database", async () => {
     const [storedEntry] = await packagedEntries("Supplied", 1);
     const entry = {
       ...storedEntry!,

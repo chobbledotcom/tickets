@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { ErrorCode } from "#shared/logger.ts";
 import { computeHmacSha256, hmacToHex } from "#shared/payment-crypto.ts";
@@ -46,7 +46,7 @@ const errorLines = async (body: () => Promise<unknown>): Promise<string[]> => {
 };
 
 describe("providerWebhookVerifier", () => {
-  test("refuses a delivery when no secret is stored, under the config code", async () => {
+  it("refuses a delivery when no secret is stored, under the config code", async () => {
     const lines = await errorLines(async () => {
       expect(
         await verifierFor("")(PAYLOAD, "sig", "", new Uint8Array()),
@@ -55,7 +55,7 @@ describe("providerWebhookVerifier", () => {
     expect(lines).toEqual(['[Error] E_CONFIG_MISSING detail="test secret"']);
   });
 
-  test("refuses a payload whose signature did not match, with the scheme's line", async () => {
+  it("refuses a payload whose signature did not match, with the scheme's line", async () => {
     const expected = await signatureOf(PAYLOAD);
     const lines = await errorLines(async () => {
       expect(await verify(PAYLOAD, "wrong")).toEqual({
@@ -68,14 +68,14 @@ describe("providerWebhookVerifier", () => {
     ]);
   });
 
-  test("does not read the body of a payload it refused", async () => {
+  it("does not read the body of a payload it refused", async () => {
     expect(await verify("not JSON at all", "wrong")).toEqual({
       error: "Signature verification failed",
       valid: false,
     });
   });
 
-  test("reads a signed body as the event itself", async () => {
+  it("reads a signed body as the event itself", async () => {
     expect(await verify(PAYLOAD)).toEqual({
       listing: {
         data: { object: { id: "evt_1" } },
@@ -89,7 +89,7 @@ describe("providerWebhookVerifier", () => {
   // Every reader of a WebhookEvent reads fields off it, so a signed body with
   // no fields to read is refused at the door rather than at the first reader.
   const unreadable = ["null", "123", '"text"', "true", "[]", "{not json"];
-  test("refuses every signed body that is not a JSON object", async () => {
+  it("refuses every signed body that is not a JSON object", async () => {
     const answers = await Promise.all(unreadable.map((body) => verify(body)));
     expect(answers).toEqual(
       unreadable.map(() => ({ error: "Invalid JSON payload", valid: false })),

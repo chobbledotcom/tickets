@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminAnswerDeletePage,
   adminQuestionDeletePage,
@@ -26,7 +26,7 @@ describe("adminQuestionDeletePage", () => {
   });
   afterAll(resetFeaturePageTest);
 
-  test("renders confirmation form with question text", () => {
+  it("renders confirmation form with question text", () => {
     expectIncludesAll(html, [
       "Delete question",
       "T-shirt size?",
@@ -36,11 +36,11 @@ describe("adminQuestionDeletePage", () => {
     ]);
   });
 
-  test("warns about cascading deletes", () => {
+  it("warns about cascading deletes", () => {
     expectIncludesAll(html, ["all its answers", "customer responses"]);
   });
 
-  test("renders error message when provided", () => {
+  it("renders error message when provided", () => {
     const html = adminQuestionDeletePage(
       question,
       OWNER_SESSION,
@@ -66,7 +66,7 @@ describe("adminAnswerDeletePage", () => {
   });
   afterAll(resetFeaturePageTest);
 
-  test("renders confirmation form with answer text", () => {
+  it("renders confirmation form with answer text", () => {
     expectIncludesAll(html, [
       "Delete answer",
       "Small",
@@ -75,11 +75,11 @@ describe("adminAnswerDeletePage", () => {
     ]);
   });
 
-  test("shows question context", () => {
+  it("shows question context", () => {
     assertStringIncludes(html, "T-shirt size?");
   });
 
-  test("renders error message when provided", () => {
+  it("renders error message when provided", () => {
     const html = adminAnswerDeletePage(
       { parent: question, row: answer },
       OWNER_SESSION,

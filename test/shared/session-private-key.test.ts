@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 
 import type { WrappedKey } from "#crypto/sealed.ts";
@@ -16,13 +16,13 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("shared > session private key", { db: true }, () => {
-  test("returns null when an explicit session has no wrapped data key", async () => {
+  it("returns null when an explicit session has no wrapped data key", async () => {
     expect(
       await getSessionPrivateKey({ token: "token", wrappedDataKey: null }),
     ).toBeNull();
   });
 
-  test("returns null when the stored private key is missing", async () => {
+  it("returns null when the stored private key is missing", async () => {
     await getDb().execute(
       sql`DELETE FROM settings WHERE key = 'wrapped_private_key'`,
     );
@@ -35,7 +35,7 @@ describeWithEnv("shared > session private key", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("returns null when an explicit session key cannot be unwrapped", async () => {
+  it("returns null when an explicit session key cannot be unwrapped", async () => {
     expect(
       await getSessionPrivateKey({
         token: "token",
@@ -44,21 +44,21 @@ describeWithEnv("shared > session private key", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("getRequestPrivateKey returns null with no session in scope", async () => {
+  it("getRequestPrivateKey returns null with no session in scope", async () => {
     expect(await getRequestPrivateKey()).toBeNull();
   });
 
-  test("requireRequestPrivateKey throws SessionKeyError with no session in scope", async () => {
+  it("requireRequestPrivateKey throws SessionKeyError with no session in scope", async () => {
     await expect(requireRequestPrivateKey()).rejects.toBeInstanceOf(
       SessionKeyError,
     );
   });
 
-  test("SessionKeyError reports its own name, not the generic Error", () => {
+  it("SessionKeyError reports its own name, not the generic Error", () => {
     expect(new SessionKeyError().name).toBe("SessionKeyError");
   });
 
-  test("resolves the current request's key, which decrypts owner-key data", async () => {
+  it("resolves the current request's key, which decrypts owner-key data", async () => {
     const sealed = await encryptWithOwnerKey("top secret", settings.publicKey);
 
     const opened = await withTestSession(async () => {
@@ -69,7 +69,7 @@ describeWithEnv("shared > session private key", { db: true }, () => {
     expect(opened).toBe("top secret");
   });
 
-  test("the key is scoped to the request: unavailable once the context exits", async () => {
+  it("the key is scoped to the request: unavailable once the context exits", async () => {
     await withTestSession(async () => {
       expect(await getRequestPrivateKey()).not.toBeNull();
     });

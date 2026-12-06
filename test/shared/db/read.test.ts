@@ -3,7 +3,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   readBatch,
   readBatchPrimary,
@@ -32,7 +32,7 @@ const twoListingIds = async (): Promise<[number, number]> => {
 };
 
 describeWithEnv("readRows", { db: true }, () => {
-  test("returns every row that the read keeps", async () => {
+  it("returns every row that the read keeps", async () => {
     const [first, second] = await twoListingIds();
 
     expect(await readRows(listingIds([second, first]))).toEqual([
@@ -41,7 +41,7 @@ describeWithEnv("readRows", { db: true }, () => {
     ]);
   });
 
-  test("returns no row when the read keeps none", async () => {
+  it("returns no row when the read keeps none", async () => {
     await createTestListing({ name: "Other" });
 
     expect(await readRows(listingIds([-1]))).toEqual([]);
@@ -50,17 +50,17 @@ describeWithEnv("readRows", { db: true }, () => {
 
 describe("a read that no row can pass", () => {
   // No database exists here, so a round trip would throw.
-  test("is answered with no rows and no round trip", async () => {
+  it("is answered with no rows and no round trip", async () => {
     expect(await readRows(listingIds([]))).toEqual([]);
   });
 
-  test("is answered with null for one row", async () => {
+  it("is answered with null for one row", async () => {
     expect(await readOneRow(listingIds([]))).toBe(null);
   });
 });
 
 describeWithEnv("readOneRow", { db: true }, () => {
-  test("returns the first row that the read keeps", async () => {
+  it("returns the first row that the read keeps", async () => {
     const [first, second] = await twoListingIds();
 
     expect(await readOneRow(listingIds([first, second]))).toEqual({
@@ -68,13 +68,13 @@ describeWithEnv("readOneRow", { db: true }, () => {
     });
   });
 
-  test("returns null when the read keeps no row", async () => {
+  it("returns null when the read keeps no row", async () => {
     expect(await readOneRow(listingIds([-1]))).toBe(null);
   });
 });
 
 describeWithEnv("readExists", { db: true }, () => {
-  test("is true when the read has a row", async () => {
+  it("is true when the read has a row", async () => {
     const [first] = await twoListingIds();
 
     expect(await readExists(from(tables.listings).where({ id: first }))).toBe(
@@ -82,7 +82,7 @@ describeWithEnv("readExists", { db: true }, () => {
     );
   });
 
-  test("is false when the read has no row", async () => {
+  it("is false when the read has no row", async () => {
     await createTestListing({ name: "Other" });
 
     expect(await readExists(from(tables.listings).where({ id: -1 }))).toBe(
@@ -93,7 +93,7 @@ describeWithEnv("readExists", { db: true }, () => {
 
 describe("readExists of a read that no row can pass", () => {
   // No database exists here, so a round trip would throw.
-  test("is false with no round trip", async () => {
+  it("is false with no round trip", async () => {
     expect(await readExists(from(tables.listings).where({ id: [] }))).toBe(
       false,
     );
@@ -102,7 +102,7 @@ describe("readExists of a read that no row can pass", () => {
 
 for (const [name, run] of Object.entries({ readBatch, readBatchPrimary })) {
   describeWithEnv(name, { db: true }, () => {
-    test("gives the rows of each read in the order of the reads", async () => {
+    it("gives the rows of each read in the order of the reads", async () => {
       const [first, second] = await twoListingIds();
 
       const [none, ids, [counted], plain] = await run([
@@ -127,7 +127,7 @@ for (const [name, run] of Object.entries({ readBatch, readBatchPrimary })) {
       });
     });
 
-    test("refuses a statement that writes", async () => {
+    it("refuses a statement that writes", async () => {
       await expect(run([sql`DELETE FROM listings`])).rejects.toThrow(
         "Read-only batch executors accept only SELECT statements: DELETE FROM listings",
       );

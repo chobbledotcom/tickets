@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   type AdminPageListPart,
@@ -26,7 +26,7 @@ const BODY = <p>Opener body</p>;
 describe("the spec's flash bag", () => {
   beforeAll(setupAdminPageTest);
 
-  test("shows the error it was given", () => {
+  it("shows the error it was given", () => {
     const html = renderAdminPageSpec({
       body: BODY,
       flash: { error: "Name is taken" },
@@ -38,7 +38,7 @@ describe("the spec's flash bag", () => {
     assertStringIncludes(html, "Name is taken");
   });
 
-  test("shows the success notice only when there is one", () => {
+  it("shows the success notice only when there is one", () => {
     const withNotice = renderAdminPageSpec({
       body: BODY,
       flash: { success: "Holiday saved" },
@@ -57,7 +57,7 @@ describe("the spec's flash bag", () => {
     assert(!without.includes("flash"));
   });
 
-  test("shows either notice, or neither", () => {
+  it("shows either notice, or neither", () => {
     const spec = (flash: { error?: string; success?: string }): string =>
       renderAdminPageSpec({
         body: BODY,
@@ -72,7 +72,7 @@ describe("the spec's flash bag", () => {
     assert(!spec({}).includes("flash"));
   });
 
-  test("keeps only the notices flashProps was given", () => {
+  it("keeps only the notices flashProps was given", () => {
     expect(flashProps()).toEqual({});
     expect(flashProps("Bad")).toEqual({ error: "Bad" });
     expect(flashProps(undefined, "Good")).toEqual({ success: "Good" });
@@ -88,7 +88,7 @@ describe("the spec's flash bag", () => {
 describe("the spec's shell", () => {
   beforeAll(setupAdminPageTest);
 
-  test("lights the nav link it names and places the body inside", () => {
+  it("lights the nav link it names and places the body inside", () => {
     const html = renderAdminPageSpec({
       body: BODY,
       route: "users",
@@ -102,7 +102,7 @@ describe("the spec's shell", () => {
     ]);
   });
 
-  test("renders the action row it is handed", () => {
+  it("renders the action row it is handed", () => {
     const html = renderAdminPageSpec({
       actions: <a href="/admin/holidays/new">Add</a>,
       body: BODY,
@@ -117,7 +117,7 @@ describe("the spec's shell", () => {
     );
   });
 
-  test("previews the theme it is given", () => {
+  it("previews the theme it is given", () => {
     const html = renderAdminPageSpec({
       body: BODY,
       route: "settings",
@@ -129,7 +129,7 @@ describe("the spec's shell", () => {
     assertStringIncludes(html, 'data-theme="dark"');
   });
 
-  test("forwards custom shell and body classes", () => {
+  it("forwards custom shell and body classes", () => {
     const html = renderAdminPageSpec({
       body: BODY,
       bodyClass: "custom-body",
@@ -166,7 +166,7 @@ describe("the spec's form facet", () => {
       title: "Recalculate",
     });
 
-  test("posts the whole body to the action it was given", () => {
+  it("posts the whole body to the action it was given", () => {
     const html = formSpec();
 
     expectIncludesAll(html, [
@@ -179,7 +179,7 @@ describe("the spec's form facet", () => {
     );
   });
 
-  test("carries the reason a submit was refused, inside the form", () => {
+  it("carries the reason a submit was refused, inside the form", () => {
     const html = formSpec({ error: "Nothing to do" });
 
     assertStringIncludes(html, "Nothing to do");
@@ -188,7 +188,7 @@ describe("the spec's form facet", () => {
     );
   });
 
-  test("heads the form with its title, then any notice", () => {
+  it("heads the form with its title, then any notice", () => {
     const html = formSpec({ success: "Saved" });
 
     assertStringIncludes(html, "<h1>Recalculate</h1>");
@@ -197,7 +197,7 @@ describe("the spec's form facet", () => {
     );
   });
 
-  test("shows an info-only notice between the heading and the fields", () => {
+  it("shows an info-only notice between the heading and the fields", () => {
     const html = formSpec({ info: "Copied the key" });
 
     assertStringIncludes(html, "Copied the key");
@@ -231,7 +231,7 @@ describe("the spec's list facet", () => {
       title: "Groups",
     });
 
-  test("renders the table when items exist and the empty note when not", () => {
+  it("renders the table when items exist and the empty note when not", () => {
     const full = listSpec(["one", "two"]);
 
     expectIncludesAll(full, [
@@ -249,14 +249,14 @@ describe("the spec's list facet", () => {
     expectIncludesAll(empty, ["Nothing yet", 'href="/admin/guide#packages"']);
   });
 
-  test("renders the table for a single item, not the empty note", () => {
+  it("renders the table for a single item, not the empty note", () => {
     const solo = listSpec(["only"]);
 
     assertStringIncludes(solo, "<p>only</p>");
     assert(!solo.includes("Nothing yet"));
   });
 
-  test("adds the move column to a reorderable list", () => {
+  it("adds the move column to a reorderable list", () => {
     using _writable = withEnv({ READ_ONLY_FROM: undefined });
     const html = listSpec(["one", "two"], {
       anchor: (name) => name,
@@ -273,7 +273,7 @@ describe("the spec's list facet", () => {
     expectIncludesAll(html, ["▲", "▼"]);
   });
 
-  test("omits the move column when the site is read-only", () => {
+  it("omits the move column when the site is read-only", () => {
     using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = listSpec(["one", "two"], {
       anchor: (name) => name,
@@ -306,7 +306,7 @@ describe("the spec's guide link", () => {
 
   const FOOTER = `<p class="guide-footer"><a class="guide-link" href="/admin/guide#data-privacy">`;
 
-  test("links the section under the body, labelled with the section heading", () => {
+  it("links the section under the body, labelled with the section heading", () => {
     const html = guidePage(OWNER_SESSION);
     const label = t("guide.footer_link", {
       section: t("guide.sections.data_and_privacy"),
@@ -319,18 +319,18 @@ describe("the spec's guide link", () => {
     );
   });
 
-  test("shows the link to every role the guide route lets in", () => {
+  it("shows the link to every role the guide route lets in", () => {
     assertStringIncludes(guidePage({ adminLevel: "manager" }), FOOTER);
   });
 
-  test("hides the link from a role that the guide route refuses", () => {
+  it("hides the link from a role that the guide route refuses", () => {
     const html = guidePage({ adminLevel: "editor" });
 
     assertStringIncludes(html, "<p>Opener body</p>");
     assert(!html.includes("guide-footer"));
   });
 
-  test("puts the link under the body of a staff page too", () => {
+  it("puts the link under the body of a staff page too", () => {
     const html = guidePage(OWNER_SESSION, true);
 
     expect(html.indexOf("<p>Opener body</p>")).toBeLessThan(
@@ -339,7 +339,7 @@ describe("the spec's guide link", () => {
     assert(!guidePage({ adminLevel: "agent" }, true).includes("guide-footer"));
   });
 
-  test("renders no link when the page names no section", () => {
+  it("renders no link when the page names no section", () => {
     const html = renderAdminPageSpec({
       body: BODY,
       route: "calendar",
@@ -370,7 +370,7 @@ describe("pages built on the spec", () => {
       title: t("backup.page_title"),
     });
 
-  test("titles itself from the message catalog and renders its data", () => {
+  it("titles itself from the message catalog and renders its data", () => {
     const html = dataPage(OWNER_SESSION, ["first", "second"]);
 
     expectIncludesAll(html, [
@@ -380,7 +380,7 @@ describe("pages built on the spec", () => {
     ]);
   });
 
-  test("carries the notices its route passes back", () => {
+  it("carries the notices its route passes back", () => {
     assertStringIncludes(dataPage(OWNER_SESSION, [], "It broke"), "It broke");
     assertStringIncludes(
       dataPage(OWNER_SESSION, [], undefined, "It worked"),
@@ -402,7 +402,7 @@ describe("pages built on the spec", () => {
       title: "Users",
     });
 
-  test("reads the error and the success out of the bag", () => {
+  it("reads the error and the success out of the bag", () => {
     assertStringIncludes(
       optsPage(OWNER_SESSION, { error: "It broke" }),
       "It broke",
@@ -436,7 +436,7 @@ describe("pages built on the spec", () => {
       title: t("terms.groups"),
     });
 
-  test("hands the body both the items and the viewer", () => {
+  it("hands the body both the items and the viewer", () => {
     const html = collectionPage(["one", "two"], OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -446,7 +446,7 @@ describe("pages built on the spec", () => {
     ]);
   });
 
-  test("shows the notice a write left behind", () => {
+  it("shows the notice a write left behind", () => {
     assertStringIncludes(
       collectionPage([], OWNER_SESSION, "Group deleted"),
       "Group deleted",
@@ -468,7 +468,7 @@ describe("pages built on the spec", () => {
       title: t("admin.seeds.title"),
     });
 
-  test("hands the body the viewer and titles itself from the catalog", () => {
+  it("hands the body the viewer and titles itself from the catalog", () => {
     const html = formPage(OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -477,7 +477,7 @@ describe("pages built on the spec", () => {
     ]);
   });
 
-  test("shows the notices its route passes back", () => {
+  it("shows the notices its route passes back", () => {
     assertStringIncludes(formPage(OWNER_SESSION, "It broke"), "It broke");
     assertStringIncludes(
       formPage(OWNER_SESSION, undefined, "It worked"),

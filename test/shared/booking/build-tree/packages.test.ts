@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import {
@@ -22,7 +22,7 @@ describe("buildBookingTree — package members", () => {
       ],
     });
 
-  test("members are FIXED at their per-package quantity, priced by override", () => {
+  it("members are FIXED at their per-package quantity, priced by override", () => {
     const tree = buildBookingTree({
       listings: [
         resolved({ id: 7, slug: "tent1" }),
@@ -43,7 +43,7 @@ describe("buildBookingTree — package members", () => {
     expect(chair!.priceRule).toEqual({ kind: "BASE" });
   });
 
-  test("hide_package_listings makes every member HIDDEN", () => {
+  it("hide_package_listings makes every member HIDDEN", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 }), resolved({ id: 8 })],
       packages: [treePackage(3, [7, 8], { hideListings: true })],
@@ -51,7 +51,7 @@ describe("buildBookingTree — package members", () => {
     expect(tree.nodes.every((n) => n.visibility === "HIDDEN")).toBe(true);
   });
 
-  test("shown by default when the package does not hide members", () => {
+  it("shown by default when the package does not hide members", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 })],
       packages: [treePackage(3, [7])],
@@ -59,7 +59,7 @@ describe("buildBookingTree — package members", () => {
     expect(tree.nodes[0]!.visibility).toBe("SHOWN");
   });
 
-  test("each listing builds under ITS OWN package on a two-package cart", () => {
+  it("each listing builds under ITS OWN package on a two-package cart", () => {
     // A cart selling two bundles side by side: member nodes must carry each
     // package's own group id, quantity, and override — never the other's.
     const tree = twoPackageCart(
@@ -76,7 +76,7 @@ describe("buildBookingTree — package members", () => {
     expect(nine!.quantityRule).toEqual({ kind: "BUYER_CHOICE" });
   });
 
-  test("a package member that is a parent nests its required children", () => {
+  it("a package member that is a parent nests its required children", () => {
     // The doc's model: a package member-parent is "a FIXED member node that
     // itself has a child node" — the child edge must not be dropped for packages.
     const tree = packageMemberWithChild(false);
@@ -90,7 +90,7 @@ describe("buildBookingTree — package members", () => {
     });
   });
 
-  test("a hidden package member hides its auto-included children too", () => {
+  it("a hidden package member hides its auto-included children too", () => {
     // hide_package_listings hides the member AND its whole subtree, so a
     // HIDDEN-dropping projection can never name the child of a hidden member —
     // even when the child listing is not itself hidden.

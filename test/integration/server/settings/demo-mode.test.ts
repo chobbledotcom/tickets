@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
@@ -18,7 +18,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       setDemoModeForTest(false);
     });
 
-    test("rejects Stripe key configuration", async () => {
+    it("rejects Stripe key configuration", async () => {
       await settings.update.paymentProvider("stripe");
 
       const response = await handleRequest(
@@ -40,7 +40,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("rejects Square credentials configuration", async () => {
+    it("rejects Square credentials configuration", async () => {
       await settings.update.paymentProvider("square");
 
       const response = await handleRequest(

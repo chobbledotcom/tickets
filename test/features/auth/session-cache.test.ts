@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { createSession } from "#db/sessions.ts";
 import { sql } from "#db/sql.ts";
@@ -33,7 +33,7 @@ const requestWith = (cookie?: string): Request =>
 const cookieFor = (token: string) => `${getSessionCookieName()}=${token}`;
 
 describeWithEnv("who is calling, kept for the request", { db: true }, () => {
-  test("answers the same session after the row it came from is gone", async () => {
+  it("answers the same session after the row it came from is gone", async () => {
     const { cookie } = await getTestSession();
 
     await withRequestContext(async () => {
@@ -46,7 +46,7 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
     });
   });
 
-  test("answers nobody again after a session appears mid-request", async () => {
+  it("answers nobody again after a session appears mid-request", async () => {
     // The first ask settles the question. A row created afterwards belongs to
     // the next request, not this one.
     const token = "a-token-nothing-knows-yet";
@@ -64,7 +64,7 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
     });
   });
 
-  test("keeps an API key's answer for whatever asks next", async () => {
+  it("keeps an API key's answer for whatever asks next", async () => {
     // The request carries no cookie, so anything that asks for the session
     // after the key was accepted would otherwise be told nobody is there.
     const apiKey = await createTestApiKeyToken();
@@ -82,7 +82,7 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
 describeWithEnv("a session that cannot be honoured", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("is refused when it has run out", async () => {
+  it("is refused when it has run out", async () => {
     const token = "expired-token";
     await createSession(token, "csrf", Date.now() - 1000, null, 1);
 
@@ -93,7 +93,7 @@ describeWithEnv("a session that cannot be honoured", { db: true }, () => {
     });
   });
 
-  test("is refused, and reported, when its user is gone", async () => {
+  it("is refused, and reported, when its user is gone", async () => {
     const token = "orphan-token";
     await createSession(token, "csrf", Date.now() + 60_000, null, 1);
     await execute(sql`DELETE FROM users WHERE id = 1`);
@@ -109,7 +109,7 @@ describeWithEnv("a session that cannot be honoured", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("is refused when the request carries no cookie at all", async () => {
+  it("is refused when the request carries no cookie at all", async () => {
     await withRequestContext(async () => {
       expect(await getAuthenticatedSession(requestWith())).toBe(null);
     });

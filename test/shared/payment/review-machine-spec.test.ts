@@ -7,7 +7,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PAYMENT_REVIEW_RETIREMENT } from "#payment/review.ts";
 import {
   REVIEW_EVENTS,
@@ -52,13 +52,13 @@ describe("the payment review table", () => {
     registerTableChecks(REVIEW_SPEC, { events: 5, nodes: 3, shapes: 5 });
   });
 
-  test("the reason list is exactly the retirement rule's own keys", () => {
+  it("the reason list is exactly the retirement rule's own keys", () => {
     expect([...REVIEW_REASONS].sort()).toEqual(
       Object.keys(PAYMENT_REVIEW_RETIREMENT).sort(),
     );
   });
 
-  test("every reason both opens and retires, labelled by its own rule", () => {
+  it("every reason both opens and retires, labelled by its own rule", () => {
     const byId = new Map(REVIEW_EVENTS.map((event) => [event.id, event]));
     expect(byId.get("acknowledge")?.labelKey).toBe(
       "schema.review.edge.acknowledge",
@@ -73,7 +73,7 @@ describe("the payment review table", () => {
     }
   });
 
-  test("no review event moves money", () => {
+  it("no review event moves money", () => {
     expect(REVIEW_EVENTS.filter(({ movesMoney }) => movesMoney)).toEqual([]);
   });
 

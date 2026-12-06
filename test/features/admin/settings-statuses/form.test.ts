@@ -8,7 +8,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { t } from "#i18n";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
@@ -24,7 +24,7 @@ const storedByName = async (name: string) =>
   (await attendeeStatuses.getAll()).find((one) => one.name === name);
 
 describeWithEnv("what a new status may say", { db: true }, () => {
-  test("takes a plain name and stores it as neither default", async () => {
+  it("takes a plain name and stores it as neither default", async () => {
     await create({ name: "Plain" });
 
     expect(await storedByName("Plain")).toMatchObject({
@@ -35,7 +35,7 @@ describeWithEnv("what a new status may say", { db: true }, () => {
     });
   });
 
-  test("stores the two defaults when the operator ticks them", async () => {
+  it("stores the two defaults when the operator ticks them", async () => {
     await create({
       isPaidDefault: "1",
       isPublicDefault: "1",
@@ -48,7 +48,7 @@ describeWithEnv("what a new status may say", { db: true }, () => {
     });
   });
 
-  test("stores a reservation's deposit", async () => {
+  it("stores a reservation's deposit", async () => {
     await create({
       isReservation: "1",
       name: "Deposit",
@@ -61,7 +61,7 @@ describeWithEnv("what a new status may say", { db: true }, () => {
     });
   });
 
-  test("ignores a deposit typed on a status that takes none", async () => {
+  it("ignores a deposit typed on a status that takes none", async () => {
     await create({ name: "Not A Reservation", reservationAmount: "25" });
 
     expect(await storedByName("Not A Reservation")).toMatchObject({
@@ -83,16 +83,16 @@ describeWithEnv("what a new status may not say", { db: true }, () => {
     expect((await attendeeStatuses.getAll()).length).toBe(before);
   };
 
-  test("refuses one with no name", () =>
+  it("refuses one with no name", () =>
     expectRefused({ name: "" }, "Please enter a name"));
 
-  test("refuses one that is both a reservation and the paid default", () =>
+  it("refuses one that is both a reservation and the paid default", () =>
     expectRefused(
       { isPaidDefault: "1", isReservation: "1", name: "Contradiction" },
       t("statuses.error_paid_default_reservation"),
     ));
 
-  test("refuses a deposit it cannot read", () =>
+  it("refuses a deposit it cannot read", () =>
     expectRefused(
       { isReservation: "1", name: "Vague", reservationAmount: "some" },
       RESERVATION_AMOUNT_HINT,
@@ -116,14 +116,14 @@ describeWithEnv("clearing a default", { db: true }, () => {
     return await response.text();
   };
 
-  test("refuses to leave the site with no public default", async () => {
+  it("refuses to leave the site with no public default", async () => {
     assertStringIncludes(
       await dropOneDefault("isPaidDefault"),
       "Choose another public default before clearing this one",
     );
   });
 
-  test("refuses to leave the site with no paid default", async () => {
+  it("refuses to leave the site with no paid default", async () => {
     assertStringIncludes(
       await dropOneDefault("isPublicDefault"),
       "Choose another paid default before clearing this one",

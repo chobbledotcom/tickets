@@ -3,7 +3,7 @@
  * that moved somewhere unexpected. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import {
@@ -238,7 +238,7 @@ describeWithEnv("db > processed payment outcome advance", { db: true }, () => {
     prepare,
     sessionId,
   } of advanceCases) {
-    test(name, async () => {
+    it(name, async () => {
       await prepare?.(sessionId);
 
       await advance(sessionId);
@@ -254,7 +254,7 @@ describeWithEnv("db > processed payment outcome advance", { db: true }, () => {
     prepare,
     sessionId,
   } of staleFenceCases) {
-    test(name, async () => {
+    it(name, async () => {
       const staleFence = await prepare(sessionId);
 
       await advance(sessionId, staleFence);

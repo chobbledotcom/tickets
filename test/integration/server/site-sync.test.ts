@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
@@ -36,7 +36,7 @@ describeWithEnv(
       }
     };
 
-    test("pushes secrets via denoDeployApi.setEnvVars for a Deno site", async () => {
+    it("pushes secrets via denoDeployApi.setEnvVars for a Deno site", async () => {
       await insertBuiltSite(
         "Deno Sync",
         "https://app.deno.dev",
@@ -59,7 +59,7 @@ describeWithEnv(
       });
     });
 
-    test("pushes both READ_ONLY_FROM and RENEWAL_URL when renewalUrl is provided", async () => {
+    it("pushes both READ_ONLY_FROM and RENEWAL_URL when renewalUrl is provided", async () => {
       await insertBuiltSite(
         "Deno Sync Both",
         "https://app.deno.dev",
@@ -89,7 +89,7 @@ describeWithEnv(
 );
 
 describe("syncReadOnlyFrom with non-numeric bunny hostingId", () => {
-  test("returns error when bunny hostingId is not a valid number", async () => {
+  it("returns error when bunny hostingId is not a valid number", async () => {
     const { testBuiltSite } = await import("#test-utils/factories.ts");
     const site = testBuiltSite({
       hostingId: "not-a-number",
@@ -102,15 +102,15 @@ describe("syncReadOnlyFrom with non-numeric bunny hostingId", () => {
 });
 
 describe("parseReadOnlyFromMs", () => {
-  test("returns null for invalid date string", () => {
+  it("returns null for invalid date string", () => {
     expect(parseReadOnlyFromMs({ readOnlyFrom: "not-a-date" })).toBeNull();
   });
 
-  test("returns null for empty string", () => {
+  it("returns null for empty string", () => {
     expect(parseReadOnlyFromMs({ readOnlyFrom: "" })).toBeNull();
   });
 
-  test("returns ms for valid date", () => {
+  it("returns ms for valid date", () => {
     const ms = parseReadOnlyFromMs({ readOnlyFrom: "2026-06-01T00:00:00Z" });
     expect(ms).not.toBeNull();
     expect(ms).toBeGreaterThan(0);

@@ -5,7 +5,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import {
   getListingWithCount,
@@ -61,7 +61,7 @@ const editAs = async (
 };
 
 describeWithEnv("what an editor may not change", { db: true }, () => {
-  test("is refused when the form sends a webhook URL, and the stored one stays", async () => {
+  it("is refused when the form sends a webhook URL, and the stored one stays", async () => {
     const listing = await createTestListing({
       name: "Locked Webhook",
       webhookUrl: "https://owner.example.com/hook",
@@ -83,7 +83,7 @@ describeWithEnv("what an editor may not change", { db: true }, () => {
     ]).toEqual([400, "https://owner.example.com/hook"]);
   });
 
-  test("is refused when the form sends the defaults flag, and the stored one stays", async () => {
+  it("is refused when the form sends the defaults flag, and the stored one stays", async () => {
     await settings.update.listingDefaults({ hidden: true });
     const listing = await createTestListing({
       name: "Locked Defaults",
@@ -103,7 +103,7 @@ describeWithEnv("what an editor may not change", { db: true }, () => {
     ]).toEqual([400, true]);
   });
 
-  test("cannot correct the ticket count a staff member can", async () => {
+  it("cannot correct the ticket count a staff member can", async () => {
     const listing = await createTestListing({ name: "Aggregates" });
     const { cookie } = await createTestEditorSession();
 
@@ -126,7 +126,7 @@ describeWithEnv("what an editor may not change", { db: true }, () => {
 });
 
 describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
-  test("saves the listing's own button text", async () => {
+  it("saves the listing's own button text", async () => {
     const listing = await createTestListing({ name: "Button Text" });
 
     await adminMultipartPost(
@@ -139,7 +139,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
     );
   });
 
-  test("records the change in the activity log", async () => {
+  it("records the change in the activity log", async () => {
     const listing = await createTestListing({ name: "Before Log" });
 
     await adminMultipartPost(
@@ -152,7 +152,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
     ]);
   });
 
-  test("says only that the listing was updated when nothing else changed", async () => {
+  it("says only that the listing was updated when nothing else changed", async () => {
     const listing = await createTestListing({ name: "Quiet Save" });
 
     const { response } = await adminMultipartPost(
@@ -164,7 +164,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
     expect(flashOf(response)).toBe("Listing updated");
   });
 
-  test("re-opens the Edit tab with the message when the save is refused", async () => {
+  it("re-opens the Edit tab with the message when the save is refused", async () => {
     const listing = await createTestListing({ name: "Refused" });
 
     const { response } = await adminMultipartPost(
@@ -180,7 +180,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
     ]);
   });
 
-  test("refuses inside the write an edit that orphans a child-scoped add-on", async () => {
+  it("refuses inside the write an edit that orphans a child-scoped add-on", async () => {
     const { group, rescuer } = await groupRescuedChildAddOn();
 
     // The form path runs the reachability guard inside the row write's
@@ -213,7 +213,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
       ...overrides,
     });
 
-  test("recomputes the bookings already taken and logs it", async () => {
+  it("recomputes the bookings already taken and logs it", async () => {
     const listing = await dailyListing();
     const booked = await bookAttendee(listing, { date: "2026-09-01" });
     if (!booked.success) throw new Error("Expected the booking to succeed");
@@ -229,7 +229,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
     ]);
   });
 
-  test("leaves the bookings alone when the length did not move", async () => {
+  it("leaves the bookings alone when the length did not move", async () => {
     const listing = await dailyListing({ name: "Same Length" });
 
     const { response } = await adminMultipartPost(
@@ -245,7 +245,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
     );
   });
 
-  test("leaves a visitor-chosen stay alone, because the number is only a maximum", async () => {
+  it("leaves a visitor-chosen stay alone, because the number is only a maximum", async () => {
     const listing = await dailyListing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -265,7 +265,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
     );
   });
 
-  test("warns about the shared day a longer stay pushes over its group's limit", async () => {
+  it("warns about the shared day a longer stay pushes over its group's limit", async () => {
     // Two stays share a capped group. The first runs one day; stretching it to
     // three makes it overlap the second on the day after, and the pair no
     // longer fits under the cap.
@@ -304,7 +304,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
     ]);
   });
 
-  test("says nothing extra for a listing that is not daily", async () => {
+  it("says nothing extra for a listing that is not daily", async () => {
     const listing = await createTestListing({ name: "Standard" });
 
     const { response } = await adminMultipartPost(

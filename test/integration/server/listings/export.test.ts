@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { parse } from "@std/csv";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import {
   expectCsvDownloadHeaders,
@@ -16,7 +16,7 @@ import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > export", { db: true }, () => {
   describe("GET /admin/listing/:id/export", () => {
-    test("returns CSV with correct headers when authenticated", async () => {
+    it("returns CSV with correct headers when authenticated", async () => {
       const { cookie } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -28,7 +28,7 @@ describeWithEnv("server listings > export", { db: true }, () => {
       expectCsvDownloadHeaders(response, ".csv");
     });
 
-    test("returns CSV with attendee data", async () => {
+    it("returns CSV with attendee data", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -56,7 +56,7 @@ describeWithEnv("server listings > export", { db: true }, () => {
       ]);
     });
 
-    test("returns CSV with Checked In column", async () => {
+    it("returns CSV with Checked In column", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -83,7 +83,7 @@ describeWithEnv("server listings > export", { db: true }, () => {
       expect(john[header!.indexOf("Checked In")]).toBe("1");
     });
 
-    test("returns CSV rows in the order the roster shows them", async () => {
+    it("returns CSV rows in the order the roster shows them", async () => {
       // Registration order (Mid, Alpha, Zulu) differs from name order, so the
       // chosen order and the table's own order name three different rows.
       const { listing, cookie } = await setupListingAndLogin({
@@ -149,7 +149,7 @@ describeWithEnv("server listings > export", { db: true }, () => {
       );
     });
 
-    test("sanitizes slug for filename", async () => {
+    it("sanitizes slug for filename", async () => {
       const { cookie } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing Special",
@@ -164,7 +164,7 @@ describeWithEnv("server listings > export", { db: true }, () => {
       assertStringIncludes(disposition ?? "", "Test_Listing_Special");
     });
 
-    test("CSV export includes question columns when listing has questions", async () => {
+    it("CSV export includes question columns when listing has questions", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",

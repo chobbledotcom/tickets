@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { costAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -23,7 +23,7 @@ import {
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
-  test("editing a cost posts a correcting adjustment, never mutates a row", async () => {
+  it("editing a cost posts a correcting adjustment, never mutates a row", async () => {
     const { afterRows, beforeRows, listing } = await editBoilerCostTo(6000);
     expect(afterRows).toBe(beforeRows + 1);
     expect(await listingCostOf(listing.id)).toBe(6000);
@@ -31,13 +31,13 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     expect(legs.length).toBeGreaterThanOrEqual(2);
   });
 
-  test("editing a cost to the same amount is a no-op", async () => {
+  it("editing a cost to the same amount is a no-op", async () => {
     const { afterRows, beforeRows, listing } = await editBoilerCostTo(9000);
     expect(afterRows).toBe(beforeRows);
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
 
-  test("raising a cost posts a positive cost adjustment", async () => {
+  it("raising a cost posts a positive cost adjustment", async () => {
     const { id, listing } = await editBoilerCostTo(12000);
     expect(await listingCostOf(listing.id)).toBe(12000);
     const legs = await transfersByAccount(costAccount(listing.id));
@@ -46,7 +46,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     expect(costs[0]!.amount).toBe(12000);
   });
 
-  test("editing a prior cost-reduction leg resolves the listing from the destination account", async () => {
+  it("editing a prior cost-reduction leg resolves the listing from the destination account", async () => {
     const { listing } = await editBoilerCostTo(6000);
     const reduction = (await transfersOfKind(KIND.serviceCost)).find(
       (leg) => leg.destination.type === "cost",
@@ -58,7 +58,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(4000);
   });
 
-  test("the service-cost edit route posts a correcting delta for that event", async () => {
+  it("the service-cost edit route posts a correcting delta for that event", async () => {
     const { id, listing } = await createServicingHold();
     const costId = await recordBoilerCost(id, listing.id);
     const { response } = await adminFormPost(
@@ -74,7 +74,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(6000);
   });
 
-  test("editing a recorded cost updates the listed amount", async () => {
+  it("editing a recorded cost updates the listed amount", async () => {
     const { id, listing } = await createServicingHold();
     const costId = await recordServiceCost({
       amount: 9000,
@@ -94,22 +94,22 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     assert(!body.includes(formatCurrency(9000)));
   });
 
-  test("a second sequential edit uses the current adjusted amount, not the original", async () => {
+  it("a second sequential edit uses the current adjusted amount, not the original", async () => {
     const { listing } = await editBoilerCostTo(6000, 5000);
     expect(await listingCostOf(listing.id)).toBe(5000);
   });
 
-  test("a sequential edit after an increase accumulates the positive adjustment leg correctly", async () => {
+  it("a sequential edit after an increase accumulates the positive adjustment leg correctly", async () => {
     const { listing } = await editBoilerCostTo(12000, 10000);
     expect(await listingCostOf(listing.id)).toBe(10000);
   });
 
-  test("editing back to a previously-used target amount after an intermediate edit applies the correct delta", async () => {
+  it("editing back to a previously-used target amount after an intermediate edit applies the correct delta", async () => {
     const { listing } = await editBoilerCostTo(6000, 7000, 6000);
     expect(await listingCostOf(listing.id)).toBe(6000);
   });
 
-  test("an operator memo matching the old internal adjustment pattern is not misidentified as an adjustment", async () => {
+  it("an operator memo matching the old internal adjustment pattern is not misidentified as an adjustment", async () => {
     const { id, listing } = await createServicingHold();
     const costId = await recordServiceCost({
       amount: 9000,

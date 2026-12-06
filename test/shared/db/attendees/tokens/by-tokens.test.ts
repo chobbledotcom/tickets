@@ -1,16 +1,16 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { attendeeWithoutBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > getAttendeesByTokens", { db: true }, () => {
-  test("returns an empty list for no tokens", async () => {
+  it("returns an empty list for no tokens", async () => {
     expect(await getAttendeesByTokens([])).toEqual([]);
   });
 
-  test("returns attendees in token order", async () => {
+  it("returns attendees in token order", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     const { createTestAttendeeDirect } = await import(
@@ -39,13 +39,13 @@ describeWithEnv("db > attendees > getAttendeesByTokens", { db: true }, () => {
     expect(results[1]?.ticket_token).toBe("");
   });
 
-  test("returns null for missing tokens", async () => {
+  it("returns null for missing tokens", async () => {
     const results = await getAttendeesByTokens(["nonexistent"]);
     expect(results.length).toBe(1);
     expect(results[0]).toBeNull();
   });
 
-  test("returns empty bookings for orphaned attendee", async () => {
+  it("returns empty bookings for orphaned attendee", async () => {
     const { token } = await attendeeWithoutBookings(
       "Orphan",
       "orphan@test.com",

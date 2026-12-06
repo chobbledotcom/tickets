@@ -4,13 +4,13 @@
  *  api-listing-body suite to keep both under the ~400-line target. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
   describe("bodyToCreateInput", () => {
-    test("rejects a duration outside the declared range", async () => {
+    it("rejects a duration outside the declared range", async () => {
       for (const duration_days of [0, 91]) {
         const result = await bodyToCreateInput({
           duration_days,
@@ -24,7 +24,7 @@ describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
       }
     });
 
-    test("accepts a duration at the declared bounds", async () => {
+    it("accepts a duration at the declared bounds", async () => {
       for (const duration_days of [1, 90]) {
         const result = await bodyToCreateInput({
           duration_days,
@@ -36,7 +36,7 @@ describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
       }
     });
 
-    test("rejects declared-minimum violations on the quantity fields", async () => {
+    it("rejects declared-minimum violations on the quantity fields", async () => {
       for (const body of [
         { max_attendees: 10, max_quantity: 0, name: "Test" },
         { max_attendees: 10, min_quantity: 0, name: "Test" },
@@ -49,7 +49,7 @@ describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
       }
     });
 
-    test("accepts quantity fields at their declared minimum", async () => {
+    it("accepts quantity fields at their declared minimum", async () => {
       const result = await bodyToCreateInput({
         max_attendees: 1,
         max_quantity: 1,
@@ -64,7 +64,7 @@ describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
       }
     });
 
-    test("rejects a value outside the vocabulary or range its field declares", async () => {
+    it("rejects a value outside the vocabulary or range its field declares", async () => {
       const refused: readonly Record<string, unknown>[] = [
         { unit_price: -100 },
         { unit_price: 100.5 },
@@ -86,7 +86,7 @@ describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
       }
     });
 
-    test("accepts each declared listing type, weekday and whole price", async () => {
+    it("accepts each declared listing type, weekday and whole price", async () => {
       const result = await bodyToCreateInput({
         bookable_days: ["Monday", "Sunday"],
         listing_type: "daily",
@@ -106,7 +106,7 @@ describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
       });
     });
 
-    test("accepts a price of zero", async () => {
+    it("accepts a price of zero", async () => {
       const result = await bodyToCreateInput({
         max_attendees: 10,
         max_price: 0,

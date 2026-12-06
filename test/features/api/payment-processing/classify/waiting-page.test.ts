@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   expectBuyerRefusalWithoutStaffPanel,
@@ -56,7 +56,7 @@ describeWithEnv(
         }),
       );
 
-    test("shows the waiting page instead of an error", async () => {
+    it("shows the waiting page instead of an error", async () => {
       await setupStripe();
       using _provider = await unpaidProvider();
 
@@ -75,7 +75,7 @@ describeWithEnv(
       expect(errors.contains("E_PAYMENT_SESSION")).toBe(false);
     });
 
-    test("reloads itself while the window is open, then stops", async () => {
+    it("reloads itself while the window is open, then stops", async () => {
       await setupStripe();
       using _provider = await unpaidProvider();
 
@@ -99,7 +99,7 @@ describeWithEnv(
       assertStringIncludes(page, "Check again");
     });
 
-    test("keeps a forged reload count inside the window", async () => {
+    it("keeps a forged reload count inside the window", async () => {
       await setupStripe();
       using _provider = await unpaidProvider();
 
@@ -114,7 +114,7 @@ describeWithEnv(
       assert(!(await waitingPageOf(huge)).includes("http-equiv="));
     });
 
-    test("hands an owner the diagnostics beside the waiting page", async () => {
+    it("hands an owner the diagnostics beside the waiting page", async () => {
       await setupStripe();
       using _provider = await unpaidProvider();
       const request = requestAsSession(
@@ -135,7 +135,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps the buyer's page free of staff detail", async () => {
+    it("keeps the buyer's page free of staff detail", async () => {
       await setupStripe();
       using _provider = await unpaidProvider();
 
@@ -147,7 +147,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps the panel away from a logged-in editor", async () => {
+    it("keeps the panel away from a logged-in editor", async () => {
       await setupStripe();
       using _provider = await unpaidProvider();
       const editorCookie = (await createTestEditorSession()).cookie;

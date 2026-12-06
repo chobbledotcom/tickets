@@ -4,7 +4,7 @@
  * count. */
 
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { initQuestionVisibility } from "#src/ui/client/admin/custom-question-visibility.ts";
 import {
   addPartyPack,
@@ -121,7 +121,7 @@ describeWithEnv(
     const dom = createDomInstaller(["Event"]);
     afterEach(() => dom.cleanup());
 
-    test("a page that opens with one ticket of a line capped at 100 sends one field for that line", async () => {
+    it("a page that opens with one ticket of a line capped at 100 sends one field for that line", async () => {
       const { listing: big, question } = await soloTicketDisco(
         "Big Disco",
         100,
@@ -135,7 +135,7 @@ describeWithEnv(
       expect(ticketFields(page.html)).toEqual(blankTickets(question, big, 1));
     });
 
-    test("a page that opens with no tickets sends no field", async () => {
+    it("a page that opens with no tickets sends no field", async () => {
       const shop = await ticketShop();
 
       const page = await createApp(inProcess).get(bothDiscos(shop));
@@ -143,7 +143,7 @@ describeWithEnv(
       expect(ticketFields(page.html)).toEqual([]);
     });
 
-    test("a page that hides the count sends the field of its one ticket", async () => {
+    it("a page that hides the count sends the field of its one ticket", async () => {
       const { listing: single, question } = await soloTicketDisco(
         "Solo Disco",
         1,
@@ -156,7 +156,7 @@ describeWithEnv(
       );
     });
 
-    test("a refused order of three tickets shows a field for each ticket, with the typed answers", async () => {
+    it("a refused order of three tickets shows a field for each ticket, with the typed answers", async () => {
       const shop = await ticketShop();
 
       const page = await bookAndRead(
@@ -179,7 +179,7 @@ describeWithEnv(
       return { pack, page, shop };
     };
 
-    test("a package page opens with a field for each ticket of its first pack", async () => {
+    it("a package page opens with a field for each ticket of its first pack", async () => {
       const { pack, page, shop } = await openPackPage();
       expect(ticketFields(page.html)).toEqual(
         Array.from({ length: 2 }, (_, at) => [
@@ -211,7 +211,7 @@ describeWithEnv(
     ];
 
     for (const [name, most, prefilled, control] of SOLE_CHILD_PAGES) {
-      test(name, async () => {
+      it(name, async () => {
         const discos = await openDiscos();
         const [glow] = await addChildren(discos, discos.discoA, [
           ["Glow Pack", most],
@@ -230,7 +230,7 @@ describeWithEnv(
       });
     }
 
-    test("a refused order shows a field for each ticket of each child that the buyer chose", async () => {
+    it("a refused order shows a field for each ticket of each child that the buyer chose", async () => {
       const discos = await openDiscos();
       const [glow, paint] = await addChildren(discos, discos.discoA, [
         ["Glow Pack", 5],
@@ -284,7 +284,7 @@ describeWithEnv(
       return win;
     };
 
-    test("in the browser, a raised count adds a field for each new ticket, a lowered count hides and disables the last ones, and a raised count shows them again with their answers", async () => {
+    it("in the browser, a raised count adds a field for each new ticket, a lowered count hides and disables the last ones, and a raised count shows them again with their answers", async () => {
       const shop = await ticketShop();
       const window = await openBrowserPage(bothDiscos(shop));
       const setCount = (value: string) =>
@@ -334,7 +334,7 @@ describeWithEnv(
     const hiddenPairs = (rows: ReturnType<typeof readTicketFields>) =>
       rows.map(([, , , hidden, disabled]) => [hidden, disabled]);
 
-    test("in the browser, raising a package count multiplies template ticket fields by its fixed quantity", async () => {
+    it("in the browser, raising a package count multiplies template ticket fields by its fixed quantity", async () => {
       const { pack, page, shop } = await openPackPage();
       const window = dom.installDom(page.html);
       initQuestionVisibility();
@@ -355,7 +355,7 @@ describeWithEnv(
       ]);
     });
 
-    test("in the browser, a sole child mirrors its parent count as ticket fields are cloned and hidden", async () => {
+    it("in the browser, a sole child mirrors its parent count as ticket fields are cloned and hidden", async () => {
       const discos = await openDiscos();
       const [glow] = await addChildren(discos, discos.discoA, [
         ["Glow Pack", 5],

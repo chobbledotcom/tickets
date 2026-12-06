@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { squareRequestInit } from "#shared/square/transport.ts";
 
 describe("squareRequestInit", () => {
-  test("builds the exact default GET request", () => {
+  it("builds the exact default GET request", () => {
     expect(squareRequestInit("square-token")).toEqual({
       headers: {
         Authorization: "Bearer square-token",
@@ -14,7 +14,7 @@ describe("squareRequestInit", () => {
     });
   });
 
-  test("keeps an empty method and serializes the JSON body", () => {
+  it("keeps an empty method and serializes the JSON body", () => {
     expect(
       squareRequestInit("square-token", {
         body: { amount: BigInt(1250), reference: "order_123" },

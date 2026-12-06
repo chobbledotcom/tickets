@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   tlaModule,
   tlaRecords,
@@ -16,7 +16,7 @@ import {
 const amountFields = { amount: "Int", held: "Bool", label: "Str" } as const;
 
 describe("TLA integer facts", () => {
-  test("rejects values that the integer model cannot represent exactly", () => {
+  it("rejects values that the integer model cannot represent exactly", () => {
     for (const amount of [
       1.5,
       Number.NaN,
@@ -32,7 +32,7 @@ describe("TLA integer facts", () => {
     }
   });
 
-  test("preserves signed safe integers and the other field types", () => {
+  it("preserves signed safe integers and the other field types", () => {
     const expected = [
       { amount: Number.MIN_SAFE_INTEGER, held: true, label: "debt" },
       { amount: 0, held: false, label: "clear" },
@@ -44,7 +44,7 @@ describe("TLA integer facts", () => {
     expect(records(data, "Amounts")).toEqual(expected);
   });
 
-  test("preserves sequence order and duplicate rows but keeps set identity", () => {
+  it("preserves sequence order and duplicate rows but keeps set identity", () => {
     const first = { amount: 3, held: false, label: "first" };
     const second = { amount: 1, held: true, label: "second" };
     const rows = [second, first, second];
@@ -58,7 +58,7 @@ describe("TLA integer facts", () => {
     }
   });
 
-  test("preserves empty sets, distinct identities and escaped field values", () => {
+  it("preserves empty sets, distinct identities and escaped field values", () => {
     const first = {
       amount: 1,
       held: false,
@@ -83,14 +83,14 @@ describe("TLA integer facts", () => {
     expect(data).toContain("AmountsCount == 2");
   });
 
-  test("decodes an empty indexed page as no rows", () => {
+  it("decodes an empty indexed page as no rows", () => {
     const data = ["EmptyPage0 == <<>>", "EmptyPages == <<EmptyPage0>>"].join(
       "\n",
     );
     expect(recordPages(data, "Empty")).toEqual([[]]);
   });
 
-  test("indexes every one of 600 distinct facts without changing set semantics", () => {
+  it("indexes every one of 600 distinct facts without changing set semantics", () => {
     const expected = Array.from({ length: 600 }, (_, index) => ({
       amount: index % 3,
       held: index % 2 === 0,
@@ -127,7 +127,7 @@ describe("TLA integer facts", () => {
     );
   });
 
-  test("indexes independent expected identities without changing their string set", () => {
+  it("indexes independent expected identities without changing their string set", () => {
     const identities = Array.from(
       { length: 600 },
       (_, index) => `row-${index}: << "quoted" >>\\nnext`,

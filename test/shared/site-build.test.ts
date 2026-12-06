@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { setEncryptionKeyForTest } from "#crypto/encryption.ts";
 import { builtSites } from "#db/built-sites.ts";
@@ -32,7 +32,7 @@ const PREPARED_SITE = {
 } satisfies PreparedBuildSite;
 
 describeWithEnv("site build", { db: true }, () => {
-  test("checks builder storage before provider provisioning", async () => {
+  it("checks builder storage before provider provisioning", async () => {
     const buildStub = stub(builderApi, "buildSite", () =>
       Promise.resolve({ error: "provider should not start", ok: false }),
     );
@@ -48,7 +48,7 @@ describeWithEnv("site build", { db: true }, () => {
     }
   });
 
-  test("retains a local bundle before reporting success", async () => {
+  it("retains a local bundle before reporting success", async () => {
     let retainedIdSeenByBuild: number | null = null;
     const buildStub = stub(builderApi, "buildSite", async (input, retain) => {
       await retain(PREPARED_SITE);
@@ -72,7 +72,7 @@ describeWithEnv("site build", { db: true }, () => {
     }
   });
 
-  test("rejects a builder success that was not retained", async () => {
+  it("rejects a builder success that was not retained", async () => {
     const buildStub = stub(builderApi, "buildSite", () =>
       Promise.resolve(BUILD_RESULT),
     );
@@ -85,7 +85,7 @@ describeWithEnv("site build", { db: true }, () => {
     }
   });
 
-  test("reports a failed build without retaining anything", async () => {
+  it("reports a failed build without retaining anything", async () => {
     const buildStub = stub(builderApi, "buildSite", () =>
       Promise.resolve({ error: "provider failed", ok: false as const }),
     );
@@ -102,7 +102,7 @@ describeWithEnv("site build", { db: true }, () => {
     }
   });
 
-  test("removes the retained row when publishing fails", async () => {
+  it("removes the retained row when publishing fails", async () => {
     await withBuildSiteMocks(
       async () => {
         const { result } = await buildRetainedSite("Failed Site", {
@@ -115,7 +115,7 @@ describeWithEnv("site build", { db: true }, () => {
     );
   });
 
-  test("removes the retained row when the support-message seed fails", async () => {
+  it("removes the retained row when the support-message seed fails", async () => {
     using _support = withEnv({ SUPPORT_PAGE_TEXT: "# Seed" });
     await withBuildSiteMocks(
       async () => {
@@ -131,7 +131,7 @@ describeWithEnv("site build", { db: true }, () => {
     );
   });
 
-  test("keeps the build failure first when the record cannot be deleted", async () => {
+  it("keeps the build failure first when the record cannot be deleted", async () => {
     // A delete that cannot run appends its own failure to the answer; the
     // provider error stays the first cause the caller reports.
     await withBuildSiteMocks(

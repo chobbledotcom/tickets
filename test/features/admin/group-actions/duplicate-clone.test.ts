@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import {
   getGroupPackagePrices,
@@ -31,7 +31,7 @@ const duplicatedGroupNamed = async (name: string): Promise<Group> =>
 
 describeWithEnv("Group actions — duplicate", { db: true }, () => {
   describe("POST /admin/groups/:id/duplicate", () => {
-    test("syncs listing_prices for cloned listings", async () => {
+    it("syncs listing_prices for cloned listings", async () => {
       // Clones are inserted via insertStatement in a batch (bypassing the
       // listingsTable wrapper), so the duplicate flow must sync their price rows.
       const group = await createTestGroup({ name: "Priced Source" });
@@ -70,7 +70,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(rows).toEqual([{ price_type: "base", unit_price: 850 }]);
     });
 
-    test("clones a use-defaults listing from its stored values, not inherited defaults", async () => {
+    it("clones a use-defaults listing from its stored values, not inherited defaults", async () => {
       // A Hidden=Yes default is live while we duplicate the group.
       await settings.update.listingDefaults({ hidden: true });
       const group = await createTestGroup({ name: "Inherits" });
@@ -96,7 +96,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect((await getStoredListingWithCount(clone.id))?.hidden).toBe(false);
     });
 
-    test("copies dates verbatim when no date replacement is given", async () => {
+    it("copies dates verbatim when no date replacement is given", async () => {
       // The Cucumber story `catalogue.copy-keeps-name-and-date-when-no-replacements`
       // proves the actor-facing claim through the rendered form. This direct
       // test stays for the date-arithmetic contract: the empty-date-replacement
@@ -131,7 +131,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(newListings[0]!.date).toBe(sourceListing.date);
     });
 
-    test("shifts cloned listing dates by the given day offset", async () => {
+    it("shifts cloned listing dates by the given day offset", async () => {
       // The Cucumber story `catalogue.copy-creates-independent-group` proves the
       // actor-facing claim through the rendered form, but Cucumber runs do not
       // feed the deterministic coverage gate. This direct test pins the
@@ -166,7 +166,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(clone.date).not.toBe(source.date);
     });
 
-    test("duplicates a large group without tripping the transaction round-trip guard", async () => {
+    it("duplicates a large group without tripping the transaction round-trip guard", async () => {
       // 16 listings would be 1 + 16 + 16 = 33 statements in an interactive
       // transaction (guard fires at 30); the single-batch clone must stay clear
       // of it and land every membership row.
@@ -192,7 +192,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect((await getListingsByGroupId(newGroup.id)).length).toBe(16);
     });
 
-    test("copies the package flag, hide option, and remapped member overrides", async () => {
+    it("copies the package flag, hide option, and remapped member overrides", async () => {
       const { getGroupDayPrices, getListingDayPrices } = await import(
         "#db/listing-prices.ts"
       );

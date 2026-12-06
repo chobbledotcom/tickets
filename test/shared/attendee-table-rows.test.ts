@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
@@ -18,7 +18,7 @@ const DISPLAY_ORDER: NamedRecord[] = [
 ];
 
 describe("attendeeLineRow", () => {
-  test("builds a one-listing row copying only the listing's id and name", () => {
+  it("builds a one-listing row copying only the listing's id and name", () => {
     const attendee = testAttendee({ id: 5 });
     const row = attendeeLineRow(attendee, {
       extra: "ignored",
@@ -34,7 +34,7 @@ describe("withPairBookings", () => {
   const GALA = DISPLAY_ORDER[0]!;
   const WORKSHOP = DISPLAY_ORDER[1]!;
 
-  test("gives each line the booking read for its person and listing", () => {
+  it("gives each line the booking read for its person and listing", () => {
     const bookings = new Map([
       [pairKey(1, GALA.id), { checked_in: 1, quantity: 3 }],
       [pairKey(1, WORKSHOP.id), { checked_in: 0, quantity: 2 }],
@@ -49,7 +49,7 @@ describe("withPairBookings", () => {
     ]);
   });
 
-  test("throws for a line whose booking was never read", () => {
+  it("throws for a line whose booking was never read", () => {
     expect(() =>
       withPairBookings(new Map())([
         attendeeLineRow(testAttendee({ id: 4 }), GALA),
@@ -64,7 +64,7 @@ const grouped = (lines: DisplayAttendee[]): AttendeeTableRow[] =>
   groupAttendeeRows(lines, DISPLAY_ORDER);
 
 describe("groupAttendeeRows", () => {
-  test("merges one attendee's lines into a single row with every listing", () => {
+  it("merges one attendee's lines into a single row with every listing", () => {
     const rows = grouped([
       testAttendee({ id: 1, listing_id: 7 }),
       testAttendee({ id: 1, listing_id: 3 }),
@@ -76,7 +76,7 @@ describe("groupAttendeeRows", () => {
     ]);
   });
 
-  test("orders each row's listings by display order, not booking order", () => {
+  it("orders each row's listings by display order, not booking order", () => {
     const rows = grouped([
       testAttendee({ id: 1, listing_id: 9 }),
       testAttendee({ id: 1, listing_id: 7 }),
@@ -89,7 +89,7 @@ describe("groupAttendeeRows", () => {
     ]);
   });
 
-  test("sums the quantity across an attendee's lines", () => {
+  it("sums the quantity across an attendee's lines", () => {
     const rows = grouped([
       testAttendee({ id: 1, listing_id: 3, quantity: 2 }),
       testAttendee({ id: 1, listing_id: 7, quantity: 3 }),
@@ -97,7 +97,7 @@ describe("groupAttendeeRows", () => {
     expect(rows[0]!.attendee.quantity).toBe(5);
   });
 
-  test("keeps the first line's other attendee fields", () => {
+  it("keeps the first line's other attendee fields", () => {
     const rows = grouped([
       testAttendee({ date: "2026-03-01", id: 1, listing_id: 3 }),
       testAttendee({ date: "2026-04-01", id: 1, listing_id: 7 }),
@@ -105,7 +105,7 @@ describe("groupAttendeeRows", () => {
     expect(rows[0]!.attendee.date).toBe("2026-03-01");
   });
 
-  test("lists a listing once even when the attendee has several lines on it", () => {
+  it("lists a listing once even when the attendee has several lines on it", () => {
     const rows = grouped([
       testAttendee({ date: "2026-03-01", id: 1, listing_id: 3 }),
       testAttendee({ date: "2026-03-02", id: 1, listing_id: 3 }),
@@ -113,7 +113,7 @@ describe("groupAttendeeRows", () => {
     expect(rows[0]!.listings).toEqual([{ id: 3, name: "Gala" }]);
   });
 
-  test("keeps distinct attendees on separate rows in first-seen order", () => {
+  it("keeps distinct attendees on separate rows in first-seen order", () => {
     const rows = grouped([
       testAttendee({ id: 2, listing_id: 7, name: "Bob" }),
       testAttendee({ id: 1, listing_id: 3, name: "Alice" }),
@@ -124,7 +124,7 @@ describe("groupAttendeeRows", () => {
     expect(rows[1]!.listings.map((l) => l.id)).toEqual([3]);
   });
 
-  test("drops a line whose listing is unknown but keeps the attendee's other lines", () => {
+  it("drops a line whose listing is unknown but keeps the attendee's other lines", () => {
     const rows = grouped([
       testAttendee({ id: 1, listing_id: 0 }),
       testAttendee({ id: 1, listing_id: 3 }),
@@ -132,7 +132,7 @@ describe("groupAttendeeRows", () => {
     expect(rows[0]!.listings).toEqual([{ id: 3, name: "Gala" }]);
   });
 
-  test("omits an attendee whose every line has an unknown listing", () => {
+  it("omits an attendee whose every line has an unknown listing", () => {
     const rows = grouped([
       testAttendee({ id: 1, listing_id: 0 }),
       testAttendee({ id: 2, listing_id: 3 }),
@@ -140,7 +140,7 @@ describe("groupAttendeeRows", () => {
     expect(rows.map((r) => r.attendee.id)).toEqual([2]);
   });
 
-  test("returns no rows for no lines", () => {
+  it("returns no rows for no lines", () => {
     expect(grouped([])).toEqual([]);
   });
 });

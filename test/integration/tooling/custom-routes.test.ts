@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseCommand } from "#cli/commands.ts";
 import { parseOrUsage, testTable } from "#test-utils/cli-table.ts";
 
@@ -13,7 +13,7 @@ const expectUsage = (args: string[], fragment: string): void => {
 };
 
 describe("CLI custom route filters", () => {
-  test("parses the filtered external source reads with their query", () => {
+  it("parses the filtered external source reads with their query", () => {
     const cases: [string[], object][] = [
       [
         ["linkLookup", "external-sources", "external_id=ABC 1"],
@@ -34,7 +34,7 @@ describe("CLI custom route filters", () => {
     }
   });
 
-  test("answers exit 2 for a filter route call the route cannot take", () => {
+  it("answers exit 2 for a filter route call the route cannot take", () => {
     expectUsage(["linkLookup", "external-sources", "3"], "takes no id");
     expectUsage(["links", "external-sources", "a=b"], "needs the source id");
     expectUsage(

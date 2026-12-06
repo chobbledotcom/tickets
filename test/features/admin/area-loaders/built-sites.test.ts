@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -29,7 +29,7 @@ const BUILT_SITE_ROUTES = [
 ];
 /* jscpd:ignore-end */
 
-test("keeps the complete built-site route catalog exact", async () => {
+it("keeps the complete built-site route catalog exact", async () => {
   // Key order carries no behaviour (the router matches by specificity),
   // so the catalog is compared as a sorted list.
   expect(
@@ -37,13 +37,13 @@ test("keeps the complete built-site route catalog exact", async () => {
   ).toEqual(BUILT_SITE_ROUTES);
 });
 
-test("routes the scheduler provisioning action as a POST", async () => {
+it("routes the scheduler provisioning action as a POST", async () => {
   assertArrayIncludes(Object.keys(await ADMIN_AREA_LOADERS.builtSites.load()), [
     "POST /admin/built-sites/:id/provision-scheduler",
   ]);
 });
 
-test("routes the Uptime Kuma monitor action as a POST", async () => {
+it("routes the Uptime Kuma monitor action as a POST", async () => {
   assertArrayIncludes(Object.keys(await ADMIN_AREA_LOADERS.builtSites.load()), [
     "POST /admin/built-sites/:id/add-uptime-monitor",
   ]);

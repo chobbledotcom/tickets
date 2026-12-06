@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   RECOVERY_NODES,
   type SumupRecoveryState,
@@ -15,7 +15,7 @@ const stateById = (id: SumupRecoveryState) => {
 };
 
 describe("sumup recovery atlas", () => {
-  test("declares its identity, keys, and every node's place on the map", () => {
+  it("declares its identity, keys, and every node's place on the map", () => {
     expect(sumupRecoveryAtlas.id).toBe("sumup_recovery");
     expect(sumupRecoveryAtlas.titleKey).toBe("schema.sumup_recovery.title");
     expect(sumupRecoveryAtlas.introKey).toBe("schema.sumup_recovery.intro");
@@ -54,13 +54,13 @@ describe("sumup recovery atlas", () => {
     ]);
   });
 
-  test("draws every node the machine declares, and no others", () => {
+  it("draws every node the machine declares, and no others", () => {
     expect(sumupRecoveryAtlas.states.map((state) => state.id).sort()).toEqual(
       RECOVERY_NODES.map((node) => node.id).sort(),
     );
   });
 
-  test("starts at the row a staging write makes", () => {
+  it("starts at the row a staging write makes", () => {
     expect(
       sumupRecoveryAtlas.states
         .filter((state) => state.start === true)
@@ -68,7 +68,7 @@ describe("sumup recovery atlas", () => {
     ).toEqual(["staged"]);
   });
 
-  test("tells the operator whether a state may be holding money", () => {
+  it("tells the operator whether a state may be holding money", () => {
     // The two facts an operator acts on, read off the declaration rather than
     // written out again beside it.
     expect(stateById("owed").facts).toEqual([
@@ -87,23 +87,23 @@ describe("sumup recovery atlas", () => {
     ]);
   });
 
-  test("says a live checkout's money is unknown, not absent", () => {
+  it("says a live checkout's money is unknown, not absent", () => {
     // "no" here would be the lie the whole feature exists to stop telling.
     expect(stateById("waiting").facts[0]?.value).toBe("unknown");
   });
 
-  test("draws an edge out of every state a check can move", () => {
+  it("draws an edge out of every state a check can move", () => {
     for (const id of ["staged", "waiting", "owed"] as const) {
       expect(stateById(id).edges.length, id).toBeGreaterThan(0);
     }
   });
 
-  test("draws no way out of a closed state", () => {
+  it("draws no way out of a closed state", () => {
     expect(stateById("unpaid").edges).toEqual([]);
     expect(stateById("finished").edges).toEqual([]);
   });
 
-  test("joins the machines the schema page folds over", () => {
+  it("joins the machines the schema page folds over", () => {
     assertArrayIncludes(
       SCHEMA_ATLAS_MACHINES.map((machine) => machine.id),
       ["sumup_recovery"],

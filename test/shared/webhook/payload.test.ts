@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import { sendWebhook } from "#shared/webhook/delivery.ts";
 import {
@@ -44,15 +44,15 @@ const reportedPrice = (
 };
 
 describeWithEnv("webhook payload", { db: true }, () => {
-  test("prices a package member from its package's override", () => {
+  it("prices a package member from its package's override", () => {
     expect(reportedPrice(packagedEntry(1), 1)).toBe(750);
   });
 
-  test("prices a plain line from its own listing, ignoring any override", () => {
+  it("prices a plain line from its own listing, ignoring any override", () => {
     expect(reportedPrice(makeTestEntry({ unitPrice: 400 }), 0)).toBe(400);
   });
 
-  test("reads the paid amount as a plain decimal figure", () => {
+  it("reads the paid amount as a plain decimal figure", () => {
     // Minor units are stored as digits. Reading them any other way — as hex,
     // say — would silently multiply what integrations are told was paid.
     const entry = makeTestEntry({ unitPrice: 0 }, { price_paid: "0x10" });
@@ -60,19 +60,19 @@ describeWithEnv("webhook payload", { db: true }, () => {
     expect(buildWebhookPayload([entry], "GBP", "public").price_paid).toBeNull();
   });
 
-  test("reports a free listing that took a payment as paid", () => {
+  it("reports a free listing that took a payment as paid", () => {
     const entry = makeTestEntry({ unitPrice: 0 }, { price_paid: "1" });
 
     expect(buildWebhookPayload([entry], "GBP", "public").price_paid).toBe(1);
   });
 
-  test("reports a free order that took nothing as unpaid", () => {
+  it("reports a free order that took nothing as unpaid", () => {
     const entry = makeTestEntry({ unitPrice: 0 }, { price_paid: "0" });
 
     expect(buildWebhookPayload([entry], "GBP", "public").price_paid).toBeNull();
   });
 
-  test("reports how the booking was made", () => {
+  it("reports how the booking was made", () => {
     const entry = makeTestEntry({ unitPrice: 0 });
 
     expect(buildWebhookPayload([entry], "GBP", "admin").source).toBe("admin");
@@ -82,7 +82,7 @@ describeWithEnv("webhook payload", { db: true }, () => {
 describeWithEnv("webhook sending safety", { db: true }, () => {
   const testFetch = stubFetchEachTest(() => new Response());
 
-  test("refuses to post to an unsafe address", async () => {
+  it("refuses to post to an unsafe address", async () => {
     const result = await sendWebhook(
       "http://127.0.0.1/hook",
       buildWebhookPayload([makeTestEntry()], "GBP", "public"),

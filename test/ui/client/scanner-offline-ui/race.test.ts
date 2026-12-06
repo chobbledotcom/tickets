@@ -14,7 +14,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHex } from "#shared/sha256.ts";
 import {
   cameraFakes,
@@ -68,7 +68,7 @@ describe("scanner offline races", {
     h.window.dispatchEvent(new h.window.Event("online"));
   };
 
-  test("sends a scan the connection returned for while its digest ran", async () => {
+  it("sends a scan the connection returned for while its digest ran", async () => {
     // The scan's digest runs on the platform's crypto. The connection
     // returns while that digest still waits, and the store it finds is
     // empty, so the returning connection schedules nothing. The queued
@@ -114,7 +114,7 @@ describe("scanner offline races", {
     }
   });
 
-  test("validates a scan against the list the switch downloaded", async () => {
+  it("validates a scan against the list the switch downloaded", async () => {
     // Turning offline mode on downloads the door's ticket list from the
     // cache endpoint and stores it. A scan
     // made offline reads that stored list alone: the ticket it holds
@@ -168,7 +168,7 @@ describe("scanner offline races", {
     }
   });
 
-  test("queues nothing when the page holds no offline list", async () => {
+  it("queues nothing when the page holds no offline list", async () => {
     // A scan made offline with no stored list has nothing that can vouch
     // for the ticket. The page tells the door to turn offline mode on
     // while online, and keeps no scan.
@@ -191,7 +191,7 @@ describe("scanner offline races", {
     );
   });
 
-  test("retries the queue when the connection returns during a sync", async () => {
+  it("retries the queue when the connection returns during a sync", async () => {
     // The page-load sync waits on the door's answer. The connection drops
     // and returns while that answer is still pending, so the online ask
     // arrives mid-run: it must not die with the run it interrupted.
@@ -218,7 +218,7 @@ describe("scanner offline races", {
     }
   });
 
-  test("replays only the check-ins still queued when the sync re-runs", async () => {
+  it("replays only the check-ins still queued when the sync re-runs", async () => {
     // The first check-in settles and the second's answer dies with the
     // connection. The online ask that lands mid-run schedules a re-run,
     // and the re-run walks the rows the first run rendered: a row the
@@ -271,7 +271,7 @@ describe("scanner offline races", {
     }
   });
 
-  test("settles a scan queued while the sync is already running", async () => {
+  it("settles a scan queued while the sync is already running", async () => {
     // The sync waits on the queued check-in's answer, and the scan's digest
     // waits on the platform's crypto. Both gates stage the reachable order:
     // the sync starts while the scan is still digesting its token.

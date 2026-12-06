@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readPem } from "#crypto/pem.ts";
 import { pemFor } from "#test-utils/der.ts";
 import { thrownError } from "#test-utils/errors.ts";
 
 describe("PEM", () => {
-  test("reads one allowed PEM block with surrounding whitespace", () => {
+  it("reads one allowed PEM block with surrounding whitespace", () => {
     const value = readPem(
       ` \r\n${pemFor("PRIVATE KEY", new Uint8Array([1, 2, 3])).replaceAll("\n", "\r\n")}\t`,
       ["PRIVATE KEY"],
@@ -14,14 +14,14 @@ describe("PEM", () => {
     expect(value.bytes).toEqual(new Uint8Array([1, 2, 3]));
   });
 
-  test("reads a PEM block with no surrounding text", () => {
+  it("reads a PEM block with no surrounding text", () => {
     expect(
       readPem(pemFor("PRIVATE KEY", new Uint8Array([4, 5])), ["PRIVATE KEY"])
         .bytes,
     ).toEqual(new Uint8Array([4, 5]));
   });
 
-  test("reads a PEM block surrounded by export metadata", () => {
+  it("reads a PEM block surrounded by export metadata", () => {
     const pem = [
       "Bag Attributes",
       "    localKeyID: 01 02 03",
@@ -34,7 +34,7 @@ describe("PEM", () => {
     expect(readPem(pem, ["PRIVATE KEY"]).bytes).toEqual(new Uint8Array([6, 7]));
   });
 
-  test("rejects a missing or extra PEM block", () => {
+  it("rejects a missing or extra PEM block", () => {
     expect(thrownError(() => readPem("not PEM", ["PRIVATE KEY"])).message).toBe(
       "Expected one PEM block",
     );
@@ -44,7 +44,7 @@ describe("PEM", () => {
     ).toBe("Expected one PEM block");
   });
 
-  test("rejects text outside the PEM block", () => {
+  it("rejects text outside the PEM block", () => {
     expect(
       thrownError(() =>
         readPem(`x${pemFor("PRIVATE KEY", new Uint8Array([1]))}`, [
@@ -62,7 +62,7 @@ describe("PEM", () => {
     ).toBe("Unexpected data outside PEM block");
   });
 
-  test("rejects a PEM label not allowed by its caller", () => {
+  it("rejects a PEM label not allowed by its caller", () => {
     expect(
       thrownError(() =>
         readPem(pemFor("CERTIFICATE", new Uint8Array([1])), ["PRIVATE KEY"]),
@@ -70,7 +70,7 @@ describe("PEM", () => {
     ).toBe("Unexpected PEM label: CERTIFICATE");
   });
 
-  test("rejects malformed base64", () => {
+  it("rejects malformed base64", () => {
     expect(
       thrownError(() =>
         readPem(

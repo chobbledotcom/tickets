@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -27,7 +27,7 @@ const expectPaymentStored = async (listingId: number): Promise<void> => {
 describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
   const E = useErrorLogSpy();
 
-  test("no-param callback logs error and rejects", async () => {
+  it("no-param callback logs error and rejects", async () => {
     const html = await (
       await handleRequest(mockRequest("/payment/success"))
     ).text();
@@ -35,7 +35,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, "params=[none] referer=none")).toBe(true);
   });
 
-  test("bad-token callback rejects without session_id error", async () => {
+  it("bad-token callback rejects without session_id error", async () => {
     const response = await handleRequest(
       mockRequest("/payment/success?tokens=bad"),
     );
@@ -43,13 +43,13 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, "missing session_id")).toBe(false);
   });
 
-  test("cancel with no session_id returns Invalid payment callback", async () => {
+  it("cancel with no session_id returns Invalid payment callback", async () => {
     const res = await handleRequest(mockRequest("/payment/cancel"));
     await expectHtmlResponse(res, 400, "Invalid payment callback");
     expect(logLogged(E, "missing session_id parameter")).toBe(true);
   });
 
-  test("cancel with no provider returns 400", async () => {
+  it("cancel with no provider returns 400", async () => {
     const res = await handleRequest(
       mockRequest("/payment/cancel?session_id=cs_x"),
     );
@@ -57,7 +57,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, "[cancel] No provider")).toBe(true);
   });
 
-  test("cancel with missing session returns 400", async () => {
+  it("cancel with missing session returns 400", async () => {
     await setupStripe();
     const res = await handleRequest(
       mockRequest("/payment/cancel?session_id=cs_missing"),
@@ -70,7 +70,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, "Session not found")).toBe(true);
   });
 
-  test("cancel renders an existing Stripe session while new sales are off", async () => {
+  it("cancel renders an existing Stripe session while new sales are off", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 5, unitPrice: 500 });
     using _r = stubRetrieveCheckoutSession({
@@ -90,7 +90,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     await expectHtmlResponse(response, 200, "Payment Cancelled", "Try again");
   });
 
-  test("Square orderId redirect processes and includes tokens", async () => {
+  it("Square orderId redirect processes and includes tokens", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 5, unitPrice: 1000 });
     using _r = stubRetrieveCheckoutSession({
@@ -108,7 +108,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     assertStringIncludes(res.headers.get("location") ?? "", "tokens=");
   });
 
-  test("direct-render shows the ticket URL and thank-you link", async () => {
+  it("direct-render shows the ticket URL and thank-you link", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 5, unitPrice: 1000 });
     using _r = stubRetrieveCheckoutSession({
@@ -140,7 +140,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     ]);
   });
 
-  test("redirect URL includes the actual token value", async () => {
+  it("redirect URL includes the actual token value", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 5, unitPrice: 500 });
     using _r = stubRetrieveCheckoutSession({
@@ -160,7 +160,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     );
   });
 
-  test("already-processed session renders the trimmed thank-you URL", async () => {
+  it("already-processed session renders the trimmed thank-you URL", async () => {
     await setupStripe();
     const l = await createTestListing({
       maxAttendees: 5,
@@ -189,7 +189,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     assert(!html.includes("Invalid payment callback"));
   });
 
-  test("tokens render path shows the ticket URL and single-listing thank-you", async () => {
+  it("tokens render path shows the ticket URL and single-listing thank-you", async () => {
     await setupStripe();
     const l = await createTestListing({
       maxAttendees: 5,
@@ -216,7 +216,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expectIncludesAll(html, ["/t/", "tok-ty.example.com"]);
   });
 
-  test("no-session callback logs all param names comma-separated", async () => {
+  it("no-session callback logs all param names comma-separated", async () => {
     const req = mockRequest("/payment/success?foo=bar&baz=qux");
     req.headers.set("referer", "https://evil.example.com");
     await handleRequest(req);
@@ -225,7 +225,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("already-processed renders data-payment-result=success", async () => {
+  it("already-processed renders data-payment-result=success", async () => {
     await setupStripe();
     const l = await createTestListing({
       maxAttendees: 5,
@@ -253,7 +253,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     assertStringIncludes(html, 'data-payment-result="success"');
   });
 
-  test("already-processed with no thank-you-url renders success without redirect", async () => {
+  it("already-processed with no thank-you-url renders success without redirect", async () => {
     await setupStripe();
     const l = await createTestListing({
       maxAttendees: 5,
@@ -282,7 +282,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     assert(!html.includes("meta http-equiv"));
   });
 
-  test("empty referer header is logged as empty, not 'none'", async () => {
+  it("empty referer header is logged as empty, not 'none'", async () => {
     const req = mockRequest("/payment/success?foo=bar");
     req.headers.set("referer", "");
     await handleRequest(req);
@@ -290,7 +290,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, "referer=none")).toBe(false);
   });
 
-  test("redirect error path uses result.error when detail is absent", async () => {
+  it("redirect error path uses result.error when detail is absent", async () => {
     const { l, refundStub, refundedStub } =
       await setupMismatchWithFailingRefund(1000);
     using _rf = refundStub;
@@ -310,7 +310,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, "[redirect]")).toBe(true);
   });
 
-  test("redirect failure logs the first listing in a multi-listing order", async () => {
+  it("redirect failure logs the first listing in a multi-listing order", async () => {
     const { first, items, refundStub, refundedStub, second } =
       await setupMultiMismatchWithFailingRefund();
     using _rf = refundStub;
@@ -336,7 +336,7 @@ describeWithEnv("server (payment callback edge cases)", { db: true }, () => {
     expect(logLogged(E, `listing=${second.id}`)).toBe(false);
   });
 
-  test("already-processed session without thank-you URL renders without redirect", async () => {
+  it("already-processed session without thank-you URL renders without redirect", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 5, unitPrice: 500 });
     using _r = stubRetrieveCheckoutSession({

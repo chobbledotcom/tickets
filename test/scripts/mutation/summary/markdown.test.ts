@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   type MutantResult,
@@ -25,7 +25,7 @@ describe("the Markdown mutation report", () => {
     );
   };
 
-  test("calls a run with nothing to mutate inconclusive", async () => {
+  it("calls a run with nothing to mutate inconclusive", async () => {
     expect(await stepSummary([])).toBe(
       [
         "## \u{1f9ec} Mutation testing",
@@ -37,7 +37,7 @@ describe("the Markdown mutation report", () => {
     );
   });
 
-  test("says so when every mutant is a known-equivalent", async () => {
+  it("says so when every mutant is a known-equivalent", async () => {
     expect(await stepSummary([fakeResult("ignored", 1, "??", "||")])).toBe(
       [
         "## \u{1f9ec} Mutation testing",
@@ -48,7 +48,7 @@ describe("the Markdown mutation report", () => {
     );
   });
 
-  test("counts the mutants and notes the suppressed ones", async () => {
+  it("counts the mutants and notes the suppressed ones", async () => {
     expect(
       await stepSummary([
         fakeResult("killed", 2, "===", "!=="),
@@ -71,7 +71,7 @@ describe("the Markdown mutation report", () => {
     );
   });
 
-  test("tables the survivors so a reviewer can see each one", async () => {
+  it("tables the survivors so a reviewer can see each one", async () => {
     expect(
       await stepSummary([
         fakeResult("killed", 1, "===", "!=="),
@@ -108,7 +108,7 @@ describe("the Markdown mutation report", () => {
 
   // A raw `|` splits a Markdown row into another column even inside a code
   // span, and `??` → `||` is the commonest mutation this report shows.
-  test("keeps a survivor holding pipes inside one table cell", async () => {
+  it("keeps a survivor holding pipes inside one table cell", async () => {
     const summary = await stepSummary([fakeResult("survived", 7, "??", "||")]);
     const row = summary.split("\n").find((line) => line.includes("fn7"))!;
 
@@ -116,7 +116,7 @@ describe("the Markdown mutation report", () => {
     expect(row.split("|")).toHaveLength(4);
   });
 
-  test("keeps earlier step summaries when it writes another", async () => {
+  it("keeps earlier step summaries when it writes another", async () => {
     using file = tempFile({ prefix: "mutation-summary-append-" });
     const text = await withStepSummary(file.path, () => {
       writeStepSummary(summarize([]));
@@ -126,7 +126,7 @@ describe("the Markdown mutation report", () => {
     expectIncludesAll(text, ["Inconclusive", "nothing killable"]);
   });
 
-  test("says on the console where the Markdown summary went", async () => {
+  it("says on the console where the Markdown summary went", async () => {
     using file = tempFile({ prefix: "mutation-summary-log-" });
     const logs: string[] = [];
     using _log = stub(console, "log", (line?: unknown) => {
@@ -140,7 +140,7 @@ describe("the Markdown mutation report", () => {
     ]);
   });
 
-  test("writes phase timing work in Markdown summaries", async () => {
+  it("writes phase timing work in Markdown summaries", async () => {
     using file = tempFile({ prefix: "mutation-timing-summary-" });
     const markdown = await withStepSummary(file.path, () =>
       writeStepSummary(timingSummary()),
@@ -161,7 +161,7 @@ describe("the Markdown mutation report", () => {
     ]);
   });
 
-  test("writes phase timing work when all mutants are ignored", async () => {
+  it("writes phase timing work when all mutants are ignored", async () => {
     using file = tempFile({ prefix: "mutation-ignored-timing-summary-" });
     const markdown = await withStepSummary(file.path, () =>
       writeStepSummary(timingSummary("ignored")),
@@ -173,7 +173,7 @@ describe("the Markdown mutation report", () => {
     ]);
   });
 
-  test("ignores absent or unwritable GitHub step summary paths", async () => {
+  it("ignores absent or unwritable GitHub step summary paths", async () => {
     expect(
       await withStepSummary(null, () => writeStepSummary(summarize([]))),
     ).toBe("");

@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseReviewOptions } from "#scripts/importers/reviews/flags.ts";
 
 const google = ["google", "--place-id", "ChIJ_places-1"];
 
 describe("review importer flags", () => {
-  test("reads a Google place ID, review cap, preview, and secret file", () => {
+  it("reads a Google place ID, review cap, preview, and secret file", () => {
     const tokenFile = ".scratch/apify-token";
     const args = [
       ...google,
@@ -23,7 +23,7 @@ describe("review importer flags", () => {
     });
   });
 
-  test("cleans a page's review collection address and defaults the cap", () => {
+  it("cleans a page's review collection address and defaults the cap", () => {
     expect(
       parseReviewOptions([
         "facebook",
@@ -46,7 +46,7 @@ describe("review importer flags", () => {
     ).toBe("https://www.facebook.com/profile.php?id=123&sk=reviews");
   });
 
-  test("cleans an Etsy shop address and defaults to 500 reviews", () => {
+  it("cleans an Etsy shop address and defaults to 500 reviews", () => {
     for (const shop of [
       "SomeShop",
       "https://www.etsy.com/shop/SomeShop",
@@ -63,7 +63,7 @@ describe("review importer flags", () => {
     }
   });
 
-  test("refuses missing, foreign, and malformed options", () => {
+  it("refuses missing, foreign, and malformed options", () => {
     const refusals = [
       [[], "Choose etsy, facebook, or google."],
       [["google"], "--place-id needs a Google Maps place ID."],
@@ -98,7 +98,7 @@ describe("review importer flags", () => {
     }
   });
 
-  test("allows bounded whole review counts only", () => {
+  it("allows bounded whole review counts only", () => {
     for (const count of ["", "0", "2.5", "Infinity", "10001"]) {
       expect(() =>
         parseReviewOptions([...google, `--max-reviews=${count}`]),

@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { records } from "#db/record-table.ts";
@@ -43,7 +43,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
   });
 
   describe("GET /admin/groups/:id/edit", () => {
-    test("shows edit form with pre-filled values", async () => {
+    it("shows edit form with pre-filled values", async () => {
       const group = await createTestGroup({
         description: "Editable description",
         name: "Editable",
@@ -64,7 +64,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       );
     });
 
-    test("shows hidden checkbox checked for hidden group", async () => {
+    it("shows hidden checkbox checked for hidden group", async () => {
       const group = await createTestGroup({
         hidden: true,
         name: "Hidden Editable",
@@ -77,7 +77,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
   });
 
   describe("POST /admin/groups/:id/edit", () => {
-    test("accessible to managers", async () => {
+    it("accessible to managers", async () => {
       const group = await createTestGroup({
         name: "Edit Allow",
         slug: "edit-allow",
@@ -108,7 +108,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       )(response);
     });
 
-    test("updates group", async () => {
+    it("updates group", async () => {
       const group = await createTestGroup({ name: "Before", slug: "before" });
       const updated = await updateTestGroup(group.id, {
         name: "After",
@@ -120,7 +120,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expect(updated.termsAndConditions).toBe("Updated terms");
     });
 
-    test("updates group description", async () => {
+    it("updates group description", async () => {
       const group = await createTestGroup({
         description: "Original description",
         name: "Desc Edit",
@@ -134,7 +134,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expect(updated.name).toBe("Desc Edit");
     });
 
-    test("updates group hidden flag", async () => {
+    it("updates group hidden flag", async () => {
       const group = await createTestGroup({
         name: "Toggle Hidden",
         slug: "toggle-hidden",
@@ -146,7 +146,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expect(unhidden.hidden).toBe(false);
     });
 
-    test("rejects slug collision with another group", async () => {
+    it("rejects slug collision with another group", async () => {
       const g1 = await createTestGroup({ name: "One", slug: "one" });
       const g2 = await createTestGroup({ name: "Two", slug: "two" });
 
@@ -163,7 +163,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       )(response);
     });
 
-    test("returns 404 when editing a non-existent group", async () => {
+    it("returns 404 when editing a non-existent group", async () => {
       const { response } = await adminFormPost("/admin/groups/999/edit", {
         maxAttendees: "0",
         name: "Missing",
@@ -175,7 +175,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
   });
 
   describe("GET /admin/groups/:id/delete", () => {
-    test("shows delete confirmation with listing note", async () => {
+    it("shows delete confirmation with listing note", async () => {
       const group = await createTestGroup({
         name: "Delete Me",
         slug: "delete-me",
@@ -192,7 +192,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
   });
 
   describe("POST /admin/groups/:id/delete", () => {
-    test("accessible to managers", async () => {
+    it("accessible to managers", async () => {
       const group = await createTestGroup({
         name: "Delete Allow",
         slug: "delete-allow",
@@ -214,7 +214,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expectFlash(response, "Group deleted");
     });
 
-    test("deletes group, resets listings to group_id=0, and does not delete listings", async () => {
+    it("deletes group, resets listings to group_id=0, and does not delete listings", async () => {
       const group = await createTestGroup({
         name: "To Delete",
         slug: "to-delete",
@@ -236,7 +236,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expect(await listingGroups.getIds(listing.id)).toEqual([]);
     });
 
-    test("returns not found when a group disappears before deletion", async () => {
+    it("returns not found when a group disappears before deletion", async () => {
       const group = await createTestGroup({
         name: "Race Group",
         slug: "race-group",

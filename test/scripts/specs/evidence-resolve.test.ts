@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resolveEvidenceScenario } from "#scripts/specs/evidence/resolve.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./evidence-fixture.ts";
 
 describe("Cucumber evidence stable scenario resolution", () => {
-  test("resolves authored story rule case and steps for a plain Scenario", () => {
+  it("resolves authored story rule case and steps for a plain Scenario", () => {
     const fixture = compileEvidenceFeature(validFeature);
     const pickle = requireValue(fixture.pickles[0], "Plain Pickle is missing");
     const resolved = resolveEvidenceScenario(
@@ -24,7 +24,7 @@ describe("Cucumber evidence stable scenario resolution", () => {
     expect(resolved).toEqual(PLAIN_EVIDENCE_SCENARIO);
   });
 
-  test("uses each Scenario Outline row case_id and interpolated name", () => {
+  it("uses each Scenario Outline row case_id and interpolated name", () => {
     const fixture = compileEvidenceFeature(outlineFeature);
 
     expect(
@@ -59,7 +59,7 @@ describe("Cucumber evidence stable scenario resolution", () => {
     ]);
   });
 
-  test("fails when a Pickle does not belong to the validated catalog", () => {
+  it("fails when a Pickle does not belong to the validated catalog", () => {
     const fixture = compileEvidenceFeature(validFeature);
     const pickle = {
       ...requireValue(fixture.pickles[0], "Plain Pickle is missing"),
@@ -71,7 +71,7 @@ describe("Cucumber evidence stable scenario resolution", () => {
     ).toThrow("Could not resolve one stable case");
   });
 
-  test("includes authored Background steps", () => {
+  it("includes authored Background steps", () => {
     const fixture = compileEvidenceFeature(`
 @story:payments.capacity-after-payment
 @owner:payments @risk:high
@@ -105,7 +105,7 @@ Feature: Paid booking capacity
     ]);
   });
 
-  test("fails when the Gherkin document has no Feature", () => {
+  it("fails when the Gherkin document has no Feature", () => {
     const fixture = compileEvidenceFeature(validFeature);
     const pickle = requireValue(fixture.pickles[0], "Plain Pickle is missing");
     const { feature: _feature, ...documentWithoutFeature } = fixture.document;
@@ -115,7 +115,7 @@ Feature: Paid booking capacity
     ).toThrow("Evidence Gherkin document has no Feature");
   });
 
-  test("fails when a Pickle step has no authored step", () => {
+  it("fails when a Pickle step has no authored step", () => {
     const fixture = compileEvidenceFeature(validFeature);
     const pickle = requireValue(fixture.pickles[0], "Plain Pickle is missing");
     const firstStep = requireValue(pickle.steps[0], "Plain step is missing");

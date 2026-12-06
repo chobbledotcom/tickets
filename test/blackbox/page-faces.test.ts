@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { mapParallel } from "#fp";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import type { App } from "#test/blackbox/driver.ts";
@@ -169,13 +169,13 @@ const PAGES_OF_RECORDS: Record<string, string> = {
 /* jscpd:ignore-end */
 
 describeWithEnv("the face of each admin page", { db: true }, () => {
-  test("every page that needs no record", async () => {
+  it("every page that needs no record", async () => {
     const app = await loggedInWithFeatures();
     const faces = await facesOf(app, pathsWithoutARecord());
     expect(faces).toEqual(PAGES_WITHOUT_A_RECORD);
   });
 
-  test("the pages of a listing, a group, and a booking", async () => {
+  it("the pages of a listing, a group, and a booking", async () => {
     const app = await loggedInWithFeatures();
     const api = await openApi(app);
     const { attendeeId, groupId, listing } = await addShopRecords(api);

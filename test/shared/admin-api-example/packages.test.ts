@@ -5,7 +5,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ApiQuantitySchema } from "#routes/api/request-schemas.ts";
 import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
@@ -57,7 +57,7 @@ describe("documented package endpoints", () => {
         .request!,
     );
 
-  test("the documented package is one a caller could really buy", () => {
+  it("the documented package is one a caller could really buy", () => {
     const endpoint = documented(
       PUBLIC_API_ENDPOINTS,
       "GET",
@@ -69,7 +69,7 @@ describe("documented package endpoints", () => {
     ).not.toThrow();
   });
 
-  test("the documented package booking is one the endpoint would accept", () => {
+  it("the documented package booking is one the endpoint would accept", () => {
     const endpoint = documented(
       PUBLIC_API_ENDPOINTS,
       "POST",
@@ -101,7 +101,7 @@ describe("documented package endpoints", () => {
     expect(inPennies).toBeLessThanOrEqual(child.maxPrice);
   };
 
-  test("the documented booking chooses add-ons the package really offers", () => {
+  it("the documented booking chooses add-ons the package really offers", () => {
     const pkg = documentedPackage();
     const booking = documentedBooking();
     const chosen = booking.children as Selection[];
@@ -143,13 +143,13 @@ describe("documented package endpoints", () => {
     }
   });
 
-  test("the documented booking orders no more bundles than are for sale", () => {
+  it("the documented booking orders no more bundles than are for sale", () => {
     expect(documentedBooking().quantity).toBeLessThanOrEqual(
       documentedPackage().maxPurchasable,
     );
   });
 
-  test("the documented booking picks a date and length the package offers", () => {
+  it("the documented booking picks a date and length the package offers", () => {
     // Only a package that publishes dates or day counts constrains these, and
     // the endpoint refuses a choice outside what it published.
     const pkg = documentedPackage();
@@ -172,7 +172,7 @@ describe("documented package endpoints", () => {
     }
   });
 
-  test("the documented booking answers the package's questions acceptably", () => {
+  it("the documented booking answers the package's questions acceptably", () => {
     // Run the example through the very checks the endpoint runs on a real
     // booking, so a phone number, address or email the endpoint would turn
     // away cannot be documented as one it takes.

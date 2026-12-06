@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import {
@@ -323,7 +323,7 @@ const hasApi = (row: Doomed): row is Doomed & { api: Delete } =>
   row.api !== undefined;
 
 describeWithEnv("a delete with the wrong name", { db: true }, () => {
-  test("the delete page refuses it, says which name it wanted, and keeps the record", async () => {
+  it("the delete page refuses it, says which name it wanted, and keeps the record", async () => {
     const shop = await seededShop();
     expect(
       await problemsInTurn(shop.rows.filter(hasPage), (row) =>
@@ -332,7 +332,7 @@ describeWithEnv("a delete with the wrong name", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("the admin API refuses it, says which name it wanted, and keeps the record", async () => {
+  it("the admin API refuses it, says which name it wanted, and keeps the record", async () => {
     const shop = await seededShop();
     expect(
       await problemsInTurn(shop.rows.filter(hasApi), (row) =>

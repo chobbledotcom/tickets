@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
@@ -95,11 +95,11 @@ const sendForm = async (
 };
 
 describeWithEnv("a record that does not exist", { db: true }, () => {
-  test("covers every record route that the surface declares", () => {
+  it("covers every record route that the surface declares", () => {
     expect(recordRoutes).toHaveLength(168);
   });
 
-  test("every record page answers 404", async () => {
+  it("every record page answers 404", async () => {
     const app = await loggedIn();
     const wrong: string[] = [];
     for (const destination of recordRoutes) {
@@ -111,7 +111,7 @@ describeWithEnv("a record that does not exist", { db: true }, () => {
     expect(wrong).toEqual([]);
   });
 
-  test("every record form answers 404", async () => {
+  it("every record form answers 404", async () => {
     const app = await loggedIn();
     const token = await formToken(app);
     const wrong: string[] = [];

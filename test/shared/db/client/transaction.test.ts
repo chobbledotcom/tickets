@@ -1,7 +1,7 @@
 import { LibsqlError, type ResultSet } from "@libsql/client";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { getDb, withTransaction } from "#db/client.ts";
 import {
@@ -58,15 +58,15 @@ describeWithEnv("db > client transaction", { db: true }, () => {
       }),
     );
 
-  test("a transaction may use the full statement budget", async () => {
+  it("a transaction may use the full statement budget", async () => {
     // Off-by-one in the running count would fire the guard one statement
     // early, failing a legitimate transaction at exactly the threshold.
     await expect(
       runChattyTransaction(TRANSACTION_ROUNDTRIP_THRESHOLD - 1),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(undefined);
   });
 
-  test("the single-statement over the budget throws", async () => {
+  it("the single-statement over the budget throws", async () => {
     await expect(
       withRequestContext(() =>
         withTransaction(async (tx) => {
@@ -78,13 +78,13 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     ).rejects.toThrow("Interactive transaction too chatty");
   });
 
-  test("the batch over the budget throws, naming its joined statements", async () => {
+  it("the batch over the budget throws, naming its joined statements", async () => {
     await expect(
       runChattyTransaction(TRANSACTION_ROUNDTRIP_THRESHOLD),
     ).rejects.toThrow("Last statement: SELECT 100; SELECT 101");
   });
 
-  test("a failure rolls the transaction back and rethrows the original error", async () => {
+  it("a failure rolls the transaction back and rethrows the original error", async () => {
     const rollback = spy(() => Promise.resolve());
     using _txStub = stubTransaction({
       commit: () => Promise.resolve(),
@@ -100,7 +100,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     expect(rollback.calls.length).toBe(1);
   });
 
-  test("a rollback cannot consume its caller's reserved tail", async () => {
+  it("a rollback cannot consume its caller's reserved tail", async () => {
     await runWithSubrequestBudget(async () => {
       await withSubrequestAllowance(
         { database: 5, external: 0, total: 5 },
@@ -125,7 +125,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     });
   });
 
-  test("a rollback failure after a commit failure still surfaces the commit error", async () => {
+  it("a rollback failure after a commit failure still surfaces the commit error", async () => {
     using _txStub = stubTransaction({
       commit: () => Promise.reject(new Error("commit failed")),
       rollback: () => Promise.reject(new Error("rollback failed too")),
@@ -135,7 +135,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     );
   });
 
-  test("a failed transaction does not poison the queue behind it", async () => {
+  it("a failed transaction does not poison the queue behind it", async () => {
     await expect(
       withTransaction(() => Promise.reject(new Error("boom"))),
     ).rejects.toThrow("boom");
@@ -145,7 +145,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     expect(result).toBe("ran");
   });
 
-  test("a committed transaction does not roll back", async () => {
+  it("a committed transaction does not roll back", async () => {
     const rollback = spy(() => Promise.resolve());
     using _txStub = stubTransaction({
       batch: () => Promise.resolve([] as ResultSet[]),
@@ -158,7 +158,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     expect(rollback.calls.length).toBe(0);
   });
 
-  test("a fleeting upstream 504 at commit is not retried", async () => {
+  it("a fleeting upstream 504 at commit is not retried", async () => {
     // A 5xx at begin or commit may have landed server-side, so a transaction
     // never retries upstream gateway errors — the failure surfaces as itself
     // rather than replaying the writes.
@@ -179,7 +179,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     expect(txStub.calls.length).toBe(1);
   });
 
-  test("a second transaction waits for the first to settle before it begins", async () => {
+  it("a second transaction waits for the first to settle before it begins", async () => {
     const events: string[] = [];
     let openGate!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -250,7 +250,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
   const insertReturningRows = (rows: Record<string, unknown>[]) =>
     writeAnswering(stubResultSet(rows), null);
 
-  test("writeRowInTransaction honours an explicit existing id of 0", async () => {
+  it("writeRowInTransaction honours an explicit existing id of 0", async () => {
     // `existingId ?? lastInsertRowid` must be nullish- (not falsy-) coalescing:
     // only a null existingId means "this was an INSERT, use its new rowid". An
     // explicit 0 must reach persist as 0, not be swapped for lastInsertRowid.
@@ -267,7 +267,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     });
   });
 
-  test("writeRowInTransaction refuses an update that changes no row, before persist", async () => {
+  it("writeRowInTransaction refuses an update that changes no row, before persist", async () => {
     expect(await writeAnswering(emptyResultSet(), 5)).toEqual({
       error: new UpdatedRowMissingError("No row 5 to update"),
       id: null,
@@ -278,7 +278,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
   // The join writes are keyed on the id, so an INSERT that hands back no row —
   // or a row without a usable key — has to fail before persist runs, leaving the
   // whole write to roll back rather than writing rows against a bad id.
-  test("writeRowInTransaction rejects an INSERT that returns no row", async () => {
+  it("writeRowInTransaction rejects an INSERT that returns no row", async () => {
     const { error, persistedIds } = await insertReturningRows([]);
 
     assertStringIncludes(
@@ -288,7 +288,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     expect(persistedIds).toEqual([]);
   });
 
-  test("writeRowInTransaction rejects a returned row whose id is 0", async () => {
+  it("writeRowInTransaction rejects a returned row whose id is 0", async () => {
     const { error, persistedIds } = await insertReturningRows([{ id: 0 }]);
 
     assertStringIncludes(
@@ -298,7 +298,7 @@ describeWithEnv("db > client transaction", { db: true }, () => {
     expect(persistedIds).toEqual([]);
   });
 
-  test("writeRowInTransaction persists against the id the INSERT returned", async () => {
+  it("writeRowInTransaction persists against the id the INSERT returned", async () => {
     const { error, persistedIds } = await insertReturningRows([{ id: 7 }]);
 
     expect(error).toBeNull();

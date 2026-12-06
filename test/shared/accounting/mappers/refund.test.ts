@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   BOOKING_FEE_INCOME,
@@ -63,7 +63,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     return { all: [...order, ...refund], refund };
   };
 
-  test("stamps the caller's memo and actor on every refund leg", async () => {
+  it("stamps the caller's memo and actor on every refund leg", async () => {
     // The memo (a PII-free reason code) and postedBy are the refund's audit
     // trail; a leg that loses either loses the "why" of the reversal.
     const order = await bookingOrder();
@@ -83,7 +83,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(bare.every((leg) => !("memo" in leg))).toBe(true);
   });
 
-  test("reverses every leg so revenue, the attendee and cash return to zero", async () => {
+  it("reverses every leg so revenue, the attendee and cash return to zero", async () => {
     const order = await bookingOrder(paidBookingNettingToZero);
     const { all } = await refundAndAll(order);
     // Cash came in, then went back out; every account nets to zero.
@@ -98,7 +98,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("reverses the vat leg like every other leg", async () => {
+  it("reverses the vat leg like every other leg", async () => {
     const order = await bookingOrder({
       amountPaid: 12000,
       lines: [{ gross: 10000, listingId: 1 }],
@@ -122,7 +122,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("cancels a deposit booking: full gross reversed, deposit returned", async () => {
+  it("cancels a deposit booking: full gross reversed, deposit returned", async () => {
     const order = await bookingOrder({
       amountPaid: 2000,
       lines: [{ gross: 10000, listingId: 1 }],
@@ -137,7 +137,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(cash[0]!.destination).toEqual(WORLD);
   });
 
-  test("shares one refund event group, distinct from the booking, unique refs", async () => {
+  it("shares one refund event group, distinct from the booking, unique refs", async () => {
     const order = await bookingOrder();
     const refund = await mapRefund({
       occurredAt: REFUND_AT,
@@ -148,7 +148,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(new Set(refund.map((l) => l.reference)).size).toBe(refund.length);
   });
 
-  test("is deterministic across calls (idempotent references)", async () => {
+  it("is deterministic across calls (idempotent references)", async () => {
     const order = await bookingOrder();
     const first = await mapRefund({
       occurredAt: REFUND_AT,
@@ -163,7 +163,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     );
   });
 
-  test("names the reversed booking order on every refund leg", async () => {
+  it("names the reversed booking order on every refund leg", async () => {
     // The link the per-order refunded projection joins on: a reversal that
     // cannot name the order it undid would mark the wrong booking refunded.
     const order = await bookingOrder();
@@ -177,7 +177,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     }
   });
 
-  test("reverses a one-leg order — an owed booking's lone sale", async () => {
+  it("reverses a one-leg order — an owed booking's lone sale", async () => {
     const order = await bookingOrder({
       amountPaid: 0,
       lines: [{ gross: 10000, listingId: 1 }],
@@ -193,7 +193,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(refund[0]!.reversesGroup).toBe(order[0]!.eventGroup);
   });
 
-  test("stamps the actor onto every refund leg", async () => {
+  it("stamps the actor onto every refund leg", async () => {
     const order = await bookingOrder();
     const refund = await mapRefund({
       occurredAt: REFUND_AT,
@@ -203,7 +203,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(refund.every((l) => l.postedBy === "admin-7")).toBe(true);
   });
 
-  test("defaults the actor to system only when absent, preserving an explicit one", async () => {
+  it("defaults the actor to system only when absent, preserving an explicit one", async () => {
     const order = await bookingOrder();
     const defaulted = await mapRefund({
       occurredAt: REFUND_AT,
@@ -220,7 +220,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(empty.every((l) => l.postedBy === "")).toBe(true);
   });
 
-  test("prefixes an unrecognised kind and tolerates a missing one", async () => {
+  it("prefixes an unrecognised kind and tolerates a missing one", async () => {
     const base: Transfer = {
       amount: minorUnits(100),
       destination: revenueAccount(1),
@@ -241,7 +241,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     expect(refund.map((l) => l.kind)).toEqual(["refund_adjustment", "refund_"]);
   });
 
-  test("rejects an empty order", async () => {
+  it("rejects an empty order", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapRefund({ occurredAt: REFUND_AT, orderLegs: [] }),
@@ -250,7 +250,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
     );
   });
 
-  test("rejects legs spanning more than one event group", async () => {
+  it("rejects legs spanning more than one event group", async () => {
     const a = await bookingOrder({ eventId: "a" });
     const b = await bookingOrder({ eventId: "b" });
     assertStringIncludes(

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ServicingEventSummary } from "#db/attendees/servicing.ts";
 import {
   ServicingEventEditLink,
@@ -20,17 +20,17 @@ const event = (over: Partial<ServicingEventSummary> = {}) =>
   }) as ServicingEventSummary;
 
 describe("servicingEventDateLabel", () => {
-  test("shows a booked date as a short label", () => {
+  it("shows a booked date as a short label", () => {
     expect(servicingEventDateLabel("2026-07-04")).toBe("Saturday 4 July 2026");
   });
 
-  test("shows nothing when no date is booked yet", () => {
+  it("shows nothing when no date is booked yet", () => {
     expect(servicingEventDateLabel(null)).toBe("");
   });
 });
 
 describe("ServicingEventEditLink", () => {
-  test("links to the event's edit page, labelled with its name", () => {
+  it("links to the event's edit page, labelled with its name", () => {
     const html = String(
       ServicingEventEditLink({ event: { id: 12, name: "Summer service" } }),
     );
@@ -39,7 +39,7 @@ describe("ServicingEventEditLink", () => {
 });
 
 describe("upcomingServicingSection", () => {
-  test("opens with the upcoming-events heading", () => {
+  it("opens with the upcoming-events heading", () => {
     const html = upcomingServicingSection([]);
     expectIncludesAll(html, [
       "<details open>",
@@ -47,7 +47,7 @@ describe("upcomingServicingSection", () => {
     ]);
   });
 
-  test("shows one line per event, not one per booking line", () => {
+  it("shows one line per event, not one per booking line", () => {
     const html = upcomingServicingSection([
       event({
         bookings: [
@@ -59,18 +59,18 @@ describe("upcomingServicingSection", () => {
     expect(html.split("<li>").length - 1).toBe(1);
   });
 
-  test("shows the date, the listing count and the total quantity", () => {
+  it("shows the date, the listing count and the total quantity", () => {
     const html = upcomingServicingSection([event()]);
     expectIncludesAll(html, ["Saturday 4 July 2026", "1 listing", "3"]);
   });
 
-  test("leaves the date out of the details when none is booked", () => {
+  it("leaves the date out of the details when none is booked", () => {
     const html = upcomingServicingSection([event({ date: null })]);
     assert(!html.includes("· 1 listing"));
     assertStringIncludes(html, "1 listing");
   });
 
-  test("shows an empty list when there is nothing upcoming", () => {
+  it("shows an empty list when there is nothing upcoming", () => {
     assertStringIncludes(upcomingServicingSection([]), "<ul></ul>");
   });
 });

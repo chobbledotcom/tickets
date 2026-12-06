@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -41,7 +41,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    test("posts every clean reversal in one batch and reports each posted", async () => {
+    it("posts every clean reversal in one batch and reports each posted", async () => {
       await postBooking({ attendeeId: 11, eventId: "sess-11" });
       await postBooking({ attendeeId: 12, eventId: "sess-12" });
 
@@ -65,7 +65,7 @@ describeWithEnv(
       }
     });
 
-    test("keeps ledger work fixed for a listing-wide returned set", async () => {
+    it("keeps ledger work fixed for a listing-wide returned set", async () => {
       const attendeeIds = Array.from({ length: 30 }, (_, index) => 30 + index);
       for (const attendeeId of attendeeIds) {
         await postBooking({
@@ -92,7 +92,7 @@ describeWithEnv(
       ).toBe(attendeeIds.length);
     });
 
-    test("reports false for guard-skipped attendees and posts nothing", async () => {
+    it("reports false for guard-skipped attendees and posts nothing", async () => {
       await postBooking({
         amountPaid: 2000,
         attendeeId: 14,
@@ -121,7 +121,7 @@ describeWithEnv(
       expect((await allTransfers()).length).toBe(before);
     });
 
-    test("on a failed batch, keeps already-refunded true and an unrecoverable post false", async () => {
+    it("on a failed batch, keeps already-refunded true and an unrecoverable post false", async () => {
       await postBooking({ attendeeId: 15, eventId: "sess-15" });
       await recordAttendeeRefund(15, [sessionReference("sess-15")]);
       await postBooking({ attendeeId: 16, eventId: "sess-16" });
@@ -161,7 +161,7 @@ describeWithEnv(
       ).toBe(0);
     });
 
-    test("recovers the clean refunds when one group in the batch conflicts", async () => {
+    it("recovers the clean refunds when one group in the batch conflicts", async () => {
       await postBooking({ attendeeId: 17, eventId: "sess-17" });
       await postBooking({ attendeeId: 18, eventId: "sess-18" });
 
@@ -211,7 +211,7 @@ describeWithEnv(
       assertStringIncludes(errors.lastMessage() ?? "", "attendee=18");
     });
 
-    test("posts all refund groups for a balance-settled attendee in a bulk batch", async () => {
+    it("posts all refund groups for a balance-settled attendee in a bulk batch", async () => {
       await postBooking({
         amountPaid: 1000,
         attendeeId: 19,
@@ -249,7 +249,7 @@ describeWithEnv(
       expect(await refundCashAmounts(19)).toEqual([1000, 2000]);
     });
 
-    test("never reports a reference both recorded and unrecorded", async () => {
+    it("never reports a reference both recorded and unrecorded", async () => {
       const attendeeId = 20;
       await postBooking({ attendeeId, eventId: "sess-found" });
       const found = sessionReference("sess-found");
@@ -265,11 +265,11 @@ describeWithEnv(
       );
     });
 
-    test("treats an empty attendee list as a no-op", async () => {
+    it("treats an empty attendee list as a no-op", async () => {
       expect(await recordAttendeeRefundsBatch([])).toEqual(new Map());
     });
 
-    test("keeps every returned reference unrecorded when the shared read fails", async () => {
+    it("keeps every returned reference unrecorded when the shared read fails", async () => {
       const target = refundTarget(21, "sess-21");
 
       expect(
@@ -284,7 +284,7 @@ describeWithEnv(
       assert(!(errors.lastMessage() ?? "").includes("ledger read failed"));
     });
 
-    test("keeps every returned reference unrecorded when the shared write fails", async () => {
+    it("keeps every returned reference unrecorded when the shared write fails", async () => {
       await postBooking({ attendeeId: 22, eventId: "sess-22" });
       const target = refundTarget(22, "sess-22");
 

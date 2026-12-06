@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   AttendeeTableBlock,
   attendeeTableOptions,
@@ -11,7 +11,7 @@ import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 describe("AttendeeTableBlock", () => {
   beforeAll(setupAdminPageTest);
 
-  test("uses the attendee table's single scroll wrapper", () => {
+  it("uses the attendee table's single scroll wrapper", () => {
     const html = String(
       <AttendeeTableBlock options={attendeeTableOptions(makeOpts())} />,
     );
@@ -20,7 +20,7 @@ describe("AttendeeTableBlock", () => {
     assert(!html.includes("table-actions"));
   });
 
-  test("renders supplied actions after the table", () => {
+  it("renders supplied actions after the table", () => {
     const html = String(
       <AttendeeTableBlock
         actions={<a href="/export">Export attendees</a>}

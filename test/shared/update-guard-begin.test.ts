@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   runUnderUpdateGuard,
   UPDATE_FLAG_VALUE,
@@ -73,7 +73,7 @@ const failedBeginWait = async (
 };
 
 describe("waitForBeginPropagation", () => {
-  test("checks at the 10, 30, and 60 second marks and reverts on a run-out", async () => {
+  it("checks at the 10, 30, and 60 second marks and reverts on a run-out", async () => {
     const { error, marks, reverts, seen } = await failedBeginWait(() =>
       Promise.resolve(page("supported")),
     );
@@ -91,7 +91,7 @@ describe("waitForBeginPropagation", () => {
     );
   });
 
-  test("an update page at any mark ends the wait cleanly", async () => {
+  it("an update page at any mark ends the wait cleanly", async () => {
     const clock = fakeClock();
     const marks: number[] = [];
     let reverts = 0;
@@ -116,7 +116,7 @@ describe("waitForBeginPropagation", () => {
     expect(reverts).toBe(0);
   });
 
-  test("reports a removal failure alongside the run-out", async () => {
+  it("reports a removal failure alongside the run-out", async () => {
     const { error } = await failedBeginWait(
       () => Promise.resolve(page("supported")),
       () => Promise.reject(new Error("the delete failed")),
@@ -127,7 +127,7 @@ describe("waitForBeginPropagation", () => {
     );
   });
 
-  test("a failed first check aborts the begin wait before the later marks", async () => {
+  it("a failed first check aborts the begin wait before the later marks", async () => {
     // The user's failing run: the site's host did not resolve, and the old
     // schedule repeated that failure at every mark for a minute before it
     // gave up.
@@ -154,7 +154,7 @@ describe("waitForBeginPropagation", () => {
     expect((error as Error).message).not.toMatch(/within 60 seconds/);
   });
 
-  test("a failed check's abort reports a removal failure alongside", async () => {
+  it("a failed check's abort reports a removal failure alongside", async () => {
     const { error } = await failedBeginWait(
       () => Promise.reject(new Error("network down")),
       () => Promise.reject(new Error("the delete failed")),
@@ -168,7 +168,7 @@ describe("waitForBeginPropagation", () => {
     expect((error as Error).message).not.toMatch(/within 60 seconds/);
   });
 
-  test("keeps checking after a 503 instead of skipping the wait", async () => {
+  it("keeps checking after a 503 instead of skipping the wait", async () => {
     // A 503 says the site answered, not that its build predates update
     // mode. The wait keeps its marks, then reverts the flag.
     const { clock, error, marks, reverts, seen } = await failedBeginWait(() =>
@@ -191,7 +191,7 @@ describe("waitForBeginPropagation", () => {
     );
   });
 
-  test("skips a build that predates update mode", async () => {
+  it("skips a build that predates update mode", async () => {
     const { clock, reverts } = await failedBeginWait(() =>
       Promise.resolve(page("unsupported")),
     );
@@ -199,7 +199,7 @@ describe("waitForBeginPropagation", () => {
     expect(reverts).toBe(0);
   });
 
-  test("skips a not-activated site and removes the flag", async () => {
+  it("skips a not-activated site and removes the flag", async () => {
     const { clock, error, reverts, seen } = await failedBeginWait(() =>
       Promise.reject(new SiteNotActivatedError()),
     );
@@ -215,7 +215,7 @@ describe("waitForBeginPropagation", () => {
 });
 
 describe("runUnderUpdateGuard", () => {
-  test("sets the flag, deploys, confirms the new build, and lifts", async () => {
+  it("sets the flag, deploys, confirms the new build, and lifts", async () => {
     const clock = fakeClock();
     const { calls, io } = recordingUpdateGuard(
       [
@@ -237,7 +237,7 @@ describe("runUnderUpdateGuard", () => {
     expect(calls[0]).toBe(`set:${UPDATE_FLAG_VALUE}`);
   });
 
-  test("skips the first wait for a build that predates update mode", async () => {
+  it("skips the first wait for a build that predates update mode", async () => {
     const clock = fakeClock();
     const { calls, io } = recordingUpdateGuard(
       [page("unsupported"), page("active", MOCK_RELEASE.tag_name)],
@@ -253,7 +253,7 @@ describe("runUnderUpdateGuard", () => {
     expect(calls).toEqual(["set:1", "fetch", "deploy", "fetch", "clear"]);
   });
 
-  test("keeps the flag while the old build answers after publish", async () => {
+  it("keeps the flag while the old build answers after publish", async () => {
     // The old build serves its update page after publish and names no
     // expected build, so the guard must not lift the flag for it. The page
     // fetch never stops answering with that old build.
@@ -276,7 +276,7 @@ describe("runUnderUpdateGuard", () => {
     ]);
   });
 
-  test("leaves the flag set when the deploy throws", async () => {
+  it("leaves the flag set when the deploy throws", async () => {
     const clock = fakeClock();
     const { calls, io } = recordingUpdateGuard([page("active")], {
       now: clock.now,
@@ -292,7 +292,7 @@ describe("runUnderUpdateGuard", () => {
     expect(calls).toEqual(["set:1", "fetch"]);
   });
 
-  test("reverts the flag when the begin marks pass with the site unchanged", async () => {
+  it("reverts the flag when the begin marks pass with the site unchanged", async () => {
     const clock = fakeClock();
     const calls: string[] = [];
     const io = clockGuardIo(clock, page("supported"), calls);
@@ -309,7 +309,7 @@ describe("runUnderUpdateGuard", () => {
     expect(calls).toEqual(["set:1", "fetch", "fetch", "fetch", "clear"]);
   });
 
-  test("leaves the flag set when the lift fails", async () => {
+  it("leaves the flag set when the lift fails", async () => {
     const clock = fakeClock();
     const calls: string[] = [];
     const io: UpdateGuardIo = {

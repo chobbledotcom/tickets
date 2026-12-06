@@ -1,6 +1,6 @@
 import type { Client, ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { DatabaseBusyError } from "#db/busy-error.ts";
 import { execute, setDb } from "#db/client.ts";
@@ -31,7 +31,7 @@ describe("db > client write-lock retry", () => {
 
   afterEach(() => setDb(null));
 
-  test("DatabaseBusyError carries its name and friendly message", () => {
+  it("DatabaseBusyError carries its name and friendly message", () => {
     const error = new DatabaseBusyError();
     expect(error.name).toBe("DatabaseBusyError");
     expect(error.message).toBe(
@@ -39,7 +39,7 @@ describe("db > client write-lock retry", () => {
     );
   });
 
-  test("a briefly locked write retries and succeeds", async () => {
+  it("a briefly locked write retries and succeeds", async () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
@@ -78,7 +78,7 @@ describe("db > client write-lock retry", () => {
   ];
 
   for (const { name, dbUrl, waits } of walkCases) {
-    test(name, () =>
+    it(name, () =>
       expectFullBackoffWalk({
         dbUrl,
         failsWith: busyError,
@@ -90,7 +90,7 @@ describe("db > client write-lock retry", () => {
     );
   }
 
-  test("a file database outwaits a lock the remote ladder would give up on", async () => {
+  it("a file database outwaits a lock the remote ladder would give up on", async () => {
     using env = withEnv({ DB_URL: "file:/tmp/busy-ladder.db" });
     using time = new FakeTime();
     let attempts = 0;

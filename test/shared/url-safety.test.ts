@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   isSafeServerFetchUrl,
   validateSafeServerFetchUrl,
@@ -14,7 +14,7 @@ describe("url-safety", () => {
       "https://app.example.net/path?x=1",
     ];
     for (const url of safe) {
-      test(url, () => expect(isSafeServerFetchUrl(url)).toBe(true));
+      it(url, () => expect(isSafeServerFetchUrl(url)).toBe(true));
     }
   });
 
@@ -49,11 +49,11 @@ describe("url-safety", () => {
       "https://example.com./hook", // trailing dot: not a real public domain shape
     ];
     for (const url of unsafe) {
-      test(url, () => expect(isSafeServerFetchUrl(url)).toBe(false));
+      it(url, () => expect(isSafeServerFetchUrl(url)).toBe(false));
     }
   });
 
-  test("keeps host safety decisions stable when paths, credentials, and ports change", () => {
+  it("keeps host safety decisions stable when paths, credentials, and ports change", () => {
     const variants = [
       ["https://example.com", true],
       ["https://user:pass@example.com:8443/path?next=http://localhost", true],
@@ -71,21 +71,21 @@ describe("url-safety", () => {
   describe("validateSafeServerFetchUrl", () => {
     const MESSAGE = "Webhook URL is not safe to fetch";
 
-    test("returns null when no URL was provided", () => {
+    it("returns null when no URL was provided", () => {
       expect(validateSafeServerFetchUrl(undefined, MESSAGE)).toBeNull();
     });
 
-    test("returns null for a blank URL", () => {
+    it("returns null for a blank URL", () => {
       expect(validateSafeServerFetchUrl("", MESSAGE)).toBeNull();
     });
 
-    test("returns null for a safe URL", () => {
+    it("returns null for a safe URL", () => {
       expect(
         validateSafeServerFetchUrl("https://example.com/hook", MESSAGE),
       ).toBeNull();
     });
 
-    test("returns the given message for an unsafe URL", () => {
+    it("returns the given message for an unsafe URL", () => {
       expect(
         validateSafeServerFetchUrl("https://localhost/hook", MESSAGE),
       ).toBe(MESSAGE);

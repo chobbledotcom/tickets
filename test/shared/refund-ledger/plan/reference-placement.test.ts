@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
@@ -14,7 +14,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 
 describeWithEnv("refund ledger > reference placement", { db: true }, () => {
-  test("posts the second charge's reversal when it comes back later", async () => {
+  it("posts the second charge's reversal when it comes back later", async () => {
     const attendeeId = 41;
     await postBooking({ attendeeId, eventId: "sess-first" });
     await postBooking({ attendeeId, eventId: "sess-second" });
@@ -33,7 +33,7 @@ describeWithEnv("refund ledger > reference placement", { db: true }, () => {
     expect(await accountBalance(attendeeAccount(attendeeId))).toBe(0);
   });
 
-  test("replaying one returned charge keeps its existing reversal recorded", async () => {
+  it("replaying one returned charge keeps its existing reversal recorded", async () => {
     const attendeeId = 51;
     await postBooking({ attendeeId, eventId: "sess-back" });
     await postBooking({ attendeeId, eventId: "sess-stuck" });
@@ -48,7 +48,7 @@ describeWithEnv("refund ledger > reference placement", { db: true }, () => {
     expect(await refundCashAmounts(attendeeId)).toEqual([5000]);
   });
 
-  test("reports a named return that has no ledger group", async () => {
+  it("reports a named return that has no ledger group", async () => {
     const attendeeId = 52;
     await postBooking({ attendeeId, eventId: "sess-placed" });
 
@@ -60,7 +60,7 @@ describeWithEnv("refund ledger > reference placement", { db: true }, () => {
     expect(await refundCashAmounts(attendeeId)).toEqual([5000]);
   });
 
-  test("does not place two legacy returns on one unmatched payment group", async () => {
+  it("does not place two legacy returns on one unmatched payment group", async () => {
     const attendeeId = 53;
     await postBooking({ attendeeId, eventId: "sess-named" });
     await postBooking({ attendeeId, eventId: "sess-one-legacy" });
@@ -74,7 +74,7 @@ describeWithEnv("refund ledger > reference placement", { db: true }, () => {
     expect(await refundCashAmounts(attendeeId)).toEqual([5000]);
   });
 
-  test("reports an unplaceable legacy return as not recorded", async () => {
+  it("reports an unplaceable legacy return as not recorded", async () => {
     const attendeeId = 61;
     await postBooking({ attendeeId, eventId: "sess-a" });
     await postBooking({ attendeeId, eventId: "sess-b" });

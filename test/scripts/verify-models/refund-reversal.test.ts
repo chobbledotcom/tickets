@@ -2,7 +2,7 @@
  * and the negative controls keep the safety verdicts honest. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
@@ -32,7 +32,7 @@ const reversalOf = (data: string): TlaRecord[] =>
   records(data, "ReversalFacts");
 
 describe("refund reversal checker data", () => {
-  test("carries each account refund group's facts in its first-plan fact", async () => {
+  it("carries each account refund group's facts in its first-plan fact", async () => {
     const reversals = reversalOf(await refundReversalModelData());
     // The fully-paid safe group is settled and reverses.
     expect(reversals).toContainEqual({ ...group("safe"), reverses: true });
@@ -56,7 +56,7 @@ describe("refund reversal checker data", () => {
     expect(reversals).toContainEqual({ ...group("tax"), reverses: true });
   });
 
-  test("the replay plan reverses nothing the first plan recorded", async () => {
+  it("the replay plan reverses nothing the first plan recorded", async () => {
     const reversals = reversalOf(await refundReversalModelData());
     // The replay of the safe group records nothing new.
     expect(reversals).toContainEqual(
@@ -70,7 +70,7 @@ describe("refund reversal checker data", () => {
     ).toEqual([]);
   });
 
-  test("every posted refund leg pairs with a recorded original", async () => {
+  it("every posted refund leg pairs with a recorded original", async () => {
     const data = await refundReversalModelData();
     const legs = records(data, "LegFacts");
     const originals = members(data, "OriginalLegs");
@@ -81,7 +81,7 @@ describe("refund reversal checker data", () => {
     }
   });
 
-  test("each returned reference lands in exactly one outcome per round", async () => {
+  it("each returned reference lands in exactly one outcome per round", async () => {
     const data = await refundReversalModelData();
     const references = records(data, "ReferenceFacts");
     // The first plan's outcomes.
@@ -126,7 +126,7 @@ describe("refund reversal checker data", () => {
     }
   });
 
-  test("the operator-money module reverses the operator group", async () => {
+  it("the operator-money module reverses the operator group", async () => {
     const reversals = reversalOf(await operatorMoneyReversalData());
     expect(reversals).toContainEqual(
       group("operator", {
@@ -137,12 +137,12 @@ describe("refund reversal checker data", () => {
     );
   });
 
-  test("the non-inverse module carries a leg that inverts nothing", async () => {
+  it("the non-inverse module carries a leg that inverts nothing", async () => {
     const legs = records(await nonInverseLegData(), "LegFacts");
     expect(legs.filter((leg) => leg.exactInverse === false).length).toBe(1);
   });
 
-  test("the unpaired module carries a leg with no recorded original", async () => {
+  it("the unpaired module carries a leg with no recorded original", async () => {
     const data = await unpairedLegData();
     const legs = records(data, "LegFacts");
     const originals = members(data, "OriginalLegs");
@@ -153,7 +153,7 @@ describe("refund reversal checker data", () => {
     expect(unpaired[0]?.exactInverse).toBe(true);
   });
 
-  test("the double-record module reverses a group the first plan recorded", async () => {
+  it("the double-record module reverses a group the first plan recorded", async () => {
     const reversals = reversalOf(await doubleRecordData());
     expect(reversals).toContainEqual(
       group("safe", { reverses: true, round: "replay" }),

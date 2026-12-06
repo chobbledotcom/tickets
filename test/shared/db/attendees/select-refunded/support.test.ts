@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createAttendeeOrThrow } from "#test-utils/db-helpers/attendee-atomic-create.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "db > attendees > refunded support helpers",
   { db: true },
   () => {
-    test("names the listing a person holds no order on", async () => {
+    it("names the listing a person holds no order on", async () => {
       const { attendeeId } = await bookTwoListings();
       const notBooked = await createPaidListing({ name: "Not booked" });
 
@@ -32,7 +32,7 @@ describeWithEnv(
       );
     });
 
-    test("names the group a person holds no order under", async () => {
+    it("names the group a person holds no order under", async () => {
       const { attendeeId } = await bookTwoListings();
 
       await expect(
@@ -40,7 +40,7 @@ describeWithEnv(
       ).rejects.toThrow("No order found for group evt-never-booked");
     });
 
-    test("names the listing a person holds no row on", async () => {
+    it("names the listing a person holds no row on", async () => {
       const { attendeeId, cameBack } = await bookTwoListings();
       const stranger = attendeeId + 1;
 
@@ -52,7 +52,7 @@ describeWithEnv(
       );
     });
 
-    test("a refused booking fails the seeding loudly", async () => {
+    it("a refused booking fails the seeding loudly", async () => {
       const full = await createTestListing({
         maxAttendees: 1,
         unitPrice: 500,

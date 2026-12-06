@@ -3,7 +3,7 @@
  * module; this file owns the run's orchestration around them. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { claimSquareLinkEnd } from "#db/square-link-ends.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -20,7 +20,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("square link expiry run", { db: true }, () => {
-  test("a run ends due links by what Square answered", async () => {
+  it("a run ends due links by what Square answered", async () => {
     await stageDue("sq_run_end", "link_run_end");
     const read = stub(squareApi, "endLink", () =>
       Promise.resolve(
@@ -40,7 +40,7 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     expect(await storedRow("sq_run_end")).toBeNull();
   });
 
-  test("a failed send waits out the failure retry and stays loud", async () => {
+  it("a failed send waits out the failure retry and stays loud", async () => {
     await stageDue("sq_run_fail");
     const read = stub(squareApi, "endLink", () => {
       throw new Error("Square could not be reached");
@@ -57,7 +57,7 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     );
   });
 
-  test("a full batch asks for a follow-up run", async () => {
+  it("a full batch asks for a follow-up run", async () => {
     for (let index = 0; index < SQUARE_LINK_EXPIRY_BATCH; index++) {
       await stageDue(`sq_full_${index}`);
     }
@@ -74,7 +74,7 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     }
   });
 
-  test("a run returns an expired lease to the queue without asking Square", async () => {
+  it("a run returns an expired lease to the queue without asking Square", async () => {
     await stageDue("sq_run_lease");
     const [due] = await dueRows();
     await claimSquareLinkEnd(due!);
@@ -93,7 +93,7 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     await expectBackToQueue("sq_run_lease");
   });
 
-  test("a run leaves a row another runner claims mid-batch", async () => {
+  it("a run leaves a row another runner claims mid-batch", async () => {
     await stageDue("sq_run_first");
     await stageDue("sq_run_stolen");
 

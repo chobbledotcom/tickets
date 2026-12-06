@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { frameTimeMs } from "#scripts/guides/record/frame-time.ts";
 
 describe("frameTimeMs", () => {
-  test("rounds from the start and never goes before the previous frame", () => {
+  it("rounds from the start and never goes before the previous frame", () => {
     const times = [
       frameTimeMs(1000.4, 1000, 0),
       frameTimeMs(1250.6, 1000, 0),

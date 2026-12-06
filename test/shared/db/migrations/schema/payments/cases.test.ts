@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { paymentCaseTable } from "#db/migrations/schema/payments/cases.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -45,7 +45,7 @@ const CASE_COLUMNS: readonly string[] = [
 ];
 /* jscpd:ignore-end */
 
-test("is what a problem for the owner is made of", () => {
+it("is what a problem for the owner is made of", () => {
   expectSchemaColumns(paymentCaseTable, "payment_cases", CASE_COLUMNS);
 });
 
@@ -53,7 +53,7 @@ describeWithEnv("db > payment case rules", { db: true }, () => {
   // The one rule the table still keeps. A type says "string" while the value
   // is bytes, which is the thing no TypeScript check can see.
   for (const [name, resource] of HIDDEN_VALUE_SHAPES) {
-    test(`refuses a problem whose evidence is held ${name}`, async () => {
+    it(`refuses a problem whose evidence is held ${name}`, async () => {
       await expectRefused(
         aCase(
           sql`payment_id, resource, resource_index, reason, state, first_observed_at, last_observed_at, consecutive_count, evidence, revision`,
@@ -63,7 +63,7 @@ describeWithEnv("db > payment case rules", { db: true }, () => {
     });
   }
 
-  test("refuses evidence that is bytes only reading like an envelope", async () => {
+  it("refuses evidence that is bytes only reading like an envelope", async () => {
     // SQLite leaves bytes alone in a TEXT column while GLOB turns them into
     // text just long enough to look at them, so bytes spelling an envelope
     // would pass and be stored as bytes that nothing can read back.
@@ -75,11 +75,11 @@ describeWithEnv("db > payment case rules", { db: true }, () => {
           1, 1, 1, 'hyb:1:a:b:c', 1)`);
   });
 
-  test("accepts evidence held behind the owner's key", async () => {
+  it("accepts evidence held behind the owner's key", async () => {
     await expectAccepted(aCase());
   });
 
-  test("starts a problem at version one when the write does not say", async () => {
+  it("starts a problem at version one when the write does not say", async () => {
     await expectAccepted(
       aCase(
         sql`payment_id, resource, resource_index, reason, state, first_observed_at, last_observed_at, consecutive_count, evidence`,
@@ -92,7 +92,7 @@ describeWithEnv("db > payment case rules", { db: true }, () => {
     expect(Number(saved.rows[0]?.revision)).toBe(1);
   });
 
-  test("refuses a second problem about the same thing on one payment", async () => {
+  it("refuses a second problem about the same thing on one payment", async () => {
     // Seeing the same problem again has to update the one row, or an owner is
     // asked to settle the same thing over and over.
     await expectAccepted(aCase());

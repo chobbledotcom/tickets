@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminListingQrPage,
   ListingQrPanel,
@@ -50,7 +50,7 @@ describe("the listing booking-QR page", () => {
       }),
     );
 
-  test("hands the QR panel to the admin page under the Home nav", () => {
+  it("hands the QR panel to the admin page under the Home nav", () => {
     const html = adminListingQrPage({
       bookableDates: [],
       canDirectCheckout: false,
@@ -65,7 +65,7 @@ describe("the listing booking-QR page", () => {
     ]);
   });
 
-  test("names the listing and links to it in the panel heading", () => {
+  it("names the listing and links to it in the panel heading", () => {
     const html = renderPanel();
 
     expectIncludesAll(html, [
@@ -75,7 +75,7 @@ describe("the listing booking-QR page", () => {
     ]);
   });
 
-  test("describes the direct-checkout condition for both states", () => {
+  it("describes the direct-checkout condition for both states", () => {
     const direct = renderPanel({ canDirectCheckout: true });
     const indirect = renderPanel({ canDirectCheckout: false });
 
@@ -86,7 +86,7 @@ describe("the listing booking-QR page", () => {
     ]);
   });
 
-  test("renders a fixed-price override input without an upper bound", () => {
+  it("renders a fixed-price override input without an upper bound", () => {
     const html = renderPanel();
 
     const priceInput = html.match(/<input[^>]*name="value"[^>]*>/)![0];
@@ -102,7 +102,7 @@ describe("the listing booking-QR page", () => {
     );
   });
 
-  test("caps a pay-what-you-want listing at its configured range", () => {
+  it("caps a pay-what-you-want listing at its configured range", () => {
     const html = renderPanel({
       listing: listing({ canPayMore: true }),
     });
@@ -114,7 +114,7 @@ describe("the listing booking-QR page", () => {
     ]);
   });
 
-  test("collects the customer name and quantity", () => {
+  it("collects the customer name and quantity", () => {
     const html = renderPanel();
 
     expect(html).toMatch(/<input[^>]*name="customerName"[^>]*type="text"/);
@@ -124,7 +124,7 @@ describe("the listing booking-QR page", () => {
     assertStringIncludes(html, 'value="2"');
   });
 
-  test("dates are a required dropdown, and the saved date stays selected", () => {
+  it("dates are a required dropdown, and the saved date stays selected", () => {
     const html = renderPanel();
 
     expect(html).toMatch(/<select[^>]*name="date"[^>]*required/);
@@ -135,7 +135,7 @@ describe("the listing booking-QR page", () => {
     ]);
   });
 
-  test("a daily-only form shows no date dropdown for other listing types", () => {
+  it("a daily-only form shows no date dropdown for other listing types", () => {
     const html = renderPanel({
       listing: listing({ listingType: "standard" }),
     });
@@ -143,7 +143,7 @@ describe("the listing booking-QR page", () => {
     assert(!html.includes('name="date"'));
   });
 
-  test("shows the generated QR with its copyable link and refresh hooks", () => {
+  it("shows the generated QR with its copyable link and refresh hooks", () => {
     const html = renderPanel({
       result: {
         svg: "<svg>encoded</svg>",
@@ -163,7 +163,7 @@ describe("the listing booking-QR page", () => {
     ]);
   });
 
-  test("renders a rejected generate's error and the submitted values", () => {
+  it("renders a rejected generate's error and the submitted values", () => {
     const html = renderPanel({ error: "Enter a valid price" });
 
     expectIncludesAll(html, ["Enter a valid price", 'value="19.99"']);

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getListingWithCount,
   invalidateListingsCache,
@@ -22,7 +22,7 @@ import {
 
 describeWithEnv("server listings > edit form and income", { db: true }, () => {
   describe("GET /admin/listing/:id/edit", () => {
-    test("shows edit form when authenticated", async () => {
+    it("shows edit form when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing",
@@ -42,7 +42,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
       );
     });
 
-    test("shows the income-correction form with its Money warning", async () => {
+    it("shows the income-correction form with its Money warning", async () => {
       await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -59,7 +59,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/income", () => {
-    test("posts a writeoff correction that raises the projected income", async () => {
+    it("posts a writeoff correction that raises the projected income", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -84,7 +84,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
       expect(updated?.income).toBe(2500);
     });
 
-    test("posts a writeoff correction that lowers the projected income", async () => {
+    it("posts a writeoff correction that lowers the projected income", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -108,7 +108,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
       expect(updated?.income).toBe(1000);
     });
 
-    test("logs a neutral activity message without the raw figure", async () => {
+    it("logs a neutral activity message without the raw figure", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         name: "Gala",
@@ -124,7 +124,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
       assert(!entry!.message.includes("12.34"));
     });
 
-    test("rejects a blank amount with an error flash", async () => {
+    it("rejects a blank amount with an error flash", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -140,7 +140,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
       )(response);
     });
 
-    test("rejects a non-numeric amount with an error flash", async () => {
+    it("rejects a non-numeric amount with an error flash", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",

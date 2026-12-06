@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   BALANCE_LINK_MAX_AGE_S,
   signBalanceToken,
@@ -27,13 +27,13 @@ describe("balance-link", () => {
     expect(await verifyBalanceToken(token)).toBeNull();
   };
 
-  test("a balance link is valid for 90 days", () => {
+  it("a balance link is valid for 90 days", () => {
     // Pins the link lifetime to 90 days, expressed in seconds (90 × 86,400).
     // Lengthening or shortening the window is a behaviour change to catch here.
     expect(BALANCE_LINK_MAX_AGE_S).toBe(7_776_000);
   });
 
-  test("signs and verifies a token for an attendee", async () => {
+  it("signs and verifies a token for an attendee", async () => {
     const token = await signBalanceToken(42);
     expect(token.startsWith("bal1.")).toBe(true);
     const payload = await verifyBalanceToken(token);
@@ -41,16 +41,16 @@ describe("balance-link", () => {
     expect(payload?.e).toBeGreaterThan(Math.floor(Date.now() / 1000));
   });
 
-  test("rejects a token without the expected prefix", async () => {
+  it("rejects a token without the expected prefix", async () => {
     await expectRefused("nope.abc.def");
   });
 
-  test("rejects a malformed token", async () => {
+  it("rejects a malformed token", async () => {
     await expectRefused("bal1.onlyonepart");
     await expectRefused("bal1.");
   });
 
-  test("rejects a tampered payload", async () => {
+  it("rejects a tampered payload", async () => {
     const token = await signBalanceToken(42);
     const [, , hmac] = token.split(".");
     // Swap in a payload for a different attendee while keeping the signature.
@@ -61,20 +61,20 @@ describe("balance-link", () => {
     await expectRefused(`bal1.${forgedPayload}.${hmac}`);
   });
 
-  test("rejects a tampered signature", async () => {
+  it("rejects a tampered signature", async () => {
     const token = await signBalanceToken(42);
     const [, payload] = token.split(".");
     await expectRefused(`bal1.${payload}.deadbeef`);
   });
 
-  test("rejects a correctly-signed token whose payload is the wrong shape", async () => {
+  it("rejects a correctly-signed token whose payload is the wrong shape", async () => {
     // Sign a non-conforming payload with a valid HMAC, so the signature passes
     // but the field validation rejects it.
     const token = await signRawPayload({ not: "a balance" });
     await expectRefused(token);
   });
 
-  test("rejects a correctly-signed token whose attendee id is not a number", async () => {
+  it("rejects a correctly-signed token whose attendee id is not a number", async () => {
     // Signature and expiry are valid (a plausible near-future second), but `a`
     // is a string. The id field must be validated independently of the expiry,
     // and reach this check before the expiry/skew bounds can rescue it.
@@ -83,24 +83,24 @@ describe("balance-link", () => {
     await expectRefused(token);
   });
 
-  test("rejects a correctly-signed token whose expiry is not a number", async () => {
+  it("rejects a correctly-signed token whose expiry is not a number", async () => {
     // Signature is valid and `a` is a number, but `e` is a string. The expiry
     // field must be validated independently of the id field.
     const token = await signRawPayload({ a: 42, e: "soon" });
     await expectRefused(token);
   });
 
-  test("rejects an expired token", async () => {
+  it("rejects an expired token", async () => {
     const token = await signBalanceToken(42, -10);
     await expectRefused(token);
   });
 
-  test("rejects a token dated implausibly far in the future", async () => {
+  it("rejects a token dated implausibly far in the future", async () => {
     const token = await signBalanceToken(42, BALANCE_LINK_MAX_AGE_S + 1000);
     await expectRefused(token);
   });
 
-  test("does not verify a token minted by a different scheme", async () => {
+  it("does not verify a token minted by a different scheme", async () => {
     // Balance and QR tokens are built on the same signed-token factory; the
     // distinct prefix and HMAC domain keep them isolated, so a QR token must
     // never pass as a balance token even though the signing machinery is shared.

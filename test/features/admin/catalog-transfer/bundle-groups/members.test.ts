@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
@@ -52,7 +52,7 @@ const mixedPackage = (): CatalogBundle => ({
 });
 
 describeWithEnv("bundle package member checks", { db: true }, () => {
-  test("judges a stored member against its stored quantities", async () => {
+  it("judges a stored member against its stored quantities", async () => {
     await createTestListing({ maxQuantity: 1, name: "Stored Member" });
     const result = await importCatalog(mixedPackage());
     expect(result.ok).toBe(false);
@@ -60,7 +60,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
     expectIncludesAll(result.error, ['"Mixed Pack"', "Stored Member"]);
   });
 
-  test("judges a planned member against its own input fields", async () => {
+  it("judges a planned member against its own input fields", async () => {
     // The planned member's own input carries no 2-day price, so the override
     // the group declares for it is refused.
     const bundle = await mixedWithStoredMember({
@@ -76,7 +76,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
     );
   });
 
-  test("refuses a mixed package whose members disagree on customisable days", async () => {
+  it("refuses a mixed package whose members disagree on customisable days", async () => {
     await createTestListing({
       customisableDays: true,
       dayPrices: { "1": 600 },
@@ -93,7 +93,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
     );
   });
 
-  test("refuses a stored member that assigns a built site", async () => {
+  it("refuses a stored member that assigns a built site", async () => {
     const member = await createTestListing({
       maxQuantity: 5,
       name: "Stored Member",
@@ -109,7 +109,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
     expect(result.error).toContain("Mixed Pack");
   });
 
-  test("reports a member the site and document do not hold", async () => {
+  it("reports a member the site and document do not hold", async () => {
     await createTestListing({ maxQuantity: 5, name: "Stored Member" });
     const bundle = mixedPackage();
     bundle.groups[0]!.members = [
@@ -124,7 +124,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
     );
   });
 
-  test("imports the mixed package when every rule passes", async () => {
+  it("imports the mixed package when every rule passes", async () => {
     const bundle = await mixedWithStoredMember({
       listing: "Planned Member",
       quantity: 1,

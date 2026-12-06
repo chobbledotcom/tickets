@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { showStatus } from "#src/ui/client/scanner-messages.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
@@ -16,7 +16,7 @@ afterEach(cleanup);
 
 describe("scanner status", () => {
   describe("showStatus", () => {
-    test("shows the words and the type's colour, replacing what stood before", () => {
+    it("shows the words and the type's colour, replacing what stood before", () => {
       installDom("");
       // The fake clock keeps the fade timers the settled types schedule off
       // the real event loop.
@@ -51,7 +51,7 @@ describe("scanner status", () => {
       expect(earlierTimerRan).toBe(true);
     });
 
-    test("fades a settled status out after its delay", () => {
+    it("fades a settled status out after its delay", () => {
       installDom("");
       using time = new FakeTime();
       const status = document.createElement("div");
@@ -70,7 +70,7 @@ describe("scanner status", () => {
       assertStringIncludes(status.className, "scanner-status-fade-out");
     });
 
-    test("keeps a replacement solid by clearing the old fade", () => {
+    it("keeps a replacement solid by clearing the old fade", () => {
       installDom("");
       using time = new FakeTime();
       const status = document.createElement("div");

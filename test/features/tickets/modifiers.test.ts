@@ -1,7 +1,7 @@
 /** The ticket view shows the modifiers that changed a booking's price. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
 import {
@@ -79,7 +79,7 @@ const ticketPageHtml = async (attendee: Attendee): Promise<string> => {
 };
 
 describeWithEnv("ticket view > modifiers", { db: true }, () => {
-  test("shows a surcharge and the total it makes", async () => {
+  it("shows a surcharge and the total it makes", async () => {
     const { attendee } = await paidBookingWithModifier({
       calcValue: 1,
       direction: "charge",
@@ -94,7 +94,7 @@ describeWithEnv("ticket view > modifiers", { db: true }, () => {
     ]);
   });
 
-  test("shows a discount with a minus sign and the reduced total", async () => {
+  it("shows a discount with a minus sign and the reduced total", async () => {
     const { attendee } = await paidBookingWithModifier({
       calcValue: 2,
       direction: "discount",
@@ -108,7 +108,7 @@ describeWithEnv("ticket view > modifiers", { db: true }, () => {
     ]);
   });
 
-  test("names a deleted modifier with the plain price-change label", async () => {
+  it("names a deleted modifier with the plain price-change label", async () => {
     const { attendee, modifierId } = await paidBookingWithModifier({
       calcValue: 1,
       direction: "charge",
@@ -123,7 +123,7 @@ describeWithEnv("ticket view > modifiers", { db: true }, () => {
     ]);
   });
 
-  test("puts each card's share of a charge on its own price", async () => {
+  it("puts each card's share of a charge on its own price", async () => {
     await setupStripe();
     const costly = await createTestListing({
       maxAttendees: 50,

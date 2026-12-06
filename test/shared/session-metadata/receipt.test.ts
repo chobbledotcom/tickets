@@ -3,7 +3,7 @@
  * holds. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   isReceiptRecord,
   receiptRecord,
@@ -16,7 +16,7 @@ const EVERY_FIELD = Object.fromEntries(
 );
 
 describe("the receipt of a settled order", () => {
-  test("keeps the origin, the lines, the package picks, the balance target and the thank-you link, drops every other field, and marks itself", () => {
+  it("keeps the origin, the lines, the package picks, the balance target and the thank-you link, drops every other field, and marks itself", () => {
     expect(receiptRecord(EVERY_FIELD)).toEqual({
       _origin: "value of _origin",
       _receipt: "1",
@@ -27,14 +27,14 @@ describe("the receipt of a settled order", () => {
     });
   });
 
-  test("drops a field that no order field names", () => {
+  it("drops a field that no order field names", () => {
     expect(receiptRecord({ items: "[]", unknown: "Pat" })).toEqual({
       _receipt: "1",
       items: "[]",
     });
   });
 
-  test("is told from an order by its mark, whatever the order holds", () => {
+  it("is told from an order by its mark, whatever the order holds", () => {
     expect([
       isReceiptRecord(receiptRecord(EVERY_FIELD)),
       isReceiptRecord(EVERY_FIELD),

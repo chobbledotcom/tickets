@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { withMessageGroups } from "#i18n";
@@ -106,7 +106,7 @@ const movedBoundCases = [
 ];
 
 describeWithEnv("paid item validation", { db: true }, () => {
-  test("uses the one-day price when the session has no chosen day count", async () => {
+  it("uses the one-day price when the session has no chosen day count", async () => {
     const listing = await createTestListing({
       customisableDays: true,
       dayPrices: { 1: 400, 2: 700 },
@@ -130,7 +130,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     expect(items[0]?.listing.id).toBe(listing.id);
   });
 
-  test("returns a non-refundable not-found result for an unknown listing", async () => {
+  it("returns a non-refundable not-found result for an unknown listing", async () => {
     const intent = bookingIntent([{ e: 999_999, p: 500, q: 1 }]);
 
     expect(
@@ -148,7 +148,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     });
   });
 
-  test("names an inactive standalone listing", async () => {
+  it("names an inactive standalone listing", async () => {
     await setupStripe();
     const listing = await createDeactivatedTestListing({
       maxAttendees: 5,
@@ -171,7 +171,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
   });
 
   for (const boundCase of movedBoundCases) {
-    test(boundCase.testName, async () => {
+    it(boundCase.testName, async () => {
       await setupStripe();
       const listing = await createListingWithStoredQuantities(
         { maxAttendees: 5, name: boundCase.listingName, unitPrice: 500 },
@@ -196,7 +196,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     });
   }
 
-  test("refunds a hidden package member whose maximum dropped, without naming it", async () => {
+  it("refunds a hidden package member whose maximum dropped, without naming it", async () => {
     // A concealed member's name must not reach the buyer, so the refusal
     // uses the unnamed copy even though the order carries the member.
     await setupStripe();
@@ -231,7 +231,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     });
   });
 
-  test("names the listing that closed in a visible multi-listing order", async () => {
+  it("names the listing that closed in a visible multi-listing order", async () => {
     await setupStripe();
     const open = await createTestListing({ maxAttendees: 5, unitPrice: 300 });
     const closed = await createTestListing({
@@ -259,7 +259,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("names the package for an inactive concealed member", async () => {
+  it("names the package for an inactive concealed member", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("Hidden pair");
     const first = await createTestListing({
@@ -293,7 +293,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("keeps a standalone line after its listing joins a concealing package", async () => {
+  it("keeps a standalone line after its listing joins a concealing package", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("New hidden package");
     const member = await createTestListing({
@@ -333,7 +333,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("accepts a fully folded child whose standalone flag was cleared", async () => {
+  it("accepts a fully folded child whose standalone flag was cleared", async () => {
     const { intent } = await packageParentOrder(1);
 
     expect(
@@ -346,7 +346,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     ).toEqual([600, 200]);
   });
 
-  test("fails a mixed folded and standalone child after its flag is cleared", async () => {
+  it("fails a mixed folded and standalone child after its flag is cleared", async () => {
     const { child, parent } = await nonStandalonePair(
       { unitPrice: 600 },
       { maxQuantity: 2, unitPrice: 200 },
@@ -372,7 +372,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     ).toEqual([null, null]);
   });
 
-  test("does not treat a package-only child as a stale standalone booking", async () => {
+  it("does not treat a package-only child as a stale standalone booking", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Child bundle",
@@ -401,7 +401,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     ).toBe(150);
   });
 
-  test("fails a bundle whose current membership gained a line", async () => {
+  it("fails a bundle whose current membership gained a line", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Growing bundle",
@@ -432,7 +432,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("fails a parent that gained a required child during payment", async () => {
+  it("fails a parent that gained a required child during payment", async () => {
     const { parent } = await listingPair(
       { unitPrice: 500 },
       { unitPrice: 100 },
@@ -449,7 +449,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("leaves a folded child nameless when its parent line is absent", async () => {
+  it("leaves a folded child nameless when its parent line is absent", async () => {
     const group = await createHiddenPackageGroup("Concealed bundle");
     // The child's empty name only has meaning while this package holds group
     // id 1, the id next to the standalone key 0 a wrong lookup would reach.

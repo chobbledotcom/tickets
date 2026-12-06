@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   detailHtml,
   registerListingTemplateHooks,
@@ -10,7 +10,7 @@ import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 describe("adminListingPage total revenue", () => {
   registerListingTemplateHooks();
 
-  test("shows total revenue for paid listings", () => {
+  it("shows total revenue for paid listings", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 2, unitPrice: 1000 }),
       {
@@ -23,7 +23,7 @@ describe("adminListingPage total revenue", () => {
     expectIncludesAll(html, ["Total Revenue", "£30"]);
   });
 
-  test("does not show total revenue for free listings", () => {
+  it("does not show total revenue for free listings", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 1, unitPrice: 0 }),
       { attendees: [testAttendee()] },
@@ -31,7 +31,7 @@ describe("adminListingPage total revenue", () => {
     assert(!html.includes("Total Revenue"));
   });
 
-  test("shows zero revenue for paid listing with no attendees", () => {
+  it("shows zero revenue for paid listing with no attendees", () => {
     const html = detailHtml(
       testListingWithCount({ attendeeCount: 0, unitPrice: 1000 }),
     );

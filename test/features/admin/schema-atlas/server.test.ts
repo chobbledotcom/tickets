@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   assertAdminHtml,
   cachedAdminPage,
@@ -46,12 +46,12 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
 
   describe("GET /admin/schema", () => {
     for (const [name, fragments] of SECTIONS) {
-      test(name, async () => {
+      it(name, async () => {
         expectIncludesAll(await page(), [...fragments]);
       });
     }
 
-    test("answers the map question in the static list", async () => {
+    it("answers the map question in the static list", async () => {
       const html = await page("Your decision needed: some money is back");
       // The one-exit owner decision shows exactly its own way forward.
       assertStringIncludes(
@@ -62,7 +62,7 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
       expect(html).not.toMatch(/\/admin\/privacy\/refunds\/\d+/);
     });
 
-    test("lists an unknown SumUp state with its record id", async () => {
+    it("lists an unknown SumUp state with its record id", async () => {
       await plantSumupRecoveryRow("co_atlas_unknown", "abandoned", null);
 
       await assertAdminHtml(
@@ -73,7 +73,7 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
       );
     });
 
-    test("counts and lists a SumUp row that still owes money", async () => {
+    it("counts and lists a SumUp row that still owes money", async () => {
       await plantSumupRecoveryRow(
         "co_atlas_owed",
         "owed",

@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -36,7 +36,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
   });
 
   describe("POST /admin/listing", () => {
-    test("redirects to picker when posting a logistics template with logistics disabled", async () => {
+    it("redirects to picker when posting a logistics template with logistics disabled", async () => {
       settings.setForTest(featureSetting());
       const { response } = await submitListingCreate({
         name: "Hireable",
@@ -67,14 +67,14 @@ describeWithEnv("server listings > create", { db: true }, () => {
         'value="online-digital"',
       ],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         const { response } = await submitListingCreate(boxes);
         expect(response.status).toBe(400);
         assertStringIncludes(await response.text(), shown);
       });
     }
 
-    test("creates listing when authenticated", async () => {
+    it("creates listing when authenticated", async () => {
       const { response } = await submitListingCreate({
         name: "New Listing",
       });
@@ -86,7 +86,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       expect(listing?.name).toBe("New Listing");
     });
 
-    test("does not refresh after the listing commits and its activity write fails", async () => {
+    it("does not refresh after the listing commits and its activity write fails", async () => {
       const { response } = await withDbFault(
         sql`CREATE TRIGGER fail_listing_activity
          BEFORE INSERT ON activity_log
@@ -110,7 +110,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       await expectTemporaryError(false)(response);
     });
 
-    test("still creates when the read-back replica lags the just-committed write", async () => {
+    it("still creates when the read-back replica lags the just-committed write", async () => {
       // A lagging replica: each listings read off the primary misses the new
       // listing, the first in this database. The primary read-back that the
       // create path uses must still find it.
@@ -142,7 +142,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       expect(listing?.name).toBe("Lagged Listing");
     });
 
-    test("refuses a webhook URL when creating listing in demo mode", async () => {
+    it("refuses a webhook URL when creating listing in demo mode", async () => {
       setDemoModeForTest(true);
 
       const { response } = await submitListingCreate({
@@ -156,7 +156,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       ]);
     });
 
-    test("creates listing with group_id when provided", async () => {
+    it("creates listing with group_id when provided", async () => {
       const group = await createTestGroup({
         name: "Listing Group",
         slug: "listing-group",
@@ -171,7 +171,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       assertArrayIncludes(await listingGroups.getIds(listing!.id), [group.id]);
     });
 
-    test("rejects non-existent group_id on create", async () => {
+    it("rejects non-existent group_id on create", async () => {
       const { response } = await submitListingCreate({
         groupIds: "999",
         name: "Bad Group Listing",
@@ -182,7 +182,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       expect(listings.map((e) => e.name)).not.toContain("Bad Group Listing");
     });
 
-    test("rejects listing type mismatch with group on create", async () => {
+    it("rejects listing type mismatch with group on create", async () => {
       const group = await createTestGroup({
         name: "Standard Group",
         slug: "standard-group",
@@ -208,7 +208,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       ["rejects invalid CSRF token", { csrfToken: "invalid-csrf-token" }],
       ["rejects missing CSRF token", {}],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         const response = await handleRequest(
           mockMultipartRequest(
             "/admin/listing",
@@ -220,7 +220,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       });
     }
 
-    test("stays on form with error on validation failure", async () => {
+    it("stays on form with error on validation failure", async () => {
       const { response } = await adminMultipartPost("/admin/listing", {
         maxAttendees: "",
         name: "",
@@ -229,7 +229,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       await expectHtmlResponse(response, 400, "Add Listing");
     });
 
-    test("preserves submitted group selection when create fails validation", async () => {
+    it("preserves submitted group selection when create fails validation", async () => {
       const group = await createTestGroup({ name: "Keep Me Group" });
       const { response } = await adminMultipartPost("/admin/listing", {
         groupIds: String(group.id),
@@ -249,7 +249,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       );
     });
 
-    test("rejects a duplicate listing name", async () => {
+    it("rejects a duplicate listing name", async () => {
       // First, create a listing with a specific name
       await setupListingAndLogin({
         maxAttendees: 100,

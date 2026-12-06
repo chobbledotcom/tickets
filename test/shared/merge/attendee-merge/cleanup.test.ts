@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { queryAll, queryOne } from "#db/client.ts";
@@ -13,7 +13,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { insertRefundConfirmationFixture } from "#test-utils/refund-confirmations.ts";
 
 describeWithEnv("attendee merge cleanup", { db: true }, () => {
-  test("removes checkout stages for both merged attendees", async () => {
+  it("removes checkout stages for both merged attendees", async () => {
     const { source, target } = await createMergePair();
     await insertCheckoutStage(target.id, "merge-target-stage");
     await insertCheckoutStage(source.id, "merge-source-stage");
@@ -28,7 +28,7 @@ describeWithEnv("attendee merge cleanup", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("removes source confirmation identities without touching the target", async () => {
+  it("removes source confirmation identities without touching the target", async () => {
     const { source, target } = await createMergePair();
     const sourceConfirmation = await insertRefundConfirmationFixture(source.id);
     const targetConfirmation = await insertRefundConfirmationFixture(target.id);
@@ -53,7 +53,7 @@ describeWithEnv("attendee merge cleanup", { db: true }, () => {
     expect(sourceConfirmation.identity).not.toBe(targetConfirmation.identity);
   });
 
-  test("moves a built-site assignment from the source to the target", async () => {
+  it("moves a built-site assignment from the source to the target", async () => {
     const { listing2, source, target } = await createMergePair();
     const site = await insertBuiltSite(
       "Merged attendee site",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
@@ -21,7 +21,7 @@ describeWithEnv(
   "server webhooks > already-processed rollback",
   { db: true },
   () => {
-    test("webhook handles multi-ticket with inactive listing and rollback", async () => {
+    it("webhook handles multi-ticket with inactive listing and rollback", async () => {
       await setupStripe();
 
       const [listing1, listing2] = await createListingPair(
@@ -59,7 +59,7 @@ describeWithEnv(
       expect(attendees1.length).toBe(0);
     });
 
-    test("webhook handles multi-ticket sold out in second listing", async () => {
+    it("webhook handles multi-ticket sold out in second listing", async () => {
       await setupStripe();
 
       // listing2 holds a single slot, so its line cannot be seated.
@@ -97,7 +97,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook replays an already-processed session as success even if its listing was deleted", async () => {
+    it("webhook replays an already-processed session as success even if its listing was deleted", async () => {
       await setupStripe();
 
       // Create a real listing and attendee to satisfy FK constraints for finalization

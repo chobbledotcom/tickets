@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -24,7 +24,7 @@ describeWithEnv(
       await expect(guard(params)).resolves.toBeNull();
     };
 
-    test("allows clearing an empty child set regardless of the parent's own state", async () => {
+    it("allows clearing an empty child set regardless of the parent's own state", async () => {
       // An empty save clears edges and is always allowed: when the parent is a
       // hidden-package member (the package conflict only applies once child
       // edges exist) and when the parent is itself a child (the nesting gate is
@@ -55,7 +55,7 @@ describeWithEnv(
       await expectEmptyClear(nestedParent.id);
     });
 
-    test("rejects a vanished submitted parent with the parent-side message, parents path", async () => {
+    it("rejects a vanished submitted parent with the parent-side message, parents path", async () => {
       const child = await createTestListing({ name: "Child" });
       const parent = await createTestListing({ name: "Vanishing parent" });
       const parentId = parent.id;
@@ -71,7 +71,7 @@ describeWithEnv(
       ).rejects.toThrow(t("catalog_transfer.parent_missing"));
     });
 
-    test("reports the nesting block each path prioritises, in that path's order", async () => {
+    it("reports the nesting block each path prioritises, in that path's order", async () => {
       // `parent` is already a child (of grandparent) AND the fixed `child` is
       // already a parent (of grandchild) — both nesting blocks apply at once,
       // so each path must surface its own precedence.
@@ -109,7 +109,7 @@ describeWithEnv(
       ).rejects.toThrow(t("error.child_listing_nested"));
     });
 
-    test("rejects when the fixed child is itself a parent, children path", async () => {
+    it("rejects when the fixed child is itself a parent, children path", async () => {
       // The parent is fine, but the chosen child already has its own child.
       const parent = await createTestListing({ name: "Base" });
       const child = await createTestListing({ name: "Child" });
@@ -126,7 +126,7 @@ describeWithEnv(
       ).rejects.toThrow(t("error.child_listing_nested"));
     });
 
-    test("rejects when the submitted parent is itself a child, parents path", async () => {
+    it("rejects when the submitted parent is itself a child, parents path", async () => {
       // The fixed child is fine, but the submitted parent already has a parent.
       const grandparent = await createTestListing({ name: "Grandparent" });
       const parent = await createTestListing({ name: "Parent" });
@@ -143,7 +143,7 @@ describeWithEnv(
       ).rejects.toThrow(t("error.parent_is_already_a_child"));
     });
 
-    test("rejects when a submitted child no longer exists", async () => {
+    it("rejects when a submitted child no longer exists", async () => {
       const parent = await createTestListing({ name: "Base" });
       const child = await createTestListing({ name: "Vanishing child" });
       const childId = child.id;
@@ -158,7 +158,7 @@ describeWithEnv(
       ).rejects.toThrow(t("error.child_listing_deleted"));
     });
 
-    test("accepts several children and several parents when nothing blocks them", async () => {
+    it("accepts several children and several parents when nothing blocks them", async () => {
       // Both id sets reach the checks through multi-value IN lists, so a
       // multi-id save on each contract must pass every check at once. The
       // guard is read-only, so both contracts share one fixture.
@@ -190,7 +190,7 @@ describeWithEnv(
       await expect(guard(params)).resolves.toBe(block);
     };
 
-    test("returns the package conflict for the children contract", async () => {
+    it("returns the package conflict for the children contract", async () => {
       const { assignListingsToGroup } = await import(
         "#db/groups/membership/package-writes.ts"
       );
@@ -213,7 +213,7 @@ describeWithEnv(
       );
     });
 
-    test("returns the package conflict when the parent sits in a hidden package", async () => {
+    it("returns the package conflict when the parent sits in a hidden package", async () => {
       const { assignListingsToGroup } = await import(
         "#db/groups/membership/package-writes.ts"
       );
@@ -236,7 +236,7 @@ describeWithEnv(
       );
     });
 
-    test("lets a parent inside a visible package take child edges", async () => {
+    it("lets a parent inside a visible package take child edges", async () => {
       // Only a package that HIDES its members gates the write, so a parent
       // inside a visible package may take children normally.
       const { assignListingsToGroup } = await import(

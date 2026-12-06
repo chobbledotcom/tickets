@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   acknowledgePaymentReview,
@@ -15,7 +15,7 @@ import { registeredModel } from "./registered-model.ts";
 
 const { data: reviewModelData, controls } = registeredModel("PaymentReview");
 
-test("the review-case control replaces an acknowledged case's identity", async () => {
+it("the review-case control replaces an acknowledged case's identity", async () => {
   const clean = records(await reviewModelData(), "ReviewAttempts");
   const corrupted = records(await controls[0].data(), "ReviewAttempts");
   const changed = corrupted.filter(
@@ -53,7 +53,7 @@ const acknowledgement = (): ReviewMachineEvent =>
 const reasons = ["partially_returned_obligation", "shared_reference"] as const;
 
 describe("payment review checker data", () => {
-  test("keeps the absent slot and reason-refined open and seen facts", async () => {
+  it("keeps the absent slot and reason-refined open and seen facts", async () => {
     const data = await reviewModelData();
 
     const nodes = records(data, "ReviewNodes");
@@ -94,7 +94,7 @@ describe("payment review checker data", () => {
     });
   });
 
-  test("records new cases and refused reopening without losing attempts", async () => {
+  it("records new cases and refused reopening without losing attempts", async () => {
     const data = await reviewModelData();
 
     for (const reason of reasons) {
@@ -123,7 +123,7 @@ describe("payment review checker data", () => {
     }
   });
 
-  test("acknowledgement preserves the actual case and reason and refuses absent or seen cases", async () => {
+  it("acknowledgement preserves the actual case and reason and refuses absent or seen cases", async () => {
     const data = await reviewModelData();
 
     const attempts = records(data, "ReviewAttempts");
@@ -158,7 +158,7 @@ describe("payment review checker data", () => {
     }
   });
 
-  test("distinguishes successful no-value retirement from absent and wrong-reason refusals", async () => {
+  it("distinguishes successful no-value retirement from absent and wrong-reason refusals", async () => {
     const data = await reviewModelData();
 
     for (const reason of reasons) {
@@ -196,7 +196,7 @@ describe("payment review checker data", () => {
     }
   });
 
-  test("compares case ids rather than assuming every held-to-held result preserves identity", async () => {
+  it("compares case ids rather than assuming every held-to-held result preserves identity", async () => {
     const event = acknowledgement();
     const run = event.run;
     using _run = stub(event, "run", (slot) =>
@@ -217,7 +217,7 @@ describe("payment review checker data", () => {
     }
   });
 
-  test("compares reasons independently of the case id", async () => {
+  it("compares reasons independently of the case id", async () => {
     const event = acknowledgement();
     const run = event.run;
     using _run = stub(event, "run", (slot) =>
@@ -258,7 +258,7 @@ describe("payment review checker data", () => {
     });
   });
 
-  test("carries declared money metadata for every action instead of supplying a constant", async () => {
+  it("carries declared money metadata for every action instead of supplying a constant", async () => {
     const original = REVIEW_EVENTS.map((event) => event.movesMoney);
     try {
       for (const event of REVIEW_EVENTS) {
@@ -289,7 +289,7 @@ describe("payment review checker data", () => {
     }
   });
 
-  test("rejects an event whose operation the checker cannot classify", async () => {
+  it("rejects an event whose operation the checker cannot classify", async () => {
     const event = acknowledgement();
     const id = event.id;
     try {

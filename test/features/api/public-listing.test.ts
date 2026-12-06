@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -57,7 +57,7 @@ const resolved = (overrides: Partial<ListingWithCount> = {}) =>
   buildTicketListing(listing(overrides), false, undefined);
 
 describe("resolvedToPublicListing built-site fields", () => {
-  test("a built-site plan's response names no built-site fields", () => {
+  it("a built-site plan's response names no built-site fields", () => {
     const result = resolvedToPublicListing(
       resolved({ assignBuiltSite: true, initialSiteMonths: 3 }),
       undefined,
@@ -68,7 +68,7 @@ describe("resolvedToPublicListing built-site fields", () => {
 });
 
 describe("resolvedToPublicListing boundary values", () => {
-  test("renders an empty date, location, and image as null", () => {
+  it("renders an empty date, location, and image as null", () => {
     const result = resolvedToPublicListing(resolved(), undefined);
     expect(result.date).toBeNull();
     expect(result.imageUrl).toBeNull();
@@ -76,7 +76,7 @@ describe("resolvedToPublicListing boundary values", () => {
     expect(result.location).toBeNull();
   });
 
-  test("keeps a set date, location, and image value", () => {
+  it("keeps a set date, location, and image value", () => {
     const result = resolvedToPublicListing(
       resolved({
         date: "2026-06-01",
@@ -94,7 +94,7 @@ describe("resolvedToPublicListing boundary values", () => {
 });
 
 describeWithEnv("public listing children", { db: true }, () => {
-  test("a parent with one child publishes it", async () => {
+  it("a parent with one child publishes it", async () => {
     const { child, parent } = await makeParent({
       children: [{ name: "Only Child" }],
       parent: { name: "Solo Parent" },
@@ -103,13 +103,13 @@ describeWithEnv("public listing children", { db: true }, () => {
     expect(await mapParentChildren(parent, (c) => c.id)).toEqual([child.id]);
   });
 
-  test("a listing with no children maps to null, not an empty array", async () => {
+  it("a listing with no children maps to null, not an empty array", async () => {
     const listing = await createTestListing({ name: "Loner" });
 
     expect(await mapParentChildren(listing, (c) => c.id)).toBeNull();
   });
 
-  test("publishes an active daily child with its dates, never an inactive one", async () => {
+  it("publishes an active daily child with its dates, never an inactive one", async () => {
     const parent = await createTestListing({ name: "Daily Parent" });
     const daily = await createDailyTestListing({ name: "Daily Child" });
     const inactive = await createTestListing({ name: "Inactive Child" });
@@ -123,7 +123,7 @@ describeWithEnv("public listing children", { db: true }, () => {
     expect(Array.isArray(children[0]!.availableDates)).toBe(true);
   });
 
-  test("an active standard child carries no availableDates", async () => {
+  it("an active standard child carries no availableDates", async () => {
     const { child, parent } = await makeParent({
       children: [{ name: "Plain Child" }],
       parent: { name: "Plain Parent" },

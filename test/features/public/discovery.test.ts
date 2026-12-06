@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { classifyForDiscovery } from "#routes/public/discovery.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -41,7 +41,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("public listing cards (/listings)", () => {
-      test("a visible child card has no standalone Book link", async () => {
+      it("a visible child card has no standalone Book link", async () => {
         const { parent, child } = await makeDefaultParentChild();
         const body = await publicBody("/listings");
         // The child's card is still shown, but with no /ticket/<child> CTA.
@@ -54,7 +54,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a child sold alone keeps its Book link and has no add-on note", async () => {
+      it("a child sold alone keeps its Book link and has no add-on note", async () => {
         const { child } = await makeParent({
           children: [{ bookableAlone: true, name: "Standalone child" }],
           parent: { name: "Base unit" },
@@ -65,12 +65,12 @@ describeWithEnv(
         assert(!body.includes("Available as an add-on to another order"));
       });
 
-      test("a parent whose only child is sold out renders sold out", async () => {
+      it("a parent whose only child is sold out renders sold out", async () => {
         const { parent } = await setupSoldOutChild();
         await assertSoldOut(parent.slug);
       });
 
-      test("a daily child under a daily parent folds on a date both offer", async () => {
+      it("a daily child under a daily parent folds on a date both offer", async () => {
         // The per-date fold check: the child must start on the very date the
         // parent's calendar offers, and hold it for the span that date books.
         // This is the gate the date-less evaluation cannot answer.
@@ -81,7 +81,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("a parent whose only child has closed registration is sold out", async () => {
+      it("a parent whose only child has closed registration is sold out", async () => {
         const pastDate = new Date(Date.now() - 60000)
           .toISOString()
           .slice(0, 16);
@@ -92,7 +92,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a parent with one bookable child keeps its Book link", async () => {
+      it("a parent with one bookable child keeps its Book link", async () => {
         const { parent } = await makeDefaultParentChild();
         await assertBookable(parent.slug);
       });
@@ -150,7 +150,7 @@ describeWithEnv(
         },
       ];
       for (const c of UNAVAILABLE_CHILD_CASES) {
-        test(c.name, async () => {
+        it(c.name, async () => {
           const { child } = await c.setup();
           const body = await publicBody("/listings");
           assertStringIncludes(body, "Add-on");
@@ -160,7 +160,7 @@ describeWithEnv(
         });
       }
 
-      test("a child whose only parent is deactivated still 404s its ticket page", async () => {
+      it("a child whose only parent is deactivated still 404s its ticket page", async () => {
         // The slug guard rejects every child regardless of parent.active, so the
         // advertised-as-unavailable child must not be standalone-bookable.
         const { parent, child } = await makeDefaultParentChild();
@@ -168,7 +168,7 @@ describeWithEnv(
         expect(await ticketPageStatus(child.slug)).toBe(404);
       });
 
-      test("a child with a bookable parent shows the add-on note", async () => {
+      it("a child with a bookable parent shows the add-on note", async () => {
         // The parent is active, not sold out, and not closed, so it can fold the
         // child into a booking — the child's card shows the add-on note and the
         // child's own standalone CTA stays suppressed (parentBookable
@@ -177,7 +177,7 @@ describeWithEnv(
         await assertAddOnNote(child.slug);
       });
 
-      test("a child with one active and one inactive parent stays labeled add-on", async () => {
+      it("a child with one active and one inactive parent stays labeled add-on", async () => {
         // At least one active parent can still offer the child, so the standalone
         // CTA must stay suppressed.
         const activeParent = await createTestListing({ name: "Active base" });
@@ -189,7 +189,7 @@ describeWithEnv(
         await assertAddOnNote(child.slug);
       });
 
-      test("a sold-out visible child shows sold out, not the add-on note", async () => {
+      it("a sold-out visible child shows sold out, not the add-on note", async () => {
         // The unavailable state must take precedence over the add-on note so the
         // card does not advertise an add-on the gate would reject.
         await setupSoldOutChild();
@@ -198,7 +198,7 @@ describeWithEnv(
         assert(!body.includes("Available as an add-on to another order"));
       });
 
-      test("a parent + child sharing a capped group with 1 spot is sold out", async () => {
+      it("a parent + child sharing a capped group with 1 spot is sold out", async () => {
         // Parent and its only child share a capped group, so the minimum order
         // (one parent + one auto-selected child) consumes TWO group spots. With
         // one spot left, the parent reads sold out even though the child looks
@@ -207,14 +207,14 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a parent + child sharing a capped group with 2 spots is bookable", async () => {
+      it("a parent + child sharing a capped group with 2 spots is bookable", async () => {
         // With two spots free, the combined parent+child demand fits, so the
         // parent keeps its Book link.
         const { parent } = await makeTwoSpotPool();
         await assertBookable(parent.slug);
       });
 
-      test("a parent whose children combine to its minimum is bookable", async () => {
+      it("a parent whose children combine to its minimum is bookable", async () => {
         // The booking page splits a parent's quantity across its children (the
         // child quantities must sum to it), so no single child has to serve the
         // whole minimum: two seats on one child plus one on another reach a
@@ -229,7 +229,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("two children sharing one capped group below the parent minimum are sold out", async () => {
+      it("two children sharing one capped group below the parent minimum are sold out", async () => {
         // Both children draw parent+child pairs from the SAME pool, so the pool
         // bounds the parent tickets once: two free spots serve one pair, and a
         // minimum of three can never be met. The combined capacity must not
@@ -245,7 +245,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a child is not an add-on of a parent its children cannot serve", async () => {
+      it("a child is not an add-on of a parent its children cannot serve", async () => {
         // The parent's minimum is three but its only child can serve two: no
         // split of this one child reaches the minimum, so the add-on note would
         // point at a parent no one can book.
@@ -260,7 +260,7 @@ describeWithEnv(
         expectIncludesAll(body, [parent.name, child.name]);
       });
 
-      test("a child in a roomy SHARED group is bookable despite a tighter NON-shared group", async () => {
+      it("a child in a roomy SHARED group is bookable despite a tighter NON-shared group", async () => {
         // The child belongs to the parent's capped group A (10 spots) AND its own
         // tighter capped group B (1 spot). The combined-demand check must use the
         // SHARED group's remaining (A = 10), not the child's tightest group overall
@@ -271,7 +271,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("a parent whose minimum exceeds what its children can serve is sold out", async () => {
+      it("a parent whose minimum exceeds what its children can serve is sold out", async () => {
         // The parent sells at least 3 per purchase, but its only child can
         // serve 2 parent tickets. No child serves the minimum, so the gallery
         // must read the parent sold out — the API detail projects the same
@@ -287,7 +287,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a parent whose minimum is served by a child stays bookable", async () => {
+      it("a parent whose minimum is served by a child stays bookable", async () => {
         // Same shape with a child that serves the parent minimum: the Book link
         // must survive the new minimum check.
         const { parent } = await makeParent({
@@ -301,7 +301,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("a parent + child in different capped groups stays bookable", async () => {
+      it("a parent + child in different capped groups stays bookable", async () => {
         // When parent and child sit in different capped groups they do not share
         // a pool, so the combined-demand check does not apply and the per-row
         // check stands — the parent keeps its Book link (non-shared case).
@@ -326,7 +326,7 @@ describeWithEnv(
         assertStringIncludes(body, `href="/ticket/${parent.slug}"`);
       });
 
-      test("a child whose only parent shares a 1-spot capped group is not labeled add-on", async () => {
+      it("a child whose only parent shares a 1-spot capped group is not labeled add-on", async () => {
         // The child's only parent shares a capped group with it, so the minimum
         // parent+child order needs two spots. With one spot left the parent is
         // projected sold out, so the add-on note would be a dead end — the child
@@ -339,14 +339,14 @@ describeWithEnv(
         assert(!body.includes("Available as an add-on to another order"));
       });
 
-      test("a child whose only parent shares a 2-spot capped group shows the add-on note", async () => {
+      it("a child whose only parent shares a 2-spot capped group shows the add-on note", async () => {
         // Two spots free ⇒ the combined parent+child demand fits, so the parent
         // can offer the child and the add-on note appears.
         const { child } = await makeTwoSpotPool();
         await assertAddOnNote(child.slug);
       });
 
-      test("a child offered only where the minimum cannot be met is not labeled add-on", async () => {
+      it("a child offered only where the minimum cannot be met is not labeled add-on", async () => {
         // The parent sells at least three per purchase and books on Mondays
         // and Tuesdays. This child folds on Mondays alone and holds one
         // place; its sibling folds on Tuesdays alone and holds three.

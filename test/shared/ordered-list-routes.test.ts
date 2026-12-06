@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
@@ -38,7 +38,7 @@ describeWithEnv("ordered list routes", { db: true }, () => {
     return { response, stored };
   };
 
-  test("stores the order with the row before its anchor", async () => {
+  it("stores the order with the row before its anchor", async () => {
     const { response, stored } = await moved("before", 3, "1");
 
     expect(stored).toEqual([[3, 1, 2]]);
@@ -48,7 +48,7 @@ describeWithEnv("ordered list routes", { db: true }, () => {
     expectFlash(response, "Status moved", true);
   });
 
-  test("stores the order with the row after its anchor", async () => {
+  it("stores the order with the row after its anchor", async () => {
     expect((await moved("after", 1, "2")).stored).toEqual([[2, 1, 3]]);
   });
 
@@ -57,7 +57,7 @@ describeWithEnv("ordered list routes", { db: true }, () => {
     ["is the row itself", "2"],
     ["is blank", ""],
   ] as const) {
-    test(`stores nothing and says the list changed when the anchor ${title}`, async () => {
+    it(`stores nothing and says the list changed when the anchor ${title}`, async () => {
       const { response, stored } = await moved("after", 2, anchor);
 
       expect(stored).toEqual([]);
@@ -73,7 +73,7 @@ describeWithEnv("ordered list routes", { db: true }, () => {
     ["the row is not in the list", 99, undefined],
     ["the list is gone", 1, null],
   ] as const) {
-    test(`returns 404 when ${title}`, async () => {
+    it(`returns 404 when ${title}`, async () => {
       const { response, stored } = await moved("before", id, "2", rows);
 
       expect([response.status, stored]).toEqual([404, []]);

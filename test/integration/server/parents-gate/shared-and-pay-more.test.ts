@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -50,7 +50,7 @@ describeWithEnv(
   "server > parents gate > shared children & pay-more",
   { db: true, triggers: true },
   () => {
-    test("a shared child under two parents produces one row per parent", async () => {
+    it("a shared child under two parents produces one row per parent", async () => {
       // expandChildAllocations splits the fold into per-parent rows so
       // each row carries its true parentListingId rather than collapsing into one
       // summed row that loses the per-parent provenance.
@@ -75,7 +75,7 @@ describeWithEnv(
       expect(totalQty).toBe(5);
     });
 
-    test("a shared child over its capacity when summed is rejected (not clamped)", async () => {
+    it("a shared child over its capacity when summed is rejected (not clamped)", async () => {
       const { parentA, parentB } = await createBasePair();
       const child = await createTestListing({
         maxAttendees: 3,
@@ -91,7 +91,7 @@ describeWithEnv(
       await expectRejectedBooking(res, parentA.id);
     });
 
-    test("a pay-more child's submitted price is folded into the order", async () => {
+    it("a pay-more child's submitted price is folded into the order", async () => {
       const { parent, child } = await makePayMoreChild();
 
       // The quote (no provider) surfaces the amount owed, which must include the
@@ -107,7 +107,7 @@ describeWithEnv(
       assert(!html.includes("£300"));
     });
 
-    test("a shared pay-more child with mismatched prices is rejected", async () => {
+    it("a shared pay-more child with mismatched prices is rejected", async () => {
       const { parentA, parentB } = await createBasePair();
       const child = await createTestListing({
         canPayMore: true,
@@ -128,7 +128,7 @@ describeWithEnv(
       await expectRejectedBooking(res, child.id);
     });
 
-    test("a pay-more child below its minimum price is rejected", async () => {
+    it("a pay-more child below its minimum price is rejected", async () => {
       const { parent, child } = await makePayMoreChild();
 
       const res = await bookParent(parent.slug, {

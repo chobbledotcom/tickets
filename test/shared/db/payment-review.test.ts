@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, withTransaction } from "#db/client.ts";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
 import {
@@ -92,7 +92,7 @@ describeWithEnv(
   "db > acknowledging a payment review",
   { db: true, encryptionKey: true },
   () => {
-    test("summarizes payment work by claim, owner review, ledger priority", async () => {
+    it("summarizes payment work by claim, owner review, ledger priority", async () => {
       const attendeeId = await bookedWithPayment("sess-status", "pi_status");
       expect(await moveWorkStatus(attendeeId)).toBe("clear");
 
@@ -127,7 +127,7 @@ describeWithEnv(
       expect(await moveWorkStatus(attendeeId)).toBe("moving");
     });
 
-    test("projects canonical provider work onto the attendee action state", async () => {
+    it("projects canonical provider work onto the attendee action state", async () => {
       const reference = "pi_provider_work";
       const attendeeId = await bookedWithPayment("sess-provider", reference);
       await addProviderRefundTestCase(reference, undefined, "stripe");
@@ -135,7 +135,7 @@ describeWithEnv(
       expect(await moveWorkStatus(attendeeId)).toBe("needs_provider_recovery");
     });
 
-    test("records acknowledgement without retiring payment facts", async () => {
+    it("records acknowledgement without retiring payment facts", async () => {
       const attendeeId = await bookedWithPayment("sess-review", "pi_review");
       const review = reviewCase(
         { kind: "partially_returned_obligation" },
@@ -166,7 +166,7 @@ describeWithEnv(
       ]);
     });
 
-    test("an owner review stays reachable while its money record waits", async () => {
+    it("an owner review stays reachable while its money record waits", async () => {
       const attendeeId = await bookedWithPayment("sess-money", "pi_money");
       const review = reviewCase(
         { kind: "partially_returned_obligation" },
@@ -195,7 +195,7 @@ describeWithEnv(
       expect(await getAttendeeActivityLog(attendeeId)).toHaveLength(1);
     });
 
-    test("a claim blocks acknowledgement without changing or logging", async () => {
+    it("a claim blocks acknowledgement without changing or logging", async () => {
       const attendeeId = await bookedWithPayment("sess-block", "pi-block");
       await putRowState(
         "sess-block",
@@ -224,7 +224,7 @@ describeWithEnv(
       expect(await getAttendeeActivityLog(attendeeId)).toEqual([]);
     });
 
-    test("returns nothing to review without writing activity", async () => {
+    it("returns nothing to review without writing activity", async () => {
       const attendeeId = await bookedWithPayment("sess-none", "pi-none");
       expect(
         await acknowledgeCurrentPaymentReview({
@@ -236,7 +236,7 @@ describeWithEnv(
       expect(await getAttendeeActivityLog(attendeeId)).toEqual([]);
     });
 
-    test("a stale form cannot acknowledge a newer instance of the same reason", async () => {
+    it("a stale form cannot acknowledge a newer instance of the same reason", async () => {
       const attendeeId = await bookedWithPayment("sess-changed", "pi-changed");
       await putReview("sess-changed", "first-case");
       const oldIdentity = await currentReviewIdentity(attendeeId);
@@ -251,7 +251,7 @@ describeWithEnv(
       expect(await getAttendeeActivityLog(attendeeId)).toEqual([]);
     });
 
-    test("concurrent replay acknowledges and logs exactly once", async () => {
+    it("concurrent replay acknowledges and logs exactly once", async () => {
       const attendeeId = await bookedWithPayment("sess-race", "pi-race");
       await putReview("sess-race");
       const identity = await currentReviewIdentity(attendeeId);
@@ -273,7 +273,7 @@ describeWithEnv(
       ).toEqual([REVIEW_ACTIVITY]);
     });
 
-    test("acknowledges every unacknowledged row and preserves an earlier time", async () => {
+    it("acknowledges every unacknowledged row and preserves an earlier time", async () => {
       const attendeeId = await bookedWithPayment("sess-first", "pi-first");
       await finalizeProcessedPayment("sess-second", attendeeId, "tok-second");
       const earlier = "2026-08-11T09:00:00.000Z";
@@ -301,7 +301,7 @@ describeWithEnv(
       ).toEqual(expect.any(String));
     });
 
-    test("a missed row write rolls the whole acknowledgement back", async () => {
+    it("a missed row write rolls the whole acknowledgement back", async () => {
       const attendeeId = await bookedWithPayment("sess-cas-first", "pi-cas");
       await finalizeProcessedPayment("sess-cas-lost", attendeeId, "tok-cas");
       await putReview("sess-cas-first");
@@ -325,7 +325,7 @@ describeWithEnv(
       expect(await getAttendeeActivityLog(attendeeId)).toEqual([]);
     });
 
-    test("an activity failure leaves acknowledgement undone", async () => {
+    it("an activity failure leaves acknowledgement undone", async () => {
       const attendeeId = await bookedWithPayment("sess-log", "pi-log");
       await putReview("sess-log");
       await execute(
@@ -342,7 +342,7 @@ describeWithEnv(
       );
     });
 
-    test("changes only the named attendee's exact review", async () => {
+    it("changes only the named attendee's exact review", async () => {
       const named = await bookedWithPayment("sess-named", "pi-named");
       const other = await bookedWithPayment("sess-other", "pi-other");
       await putReview("sess-named");

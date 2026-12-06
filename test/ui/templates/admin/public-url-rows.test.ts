@@ -1,7 +1,7 @@
 // test-groups: run-alone - the coverage job attributes a sibling's pending timer in the shared isolate to this suite.
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { PublicUrlRows } from "#templates/admin/public-url-rows.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";
@@ -29,7 +29,7 @@ describe("the Public URL rows", () => {
     await dom.cleanup();
   });
 
-  test("shows the full URL as the row's first content", () => {
+  it("shows the full URL as the row's first content", () => {
     const html = availableRows();
     expectIncludesAll(html, [
       '<a data-share-link href="https://fair.example/ticket/sunday">',
@@ -39,7 +39,7 @@ describe("the Public URL rows", () => {
     ]);
   });
 
-  test("offers Share, QR code, and Embed under the link, never beside it", () => {
+  it("offers Share, QR code, and Embed under the link, never beside it", () => {
     const html = availableRows();
     expectIncludesAll(html, [
       'class="public-url-actions"',
@@ -53,7 +53,7 @@ describe("the Public URL rows", () => {
     );
   });
 
-  test("no class on the row says share, so ad blockers keep it visible", () => {
+  it("no class on the row says share, so ad blockers keep it visible", () => {
     // uBlock Origin's Annoyance lists hide elements whose class says "share".
     const classes = availableRows().match(/class="[^"]*"/g) ?? [];
     expect(classes.length).toBeGreaterThan(0);
@@ -62,7 +62,7 @@ describe("the Public URL rows", () => {
     }
   });
 
-  test("Embed is a label for the hidden toggle, and the embed code rows start hidden", () => {
+  it("Embed is a label for the hidden toggle, and the embed code rows start hidden", () => {
     const html = availableRows();
     expectIncludesAll(html, [
       '<label class="small-action" for="embed-toggle-7">Embed</label>',
@@ -88,14 +88,14 @@ describe("the Public URL rows", () => {
     return { embed, toggle, window };
   };
 
-  test("pressing Embed ticks the hidden toggle", () => {
+  it("pressing Embed ticks the hidden toggle", () => {
     const { embed, toggle } = setupToggle();
     expect(toggle.checked).toBe(false);
     embed.click();
     expect(toggle.checked).toBe(true);
   });
 
-  test("keyboard focus on the hidden toggle lights up the Embed label", async () => {
+  it("keyboard focus on the hidden toggle lights up the Embed label", async () => {
     const { embed, toggle, window } = setupToggle();
     // The hidden checkbox stays in the tab order, and the label's for=
     // association is its accessible name.
@@ -116,11 +116,11 @@ describe("the Public URL rows", () => {
     ]);
   });
 
-  test("hands the copied label to the client through a data attribute", () => {
+  it("hands the copied label to the client through a data attribute", () => {
     assertStringIncludes(availableRows(), 'data-copied-label="Copied"');
   });
 
-  test("the unavailable rows keep their message and show no actions", () => {
+  it("the unavailable rows keep their message and show no actions", () => {
     const html = String(
       PublicUrlRows({
         kind: "unavailable",

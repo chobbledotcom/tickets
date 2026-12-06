@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bunnyCdnApi, bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -12,11 +12,11 @@ describeWithEnv(
     const stubs: { restore(): void }[] = [];
     restoreStubsAfterEach(stubs);
 
-    test("names its required credential", () => {
+    it("names its required credential", () => {
       expect(bunnyHostingProvider.configEnvVar).toBe("BUNNY_API_KEY");
     });
 
-    test("prepares pull-zone settings and every native secret", async () => {
+    it("prepares pull-zone settings and every native secret", async () => {
       const pullZoneSettings: Record<string, unknown>[] = [];
       const secrets: [number, string, string][] = [];
       stubs.push(
@@ -56,14 +56,14 @@ describeWithEnv(
       ]);
     });
 
-    test("rejects a non-numeric hosting id", async () => {
+    it("rejects a non-numeric hosting id", async () => {
       expect(await bunnyHostingProvider.setSecrets("missing", [])).toEqual({
         error: "No hostingId",
         ok: false,
       });
     });
 
-    test("stops setting secrets at the first provider failure", async () => {
+    it("stops setting secrets at the first provider failure", async () => {
       const names: string[] = [];
       stubs.push(
         stub(bunnyCdnApi, "setEdgeScriptSecret", (_id, name) => {

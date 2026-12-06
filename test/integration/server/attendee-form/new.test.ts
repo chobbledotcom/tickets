@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import {
   attendeeLineIndex,
@@ -29,7 +29,7 @@ describeWithEnv(
         return expectHtmlResponse(response, 200);
       };
 
-      test("renders the shared contact length limits", async () => {
+      it("renders the shared contact length limits", async () => {
         const html = await bareCreateForm();
         for (const [id, name] of [
           ["name", "name"],
@@ -45,7 +45,7 @@ describeWithEnv(
         assertStringIncludes(html, 'id="phone" maxlength="32" name="phone"');
       });
 
-      test("renders the create form with a quantity box per listing", async () => {
+      it("renders the create form with a quantity box per listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 100,
           name: "Pick Me",
@@ -68,7 +68,7 @@ describeWithEnv(
         assert(!html.includes("autofocus class="));
       });
 
-      test("hides the date fields when there are no daily listings", async () => {
+      it("hides the date fields when there are no daily listings", async () => {
         // The shared date range only affects daily listings, so a site with only
         // standard (fixed-date) listings never sees the Dates section.
         await createTestListing({ maxAttendees: 100, name: "Standard Only" });
@@ -81,7 +81,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows the optional date fields when a daily listing exists", async () => {
+      it("shows the optional date fields when a daily listing exists", async () => {
         await createDailyTestListing({ name: "Daily One" });
         const response = await adminGet("/admin/attendees/new");
         const html = await expectHtmlResponse(response, 200);
@@ -93,13 +93,13 @@ describeWithEnv(
         ]);
       });
 
-      test("omits the 'Back without saving' link", async () => {
+      it("omits the 'Back without saving' link", async () => {
         // The browser back button is enough; the explicit link was removed.
         const html = await bareCreateForm();
         assert(!html.includes("Back without saving"));
       });
 
-      test("shows the availability notice on a dateless create form", async () => {
+      it("shows the availability notice on a dateless create form", async () => {
         await createDailyTestListing({ name: "L" });
         const response = await adminGet("/admin/attendees/new");
         const html = await expectHtmlResponse(
@@ -111,7 +111,7 @@ describeWithEnv(
         assertStringIncludes(html, "data-availability-notice>");
       });
 
-      test("hides the availability notice when a date is pre-filled", async () => {
+      it("hides the availability notice when a date is pre-filled", async () => {
         const listing = await createDailyTestListing({ name: "D" });
         const response = await adminGet(
           `/admin/attendees/new?select_${listing.id}=1&start_date=2026-07-01`,
@@ -120,7 +120,7 @@ describeWithEnv(
         assertStringIncludes(html, "data-availability-notice hidden>");
       });
 
-      test("pre-fills listings selected from the calendar checker", async () => {
+      it("pre-fills listings selected from the calendar checker", async () => {
         const a = await createTestListing({ maxAttendees: 100, name: "Kayak" });
         const b = await createTestListing({ maxAttendees: 100, name: "Canoe" });
         const response = await adminGet(
@@ -140,7 +140,7 @@ describeWithEnv(
         );
       });
 
-      test("omits the 'Show all listings' toggle on a bare create form", async () => {
+      it("omits the 'Show all listings' toggle on a bare create form", async () => {
         // Nothing is booked yet, so an un-ticked toggle would hide every row.
         // Instead the form drops the toggle and shows every listing.
         const html = await bareCreateForm();
@@ -153,7 +153,7 @@ describeWithEnv(
         assertStringIncludes(html, "listing-editor show-all-listings");
       });
 
-      test("keeps the un-ticked 'Show all listings' toggle when listings are pre-filled", async () => {
+      it("keeps the un-ticked 'Show all listings' toggle when listings are pre-filled", async () => {
         // A calendar deep link pre-selects a listing; the other rows stay tucked
         // behind the toggle, which starts un-ticked.
         const picked = await createTestListing({
@@ -175,7 +175,7 @@ describeWithEnv(
         assert(!html.includes("listing-editor show-all-listings"));
       });
 
-      test("pre-fills the shared start date from the deep link", async () => {
+      it("pre-fills the shared start date from the deep link", async () => {
         const listing = await createDailyTestListing({ name: "Daily Pick" });
         const response = await adminGet(
           `/admin/attendees/new?select_${listing.id}=1&start_date=2026-07-01`,
@@ -189,7 +189,7 @@ describeWithEnv(
         assertStringIncludes(html, 'value="2026-07-01"');
       });
 
-      test("leaves the start date blank when the deep link omits it", async () => {
+      it("leaves the start date blank when the deep link omits it", async () => {
         const listing = await createDailyTestListing({ name: "No Date Daily" });
         const response = await adminGet(
           `/admin/attendees/new?select_${listing.id}=1`,
@@ -203,7 +203,7 @@ describeWithEnv(
         expect(html).toMatch(/name="startDate"[^>]*value=""/);
       });
 
-      test("falls back to all-zero quantities when no selection resolves", async () => {
+      it("falls back to all-zero quantities when no selection resolves", async () => {
         const listing = await createTestListing({
           maxAttendees: 100,
           name: "Z",
@@ -217,7 +217,7 @@ describeWithEnv(
         );
       });
 
-      test("seeds the shared length from an existing multi-day booking", async () => {
+      it("seeds the shared length from an existing multi-day booking", async () => {
         const listing = await createTestListing({
           customisableDays: true,
           dayPrices: { 1: 0, 2: 0, 3: 0 },
@@ -238,7 +238,7 @@ describeWithEnv(
         expect(hasSelectedOption(html, "2")).toBe(true);
       });
 
-      test("keeps the 'Show all listings' toggle on the edit form", async () => {
+      it("keeps the 'Show all listings' toggle on the edit form", async () => {
         // An existing attendee always has a booked line, so the toggle stays to
         // tuck the not-booked rows away — the show-all modifier is not applied.
         const listing = await createTestListing({
@@ -257,7 +257,7 @@ describeWithEnv(
         assert(!html.includes("listing-editor show-all-listings"));
       });
 
-      test("preserves return_url as a hidden field when provided", async () => {
+      it("preserves return_url as a hidden field when provided", async () => {
         await createTestListing({ maxAttendees: 100 });
         const returnUrl = "/admin/calendar";
         const response = await adminGet(

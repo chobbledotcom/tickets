@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requirePublicDefaultStatus } from "#db/attendee-statuses.ts";
 import { settings } from "#db/settings.ts";
 import { bookFreeOrder } from "#test/integration/server/_shared-setup.ts";
@@ -57,7 +57,7 @@ describeWithEnv(
   () => {
     const webhook = stubWebhookFetch();
 
-    test("books a paid listing owing its full value when no provider is set up", async () => {
+    it("books a paid listing owing its full value when no provider is set up", async () => {
       // No setupStripe: payments are disabled. A booking fee is configured to
       // prove it is never folded into the amount owed when no payment is taken.
       await settings.update.bookingFee("10");
@@ -85,7 +85,7 @@ describeWithEnv(
       expect(payload.amount_owed).toBe(2000);
     });
 
-    test("a free listing still owes nothing without a provider", async () => {
+    it("a free listing still owes nothing without a provider", async () => {
       const listing = await bookingListing(0);
 
       const { attendee, response } = await bookLatestAttendee(listing);
@@ -96,7 +96,7 @@ describeWithEnv(
       expectOwed(attendee, 0, 0);
     });
 
-    test("folds add-on impact into the owed balance without a provider", async () => {
+    it("folds add-on impact into the owed balance without a provider", async () => {
       const listing = await bookingListing(1000);
       const addOn = await createOptionalAddOn();
 

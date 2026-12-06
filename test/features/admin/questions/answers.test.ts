@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -18,7 +18,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("POST /admin/questions/:id/answers", () => {
-    test("a failed order write leaves no half-made answer behind", async () => {
+    it("a failed order write leaves no half-made answer behind", async () => {
       // The insert and the order write run in one transaction, so the answer
       // must roll back with a failed append.
       const id = await createQuestion("Sizes?");
@@ -35,13 +35,13 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(question.answers).toEqual([]);
     });
 
-    test("adds answer and redirects", async () => {
+    it("adds answer and redirects", async () => {
       const id = await createQuestion("Choose one");
       const answerId = await addAnswer(id, "Option A");
       expect(answerId).toBeGreaterThan(0);
     });
 
-    test("rejects empty answer text", async () => {
+    it("rejects empty answer text", async () => {
       const id = await createQuestion("Answer validation");
       const { response } = await adminFormPost(
         `/admin/questions/${id}/answers`,
@@ -54,7 +54,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
     });
 
-    test("redirects with error when adding answer with empty text to non-existent question", async () => {
+    it("redirects with error when adding answer with empty text to non-existent question", async () => {
       const { response } = await adminFormPost("/admin/questions/999/answers", {
         text: "",
       });
@@ -66,14 +66,14 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("returns 404 when adding an answer to a non-existent question", async () => {
+    it("returns 404 when adding an answer to a non-existent question", async () => {
       const { response } = await adminFormPost("/admin/questions/999/answers", {
         text: "Orphan option",
       });
       expectStatus(404)(response);
     });
 
-    test("rejects adding an answer to a free-text question", async () => {
+    it("rejects adding an answer to a free-text question", async () => {
       const { getQuestionWithAnswers } = await import(
         "#db/questions/queries.ts"
       );
@@ -97,7 +97,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(question!.answers).toEqual([]);
     });
 
-    test("assigns correct sort order to answers", async () => {
+    it("assigns correct sort order to answers", async () => {
       const id = await createQuestion("Sort order test");
       await addAnswer(id, "First");
       await addAnswer(id, "Second");
@@ -117,7 +117,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("GET /admin/questions/:id/answers/:answerId/delete", () => {
-    test("returns 404 for non-existent answer", async () => {
+    it("returns 404 for non-existent answer", async () => {
       const qId = await createQuestion("Answer 404");
       const response = await adminGet(
         `/admin/questions/${qId}/answers/999/delete`,
@@ -125,7 +125,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectStatus(404)(response);
     });
 
-    test("shows answer delete confirmation page", async () => {
+    it("shows answer delete confirmation page", async () => {
       const qId = await createQuestion("Delete answer question");
       const aId = await addAnswer(qId, "Delete this answer");
       const response = await adminGet(
@@ -141,7 +141,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/answers/:answerId/delete", () => {
-    test("returns 404 for non-existent answer", async () => {
+    it("returns 404 for non-existent answer", async () => {
       const qId = await createQuestion("Missing answer post");
       const { response } = await adminFormPost(
         `/admin/questions/${qId}/answers/999/delete`,
@@ -150,7 +150,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectStatus(404)(response);
     });
 
-    test("deletes answer with correct text confirmation", async () => {
+    it("deletes answer with correct text confirmation", async () => {
       const qId = await createQuestion("Confirm answer delete");
       const aId = await addAnswer(qId, "Goodbye Answer");
       const { response } = await adminFormPost(
@@ -173,7 +173,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ]);
     });
 
-    test("rejects deletion when confirmIdentifier is missing", async () => {
+    it("rejects deletion when confirmIdentifier is missing", async () => {
       const qId = await createQuestion("Missing confirm answer");
       const aId = await addAnswer(qId, "Still here");
       const { response } = await adminFormPost(
@@ -197,7 +197,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       return (await getQuestionWithAnswers(qId))!.answers.map((a) => a.text);
     };
 
-    test("move-after puts the answer after the next one", async () => {
+    it("move-after puts the answer after the next one", async () => {
       const qId = await createQuestion("Ordering Q");
       const aId1 = await addAnswer(qId, "First");
       const aId2 = await addAnswer(qId, "Second");
@@ -214,7 +214,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await answerOrderOn(qId)).toEqual(["Second", "First"]);
     });
 
-    test("move-before puts the answer before the one above", async () => {
+    it("move-before puts the answer before the one above", async () => {
       const qId = await createQuestion("Up Q");
       const aId1 = await addAnswer(qId, "Alpha");
       const aId2 = await addAnswer(qId, "Beta");
@@ -229,7 +229,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await answerOrderOn(qId)).toEqual(["Beta", "Alpha"]);
     });
 
-    test("an anchor from another question changes nothing", async () => {
+    it("an anchor from another question changes nothing", async () => {
       const qId = await createQuestion("Own Q");
       const aId1 = await addAnswer(qId, "Mine");
       await addAnswer(qId, "Also mine");
@@ -258,7 +258,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       return (await getAllQuestionsWithAnswers()).map((q) => q.text);
     };
 
-    test("move-after then move-before reorders the global list", async () => {
+    it("move-after then move-before reorders the global list", async () => {
       const firstId = await createQuestion("First");
       const secondId = await createQuestion("Second");
       expect(await questionOrder()).toEqual(["First", "Second"]);

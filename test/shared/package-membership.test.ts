@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   packageChildEdgeConflict,
@@ -31,13 +31,13 @@ const listing = (
 });
 
 describe("packageMemberError", () => {
-  test("the built-site plan refusal names the listing with the groups copy", () => {
+  it("the built-site plan refusal names the listing with the groups copy", () => {
     expect(sitePlanMemberError("Website Plan")).toBe(
       t("error.group_member_site_plan", { name: "Website Plan" }),
     );
   });
 
-  test("planInGroupError refuses a plan and allows a non-plan", () => {
+  it("planInGroupError refuses a plan and allows a non-plan", () => {
     expect(planInGroupError(true, "Website Plan")).toBe(
       t("error.group_member_site_plan", { name: "Website Plan" }),
     );
@@ -45,7 +45,7 @@ describe("packageMemberError", () => {
     expect(planInGroupError(undefined, "Day Pass")).toBeNull();
   });
 
-  test("planRuleError spares non-plans and names the first broken facet", () => {
+  it("planRuleError spares non-plans and names the first broken facet", () => {
     // The renewal tier rules call it with these facets in this order.
     const facets: [boolean, string][] = [
       [true, "error.initial_site_months_required"],
@@ -61,14 +61,14 @@ describe("packageMemberError", () => {
 
   // Each blocking case asserts the complete localized message: which rule won
   // AND that the listing name interpolates into it.
-  test("blocks a pay-what-you-want listing regardless of edges or hide flag", () => {
+  it("blocks a pay-what-you-want listing regardless of edges or hide flag", () => {
     // Decided by the listing alone: even with no edges and a visible package.
     expect(
       packageMemberError(listing("Balloon Ride", true), edges(), false),
     ).toBe(t("error.package_member_pay_more", { name: "Balloon Ride" }));
   });
 
-  test("the pay-what-you-want rule wins over the add-on rule", () => {
+  it("the pay-what-you-want rule wins over the add-on rule", () => {
     expect(
       packageMemberError(
         listing("Balloon Ride", true),
@@ -78,7 +78,7 @@ describe("packageMemberError", () => {
     ).toBe(t("error.package_member_pay_more", { name: "Balloon Ride" }));
   });
 
-  test("blocks a listing that is another listing's add-on (has a parent)", () => {
+  it("blocks a listing that is another listing's add-on (has a parent)", () => {
     expect(
       packageMemberError(
         listing("Face Paint"),
@@ -88,7 +88,7 @@ describe("packageMemberError", () => {
     ).toBe(t("error.package_member_is_addon", { name: "Face Paint" }));
   });
 
-  test("the add-on rule wins over hidden child gating", () => {
+  it("the add-on rule wins over hidden child gating", () => {
     expect(
       packageMemberError(
         listing("Day Pass"),
@@ -98,7 +98,7 @@ describe("packageMemberError", () => {
     ).toBe(t("error.package_member_is_addon", { name: "Day Pass" }));
   });
 
-  test("blocks a child-gating member only when the package is hidden", () => {
+  it("blocks a child-gating member only when the package is hidden", () => {
     expect(
       packageMemberError(listing("Day Pass"), edges({ childIds: [9] }), true),
     ).toBe(
@@ -106,14 +106,14 @@ describe("packageMemberError", () => {
     );
   });
 
-  test("allows a child-gating member on a VISIBLE package", () => {
+  it("allows a child-gating member on a VISIBLE package", () => {
     // The visible package renders the child selector, so gating is fine.
     expect(
       packageMemberError(listing("Day Pass"), edges({ childIds: [9] }), false),
     ).toBeNull();
   });
 
-  test("treats an omitted hide flag as not hidden", () => {
+  it("treats an omitted hide flag as not hidden", () => {
     expect(
       packageMemberError(
         listing("Day Pass"),
@@ -123,11 +123,11 @@ describe("packageMemberError", () => {
     ).toBeNull();
   });
 
-  test("allows a hidden-package member that gates NO children", () => {
+  it("allows a hidden-package member that gates NO children", () => {
     expect(packageMemberError(listing("Day Pass"), edges(), true)).toBeNull();
   });
 
-  test("allows a plain fixed-price listing with no edges", () => {
+  it("allows a plain fixed-price listing with no edges", () => {
     expect(packageMemberError(listing("Day Pass"), edges(), false)).toBeNull();
   });
 });
@@ -146,22 +146,22 @@ describe("packageMemberQuantityBroken", () => {
     quantity: over.quantity,
   });
 
-  test("refuses a pick count above the member's per-order cap", () => {
+  it("refuses a pick count above the member's per-order cap", () => {
     expect(packageMemberQuantityBroken(member({ quantity: 6 }))).toEqual({
       quantity: 6,
       reason: "cap",
     });
   });
 
-  test("allows a pick count at the cap", () => {
+  it("allows a pick count at the cap", () => {
     expect(packageMemberQuantityBroken(member({ quantity: 5 }))).toBeNull();
   });
 
-  test("allows a pick count below the cap", () => {
+  it("allows a pick count below the cap", () => {
     expect(packageMemberQuantityBroken(member({ quantity: 1 }))).toBeNull();
   });
 
-  test("treats an omitted pick count as one unit per package", () => {
+  it("treats an omitted pick count as one unit per package", () => {
     expect(packageMemberQuantityBroken(member())).toBeNull();
     expect(packageMemberQuantityBroken(member({ max_quantity: 0 }))).toEqual({
       quantity: 1,
@@ -169,19 +169,19 @@ describe("packageMemberQuantityBroken", () => {
     });
   });
 
-  test("refuses a pick count below the listing's minimum", () => {
+  it("refuses a pick count below the listing's minimum", () => {
     expect(
       packageMemberQuantityBroken(member({ min_quantity: 2, quantity: 1 })),
     ).toEqual({ quantity: 1, reason: "min" });
   });
 
-  test("allows a pick count at the minimum", () => {
+  it("allows a pick count at the minimum", () => {
     expect(
       packageMemberQuantityBroken(member({ min_quantity: 2, quantity: 2 })),
     ).toBeNull();
   });
 
-  test("allows a zero pick count beside any minimum", () => {
+  it("allows a zero pick count beside any minimum", () => {
     // Zero is the none choice, not a below-minimum purchase — the same
     // exemption the shared quantity rule reads.
     expect(packageMemberQuantityBroken(member({ quantity: 0 }))).toBeNull();
@@ -190,14 +190,14 @@ describe("packageMemberQuantityBroken", () => {
     ).toBeNull();
   });
 
-  test("refuses an omitted pick count below the minimum", () => {
+  it("refuses an omitted pick count below the minimum", () => {
     expect(packageMemberQuantityBroken(member({ min_quantity: 2 }))).toEqual({
       quantity: 1,
       reason: "min",
     });
   });
 
-  test("checks the cap before the minimum", () => {
+  it("checks the cap before the minimum", () => {
     // Both bounds break only when the stored minimum exceeds the stored
     // maximum — a listing the quantity rules refuse — so cap-first is the
     // order a crafted row meets.
@@ -210,7 +210,7 @@ describe("packageMemberQuantityBroken", () => {
 });
 
 describe("packageGroups", () => {
-  test("keeps only package groups", () => {
+  it("keeps only package groups", () => {
     expect(
       packageGroups([
         { id: 1, isPackage: false },
@@ -221,23 +221,23 @@ describe("packageGroups", () => {
 });
 
 describe("packageChildEdgeError", () => {
-  test("explains a hidden-package parent gaining children", () => {
+  it("explains a hidden-package parent gaining children", () => {
     expect(packageChildEdgeError("gate_in_hidden")).toBe(
       t("error.package_gate_in_hidden"),
     );
   });
 
-  test("explains a package member chosen as a child", () => {
+  it("explains a package member chosen as a child", () => {
     expect(packageChildEdgeError("child_is_member")).toBe(
       t("error.package_child_is_member"),
     );
   });
 
-  test("keeps no conflict as null", () => {
+  it("keeps no conflict as null", () => {
     expect(packageChildEdgeErrorOrNull(null)).toBeNull();
   });
 
-  test("turns an edge conflict into its message", () => {
+  it("turns an edge conflict into its message", () => {
     expect(packageChildEdgeErrorOrNull("child_is_member")).toBe(
       t("error.package_child_is_member"),
     );
@@ -245,7 +245,7 @@ describe("packageChildEdgeError", () => {
 });
 
 describe("packageChildEdgeConflict", () => {
-  test("checks edge presence, hidden parents, and packaged children in order", async () => {
+  it("checks edge presence, hidden parents, and packaged children in order", async () => {
     const conflict = (
       childIds: number[],
       parentIsHiddenPackageMember: boolean,
@@ -263,7 +263,7 @@ describe("packageChildEdgeConflict", () => {
     await expect(conflict([1], false, false)).resolves.toBeNull();
   });
 
-  test("awaits asynchronous package checks", async () => {
+  it("awaits asynchronous package checks", async () => {
     await expect(
       packageChildEdgeConflict(
         [1],

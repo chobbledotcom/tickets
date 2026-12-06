@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
@@ -25,12 +25,12 @@ describeWithEnv(
     registerPublicTemplateHooks();
 
     describe("renderListingImage", () => {
-      test("returns empty string when image_url is empty", () => {
+      it("returns empty string when image_url is empty", () => {
         const html = renderListingImage({ imageThumbUrl: "", imageUrl: "" });
         expect(html).toBe("");
       });
 
-      test("renders img tag with proxy URL when image_url is set", () => {
+      it("renders img tag with proxy URL when image_url is set", () => {
         const html = renderListingImage({
           imageThumbUrl: "",
           imageUrl: "abc123.jpg",
@@ -42,7 +42,7 @@ describeWithEnv(
         ]);
       });
 
-      test("uses empty alt text for decorative image", () => {
+      it("uses empty alt text for decorative image", () => {
         const html = renderListingImage({
           imageThumbUrl: "",
           imageUrl: "img.jpg",
@@ -50,7 +50,7 @@ describeWithEnv(
         assertStringIncludes(html, 'alt=""');
       });
 
-      test("uses escaped alt text when present", () => {
+      it("uses escaped alt text when present", () => {
         const html = renderListingImage({
           imageAltText: 'Front "hero" image',
           imageThumbUrl: "",
@@ -59,7 +59,7 @@ describeWithEnv(
         assertStringIncludes(html, 'alt="Front &quot;hero&quot; image"');
       });
 
-      test("uses the thumbnail URL in thumb contexts when one exists", () => {
+      it("uses the thumbnail URL in thumb contexts when one exists", () => {
         const html = renderListingImage(
           { imageThumbUrl: "thumb.webp", imageUrl: "full.webp" },
           "listing-thumbnail",
@@ -70,7 +70,7 @@ describeWithEnv(
         assertStringIncludes(html, 'class="listing-thumbnail"');
       });
 
-      test("falls back to the full image in thumb contexts when no thumbnail", () => {
+      it("falls back to the full image in thumb contexts when no thumbnail", () => {
         const html = renderListingImage(
           { imageThumbUrl: "", imageUrl: "full.webp" },
           "listing-thumbnail",
@@ -79,7 +79,7 @@ describeWithEnv(
         assertStringIncludes(html, "/image/full.webp");
       });
 
-      test("uses the full image outside thumb contexts even when a thumb exists", () => {
+      it("uses the full image outside thumb contexts even when a thumb exists", () => {
         const html = renderListingImage({
           imageThumbUrl: "thumb.webp",
           imageUrl: "full.webp",
@@ -89,7 +89,7 @@ describeWithEnv(
       });
     });
 
-    test("renders a group image in the ticket header", () => {
+    it("renders a group image in the ticket header", () => {
       const html = ticketPage({
         baseUrl: "https://tickets.example",
         groupImage: {
@@ -121,7 +121,7 @@ describeWithEnv(
           terms: null,
         });
 
-      test("shows listing image when image_url is set", () => {
+      it("shows listing image when image_url is set", () => {
         const listing = testListingWithCount({ imageUrl: "listing-img.jpg" });
         const html = renderSingleListing(listing);
         expectIncludesAll(html, [
@@ -130,13 +130,13 @@ describeWithEnv(
         ]);
       });
 
-      test("does not show image when image_url is empty", () => {
+      it("does not show image when image_url is empty", () => {
         const listing = testListingWithCount({ imageUrl: "" });
         const html = renderSingleListing(listing);
         assert(!html.includes("/image/"));
       });
 
-      test("does not show image in iframe mode", async () => {
+      it("does not show image in iframe mode", async () => {
         await withRequestContext(() => {
           detectIframeMode(new URL("https://example.com/?iframe=true"));
           const listing = testListingWithCount({
@@ -149,7 +149,7 @@ describeWithEnv(
     });
 
     describe("ticketPage with images", () => {
-      test("shows image before each listing with image_url", () => {
+      it("shows image before each listing with image_url", () => {
         const listings = [
           ticketListing({
             id: 1,
@@ -166,7 +166,7 @@ describeWithEnv(
         expectIncludesAll(html, ["/image/img-a.jpg", "/image/img-b.jpg"]);
       });
 
-      test("does not show images when image_url is empty", () => {
+      it("does not show images when image_url is empty", () => {
         const listings = [
           ticketListing({ id: 1, imageUrl: "", name: "Listing A" }),
         ];
@@ -178,7 +178,7 @@ describeWithEnv(
     describe("ticketViewPage ticket count", () => {
       const token = "AABB0011CCDDEEFF";
 
-      test("shows '1 Ticket' for single ticket", () => {
+      it("shows '1 Ticket' for single ticket", () => {
         const cards = [
           {
             entry: testTokenEntry({
@@ -192,7 +192,7 @@ describeWithEnv(
         assertStringIncludes(html, "1 item");
       });
 
-      test("shows '2 Tickets' for multiple tickets", () => {
+      it("shows '2 Tickets' for multiple tickets", () => {
         const cards = [
           {
             entry: testTokenEntry({
@@ -217,7 +217,7 @@ describeWithEnv(
     describe("ticketViewPage with image", () => {
       const token = "AABB0011CCDDEEFF";
 
-      test("shows image when listing has image_url", () => {
+      it("shows image when listing has image_url", () => {
         const cards = [
           {
             entry: testTokenEntry({
@@ -233,7 +233,7 @@ describeWithEnv(
         ]);
       });
 
-      test("does not show image when image_url is empty", () => {
+      it("does not show image when image_url is empty", () => {
         const cards = [
           {
             entry: testTokenEntry({ listing: { imageUrl: "" } }),

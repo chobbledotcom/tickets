@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
@@ -13,7 +13,7 @@ const availableTags = (keys: readonly string[]): string =>
 describe("column order settings forms", () => {
   beforeAll(setupAdminPageTest);
 
-  test("uses the listing default template when no template is saved", () => {
+  it("uses the listing default template when no template is saved", () => {
     const definition = configurableTableLayouts.listing;
     const html = String(
       settingsForm(SETTINGS_FORMS.listingColumnOrder, {
@@ -38,7 +38,7 @@ describe("column order settings forms", () => {
     ]);
   });
 
-  test("shows the saved attendee template without replacing its placeholder", () => {
+  it("shows the saved attendee template without replacing its placeholder", () => {
     const definition = configurableTableLayouts.attendee;
     const saved = "{{ticket}}, {{name}}, {{registered | date: &quot;%Y&quot;}}";
     const html = String(

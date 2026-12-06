@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { packageQuantityLimit } from "#booking/capacity-tree.ts";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
@@ -37,7 +37,7 @@ const packageTree = (
   });
 
 describe("packageQuantityLimit", () => {
-  test("with no limited groups the smallest member limit wins", () => {
+  it("with no limited groups the smallest member limit wins", () => {
     // floor(10/1)=10 and floor(6/2)=3 → 3 whole bundles fit.
     const tree = packageTree(
       new Map([
@@ -54,7 +54,7 @@ describe("packageQuantityLimit", () => {
     ).toBe(3);
   });
 
-  test("a shared limited group can lower the package limit", () => {
+  it("a shared limited group can lower the package limit", () => {
     // Both members sit in group 9 with 5 spots left. One package needs 2+1
     // tickets from that group, so only 1 whole package fits.
     const tree = packageTree(
@@ -79,7 +79,7 @@ describe("packageQuantityLimit", () => {
     ).toBe(1);
   });
 
-  test("a group with no limit does not lower the package limit", () => {
+  it("a group with no limit does not lower the package limit", () => {
     // Group 9 has 4 spots left. Group 8 is absent from the remaining map, so it
     // does not limit the package.
     const tree = packageTree(new Map([[1, 1]]));
@@ -96,7 +96,7 @@ describe("packageQuantityLimit", () => {
     ).toBe(4);
   });
 
-  test("the smallest of several group limits wins", () => {
+  it("the smallest of several group limits wins", () => {
     const tree = packageTree(
       new Map([
         [1, 1],
@@ -124,7 +124,7 @@ describe("packageQuantityLimit", () => {
     ).toBe(2);
   });
 
-  test("a sold-out member yields no whole bundle", () => {
+  it("a sold-out member yields no whole bundle", () => {
     const tree = packageTree(
       new Map([
         [1, 1],
@@ -140,7 +140,7 @@ describe("packageQuantityLimit", () => {
     ).toBe(0);
   });
 
-  test("a non-FIXED member counts as one unit per package", () => {
+  it("a non-FIXED member counts as one unit per package", () => {
     // packageQuantityLimit only ever sees FIXED package members in production; the
     // `: 1` fallback guards a defensive default. A hand-built tree with a
     // BUYER_CHOICE node exercises it: one package needs 1 ticket from group 9.

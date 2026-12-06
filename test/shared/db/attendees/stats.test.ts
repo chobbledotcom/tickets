@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { ActiveListingStats } from "#db/attendee-types.ts";
 import { getActiveListingStats } from "#db/attendees/stats.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -56,7 +56,7 @@ describeWithEnv(
     triggers: true,
   },
   () => {
-    test("returns zeros for empty listings", async () => {
+    it("returns zeros for empty listings", async () => {
       expect(await getActiveListingStats([])).toEqual({
         attendees: 0,
         income: 0,
@@ -98,7 +98,7 @@ describeWithEnv(
     ];
 
     for (const [name, bookings, inactive, expected] of cases) {
-      test(name, async () => {
+      it(name, async () => {
         expect(await statsFor(bookings, inactive)).toEqual(expected);
       });
     }

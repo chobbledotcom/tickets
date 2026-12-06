@@ -2,12 +2,12 @@
  * getter, so a stub on the getter reaches every call. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { squareApi } from "#shared/square/api.ts";
 
 describe("square api seam", () => {
-  test("endLink asks the client's payment-links cancel for the link id", async () => {
+  it("endLink asks the client's payment-links cancel for the link id", async () => {
     const cancelled: string[] = [];
     using _client = stub(squareApi, "getSquareClient", () =>
       Promise.resolve({
@@ -26,7 +26,7 @@ describe("square api seam", () => {
     expect(answer).toEqual({ cancelled_order_id: "order_1" });
   });
 
-  test("readOrder asks the client's orders get for the order id", async () => {
+  it("readOrder asks the client's orders get for the order id", async () => {
     const asked: string[] = [];
     using _client = stub(squareApi, "getSquareClient", () =>
       Promise.resolve({
@@ -43,7 +43,7 @@ describe("square api seam", () => {
     expect(read.status).toBe("found");
   });
 
-  test("readPayment asks the client's payments get for the payment id", async () => {
+  it("readPayment asks the client's payments get for the payment id", async () => {
     const asked: string[] = [];
     using _client = stub(squareApi, "getSquareClient", () =>
       Promise.resolve({
@@ -60,7 +60,7 @@ describe("square api seam", () => {
     expect(read.status).toBe("found");
   });
 
-  test("a null client reads as an unavailable provider", async () => {
+  it("a null client reads as an unavailable provider", async () => {
     using _client = stub(squareApi, "getSquareClient", () =>
       Promise.resolve(null),
     );

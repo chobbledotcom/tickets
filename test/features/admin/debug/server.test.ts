@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { getRuntimeInfo } from "#shared/runtime.ts";
 import { assertAdminHtml, expectHtmlResponse } from "#test-utils/assertions.ts";
@@ -87,24 +87,24 @@ const configureAppleDebug = async (
 
 describeWithEnv("server (admin debug)", { db: true }, () => {
   describe("GET /admin/debug", () => {
-    test("renders debug page when authenticated", async () => {
+    it("renders debug page when authenticated", async () => {
       const response = await adminGet("/admin/debug");
       await expectHtmlResponse(response, 200, "Debug Info");
     });
 
     for (const [name, expected] of Object.entries(SECTION_CONTENT)) {
-      test(name, async () => {
+      it(name, async () => {
         await assertAdminHtml("/admin/debug", ...expected);
       });
     }
 
-    test("shows the actual Deno version it is running on", async () => {
+    it("shows the actual Deno version it is running on", async () => {
       const { denoVersion } = getRuntimeInfo();
       const html = await assertAdminHtml("/admin/debug", "Deno version");
       assertStringIncludes(html, denoVersion);
     });
 
-    test("shows Apple Wallet cert validation as Not set when unconfigured", async () => {
+    it("shows Apple Wallet cert validation as Not set when unconfigured", async () => {
       await assertAdminHtml(
         "/admin/debug",
         debugRow("Pass Type ID", "—"),
@@ -115,14 +115,14 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("does not expose secret keys or full URLs", async () => {
+    it("does not expose secret keys or full URLs", async () => {
       const html = await assertAdminHtml("/admin/debug");
       assert(!html.includes("sk_test_"));
       assert(!html.includes("sk_live_"));
       assert(!html.includes("ntfy.sh"));
     });
 
-    test("shows exact empty and unconfigured values", async () => {
+    it("shows exact empty and unconfigured values", async () => {
       using _env = withEnv({
         DB_URL: undefined,
         NTFY_URL: undefined,
@@ -148,33 +148,33 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows no secrets disclaimer", async () => {
+    it("shows no secrets disclaimer", async () => {
       await assertAdminHtml("/admin/debug", "No secrets or keys are shown");
     });
   });
 
   describe("GET /admin/debug with Stripe configured", () => {
-    test("shows stripe as provider with key and webhook status", async () => {
+    it("shows stripe as provider with key and webhook status", async () => {
       await settings.update.paymentProvider("stripe");
       await activateStripe("whsec_fake", "we_fake", "sk_test_fake");
       await assertAdminHtml("/admin/debug", "stripe", "Configured");
     });
 
-    test("shows Test mode for a test-prefixed key without leaking it", async () => {
+    it("shows Test mode for a test-prefixed key without leaking it", async () => {
       await settings.update.paymentProvider("stripe");
       await settings.update.stripe.secretKey("sk_test_fake");
       const html = await assertAdminHtml("/admin/debug", "Mode", "Test");
       assert(!html.includes("sk_test_fake"));
     });
 
-    test("shows Live mode for a live-prefixed key", async () => {
+    it("shows Live mode for a live-prefixed key", async () => {
       await settings.update.paymentProvider("stripe");
       await settings.update.stripe.secretKey("sk_live_fake");
       const html = await assertAdminHtml("/admin/debug", "Live");
       assert(!html.includes("sk_live_fake"));
     });
 
-    test("shows an em dash for mode when no key is set", async () => {
+    it("shows an em dash for mode when no key is set", async () => {
       await settings.update.paymentProvider("stripe");
       await assertAdminHtml(
         "/admin/debug",
@@ -186,13 +186,13 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
   });
 
   describe("GET /admin/debug with Square configured", () => {
-    test("shows square as provider with webhook status", async () => {
+    it("shows square as provider with webhook status", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.webhookSignatureKey("sig_fake");
       await assertAdminHtml("/admin/debug", "square");
     });
 
-    test("shows Live mode when sandbox is disabled", async () => {
+    it("shows Live mode when sandbox is disabled", async () => {
       await settings.update.paymentProvider("square");
       await assertAdminHtml(
         "/admin/debug",
@@ -202,7 +202,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows Sandbox mode when sandbox is enabled", async () => {
+    it("shows Sandbox mode when sandbox is enabled", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.sandbox(true);
       await assertAdminHtml("/admin/debug", "square", "Mode", "Sandbox");
@@ -210,14 +210,14 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
   });
 
   describe("GET /admin/debug with SumUp configured", () => {
-    test("shows sumup as provider with key and webhook status", async () => {
+    it("shows sumup as provider with key and webhook status", async () => {
       await settings.update.paymentProvider("sumup");
       await settings.update.sumup.apiKey("sk_test_fake");
       await settings.update.sumup.merchantCode("MC_fake");
       await assertAdminHtml("/admin/debug", "sumup", "Configured");
     });
 
-    test("shows an em dash for a SumUp key, which names no mode", async () => {
+    it("shows an em dash for a SumUp key, which names no mode", async () => {
       await settings.update.paymentProvider("sumup");
       await settings.update.sumup.apiKey("sup_sk_fake");
       await assertAdminHtml("/admin/debug", "sumup", "Mode", "—");
@@ -225,7 +225,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
   });
 
   describe("GET /admin/debug with Apple Wallet DB config", () => {
-    test("shows Database as source with valid cert status", async () => {
+    it("shows Database as source with valid cert status", async () => {
       await configureAppleDebug();
       await assertAdminHtml(
         "/admin/debug",
@@ -237,7 +237,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows Invalid PEM for bad certificate data", async () => {
+    it("shows Invalid PEM for bad certificate data", async () => {
       await Promise.all([
         settings.update.appleWallet.passTypeId("pass.com.test.tickets"),
         settings.update.appleWallet.teamId("TESTTEAM01"),
@@ -253,7 +253,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows a non-RSA WWDR intermediate as valid", async () => {
+    it("shows a non-RSA WWDR intermediate as valid", async () => {
       await configureAppleDebug();
       await settings.update.appleWallet.wwdrCert(nonRsaCertificatePem());
       await assertAdminHtml(
@@ -262,7 +262,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows a valid certificate beside an invalid key", async () => {
+    it("shows a valid certificate beside an invalid key", async () => {
       await configureAppleDebug("not-a-valid-pem");
       await assertAdminHtml(
         "/admin/debug",
@@ -271,7 +271,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows an invalid certificate beside a valid key", async () => {
+    it("shows an invalid certificate beside a valid key", async () => {
       await configureAppleDebug();
       await settings.update.appleWallet.signingCert("not-a-valid-pem");
       await assertAdminHtml(
@@ -281,7 +281,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows when the signing certificate and key do not match", async () => {
+    it("shows when the signing certificate and key do not match", async () => {
       await configureAppleDebug(getMismatchedAppleWalletKey());
       await assertAdminHtml(
         "/admin/debug",
@@ -292,7 +292,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
   });
 
   describe("GET /admin/debug with Google Wallet section", () => {
-    test("shows Google Wallet section when unconfigured", async () => {
+    it("shows Google Wallet section when unconfigured", async () => {
       await assertAdminHtml(
         "/admin/debug",
         "Google Wallet",
@@ -304,7 +304,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
   });
 
   describe("GET /admin/debug with Google Wallet DB config", () => {
-    test("shows Database as source with valid key status", async () => {
+    it("shows Database as source with valid key status", async () => {
       const creds = await generateGoogleTestCreds();
       await Promise.all([
         settings.update.googleWallet.issuerId(creds.issuerId),
@@ -321,7 +321,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows Invalid key for bad private key data", async () => {
+    it("shows Invalid key for bad private key data", async () => {
       await Promise.all([
         settings.update.googleWallet.issuerId("1234567890"),
         settings.update.googleWallet.serviceAccountEmail(
@@ -337,7 +337,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
   });
 
   describe("Site section", () => {
-    test("shows site configuration rows with values from setup", async () => {
+    it("shows site configuration rows with values from setup", async () => {
       await assertAdminHtml(
         "/admin/debug",
         "Site",
@@ -355,11 +355,11 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
       );
     });
 
-    test("shows Hidden/Disabled badges when features are off", async () => {
+    it("shows Hidden/Disabled badges when features are off", async () => {
       await assertAdminHtml("/admin/debug", "Hidden", "Disabled");
     });
 
-    test("shows Visible/Enabled badges and the booking fee when features are on", async () => {
+    it("shows Visible/Enabled badges and the booking fee when features are on", async () => {
       await getTestSession();
       await Promise.all([
         enablePublicSite(),

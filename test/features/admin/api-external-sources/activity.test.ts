@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -38,7 +38,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
   ];
 
   describe("link activity lines", () => {
-    test("a create, an update, and a delete each log their line once", async () => {
+    it("a create, an update, and a delete each log their line once", async () => {
       const { listingId, sourceId } = await sourceAndListing();
       const link = await createLink(sourceId, {
         external_id: "INV-7",
@@ -70,7 +70,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
       ]);
     });
 
-    test("a link with no external id names its record", async () => {
+    it("a link with no external id names its record", async () => {
       const { listingId, sourceId } = await sourceAndListing();
       await createLink(sourceId, { link_id: listingId, link_type: "listing" });
       expect(await activityMessages()).toEqual([
@@ -90,7 +90,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
       });
     };
 
-    test("an update refuses an empty name, not keeping the stored one", async () => {
+    it("an update refuses an empty name, not keeping the stored one", async () => {
       await expectApiError(
         putNewSource({ name: "" }),
         400,
@@ -98,7 +98,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
       );
     });
 
-    test("an update refuses an empty URL pattern, not keeping the stored one", async () => {
+    it("an update refuses an empty URL pattern, not keeping the stored one", async () => {
       await expectApiError(
         putNewSource({ url_pattern: "" }),
         400,
@@ -106,7 +106,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
       );
     });
 
-    test("a links read refuses a record id without its kind", async () => {
+    it("a links read refuses a record id without its kind", async () => {
       const { sourceId } = await sourceAndListing();
       await expectApiError(
         apiRequest(`${linksPath(sourceId)}?link_id=1`),
@@ -115,7 +115,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
       );
     });
 
-    test("a lookup refuses an external id of only spaces", async () => {
+    it("a lookup refuses an external id of only spaces", async () => {
       await expectApiError(
         apiRequest("/api/admin/external-sources/lookup?external_id=%20%20"),
         400,

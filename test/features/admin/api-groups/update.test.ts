@@ -2,7 +2,7 @@
 // page (groups.ts). Kept in the mutation gate's changed set so groups.ts's
 // whole-file mutants meet their real covering tests.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -51,7 +51,7 @@ const expectGroupChange = async (
 
 describeWithEnv("Admin API - Groups", { db: true }, () => {
   describe("PUT /api/admin/groups/:groupId", () => {
-    test("updates group name", async () => {
+    it("updates group name", async () => {
       const group = await createTestGroup({ name: "Old Group" });
 
       await expectGroup(
@@ -67,7 +67,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
     // Role parity with the group edit page: it admits content admins (owner,
     // manager, editor — areas-a-l.ts "groups"), so an editor updates through
     // the API too, and a role below content is refused.
-    test("admits an editor cookie session", async () => {
+    it("admits an editor cookie session", async () => {
       const group = await createTestGroup({ name: "Editor Edit" });
       const editor = await createTestEditorSession();
 
@@ -78,7 +78,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("refuses an agent with 403 and changes nothing", async () => {
+    it("refuses an agent with 403 and changes nothing", async () => {
       const group = await createTestGroup({ name: "Agent Edit" });
       const agent = await createTestAgentSession();
 
@@ -88,7 +88,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect(row?.name).toBe("Agent Edit");
     });
 
-    test("refuses a malformed catalog field, naming the field", async () => {
+    it("refuses a malformed catalog field, naming the field", async () => {
       const group = await createTestGroup({ name: "Catalog Guard" });
 
       await expectApiError(
@@ -101,7 +101,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("updates slug", async () => {
+    it("updates slug", async () => {
       await expectGroupChange(
         { name: "Slug Group" },
         { slug: "custom-slug" },
@@ -109,7 +109,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("updates max_attendees and terms", async () => {
+    it("updates max_attendees and terms", async () => {
       await expectGroupChange(
         { maxAttendees: 10, name: "Update Fields" },
         { max_attendees: 100, terms_and_conditions: "Updated terms" },
@@ -121,7 +121,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("updates description", async () => {
+    it("updates description", async () => {
       await expectGroupChange(
         { name: "Desc Group" },
         { description: "New description" },
@@ -132,7 +132,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("preserves description when not provided in update", async () => {
+    it("preserves description when not provided in update", async () => {
       const created = await expectGroup(
         postJson("/api/admin/groups", {
           description: "Keep this",
@@ -151,7 +151,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("updates hidden flag", async () => {
+    it("updates hidden flag", async () => {
       const group = await createTestGroup({ name: "Toggle Group" });
 
       for (const hidden of [true, false]) {
@@ -163,7 +163,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       }
     });
 
-    test("rejects a malformed catalog field without changing the group", async () => {
+    it("rejects a malformed catalog field without changing the group", async () => {
       const group = await createTestGroup({ maxAttendees: 12 });
 
       await expectApiError(
@@ -175,7 +175,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect((await records.groups.find(group.id))?.maxAttendees).toBe(12);
     });
 
-    test("returns 404 when the group vanishes during update", async () => {
+    it("returns 404 when the group vanishes during update", async () => {
       const group = await createTestGroup({ name: "Vanishing group" });
       await getDb().execute(
         sql`CREATE TRIGGER delete_group_during_update
@@ -199,12 +199,12 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       }
     });
 
-    test("rejects empty name", async () => {
+    it("rejects empty name", async () => {
       const group = await createTestGroup();
       await expectRejectsEmptyName(groupPath(group.id));
     });
 
-    test("rejects duplicate slug", async () => {
+    it("rejects duplicate slug", async () => {
       const group1 = await createTestGroup({ name: "Group One" });
       const group2 = await createTestGroup({ name: "Group Two" });
 

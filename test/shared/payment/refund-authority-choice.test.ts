@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { markRefundCompleted } from "#payment/refund-authority.ts";
 import {
   markRefundOwnerChoiceNeeded,
@@ -25,7 +25,7 @@ const notSentConflict = {
 };
 
 describe("payment > refund authority owner choice", () => {
-  test("an ambiguous keyless arm ends in a required choice, never a retry", () => {
+  it("an ambiguous keyless arm ends in a required choice, never a retry", () => {
     const choice = markRefundOwnerChoiceNeeded(
       keylessArmedRefundForTest(),
       180,
@@ -46,7 +46,7 @@ describe("payment > refund authority owner choice", () => {
     ).toThrow("cannot start from ready");
   });
 
-  test("each unresolved-money reason declares its allowed source states", () => {
+  it("each unresolved-money reason declares its allowed source states", () => {
     const keyless = keylessArmedRefundForTest();
     const keyed = keyedObservingRefundForTest();
 
@@ -94,7 +94,7 @@ describe("payment > refund authority owner choice", () => {
     ).toThrow("cannot start from ready");
   });
 
-  test("fresh provider conflict replaces only ordinary owner work", () => {
+  it("fresh provider conflict replaces only ordinary owner work", () => {
     const completed = markRefundCompleted(
       readyRefundForTest("keyless"),
       170,
@@ -147,7 +147,7 @@ describe("payment > refund authority owner choice", () => {
     });
   });
 
-  test("new provider evidence replaces an open check with a newer revision", () => {
+  it("new provider evidence replaces an open check with a newer revision", () => {
     const firstCheck = markRefundProviderConflict(
       keylessArmedRefundForTest(),
       180,
@@ -174,7 +174,7 @@ describe("payment > refund authority owner choice", () => {
     });
   });
 
-  test("provider-returned choice makes local recording due", () => {
+  it("provider-returned choice makes local recording due", () => {
     const choice = markRefundOwnerChoiceNeeded(
       keylessArmedRefundForTest(),
       180,
@@ -193,7 +193,7 @@ describe("payment > refund authority owner choice", () => {
     });
   });
 
-  test("provider-not-sent choice authorizes exactly one new keyless generation", () => {
+  it("provider-not-sent choice authorizes exactly one new keyless generation", () => {
     const choice = markRefundOwnerChoiceNeeded(
       keylessArmedRefundForTest(),
       180,
@@ -219,7 +219,7 @@ describe("payment > refund authority owner choice", () => {
     });
   });
 
-  test("a new generation cannot change the provider's send capability", () => {
+  it("a new generation cannot change the provider's send capability", () => {
     const choice = markRefundOwnerChoiceNeeded(
       keylessArmedRefundForTest(),
       180,
@@ -239,7 +239,7 @@ describe("payment > refund authority owner choice", () => {
     ).toThrow("Owner choice must keep the provider capability");
   });
 
-  test("a not-sent keyed choice starts a new finite keyed generation", () => {
+  it("a not-sent keyed choice starts a new finite keyed generation", () => {
     const choice = markRefundOwnerChoiceNeeded(
       keyedObservingRefundForTest(),
       510,
@@ -266,7 +266,7 @@ describe("payment > refund authority owner choice", () => {
     });
   });
 
-  test("provider conflicts separate real choices from provider checks", () => {
+  it("provider conflicts separate real choices from provider checks", () => {
     const notSent = markRefundProviderConflict(
       keylessArmedRefundForTest(),
       180,

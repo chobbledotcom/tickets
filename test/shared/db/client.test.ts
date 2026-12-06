@@ -1,6 +1,6 @@
 import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { DATABASE_MAX_ATTEMPTS } from "#db/busy-error.ts";
 import {
@@ -36,13 +36,13 @@ const emptyResultSet = (): ResultSet => ({
 describe("DATABASE_MAX_ATTEMPTS", () => {
   // The refund budgets size themselves from this number, so it has to match
   // what the client really does: one try, then the 50/150/350ms ladder.
-  test("counts the first try plus every wait on the remote ladder", () => {
+  it("counts the first try plus every wait on the remote ladder", () => {
     expect(DATABASE_MAX_ATTEMPTS).toBe(4);
   });
 });
 
 describeWithEnv("invalidateForSql fallback path", { db: true }, () => {
-  test("UPDATE with unparseable SET fires column-gated invalidators unconditionally", async () => {
+  it("UPDATE with unparseable SET fires column-gated invalidators unconditionally", async () => {
     let fired = 0;
     const unregister = registerTableInvalidation(
       ["t"],
@@ -64,7 +64,7 @@ describeWithEnv("invalidateForSql fallback path", { db: true }, () => {
     }
   });
 
-  test("REPLACE INTO invalidates the target table", async () => {
+  it("REPLACE INTO invalidates the target table", async () => {
     let fired = 0;
     const unregister = registerTableInvalidation(["settings"], () => {
       fired++;
@@ -81,20 +81,20 @@ describeWithEnv("invalidateForSql fallback path", { db: true }, () => {
 });
 
 describeWithEnv("db > client", { db: true }, () => {
-  test("getDb throws error when DB_URL is not set", () => {
+  it("getDb throws error when DB_URL is not set", () => {
     setDb(null);
     using _env = withEnv({ DB_URL: undefined });
     expect(() => getDb()).toThrow("DB_URL environment variable is required");
   });
 
-  test("getDb creates client when db is null", () => {
+  it("getDb creates client when db is null", () => {
     setDb(null);
     using _env = withEnv({ DB_URL: ":memory:" });
     const client = getDb();
     expect(typeof client.execute).toBe("function");
   });
 
-  test("getDb returns existing client when db is set", () => {
+  it("getDb returns existing client when db is set", () => {
     const client1 = getDb();
     const client2 = getDb();
     expect(client1).toBe(client2);
@@ -121,7 +121,7 @@ describeWithEnv("db > client", { db: true }, () => {
     }
   };
 
-  test("primary read scopes use remote write mode and local read mode", async () => {
+  it("primary read scopes use remote write mode and local read mode", async () => {
     const { modes, result } = await batchModesWhile(async () => {
       await queryBatch([sql`SELECT 1`]);
       {
@@ -137,7 +137,7 @@ describeWithEnv("db > client", { db: true }, () => {
     expect(modes).toEqual(["read", "write", "write"]);
   });
 
-  test("a read outside a primary scope is left to a replica", async () => {
+  it("a read outside a primary scope is left to a replica", async () => {
     const { modes, result } = await batchModesWhile(async () => {
       using _env = withEnv({ DB_URL: "libsql://primary.test" });
       return await queryAll<{ one: number }>(sql`SELECT 1 AS one`);
@@ -148,7 +148,7 @@ describeWithEnv("db > client", { db: true }, () => {
     expect(modes).toEqual([]);
   });
 
-  test("queryOne returns null for an expected miss", async () => {
+  it("queryOne returns null for an expected miss", async () => {
     expect(
       await queryOne(
         sql`SELECT value FROM settings WHERE key = ${"missing-query-one-test"}`,
@@ -184,7 +184,7 @@ describeWithEnv("db > client", { db: true }, () => {
   ];
 
   for (const { name, read, message } of missingRowCases) {
-    test(name, async () => {
+    it(name, async () => {
       await expect(read()).rejects.toThrow(message);
     });
   }
@@ -205,7 +205,7 @@ describeWithEnv("db > client", { db: true }, () => {
   ];
 
   for (const [name, key, read] of singularReaders) {
-    test(name, async () => {
+    it(name, async () => {
       await seedSetting(key, "found");
       const row = await read(
         sql`SELECT value FROM settings WHERE key = ${key}`,
@@ -215,7 +215,7 @@ describeWithEnv("db > client", { db: true }, () => {
     });
   }
 
-  test("queryAllPrimary returns every matching row from the primary", async () => {
+  it("queryAllPrimary returns every matching row from the primary", async () => {
     await seedSetting("query_all_primary_a", "first");
     await seedSetting("query_all_primary_b", "second");
     const rows = await queryAllPrimary<{ value: string }>(
@@ -226,7 +226,7 @@ describeWithEnv("db > client", { db: true }, () => {
     expect(rows.map(({ value }) => value)).toEqual(["first", "second"]);
   });
 
-  test("rowExists is true when the probe matches a row", async () => {
+  it("rowExists is true when the probe matches a row", async () => {
     await seedSetting("exists_test", "x");
     expect(
       await rowExists(
@@ -235,7 +235,7 @@ describeWithEnv("db > client", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("rowExists is false when no row matches", async () => {
+  it("rowExists is false when no row matches", async () => {
     expect(
       await rowExists(
         sql`SELECT 1 FROM settings WHERE key = ${"missing_key"} LIMIT 1`,
@@ -243,14 +243,14 @@ describeWithEnv("db > client", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("executeReturningRow reads back the written row", async () => {
+  it("executeReturningRow reads back the written row", async () => {
     const row = await executeReturningRow<{ value: string }>(
       sql`INSERT INTO settings (key, value) VALUES ('returning_test', 'x') RETURNING value`,
     );
     expect(row).toEqual({ value: "x" });
   });
 
-  test("executeReturningRow throws when the write returned no row", async () => {
+  it("executeReturningRow throws when the write returned no row", async () => {
     await expect(
       executeReturningRow(
         sql`UPDATE settings SET value = 'y' WHERE key = ${"missing_key"} RETURNING value`,

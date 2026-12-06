@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import {
   type BookingResult,
@@ -62,12 +62,12 @@ const bookDirect = async (
 
 describeWithEnv("processBooking", { db: true, triggers: true }, () => {
   describe("free and provider-less direct bookings", () => {
-    test("creates a free attendee that owes nothing", async () => {
+    it("creates a free attendee that owes nothing", async () => {
       const attendee = await bookDirect(0);
       expect(attendee.remaining_balance).toBe(0);
     });
 
-    test("records the full listing value as owed without a provider", async () => {
+    it("records the full listing value as owed without a provider", async () => {
       const attendee = await bookDirect(1500);
       expect(attendee.remaining_balance).toBe(1500);
       // The owed ledger poster writes a gross `sale` leg with nothing paid, so
@@ -78,7 +78,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       ).toBe(1500);
     });
 
-    test("records even a one-penny owed balance in the ledger", async () => {
+    it("records even a one-penny owed balance in the ledger", async () => {
       // The `remainingBalance > 0` gate must fire for the smallest non-zero
       // balance (a £0.01 listing): any positive value posts the owed leg.
       const attendee = await bookDirect(1);
@@ -87,23 +87,23 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       ).toBe(1);
     });
 
-    test("records a custom price as owed without a provider", async () => {
+    it("records a custom price as owed without a provider", async () => {
       const attendee = await bookDirect(1000, 3, 1500);
       expect(attendee.remaining_balance).toBe(4500);
     });
 
-    test("books an explicit free custom price directly with a provider", async () => {
+    it("books an explicit free custom price directly with a provider", async () => {
       await setupStripe();
       const attendee = await bookDirect(1000, 1, 0);
       expect(attendee.remaining_balance).toBe(0);
     });
 
-    test("scales the owed balance by the booked quantity", async () => {
+    it("scales the owed balance by the booked quantity", async () => {
       const attendee = await bookDirect(1000, 3);
       expect(attendee.remaining_balance).toBe(3000);
     });
 
-    test("returns sold_out when capacity is exhausted without a provider", async () => {
+    it("returns sold_out when capacity is exhausted without a provider", async () => {
       // No provider configured: the provider-less path still preflights capacity
       // via createAttendeeAtomic, which returns capacity_exceeded when sold out.
       const listing = await createTestListing({
@@ -117,7 +117,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
   });
 
   describe("paid checkout through a provider", () => {
-    test("returns the provider's checkout URL with a single priced item", async () => {
+    it("returns the provider's checkout URL with a single priced item", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -153,7 +153,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       ]);
     });
 
-    test("returns sold_out and skips the provider when capacity is exhausted", async () => {
+    it("returns sold_out and skips the provider when capacity is exhausted", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 1,
@@ -176,7 +176,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       expect(calls()).toBe(0);
     });
 
-    test("returns checkout_failed with no error when the provider yields null", async () => {
+    it("returns checkout_failed with no error when the provider yields null", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -194,7 +194,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       });
     });
 
-    test("returns checkout_refused carrying the provider error message", async () => {
+    it("returns checkout_refused carrying the provider error message", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -215,7 +215,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       });
     });
 
-    test("threads a pay-more custom price into the checkout item unit price", async () => {
+    it("threads a pay-more custom price into the checkout item unit price", async () => {
       await setupStripe();
       const listing = await createTestListing({
         canPayMore: true,
@@ -242,7 +242,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
   });
 
   describe("listingHasSpots", () => {
-    test("is true while capacity remains and false once sold out", async () => {
+    it("is true while capacity remains and false once sold out", async () => {
       const listing = await createTestListing({
         maxAttendees: 1,
         unitPrice: 0,
@@ -257,7 +257,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
   describe("registration webhook", () => {
     const fetchSpy = stubWebhookFetch();
 
-    test("says the person booked online", async () => {
+    it("says the person booked online", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 0,

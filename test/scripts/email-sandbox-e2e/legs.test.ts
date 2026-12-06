@@ -1,7 +1,7 @@
 /** Direct tests for the email leg table and its env resolution. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseEmailTarget,
   resolveEmailLeg,
@@ -10,7 +10,7 @@ import { VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describe("resolveEmailLeg", () => {
-  test("skips a leg whose on-switch secret is unset", () => {
+  it("skips a leg whose on-switch secret is unset", () => {
     using _env = withEnv({ RESEND_API_KEY: undefined });
     expect(resolveEmailLeg("resend")).toEqual({
       reason: "RESEND_API_KEY is not set",
@@ -18,7 +18,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("treats a blank on-switch secret as unset, like a missing Actions secret", () => {
+  it("treats a blank on-switch secret as unset, like a missing Actions secret", () => {
     using _env = withEnv({ MAILGUN_EU_API_KEY: "  " });
     expect(resolveEmailLeg("mailgun-eu")).toEqual({
       reason: "MAILGUN_EU_API_KEY is not set",
@@ -26,7 +26,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("readies resend on the key alone, with the documented safe addresses", () => {
+  it("readies resend on the key alone, with the documented safe addresses", () => {
     using _env = withEnv({
       RESEND_API_KEY: " re_test_123 ",
       RESEND_FROM: undefined,
@@ -43,7 +43,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("lets a secret override each default address", () => {
+  it("lets a secret override each default address", () => {
     using _env = withEnv({
       RESEND_API_KEY: "re_test_123",
       RESEND_FROM: "sender@verified.example.com",
@@ -60,7 +60,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("readies postmark with the blackhole discard address by default", () => {
+  it("readies postmark with the blackhole discard address by default", () => {
     using _env = withEnv({
       POSTMARK_FROM: "sender@example.com",
       POSTMARK_SERVER_TOKEN: "POSTMARK_API_TEST",
@@ -77,7 +77,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("readies sendgrid with the sink recipient by default", () => {
+  it("readies sendgrid with the sink recipient by default", () => {
     using _env = withEnv({
       SENDGRID_API_KEY: "SG.key",
       SENDGRID_FROM: "verified@example.com",
@@ -94,7 +94,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("breaks a switched-on leg whose required sender is unset", () => {
+  it("breaks a switched-on leg whose required sender is unset", () => {
     using _env = withEnv({
       SENDGRID_API_KEY: "SG.key",
       SENDGRID_FROM: "",
@@ -105,7 +105,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("breaks a switched-on leg whose sender is not an email address", () => {
+  it("breaks a switched-on leg whose sender is not an email address", () => {
     using _env = withEnv({
       POSTMARK_FROM: "not-an-address",
       POSTMARK_SERVER_TOKEN: "token",
@@ -116,7 +116,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("breaks a switched-on mailgun leg whose recipient is unset", () => {
+  it("breaks a switched-on mailgun leg whose recipient is unset", () => {
     using _env = withEnv({
       MAILGUN_EU_API_KEY: "key-abc",
       MAILGUN_EU_FROM: "e2e@sandbox123.mailgun.org",
@@ -128,7 +128,7 @@ describe("resolveEmailLeg", () => {
     });
   });
 
-  test("names the US region's secrets on the mailgun-us leg", () => {
+  it("names the US region's secrets on the mailgun-us leg", () => {
     using _env = withEnv({
       MAILGUN_US_API_KEY: "key-us",
       MAILGUN_US_FROM: "e2e@mg.example.com",
@@ -147,17 +147,17 @@ describe("resolveEmailLeg", () => {
 });
 
 describe("parseEmailTarget", () => {
-  test("selects every provider by default, in the production order", () => {
+  it("selects every provider by default, in the production order", () => {
     expect(parseEmailTarget(undefined)).toEqual([...VALID_EMAIL_PROVIDERS]);
     expect(parseEmailTarget("all")).toEqual([...VALID_EMAIL_PROVIDERS]);
   });
 
-  test("selects one named provider, case-insensitively", () => {
+  it("selects one named provider, case-insensitively", () => {
     expect(parseEmailTarget("RESEND")).toEqual(["resend"]);
     expect(parseEmailTarget("mailgun-eu")).toEqual(["mailgun-eu"]);
   });
 
-  test("refuses an unknown target and names the expected ones", () => {
+  it("refuses an unknown target and names the expected ones", () => {
     expect(() => parseEmailTarget("stripe")).toThrow(
       'unknown target "stripe" (expected all|mailgun-eu|mailgun-us|postmark|resend|sendgrid)',
     );

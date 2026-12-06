@@ -4,7 +4,7 @@
  *  file stays under the ~400-line target. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { t } from "#i18n";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,7 +16,7 @@ import {
 } from "./arrange.ts";
 
 describeWithEnv("db > groups > package member caps", { db: true }, () => {
-  test("turning an ordinary group into a package judges stored members", async () => {
+  it("turning an ordinary group into a package judges stored members", async () => {
     // The member stored the default pick count of one; the listing sells at
     // least two per purchase. Enabling the package without submitting
     // members keeps the stored count, so the write refuses it.
@@ -31,7 +31,7 @@ describeWithEnv("db > groups > package member caps", { db: true }, () => {
     );
   });
 
-  test("the group write refuses a pick count above the member's cap", async () => {
+  it("the group write refuses a pick count above the member's cap", async () => {
     const { run } = await arrangeGroupWrite("Single Seat", 2, 1);
 
     await expect(run()).rejects.toThrow(
@@ -43,7 +43,7 @@ describeWithEnv("db > groups > package member caps", { db: true }, () => {
     );
   });
 
-  test("the group write allows a pick count at the cap", async () => {
+  it("the group write allows a pick count at the cap", async () => {
     const { group, run } = await arrangeGroupWrite("Pair Seat", 2, 2);
 
     await run();
@@ -53,7 +53,7 @@ describeWithEnv("db > groups > package member caps", { db: true }, () => {
     ]);
   });
 
-  test("the listing side refuses a stored pick count its lowered cap breaks", async () => {
+  it("the listing side refuses a stored pick count its lowered cap breaks", async () => {
     const { group, member } = await arrangeStoredMember("Stored Member", 2, 1);
 
     expect(await judgeListingMembership(member.id, group.id)).toEqual({
@@ -66,7 +66,7 @@ describeWithEnv("db > groups > package member caps", { db: true }, () => {
     });
   });
 
-  test("the listing side allows a stored pick count at the cap", async () => {
+  it("the listing side allows a stored pick count at the cap", async () => {
     const { group, member } = await arrangeStoredMember("Kept Member", 2, 2);
 
     expect(await judgeListingMembership(member.id, group.id)).toEqual({

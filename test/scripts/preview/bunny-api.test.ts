@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type DatabaseId,
   type PreviewApi,
@@ -262,7 +262,7 @@ const ANSWERS: Answer[] = [
 
 describe("previewApi", () => {
   for (const check of CHECKS) {
-    test(check.name, async () => {
+    it(check.name, async () => {
       const bunny = seededBunny(check);
 
       expect(await check.run(apiOn(bunny))).toEqual(check.expected);
@@ -270,7 +270,7 @@ describe("previewApi", () => {
     });
   }
 
-  test("names the call and the status when Bunny refuses it", async () => {
+  it("names the call and the status when Bunny refuses it", async () => {
     const bunny = fakeBunny({
       fails: {
         "GET /database/v1/config": 500,
@@ -296,7 +296,7 @@ describe("previewApi", () => {
     });
   });
 
-  test("refuses to allow cookies on a pull zone that Bunny does not know", async () => {
+  it("refuses to allow cookies on a pull zone that Bunny does not know", async () => {
     expect(await apiOn(fakeBunny()).allowCookies(zone(9))).toEqual({
       error: "Allow pull zone cookies failed (404): no pull zone",
       ok: false,
@@ -304,14 +304,14 @@ describe("previewApi", () => {
   });
 
   for (const answer of ANSWERS) {
-    test(answer.name, async () => {
+    it(answer.name, async () => {
       expect(await answer.run(apiAnswering(answer.text))).toEqual(
         answer.expected,
       );
     });
   }
 
-  test("sends the account key on every request", async () => {
+  it("sends the account key on every request", async () => {
     const seen: (string | undefined)[] = [];
     const bunny = fakeBunny();
     const api = previewApi({

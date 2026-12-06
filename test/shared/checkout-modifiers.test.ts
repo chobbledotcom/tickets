@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   allocateDiscount,
   applyModifiers,
@@ -49,7 +49,7 @@ describe("applyModifiers", () => {
     }),
   ];
 
-  test("charges a percentage on the whole-order subtotal", () => {
+  it("charges a percentage on the whole-order subtotal", () => {
     const result = applyModifiers(lines, [
       modifier({ kind: "percent", listingIds: null, value: 10 }),
     ]);
@@ -69,7 +69,7 @@ describe("applyModifiers", () => {
     expect(result.modifierTotal).toBe(450);
   });
 
-  test("scopes a percentage to only the listed items", () => {
+  it("scopes a percentage to only the listed items", () => {
     const result = applyModifiers(lines, [
       modifier({ kind: "percent", listingIds: [1], value: 10 }),
     ]);
@@ -85,7 +85,7 @@ describe("applyModifiers", () => {
     expect(result.modifierTotal).toBe(200);
   });
 
-  test("scopes a percentage across a group-sized listing set", () => {
+  it("scopes a percentage across a group-sized listing set", () => {
     const result = applyModifiers(lines, [
       modifier({ kind: "percent", listingIds: [1, 2], value: 10 }),
     ]);
@@ -100,7 +100,7 @@ describe("applyModifiers", () => {
     expect(result.modifierTotal).toBe(450);
   });
 
-  test("multiplies a fixed add-on by its quantity in the total", () => {
+  it("multiplies a fixed add-on by its quantity in the total", () => {
     const result = applyModifiers(lines, [
       modifier({ kind: "fixed", quantity: 3, value: 500 }),
     ]);
@@ -123,7 +123,7 @@ describe("applyModifiers", () => {
     expect(result.modifierTotal).toBe(1500);
   });
 
-  test("treats a zero-delta modifier as a no-op", () => {
+  it("treats a zero-delta modifier as a no-op", () => {
     const result = applyModifiers(lines, [
       modifier({ kind: "percent", value: 0 }),
     ]);
@@ -142,7 +142,7 @@ describe("applyModifiers", () => {
     expect(result.modifierTotal).toBe(0);
   });
 
-  test("reduces only the in-scope lines for a scoped discount", () => {
+  it("reduces only the in-scope lines for a scoped discount", () => {
     const result = applyModifiers(lines, [
       modifier({ kind: "percent", listingIds: [1], value: -10 }),
     ]);
@@ -167,7 +167,7 @@ describe("applyModifiers", () => {
     expect(result.modifierTotal).toBe(-200);
   });
 
-  test("records only the clamped amount for an oversized discount", () => {
+  it("records only the clamped amount for an oversized discount", () => {
     const result = applyModifiers(
       [line({ quantity: 2 })],
       [modifier({ kind: "fixed", value: -5000 })],
@@ -190,29 +190,29 @@ describe("applyModifiers", () => {
 });
 
 describe("allocateDiscount", () => {
-  test("is a no-op for a zero amount", () => {
+  it("is a no-op for a zero amount", () => {
     expect(allocateDiscount([100, 200], 0)).toEqual([100, 200]);
   });
 
-  test("is a no-op when there is nothing to discount", () => {
+  it("is a no-op when there is nothing to discount", () => {
     expect(allocateDiscount([0, 0], 50)).toEqual([0, 0]);
   });
 
-  test("removes exactly the discount, proportionally", () => {
+  it("removes exactly the discount, proportionally", () => {
     expect(allocateDiscount([1000, 1000, 2500], 450)).toEqual([900, 900, 2250]);
   });
 
-  test("hands leftover minor units to the largest remainders", () => {
+  it("hands leftover minor units to the largest remainders", () => {
     expect(allocateDiscount([1000, 1000, 1000], 100)).toEqual([966, 967, 967]);
   });
 
-  test("clamps a discount larger than the total to zero", () => {
+  it("clamps a discount larger than the total to zero", () => {
     expect(allocateDiscount([100, 100], 500)).toEqual([0, 0]);
   });
 });
 
 describe("lineListPrice", () => {
-  test("is unit price multiplied by quantity (gross list price)", () => {
+  it("is unit price multiplied by quantity (gross list price)", () => {
     expect(
       lineListPrice(line({ item: item({ unitPrice: 500 }), quantity: 4 })),
     ).toBe(2000);

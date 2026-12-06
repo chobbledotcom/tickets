@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { type EditorState, TextSelection } from "prosemirror-state";
 import {
   createEditorState,
@@ -39,7 +39,7 @@ const itemActive = (key: string, state: EditorState): boolean =>
   TOOLBAR_ITEMS.find((item) => item.key === key)!.isActive(state);
 
 describe("markdown editor toolbar", () => {
-  test("renders the formatting controls above the editor", () => {
+  it("renders the formatting controls above the editor", () => {
     const { window } = enhanced("hello");
     expect(
       window.document.querySelector(".md-editor .md-toolbar"),
@@ -72,7 +72,7 @@ describe("markdown editor toolbar", () => {
     ]);
   });
 
-  test("its buttons preserve the editor selection via mousedown", () => {
+  it("its buttons preserve the editor selection via mousedown", () => {
     const { window } = enhanced("hello");
     const event = new window.Event("mousedown", {
       bubbles: true,
@@ -82,7 +82,7 @@ describe("markdown editor toolbar", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  test("isActive predicates return strict booleans per control", () => {
+  it("isActive predicates return strict booleans per control", () => {
     expect(itemActive("bold", stateAt("**bb**", 2))).toBe(true);
     expect(itemActive("bold", stateAt("plain", 3))).toBe(false);
     expect(itemActive("italic", stateAt("*ii*", 2))).toBe(true);
@@ -99,14 +99,14 @@ describe("markdown editor toolbar", () => {
     expect(itemActive("heading", stateAt("# one", 3))).toBe(false);
   });
 
-  test("highlights the controls active at the caret on load", () => {
+  it("highlights the controls active at the caret on load", () => {
     // Exercises the initial toolbar refresh: the caret opens in the heading.
     const { window } = enhanced("## Head");
     expect(isActive(toolbarButton(window, "heading"))).toBe(true);
     expect(isActive(toolbarButton(window, "bold"))).toBe(false);
   });
 
-  test("the bold button wraps the selection in strong and syncs the textarea", () => {
+  it("the bold button wraps the selection in strong and syncs the textarea", () => {
     const { handle, textarea, window } = enhanced("hello");
     select(handle.view, 1, 6);
     toolbarButton(window, "bold").click();
@@ -117,14 +117,14 @@ describe("markdown editor toolbar", () => {
     expectEditorFocused(window);
   });
 
-  test("the italic button wraps the selection in emphasis", () => {
+  it("the italic button wraps the selection in emphasis", () => {
     const { handle, textarea, window } = enhanced("hello");
     select(handle.view, 1, 6);
     toolbarButton(window, "italic").click();
     expect(textarea.value).toBe("*hello*");
   });
 
-  test("the heading button toggles a heading on and back off", () => {
+  it("the heading button toggles a heading on and back off", () => {
     const { handle, textarea, window } = enhanced("hello");
     select(handle.view, 3);
     toolbarButton(window, "heading").click();
@@ -134,7 +134,7 @@ describe("markdown editor toolbar", () => {
     expect(textarea.value).toBe("hello");
   });
 
-  test("the bulleted and numbered list buttons wrap the block", () => {
+  it("the bulleted and numbered list buttons wrap the block", () => {
     const bullet = enhanced("one");
     select(bullet.handle.view, 2);
     toolbarButton(bullet.window, "bullet").click();
@@ -146,7 +146,7 @@ describe("markdown editor toolbar", () => {
     expect(ordered.textarea.value).toBe("1. one");
   });
 
-  test("the list buttons keep the list tight across items", () => {
+  it("the list buttons keep the list tight across items", () => {
     // Enter after a list item starts the second item; the saved markdown
     // must not grow a blank line between the items.
     const bullet = enhanced("one");
@@ -170,14 +170,14 @@ describe("markdown editor toolbar", () => {
     expect(ordered.textarea.value).toBe("1. one\n2. two");
   });
 
-  test("the quote button wraps the block in a blockquote", () => {
+  it("the quote button wraps the block in a blockquote", () => {
     const { handle, textarea, window } = enhanced("hi");
     select(handle.view, 2);
     toolbarButton(window, "quote").click();
     expect(textarea.value).toBe("> hi");
   });
 
-  test("the link button prompts for a URL and applies it", () => {
+  it("the link button prompts for a URL and applies it", () => {
     const { handle, textarea, window } = enhanced("word");
     let promptMessage = "";
     setPrompt(window, (message) => {
@@ -191,7 +191,7 @@ describe("markdown editor toolbar", () => {
     expectEditorFocused(window);
   });
 
-  test("the link button leaves the text unchanged when the prompt is dismissed", () => {
+  it("the link button leaves the text unchanged when the prompt is dismissed", () => {
     const { handle, textarea, window } = enhanced("word");
     setPrompt(window, () => null);
     select(handle.view, 1, 5);
@@ -199,14 +199,14 @@ describe("markdown editor toolbar", () => {
     expect(textarea.value).toBe("word");
   });
 
-  test("the link button strips an existing link at the cursor", () => {
+  it("the link button strips an existing link at the cursor", () => {
     const { handle, textarea, window } = enhanced("[word](/y)");
     select(handle.view, 1, 5);
     toolbarButton(window, "link").click();
     expect(textarea.value).toBe("word");
   });
 
-  test("the bold button reflects whether the caret sits in bold text", () => {
+  it("the bold button reflects whether the caret sits in bold text", () => {
     const { handle, window } = enhanced("plain **bold**");
     // Caret in the plain run: not active. This is the case a naive
     // `isInSet(...) !== null` check wrongly reports as always active.
@@ -217,7 +217,7 @@ describe("markdown editor toolbar", () => {
     expect(isActive(toolbarButton(window, "bold"))).toBe(true);
   });
 
-  test("the bold button reflects a selection that spans bold text", () => {
+  it("the bold button reflects a selection that spans bold text", () => {
     const { handle, window } = enhanced("plain **bold**");
     select(handle.view, 1, 6); // over "plain"
     expect(isActive(toolbarButton(window, "bold"))).toBe(false);
@@ -225,7 +225,7 @@ describe("markdown editor toolbar", () => {
     expect(isActive(toolbarButton(window, "bold"))).toBe(true);
   });
 
-  test("the heading button is active only for its own level", () => {
+  it("the heading button is active only for its own level", () => {
     const h2 = enhanced("## Two");
     select(h2.handle.view, 2);
     expect(isActive(toolbarButton(h2.window, "heading"))).toBe(true);
@@ -235,7 +235,7 @@ describe("markdown editor toolbar", () => {
     expect(isActive(toolbarButton(h1.window, "heading"))).toBe(false);
   });
 
-  test("the list and quote buttons reflect the block at the cursor", () => {
+  it("the list and quote buttons reflect the block at the cursor", () => {
     const list = enhanced("* one");
     select(list.handle.view, 3);
     expect(isActive(toolbarButton(list.window, "bullet"))).toBe(true);
@@ -247,7 +247,7 @@ describe("markdown editor toolbar", () => {
     expect(isActive(toolbarButton(quote.window, "bullet"))).toBe(false);
   });
 
-  test("refreshes the active controls after switching back from raw mode", () => {
+  it("refreshes the active controls after switching back from raw mode", () => {
     const { handle, textarea, window } = enhanced("plain");
     expect(isActive(toolbarButton(window, "heading"))).toBe(false);
     handle.setMode("raw");

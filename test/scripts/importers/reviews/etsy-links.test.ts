@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { legacyCandidates } from "#scripts/importers/reviews/etsy-links.ts";
 import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import { reviewLink } from "./etsy-support.ts";
@@ -8,7 +8,7 @@ const reviewUrl = (reviewId: string) =>
   `https://www.etsy.com/shop/SomeShop/reviews#review-${reviewId}`;
 
 describe("legacy Etsy review candidates", () => {
-  test("keeps only saved reviews that have no source link", () => {
+  it("keeps only saved reviews that have no source link", () => {
     const links: AdminApiExternalSourceLink[] = [
       reviewLink("1", 1),
       reviewLink("other", 2),
@@ -34,7 +34,7 @@ describe("legacy Etsy review candidates", () => {
     ]);
   });
 
-  test("refuses two saved reviews that name the same Etsy review", () => {
+  it("refuses two saved reviews that name the same Etsy review", () => {
     expect(() =>
       legacyCandidates(
         [

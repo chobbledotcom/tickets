@@ -1,7 +1,7 @@
 /** The public reviews page and the admin review records. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -21,7 +21,7 @@ import {
 import { loggedIn } from "./settings.ts";
 
 describeWithEnv("the reviews page", { db: true }, () => {
-  test("refuses a save with no redirect address", () => {
+  it("refuses a save with no redirect address", () => {
     const page: Page = {
       headers: new Headers(),
       html: "",
@@ -33,14 +33,14 @@ describeWithEnv("the reviews page", { db: true }, () => {
     );
   });
 
-  test("starts with no reviews", () =>
+  it("starts with no reviews", () =>
     withReviews(async (app) => {
       const list = await app.get("/admin/site/reviews");
       expectIncludesAll(list.html, ["No reviews yet."]);
       expect((await app.get("/reviews")).status).toBe(404);
     }));
 
-  test("saves the page intro and switch from the reviews page", async () => {
+  it("saves the page intro and switch from the reviews page", async () => {
     await enablePublicSite();
     try {
       const app = await loggedIn();
@@ -98,7 +98,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
     }
   });
 
-  test("shows a saved review on the public page", () =>
+  it("shows a saved review on the public page", () =>
     withReviews(async (app) => {
       await addReview(
         app,
@@ -117,7 +117,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       ]);
     }));
 
-  test("lets the owner add, edit, and delete a review", () =>
+  it("lets the owner add, edit, and delete a review", () =>
     withReviews(async (app) => {
       const list = await app.get("/admin/site/reviews");
       expect(list.status).toBe(200);
@@ -155,7 +155,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       );
     }));
 
-  test("saves reviews with no rating and no URL", () =>
+  it("saves reviews with no rating and no URL", () =>
     withReviews(async (app) => {
       for (const name of ["First bare reviewer", "Second bare reviewer"]) {
         const saved = await follow(
@@ -180,7 +180,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect(edit).not.toMatch(/<input[^>]*name="rating"[^>]*value=/);
     }));
 
-  test("refuses a review URL another review already has", () =>
+  it("refuses a review URL another review already has", () =>
     withReviews(async (app) => {
       await addReview(
         app,
@@ -203,7 +203,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       );
     }));
 
-  test("refuses a review URL that is not a web address", () =>
+  it("refuses a review URL that is not a web address", () =>
     withReviews(async (app) => {
       const refused = await follow(
         app,
@@ -218,7 +218,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       );
     }));
 
-  test("saves a review text longer than a one-line box holds", () =>
+  it("saves a review text longer than a one-line box holds", () =>
     withReviews(async (app) => {
       const saved = await follow(
         app,
@@ -231,7 +231,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect(saved.html).toContain("Review created");
     }));
 
-  test("caps the review text at the textarea limit", () =>
+  it("caps the review text at the textarea limit", () =>
     withReviews(async (app) => {
       const page = await app.get("/admin/site/reviews/new");
       const box = page.html.match(/<textarea[^>]*name="text"[^>]*>/)?.[0];
@@ -250,7 +250,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect(refused.html).toContain(`${max} characters or fewer`);
     }));
 
-  test("refuses an edit that takes another review's URL", () =>
+  it("refuses an edit that takes another review's URL", () =>
     withReviews(async (app) => {
       await addReview(
         app,
@@ -275,7 +275,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect((await app.get("/reviews")).html).toContain("First reviewer");
     }));
 
-  test("shows no reviews page or link while reviews are off", async () => {
+  it("shows no reviews page or link while reviews are off", async () => {
     await enablePublicSite();
     try {
       const page = await createApp(inProcess).get("/reviews");
@@ -288,7 +288,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
     }
   });
 
-  test("keeps the reviews editor while reviews are off", async () => {
+  it("keeps the reviews editor while reviews are off", async () => {
     await enablePublicSite();
     try {
       const app = await loggedIn();
@@ -303,7 +303,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
     }
   });
 
-  test("shows no reviews page or link when every review is deleted", () =>
+  it("shows no reviews page or link when every review is deleted", () =>
     withReviews(async (app) => {
       await addReview(
         app,
@@ -315,7 +315,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect((await app.get("/")).html).not.toContain('href="/reviews"');
     }));
 
-  test("hides the review editor from a signed-out visitor", async () => {
+  it("hides the review editor from a signed-out visitor", async () => {
     const page = await createApp(inProcess).get("/admin/site/reviews");
 
     expect(page.status).toBe(302);

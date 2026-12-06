@@ -2,7 +2,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -15,7 +15,7 @@ import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts
 import { mockRequest } from "#test-utils/mocks.ts";
 
 describe("routeTicketView", () => {
-  test("claims no route for a method other than GET", async () => {
+  it("claims no route for a method other than GET", async () => {
     const request = new Request("http://localhost/t/some-token", {
       method: "POST",
     });
@@ -23,7 +23,7 @@ describe("routeTicketView", () => {
     expect(result).toBeNull();
   });
 
-  test("claims no route when the path carries no token", async () => {
+  it("claims no route when the path carries no token", async () => {
     const request = new Request("http://localhost/t/", { method: "GET" });
     const result = await routeTicketView(request, "/t/", "GET");
     expect(result).toBeNull();
@@ -31,7 +31,7 @@ describe("routeTicketView", () => {
 });
 
 describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
-  test("the site footer's image reference renders the image's uid URL", async () => {
+  it("the site footer's image reference renders the image's uid URL", async () => {
     const image = await makeImage("FooterPoster");
     await settings.update.siteFooter(
       `Thanks for coming.![FooterPoster](img#${image.id})`,
@@ -47,7 +47,7 @@ describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("shows the holder their ticket and its attachment link", async () => {
+  it("shows the holder their ticket and its attachment link", async () => {
     const { listing, token } = await createTestAttendeeWithToken(
       "Ada",
       "ada@test.com",
@@ -64,7 +64,7 @@ describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
     assertStringIncludes(await response!.text(), "/attachment/");
   });
 
-  test("serves the QR SVG with a full-year cache", async () => {
+  it("serves the QR SVG with a full-year cache", async () => {
     const { token } = await createTestAttendeeWithToken("Eve", "eve@test.com");
     const request = new Request(`http://localhost/t/${token}/svg`);
     const response = await routeTicketView(request, `/t/${token}/svg`, "GET");

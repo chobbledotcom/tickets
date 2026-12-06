@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resetI18nForTest, t } from "#i18n";
 import {
   verifiedDelete,
@@ -22,24 +22,24 @@ import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("typed-name confirmation", { db: true }, () => {
   describe("verifyIdentifier", () => {
-    test("matches across case and surrounding space", () => {
+    it("matches across case and surrounding space", () => {
       expect(verifyIdentifier("Test Listing", "test listing")).toBe(true);
       expect(verifyIdentifier("  Test  ", "test")).toBe(true);
     });
 
-    test("rejects a different name", () => {
+    it("rejects a different name", () => {
       expect(verifyIdentifier("Test", "Other")).toBe(false);
     });
   });
 
   describe("verifyOrRedirect", () => {
-    test("returns null when the typed name matches", () => {
+    it("returns null when the typed name matches", () => {
       const form = new FormParams({ confirmIdentifier: "Test Listing" });
 
       expect(verifyOrRedirect(form, "Test Listing", "/admin/test")).toBeNull();
     });
 
-    test("redirects with the label and no action suffix on mismatch", () => {
+    it("redirects with the label and no action suffix on mismatch", () => {
       const form = new FormParams({ confirmIdentifier: "Wrong" });
 
       const result = verifyOrRedirect(form, "Test Listing", "/admin/test")!;
@@ -52,7 +52,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("redirects with the label and action suffix on mismatch", () => {
+    it("redirects with the label and action suffix on mismatch", () => {
       const form = new FormParams({ confirmIdentifier: "Wrong" });
 
       const result = verifyOrRedirect(
@@ -69,7 +69,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("rebrands the confirm label through the catalog", () => {
+    it("rebrands the confirm label through the catalog", () => {
       using _env = withEnv({ I18N_REPLACEMENTS: "customer|guest" });
       resetI18nForTest();
       try {
@@ -91,11 +91,11 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
   });
 
   describe("verifyIdentifierOrJsonError", () => {
-    test("returns null on a match", () => {
+    it("returns null on a match", () => {
       expect(verifyIdentifierOrJsonError("Test", "Test")).toBeNull();
     });
 
-    test("returns the label's message on a mismatch", () => {
+    it("returns the label's message on a mismatch", () => {
       const error = verifyIdentifierOrJsonError(
         "Test Listing",
         "Wrong",
@@ -106,13 +106,13 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("names the field Name when no label is given", () => {
+    it("names the field Name when no label is given", () => {
       expect(verifyIdentifierOrJsonError("Test", null)).toBe(
         "Name does not match. Please provide the exact name in confirm_identifier.",
       );
     });
 
-    test("treats a value that is not a string as a mismatch", () => {
+    it("treats a value that is not a string as a mismatch", () => {
       assertStringIncludes(
         verifyIdentifierOrJsonError("Test", { not: "a string" }) ?? "",
         "does not match",
@@ -128,7 +128,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       session: {} as AuthSession,
     });
 
-    test("deletes the record, then redirects with a success flash", async () => {
+    it("deletes the record, then redirects with a success flash", async () => {
       const deleted: string[] = [];
       const step = verifiedDelete<string>(
         (context) => {
@@ -150,7 +150,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expectFlash(response, "Thing deleted.", true);
     });
 
-    test("takes a plain text flash message as well as a getter", async () => {
+    it("takes a plain text flash message as well as a getter", async () => {
       const step = verifiedDelete<string>(
         () => Promise.resolve(),
         () => "/admin/things",

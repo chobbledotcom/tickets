@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
 import { t } from "#i18n";
@@ -21,11 +21,11 @@ import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import { pagePackage, tl } from "#test-utils/package-cap-fixtures.ts";
 
 describe("soldOutLabel", () => {
-  test("shows the Sold Out badge by default", () => {
+  it("shows the Sold Out badge by default", () => {
     expect(soldOutLabel()).toBe('<span class="sold-out-label">Sold Out</span>');
   });
 
-  test("shows the caller's copy when given", () => {
+  it("shows the caller's copy when given", () => {
     expect(soldOutLabel("Closed")).toBe(
       '<span class="sold-out-label">Closed</span>',
     );
@@ -33,13 +33,13 @@ describe("soldOutLabel", () => {
 });
 
 describe("renderListingDescription", () => {
-  test("wraps a description in the compact prose block", () => {
+  it("wraps a description in the compact prose block", () => {
     expect(renderListingDescription("Hello there")).toBe(
       '<div class="description-compact"><p>Hello there</p>\n</div>',
     );
   });
 
-  test("renders nothing for an empty description", () => {
+  it("renders nothing for an empty description", () => {
     expect(renderListingDescription("")).toBe("");
   });
 });
@@ -125,7 +125,7 @@ const occurrences = (html: string, needle: string): number =>
   html.split(needle).length - 1;
 
 describe("buildPageListingRows", () => {
-  test("renders one named quantity row per standalone listing", () => {
+  it("renders one named quantity row per standalone listing", () => {
     const html = renderRows({
       listings: [
         rowListing(1, "Listing A", "ab12c"),
@@ -143,7 +143,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes("mutated"));
   });
 
-  test("a closed listing row names the registration as closed", () => {
+  it("a closed listing row names the registration as closed", () => {
     const closed = {
       ...resolved({ id: 1, name: "Listing A", slug: "ab12c" }, true),
       maxPurchasable: 0,
@@ -153,7 +153,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes('name="quantity1"'));
   });
 
-  test("a parent whose child-limited ceiling sits below its minimum is sold out", () => {
+  it("a parent whose child-limited ceiling sits below its minimum is sold out", () => {
     // The parent's own capacity is 10, but its required add-on can only serve
     // 2 — below the parent's minimum of 3, so no valid purchase exists.
     const html = bundledRow({
@@ -163,13 +163,13 @@ describe("buildPageListingRows", () => {
     assert(!html.includes('name="quantity7"'));
   });
 
-  test("a parent at or above its minimum under the same ceiling stays bookable", () => {
+  it("a parent at or above its minimum under the same ceiling stays bookable", () => {
     const html = bundledRow();
     assertStringIncludes(html, 'name="quantity7"');
     assert(!html.includes("ticket-row sold-out"));
   });
 
-  test("a parent whose split-pool children combine to its minimum stays bookable", () => {
+  it("a parent whose split-pool children combine to its minimum stays bookable", () => {
     // The parent sits in two pools with 6 and 4 places left. One add-on
     // draws only the 6-place pool, the other draws both. A quantity-3
     // purchase splits 2+1 across the add-ons, so the row stays bookable; a
@@ -198,7 +198,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes("ticket-row sold-out"));
   });
 
-  test("a row with pay-what-you-want renders its price input, a priced row does not", () => {
+  it("a row with pay-what-you-want renders its price input, a priced row does not", () => {
     const payMore = tl(2, 10, {
       canPayMore: true,
       maxPrice: 5000,
@@ -212,7 +212,7 @@ describe("buildPageListingRows", () => {
     assertStringIncludes(html, 'name="customPrice2"');
   });
 
-  test("a parent row renders its add-on selector once, in the parent's own row", () => {
+  it("a parent row renders its add-on selector once, in the parent's own row", () => {
     const html = renderRows({
       childCtx: childCtx(),
       listings: [rowListing(7, "Parent", "pnt007")],
@@ -221,7 +221,7 @@ describe("buildPageListingRows", () => {
     assertStringIncludes(html, "Add-on");
   });
 
-  test("the bare single-listing controls label the quantity and keep the prefill", () => {
+  it("the bare single-listing controls label the quantity and keep the prefill", () => {
     const prefill: BookingPrefill = {
       listings: new Map([[1, { quantity: 3 } satisfies TicketPrefill]]),
     };
@@ -237,7 +237,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes("Listing A"));
   });
 
-  test("a page that hides quantity submits a fixed quantity instead of a chooser", () => {
+  it("a page that hides quantity submits a fixed quantity instead of a chooser", () => {
     const html = renderRows({
       hideQuantity: true,
       isSingleListing: true,
@@ -251,7 +251,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes('<select name="quantity1">'));
   });
 
-  test("a hidden quantity still states the term a plan grants", () => {
+  it("a hidden quantity still states the term a plan grants", () => {
     const plan = tl(1, 1, {
       assignBuiltSite: true,
       initialSiteMonths: 3,
@@ -269,7 +269,7 @@ describe("buildPageListingRows", () => {
     ]);
   });
 
-  test("a built-site plan is sold in months, an ordinary listing in tickets", () => {
+  it("a built-site plan is sold in months, an ordinary listing in tickets", () => {
     const plan = tl(1, 5, {
       assignBuiltSite: true,
       initialSiteMonths: 3,
@@ -301,7 +301,7 @@ describe("buildPageListingRows", () => {
     assert(!ordinaryHtml.includes("Number of months"));
   });
 
-  test("a renewal page prices every tier by its months per unit", () => {
+  it("a renewal page prices every tier by its months per unit", () => {
     const tier = tl(1, 5, {
       assignBuiltSite: false,
       initialSiteMonths: 0,
@@ -323,7 +323,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes("6 months"));
   });
 
-  test("a single-package page counts bundles and renders each member at its fixed quantity", () => {
+  it("a single-package page counts bundles and renders each member at its fixed quantity", () => {
     const html = renderRows({
       listings: [rowListing(7, "Listing A", "ab12c")],
       packages: [pagePackage(3, [7], { quantities: new Map([[7, 2]]) })],
@@ -339,7 +339,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes("mutated"));
   });
 
-  test("a member missing from the quantity map counts one per package", () => {
+  it("a member missing from the quantity map counts one per package", () => {
     const html = renderRows({
       listings: [rowListing(7, "Listing A", "ab12c")],
       packages: [pagePackage(3, [7], { quantities: new Map() })],
@@ -348,7 +348,7 @@ describe("buildPageListingRows", () => {
     expectIncludesAll(html, ['data-package-members="7:1"', "&times;1"]);
   });
 
-  test("a member's stored zero quantity is kept, not swapped for the default one", () => {
+  it("a member's stored zero quantity is kept, not swapped for the default one", () => {
     const html = renderRows({
       listings: [
         rowListing(7, "Listing A", "ab12c"),
@@ -360,7 +360,7 @@ describe("buildPageListingRows", () => {
     expectIncludesAll(html, ['data-package-members="7:1 8:0"', "&times;0"]);
   });
 
-  test("each package on a mixed page sells under its own count", () => {
+  it("each package on a mixed page sells under its own count", () => {
     const html = renderRows({
       listings: [
         rowListing(7, "Listing A", "ab12c"),
@@ -378,7 +378,7 @@ describe("buildPageListingRows", () => {
     ]);
   });
 
-  test("a titled bundle section renders its description above its controls", () => {
+  it("a titled bundle section renders its description above its controls", () => {
     const html = renderRows({
       listings: [
         rowListing(7, "Listing A", "ab12c"),
@@ -397,7 +397,7 @@ describe("buildPageListingRows", () => {
     ]);
   });
 
-  test("a package that hides its listings shows only its bundle count", () => {
+  it("a package that hides its listings shows only its bundle count", () => {
     const html = renderRows({
       listings: [rowListing(7, "Listing A", "ab12c")],
       packages: [
@@ -411,7 +411,7 @@ describe("buildPageListingRows", () => {
     assert(!html.includes("Listing A"));
   });
 
-  test("a bundle with no room left renders a sold-out card without controls", () => {
+  it("a bundle with no room left renders a sold-out card without controls", () => {
     const html = renderRows({
       limitsByGroupId: new Map([[3, 0]]),
       listings: [rowListing(7, "Listing A", "ab12c")],
@@ -423,7 +423,7 @@ describe("buildPageListingRows", () => {
     assertStringIncludes(html, "Sold Out");
   });
 
-  test("a shared parent keeps its add-on selector on one row when the cart also added it", () => {
+  it("a shared parent keeps its add-on selector on one row when the cart also added it", () => {
     const html = renderRows({
       childCtx: childCtx(),
       listings: [rowListing(7, "Parent", "pnt007")],

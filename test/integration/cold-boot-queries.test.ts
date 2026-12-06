@@ -5,7 +5,7 @@
  */
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { invalidateInitDbCache } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -20,7 +20,7 @@ const request = (path: string): Request =>
   new Request(`http://localhost${path}`, { headers: { host: "localhost" } });
 
 describeWithEnv("cold-boot query chain", { db: true }, () => {
-  test("a cold isolate's first request runs only the expected boot queries", async () => {
+  it("a cold isolate's first request runs only the expected boot queries", async () => {
     // Behave like a deployed build so recordScriptVersion takes its real
     // steady-state path (one marker read, no writes).
     setBuildTimestampForTest("2026-01-01T00:00:00.000Z");

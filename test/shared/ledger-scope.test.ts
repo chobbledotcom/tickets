@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ALL_LEDGER_SCOPE,
   groupScopeOptions,
@@ -18,7 +18,7 @@ const options = {
 };
 
 describe("ledger scope", () => {
-  test("resolves URL scope with listing precedence and group fallback", () => {
+  it("resolves URL scope with listing precedence and group fallback", () => {
     const resolve = (query: string) =>
       resolveLedgerScope(
         new URLSearchParams(query),
@@ -32,7 +32,7 @@ describe("ledger scope", () => {
     expect(resolve("")).toEqual(ALL_LEDGER_SCOPE);
   });
 
-  test("writes exactly one scope parameter", () => {
+  it("writes exactly one scope parameter", () => {
     const write = (scope: LedgerScope): string => {
       const params = new URLSearchParams("from=2026-06-01&listing=9&group=8");
       setLedgerScopeParam(params, scope);
@@ -44,14 +44,14 @@ describe("ledger scope", () => {
     expect(write(group)).toBe("from=2026-06-01&group=2");
   });
 
-  test("maps each scope to its visible listing ids", () => {
+  it("maps each scope to its visible listing ids", () => {
     expect(listingIdsForLedgerScope(ALL_LEDGER_SCOPE, [3, 4])).toBeNull();
     expect(listingIdsForLedgerScope(listing, [3, 4])).toEqual([1]);
     expect(listingIdsForLedgerScope(group, [3, 4])).toEqual([3, 4]);
     expect(listingIdsForLedgerScope(group, [])).toEqual([]);
   });
 
-  test("selects only an option with the same scope kind and id", () => {
+  it("selects only an option with the same scope kind and id", () => {
     expect(ledgerScopeSelected(ALL_LEDGER_SCOPE, ALL_LEDGER_SCOPE)).toBe(true);
     expect(ledgerScopeSelected(listing, listing)).toBe(true);
     expect(ledgerScopeSelected(group, group)).toBe(true);
@@ -62,7 +62,7 @@ describe("ledger scope", () => {
 });
 
 describe("groupScopeOptions", () => {
-  test("maps the names to options, by name", () => {
+  it("maps the names to options, by name", () => {
     const names = new Map([
       [9, "Weekend"],
       [3, "Autumn fair"],
@@ -73,7 +73,7 @@ describe("groupScopeOptions", () => {
     ]);
   });
 
-  test("answers no options for an empty map", () => {
+  it("answers no options for an empty map", () => {
     expect(groupScopeOptions(new Map())).toEqual([]);
   });
 });

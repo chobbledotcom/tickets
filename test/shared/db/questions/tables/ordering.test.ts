@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getAllQuestionsWithAnswers,
   getQuestionWithAnswers,
@@ -16,18 +16,18 @@ import { createQuestionWithAnswerPair } from "#test-utils/db-helpers/question-an
 
 describeWithEnv("custom questions > ordering", { db: true }, () => {
   describe("getNextAnswerSortOrder", () => {
-    test("returns 0 for a question with no answers", async () => {
+    it("returns 0 for a question with no answers", async () => {
       const q = await createQuestion("Empty Q");
       expect(await answersOrder.next({ scope: q.id })).toBe(0);
     });
 
-    test("returns max sort_order + 1 when answers exist", async () => {
+    it("returns max sort_order + 1 when answers exist", async () => {
       const q = await createQuestionWithAnswers("Q", ["A1", "A2"]);
       expect(await answersOrder.next({ scope: q.id })).toBe(2);
     });
   });
   describe("answer order", () => {
-    test("arranges the answers of one question", async () => {
+    it("arranges the answers of one question", async () => {
       const { a1, a2, q } = await createQuestionWithAnswerPair("Q", [
         "First",
         "Second",
@@ -39,7 +39,7 @@ describeWithEnv("custom questions > ordering", { db: true }, () => {
     });
   });
   describe("question ordering", () => {
-    test("assignNextQuestionSortOrder gives sequential non-zero orders", async () => {
+    it("assignNextQuestionSortOrder gives sequential non-zero orders", async () => {
       const q1 = await createQuestionWithAnswers("Q1", ["A"]);
       const q2 = await createQuestionWithAnswers("Q2", ["B"]);
 
@@ -52,7 +52,7 @@ describeWithEnv("custom questions > ordering", { db: true }, () => {
       expectQuestionTexts(all, ["Q1", "Q2"]);
     });
 
-    test("arranging questions reorders the global question list", async () => {
+    it("arranging questions reorders the global question list", async () => {
       const { q1, q2 } = await createOrderedQuestionPair("A", "B");
 
       await questionsOrder.arrange({ keys: [q2.id, q1.id] });

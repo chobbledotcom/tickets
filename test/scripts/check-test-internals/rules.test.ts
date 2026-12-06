@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   findIssues,
   type InternalImport,
@@ -92,7 +92,7 @@ const FREE_CASES: Record<string, string> = {
 
 describe("internalImports", () => {
   for (const [name, [content, expected]] of Object.entries(IMPORT_CASES)) {
-    test(`counts ${name}`, () => {
+    it(`counts ${name}`, () => {
       expect(
         internalImports(FILE, content, context).map(({ line, target }) => [
           line,
@@ -103,7 +103,7 @@ describe("internalImports", () => {
   }
 
   for (const [name, content] of Object.entries(FREE_CASES)) {
-    test(`leaves ${name} free`, () => {
+    it(`leaves ${name} free`, () => {
       expect(internalImports(FILE, content, context)).toEqual([]);
     });
   }
@@ -114,7 +114,7 @@ describe("inBlackboxTree", () => {
     ["test/blackbox/login.test.ts", true],
     ["test/shared/login.test.ts", false],
   ] as const) {
-    test(`says ${inside} for ${file}`, () => {
+    it(`says ${inside} for ${file}`, () => {
       expect(inBlackboxTree(file, context)).toBe(inside);
     });
   }
@@ -139,7 +139,7 @@ describe("findIssues", () => {
       context,
     ).map((finding) => [finding.rule, finding.line]);
 
-  test("passes a file that holds its recorded count", () => {
+  it("passes a file that holds its recorded count", () => {
     expect(shape(FILE, TWO, 2)).toEqual([]);
   });
 
@@ -203,7 +203,7 @@ describe("findIssues", () => {
   };
 
   for (const [name, [content, recorded, expected]] of Object.entries(CASES)) {
-    test(name, () => {
+    it(name, () => {
       expect(
         findIssues(
           FILE,
@@ -215,18 +215,18 @@ describe("findIssues", () => {
     });
   }
 
-  test("fails every import of a file that no entry covers", () => {
+  it("fails every import of a file that no entry covers", () => {
     expect(shape(FILE, TWO, null)).toEqual([
       ["internal-import", 1],
       ["internal-import", 2],
     ]);
   });
 
-  test("says nothing about a clean file with no entry", () => {
+  it("says nothing about a clean file with no entry", () => {
     expect(shape(FILE, NONE, null)).toEqual([]);
   });
 
-  test("fails every import in the black-box tree, whatever the registry holds", () => {
+  it("fails every import in the black-box tree, whatever the registry holds", () => {
     expect(findIssues(BLACKBOX, TWO, { [BLACKBOX]: 2 }, context)).toEqual([
       {
         fix: `delete the entry in ${REGISTRY}`,
@@ -243,7 +243,7 @@ describe("findIssues", () => {
     ]);
   });
 
-  test("passes a clean file in the black-box tree", () => {
+  it("passes a clean file in the black-box tree", () => {
     expect(shape(BLACKBOX, NONE, null)).toEqual([]);
   });
 });

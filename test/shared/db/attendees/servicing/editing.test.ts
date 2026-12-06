@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -36,7 +36,7 @@ async function createHeldListing(name: string, quantity: number) {
 }
 
 describeWithEnv("servicing §4 — editing", { db: true }, () => {
-  test("editing a servicing event preserves its token", async () => {
+  it("editing a servicing event preserves its token", async () => {
     const { event, listing } = await createServicingHold();
     const before = await tokenIndexOf(event.id);
     await updateServicingEvent(event.id, {
@@ -46,7 +46,7 @@ describeWithEnv("servicing §4 — editing", { db: true }, () => {
     expect(await tokenIndexOf(event.id)).toBe(before);
   });
 
-  test("editing updates name and bookings (changed qty, removed listing)", async () => {
+  it("editing updates name and bookings (changed qty, removed listing)", async () => {
     const [a, b] = await createDailyListingPair("A", "B");
     const { createTestServicingEvent } = await import(
       "#test-utils/servicing.ts"
@@ -68,7 +68,7 @@ describeWithEnv("servicing §4 — editing", { db: true }, () => {
     expect(decrypted?.name).toBe("Annual Inspection (revised)");
   });
 
-  test("editing cannot change kind or unhide the event", async () => {
+  it("editing cannot change kind or unhide the event", async () => {
     const { event, listing } = await createServicingHold();
     // A hostile edit tries to flip kind to 'attendee' and toggle hidden off.
     await updateServicingEvent(event.id, {
@@ -82,7 +82,7 @@ describeWithEnv("servicing §4 — editing", { db: true }, () => {
     expect(reloaded?.kind).toBe(SERVICING_KIND);
   });
 
-  test("editing a missing servicing event reports not found", async () => {
+  it("editing a missing servicing event reports not found", async () => {
     await expectRejects(
       updateServicingEvent(999_999, {
         bookings: [{ listingId: 1, quantity: 1 }],
@@ -92,7 +92,7 @@ describeWithEnv("servicing §4 — editing", { db: true }, () => {
     );
   });
 
-  test("editing onto a full date is rejected by the atomic capacity guard", async () => {
+  it("editing onto a full date is rejected by the atomic capacity guard", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 1,
       name: "Tiny Room",
@@ -129,7 +129,7 @@ describeWithEnv(
   "servicing §4 — inactive/deleted held listings stay visible on the edit form",
   { db: true },
   () => {
-    test("an inactive held listing still renders (with a marker) and is preserved on save", async () => {
+    it("an inactive held listing still renders (with a marker) and is preserved on save", async () => {
       // The edit page used `activeListings` only, so a listing deactivated after
       // the hold was created vanished from the form — and saving the form then
       // silently dropped the hold. The edit page must include held listings
@@ -158,7 +158,7 @@ describeWithEnv(
       ).toBe(2);
     });
 
-    test("a held listing that has been deleted shows a removal indicator", async () => {
+    it("a held listing that has been deleted shows a removal indicator", async () => {
       // A booking row left pointing at a deleted listing (an orphaned hold, e.g.
       // from a partial failure or direct DB edit) must not be silently hidden:
       // the edit page surfaces a "will be removed on save" indicator so the

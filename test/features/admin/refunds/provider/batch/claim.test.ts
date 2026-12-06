@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import {
   candidate,
@@ -50,7 +50,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    test("counts and reports an unreadable charge without sending", async () => {
+    it("counts and reports an unreadable charge without sending", async () => {
       const counts = finishedCounts(
         await processRefundBatchAt(
           provider({ read: () => Promise.resolve(null) }),
@@ -66,7 +66,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("does not report an already-returned sibling as a fresh observation", async () => {
+    it("does not report an already-returned sibling as a fresh observation", async () => {
       const source = provider({
         read: (reference) =>
           Promise.resolve(
@@ -98,7 +98,7 @@ describeWithEnv(
       expect(source.refunds).toEqual([]);
     });
 
-    test("releases checking fences when owner review blocks admission", async () => {
+    it("releases checking fences when owner review blocks admission", async () => {
       const entries = candidateBatch("blocked_review").slice(0, 1);
       const reviewed = entries[0];
       if (reviewed === undefined) {

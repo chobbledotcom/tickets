@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
@@ -89,7 +89,7 @@ describeWithEnv(
         expect(await getAttendeeRaw(attendeeId)).toBeNull();
       };
 
-      test("deletes incomplete attendee without name confirmation", async () => {
+      it("deletes incomplete attendee without name confirmation", async () => {
         const { listing, attendee, deleteIncomplete } = await setupPaidAttendee(
           "Jane Stuck",
           "jane@example.com",
@@ -117,7 +117,7 @@ describeWithEnv(
         expect(counted?.attendeeCount).toBe(0);
       });
 
-      test("refuses to delete complete attendee via delete-incomplete", async () => {
+      it("refuses to delete complete attendee via delete-incomplete", async () => {
         const { listing, deleteIncomplete } = await setupPaidAttendee(
           "John Paid",
           "john@example.com",
@@ -128,7 +128,7 @@ describeWithEnv(
         await expectDeleteRefused(await deleteIncomplete(), listing.id);
       });
 
-      test("refuses to delete empty-payment-id attendee with processed payment reference", async () => {
+      it("refuses to delete empty-payment-id attendee with processed payment reference", async () => {
         const { listing, attendee, deleteIncomplete } = await setupPaidAttendee(
           "Balance Paid",
           "balance-paid@example.com",
@@ -146,7 +146,7 @@ describeWithEnv(
         await expectDeleteRefused(await deleteIncomplete(), listing.id);
       });
 
-      test("refuses to delete admin-added attendee on paid listing via delete-incomplete", async () => {
+      it("refuses to delete admin-added attendee on paid listing via delete-incomplete", async () => {
         const { listing, cookie, csrfToken } = await loginToPaidListing();
         // Admin-added attendee: no payment_id and price_paid=0
         const attendee = await createTestAttendee(
@@ -165,7 +165,7 @@ describeWithEnv(
         await expectDeleteRefused(response, listing.id);
       });
 
-      test("deletes incomplete attendee on free can_pay_more listing", async () => {
+      it("deletes incomplete attendee on free can_pay_more listing", async () => {
         const { listing, attendee, deleteIncomplete } = await setupPaidAttendee(
           "Jane Stuck",
           "jane@example.com",
@@ -181,7 +181,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for non-existent attendee", async () => {
+      it("returns 404 for non-existent attendee", async () => {
         const { listing, cookie, csrfToken } = await loginToPaidListing();
 
         const response = await submitDeleteIncomplete(

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -28,7 +28,7 @@ const postPreview = (
 };
 
 describeWithEnv("Markdown preview endpoint", { db: true }, () => {
-  test("renders markdown to HTML for an authenticated admin", async () => {
+  it("renders markdown to HTML for an authenticated admin", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();
 
@@ -46,7 +46,7 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     expectIncludesAll(html, ["<strong>bold</strong>", "<em>italic</em>"]);
   });
 
-  test("escapes raw script tags so they cannot execute", async () => {
+  it("escapes raw script tags so they cannot execute", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();
 
@@ -60,7 +60,7 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     assertStringIncludes(html, "&lt;script&gt;");
   });
 
-  test("strips javascript: URLs from rendered links", async () => {
+  it("strips javascript: URLs from rendered links", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();
 
@@ -74,7 +74,7 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     assertStringIncludes(html, '<a href="">x</a>');
   });
 
-  test("redirects unauthenticated requests to the login page", async () => {
+  it("redirects unauthenticated requests to the login page", async () => {
     const csrfToken = await testCsrfToken();
 
     const response = await postPreview("**hi**", { csrfToken });
@@ -83,7 +83,7 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     expect(response.headers.get("location")).toBe("/admin");
   });
 
-  test("rejects requests with a missing CSRF token", async () => {
+  it("rejects requests with a missing CSRF token", async () => {
     const cookie = await testCookie();
 
     const response = await postPreview("**hi**", { cookie });
@@ -92,7 +92,7 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     assertStringIncludes(await response.text(), "Invalid CSRF token");
   });
 
-  test("rejects content longer than the textarea limit", async () => {
+  it("rejects content longer than the textarea limit", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();
 
@@ -105,7 +105,7 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     assertStringIncludes(await response.text(), "Content too long");
   });
 
-  test("renders an empty body as empty HTML", async () => {
+  it("renders an empty body as empty HTML", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();
 

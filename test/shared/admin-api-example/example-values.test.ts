@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ADMIN_API_ENDPOINTS, documentedBodies } from "./helpers.ts";
 
 const bodiesOf = documentedBodies(ADMIN_API_ENDPOINTS);
@@ -26,13 +26,13 @@ const STATUS = {
 };
 
 describe("documented example values", () => {
-  test("the listing create asks for at least one ticket in a booking", () => {
+  it("the listing create asks for at least one ticket in a booking", () => {
     const { request } = bodiesOf("POST", "/api/admin/listings");
 
     expect(valueAt(request, ["min_quantity"])).toBe(1);
   });
 
-  test("the example group checks in only its own listing at a scan", () => {
+  it("the example group checks in only its own listing at a scan", () => {
     const { response } = bodiesOf("GET", "/api/admin/groups/:groupId");
 
     expect(valueAt(response, ["group", "scan_checks_in_all_listings"])).toBe(
@@ -40,13 +40,13 @@ describe("documented example values", () => {
     );
   });
 
-  test("the example status is the seeded default of a new site", () => {
+  it("the example status is the seeded default of a new site", () => {
     expect(bodiesOf("GET", "/api/admin/attendee-statuses").response).toEqual({
       "attendee-statuses": [STATUS],
     });
   });
 
-  test("the status create adds a reservation with a deposit", () => {
+  it("the status create adds a reservation with a deposit", () => {
     const created = {
       is_paid_default: false,
       is_public_default: false,
@@ -61,7 +61,7 @@ describe("documented example values", () => {
     });
   });
 
-  test("the attendee create carries a line, a payment, an adjustment, and answers", () => {
+  it("the attendee create carries a line, a payment, an adjustment, and answers", () => {
     expect(bodiesOf("POST", "/api/admin/attendees").request).toEqual({
       address: "12 Main Street, Springfield",
       adjustments: [{ amount: 250, description: "Delivery", taxable: true }],
@@ -85,7 +85,7 @@ describe("documented example values", () => {
     });
   });
 
-  test("the example attendee has no notification left to send", () => {
+  it("the example attendee has no notification left to send", () => {
     const { response } = bodiesOf(
       "GET",
       "/api/admin/listings/:listingId/attendees",

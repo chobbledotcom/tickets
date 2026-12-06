@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireAdminApiOr } from "#routes/admin/api-mount.ts";
 import {
@@ -96,7 +96,7 @@ const expectAdmits = async (
 };
 
 describeWithEnv("auth authorization matrix", { db: true }, () => {
-  test("an owner-declared page guard admits only the owner", async () => {
+  it("an owner-declared page guard admits only the owner", async () => {
     await expectAdmits(
       pageGuardFor(adminDestinationAt("/admin/backup")),
       await roleCookies(),
@@ -104,7 +104,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     );
   });
 
-  test("a staff-declared page guard admits only staff (owner, manager)", async () => {
+  it("a staff-declared page guard admits only staff (owner, manager)", async () => {
     await expectAdmits(
       pageGuardFor(adminDestinationAt("/admin/calendar")),
       await roleCookies(),
@@ -112,7 +112,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     );
   });
 
-  test("requireContentOr admits content editors (owner, manager, editor), not agents", async () => {
+  it("requireContentOr admits content editors (owner, manager, editor), not agents", async () => {
     await expectAdmits(requireContentOr, await roleCookies(), [
       "owner",
       "manager",
@@ -120,11 +120,11 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     ]);
   });
 
-  test("requireSiteOr admits site editors (owner, editor), not managers or agents", async () => {
+  it("requireSiteOr admits site editors (owner, editor), not managers or agents", async () => {
     await expectAdmits(requireSiteOr, await roleCookies(), ["owner", "editor"]);
   });
 
-  test("requireDeliveryOr admits delivery roles (owner, manager, agent), not editors", async () => {
+  it("requireDeliveryOr admits delivery roles (owner, manager, agent), not editors", async () => {
     await expectAdmits(requireDeliveryOr, await roleCookies(), [
       "owner",
       "manager",
@@ -132,7 +132,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     ]);
   });
 
-  test("anyUserPage renders for every authenticated role", async () => {
+  it("anyUserPage renders for every authenticated role", async () => {
     for (const [role, cookie] of Object.entries(await roleCookies())) {
       const response = await runAnyUserPage(cookie);
       expect(response.status).toBe(200);
@@ -140,13 +140,13 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     }
   });
 
-  test("anyUserPage redirects an unauthenticated request", async () => {
+  it("anyUserPage redirects an unauthenticated request", async () => {
     const response = await runAnyUserPage();
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/admin");
   });
 
-  test("every guard redirects an unauthenticated request instead of running the handler", async () => {
+  it("every guard redirects an unauthenticated request instead of running the handler", async () => {
     for (const guard of EVERY_GUARD) {
       const response = await runGuard(guard); // no cookie
       expect(response.status).toBe(302);
@@ -157,7 +157,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
   // The /api/admin mount gate authenticates only: each route's own policy
   // decides the role (pinned per verb by the api-*.test.ts suites), so the
   // mount can never veto what a route's declared policy admits.
-  test("the admin API mount admits every admin level and hands the session through", async () => {
+  it("the admin API mount admits every admin level and hands the session through", async () => {
     const cookies = await roleCookies();
     for (const [role, cookie] of Object.entries(cookies)) {
       const response = await runAdminApi(cookie);
@@ -166,13 +166,13 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     }
   });
 
-  test("the admin API mount refuses a request with no session at all", async () => {
+  it("the admin API mount refuses a request with no session at all", async () => {
     const response = await runAdminApi();
 
     expect(response?.status).toBe(401);
   });
 
-  test("withSession runs the handler with the session, or the fallback when absent", async () => {
+  it("withSession runs the handler with the session, or the fallback when absent", async () => {
     const cookie = await testCookie();
     const authed = await withSession(
       new Request("http://localhost/admin/x", { headers: { cookie } }),
@@ -189,7 +189,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     expect(await anonymous.text()).toBe("no-session");
   });
 
-  test("an owner-only form gate gives a non-owner the owner-account body", async () => {
+  it("an owner-only form gate gives a non-owner the owner-account body", async () => {
     const response = await postThroughWithAuth(
       await createTestEditorSession(),
       { body: "form", roles: ["owner"] },
@@ -198,7 +198,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     assertStringIncludes(await response.text(), t("auth.forbidden_owner_only"));
   });
 
-  test("an owner-only session gate gives a non-owner the owner-account body", async () => {
+  it("an owner-only session gate gives a non-owner the owner-account body", async () => {
     const response = await pageGuardFor(adminDestinationAt("/admin/backup"))(
       new Request("http://localhost/admin/x", {
         headers: { cookie: (await createTestEditorSession()).cookie },
@@ -209,7 +209,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     assertStringIncludes(await response.text(), t("auth.forbidden_owner_only"));
   });
 
-  test("a multi-role form gate gives a non-owner the generic role body", async () => {
+  it("a multi-role form gate gives a non-owner the generic role body", async () => {
     const response = await postThroughWithAuth(
       await createTestEditorSession(),
       { body: "form", roles: ["owner", "manager"] },
@@ -218,7 +218,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     expect(await response.text()).toBe(t("auth.forbidden_role"));
   });
 
-  test("an owner-only api gate keeps the generic json refusal body", async () => {
+  it("an owner-only api gate keeps the generic json refusal body", async () => {
     const response = await postThroughWithAuth(await createTestAgentSession(), {
       body: "json",
       roles: ["owner"],
@@ -273,7 +273,7 @@ describeWithEnv("which JSON policies accept a key", { db: true }, () => {
     ["owner API", ownerApi],
     ["content API", contentApi],
   ] as const) {
-    test(`the ${name} does`, async () => {
+    it(`the ${name} does`, async () => {
       const apiKey = await createTestApiKeyToken();
 
       const response = await answerRole(policy)(

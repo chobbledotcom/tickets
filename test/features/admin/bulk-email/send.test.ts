@@ -5,7 +5,7 @@ import {
   assertStringIncludes,
 } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { hashEmail, unsubscribeHash } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
@@ -38,7 +38,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
   describe("POST /admin/emails/send", () => {
     const fetch = useFetchStub();
 
-    test("errors when there is no draft", async () => {
+    it("errors when there is no draft", async () => {
       const { response } = await adminFormPost("/admin/emails/send", {});
       await expectFlashRedirect(
         "/admin/emails",
@@ -47,7 +47,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       )(response);
     });
 
-    test("rejects the post when no provider is configured", async () => {
+    it("rejects the post when no provider is configured", async () => {
       const listing = await seedListingWithAttendees();
       await adminFormPost("/admin/emails/preview", {
         body: "Body",
@@ -100,7 +100,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       return { image, sent: fetch.getFetchJsonBody() };
     };
 
-    test("sends to recipients, clears the draft, and logs activity", async () => {
+    it("sends to recipients, clears the draft, and logs activity", async () => {
       useResend();
 
       const { response } = await sendDraft();
@@ -115,7 +115,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       expect(log.some((e) => e.message.includes("Sent bulk email"))).toBe(true);
     });
 
-    test("sends an img#id reference as an absolute image URL", async () => {
+    it("sends an img#id reference as an absolute image URL", async () => {
       const { image, sent } = await sendPictureDraft(
         "Flyer",
         (id) => `![Flyer](img#${id})`,
@@ -135,7 +135,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       assert(!sent[0].text.includes("img#"));
     });
 
-    test("sends an img#id reference for a picture whose name carries brackets", async () => {
+    it("sends an img#id reference for a picture whose name carries brackets", async () => {
       const { image, sent } = await sendPictureDraft(
         "Poster [blue]",
         (id) => `![Poster \\[blue\\]](img#${id})`,
@@ -158,7 +158,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       assert(!sent[0].text.includes("img#"));
     });
 
-    test("keeps a reference inside code as code in the text part", async () => {
+    it("keeps a reference inside code as code in the text part", async () => {
       const { image, sent } = await sendPictureDraft(
         "Flyer",
         (id) => `Write \`![Flyer](img#${id})\` by hand: ![Flyer](img#${id})`,
@@ -176,7 +176,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       );
     });
 
-    test("clears the draft when recording the contacts fails after the send", async () => {
+    it("clears the draft when recording the contacts fails after the send", async () => {
       useResend();
       // Alice has a contact history row nothing can read, so recording the
       // contacts must fail once the send has gone out.
@@ -204,7 +204,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       expect(fetch.callCount()).toBe(1);
     });
 
-    test("relays the provider's reply in the flash and the listing log", async () => {
+    it("relays the provider's reply in the flash and the listing log", async () => {
       useResend();
 
       // The provider acknowledges the batch with queued message IDs.
@@ -223,7 +223,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("counts only what the provider took when it refuses a message", async () => {
+    it("counts only what the provider took when it refuses a message", async () => {
       settings.setForTest({
         email_api_key: "pm_key",
         email_from_address: "tickets@example.com",
@@ -248,7 +248,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       );
     });
 
-    test("does not tell the operator an unconfirmed send failed", async () => {
+    it("does not tell the operator an unconfirmed send failed", async () => {
       settings.setForTest({
         email_api_key: "pm_key",
         email_from_address: "tickets@example.com",
@@ -269,7 +269,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       )(response);
     });
 
-    test("does not call a send a success when every message was refused", async () => {
+    it("does not call a send a success when every message was refused", async () => {
       useResend();
 
       const { response } = await sendDraft("nope", 500);
@@ -283,7 +283,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       )(response);
     });
 
-    test("logs an audience send against no specific listing", async () => {
+    it("logs an audience send against no specific listing", async () => {
       useResend();
       await seedListingWithAttendees();
       await adminFormPost("/admin/emails/preview", {
@@ -309,7 +309,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
      * owner's terms; these own the direct cover, which a Cucumber journey may
      * never be the only one of.
      */
-    test("errors when every marketing recipient has unsubscribed", async () => {
+    it("errors when every marketing recipient has unsubscribed", async () => {
       useResend();
       const listing = await createTestListing({
         maxAttendees: 5,
@@ -331,7 +331,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       )(response);
     });
 
-    test("excludes unsubscribed recipients from a marketing send", async () => {
+    it("excludes unsubscribed recipients from a marketing send", async () => {
       useResend();
       await seedMarketingDraftWithUnsubscriber();
 
@@ -342,7 +342,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       expect(body[0].to).toEqual(["bob@example.com"]);
     });
 
-    test("errors when the audience has no recipients", async () => {
+    it("errors when the audience has no recipients", async () => {
       useResend();
       const empty = await createTestListing({ maxAttendees: 5, name: "Empty" });
       await adminFormPost("/admin/emails/preview", {
@@ -375,7 +375,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       return { attendee, listing, token };
     };
 
-    test("compose page targets just the one attendee", async () => {
+    it("compose page targets just the one attendee", async () => {
       const { token } = await seedSoloAttendee();
       const html = await (
         await adminGet(`/admin/emails?attendee=${encodeURIComponent(token)}`)
@@ -416,7 +416,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
         adminGet("/admin/emails?attendee=gone"),
     });
 
-    test("preview falls back to a generic label for a stale token", async () => {
+    it("preview falls back to a generic label for a stale token", async () => {
       useResend();
       await seedDraft({
         body: "Body",
@@ -428,7 +428,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       assertStringIncludes(html, "the selected attendee");
     });
 
-    test("preview labels the recipient with their own address", async () => {
+    it("preview labels the recipient with their own address", async () => {
       useResend();
       const { token } = await seedSoloAttendee();
       await adminFormPost("/admin/emails/preview", {
@@ -444,7 +444,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       ]);
     });
 
-    test("sends to only that attendee and logs against no listing", async () => {
+    it("sends to only that attendee and logs against no listing", async () => {
       useResend();
       const { token } = await seedSoloAttendee();
       await adminFormPost("/admin/emails/preview", {

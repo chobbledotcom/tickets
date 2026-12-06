@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
@@ -45,7 +45,7 @@ describeWithEnv(
   "admin refund provider > processRefundBatch > ledger",
   { db: true },
   () => {
-    test("counts a refund the provider could not send as failed", async () => {
+    it("counts a refund the provider could not send as failed", async () => {
       const counts = finishedCounts(
         await processRefundBatchAt(
           provider({
@@ -61,7 +61,7 @@ describeWithEnv(
       expect(counts).toEqual(oneFailedRefundCounts);
     });
 
-    test("replaying that partial result does not mark recorded money missing", async () => {
+    it("replaying that partial result does not mark recorded money missing", async () => {
       const attendeeId = 32;
       await postBooking({ attendeeId, eventId: "sess-back" });
       await postBooking({ attendeeId, eventId: "sess-stuck" });
@@ -88,7 +88,7 @@ describeWithEnv(
       expect(await refundCashAmounts(attendeeId)).toEqual([5000]);
     });
 
-    test("a keyless run whose ledger post failed marks the row and lets go", async () => {
+    it("a keyless run whose ledger post failed marks the row and lets go", async () => {
       const claim = grantingRowClaim(new Map([[21, ["sess-21"]]]));
 
       const candidate = refundedCandidate(21, "sess-21", "sumup");
@@ -107,7 +107,7 @@ describeWithEnv(
       expect(claim.unrecorded).toEqual([["sess-21"]]);
     });
 
-    test("keeps every missed row when one attendee has two postings", async () => {
+    it("keeps every missed row when one attendee has two postings", async () => {
       const attendeeId = 27;
       const claim = grantingRowClaim(
         new Map([[attendeeId, ["sess-first", "sess-second"]]]),
@@ -132,7 +132,7 @@ describeWithEnv(
       expect(claim.unrecorded).toEqual([["sess-first", "sess-second"]]);
     });
 
-    test("releases the row fence while authority observes a sibling charge", async () => {
+    it("releases the row fence while authority observes a sibling charge", async () => {
       const claim = grantingRowClaim(
         new Map([[24, ["sess-back", "sess-stuck"]]]),
       );
@@ -166,7 +166,7 @@ describeWithEnv(
       expect(claim.unrecorded).toEqual([["sess-back"]]);
     });
 
-    test("preserves returned money when sibling evidence cannot be read", async () => {
+    it("preserves returned money when sibling evidence cannot be read", async () => {
       const claim = grantingRowClaim(
         new Map([[25, ["sess-came", "sess-dark"]]]),
       );
@@ -195,7 +195,7 @@ describeWithEnv(
       expect(claim.unrecorded).toEqual([["sess-came"]]);
     });
 
-    test("a keyed run lets go after its settled answer", async () => {
+    it("a keyed run lets go after its settled answer", async () => {
       const claim = grantingRowClaim(new Map([[22, ["sess-22"]]]));
 
       const candidate = refundedCandidate(22, "sess-22");
@@ -207,7 +207,7 @@ describeWithEnv(
       expect(claim.released).toHaveLength(1);
     });
 
-    test("returns all-zero counts for an empty batch", async () => {
+    it("returns all-zero counts for an empty batch", async () => {
       const counts = finishedCounts(
         await processRefundBatchAt(failingProvider(), [], LISTING, {
           claim: grantingRowClaim(),
@@ -222,7 +222,7 @@ describeWithEnv(
       });
     });
 
-    test("counts a refund the ledger cannot post apart from an uncertain one", async () => {
+    it("counts a refund the ledger cannot post apart from an uncertain one", async () => {
       const candidate = refundedCandidate(21, "sess-missing");
       await markProviderRefundsReturned(candidate.references, "due");
       const counts = finishedCounts(

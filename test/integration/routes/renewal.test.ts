@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
@@ -65,7 +65,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
   };
 
   describe("GET /renew/", () => {
-    test("renders renewal picker with every qualifying tier listing", async () => {
+    it("renders renewal picker with every qualifying tier listing", async () => {
       const monthly = await createTestListing({
         hidden: true,
         maxAttendees: 100,
@@ -107,26 +107,26 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       ]);
     });
 
-    test("does not show terms and conditions or agreement checkbox", async () => {
+    it("does not show terms and conditions or agreement checkbox", async () => {
       const { response } = await visitRenewalPicker();
       const html = await response.text();
       assert(!html.includes("agreeTerms"));
       assert(!html.includes("terms-agree"));
     });
 
-    test("marks renewal picker as noindex", async () => {
+    it("marks renewal picker as noindex", async () => {
       const { response } = await visitRenewalPicker();
       expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
       expect(response.headers.has("x-robots-noindex")).toBe(false);
     });
 
-    test("shows the current deadline in the page", async () => {
+    it("shows the current deadline in the page", async () => {
       const { response } = await visitRenewalPicker();
       const html = await response.text();
       assertStringIncludes(html, "Tuesday 1 January 2030");
     });
 
-    test("omits the 'current deadline' wording when no deadline is set", async () => {
+    it("omits the 'current deadline' wording when no deadline is set", async () => {
       await createTestListing({
         hidden: true,
         monthsPerUnit: 1,
@@ -150,7 +150,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       assert(!html.includes("Current deadline:"));
     });
 
-    test("renders the postcode search for an address-collecting tier", async () => {
+    it("renders the postcode search for an address-collecting tier", async () => {
       // The renewal picker is the same booking form, so a tier that collects
       // an address gets the address-lookup panel too — and its settings must
       // be declared in the /renew preload bundle for this render to pass the
@@ -176,19 +176,19 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       assertStringIncludes(html, "data-address-lookup");
     });
 
-    test("returns 404 for unknown token", async () => {
+    it("returns 404 for unknown token", async () => {
       const response = await handleRequest(
         mockRequest("/renew/?t=unknown-token"),
       );
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 when token is missing", async () => {
+    it("returns 404 when token is missing", async () => {
       const response = await handleRequest(mockRequest("/renew/"));
       expect(response.status).toBe(404);
     });
 
-    test("renders error page when no qualifying tier listings exist", async () => {
+    it("renders error page when no qualifying tier listings exist", async () => {
       const { token } = await setupRenewalSite();
 
       const response = await handleRequest(
@@ -203,7 +203,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       assert(!html.includes(`name="quantity`));
     });
 
-    test("excludes inactive tier listings from the picker", async () => {
+    it("excludes inactive tier listings from the picker", async () => {
       const active = await createTestListing({
         hidden: true,
         monthsPerUnit: 1,
@@ -231,7 +231,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
   });
 
   describe("POST /renew/", () => {
-    test("creates checkout session for the chosen tier with siteToken in intent", async () => {
+    it("creates checkout session for the chosen tier with siteToken in intent", async () => {
       await setupStripe();
       const tier = await createTestListing({
         hidden: true,
@@ -272,7 +272,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       }
     });
 
-    test("creates a multi-item checkout when more than one tier is selected", async () => {
+    it("creates a multi-item checkout when more than one tier is selected", async () => {
       await setupStripe();
       const monthly = await createTestListing({
         hidden: true,
@@ -321,7 +321,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       }
     });
 
-    test("free renewal tier still applies the site renewal", async () => {
+    it("free renewal tier still applies the site renewal", async () => {
       // Renewal extends max(now, the seeded deadline). Freeze the clock
       // before that deadline, or a wall clock past it moves the base to now.
       using _time = new FakeTime(new Date("2026-08-01T00:00:00.000Z"));
@@ -372,7 +372,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       }
     });
 
-    test("redirects (no checkout) when CSRF token is missing", async () => {
+    it("redirects (no checkout) when CSRF token is missing", async () => {
       const tier = await createTestListing({
         hidden: true,
         maxAttendees: 100,

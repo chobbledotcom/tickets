@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   expect404ForNonGetStatic,
@@ -12,7 +12,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("GET /embed.js", () => {
-      test("returns JavaScript file", async () => {
+      it("returns JavaScript file", async () => {
         await expectStaticFile(
           "/embed.js",
           "application/javascript; charset=utf-8",
@@ -20,37 +20,37 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for non-GET requests to /embed.js", async () => {
+      it("returns 404 for non-GET requests to /embed.js", async () => {
         await expect404ForNonGetStatic("/embed.js");
       });
 
-      test("has long cache headers", async () => {
+      it("has long cache headers", async () => {
         await expectLongCacheHeaders("/embed.js");
       });
     });
 
     describe("GET /iframe-resizer-parent.js", () => {
-      test("returns JavaScript file", async () => {
+      it("returns JavaScript file", async () => {
         await expectStaticFile(
           "/iframe-resizer-parent.js",
           "application/javascript; charset=utf-8",
         );
       });
 
-      test("has long cache headers", async () => {
+      it("has long cache headers", async () => {
         await expectLongCacheHeaders("/iframe-resizer-parent.js");
       });
     });
 
     describe("GET /iframe-resizer-child.js", () => {
-      test("returns JavaScript file", async () => {
+      it("returns JavaScript file", async () => {
         await expectStaticFile(
           "/iframe-resizer-child.js",
           "application/javascript; charset=utf-8",
         );
       });
 
-      test("has long cache headers", async () => {
+      it("has long cache headers", async () => {
         await expectLongCacheHeaders("/iframe-resizer-child.js");
       });
     });
@@ -61,14 +61,14 @@ describeWithEnv(
     // case per the "do not merge distinct test cases" rule; only the
     // boilerplate underneath is shared via the static-route-checks helpers.
     describe("GET /embed.js", () => {
-      test("returns JavaScript file", async () => {
+      it("returns JavaScript file", async () => {
         await expectStaticFile(
           "/embed.js",
           "application/javascript; charset=utf-8",
         );
       });
 
-      test("has long cache headers", async () => {
+      it("has long cache headers", async () => {
         await expectLongCacheHeaders("/embed.js");
       });
     });

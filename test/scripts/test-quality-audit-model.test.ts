@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { auditTestContent } from "#scripts/test-quality-audit-model.ts";
 
 describe("test quality audit model", () => {
-  test("finds the real end after a closing parenthesis in lexical text", () => {
+  it("finds the real end after a closing parenthesis in lexical text", () => {
     const content = [
       'test("handles ) and an escaped quote: \\"", () => {',
       "  const single = ')';",
@@ -17,7 +17,7 @@ describe("test quality audit model", () => {
     expect(auditTestContent("fixture.test.ts", content)).toEqual([]);
   });
 
-  test("ignores test declarations inside lexical text", () => {
+  it("ignores test declarations inside lexical text", () => {
     const content = [
       `const quoted = 'test("quoted", () => {})';`,
       'const template = `test("template", () => {})`;',
@@ -29,7 +29,7 @@ describe("test quality audit model", () => {
     expect(auditTestContent("fixture.test.ts", content)).toEqual([]);
   });
 
-  test("ignores weak assertions inside lexical text", () => {
+  it("ignores weak assertions inside lexical text", () => {
     const content = [
       `const quoted = 'expect(value).toBeDefined()';`,
       "const template = `expect(value).toBeFalsy()`;",
@@ -40,7 +40,7 @@ describe("test quality audit model", () => {
     expect(auditTestContent("fixture.test.ts", content)).toEqual([]);
   });
 
-  test("reports tests whose assertion text is only lexical", () => {
+  it("reports tests whose assertion text is only lexical", () => {
     const content = [
       'test("comment", () => {',
       "  // TODO: expect(value).toBe(value);",
@@ -66,7 +66,7 @@ describe("test quality audit model", () => {
     ]);
   });
 
-  test("reports an assertionless test at its declaration", () => {
+  it("reports an assertionless test at its declaration", () => {
     expect(
       auditTestContent(
         "fixture.test.ts",
@@ -82,13 +82,13 @@ describe("test quality audit model", () => {
     ]);
   });
 
-  test("ignores an unfinished test declaration", () => {
+  it("ignores an unfinished test declaration", () => {
     expect(
       auditTestContent("fixture.test.ts", 'test("unfinished", () => {'),
     ).toEqual([]);
   });
 
-  test("keeps scanning after an apostrophe in JSX text", () => {
+  it("keeps scanning after an apostrophe in JSX text", () => {
     const content = [
       'test("renders", () => {',
       "  const node = <p>don't regress</p>;",
@@ -107,7 +107,7 @@ describe("test quality audit model", () => {
     ]);
   });
 
-  test("keeps scanning after comments in a template test title", () => {
+  it("keeps scanning after comments in a template test title", () => {
     const title = ["test(`handles $", "{/* } */ `inner )`}`, () => {"].join("");
     const content = [
       title,
@@ -126,7 +126,7 @@ describe("test quality audit model", () => {
     ]);
   });
 
-  test("reports each weak assertion kind", () => {
+  it("reports each weak assertion kind", () => {
     const content = [
       "expect(value).toBeDefined();",
       "expect(value).toBeFalsy();",

@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encodeStripeForm } from "#shared/stripe/form.ts";
 
 describe("encodeStripeForm", () => {
-  test("encodes nested checkout data in Stripe bracket format", () => {
+  it("encodes nested checkout data in Stripe bracket format", () => {
     expect(
       encodeStripeForm({
         line_items: [
@@ -22,13 +22,13 @@ describe("encodeStripeForm", () => {
     );
   });
 
-  test("encodes null and skips undefined values", () => {
+  it("encodes null and skips undefined values", () => {
     expect(
       encodeStripeForm({ absent: undefined, empty: null, live: false }),
     ).toBe("empty=&live=false");
   });
 
-  test("matches stripe-node bracket encoding inside values", () => {
+  it("matches stripe-node bracket encoding inside values", () => {
     expect(encodeStripeForm({ note: "Ref[2026]" })).toBe("note=Ref[2026]");
   });
 });

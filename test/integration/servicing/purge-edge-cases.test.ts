@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { createSystemNote, getNoteRows } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
@@ -40,7 +40,7 @@ const noteCount = async (attendeeId: number): Promise<number> =>
   (await getNoteRows("attendee", [attendeeId])).length;
 
 describeWithEnv("servicing edge cases — purge", { db: true }, () => {
-  test("a servicing orphan created exactly at the cutoff survives; one ms earlier is swept", async () => {
+  it("a servicing orphan created exactly at the cutoff survives; one ms earlier is swept", async () => {
     const cutoff = nowIso();
     // One orphan clearly past the cutoff (swept).
     const { id: oldId } = await createServicingHold();
@@ -60,7 +60,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(await attendeeExists(edgeId)).toBe(true);
   });
 
-  test("a servicing orphan's attendee_answers are swept by the purge", async () => {
+  it("a servicing orphan's attendee_answers are swept by the purge", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     // Attach an answer so the sweep has something to delete.
@@ -73,7 +73,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(await childRowCount("attendee_answers", id)).toBe(0);
   });
 
-  test("a servicing orphan's system_notes are swept with the attendee", async () => {
+  it("a servicing orphan's system_notes are swept with the attendee", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     await createSystemNote(attendeeNotes(id), "swept with the attendee");
@@ -83,7 +83,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(await noteCount(id)).toBe(0);
   });
 
-  test("the purge sweeps both a servicing orphan and an attendee orphan in one batch", async () => {
+  it("the purge sweeps both a servicing orphan and an attendee orphan in one batch", async () => {
     // Mixed-kind sweep: the purge is kind-agnostic and removes both.
     const { id: servicingId } = await createServicingHold();
     await orphanServicingEvent(servicingId);
@@ -101,7 +101,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(await attendeeExists(real.id)).toBe(false);
   });
 
-  test("a cost-bearing servicing event purged as an orphan leaves its cost legs as history", async () => {
+  it("a cost-bearing servicing event purged as an orphan leaves its cost legs as history", async () => {
     // The transfers ledger is append-only history — the purge never touches
     // it. A cost-bearing servicing event's `service_cost` legs remain in the
     // table as orphaned history, the same way sale legs for a deleted listing
@@ -130,7 +130,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(legsAfter[0]!.amount).toBe(9000);
   });
 
-  test("deactivating a listing does NOT orphan its servicing event (only deletion does)", async () => {
+  it("deactivating a listing does NOT orphan its servicing event (only deletion does)", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "L" });
     const { id } = await createServicingHold({ listing: { name: "L" } });
     const { deactivateTestListing } = await import(

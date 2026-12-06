@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -11,7 +11,7 @@ import { submitListingCreate } from "#test-utils/listing-submits.ts";
 
 describeWithEnv("server listings > assign_built_site", { db: true }, () => {
   describe("assign_built_site", () => {
-    test("saves assign_built_site as asked, false by default, when CAN_BUILD_SITES is true", async () => {
+    it("saves assign_built_site as asked, false by default, when CAN_BUILD_SITES is true", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const plan = await createTestListing({ assignBuiltSite: true });
       const plain = await createTestListing({ name: "Plain listing" });
@@ -21,7 +21,7 @@ describeWithEnv("server listings > assign_built_site", { db: true }, () => {
       ]).toEqual([true, false]);
     });
 
-    test("refuses assign_built_site when CAN_BUILD_SITES is not set", async () => {
+    it("refuses assign_built_site when CAN_BUILD_SITES is not set", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       const { response } = await submitListingCreate({
         assignBuiltSite: "1",
@@ -29,7 +29,7 @@ describeWithEnv("server listings > assign_built_site", { db: true }, () => {
       expect([response.status, await getAllListings()]).toEqual([400, []]);
     });
 
-    test("updates listing to enable assign_built_site", async () => {
+    it("updates listing to enable assign_built_site", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const listing = await createTestListing();
       await updateTestListing(listing.id, { assignBuiltSite: true });

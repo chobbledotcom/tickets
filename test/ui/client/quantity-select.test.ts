@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
 import { showQuantitySelect } from "#src/ui/client/quantity-select.ts";
 import { createDomInstaller, waitUntilSettled } from "#test-utils/happy-dom.ts";
@@ -32,7 +32,7 @@ describe("the quantity ask the door gets", () => {
     return found;
   };
 
-  test("offers one option per place, whole line selected, and reveals itself", async () => {
+  it("offers one option per place, whole line selected, and reveals itself", async () => {
     dom.installDom(overlay);
     const overlayEl = element("scanner-quantity");
     const prompt = showQuantitySelect(
@@ -60,7 +60,7 @@ describe("the quantity ask the door gets", () => {
     expect(overlayEl.classList.contains("hidden")).toBe(true);
   });
 
-  test("cancel answers null and hides the overlay", async () => {
+  it("cancel answers null and hides the overlay", async () => {
     dom.installDom(overlay);
     const overlayEl = element("scanner-quantity");
     const prompt = showQuantitySelect(2, "How many tickets?", String);
@@ -71,7 +71,7 @@ describe("the quantity ask the door gets", () => {
     expect(overlayEl.classList.contains("hidden")).toBe(true);
   });
 
-  test("escape answers null too", async () => {
+  it("escape answers null too", async () => {
     dom.installDom(overlay);
     const prompt = showQuantitySelect(2, "How many tickets?", String);
     await opened();
@@ -80,7 +80,7 @@ describe("the quantity ask the door gets", () => {
     expect(await prompt).toBeNull();
   });
 
-  test("waits behind an open confirm, so one click answers one prompt", async () => {
+  it("waits behind an open confirm, so one click answers one prompt", async () => {
     dom.installDom(`${overlay}
       <div class="hidden" id="scanner-confirm">
         <p id="scanner-confirm-message"></p>

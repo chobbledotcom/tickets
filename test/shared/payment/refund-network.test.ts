@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import { refundPreparedSubrequestCost } from "#routes/admin/refunds/budget.ts";
 import { PAYMENT_PROVIDER_IDS } from "#shared/payment-providers.ts";
@@ -15,7 +15,7 @@ describe("transport retries inside one refund", () => {
   // A keyless provider pays twice when it is asked twice, and durable claims,
   // stable keys, and a fresh provider read own recovery for the rest. So the
   // rule is the same for every provider, and a new one has to say so here.
-  test("gives every provider one attempt and no retry", () => {
+  it("gives every provider one attempt and no retry", () => {
     expect(byProvider((id) => REFUND_NETWORK_RETRIES[id])).toEqual({
       square: 0,
       stripe: 0,
@@ -23,7 +23,7 @@ describe("transport retries inside one refund", () => {
     });
   });
 
-  test("prices one refund send as one attempt at the provider", () => {
+  it("prices one refund send as one attempt at the provider", () => {
     // A send and the recovery read that can follow it are two logical calls.
     // One attempt each is two provider calls; one retry would price four.
     const sendCost = byProvider(

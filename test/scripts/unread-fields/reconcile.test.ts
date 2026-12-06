@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Finding } from "#scripts/unread-fields/findings.ts";
 import type { FindingIdentity } from "#scripts/unread-fields/identity.ts";
 import type { ExemptionRule } from "#scripts/unread-fields/policy.ts";
@@ -44,7 +44,7 @@ const kindsOf = (
   reconcileUnreadFields(baseline, rules)(findings).map(({ kind }) => kind);
 
 describe("unread-field reconciliation", () => {
-  test("accepts exact baseline debt and a current rule", () => {
+  it("accepts exact baseline debt and a current rule", () => {
     expect(
       kindsOf(
         [finding(), finding("external")],
@@ -54,7 +54,7 @@ describe("unread-field reconciliation", () => {
     ).toEqual([]);
   });
 
-  test("rejects both kinds of new unread field", () => {
+  it("rejects both kinds of new unread field", () => {
     expect(
       kindsOf([
         finding("none"),
@@ -64,7 +64,7 @@ describe("unread-field reconciliation", () => {
     ).toEqual(["new unread field", "new unread field"]);
   });
 
-  test("calls a removed or newly read entry stale", () => {
+  it("calls a removed or newly read entry stale", () => {
     expect(
       kindsOf([finding("baseline", "read")], [identity("baseline")]),
     ).toEqual(["stale baseline"]);
@@ -73,7 +73,7 @@ describe("unread-field reconciliation", () => {
     ]);
   });
 
-  test("lets baseline debt win over a rule on the same owner", () => {
+  it("lets baseline debt win over a rule on the same owner", () => {
     const problems = reconcileUnreadFields([identity()], [rule()])([finding()]);
 
     expect(problems.map(formatUnreadFieldProblem)).toEqual([
@@ -81,27 +81,27 @@ describe("unread-field reconciliation", () => {
     ]);
   });
 
-  test("reports duplicate findings and baseline entries", () => {
+  it("reports duplicate findings and baseline entries", () => {
     expect(kindsOf([finding(), finding()], [identity(), identity()])).toEqual([
       "duplicate finding",
       "duplicate baseline",
     ]);
   });
 
-  test("reports one duplicate exemption for two rules on one owner", () => {
+  it("reports one duplicate exemption for two rules on one owner", () => {
     expect(kindsOf([finding("external")], [], [rule(), rule()])).toEqual([
       "duplicate exemption",
     ]);
   });
 
-  test("reports one stale problem for a duplicated absent entry", () => {
+  it("reports one stale problem for a duplicated absent entry", () => {
     expect(kindsOf([], [identity(), identity()])).toEqual([
       "duplicate baseline",
       "stale baseline",
     ]);
   });
 
-  test("sorts problem kinds before exact identities", () => {
+  it("sorts problem kinds before exact identities", () => {
     const problems = reconcileUnreadFields(
       [identity("z")],
       [{ ...rule(), path: [{ name: "Absent" }] }],
@@ -121,7 +121,7 @@ describe("unread-field reconciliation", () => {
     ]);
   });
 
-  test("sorts two stale rules by the owner they name", () => {
+  it("sorts two stale rules by the owner they name", () => {
     const problems = reconcileUnreadFields(
       [],
       [rule([{ name: "Zed" }]), rule([{ name: "Alpha" }])],
@@ -134,7 +134,7 @@ describe("unread-field reconciliation", () => {
     ).toEqual(["src/sum.ts :: Alpha", "src/sum.ts :: Zed"]);
   });
 
-  test("formats enough evidence to repair a new field", () => {
+  it("formats enough evidence to repair a new field", () => {
     const [problem] = reconcileUnreadFields([], [])([finding()]);
 
     expect(formatUnreadFieldProblem(problem!)).toBe(
@@ -143,7 +143,7 @@ describe("unread-field reconciliation", () => {
     );
   });
 
-  test("keeps the rule's reason in a stale diagnostic", () => {
+  it("keeps the rule's reason in a stale diagnostic", () => {
     const [problem] = reconcileUnreadFields([], [rule()])([]);
 
     expect(formatUnreadFieldProblem(problem!)).toBe(
@@ -151,7 +151,7 @@ describe("unread-field reconciliation", () => {
     );
   });
 
-  test("formats a plain policy problem", () => {
+  it("formats a plain policy problem", () => {
     const [problem] = reconcileUnreadFields([identity()], [])([]);
 
     expect(formatUnreadFieldProblem(problem!)).toBe(
@@ -159,7 +159,7 @@ describe("unread-field reconciliation", () => {
     );
   });
 
-  test("names the readable path of a nested stale rule", () => {
+  it("names the readable path of a nested stale rule", () => {
     const [problem] = reconcileUnreadFields(
       [],
       [rule([{ name: "Sum" }, { name: "inner" }, { way: "[]" }])],

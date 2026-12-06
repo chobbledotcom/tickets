@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
@@ -17,7 +17,7 @@ import { MAX_DURATION_DAYS } from "#types";
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("POST /api/admin/listings", () => {
-    test("creates listing with required fields", async () => {
+    it("creates listing with required fields", async () => {
       await expectListingCreated(
         { max_attendees: 50, name: "New API Listing" },
         (listing) => {
@@ -28,7 +28,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("persists duration_days for daily listings", async () => {
+    it("persists duration_days for daily listings", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -47,7 +47,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("refuses out-of-range duration_days like the form does", async () => {
+    it("refuses out-of-range duration_days like the form does", async () => {
       // The declared range (1 to MAX_DURATION_DAYS) now applies to the JSON
       // API body, the same bounds the listing form enforces. The write's
       // column clamp stays as the storage backstop.
@@ -68,7 +68,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("defaults duration_days to 1 when omitted", async () => {
+    it("defaults duration_days to 1 when omitted", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -85,7 +85,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("creates listing with all optional fields", async () => {
+    it("creates listing with all optional fields", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -124,7 +124,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("rejects an unsafe (internal) webhook_url (SSRF guard)", async () => {
+    it("rejects an unsafe (internal) webhook_url (SSRF guard)", async () => {
       await assertJson(
         postListing({
           max_attendees: 10,
@@ -138,7 +138,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("rejects a fields list with an unknown contact field on create", async () => {
+    it("rejects a fields list with an unknown contact field on create", async () => {
       await expectApiError(
         postListing({
           fields: "phone, e mail",
@@ -155,7 +155,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("stores padded contact fields as the trimmed tokens the parser reads", async () => {
+    it("stores padded contact fields as the trimmed tokens the parser reads", async () => {
       // The badge SQL compares whole stored tokens, so the write path stores
       // the parser's own read of the string: every token trims, blank ones
       // drop. A space- or non-breaking-space-padded "email" stores "email".
@@ -179,7 +179,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("creates a customisable-days listing with day_prices", async () => {
+    it("creates a customisable-days listing with day_prices", async () => {
       await expectListingCreated(
         {
           customisable_days: true,
@@ -195,7 +195,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("refuses day prices with a bad day count or price", async () => {
+    it("refuses day prices with a bad day count or price", async () => {
       for (const dayPrices of [{ 0: 50 }, { x: 70 }, { 1: "nope" }]) {
         await expectApiError(
           postListing({
@@ -211,7 +211,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("syncs listing_prices on the transactional API create path", async () => {
+    it("syncs listing_prices on the transactional API create path", async () => {
       // The API create goes through the crud-api sideEffect (child-edge) path,
       // which uses insertStatement and so bypasses the listingsTable wrapper;
       // the afterWrite hook must still reconcile listing_prices.
@@ -256,12 +256,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ],
     ];
     for (const [title, body, message] of refusedCreates) {
-      test(title, async () => {
+      it(title, async () => {
         await expectApiError(postListing(body), 400, message);
       });
     }
 
-    test("returns 400 when name is longer than 250 characters", async () => {
+    it("returns 400 when name is longer than 250 characters", async () => {
       // The name travels to payment providers on the order ("Ticket: <name>"
       // at Square caps at 512), so a name beyond 250 must be refused rather
       // than stored and later fatal at checkout.
@@ -273,7 +273,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       await expectListingCreated({ max_attendees: 50, name: "N".repeat(250) });
     });
 
-    test("returns 400 when max_attendees is zero", async () => {
+    it("returns 400 when max_attendees is zero", async () => {
       const response = await postListing({
         max_attendees: 0,
         name: "Zero Max",
@@ -282,7 +282,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(response.status).toBe(400);
     });
 
-    test("validates can_pay_more requires sufficient max_price", async () => {
+    it("validates can_pay_more requires sufficient max_price", async () => {
       await assertJson(
         postListing({
           can_pay_more: true,
@@ -300,7 +300,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("POST /api/admin/listings - date and closes_at handling", () => {
-    test("creates listing with date and closes_at", async () => {
+    it("creates listing with date and closes_at", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -323,7 +323,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("creates listing with empty name string returns error", async () => {
+    it("creates listing with empty name string returns error", async () => {
       await expectApiError(
         postListing({ max_attendees: 10, name: "   " }),
         400,
@@ -333,7 +333,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("PUT /api/admin/listings/:listingId", () => {
-    test("rejects a fields list with an unknown contact field on update", async () => {
+    it("rejects a fields list with an unknown contact field on update", async () => {
       const created = await expectListingCreated({
         max_attendees: 10,
         name: "Field Update",
@@ -345,7 +345,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("stores an update's padded contact fields the way the parser reads them", async () => {
+    it("stores an update's padded contact fields the way the parser reads them", async () => {
       const created = await expectListingCreated({
         max_attendees: 10,
         name: "Padded Update",

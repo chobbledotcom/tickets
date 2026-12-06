@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type {
   AttendeeListSetup,
   AttendeeListState,
@@ -46,7 +46,7 @@ const controlsHtml = (
 describe("the shared attendee-list controls", () => {
   beforeAll(setupAdminPageTest);
 
-  test("a roster gets the day dropdown, check-in bar, and sort bar", () => {
+  it("a roster gets the day dropdown, check-in bar, and sort bar", () => {
     const html = controlsHtml(testRosterListSetup(), state());
     expectIncludesAll(html, [
       "data-nav-select",
@@ -61,12 +61,12 @@ describe("the shared attendee-list controls", () => {
     assert(!html.includes("Showing:"));
   });
 
-  test("hides the day dropdown when there are no days to offer", () => {
+  it("hides the day dropdown when there are no days to offer", () => {
     const html = controlsHtml(testRosterListSetup({ dates: [] }), state());
     assert(!html.includes("data-nav-select"));
   });
 
-  test("hides the check-in bar for a list without check-in", () => {
+  it("hides the check-in bar for a list without check-in", () => {
     const html = controlsHtml(
       testRosterListSetup({ withCheckin: false }),
       state(),
@@ -74,7 +74,7 @@ describe("the shared attendee-list controls", () => {
     assert(!html.includes("Checked In"));
   });
 
-  test("the check-in links keep the chosen day and sort", () => {
+  it("the check-in links keep the chosen day and sort", () => {
     const html = controlsHtml(
       testRosterListSetup(),
       state({ date: testDate("2026-08-03"), sort: "newest" }),
@@ -85,7 +85,7 @@ describe("the shared attendee-list controls", () => {
     );
   });
 
-  test("the day dropdown marks the chosen day and keeps the check-in filter", () => {
+  it("the day dropdown marks the chosen day and keeps the check-in filter", () => {
     const html = controlsHtml(
       testRosterListSetup(),
       state({ checkin: "in", date: testDate("2026-08-03") }),
@@ -96,7 +96,7 @@ describe("the shared attendee-list controls", () => {
     ]);
   });
 
-  test("a type bar appears only when the listings span more than one kind", () => {
+  it("a type bar appears only when the listings span more than one kind", () => {
     const oneKind = testRosterListSetup({
       listings: [testListingWithCount({ id: 1 })],
       withTypes: true,
@@ -115,7 +115,7 @@ describe("the shared attendee-list controls", () => {
     expectIncludesAll(html, ["Showing:", 'href="/admin/attendees?type=daily"']);
   });
 
-  test("a group dropdown appears when the list offers groups", () => {
+  it("a group dropdown appears when the list offers groups", () => {
     const browser = testBrowserListSetup();
     const html = controlsHtml(browser, state({ groupId: 5, sort: "oldest" }));
     expectIncludesAll(html, [
@@ -129,12 +129,12 @@ describe("the shared attendee-list controls", () => {
     ]);
   });
 
-  test("no group dropdown when the list offers no groups", () => {
+  it("no group dropdown when the list offers no groups", () => {
     const roster = testRosterListSetup();
     assert(!controlsHtml(roster, state()).includes('name="group"'));
   });
 
-  test("the group form names its select and pins the empty and chosen options", () => {
+  it("the group form names its select and pins the empty and chosen options", () => {
     const browser = testBrowserListSetup();
     const html = controlsHtml(browser, state({ groupId: 5, sort: "oldest" }));
 
@@ -147,7 +147,7 @@ describe("the shared attendee-list controls", () => {
     expect(html).toMatch(/<form[^>]*method="get"/);
   });
 
-  test("the listing form names its select and pins the chosen option", () => {
+  it("the listing form names its select and pins the chosen option", () => {
     const browser = testBrowserListSetup();
     const html = controlsHtml(browser, state({ listingId: 9 }));
 
@@ -155,21 +155,21 @@ describe("the shared attendee-list controls", () => {
     expect(html).toMatch(/<option selected value="9">/);
   });
 
-  test("marks the all-groups option when no group is chosen", () => {
+  it("marks the all-groups option when no group is chosen", () => {
     const browser = testBrowserListSetup();
     const html = controlsHtml(browser, state());
 
     expect(html).toMatch(/<option selected value="">All groups<\/option>/);
   });
 
-  test("marks the all-listings option when no listing is chosen", () => {
+  it("marks the all-listings option when no listing is chosen", () => {
     const browser = testBrowserListSetup();
     const html = controlsHtml(browser, state());
 
     expect(html).toMatch(/<option selected value="">All listings<\/option>/);
   });
 
-  test("flags a deactivated listing in the listing dropdown", () => {
+  it("flags a deactivated listing in the listing dropdown", () => {
     const browser = testBrowserListSetup({
       listings: [
         testListingWithCount({ id: 7, name: "Open" }),
@@ -181,14 +181,14 @@ describe("the shared attendee-list controls", () => {
     assertStringIncludes(html, "Closed (deactivated)");
   });
 
-  test("drops the current page from the hidden inputs of a choice form", () => {
+  it("drops the current page from the hidden inputs of a choice form", () => {
     const browser = testBrowserListSetup();
     const html = controlsHtml(browser, state({ groupId: 5, page: 3 }));
 
     expect(html).not.toMatch(/name="page"/);
   });
 
-  test("offers the group form alone for one listing and one group", () => {
+  it("offers the group form alone for one listing and one group", () => {
     const oneOfEach = testBrowserListSetup({
       groups: [{ id: 5, name: "Solo" }],
       listings: [testListingWithCount({ id: 7 })],
@@ -206,7 +206,7 @@ describe("the shared attendee-list controls", () => {
 describe("the shared pagination", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders nothing for a single page", () => {
+  it("renders nothing for a single page", () => {
     expect(
       AttendeeListPagination({
         hasNext: false,
@@ -215,7 +215,7 @@ describe("the shared pagination", () => {
     ).toBeNull();
   });
 
-  test("links the pages on the list's own base path", () => {
+  it("links the pages on the list's own base path", () => {
     const html = String(
       AttendeeListPagination({
         hasNext: true,
@@ -232,7 +232,7 @@ describe("the shared pagination", () => {
     ]);
   });
 
-  test("renders a first page with its next link and page number", () => {
+  it("renders a first page with its next link and page number", () => {
     const html = String(
       AttendeeListPagination({
         hasNext: true,
@@ -258,7 +258,7 @@ describe("the filtered attendee table", () => {
     showListing: false,
   };
 
-  test("offers the list's CSV download beneath the table", () => {
+  it("offers the list's CSV download beneath the table", () => {
     const html = String(
       FilteredAttendeeTable({
         options: tableOptions,
@@ -274,7 +274,7 @@ describe("the filtered attendee table", () => {
     ]);
   });
 
-  test("shows no paging for a list that is not paged", () => {
+  it("shows no paging for a list that is not paged", () => {
     const html = String(
       FilteredAttendeeTable({
         options: tableOptions,
@@ -284,7 +284,7 @@ describe("the filtered attendee table", () => {
     assert(!html.includes('class="pagination"'));
   });
 
-  test("offers no download for a list without one", () => {
+  it("offers no download for a list without one", () => {
     const html = String(
       FilteredAttendeeTable({
         options: tableOptions,
@@ -294,7 +294,7 @@ describe("the filtered attendee table", () => {
     assert(!html.includes("Export CSV"));
   });
 
-  test("shows the result count for a filtered type and hides it for all", () => {
+  it("shows the result count for a filtered type and hides it for all", () => {
     const options = { ...tableOptions, rows: [makeRow()] };
     const filtered = String(
       FilteredAttendeeTable({

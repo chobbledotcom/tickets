@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import contactBookingCountsMigration from "#db/migrations/2026-06-20_contact_booking_counts.ts";
 import {
@@ -40,7 +40,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("booking-count backfill", () => {
-      test("seeds public_booking_count from visits for pre-split contacts", async () => {
+      it("seeds public_booking_count from visits for pre-split contacts", async () => {
         await createPreSplitTable();
         await insertContact("returning", 3);
         await insertContact("never-booked", 0);

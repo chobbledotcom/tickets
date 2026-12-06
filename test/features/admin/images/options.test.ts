@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { adminGet, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withStorageDisabled } from "#test-utils/mocks.ts";
@@ -9,7 +9,7 @@ describeWithEnv(
   "GET /admin/images/options",
   { db: true, storage: "cdn" },
   () => {
-    test("serves every image's id, name, thumbnail, and full URL in name order", async () => {
+    it("serves every image's id, name, thumbnail, and full URL in name order", async () => {
       const zebra = await makeImage("Zebra");
       const alpha = await makeImage("alpha");
 
@@ -37,7 +37,7 @@ describeWithEnv(
       });
     });
 
-    test("serves an empty list when image storage is disabled", async () => {
+    it("serves an empty list when image storage is disabled", async () => {
       await makeImage("Hero");
 
       await withStorageDisabled(async () => {

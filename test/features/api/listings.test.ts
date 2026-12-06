@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { insertImageRecord, setImagesForItem } from "#db/images.ts";
 import { addDays } from "#shared/dates.ts";
@@ -31,14 +31,14 @@ import { makeParent } from "#test-utils/parents.ts";
 
 describePublicApi(() => {
   describe("GET /api/listings", () => {
-    test("returns empty array when no listings exist", async () => {
+    it("returns empty array when no listings exist", async () => {
       const { response, listings } = await fetchListingsList();
       expect(response.status).toBe(200);
       expect(listings).toEqual([]);
       expectCorsHeaders(response);
     });
 
-    test("returns active non-hidden listings", async () => {
+    it("returns active non-hidden listings", async () => {
       const listing = await createTestListing({ name: "Public Listing" });
       const { response, listings } = await fetchListingsList();
       expect(response.status).toBe(200);
@@ -47,7 +47,7 @@ describePublicApi(() => {
       expect(listings[0]!.slug).toBe(listing.slug);
     });
 
-    test("omits hidden listings", async () => {
+    it("omits hidden listings", async () => {
       await createTestListing({ hidden: false, name: "Visible" });
       await createTestListing({ hidden: true, name: "Hidden" });
       const { listings } = await fetchListingsList();
@@ -55,7 +55,7 @@ describePublicApi(() => {
       expect(listings[0]!.name).toBe("Visible");
     });
 
-    test("does not expose internal fields", async () => {
+    it("does not expose internal fields", async () => {
       await createTestListing();
       const { listings } = await fetchListingsList();
       // The strict schema requires every public field with the right type and
@@ -64,7 +64,7 @@ describePublicApi(() => {
       expect(() => v.parse(PublicListingSchema, listings[0])).not.toThrow();
     });
 
-    test("a built-site plan's API entry names no built-site fields", async () => {
+    it("a built-site plan's API entry names no built-site fields", async () => {
       using _builder = withEnv({ CAN_BUILD_SITES: "true" });
       await createTestListing({
         assignBuiltSite: true,
@@ -76,7 +76,7 @@ describePublicApi(() => {
       expect(Object.hasOwn(listings[0]!, "initialSiteMonths")).toBe(false);
     });
 
-    test("sets isSoldOut when listing is at capacity", async () => {
+    it("sets isSoldOut when listing is at capacity", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
       const { listings } = await fetchListingsList();
@@ -84,7 +84,7 @@ describePublicApi(() => {
       expect(listings[0]!.maxPurchasable).toBe(0);
     });
 
-    test("sets a parent without a bookable child to sold out", async () => {
+    it("sets a parent without a bookable child to sold out", async () => {
       const { parent } = await makeParent({
         children: [{ maxAttendees: 0 }],
       });
@@ -96,7 +96,7 @@ describePublicApi(() => {
       expect(parentListing?.maxPurchasable).toBe(0);
     });
 
-    test("a daily listing full on one date is not sold out date-lessly", async () => {
+    it("a daily listing full on one date is not sold out date-lessly", async () => {
       // #51: cumulative bookings span every date, so attendee_count is never
       // subtracted date-lessly — but max_attendees still bounds every date,
       // so the date-less ceiling is max_attendees/max_quantity; the date-aware
@@ -114,7 +114,7 @@ describePublicApi(() => {
       expect(listings[0]!.maxPurchasable).toBe(4);
     });
 
-    test("sets isSoldOut when sibling listing has filled the group cap", async () => {
+    it("sets isSoldOut when sibling listing has filled the group cap", async () => {
       const group = await createTestGroup({
         maxAttendees: 2,
         name: "shared-cap",
@@ -139,7 +139,7 @@ describePublicApi(() => {
       expect(siblingListing.maxPurchasable).toBe(0);
     });
 
-    test("clamps maxPurchasable to remaining group capacity", async () => {
+    it("clamps maxPurchasable to remaining group capacity", async () => {
       const group = await createTestGroup({
         maxAttendees: 5,
         name: "tight-cap",
@@ -171,7 +171,7 @@ describePublicApi(() => {
   });
 
   describe("GET /api/listings/:slug", () => {
-    test("returns listing details by slug", async () => {
+    it("returns listing details by slug", async () => {
       const listing = await createTestListing({
         description: "Hello",
         name: "My Listing",
@@ -182,13 +182,13 @@ describePublicApi(() => {
       expectCorsHeaders(response);
     });
 
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const { response, body } = await fetchListingBySlug("nonexistent");
       expect(response.status).toBe(404);
       expect(body.error).toBe("Listing not found");
     });
 
-    test("exposes customisable days and day prices", async () => {
+    it("exposes customisable days and day prices", async () => {
       const listing = await createTestListing({
         customisableDays: true,
         dayPrices: { 1: 1000, 2: 1800 },
@@ -204,7 +204,7 @@ describePublicApi(() => {
       expect(apiListing.dayPrices).toEqual({ 1: 1000, 2: 1800 });
     });
 
-    test("omits day prices for a fixed-duration listing", async () => {
+    it("omits day prices for a fixed-duration listing", async () => {
       const listing = await createTestListing({ name: "Fixed" });
       const { body } = await fetchListingBySlug(listing.slug);
       const apiListing = v.parse(PublicListingDetailSchema, body.listing);
@@ -212,14 +212,14 @@ describePublicApi(() => {
       expect("dayPrices" in apiListing).toBe(false);
     });
 
-    test("returns 404 for inactive listing", async () => {
+    it("returns 404 for inactive listing", async () => {
       const listing = await createTestListing();
       await deactivateTestListing(listing.id);
       const { response } = await fetchListingBySlug(listing.slug);
       expect(response.status).toBe(404);
     });
 
-    test("allows hidden listings to be accessed by slug", async () => {
+    it("allows hidden listings to be accessed by slug", async () => {
       const listing = await createTestListing({
         hidden: true,
         name: "Hidden Listing",
@@ -228,7 +228,7 @@ describePublicApi(() => {
       expect(apiListing.name).toBe("Hidden Listing");
     });
 
-    test("a listing sold by the day is read as its own page's shape", async () => {
+    it("a listing sold by the day is read as its own page's shape", async () => {
       // The helper every caller reaches for reads the answer by the detail
       // shape, so a listing carrying dates does not throw on the way out.
       const listing = await createDailyTestListing();
@@ -238,7 +238,7 @@ describePublicApi(() => {
       expect(apiListing.listingType).toBe("daily");
     });
 
-    test("includes availableDates for daily listings", async () => {
+    it("includes availableDates for daily listings", async () => {
       const listing = await createDailyTestListing();
       const { response, body } = await fetchListingBySlug(listing.slug);
       expect(response.status).toBe(200);
@@ -247,14 +247,14 @@ describePublicApi(() => {
       expect(Array.isArray(apiListing.availableDates)).toBe(true);
     });
 
-    test("does not include availableDates for standard listings", async () => {
+    it("does not include availableDates for standard listings", async () => {
       const listing = await createTestListing();
       const { body } = await fetchListingBySlug(listing.slug);
       const apiListing = v.parse(PublicListingDetailSchema, body.listing);
       expect(Object.keys(apiListing)).not.toContain("availableDates");
     });
 
-    test("returns null image fields for a listing with no image", async () => {
+    it("returns null image fields for a listing with no image", async () => {
       const listing = await createTestListing();
       const { body } = await fetchListingBySlug(listing.slug);
       const apiListing = v.parse(PublicListingDetailSchema, body.listing);
@@ -262,7 +262,7 @@ describePublicApi(() => {
       expect(apiListing.imageAltText).toBeNull();
     });
 
-    test("exposes the primary image filename and alt text", async () => {
+    it("exposes the primary image filename and alt text", async () => {
       const listing = await createTestListing();
       const image = await insertImageRecord({
         altText: "A watercolour workshop",
@@ -283,7 +283,7 @@ describePublicApi(() => {
   });
 
   describe("GET /api/listings/:slug/availability", () => {
-    test("returns available true when spots exist", async () => {
+    it("returns available true when spots exist", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { response, body } = await fetchAvailability(listing.slug);
       expect(response.status).toBe(200);
@@ -291,14 +291,14 @@ describePublicApi(() => {
       expectCorsHeaders(response);
     });
 
-    test("returns available false when sold out", async () => {
+    it("returns available false when sold out", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
       const { body } = await fetchAvailability(listing.slug);
       expect(body.available).toBe(false);
     });
 
-    test("a daily listing answers per date, not by the cumulative aggregate", async () => {
+    it("a daily listing answers per date, not by the cumulative aggregate", async () => {
       const listing = await createDailyTestListing({ maxAttendees: 1 });
       const date = addDays(testDate(todayInTz("UTC")), 2);
       await bookAttendee(listing, { date, quantity: 1 });
@@ -311,7 +311,7 @@ describePublicApi(() => {
       expect(free.body.available).toBe(true);
     });
 
-    test("respects quantity parameter", async () => {
+    it("respects quantity parameter", async () => {
       const listing = await createTestListing({ maxAttendees: 2 });
       await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
       // 1 spot left, requesting 2
@@ -319,12 +319,12 @@ describePublicApi(() => {
       expect(body.available).toBe(false);
     });
 
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const { response } = await fetchAvailability("nonexistent");
       expect(response.status).toBe(404);
     });
 
-    test("preserves quantity 0 instead of defaulting to 1", async () => {
+    it("preserves quantity 0 instead of defaulting to 1", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
       const { response, body } = await fetchAvailability(
@@ -336,7 +336,7 @@ describePublicApi(() => {
       expect(body.available).toBe(true);
     });
 
-    test("handles invalid quantity gracefully", async () => {
+    it("handles invalid quantity gracefully", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
       const { response, body } = await fetchAvailability(
@@ -347,7 +347,7 @@ describePublicApi(() => {
       expect(body.available).toBe(false);
     });
 
-    test("does not parse a malformed quantity prefix", async () => {
+    it("does not parse a malformed quantity prefix", async () => {
       const listing = await createTestListing({ maxAttendees: 2 });
       await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
       const { response, body } = await fetchAvailability(

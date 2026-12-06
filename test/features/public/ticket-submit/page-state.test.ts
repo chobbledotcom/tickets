@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import { validateFormState } from "#routes/public/ticket-submit/parse.ts";
@@ -31,7 +31,7 @@ const withListings = (
 
 describeWithEnv("ticket-submit parse", { db: true }, () => {
   describe("validateFormState", () => {
-    test("refuses a standalone quantity above what the listing can sell", async () => {
+    it("refuses a standalone quantity above what the listing can sell", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         maxQuantity: 3,
@@ -54,7 +54,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBeNull();
     });
 
-    test("refuses a package count above the bundles the page can sell", async () => {
+    it("refuses a package count above the bundles the page can sell", async () => {
       const { ctx, group, tree } = await hiddenPackageWithMember();
 
       expect(
@@ -65,7 +65,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBeNull();
     });
 
-    test("refuses an add-on count above its ceiling", async () => {
+    it("refuses an add-on count above its ceiling", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const addOn = await insertModifier({ name: "Parking" });
       await patchModifier(addOn.id, { trigger: "optional" });
@@ -80,7 +80,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(validateFormState(form, ctx, pageBookingTree(ctx))).toBeNull();
     });
 
-    test("refuses a form that skipped the terms box", async () => {
+    it("refuses a form that skipped the terms box", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const ctx = { ...(await ticketContext([listing.id])), terms: "/terms" };
 
@@ -93,7 +93,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBe("You must agree to the terms and conditions");
     });
 
-    test("accepts the same form with the terms box ticked", async () => {
+    it("accepts the same form with the terms box ticked", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const ctx = { ...(await ticketContext([listing.id])), terms: "/terms" };
       const form = quantityForm({ [listing.id]: 1 });
@@ -102,7 +102,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(validateFormState(form, ctx, pageBookingTree(ctx))).toBeNull();
     });
 
-    test("says registration closed when every listing is closed", async () => {
+    it("says registration closed when every listing is closed", async () => {
       const { ctx } = await oneListingTicketContext();
       const closed = withListings(ctx, [
         buildTicketListing(ctx.listings[0]!.listing, true, undefined),
@@ -113,7 +113,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBe("Sorry, registration closed while you were submitting.");
     });
 
-    test("says sold out when the page has no spots left", async () => {
+    it("says sold out when the page has no spots left", async () => {
       const { ctx } = await oneListingTicketContext();
       const soldOut = withListings(ctx, [
         buildTicketListing(ctx.listings[0]!.listing, false, 0),
@@ -124,7 +124,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBe("Sorry, not enough spots available");
     });
 
-    test("refuses a quantity chosen on a closed listing", async () => {
+    it("refuses a quantity chosen on a closed listing", async () => {
       const { ctx, first, second } = await twoListingContext();
       const halfClosed = withListings(ctx, [
         buildTicketListing(ctx.listings[0]!.listing, true, undefined),
@@ -147,7 +147,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBeNull();
     });
 
-    test("reads a quantity box that carries no number as zero", async () => {
+    it("reads a quantity box that carries no number as zero", async () => {
       // A crafted or half-cleared POST must not read as a chosen quantity.
       const { ctx, first } = await twoListingContext();
       const halfClosed = withListings(ctx, [

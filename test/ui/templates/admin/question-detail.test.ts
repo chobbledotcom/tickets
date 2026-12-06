@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   QuestionAnswersSection,
   QuestionEditPanel,
@@ -23,7 +23,7 @@ describe("QuestionEditPanel", () => {
 
   const question = tShirtQuestion;
 
-  test("renders question text and edit form", () => {
+  it("renders question text and edit form", () => {
     const html = String(QuestionEditPanel({ question }));
     expectIncludesAll(html, [
       "T-shirt size?",
@@ -34,7 +34,7 @@ describe("QuestionEditPanel", () => {
     ]);
   });
 
-  test("shows the submitted values and the error in place of the stored ones", () => {
+  it("shows the submitted values and the error in place of the stored ones", () => {
     const html = String(
       QuestionEditPanel({
         error: "Question text is required",
@@ -50,7 +50,7 @@ describe("QuestionEditPanel", () => {
     assert(!html.includes(">T-shirt size?</textarea>"));
   });
 
-  test("locks the type on a free-text question's edit form", () => {
+  it("locks the type on a free-text question's edit form", () => {
     const html = String(
       QuestionEditPanel({
         question: testQuestion({
@@ -75,7 +75,7 @@ describe("QuestionEditPanel", () => {
     ]);
   });
 
-  test("hides the edit form in read-only mode", () => {
+  it("hides the edit form in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = String(QuestionEditPanel({ question }));
     assert(!html.includes('action="/admin/questions/1/edit"'));
@@ -88,7 +88,7 @@ describe("QuestionAnswersSection", () => {
 
   const question = tShirtQuestion;
 
-  test("renders answer list linking to each answer's edit page", () => {
+  it("renders answer list linking to each answer's edit page", () => {
     const html = String(
       QuestionAnswersSection({ answerCounts: new Map(), question }),
     );
@@ -101,14 +101,14 @@ describe("QuestionAnswersSection", () => {
     ]);
   });
 
-  test("no longer links to answer deletion from the question page", () => {
+  it("no longer links to answer deletion from the question page", () => {
     const html = String(
       QuestionAnswersSection({ answerCounts: new Map(), question }),
     );
     assert(!html.includes("/admin/questions/1/answers/10/delete"));
   });
 
-  test("renders empty answers state", () => {
+  it("renders empty answers state", () => {
     const html = String(
       QuestionAnswersSection({
         answerCounts: new Map(),
@@ -118,7 +118,7 @@ describe("QuestionAnswersSection", () => {
     assertStringIncludes(html, "No answers yet");
   });
 
-  test("renders nothing for a free-text question", () => {
+  it("renders nothing for a free-text question", () => {
     expect(
       QuestionAnswersSection({
         answerCounts: new Map(),
@@ -131,7 +131,7 @@ describe("QuestionAnswersSection", () => {
     ).toBeNull();
   });
 
-  test("renders answers in a table with their selection totals", () => {
+  it("renders answers in a table with their selection totals", () => {
     const counts = new Map([
       [10, 5],
       [11, 3],
@@ -146,14 +146,14 @@ describe("QuestionAnswersSection", () => {
     ]);
   });
 
-  test("shows zero selections for answers with no stored total", () => {
+  it("shows zero selections for answers with no stored total", () => {
     const html = String(
       QuestionAnswersSection({ answerCounts: new Map(), question }),
     );
     assertStringIncludes(html, '<td class="col-quantity">0</td>');
   });
 
-  test("renders move-before and move-after buttons", () => {
+  it("renders move-before and move-after buttons", () => {
     const html = String(
       QuestionAnswersSection({ answerCounts: new Map(), question }),
     );
@@ -165,7 +165,7 @@ describe("QuestionAnswersSection", () => {
     assertStringIncludes(html, '<th class="col-reorder"></th>');
   });
 
-  test("renders both move buttons for middle answer", () => {
+  it("renders both move buttons for middle answer", () => {
     const q = testQuestion({
       answers: [
         testAnswer({ id: 10, sortOrder: 0, text: "A" }),
@@ -184,7 +184,7 @@ describe("QuestionAnswersSection", () => {
     ]);
   });
 
-  test("hides the write controls in read-only mode", () => {
+  it("hides the write controls in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = String(
       QuestionAnswersSection({ answerCounts: new Map(), question }),
@@ -202,7 +202,7 @@ describe("QuestionListingsSection", () => {
 
   const question = tShirtQuestion;
 
-  test("renders empty state when no listings exist", () => {
+  it("renders empty state when no listings exist", () => {
     const html = String(
       QuestionListingsSection({
         allListings: [],
@@ -213,7 +213,7 @@ describe("QuestionListingsSection", () => {
     expectIncludesAll(html, ["Assign to Listings", "No listings yet"]);
   });
 
-  test("renders an listing checkbox for each listing", () => {
+  it("renders an listing checkbox for each listing", () => {
     const html = String(
       QuestionListingsSection({
         allListings: TEST_LISTINGS,
@@ -232,7 +232,7 @@ describe("QuestionListingsSection", () => {
     ]);
   });
 
-  test("renders the assign-to-all toggle before the listing checkboxes", () => {
+  it("renders the assign-to-all toggle before the listing checkboxes", () => {
     const html = String(
       QuestionListingsSection({
         allListings: TEST_LISTINGS,
@@ -247,7 +247,7 @@ describe("QuestionListingsSection", () => {
     assertStringIncludes(html, "Assign to all listings");
   });
 
-  test("shows an '(all)' heading, not a stored-id count, when assign-all is set", () => {
+  it("shows an '(all)' heading, not a stored-id count, when assign-all is set", () => {
     // assign_all applies to every listing even with no individually-ticked ids,
     // so the count must not read "(0)" next to a checked "Assign to all" toggle.
     const html = String(
@@ -261,7 +261,7 @@ describe("QuestionListingsSection", () => {
     assert(!html.includes("Linked listings:"));
   });
 
-  test("sorts a deactivated listing last and renders it muted", () => {
+  it("sorts a deactivated listing last and renders it muted", () => {
     const html = String(
       QuestionListingsSection({
         allListings: [
@@ -280,7 +280,7 @@ describe("QuestionListingsSection", () => {
     expect(retired).toBeGreaterThan(live);
   });
 
-  test("checks listings the question is assigned to", () => {
+  it("checks listings the question is assigned to", () => {
     const html = String(
       QuestionListingsSection({
         allListings: TEST_LISTINGS,
@@ -297,7 +297,7 @@ describe("QuestionListingsSection", () => {
     );
   });
 
-  test("joins multiple assigned listing names with a comma in read-only mode", () => {
+  it("joins multiple assigned listing names with a comma in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = String(
       QuestionListingsSection({

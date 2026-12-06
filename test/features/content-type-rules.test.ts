@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   isJsonApiPath,
   isValidContentType,
@@ -26,7 +26,7 @@ describe("isJsonApiPath", () => {
     "/api/listings",
     "/v1/devices/one",
   ]) {
-    test(`${path} is a JSON API path`, () => {
+    it(`${path} is a JSON API path`, () => {
       expect(isJsonApiPath(path)).toBe(true);
     });
   }
@@ -40,30 +40,30 @@ describe("isJsonApiPath", () => {
     "/apis/listings",
     "/v10/devices/one",
   ]) {
-    test(`${path} is not a JSON API path`, () => {
+    it(`${path} is not a JSON API path`, () => {
       expect(isJsonApiPath(path)).toBe(false);
     });
   }
 });
 
 describe("isValidContentType", () => {
-  test("normalizes a missing content type to an empty string", () => {
+  it("normalizes a missing content type to an empty string", () => {
     expect(lowerContentType(requestWithType("POST"))).toBe("");
   });
 
-  test("non-POST requests need no content type", () => {
+  it("non-POST requests need no content type", () => {
     expect(isValidContentType(requestWithType("PATCH"), "/admin/login")).toBe(
       true,
     );
   });
 
-  test("normal middleware does not exempt the specialized scheduled route", () => {
+  it("normal middleware does not exempt the specialized scheduled route", () => {
     expect(isValidContentType(requestWithType("POST"), "/scheduled")).toBe(
       false,
     );
   });
 
-  test("/instance/site-credentials accepts a bodyless POST", () => {
+  it("/instance/site-credentials accepts a bodyless POST", () => {
     expect(
       isValidContentType(requestWithType("POST"), "/instance/site-credentials"),
     ).toBe(true);
@@ -76,7 +76,7 @@ describe("isValidContentType", () => {
     "/api/listings",
     "/v1/devices/one",
   ]) {
-    test(`${path} accepts JSON case-insensitively`, () => {
+    it(`${path} accepts JSON case-insensitively`, () => {
       expect(
         isValidContentType(
           requestWithType("POST", "Application/JSON; charset=utf-8"),
@@ -86,7 +86,7 @@ describe("isValidContentType", () => {
     });
   }
 
-  test("JSON endpoints reject another content type", () => {
+  it("JSON endpoints reject another content type", () => {
     expect(
       isValidContentType(
         requestWithType("POST", "text/plain"),
@@ -96,14 +96,14 @@ describe("isValidContentType", () => {
   });
 
   for (const path of ["/payment/webhooks", "/sms/webhooks"]) {
-    test(`${path} is not a webhook, so it rejects JSON`, () => {
+    it(`${path} is not a webhook, so it rejects JSON`, () => {
       expect(
         isValidContentType(requestWithType("POST", "application/json"), path),
       ).toBe(false);
     });
   }
 
-  test("ordinary forms accept URL-encoded content", () => {
+  it("ordinary forms accept URL-encoded content", () => {
     expect(
       isValidContentType(
         requestWithType("POST", "application/x-www-form-urlencoded"),
@@ -112,7 +112,7 @@ describe("isValidContentType", () => {
     ).toBe(true);
   });
 
-  test("ordinary forms accept multipart content", () => {
+  it("ordinary forms accept multipart content", () => {
     expect(
       isValidContentType(
         requestWithType("POST", "multipart/form-data; boundary=test"),
@@ -121,7 +121,7 @@ describe("isValidContentType", () => {
     ).toBe(true);
   });
 
-  test("ordinary forms reject missing content", () => {
+  it("ordinary forms reject missing content", () => {
     expect(isValidContentType(requestWithType("POST"), "/admin/login")).toBe(
       false,
     );
@@ -129,7 +129,7 @@ describe("isValidContentType", () => {
 });
 
 describe("shouldBufferRequestBody", () => {
-  test("buffers each body type read by a POST handler", () => {
+  it("buffers each body type read by a POST handler", () => {
     for (const contentType of [
       "application/x-www-form-urlencoded; charset=utf-8",
       "multipart/form-data; boundary=test",
@@ -141,7 +141,7 @@ describe("shouldBufferRequestBody", () => {
     }
   });
 
-  test("does not buffer bodyless, unused, or non-POST bodies", () => {
+  it("does not buffer bodyless, unused, or non-POST bodies", () => {
     expect(shouldBufferRequestBody(requestWithType("POST"))).toBe(false);
     expect(shouldBufferRequestBody(requestWithType("POST", "text/plain"))).toBe(
       false,

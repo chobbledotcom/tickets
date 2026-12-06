@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -19,7 +19,7 @@ import {
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
-  test("invalid create cost amounts write no service_cost transfer (form error, not 500)", async () => {
+  it("invalid create cost amounts write no service_cost transfer (form error, not 500)", async () => {
     const { id, listing } = await createServicingHold();
     const before = (await allTransfers()).length;
     for (const amount of ["", "-5", "abc", "0"]) {
@@ -33,7 +33,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(0);
   });
 
-  test("an invalid create targetListingId writes no service_cost transfer", async () => {
+  it("an invalid create targetListingId writes no service_cost transfer", async () => {
     const { id, listing } = await createServicingHold();
     const before = (await allTransfers()).length;
     for (const target of ["", "abc", "0", "-3"]) {
@@ -54,7 +54,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(0);
   });
 
-  test("invalid edit cost amounts write no service_cost transfer (form error, not 500)", async () => {
+  it("invalid edit cost amounts write no service_cost transfer (form error, not 500)", async () => {
     const { id, listing } = await createServicingHold();
     const costId = await recordBoilerCost(id, listing.id);
     const before = (await allTransfers()).length;
@@ -68,7 +68,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
 
-  test("a cost line targets a listing the event actually holds (allocation rule)", async () => {
+  it("a cost line targets a listing the event actually holds (allocation rule)", async () => {
     const { id } = await createServicingHold({ name: "Held" });
     const other = await createTestListing({ maxAttendees: 10, name: "Other" });
     await expectRejects(
@@ -82,7 +82,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     );
   });
 
-  test("editing a service cost cannot move it through another service event", async () => {
+  it("editing a service cost cannot move it through another service event", async () => {
     const { id, listing } = await createServicingHold({ name: "Held" });
     const otherListing = await createTestListing({
       maxAttendees: 10,
@@ -99,7 +99,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     );
   });
 
-  test("recording a cost rejects non-positive and non-integer amounts", async () => {
+  it("recording a cost rejects non-positive and non-integer amounts", async () => {
     const { id, listing } = await createServicingHold();
     for (const amount of [0, -1, 1.5]) {
       await expectRejects(
@@ -115,14 +115,14 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     }
   });
 
-  test("editing a missing service cost reports not found", async () => {
+  it("editing a missing service cost reports not found", async () => {
     await expectRejects(
       editServiceCost(999_999, { amount: 1000 }),
       /not found/,
     );
   });
 
-  test("editServiceCost rejects non-positive and non-integer target amounts (defence-in-depth)", async () => {
+  it("editServiceCost rejects non-positive and non-integer target amounts (defence-in-depth)", async () => {
     const { id, listing } = await createServicingHold();
     const costId = await recordBoilerCost(id, listing.id);
     for (const amount of [0, -1, 1.5]) {

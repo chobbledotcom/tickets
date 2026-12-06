@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -65,7 +65,7 @@ const captureProviderCheckout = async (result: CheckoutSessionResult) => {
 describe("runCheckoutFlow", () => {
   afterEach(() => setSuppressDebugLogs(null));
 
-  test("reports the missing-provider status and logs the failed start", async () => {
+  it("reports the missing-provider status and logs the failed start", async () => {
     using configured = stub(paymentsApi, "getConfiguredProvider", () => null);
     const result = await captureCheckout((onError) =>
       runCheckoutFlow("test", request, intent, onError),
@@ -83,7 +83,7 @@ describe("runCheckoutFlow", () => {
     ]);
   });
 
-  test("logs the session id but not the hosted checkout URL", async () => {
+  it("logs the session id but not the hosted checkout URL", async () => {
     const result = await captureProviderCheckout({
       checkoutUrl: "https://pay.example/session",
       sessionId: "session",
@@ -101,7 +101,7 @@ describe("runCheckoutFlow", () => {
     ]);
   });
 
-  test("reports and logs a provider validation error", async () => {
+  it("reports and logs a provider validation error", async () => {
     const result = await captureProviderCheckout({ error: "Invalid order" });
 
     expect(result.failure).toEqual({ message: "Invalid order", status: 400 });
@@ -114,7 +114,7 @@ describe("runCheckoutFlow", () => {
     ]);
   });
 
-  test("reports and logs an empty provider result", async () => {
+  it("reports and logs an empty provider result", async () => {
     const result = await captureProviderCheckout(null);
 
     expect(result.failure).toEqual({
@@ -132,7 +132,7 @@ describe("runCheckoutFlow", () => {
   });
 });
 
-test("checkAvailability uses a one-day dateless booking by default", async () => {
+it("checkAvailability uses a one-day dateless booking by default", async () => {
   using check = stub(attendeesApi, "checkBatchAvailability", () =>
     Promise.resolve(true),
   );

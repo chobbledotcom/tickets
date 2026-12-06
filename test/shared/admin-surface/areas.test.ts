@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ADMIN_AREAS } from "#shared/admin-surface/areas.ts";
 import type { AdminPatternFor } from "#shared/admin-surface/ids.ts";
 import {
@@ -20,14 +20,14 @@ import { ALL_ADMIN_LEVELS } from "#types";
 const routes = Object.values(ADMIN_SURFACE.destinations);
 
 describe("the admin areas table", () => {
-  test("gives every route a path under /admin", () => {
+  it("gives every route a path under /admin", () => {
     const stray = routes
       .filter((route) => !route.pattern.startsWith("/admin"))
       .map((route) => `${route.id}: ${route.pattern}`);
     expect(stray).toEqual([]);
   });
 
-  test("lets only real admin roles reach a route", () => {
+  it("lets only real admin roles reach a route", () => {
     const strange = routes
       .filter((route) =>
         route.audience.some((level) => !ALL_ADMIN_LEVELS.includes(level)),
@@ -36,7 +36,7 @@ describe("the admin areas table", () => {
     expect(strange).toEqual([]);
   });
 
-  test("gives every route at least one role that can reach it", () => {
+  it("gives every route at least one role that can reach it", () => {
     // A route nobody can reach is dead, and its link would never render.
     const unreachable = routes
       .filter((route) => route.audience.length === 0)
@@ -44,7 +44,7 @@ describe("the admin areas table", () => {
     expect(unreachable).toEqual([]);
   });
 
-  test("declares every area that serves a route", () => {
+  it("declares every area that serves a route", () => {
     const areaNames = new Set(Object.keys(ADMIN_AREAS));
     const orphans = routes
       .filter((route) => !areaNames.has(route.area))
@@ -52,7 +52,7 @@ describe("the admin areas table", () => {
     expect(orphans).toEqual([]);
   });
 
-  test("keeps the paths its own callers depend on", () => {
+  it("keeps the paths its own callers depend on", () => {
     // Spot checks: each is a path another module or a person types by hand.
     expect(adminDestination("home").pattern).toBe("/admin/");
     expect(adminDestination("settings").pattern).toBe("/admin/settings");
@@ -61,7 +61,7 @@ describe("the admin areas table", () => {
     );
   });
 
-  test("keeps the run sheet reachable by delivery agents", () => {
+  it("keeps the run sheet reachable by delivery agents", () => {
     // The handler is gated by deliveryPage, which admits agents; the surface
     // has to say the same or every link to it answers the wrong question.
     expect([...adminDestination("deliveries").audience].toSorted()).toEqual([
@@ -71,14 +71,14 @@ describe("the admin areas table", () => {
     ]);
   });
 
-  test("serves a POST-only area under the URL segment it posts to", () => {
+  it("serves a POST-only area under the URL segment it posts to", () => {
     // A POST-only area names no page of its own, so nothing else catches a
     // wrong segment: the router would 404 the post before the area loads.
     // Its write route derives the segment it serves.
     expect(ADMIN_SURFACE.areas.markdownPreview).toEqual(["markdown-preview"]);
   });
 
-  test("lands every generated save override on a page its actors can open", () => {
+  it("lands every generated save override on a page its actors can open", () => {
     // A save must not send its actor to a forbidden page after the write.
     const stranded = routes.flatMap((route) => {
       if (route.afterSave === undefined) return [];
@@ -96,7 +96,7 @@ describe("the admin areas table", () => {
 });
 
 describe("the derived record area writes", () => {
-  test("declare each derived write under the path its helper builds", () => {
+  it("declare each derived write under the path its helper builds", () => {
     const expected = {
       answerAdd: "/admin/questions/:id/answers",
       answerDelete: "/admin/questions/:id/answers/:answerId/delete",
@@ -115,7 +115,7 @@ describe("the derived record area writes", () => {
     expect(ids.map((id) => adminPattern(id))).toEqual(Object.values(declared));
   });
 
-  test("give each record area the ids and paths of its five routes", () => {
+  it("give each record area the ids and paths of its five routes", () => {
     expect(recordAreaIds("settingsLogistics")).toEqual({
       detail: "logisticsAgent",
       list: "logistics",
@@ -126,7 +126,7 @@ describe("the derived record area writes", () => {
     expect(patterns).toEqual({ detail: "/admin/site/news/:id" });
   });
 
-  test("leave out each page a record area says its record lacks", () => {
+  it("leave out each page a record area says its record lacks", () => {
     const { images, invoices, users } = ADMIN_AREAS;
     // Images have no record page, so no record can name the area.
     expect("record" in images).toBe(false);

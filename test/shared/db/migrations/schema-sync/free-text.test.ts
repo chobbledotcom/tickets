@@ -1,6 +1,6 @@
 import { createClient } from "@libsql/client";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { setDb } from "#db/client.ts";
 import {
   applySchemaChanges,
@@ -60,7 +60,7 @@ describe("db > free-text migration constraint relaxation", () => {
     return db;
   };
 
-  test("additive sync alone leaves the legacy constraints in place", async () => {
+  it("additive sync alone leaves the legacy constraints in place", async () => {
     const db = await seedLegacyDb();
 
     await expect(
@@ -75,7 +75,7 @@ describe("db > free-text migration constraint relaxation", () => {
     ).rejects.toThrow();
   });
 
-  test("rebuilding both tables accepts free-text questions and text answers", async () => {
+  it("rebuilding both tables accepts free-text questions and text answers", async () => {
     const db = await seedLegacyDb();
 
     // The migration's fix: rebuild both constrained tables from the SCHEMA.

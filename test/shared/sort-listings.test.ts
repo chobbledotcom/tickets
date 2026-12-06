@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Holiday } from "#db/holidays.ts";
 import { addDays } from "#shared/dates.ts";
 import { loadSortedListings, sortListings } from "#shared/sort-listings.ts";
@@ -35,16 +35,16 @@ const expectAlphaBeforeBravo = (
 };
 
 describeWithEnv("sortListings", { db: true }, () => {
-  test("returns empty array for empty input", () => {
+  it("returns empty array for empty input", () => {
     expect(sortListings([], [])).toEqual([]);
   });
 
-  test("returns single listing unchanged", () => {
+  it("returns single listing unchanged", () => {
     const listing = testListing({ name: "Solo" });
     expect(sortListings([listing], [])).toEqual([listing]);
   });
 
-  test("places no-date standard listings before dated standard listings", () => {
+  it("places no-date standard listings before dated standard listings", () => {
     const noDate = testListing({
       date: "",
       id: 1,
@@ -63,7 +63,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Dated");
   });
 
-  test("places dated standard listings before daily listings", () => {
+  it("places dated standard listings before daily listings", () => {
     const dated = testListing({
       date: "2026-06-15T14:00:00.000Z",
       id: 1,
@@ -77,7 +77,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Daily");
   });
 
-  test("places no-date standard before daily listings", () => {
+  it("places no-date standard before daily listings", () => {
     const noDate = testListing({
       date: "",
       id: 1,
@@ -91,7 +91,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Daily");
   });
 
-  test("sorts no-date standard listings alphabetically by name", () => {
+  it("sorts no-date standard listings alphabetically by name", () => {
     const c = testListing({
       date: "",
       id: 1,
@@ -115,7 +115,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted.map((e) => e.name)).toEqual(["Alpha", "Bravo", "Charlie"]);
   });
 
-  test("sorts dated standard listings by date ascending", () => {
+  it("sorts dated standard listings by date ascending", () => {
     // Names deliberately contradict date order (Zulu is earlier, Alpha is
     // later) so a comparator that fell back to name comparison would fail.
     const later = testListing({
@@ -136,14 +136,14 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Alpha Late");
   });
 
-  test("sorts dated standard listings by name when dates are equal", () => {
+  it("sorts dated standard listings by name when dates are equal", () => {
     expectAlphaBeforeBravo({
       date: "2026-06-15T14:00:00.000Z",
       listingType: "standard",
     });
   });
 
-  test("sorts daily listings by next bookable date ascending", () => {
+  it("sorts daily listings by next bookable date ascending", () => {
     const laterDaily = testListing({
       id: 1,
       listingType: "daily",
@@ -164,7 +164,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Later Daily");
   });
 
-  test("sorts daily listings by name when next bookable dates are equal", () => {
+  it("sorts daily listings by name when next bookable dates are equal", () => {
     const b = testListing({
       id: 1,
       listingType: "daily",
@@ -184,7 +184,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Bravo Daily");
   });
 
-  test("places daily listings with no bookable dates after those with dates", () => {
+  it("places daily listings with no bookable dates after those with dates", () => {
     // Names deliberately contradict the intended order (Zulu has a bookable
     // date, Alpha doesn't) so a comparator that fell back to name comparison
     // for a single-sided empty date would fail.
@@ -209,11 +209,11 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Alpha No Dates");
   });
 
-  test("sorts daily listings with no bookable dates by name", () => {
+  it("sorts daily listings with no bookable dates by name", () => {
     expectAlphaBeforeBravo({ bookableDays: [], listingType: "daily" });
   });
 
-  test("places every daily listing with bookable dates before every one without, regardless of input order", () => {
+  it("places every daily listing with bookable dates before every one without, regardless of input order", () => {
     // A single fixed input ordering is unreliable here: Array.sort's exact
     // comparator call pattern (which argument is "a" vs "b" for a given
     // pair) depends on the engine's sort algorithm and the input's starting
@@ -266,7 +266,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     }
   });
 
-  test("accounts for holidays when sorting daily listings", () => {
+  it("accounts for holidays when sorting daily listings", () => {
     const todayStr = today();
     // Block the next few days so listing A's first bookable date is pushed later
     const holidays: Holiday[] = [
@@ -298,7 +298,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     expect(sorted[1]!.name).toBe("Blocked");
   });
 
-  test("sorts a mixed list of all three listing types correctly", () => {
+  it("sorts a mixed list of all three listing types correctly", () => {
     const daily = testListing({
       id: 1,
       listingType: "daily",
@@ -326,7 +326,7 @@ describeWithEnv("sortListings", { db: true }, () => {
     ]);
   });
 
-  test("puts the place an operator chose before the automatic order", () => {
+  it("puts the place an operator chose before the automatic order", () => {
     const daily = testListing({ id: 1, listingType: "daily", name: "Daily" });
     const dated = testListing({
       date: "2026-06-15T14:00:00.000Z",
@@ -341,11 +341,11 @@ describeWithEnv("sortListings", { db: true }, () => {
     ).toEqual(["Daily", "Undated", "Dated"]);
   });
 
-  test("keeps the automatic order among listings in the same place", () => {
+  it("keeps the automatic order among listings in the same place", () => {
     expectAlphaBeforeBravo({ sortOrder: 4 });
   });
 
-  test("preserves ListingWithCount fields", () => {
+  it("preserves ListingWithCount fields", () => {
     const listing = testListingWithCount({
       attendeeCount: 42,
       id: 1,
@@ -357,7 +357,7 @@ describeWithEnv("sortListings", { db: true }, () => {
 });
 
 describeWithEnv("loadSortedListings", { db: true }, () => {
-  test("keeps every listing when no filter is passed", async () => {
+  it("keeps every listing when no filter is passed", async () => {
     const created = await createTestListing({ name: "Unfiltered listing" });
 
     const { listings } = await loadSortedListings();

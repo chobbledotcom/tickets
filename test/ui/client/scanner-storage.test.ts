@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   GUEST_KEY_PREFIXES,
   isStoreBlocked,
@@ -18,7 +18,7 @@ describe("scanner storage", () => {
     await dom.cleanup();
   });
 
-  test("names the keys that hold guests apart from the queue", () => {
+  it("names the keys that hold guests apart from the queue", () => {
     expect(GUEST_KEY_PREFIXES).toEqual([TICKETS_KEY_PREFIX, MODE_KEY_PREFIX]);
     expect([TICKETS_KEY_PREFIX, MODE_KEY_PREFIX, QUEUE_KEY]).toEqual([
       "scanner-tickets-",
@@ -27,7 +27,7 @@ describe("scanner storage", () => {
     ]);
   });
 
-  test("tells the browser's two store refusals apart", () => {
+  it("tells the browser's two store refusals apart", () => {
     const full = new DOMException("full", "QuotaExceededError");
     const blocked = new DOMException("blocked", "SecurityError");
     expect([isStoreFull(full), isStoreFull(blocked)]).toEqual([true, false]);
@@ -42,7 +42,7 @@ describe("scanner storage", () => {
     expect(isStoreFull(named)).toBe(false);
   });
 
-  test("runs on the page's store, or answers the blocked value", () => {
+  it("runs on the page's store, or answers the blocked value", () => {
     const window = dom.installDom("");
     window.localStorage.setItem(QUEUE_KEY, "[]");
 
@@ -54,7 +54,7 @@ describe("scanner storage", () => {
     ).toBe("blocked");
   });
 
-  test("lets any other store fault through", () => {
+  it("lets any other store fault through", () => {
     dom.installDom("");
     expect(() =>
       whileStoreThrows(new Error("The store broke"), () =>

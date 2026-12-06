@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   cameraForRect,
   cameraStateAt,
@@ -25,7 +25,7 @@ const events: GuideTimelineEvent[] = [
 ];
 
 describe("guide camera", () => {
-  test("turns a page rectangle into a camera position and zoom", () => {
+  it("turns a page rectangle into a camera position and zoom", () => {
     expect([
       cameraForRect(focusRect, viewport, 0.5),
       cameraForRect({ ...viewport, x: 0, y: 0 }, viewport, 0.72),
@@ -44,7 +44,7 @@ describe("guide camera", () => {
     });
   });
 
-  test("stays still before the first keyframe and eases to its target", () => {
+  it("stays still before the first keyframe and eases to its target", () => {
     expect(cameraStateAt(events, viewport, 0)).toEqual(identityCamera);
     expect(cameraStateAt(events, viewport, 1000)).toEqual(identityCamera);
     const halfway = cameraStateAt(events, viewport, 1250);
@@ -58,18 +58,18 @@ describe("guide camera", () => {
     });
   });
 
-  test("returns to the whole page after a blur", () => {
+  it("returns to the whole page after a blur", () => {
     expect(cameraStateAt(events, viewport, 3250).zoom).toBeCloseTo(1.7, 6);
     expect(cameraStateAt(events, viewport, 3500)).toEqual(identityCamera);
   });
 
-  test("keeps the focused rectangle through a blur fade", () => {
+  it("keeps the focused rectangle through a blur fade", () => {
     expect(focusRectAt(events, 500)).toBeNull();
     expect(focusRectAt(events, 1000)).toEqual(focusRect);
     expect(focusRectAt(events, 3500)).toEqual(focusRect);
   });
 
-  test("maps a page point through the camera", () => {
+  it("maps a page point through the camera", () => {
     const cases = [
       [100, 200, identityCamera, 100, 200],
       [500, 250, zoomTwice(0), 500, 250],
@@ -85,7 +85,7 @@ describe("guide camera", () => {
     }
   });
 
-  test("moves the pointer into the next action and pulses the click", () => {
+  it("moves the pointer into the next action and pulses the click", () => {
     const visibleAt = (pulse: number, x: number) => ({
       pulse,
       visible: true,
@@ -106,7 +106,7 @@ describe("guide camera", () => {
     });
   });
 
-  test("uses an S curve and rejects a focus without an area", () => {
+  it("uses an S curve and rejects a focus without an area", () => {
     expect(easeInOutCubic(0)).toBe(0);
     expect(easeInOutCubic(0.5)).toBe(0.5);
     expect(easeInOutCubic(1)).toBe(1);

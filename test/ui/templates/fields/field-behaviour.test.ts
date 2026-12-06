@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resetI18nForTest } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -36,16 +36,16 @@ const runParse = (field: Field, value: string): unknown => {
 describe("fields behaviour", () => {
   describe("aggregate integer fields", () => {
     const field = getListingAggregateFields()[0]!;
-    test("are required, non-negative-integer number fields", () => {
+    it("are required, non-negative-integer number fields", () => {
       expect(field.type).toBe("number");
       expect(field.required).toBe(true);
       expect(field.min).toBe(0);
     });
-    test("accept a non-negative integer", () => {
+    it("accept a non-negative integer", () => {
       expectAccepts(field, "5");
       expectAccepts(field, "0");
     });
-    test("reject a fraction and a non-number", () => {
+    it("reject a fraction and a non-number", () => {
       // The declared min of 0 refuses a negative; the field's own check
       // refuses only what the schema cannot see.
       expectRejects(field, "1.5");
@@ -55,7 +55,7 @@ describe("fields behaviour", () => {
 
   describe("modifier fields", () => {
     const modifierFields = getModifierForm().fields;
-    test("resolves translated labels when the form is built", () => {
+    it("resolves translated labels when the form is built", () => {
       const fixedLabelWith = (replacement: string): string => {
         using _env = withEnv({
           I18N_REPLACEMENTS: `fixed|${replacement}`,
@@ -75,24 +75,24 @@ describe("fields behaviour", () => {
         resetI18nForTest();
       }
     });
-    test("name is required", () => {
+    it("name is required", () => {
       expect(byName(modifierFields, "name").required).toBe(true);
     });
-    test("calc_value requires a finite number", () => {
+    it("calc_value requires a finite number", () => {
       const calc = byName(modifierFields, "calcValue");
       expect(calc.required).toBe(true);
       expectAccepts(calc, "5");
       expectAccepts(calc, "1.5");
       expectRejects(calc, "abc");
     });
-    test("min_subtotal parses blank to 0 and validates a currency amount", () => {
+    it("min_subtotal parses blank to 0 and validates a currency amount", () => {
       const field = byName(modifierFields, "minSubtotal");
       expect(runParse(field, "")).toBe(0);
       expect(runParse(field, "5")).toBe(5);
       expectAccepts(field, "5");
       expectRejects(field, "not-money");
     });
-    test("min_visits parses blank to 0 and floors at 0", () => {
+    it("min_visits parses blank to 0 and floors at 0", () => {
       const field = byName(modifierFields, "minVisits");
       expect(runParse(field, "")).toBe(0);
       expect(runParse(field, "3")).toBe(3);
@@ -102,7 +102,7 @@ describe("fields behaviour", () => {
 
   describe("listing form fields", () => {
     const fields = getListingForm().fields;
-    test("capacity fields are required with sensible minimums", () => {
+    it("capacity fields are required with sensible minimums", () => {
       expect(byName(fields, "maxAttendees").min).toBe(1);
       expect(byName(fields, "maxAttendees").required).toBe(true);
       expect(byName(fields, "maxQuantity").min).toBe(1);
@@ -110,7 +110,7 @@ describe("fields behaviour", () => {
       expect(byName(fields, "minimumDaysBefore").min).toBe(0);
       expect(byName(fields, "maximumDaysAfter").min).toBe(0);
     });
-    test("whole-number catalog kinds refuse a fraction like the API does", () => {
+    it("whole-number catalog kinds refuse a fraction like the API does", () => {
       // The kind is the shared declaration: the listing JSON API refuses the
       // same fraction for every field here.
       for (const name of [
@@ -125,7 +125,7 @@ describe("fields behaviour", () => {
         expectRejects(byName(fields, name), "1.5");
       }
     });
-    test("duration_days accepts 1..MAX and rejects a fraction", () => {
+    it("duration_days accepts 1..MAX and rejects a fraction", () => {
       const duration = byName(fields, "durationDays");
       expect(duration.min).toBe(1);
       expect(duration.max).toBe(MAX_DURATION_DAYS);
@@ -135,24 +135,24 @@ describe("fields behaviour", () => {
       // check refuses a fraction.
       expectRejects(duration, "1.5");
     });
-    test("the date field rejects an unparseable datetime", () => {
+    it("the date field rejects an unparseable datetime", () => {
       expectRejects(byName(fields, "date"), "not-a-datetime");
     });
-    test("the contact-fields setting only accepts known field names", () => {
+    it("the contact-fields setting only accepts known field names", () => {
       const contact = byName(fields, "fields");
       expectAccepts(contact, "email");
       expectRejects(contact, "not-a-contact-field");
     });
-    test("the description field renders markdown", () => {
+    it("the description field renders markdown", () => {
       expect(byName(fields, "description").markdown).toBe(true);
     });
-    test("max_price defaults to 100 in the store's currency", () => {
+    it("max_price defaults to 100 in the store's currency", () => {
       expect(Number(byName(fields, "maxPrice").defaultValue)).toBe(100);
     });
   });
 
   describe("month-count fields keep their bounds", () => {
-    test("months-per-unit is 0..24 and initial-site-months is 0..120", () => {
+    it("months-per-unit is 0..24 and initial-site-months is 0..120", () => {
       const bounds = (name: string) => {
         const field = byName(getListingForm().fields, name);
         return [field.min, field.max];
@@ -163,7 +163,7 @@ describe("fields behaviour", () => {
   });
 
   describe("required flags and validators on the remaining factories", () => {
-    test("built-site name and url are required; updates only accepts a tier", () => {
+    it("built-site name and url are required; updates only accepts a tier", () => {
       const fields = getBuiltSiteForm().fields;
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "siteUrl").required).toBe(true);
@@ -171,24 +171,24 @@ describe("fields behaviour", () => {
       expectAccepts(updates, "release");
       expectRejects(updates, "not-a-tier");
     });
-    test("the logistics-agent name is required", () => {
+    it("the logistics-agent name is required", () => {
       expect(byName(getLogisticsAgentForm().fields, "name").required).toBe(
         true,
       );
     });
-    test("the slug field is required", () => {
+    it("the slug field is required", () => {
       expect(getSlugField().required).toBe(true);
     });
-    test("group name is required and its terms render markdown", () => {
+    it("group name is required and its terms render markdown", () => {
       const fields = getGroupCreateForm().fields;
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "termsAndConditions").markdown).toBe(true);
     });
-    test("group max attendees refuses a fraction like the group API does", () => {
+    it("group max attendees refuses a fraction like the group API does", () => {
       expect(byName(getGroupCreateForm().fields, "maxAttendees").min).toBe(0);
       expectRejects(byName(getGroupCreateForm().fields, "maxAttendees"), "1.5");
     });
-    test("ticket name and email fields are required", () => {
+    it("ticket name and email fields are required", () => {
       const fields = getTicketFields(storedListingFields("email"), false);
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "email").required).toBe(true);

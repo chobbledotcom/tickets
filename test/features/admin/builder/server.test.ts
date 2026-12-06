@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builtSites } from "#db/built-sites.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -113,14 +113,14 @@ describeWithEnv(
       )(response);
     };
 
-    test("GET /admin/builder returns 404 when CAN_BUILD_SITES is not set", async () => {
+    it("GET /admin/builder returns 404 when CAN_BUILD_SITES is not set", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       const cookie = await testCookie();
       const response = await awaitTestRequest("/admin/builder", { cookie });
       expect(response.status).toBe(404);
     });
 
-    test("GET /admin/builder shows builder page when authenticated", async () => {
+    it("GET /admin/builder shows builder page when authenticated", async () => {
       const response = await adminGet("/admin/builder");
       await expectHtmlResponse(
         response,
@@ -134,13 +134,13 @@ describeWithEnv(
       );
     });
 
-    test("GET /admin/builder shows empty sites message", async () => {
+    it("GET /admin/builder shows empty sites message", async () => {
       const response = await adminGet("/admin/builder");
       const html = await response.text();
       assertStringIncludes(html, "No sites have been built yet");
     });
 
-    test("GET /admin/builder displays success flash", async () => {
+    it("GET /admin/builder displays success flash", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/builder?flash=${FLASH_TEST_ID}`,
@@ -152,7 +152,7 @@ describeWithEnv(
       assertStringIncludes(html, "Site created");
     });
 
-    test("GET /admin/builder displays error flash", async () => {
+    it("GET /admin/builder displays error flash", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/builder?flash=${FLASH_TEST_ID}`,
@@ -165,7 +165,7 @@ describeWithEnv(
     });
 
     for (const { env, flash, form, name } of BUILDER_ERROR_CASES) {
-      test(name, async () => {
+      it(name, async () => {
         using _env = withEnv(env);
         const { response } = await adminFormPost("/admin/builder", form);
         expectRedirectWithFlash(
@@ -176,7 +176,7 @@ describeWithEnv(
       });
     }
 
-    test("POST /admin/builder returns error when db connection fails with provided URL", async () => {
+    it("POST /admin/builder returns error when db connection fails with provided URL", async () => {
       await withMocks(
         () =>
           stub(builderApi, "testDbConnection", () =>
@@ -200,7 +200,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /admin/builder passes empty token to testDbConnection when db_token omitted", async () => {
+    it("POST /admin/builder passes empty token to testDbConnection when db_token omitted", async () => {
       await withMocks(
         () => ({
           dbTestStub: stub(builderApi, "testDbConnection", () =>
@@ -218,7 +218,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /admin/builder creates site and records it on success with provided db", async () => {
+    it("POST /admin/builder creates site and records it on success with provided db", async () => {
       await withMocks(stubSuccessfulBuild, async () => {
         const { response } = await adminFormPost("/admin/builder", {
           dbToken: "token123",
@@ -237,7 +237,7 @@ describeWithEnv(
       });
     });
 
-    test("POST /admin/builder auto-creates database when db_url is blank", async () => {
+    it("POST /admin/builder auto-creates database when db_url is blank", async () => {
       await withMocks(stubSuccessfulBuild, async () => {
         const { response } = await adminFormPost("/admin/builder", {
           dbUrl: "",
@@ -251,7 +251,7 @@ describeWithEnv(
       });
     });
 
-    test("POST /admin/builder passes assignable flag", async () => {
+    it("POST /admin/builder passes assignable flag", async () => {
       await withMocks(stubSuccessfulBuild, async () => {
         const { response } = await adminFormPost("/admin/builder", {
           assignable: "1",
@@ -267,7 +267,7 @@ describeWithEnv(
       });
     });
 
-    test("POST /admin/builder records the flash at the site's stable address", async () => {
+    it("POST /admin/builder records the flash at the site's stable address", async () => {
       await withMocks(
         () => ({
           buildStub: stub(builderApi, "buildSite", async (_input, retain) => {
@@ -300,7 +300,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /admin/builder returns error when build fails", async () => {
+    it("POST /admin/builder returns error when build fails", async () => {
       await withMocks(
         () => ({
           buildStub: stub(builderApi, "buildSite", () =>
@@ -317,7 +317,7 @@ describeWithEnv(
       );
     });
 
-    test("fails if a provider reports success without retaining the site", async () => {
+    it("fails if a provider reports success without retaining the site", async () => {
       await withMocks(
         () => ({
           buildStub: stub(builderApi, "buildSite", () =>
@@ -360,7 +360,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /admin/builder returns 404 when CAN_BUILD_SITES is not set", async () => {
+    it("POST /admin/builder returns 404 when CAN_BUILD_SITES is not set", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       const { response } = await adminFormPost("/admin/builder", {
         dbToken: "token",
@@ -370,7 +370,7 @@ describeWithEnv(
       expect(response.status).toBe(404);
     });
 
-    test("POST /admin/builder returns error when another task in progress", async () => {
+    it("POST /admin/builder returns error when another task in progress", async () => {
       await settings.update.currentTask("other-task");
       settings.invalidateCache();
       await settings.loadKeys(ALL_SETTINGS_KEYS);
@@ -398,7 +398,7 @@ describeWithEnv(
       await settings.update.currentTask("");
     });
 
-    test("GET /admin/builder shows built sites in table", async () => {
+    it("GET /admin/builder shows built sites in table", async () => {
       // Build a site first
       await withMocks(stubSuccessfulBuild, async () => {
         await adminFormPost("/admin/builder", {
@@ -413,7 +413,7 @@ describeWithEnv(
       expectIncludesAll(html, ["Table Test Site", "test-42.b-cdn.net"]);
     });
 
-    test("POST /admin/builder passes deno hosting_provider to buildSite", async () => {
+    it("POST /admin/builder passes deno hosting_provider to buildSite", async () => {
       using _env = withEnv({
         DENO_DEPLOY_ORG_ID: "test-org",
         DENO_DEPLOY_ORG_SLUG: "test-org",
@@ -436,7 +436,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /admin/builder passes turso db_provider to buildSite", async () => {
+    it("POST /admin/builder passes turso db_provider to buildSite", async () => {
       using _env = withEnv({
         TURSO_API_TOKEN: "test-token",
         TURSO_GROUP: "test-group",
@@ -457,7 +457,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /admin/builder passes undefined dbProvider when db_provider is manual", async () => {
+    it("POST /admin/builder passes undefined dbProvider when db_provider is manual", async () => {
       await withMocks(
         () => stubBuildAndCapture(),
         async ({ capture }) => {

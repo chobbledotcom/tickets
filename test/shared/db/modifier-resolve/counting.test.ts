@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import {
   buyerVisits,
@@ -25,18 +25,18 @@ import {
 
 describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
   describe("buyerVisits", () => {
-    test("a buyer with no history has no visits, not one", async () => {
+    it("a buyer with no history has no visits, not one", async () => {
       expect(await buyerVisits("new@example.com")).toBe(0);
     });
 
-    test("one usable detail is enough to read a count", async () => {
+    it("one usable detail is enough to read a count", async () => {
       // The phone is missing, so the email carries the whole answer.
       await setContactVisits(await hashEmail("solo@example.com"), 4);
 
       expect(await buyerVisits("solo@example.com")).toBe(4);
     });
 
-    test("a detail of only spaces is nobody, so nothing is looked up", async () => {
+    it("a detail of only spaces is nobody, so nothing is looked up", async () => {
       // Spaces are not a contact detail. A count stored against them belongs
       // to no buyer, and must not become this buyer's history.
       await setContactVisits(await hashEmail("   "), 3);
@@ -44,11 +44,11 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       expect(await buyerVisits("   ")).toBe(0);
     });
 
-    test("no details at all means no lookup at all", async () => {
+    it("no details at all means no lookup at all", async () => {
       expect(await buyerVisits("", "")).toBe(0);
     });
 
-    test("the highest count across both details wins", async () => {
+    it("the highest count across both details wins", async () => {
       await setContactVisits(await hashEmail("seen@example.com"), 1);
       await setContactVisits(await hashPhone("07700 900123"), 2);
 
@@ -57,7 +57,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
   });
 
   describe("oversubscribedAnswerTiers", () => {
-    test("a tier with its stock exactly spent refuses one more", async () => {
+    it("a tier with its stock exactly spent refuses one more", async () => {
       // Four of four are gone, so nothing is left and a request for one is
       // one too many.
       const tier = await insertModifier({ name: "Last one", stock: 4 });
@@ -73,7 +73,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
   });
 
   describe("resolveModifiers", () => {
-    test("an add-on asked for zero times does not price", async () => {
+    it("an add-on asked for zero times does not price", async () => {
       // Zero means "not chosen". Only a request of one or more prices.
       const addOn = await insertModifier({ name: "Parking" });
       await patchModifier(addOn.id, { trigger: "optional" });
@@ -91,7 +91,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
   });
 
   describe("getOptionalAddOns", () => {
-    test("an add-on of one penny still sends the order to payment", async () => {
+    it("an add-on of one penny still sends the order to payment", async () => {
       // The smallest charge there is. A free order that picks it up stops
       // being free, so the checkout has to collect money.
       const penny = await insertModifier({
@@ -110,7 +110,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
     });
 
-    test("a discount add-on never sends the order to payment", async () => {
+    it("a discount add-on never sends the order to payment", async () => {
       const rebate = await insertModifier({
         calcKind: "fixed",
         calcValue: 5,

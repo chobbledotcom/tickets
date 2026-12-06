@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { MIGRATION_IDS } from "#db/migrations/registry.ts";
@@ -55,7 +55,7 @@ describeWithEnv(
       invalidateInitDbCache();
     };
 
-    test("a marker that matches only halfway still needs work", async () => {
+    it("a marker that matches only halfway still needs work", async () => {
       // The update marker is this build's, but the schema hash is not: the
       // database is not up to date, so the boot must repair the markers.
       await staleOneMarker("db_schema_hash", "latest_db_update", LATEST_UPDATE);
@@ -65,7 +65,7 @@ describeWithEnv(
       expect(await settingsValueOrNull("db_schema_hash")).toBe(SCHEMA_HASH);
     });
 
-    test("a migration completed before lock acquisition releases the unused lock", async () => {
+    it("a migration completed before lock acquisition releases the unused lock", async () => {
       await getDb().execute(
         sql`UPDATE settings SET value = 'stale' WHERE key = 'db_schema_hash'`,
       );
@@ -98,7 +98,7 @@ describeWithEnv(
       expect(await settingsValueOrNull("db_schema_hash")).toBe(SCHEMA_HASH);
     });
 
-    test("the other half-matching marker needs work too", async () => {
+    it("the other half-matching marker needs work too", async () => {
       await staleOneMarker("latest_db_update", "db_schema_hash", SCHEMA_HASH);
 
       await initDb();
@@ -106,7 +106,7 @@ describeWithEnv(
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
-    test("a single outstanding migration is run, not assumed applied", async () => {
+    it("a single outstanding migration is run, not assumed applied", async () => {
       await markCurrentSchemaMigrationPending();
       await getDb().execute(
         sql`UPDATE settings SET value = 'stale' WHERE key = 'db_schema_hash'`,
@@ -121,7 +121,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a fresh database says it is starting from the current schema", async () => {
+    it("a fresh database says it is starting from the current schema", async () => {
       await resetDatabase();
       invalidateTestDbCache();
 
@@ -132,7 +132,7 @@ describeWithEnv(
       ]);
     });
 
-    test("outside a request, the build's own commit is stored before boot returns", async () => {
+    it("outside a request, the build's own commit is stored before boot returns", async () => {
       await resetDatabase();
       invalidateTestDbCache();
       setBuildCommitForTest("abc1234");
@@ -148,7 +148,7 @@ describeWithEnv(
       }
     });
 
-    test("a rebuild after a wipe says so", async () => {
+    it("a rebuild after a wipe says so", async () => {
       await resetDatabase();
       invalidateTestDbCache();
 
@@ -162,7 +162,7 @@ describeWithEnv(
       ]);
     });
 
-    test("migrations are batched across requests when the request budget applies", async () => {
+    it("migrations are batched across requests when the request budget applies", async () => {
       await markMigrationsForRerun();
 
       try {
@@ -235,7 +235,7 @@ describeWithEnv(
       }
     };
 
-    test("a held lock says so, and how long it is honoured", async () => {
+    it("a held lock says so, and how long it is honoured", async () => {
       const { error } = await bootWithLockHeld(undefined);
 
       assertStringIncludes(
@@ -248,7 +248,7 @@ describeWithEnv(
       );
     });
 
-    test("a held lock names an unset database as unknown", async () => {
+    it("a held lock names an unset database as unknown", async () => {
       const { bodies } = await bootWithLockHeld(undefined);
 
       expect(
@@ -256,7 +256,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("a held lock reports a blank database name as blank", async () => {
+    it("a held lock reports a blank database name as blank", async () => {
       // An empty DB_URL is a real, if odd, setting — it is not missing, so it
       // is not reported as "unknown".
       const { bodies } = await bootWithLockHeld("");
@@ -290,7 +290,7 @@ describeWithEnv(
       });
     };
 
-    test("a lock taken before the settings table existed is taken again for real", async () => {
+    it("a lock taken before the settings table existed is taken again for real", async () => {
       await markMigrationsForRerun();
       using _execute = hideSettings(1, 1);
 
@@ -302,7 +302,7 @@ describeWithEnv(
       expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
     });
 
-    test("losing the race for that second lock refuses before migrating", async () => {
+    it("losing the race for that second lock refuses before migrating", async () => {
       await markMigrationsForRerun();
       // The request that created the table is still holding the lock.
       const otherLease = new Date(Date.now() - 30_000).toISOString();
@@ -331,7 +331,7 @@ describeWithEnv(
       }
     });
 
-    test("taking that lock again is not allowed to shrug off a missing table", async () => {
+    it("taking that lock again is not allowed to shrug off a missing table", async () => {
       await markMigrationsForRerun();
       try {
         using _execute = hideSettings(1, 2);
@@ -348,7 +348,7 @@ describeWithEnv(
       }
     });
 
-    test("one missing marker is a database to update, not a blank one", async () => {
+    it("one missing marker is a database to update, not a blank one", async () => {
       // Only one of the two markers is gone: the database has been set up, so
       // the boot must repair it rather than treat it as uninitialized.
       await getDb().execute(
@@ -362,13 +362,13 @@ describeWithEnv(
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
-    test("initDb stores latest_db_update, db_schema_hash, and named migration history", async () => {
+    it("initDb stores latest_db_update, db_schema_hash, and named migration history", async () => {
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
       expect(await settingsValueOrNull("db_schema_hash")).toBe(SCHEMA_HASH);
       expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
     });
 
-    test("initDb baselines current databases without schema_migrations", async () => {
+    it("initDb baselines current databases without schema_migrations", async () => {
       await getDb().execute(sql`DROP TABLE schema_migrations`);
       invalidateInitDbCache();
 
@@ -378,7 +378,7 @@ describeWithEnv(
       expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
     });
 
-    test("initDb bails early when database is up to date", async () => {
+    it("initDb bails early when database is up to date", async () => {
       const startTime = performance.now();
       await initDb();
       expect(performance.now() - startTime).toBeLessThan(100);
@@ -405,14 +405,14 @@ describeWithEnv(
       expect(await countObjects()).toBe(0);
     };
 
-    test("named legacy migration drops legacy indexes not in declarative schema", () =>
+    it("named legacy migration drops legacy indexes not in declarative schema", () =>
       assertLegacyObjectDropped(
         "index",
         "idx_attendees_legacy_created",
         sql`CREATE INDEX IF NOT EXISTS idx_attendees_legacy_created ON attendees(created)`,
       ));
 
-    test("named legacy migration drops legacy triggers not in declarative schema", () =>
+    it("named legacy migration drops legacy triggers not in declarative schema", () =>
       assertLegacyObjectDropped(
         "trigger",
         "trg_legacy_noop",
@@ -421,7 +421,7 @@ describeWithEnv(
          FOR EACH ROW BEGIN SELECT 1; END`,
       ));
 
-    test("initDb runs no queries once the client is confirmed ready", async () => {
+    it("initDb runs no queries once the client is confirmed ready", async () => {
       await initDb();
       using executeStub = stub(getDb(), "execute", () =>
         Promise.reject(new Error("query after database confirmed ready")),
@@ -430,7 +430,7 @@ describeWithEnv(
       expect(executeStub.calls.length).toBe(0);
     });
 
-    test("initDb retries after a failed attempt instead of caching the failure", async () => {
+    it("initDb retries after a failed attempt instead of caching the failure", async () => {
       invalidateInitDbCache();
       {
         using _failing = stub(getDb(), "execute", () =>

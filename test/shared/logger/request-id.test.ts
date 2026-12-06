@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { range } from "#fp";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
@@ -31,13 +31,13 @@ describeWithEnv(
       setSuppressDebugLogs(null);
     });
 
-    test("getRequestId returns 4-char hex ID inside request context", async () => {
+    it("getRequestId returns 4-char hex ID inside request context", async () => {
       await withRequestContext(async () => {
         expect(getRequestId()).toMatch(/^[0-9a-f]{4}$/);
       });
     });
 
-    test("pads a small random value to exactly four hex chars", async () => {
+    it("pads a small random value to exactly four hex chars", async () => {
       // A zeroed buffer forces the shortest possible hex ("0"), so the id is
       // all padding — the case a lucky random draw would never pin down.
       const zeroed = stub(
@@ -54,11 +54,11 @@ describeWithEnv(
       }
     });
 
-    test("getRequestId returns empty string outside request context", () => {
+    it("getRequestId returns empty string outside request context", () => {
       expect(getRequestId()).toBe("");
     });
 
-    test("prefixes logRequest with request ID", async () => {
+    it("prefixes logRequest with request ID", async () => {
       const debugSpy = spy(console, "debug");
       try {
         let id = "";
@@ -82,7 +82,7 @@ describeWithEnv(
       }
     });
 
-    test("prefixes logErrorLocal with same request ID", async () => {
+    it("prefixes logErrorLocal with same request ID", async () => {
       const errorSpy = spy(console, "error");
       try {
         let id = "";
@@ -101,7 +101,7 @@ describeWithEnv(
       }
     });
 
-    test("prefixes logDebug with request ID", async () => {
+    it("prefixes logDebug with request ID", async () => {
       const debugSpy = spy(console, "debug");
       try {
         let id = "";
@@ -120,7 +120,7 @@ describeWithEnv(
       }
     });
 
-    test("different requests get different IDs", async () => {
+    it("different requests get different IDs", async () => {
       // Feed each call a distinct fixed value, so the distinct-ids contract is
       // proven deterministically rather than left to a lucky random draw.
       const ids = await withCountedRandomWords(async () =>
@@ -135,7 +135,7 @@ describeWithEnv(
       );
     });
 
-    test("no prefix outside request context", () => {
+    it("no prefix outside request context", () => {
       const debugSpy = spy(console, "debug");
       try {
         logRequest({

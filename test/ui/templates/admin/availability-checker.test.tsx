@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   AvailabilityChecker,
@@ -12,7 +12,7 @@ const render = (rows: AvailabilityRow[], date: string | null): string =>
   String(<AvailabilityChecker date={date} rows={rows} />);
 
 describe("AvailabilityChecker", () => {
-  test("renders the empty state without selection actions", () => {
+  it("renders the empty state without selection actions", () => {
     const html = render([], "2027-03-14");
 
     expect(html).toBe(
@@ -20,7 +20,7 @@ describe("AvailabilityChecker", () => {
     );
   });
 
-  test("sorts listings and renders every price and availability state", () => {
+  it("sorts listings and renders every price and availability state", () => {
     const html = render(
       [
         {
@@ -72,7 +72,7 @@ describe("AvailabilityChecker", () => {
     ]);
   });
 
-  test("renders both create actions for selected listings", () => {
+  it("renders both create actions for selected listings", () => {
     const html = render(
       [
         {

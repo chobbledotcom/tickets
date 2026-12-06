@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectLoginRedirectWithReturn,
   landedAt,
@@ -10,13 +10,13 @@ const redirect = (location: string): Response =>
   new Response(null, { headers: { location }, status: 302 });
 
 describe("the login redirect assertions", () => {
-  test("landedAt parses a same-origin redirect target", () => {
+  it("landedAt parses a same-origin redirect target", () => {
     expect(landedAt(redirect("/admin?return_url=%2Fadmin")).pathname).toBe(
       "/admin",
     );
   });
 
-  test("landedAt refuses an off-site redirect target", () => {
+  it("landedAt refuses an off-site redirect target", () => {
     expect(() =>
       landedAt(
         redirect("https://evil.com/admin?return_url=%2Fadmin%2Fsettings"),
@@ -24,13 +24,13 @@ describe("the login redirect assertions", () => {
     ).toThrow();
   });
 
-  test("the login redirect assertion accepts the carried page", () => {
+  it("the login redirect assertion accepts the carried page", () => {
     expectLoginRedirectWithReturn("/admin/settings")(
       redirect("/admin?return_url=%2Fadmin%2Fsettings"),
     );
   });
 
-  test("the login redirect assertion refuses an off-site redirect", () => {
+  it("the login redirect assertion refuses an off-site redirect", () => {
     expect(() =>
       expectLoginRedirectWithReturn("/admin/settings")(
         redirect("https://evil.com/admin?return_url=%2Fadmin%2Fsettings"),

@@ -8,7 +8,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeStatuses,
   attendeeStatusWrites,
@@ -43,11 +43,11 @@ const attendeeStatusCount = async (statusId: number): Promise<number> => {
 };
 
 describeWithEnv("deleting a status", { db: true }, () => {
-  test("the record's delete command answers not-found for an unknown id", async () => {
+  it("the record's delete command answers not-found for an unknown id", async () => {
     expect(await statusRecord.remove(999_999)).toEqual({ kind: "not-found" });
   });
 
-  test("removes one nothing depends on", async () => {
+  it("removes one nothing depends on", async () => {
     const id = await create("Spare");
 
     const { response } = await remove(id, "Spare");
@@ -56,7 +56,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
     assert(!(await names()).includes("Spare"));
   });
 
-  test("writes the removal to the activity log by its full name", async () => {
+  it("writes the removal to the activity log by its full name", async () => {
     // The log says "Customer status", not the shorter word the page uses, so
     // an entry read months later is not mistaken for a listing's status.
     const id = await create("Logged Removal");
@@ -68,7 +68,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
     ]);
   });
 
-  test("refuses the last one left", async () => {
+  it("refuses the last one left", async () => {
     const only = (await attendeeStatuses.getAll())[0]!;
 
     const { response } = await remove(only.id, only.name);
@@ -81,7 +81,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
     assertArrayIncludes(await names(), [only.name]);
   });
 
-  test("refuses the one new public bookings get", async () => {
+  it("refuses the one new public bookings get", async () => {
     const only = (await attendeeStatuses.getAll())[0]!;
     await create("Somewhere Else To Go");
 
@@ -94,7 +94,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
     )(response);
   });
 
-  test("refuses the one a paid booking gets", async () => {
+  it("refuses the one a paid booking gets", async () => {
     const only = (await attendeeStatuses.getAll())[0]!;
     const spare = await create("Public Instead", { isPublicDefault: "1" });
     expect(spare).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
     )(response);
   });
 
-  test("a held status refuses a delete with no target, and everything stays", async () => {
+  it("a held status refuses a delete with no target, and everything stays", async () => {
     const { attendee } = await setupListingAndAttendee({ name: "On It" });
     const id = await create("In Use");
     await execute(
@@ -128,7 +128,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
 });
 
 describeWithEnv("the delete confirmation", { db: true }, () => {
-  test("asks the operator to type the status name", async () => {
+  it("asks the operator to type the status name", async () => {
     const id = await create("Type Me");
 
     const html = await (await adminGet(`${PATH}/${id}/delete`)).text();
@@ -136,7 +136,7 @@ describeWithEnv("the delete confirmation", { db: true }, () => {
     expectIncludesAll(html, ["Name", "Type Me"]);
   });
 
-  test("refuses a name that does not match", async () => {
+  it("refuses a name that does not match", async () => {
     const id = await create("Exact");
 
     const { response } = await remove(id, "Not Exact");
@@ -151,7 +151,7 @@ describeWithEnv("the delete confirmation", { db: true }, () => {
 });
 
 describeWithEnv("retiring a status attendees hold", { db: true }, () => {
-  test("the delete page shows the count and a required picker of other statuses", async () => {
+  it("the delete page shows the count and a required picker of other statuses", async () => {
     const { busyId } = await arrangeBusy();
 
     const html = await (await adminGet(`${PATH}/${busyId}/delete`)).text();
@@ -164,7 +164,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     ]);
   });
 
-  test("the picker is absent from a free status's delete page", async () => {
+  it("the picker is absent from a free status's delete page", async () => {
     const id = await create("Free To Go");
 
     const html = await (await adminGet(`${PATH}/${id}/delete`)).text();
@@ -172,7 +172,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     assert(!html.includes('name="reassignStatusId"'));
   });
 
-  test("a lone status attendees hold shows the prerequisite instead of an empty picker", async () => {
+  it("a lone status attendees hold shows the prerequisite instead of an empty picker", async () => {
     const { attendee } = await setupListingAndAttendee({ name: "Lonely" });
     const only = (await attendeeStatuses.getAll())[0]!;
     await execute(
@@ -187,7 +187,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     assert(!html.includes('name="reassignStatusId"'));
   });
 
-  test("a default status's delete page names the prerequisite instead of a picker", async () => {
+  it("a default status's delete page names the prerequisite instead of a picker", async () => {
     // A second status, so the default is not also the last one left.
     await create("Elsewhere");
     const defaulted = (await attendeeStatuses.getAll()).find(
@@ -206,7 +206,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     assertStringIncludes(html, "Delete status");
   });
 
-  test("a paid default's delete page names the paid prerequisite", async () => {
+  it("a paid default's delete page names the paid prerequisite", async () => {
     await create("Own Public Default", { isPublicDefault: "1" });
     const paid = (await attendeeStatuses.getAll()).find(
       (one) => one.isPaidDefault && !one.isPublicDefault,
@@ -222,7 +222,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     assertStringIncludes(html, "Delete status");
   });
 
-  test("moves its attendees to the chosen status, then deletes the status", async () => {
+  it("moves its attendees to the chosen status, then deletes the status", async () => {
     const { attendeeId, busyId, otherId } = await arrangeBusy();
 
     const { response } = await remove(busyId, "Busy", {
@@ -238,7 +238,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     ]);
   });
 
-  test("a missing target status refuses the delete and keeps everything", async () => {
+  it("a missing target status refuses the delete and keeps everything", async () => {
     const { busyId } = await arrangeBusy();
 
     const { response } = await remove(busyId, "Busy", {
@@ -254,7 +254,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     expect(await attendeeStatusCount(busyId)).toBe(1);
   });
 
-  test("a failed reassign rolls the whole delete back", async () => {
+  it("a failed reassign rolls the whole delete back", async () => {
     const { attendeeId, busyId, otherId } = await arrangeBusy();
     const faultName = "test_status_reassign_fault";
 

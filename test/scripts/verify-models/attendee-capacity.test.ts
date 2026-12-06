@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { tlaSchemaOf } from "#scripts/verify-models/data.ts";
 import { records } from "#test-utils/tla-data.ts";
@@ -50,20 +50,20 @@ const cleanFacts = async (): Promise<{ batches: Fact[]; lines: Fact[] }> => {
 };
 
 describe("attendee capacity checker data", () => {
-  test("carries the production slot quantities as the checker constants", async () => {
+  it("carries the production slot quantities as the checker constants", async () => {
     const data = await attendeeCapacityModelData();
     expect(data).toContain("QuantityOne == 3");
     expect(data).toContain("QuantityTwo == 2");
   });
 
-  test("names the data module the runner writes it to", async () => {
+  it("names the data module the runner writes it to", async () => {
     const data = await attendeeCapacityModelData();
     // The runner writes the data to AttendeeCapacityData.tla, and the
     // checker requires the module inside to carry the file's name.
     expect(data).toContain("---- MODULE AttendeeCapacityData ----");
   });
 
-  test("records the production outputs for every line", async () => {
+  it("records the production outputs for every line", async () => {
     const { lines } = await cleanFacts();
     // A create: one new line fits an empty slot.
     expect(lines).toContainEqual(line("create", true, "insert", "one", 2));
@@ -111,7 +111,7 @@ describe("attendee capacity checker data", () => {
     );
   });
 
-  test("records the commit decision for every batch", async () => {
+  it("records the commit decision for every batch", async () => {
     const { batches } = await cleanFacts();
     // A create commits one line on an empty slot.
     expect(batches).toContainEqual(batch("create", true, 1, false, 2, 0));
@@ -153,7 +153,7 @@ describe("attendee capacity checker data", () => {
     );
   });
 
-  test("the overfill control lets the refused insert land", async () => {
+  it("the overfill control lets the refused insert land", async () => {
     const data = await overfillInsertData();
     const lines = records(data, "LineFacts") as Fact[];
     const batches = records(data, "BatchFacts") as Fact[];
@@ -174,7 +174,7 @@ describe("attendee capacity checker data", () => {
     );
   });
 
-  test("the partial control commits a batch with a later refused line", async () => {
+  it("the partial control commits a batch with a later refused line", async () => {
     const data = await partialCommitData();
     const lines = records(data, "LineFacts") as Fact[];
     const batches = records(data, "BatchFacts") as Fact[];
@@ -196,7 +196,7 @@ describe("attendee capacity checker data", () => {
 });
 
 describe("the checker type note derivation", () => {
-  test("stops on a field type with no checker note", () => {
+  it("stops on a field type with no checker note", () => {
     // A field type outside the table has no checker note. The derivation
     // stops instead of writing a wrong note the checker set would trust.
     expect(() => tlaSchemaOf(v.object({ tags: v.array(v.string()) }))).toThrow(

@@ -14,7 +14,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type * as happyDom from "happy-dom";
 import { whenStatusShows } from "#test/ui/client/scanner/camera-fakes.ts";
 import {
@@ -41,7 +41,7 @@ describe("scanner offline queue", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("queues a valid scan offline without posting it", async () => {
+  it("queues a valid scan offline without posting it", async () => {
     using fetchStub = stubFetch(() => Response.json({}, { status: 500 }));
     const h = fresh({ onLine: false });
     await scanOffline(h, TOKEN);
@@ -61,7 +61,7 @@ describe("scanner offline queue", {
     expect(askedUrls(fetchStub)).toEqual([]);
   });
 
-  test("asks how many people the check-in admits and queues the pick", async () => {
+  it("asks how many people the check-in admits and queues the pick", async () => {
     // The booking owed three places when the list was built, so the scan
     // asks before it queues. The door checks in two of the three now.
     using fetchStub = stubFetch(() => Response.json({}, { status: 500 }));
@@ -93,7 +93,7 @@ describe("scanner offline queue", {
     expect(askedUrls(fetchStub)).toEqual([]);
   });
 
-  test("queues nothing when the door cancels the quantity ask", async () => {
+  it("queues nothing when the door cancels the quantity ask", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     await scanPartyOfThree(h);
@@ -106,7 +106,7 @@ describe("scanner offline queue", {
     expect(storedQueue(h)).toBe(null);
   });
 
-  test("sends an unknown ticket away with the offline wording", async () => {
+  it("sends an unknown ticket away with the offline wording", async () => {
     using fetchStub = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     // The cache holds another ticket's digest; the scanned one is a stranger.
@@ -118,7 +118,7 @@ describe("scanner offline queue", {
     );
   });
 
-  test("says the offline ticket list is missing when the store holds none", async () => {
+  it("says the offline ticket list is missing when the store holds none", async () => {
     using fetchStub = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     // The store holds no ticket list, and the refresh that would fetch one
@@ -131,7 +131,7 @@ describe("scanner offline queue", {
     );
   });
 
-  test("queues a second ticket beside the one the door already holds", async () => {
+  it("queues a second ticket beside the one the door already holds", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false, ...queueSeeded() });
     await scanOffline(h, "tokB67890");

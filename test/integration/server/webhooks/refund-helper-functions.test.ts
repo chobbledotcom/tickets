@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
@@ -30,13 +30,13 @@ describeWithEnv(
   "server webhooks > refund helper functions",
   { db: true },
   () => {
-    test("missing terminal payment records fail loudly", async () => {
+    it("missing terminal payment records fail loudly", async () => {
       await expect(expectSessionFailed("missing-session")).rejects.toThrow(
         "Processed payment missing-session was not stored",
       );
     });
 
-    test("rejects a paid session with a blank provider payment reference", async () => {
+    it("rejects a paid session with a blank provider payment reference", async () => {
       await setupStripe();
 
       const mockRetrieve = stubRetrieveCheckoutSession({
@@ -69,7 +69,7 @@ describeWithEnv(
       }
     });
 
-    test("webhook extracts payment_intent as paymentReference", async () => {
+    it("webhook extracts payment_intent as paymentReference", async () => {
       const listing = await createStripeTestListing();
 
       await expectWebhookProcessed(
@@ -92,7 +92,7 @@ describeWithEnv(
       await expectAttendeeCreatedWithPiiBlob(listing.id);
     });
 
-    test("formatPaymentError returns plain error when refunded is undefined", async () => {
+    it("formatPaymentError returns plain error when refunded is undefined", async () => {
       await setupStripe();
 
       const { reserveSession } = await import("#db/processed-payments.ts");
@@ -129,7 +129,7 @@ describeWithEnv(
       }
     });
 
-    test("webhook cancel page returns error when no provider", async () => {
+    it("webhook cancel page returns error when no provider", async () => {
       // Don't set up any payment provider
       const response = await handleRequest(
         mockRequest("/payment/cancel?session_id=cs_cancel_no_prov"),
@@ -141,7 +141,7 @@ describeWithEnv(
       );
     });
 
-    test("a real create error propagates instead of refunding", async () => {
+    it("a real create error propagates instead of refunding", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 50,
@@ -184,7 +184,7 @@ describeWithEnv(
       }
     });
 
-    test("multi-ticket no firstAttendee returns refund error", async () => {
+    it("multi-ticket no firstAttendee returns refund error", async () => {
       await setupStripe();
 
       // Mock empty items list (edge case where items parsed but empty after filtering)

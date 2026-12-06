@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
@@ -74,7 +74,7 @@ const paidAddOn = { requiresPayment: true } as AddOnOption;
 
 describe("contact-fields", () => {
   describe("buildContactFields", () => {
-    test("keeps the page listings' fields required", () => {
+    it("keeps the page listings' fields required", () => {
       const fields = buildContactFields(
         [
           pageListing({ fields: "email", id: 1 }),
@@ -93,7 +93,7 @@ describe("contact-fields", () => {
       ]);
     });
 
-    test("adds a possible child's stricter fields, not required", () => {
+    it("adds a possible child's stricter fields, not required", () => {
       const fields = buildContactFields(
         [pageListing({ fields: "email", id: 1 })],
         new Map([[1, [pageListing({ fields: "email,address", id: 2 })]]]),
@@ -105,7 +105,7 @@ describe("contact-fields", () => {
       expect(fields.find((f) => f.name === "email")?.required).toBe(true);
     });
 
-    test("renders the provider email required on a paid page under Square", () => {
+    it("renders the provider email required on a paid page under Square", () => {
       const fields = underSquare(() =>
         buildContactFields(
           [pageListing({ fields: "", id: 1 })],
@@ -117,7 +117,7 @@ describe("contact-fields", () => {
       expect(fields.find((f) => f.name === "email")?.required).toBe(true);
     });
 
-    test("renders the provider email present but optional on a free page with a paid child", () => {
+    it("renders the provider email present but optional on a free page with a paid child", () => {
       // The page itself is free, so its email must not block submission; a
       // paid child still needs the box on screen for when the buyer picks it.
       const fields = underSquare(() =>
@@ -132,7 +132,7 @@ describe("contact-fields", () => {
       expect(fields.some((f) => f.name === "email")).toBe(true);
     });
 
-    test("omits the provider email on a free page with no paid child", () => {
+    it("omits the provider email on a free page with no paid child", () => {
       const fields = underSquare(() =>
         buildContactFields(
           [pageListing({ fields: "", id: 1 })],
@@ -146,24 +146,24 @@ describe("contact-fields", () => {
   });
 
   describe("pagePaid", () => {
-    test("a listing's own price pays the page", () => {
+    it("a listing's own price pays the page", () => {
       expect(
         pagePaid(paidInput([pageListing({ id: 1, unitPrice: 500 })])),
       ).toBe(true);
     });
 
-    test("nothing priced leaves the page free", () => {
+    it("nothing priced leaves the page free", () => {
       expect(pagePaid(paidInput([pageListing({ id: 1 })]))).toBe(false);
     });
 
-    test("a package's flat price pays a member the page bundles", () => {
+    it("a package's flat price pays a member the page bundles", () => {
       const member = pageListing({ id: 1 });
       expect(
         pagePaid(paidInput([member], [packageOver([1], { 1: 700 })])),
       ).toBe(true);
     });
 
-    test("a package's one-penny price pays the member too", () => {
+    it("a package's one-penny price pays the member too", () => {
       // The smallest charge a listing can make is still a charge.
       const member = pageListing({ id: 1 });
       expect(pagePaid(paidInput([member], [packageOver([1], { 1: 1 })]))).toBe(
@@ -171,14 +171,14 @@ describe("contact-fields", () => {
       );
     });
 
-    test("a package's explicit free price makes the bundled path free", () => {
+    it("a package's explicit free price makes the bundled path free", () => {
       const member = pageListing({ id: 1, unitPrice: 500 });
       expect(pagePaid(paidInput([member], [packageOver([1], { 1: 0 })]))).toBe(
         false,
       );
     });
 
-    test("the member's own price still counts beside its bundle row", () => {
+    it("the member's own price still counts beside its bundle row", () => {
       const member = pageListing({ id: 1, unitPrice: 500 });
       expect(
         pagePaid(paidInput([member], [packageOver([1], { 1: 0 })], [1])),
@@ -200,15 +200,15 @@ describe("contact-fields", () => {
         ),
       );
 
-    test("a day-price override pays a customisable member", () => {
+    it("a day-price override pays a customisable member", () => {
       expect(dayOverridePays(300)).toBe(true);
     });
 
-    test("a one-penny day price pays a customisable member too", () => {
+    it("a one-penny day price pays a customisable member too", () => {
       expect(dayOverridePays(1)).toBe(true);
     });
 
-    test("a paid add-on pays the page on its own", () => {
+    it("a paid add-on pays the page on its own", () => {
       expect(
         pagePaid(paidInput([pageListing({ id: 1 })], [], [], [paidAddOn])),
       ).toBe(true);
@@ -216,7 +216,7 @@ describe("contact-fields", () => {
   });
 
   describe("pageOrChildPaid", () => {
-    test("a free page with a paid child still needs the provider email", () => {
+    it("a free page with a paid child still needs the provider email", () => {
       expect(
         pageOrChildPaid({
           childrenByParentId: new Map([
@@ -227,7 +227,7 @@ describe("contact-fields", () => {
       ).toBe(true);
     });
 
-    test("a free page with no paid child does not", () => {
+    it("a free page with no paid child does not", () => {
       expect(
         pageOrChildPaid({
           childrenByParentId: new Map(),

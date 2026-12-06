@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { getDb } from "#db/client.ts";
 import {
@@ -22,13 +22,13 @@ describeWithEnv("processed-payments / staleness", { db: true }, () => {
   const ctx = useProcessedPaymentsAttendee();
 
   describe("releaseReservation", () => {
-    test("deletes an unfinalized reservation", async () => {
+    it("deletes an unfinalized reservation", async () => {
       await reserveSession("cs_stale_to_delete");
       await releaseReservation("cs_stale_to_delete");
       expect(await getProcessedPayment("cs_stale_to_delete")).toBeNull();
     });
 
-    test("does not delete a finalized reservation", async () => {
+    it("does not delete a finalized reservation", async () => {
       await reserveSession("cs_finalized_no_delete");
       await finalizeReservedPayment("cs_finalized_no_delete", ctx.attendeeId);
       await releaseReservation("cs_finalized_no_delete");
@@ -37,10 +37,10 @@ describeWithEnv("processed-payments / staleness", { db: true }, () => {
       expect(record?.attendeeId).toBe(ctx.attendeeId);
     });
 
-    test("is a no-op for a non-existent session", async () => {
-      await expect(
-        releaseReservation("cs_nonexistent"),
-      ).resolves.toBeUndefined();
+    it("is a no-op for a non-existent session", async () => {
+      await expect(releaseReservation("cs_nonexistent")).resolves.toBe(
+        undefined,
+      );
     });
   });
 
@@ -56,7 +56,7 @@ describeWithEnv("processed-payments / staleness", { db: true }, () => {
         }),
       );
 
-    test("deletes all stale unfinalized reservations", async () => {
+    it("deletes all stale unfinalized reservations", async () => {
       await insertStale("cs_stale_bulk_1");
       await insertStale("cs_stale_bulk_2");
 
@@ -65,14 +65,14 @@ describeWithEnv("processed-payments / staleness", { db: true }, () => {
       expect(await getProcessedPayment("cs_stale_bulk_2")).toBeNull();
     });
 
-    test("does not delete fresh unfinalized reservations", async () => {
+    it("does not delete fresh unfinalized reservations", async () => {
       await reserveSession("cs_fresh_bulk");
 
       expect(await deleteAllStaleReservations()).toBe(0);
       expect(await getProcessedPayment("cs_fresh_bulk")).not.toBeNull();
     });
 
-    test("does not delete finalized reservations regardless of age", async () => {
+    it("does not delete finalized reservations regardless of age", async () => {
       await getDb().execute(
         insertInto(tables.processed_payments, {
           attendeeId: ctx.attendeeId,
@@ -89,13 +89,13 @@ describeWithEnv("processed-payments / staleness", { db: true }, () => {
       );
     });
 
-    test("returns 0 when no stale reservations exist", async () => {
+    it("returns 0 when no stale reservations exist", async () => {
       expect(await deleteAllStaleReservations()).toBe(0);
     });
   });
 
   describe("reusing a stale reservation row", () => {
-    test("clears the old charge's index along with its reference", async () => {
+    it("clears the old charge's index along with its reference", async () => {
       await getDb().execute(
         insertInto(tables.processed_payments, {
           paymentReference: "old-ciphertext" as OwnerKeyEncrypted,

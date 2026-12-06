@@ -2,7 +2,7 @@
  *  table that already holds real money, so pin every one exactly. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   madeAndTouched,
   ownerEncryptedColumn,
@@ -42,7 +42,7 @@ describe("the kinds of column a payment record is built from", () => {
     },
   ]);
 
-  test("every record hanging off a payment opens the same way", () => {
+  it("every record hanging off a payment opens the same way", () => {
     const [name, table] = paymentRecord("payment_charges", {
       columns: [["captured_amount", sql`INTEGER`]],
       indexes: [{ columns: ["payment_id"], name: "idx_charges_payment" }],

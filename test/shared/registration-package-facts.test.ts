@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { PRICE_TYPE_GROUP_DAY } from "#db/price-types.ts";
 import {
@@ -27,7 +27,7 @@ const registrationDeliveryError = async (
   return error;
 };
 
-test("marks a registration failed exactly when any delivery failed", async () => {
+it("marks a registration failed exactly when any delivery failed", async () => {
   expect(await waitForRegistrationDeliveries([])).toEqual({ failed: false });
   expect(
     await waitForRegistrationDeliveries<{ delivered: boolean }>([
@@ -43,7 +43,7 @@ test("marks a registration failed exactly when any delivery failed", async () =>
   ).toEqual({ failed: true });
 });
 
-test("waits for every registration delivery before rejecting", async () => {
+it("waits for every registration delivery before rejecting", async () => {
   const pending = Promise.withResolvers<{ delivered: true }>();
   const failure = new Error("unexpected delivery failure");
   const outcome = waitForRegistrationDeliveries([
@@ -63,7 +63,7 @@ test("waits for every registration delivery before rejecting", async () => {
   expect(error.reasons).toEqual([failure]);
 });
 
-test("keeps every registration delivery rejection", async () => {
+it("keeps every registration delivery rejection", async () => {
   const failure = new Error("unexpected delivery failure");
   const secondFailure = new Error("another delivery failure");
   const error = await registrationDeliveryError(
@@ -79,7 +79,7 @@ test("keeps every registration delivery rejection", async () => {
 });
 
 describeWithEnv("loadRegistrationPackageFacts", { db: true }, () => {
-  test("does not read the database for rows outside a package", async () => {
+  it("does not read the database for rows outside a package", async () => {
     const calls = await countDatabaseCalls(0, async () => {
       expect(await loadRegistrationPackageFacts([row(0), row(-1)])).toEqual({
         displays: new Map(),
@@ -89,7 +89,7 @@ describeWithEnv("loadRegistrationPackageFacts", { db: true }, () => {
     expect(calls).toBe(0);
   });
 
-  test("loads each package once with its display and complete member pricing", async () => {
+  it("loads each package once with its display and complete member pricing", async () => {
     const group = await createHiddenPackageGroup("Weekend bundle");
     const member = await createTestListing({
       customisableDays: true,

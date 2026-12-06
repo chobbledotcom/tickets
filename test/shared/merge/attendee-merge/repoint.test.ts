@@ -1,6 +1,6 @@
 /** Payment repointing for the split attendee merge service test suite. */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -95,7 +95,7 @@ const qualifyAttendeePayment = async (
 };
 
 describeWithEnv("attendee merge service", { db: true }, () => {
-  test("repoints the source's ledger rows onto the target", async () => {
+  it("repoints the source's ledger rows onto the target", async () => {
     const { source, sourceListing, target } = await createMergePair();
 
     // A paid booking on the source attendee, recorded in the ledger.
@@ -141,7 +141,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ]);
   });
 
-  test("repoints the source's provider payment references onto the target", async () => {
+  it("repoints the source's provider payment references onto the target", async () => {
     const { source, target } = await createMergePair();
     await reserveSession("source-paid-session");
     await finalizeReservedPayment(
@@ -167,7 +167,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ]);
   });
 
-  test("keeps the target's payment provenance when source payments move", async () => {
+  it("keeps the target's payment provenance when source payments move", async () => {
     const targetListing = await createTestListing({ maxAttendees: 10 });
     const sourceListing = await createTestListing({ maxAttendees: 10 });
     const target = await createAttendeeWithPiiPayment({
@@ -204,7 +204,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ).toEqual({ pii_payment_session_id: "target-paid-session" });
   });
 
-  test("keeps an old source PII payment unqualified after merging into a qualified target", async () => {
+  it("keeps an old source PII payment unqualified after merging into a qualified target", async () => {
     const targetListing = await createTestListing({ maxAttendees: 10 });
     const sourceListing = await createTestListing({ maxAttendees: 10 });
     const target = await createAttendeeWithPiiPayment({
@@ -257,7 +257,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     });
   });
 
-  test("does not manufacture refund authority from a PII-only source payment", async () => {
+  it("does not manufacture refund authority from a PII-only source payment", async () => {
     const { source, target } = await createMergePair();
     const sourceWithPiiPayment = {
       ...source,
@@ -275,7 +275,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("preserves package_group_id when moving a source package booking", async () => {
+  it("preserves package_group_id when moving a source package booking", async () => {
     const group = await createTestGroup({ isPackage: true, name: "MergePkg" });
     const targetListing = await createTestListing({ maxAttendees: 10 });
     const member = await createTestListing({

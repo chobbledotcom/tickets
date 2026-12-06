@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -19,7 +19,7 @@ describeWithEnv(
   "server webhooks > modifier price-mismatch refunds",
   { db: true },
   () => {
-    test("refunds a webhook whose total omits an applied modifier", async () => {
+    it("refunds a webhook whose total omits an applied modifier", async () => {
       await setupStripe();
       const { listing, modifier } = await createServiceChargeScenario();
 
@@ -50,7 +50,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps and refunds an add-on-only paid session whose total no longer matches", async () => {
+    it("keeps and refunds an add-on-only paid session whose total no longer matches", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 50,
@@ -85,7 +85,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps and refunds when a modifier sold out before the webhook finalized", async () => {
+    it("keeps and refunds when a modifier sold out before the webhook finalized", async () => {
       const listing = await createStripeTestListing();
       const modifier = await insertModifier({
         calcKind: "percent",

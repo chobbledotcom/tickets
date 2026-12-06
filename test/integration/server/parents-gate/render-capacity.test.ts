@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { PARENT_CHILD_GROUP_UNITS } from "#shared/group-capacity.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
   "server > parents gate > capacity & sold-out projection",
   { db: true, triggers: true },
   () => {
-    test("a parent with no bookable child is rejected (sold out)", async () => {
+    it("a parent with no bookable child is rejected (sold out)", async () => {
       // A child with no capacity is not bookable, so the parent is sold out.
       const { parent } = await makeParent({
         children: [{ maxAttendees: 0 }],
@@ -47,7 +47,7 @@ describeWithEnv(
       );
     });
 
-    test("child fields under a zero-quantity parent are ignored, not rejected", async () => {
+    it("child fields under a zero-quantity parent are ignored, not rejected", async () => {
       const { parent: parentA, child: childA } = await makeParent();
       const plain = await createTestListing({ name: "Plain" });
 
@@ -65,7 +65,7 @@ describeWithEnv(
       await expectNoBooking(childA);
     });
 
-    test("a standard child sold out cumulatively still makes its parent render sold out", async () => {
+    it("a standard child sold out cumulatively still makes its parent render sold out", async () => {
       // A STANDARD child uses the date-less cumulative sold-out, which is correct
       // — a cumulatively full standard child leaves the parent with no bookable
       // child, so its page renders sold out (standard branch).
@@ -80,7 +80,7 @@ describeWithEnv(
       await expectRendersSoldOut(parent.slug, parent.id);
     });
 
-    test("a parent + child in a 1-spot capped group renders sold out", async () => {
+    it("a parent + child in a 1-spot capped group renders sold out", async () => {
       // Parent and child share a capped group, so the minimum order consumes two
       // group spots. With one spot left, the booking page projects the parent to
       // sold out — matching the card and the submit-time rejection.
@@ -96,7 +96,7 @@ describeWithEnv(
       await expectRendersSoldOut(parent.slug, parent.id);
     });
 
-    test("a parent + child in a 2-spot capped group renders a bookable form", async () => {
+    it("a parent + child in a 2-spot capped group renders a bookable form", async () => {
       // With two spots free the combined demand fits, so the parent renders a
       // normal quantity selector and child block.
       const { parent, child } = await makeParent({
@@ -112,7 +112,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a shared capped group caps the parent quantity selector by floor(remaining / units)", async () => {
+    it("a shared capped group caps the parent quantity selector by floor(remaining / units)", async () => {
       // Parent and child share a 3-spot capped group; each combined order consumes
       // PARENT_CHILD_GROUP_UNITS (2) spots, so only one combined order fits
       // (floor(3 / 2) = 1). The parent's own max_quantity is high enough (5) that
@@ -135,7 +135,7 @@ describeWithEnv(
       );
     });
 
-    test("a shared-group child's own qty select is capped by floor(remaining / units)", async () => {
+    it("a shared-group child's own qty select is capped by floor(remaining / units)", async () => {
       // The per-CHILD quantity select must be clamped by the child's own combined
       // order cap, not only by the parent total. Here a separate-pool sibling
       // (cap 5) lifts the parent total well above 1, so the parent ceiling no
@@ -173,7 +173,7 @@ describeWithEnv(
       );
     });
 
-    test("two separate-pool children each cap 1 offer parent quantity up to 2", async () => {
+    it("two separate-pool children each cap 1 offer parent quantity up to 2", async () => {
       // Under per-unit distribution separate-pool children COMBINE: two children
       // each capped at 1 together serve a parent quantity of 2 (1 + 1). The old
       // per-child MAX wrongly clamped the parent selector to 1; summing them is
@@ -191,7 +191,7 @@ describeWithEnv(
       );
     });
 
-    test("a 1+1 booking across two separate-pool children each cap 1 succeeds", async () => {
+    it("a 1+1 booking across two separate-pool children each cap 1 succeeds", async () => {
       // The fold accepts a parent quantity of 2 split 1 of A + 1 of B, which the
       // selector now offers — proving the combined-cap render matches the fold.
       const { parent, children } = await makeParent({
@@ -202,7 +202,7 @@ describeWithEnv(
       await expectOneOfEachFolded(parent, childA, childB);
     });
 
-    test("two children sharing one capped group with the parent cap by combined demand, not naive sum", async () => {
+    it("two children sharing one capped group with the parent cap by combined demand, not naive sum", async () => {
       // Parent + both children share ONE capped group with 5 spots left. Each
       // combined order consumes PARENT_CHILD_GROUP_UNITS (2) spots regardless of
       // how many co-grouped children exist, so the parent ceiling is
@@ -222,7 +222,7 @@ describeWithEnv(
       );
     });
 
-    test("a child sharing a roomy group with the parent is NOT sold out by a tighter NON-shared group", async () => {
+    it("a child sharing a roomy group with the parent is NOT sold out by a tighter NON-shared group", async () => {
       // The child belongs to the parent's capped group A (10 spots) AND its own
       // tighter capped group B (1 spot). The shared-pool calc must use group A's
       // remaining (10) — the group it SHARES with the parent — not the child's
@@ -237,7 +237,7 @@ describeWithEnv(
       assertStringIncludes(html, `name="quantity${parent.id}"`);
     });
 
-    test("two children sharing one capped group but differing OTHER memberships cap by that group", async () => {
+    it("two children sharing one capped group but differing OTHER memberships cap by that group", async () => {
       // Both children draw on capped group A with 1 spot left. Child1 is in {A},
       // Child2 in {A, B} (B is a roomy private group). They draw on the SAME pool
       // (A), so the parent quantity cap is min(1, Σ own caps) = 1 — NOT 2. The
@@ -276,7 +276,7 @@ describeWithEnv(
       );
     });
 
-    test("a parent whose only child is sold out renders sold out on its own page", async () => {
+    it("a parent whose only child is sold out renders sold out on its own page", async () => {
       // On /ticket/<parent> the page must project a no-bookable-child parent to
       // sold out (no quantity selector / Book control), mirroring discovery,
       // instead of a normal form that could only fail at submit.

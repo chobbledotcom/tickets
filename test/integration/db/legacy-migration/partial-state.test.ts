@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { setDb } from "#db/client.ts";
 import { initDb } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
@@ -30,7 +30,7 @@ describe("db > listing_attendees migration from legacy schema (partial state)", 
     return client;
   };
 
-  test("drops PII columns when listing_id was dropped in a prior partial run", async () => {
+  it("drops PII columns when listing_id was dropped in a prior partial run", async () => {
     const client = await openPartialStateDb();
 
     // Simulate a DB in the intermediate state: listing_id and its relatives
@@ -70,7 +70,7 @@ describe("db > listing_attendees migration from legacy schema (partial state)", 
     });
   });
 
-  test("fails instead of marking progress for unknown legacy attendee shape", async () => {
+  it("fails instead of marking progress for unknown legacy attendee shape", async () => {
     const client = await openPartialStateDb();
 
     await client.execute(sql`CREATE TABLE attendees (

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   answerAggregates,
@@ -42,7 +42,7 @@ const storedTotal = async (answerId: number): Promise<number | undefined> =>
 
 describeWithEnv("db > answer aggregates", { db: true }, () => {
   describe("getAnswerSelectionTotals", () => {
-    test("keys every answer of the question by its stored total", async () => {
+    it("keys every answer of the question by its stored total", async () => {
       const { question, small, large } = await questionWithADriftedTotal();
       expect(await getAnswerSelectionTotals([question.id])).toEqual(
         new Map([
@@ -52,12 +52,12 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
       );
     });
 
-    test("is empty for a question with no answers", async () => {
+    it("is empty for a question with no answers", async () => {
       const question = await createQuestion("Nothing?");
       expect(await getAnswerSelectionTotals([question.id])).toEqual(new Map());
     });
 
-    test("reads the answers of every question in one map", async () => {
+    it("reads the answers of every question in one map", async () => {
       const { large, question, small } = await questionWithADriftedTotal();
       const other = await createQuestion("Colour?");
       const red = await addAnswer(other.id, 0, "Red");
@@ -75,14 +75,14 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
   });
 
   describe("getAnswerAggregateRecalculation", () => {
-    test("pairs the stored total with the one counted from attendees", async () => {
+    it("pairs the stored total with the one counted from attendees", async () => {
       const { small } = await questionWithADriftedTotal();
       expect(await getAnswerAggregateRecalculation(small.id)).toEqual({
         timesSelected: { current: 42, recalculated: 1 },
       });
     });
 
-    test("counts zero for an answer nobody picked", async () => {
+    it("counts zero for an answer nobody picked", async () => {
       const { large } = await questionWithADriftedTotal();
       expect(await getAnswerAggregateRecalculation(large.id)).toEqual({
         timesSelected: { current: 0, recalculated: 0 },
@@ -91,20 +91,20 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
   });
 
   describe("answerAggregates", () => {
-    test("update writes the total, and only for the named answer", async () => {
+    it("update writes the total, and only for the named answer", async () => {
       const { small, large } = await questionWithADriftedTotal();
       await answerAggregates.update(large.id, { timesSelected: 7 });
       expect(await storedTotal(large.id)).toBe(7);
       expect(await storedTotal(small.id)).toBe(42);
     });
 
-    test("reset rebuilds the total from the attendee answers", async () => {
+    it("reset rebuilds the total from the attendee answers", async () => {
       const { small } = await questionWithADriftedTotal();
       await answerAggregates.reset(small.id, ["timesSelected"]);
       expect(await storedTotal(small.id)).toBe(1);
     });
 
-    test("reset changes nothing when no column is named", async () => {
+    it("reset changes nothing when no column is named", async () => {
       const { small } = await questionWithADriftedTotal();
       await answerAggregates.reset(small.id, []);
       expect(await storedTotal(small.id)).toBe(42);
@@ -112,12 +112,12 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
   });
 
   describe("the modifier an answer triggers", () => {
-    test("is null until one is set", async () => {
+    it("is null until one is set", async () => {
       const { small } = await questionWithADriftedTotal();
       expect(await getAnswerModifierId(small.id)).toBeNull();
     });
 
-    test("is read back after it is set, and cleared by null", async () => {
+    it("is read back after it is set, and cleared by null", async () => {
       const { small } = await questionWithADriftedTotal();
       await setAnswerModifier(small.id, 3);
       expect(await getAnswerModifierId(small.id)).toBe(3);
@@ -125,7 +125,7 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
       expect(await getAnswerModifierId(small.id)).toBeNull();
     });
 
-    test("is set for the named answer alone", async () => {
+    it("is set for the named answer alone", async () => {
       const { small, large } = await questionWithADriftedTotal();
       await setAnswerModifier(small.id, 3);
       expect(await getAnswerModifierId(large.id)).toBeNull();

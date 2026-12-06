@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import refundOrderLink from "#db/migrations/2026-09-11_refund_order_link.ts";
 import {
@@ -19,7 +19,7 @@ const context = buildMigrationContext({ applySchemaChanges, syncIndexes });
 const migration = () => refundOrderLink(context);
 
 describeWithEnv("db > migrations > refund order link", { db: true }, () => {
-  test("applies the schema and the backfill in one up()", async () => {
+  it("applies the schema and the backfill in one up()", async () => {
     // The backfill's own behaviour is pinned at its mirror,
     // test/shared/accounting/reverses-group.test.ts; this side pins that the
     // migration owns the schema objects and runs the backfill with them.
@@ -40,7 +40,7 @@ describeWithEnv("db > migrations > refund order link", { db: true }, () => {
     await expectStampedToBooking(bookingGroup);
   });
 
-  test("declares every object it owns", () => {
+  it("declares every object it owns", () => {
     // Anything left off this list is never verified, so a partial upgrade
     // would record itself as applied.
     expect(migration().requires).toEqual({

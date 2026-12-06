@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
 import {
   checkKey,
@@ -48,7 +48,7 @@ const passUsed = async (
 };
 
 describe("recorded model check passes", () => {
-  test("names a check by its inputs, not by its work directory", () =>
+  it("names a check by its inputs, not by its work directory", () =>
     withTempDir(async (root) => {
       const first = await writeCheck(root, "first", "clean data");
       const second = await writeCheck(root, "second", "clean data");
@@ -57,7 +57,7 @@ describe("recorded model check passes", () => {
       expect(await checkKey(second, "0.62.1", "rule")).toBe(key);
     }));
 
-  test("gives another name when any input that decides the verdict changes", () =>
+  it("gives another name when any input that decides the verdict changes", () =>
     withTempDir(async (root) => {
       const check = await writeCheck(root, "clean", "clean data");
       const changedData = await writeCheck(root, "data", "corrupted data");
@@ -85,7 +85,7 @@ describe("recorded model check passes", () => {
       expect(new Set(keys).size).toBe(keys.length);
     }));
 
-  test("knows a pass only after its record, and keeps it for a later store", () =>
+  it("knows a pass only after its record, and keeps it for a later store", () =>
     withTempDir(async (root) => {
       const directory = join(root, "passes", "nested");
       const clean = await writeCheck(root, "clean", "clean data");
@@ -104,7 +104,7 @@ describe("recorded model check passes", () => {
       expect(await newChecker.known(clean)).toBe(false);
     }));
 
-  test("removes only a pass that no run used for more than 30 days", () =>
+  it("removes only a pass that no run used for more than 30 days", () =>
     withTempDir(async (root) => {
       const directory = join(root, "passes");
       const now = Date.now();

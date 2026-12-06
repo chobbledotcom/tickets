@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
@@ -48,7 +48,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("routes/public.ts (additional coverage)", () => {
-      test("ticket form with phone-only fields (no email field) works", async () => {
+      it("ticket form with phone-only fields (no email field) works", async () => {
         await settings.update.paymentProvider("square");
         const listing = await createTestListing({
           fields: "phone",
@@ -64,7 +64,7 @@ describeWithEnv(
         expectRedirect(response, "https://example.com/thanks");
       });
 
-      test("Square requires email before a returning discount makes a paid listing free", async () => {
+      it("Square requires email before a returning discount makes a paid listing free", async () => {
         await settings.update.paymentProvider("square");
         await setContactVisits(await hashPhone("555-1234"), 1);
         const listing = await createTestListing({
@@ -93,7 +93,7 @@ describeWithEnv(
         );
       });
 
-      test("Square requires email when a free listing has a paid add-on", async () => {
+      it("Square requires email when a free listing has a paid add-on", async () => {
         await settings.update.paymentProvider("square");
         const listing = await createTestListing({
           fields: "phone",
@@ -125,7 +125,7 @@ describeWithEnv(
         );
       });
 
-      test("Square requires email when a returning-customer charge makes a free listing paid", async () => {
+      it("Square requires email when a returning-customer charge makes a free listing paid", async () => {
         await settings.update.paymentProvider("square");
         const listing = await setupReturningCustomerFeeListing();
 
@@ -142,7 +142,7 @@ describeWithEnv(
         );
       });
 
-      test("Square redirects when a returning-customer charge has the required email", async () => {
+      it("Square redirects when a returning-customer charge has the required email", async () => {
         await settings.update.paymentProvider("square");
         await settings.update.square.accessToken("EAAAl_test_123");
         await settings.update.square.locationId("L_test_123");
@@ -179,7 +179,7 @@ describeWithEnv(
         }
       });
 
-      test("ticket form with invalid quantity rejects submission", async () => {
+      it("ticket form with invalid quantity rejects submission", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -200,7 +200,7 @@ describeWithEnv(
         );
       });
 
-      test("skips sold-out listings in quantity parsing", async () => {
+      it("skips sold-out listings in quantity parsing", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 1,
           maxQuantity: 1,
@@ -246,7 +246,7 @@ describeWithEnv(
         expectReservedRedirectWithTokens(response);
       });
 
-      test("ticket with invalid quantity form value falls back to 0", async () => {
+      it("ticket with invalid quantity form value falls back to 0", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -277,7 +277,7 @@ describeWithEnv(
         ]);
       });
 
-      test("ticket paid checks availability and rejects sold out", async () => {
+      it("ticket paid checks availability and rejects sold out", async () => {
         await setupStripe();
 
         const listing1 = await createTestListing({
@@ -314,12 +314,12 @@ describeWithEnv(
         expect(response.status).toBe(302);
       });
 
-      test("returns null for non-ticket paths", async () => {
+      it("returns null for non-ticket paths", async () => {
         const response = await handleRequest(mockRequest("/notticket/test"));
         expect(response.status).toBe(404);
       });
 
-      test("returns null when slug is empty from path extraction", async () => {
+      it("returns null when slug is empty from path extraction", async () => {
         const response = await handleRequest(mockRequest("/ticket/"));
         // Path /ticket/ is normalized to /ticket, which doesn't match slug pattern
         expect(response.status).toBe(404);

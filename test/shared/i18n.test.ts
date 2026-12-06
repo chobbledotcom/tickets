@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { IntlMessageFormat } from "intl-messageformat";
 import {
   ensureMessageGroups,
@@ -22,11 +22,11 @@ const en = await allEnglishMessages();
 
 describe("i18n", () => {
   describe("t", () => {
-    test("returns translated string for known key", () => {
+    it("returns translated string for known key", () => {
       expect(t("common.yes")).toBe("Yes");
     });
 
-    test("throws for an unknown key", () => {
+    it("throws for an unknown key", () => {
       // A missing translation is a programming error (typically a dynamically
       // built key whose value was never added), so t() fails loudly rather than
       // silently rendering the raw key to users.
@@ -35,14 +35,14 @@ describe("i18n", () => {
       );
     });
 
-    test("interpolates values using ICU MessageFormat", () => {
+    it("interpolates values using ICU MessageFormat", () => {
       // Use a key with known ICU parameters
       expect(t("admin.attendees.refund_all_confirm", { name: "Gala" })).toBe(
         'To refund all customers, you must type the listing name "Gala" into the box below:',
       );
     });
 
-    test("interpolates a value wrapped in literal quotes (ICU '' escaping), not just a bare placeholder", () => {
+    it("interpolates a value wrapped in literal quotes (ICU '' escaping), not just a bare placeholder", () => {
       // Regression: these locale strings wrap the interpolated name in literal
       // single quotes for display (`'{name}'`), which in ICU MessageFormat
       // syntax requires doubled quotes (`''{name}''`) — a single quote pair
@@ -78,7 +78,7 @@ describe("i18n", () => {
       );
     });
 
-    test("no locale message single-quotes a whole placeholder (ICU escaping trap)", () => {
+    it("no locale message single-quotes a whole placeholder (ICU escaping trap)", () => {
       // In ICU MessageFormat a lone `'` immediately before `{` starts a quoted
       // literal, so `'{value}'` renders the literal text `{value}` with the
       // value never substituted (and the quote marks stripped). To wrap an
@@ -95,19 +95,19 @@ describe("i18n", () => {
       expect(offenders).toEqual([]);
     });
 
-    test("handles ICU plural format", () => {
+    it("handles ICU plural format", () => {
       expect(t("tickets.count", { count: 1 })).toBe("1 item");
       expect(t("tickets.count", { count: 5 })).toBe("5 items");
     });
 
-    test("returns a plain message (no ICU placeholder) verbatim", () => {
+    it("returns a plain message (no ICU placeholder) verbatim", () => {
       // Plain copy takes the fast path that skips IntlMessageFormat entirely,
       // so its output must still equal the exact catalog string.
       expect(t("common.yes")).toBe("Yes");
       expect(t("common.cancel")).toBe("Cancel");
     });
 
-    test("fast path renders every placeholder-free message exactly as full ICU would", () => {
+    it("fast path renders every placeholder-free message exactly as full ICU would", () => {
       // The optimisation skips IntlMessageFormat for messages it deems plain.
       // This is the invariant that keeps that safe: for every message carrying
       // no `{` placeholder, t()'s output must equal what a real
@@ -148,14 +148,14 @@ describe("i18n", () => {
       }
     };
 
-    test("rewrites the static copy of a message, copying the source's case", () => {
+    it("rewrites the static copy of a message, copying the source's case", () => {
       // common.yes is "Yes"; "yes|aye" rewrites it in title case.
       withReplacements("yes|aye", () => {
         expect(t("common.yes")).toBe("Aye");
       });
     });
 
-    test("rewrites copy but never the interpolated data values", () => {
+    it("rewrites copy but never the interpolated data values", () => {
       // The "customers" in the template copy becomes "guests", but the listing
       // name supplied at render time is data and must survive verbatim — the
       // POST handler verifies the typed name against the stored original.
@@ -171,7 +171,7 @@ describe("i18n", () => {
       });
     });
 
-    test("a missing translation throws rather than being rebranded", () => {
+    it("a missing translation throws rather than being rebranded", () => {
       // Replacements rewrite copy, never keys — a missing key throws outright,
       // so "key" is never reachable to be turned into "code".
       withReplacements("key|code", () => {
@@ -183,7 +183,7 @@ describe("i18n", () => {
   });
 
   describe("getRegisteredLocales", () => {
-    test("includes en by default", () => {
+    it("includes en by default", () => {
       assertArrayIncludes(getRegisteredLocales(), ["en"]);
     });
   });
@@ -194,77 +194,77 @@ describe("i18n", () => {
     // rather than hiding behind the fallback.
     const REG = ["de", "en"];
 
-    test("returns en for null header", () => {
+    it("returns en for null header", () => {
       expect(parseAcceptLanguage(null)).toBe("en");
     });
 
-    test("uses the live locale list by default (en is registered)", () => {
+    it("uses the live locale list by default (en is registered)", () => {
       // Exercises the `registered = getRegisteredLocales()` default argument.
       expect(parseAcceptLanguage("en")).toBe("en");
     });
 
-    test("returns base language match", () => {
+    it("returns base language match", () => {
       expect(parseAcceptLanguage("en-GB,de;q=0.8")).toBe("en");
     });
 
-    test("splits the header on commas to consider each language", () => {
+    it("splits the header on commas to consider each language", () => {
       // Kills split(",") → split(""): with a proper split "de" is a whole
       // token and wins; a per-character split never yields the "de" token.
       expect(parseAcceptLanguage("de,en", REG)).toBe("de");
     });
 
-    test("splits a tagged entry on ';' to read its language", () => {
+    it("splits a tagged entry on ';' to read its language", () => {
       // Kills split(";") → split(""): "de;q=0.9" must yield lang "de", not "d".
       expect(parseAcceptLanguage("de;q=0.9", REG)).toBe("de");
     });
 
-    test("reads the q value from the part after the first ';'", () => {
+    it("reads the q value from the part after the first ';'", () => {
       // Kills Number(qMatch[1]) → Number(qMatch[0]): the captured group is the
       // number; the whole match "q=0.9" is NaN and would drop the entry.
       expect(parseAcceptLanguage("de;q=0.9,en;q=0.1", REG)).toBe("de");
     });
 
-    test("rejoins extra ';' parts before reading q so a later q= is still found", () => {
+    it("rejoins extra ';' parts before reading q so a later q= is still found", () => {
       // Kills rest.join(";") → rest.join(""): dropping the ';' when rejoining a
       // multi-';' segment changes where "q=" is found, flipping the winner.
       expect(parseAcceptLanguage("de;x;q=0.4,en;q=0.5", REG)).toBe("en");
       expect(parseAcceptLanguage("de;xq;=0.4,en;q=0.5", REG)).toBe("de");
     });
 
-    test("defaults a q-less entry to 1 (highest priority), not 0", () => {
+    it("defaults a q-less entry to 1 (highest priority), not 0", () => {
       // Kills the `: 1` default → `: 0`: "de" has no q, so it must win over a
       // lower explicit q; a 0 default would drop it below en.
       expect(parseAcceptLanguage("de,en;q=0.5", REG)).toBe("de");
     });
 
-    test("treats a missing quality as equal to an explicit 1", () => {
+    it("treats a missing quality as equal to an explicit 1", () => {
       expect(parseAcceptLanguage("en;q=1,de", REG)).toBe("en");
     });
 
-    test("drops an entry whose q is zero", () => {
+    it("drops an entry whose q is zero", () => {
       // Kills `e.lang && e.q > 0` → `||` and `> 0` → `<= 0`/`> 1`: a q=0 entry
       // must be discarded, so de with q=0 loses to the en fallback.
       expect(parseAcceptLanguage("de;q=0", REG)).toBe("en");
     });
 
-    test("orders entries by descending q, highest first", () => {
+    it("orders entries by descending q, highest first", () => {
       // Kills the sort comparator `b.q - a.q` → `b.q / a.q`: en has the higher
       // q and must win even though de appears... en appears first here, and de
       // second with lower q, so en must stay the winner.
       expect(parseAcceptLanguage("en;q=0.9,de;q=0.1", REG)).toBe("en");
     });
 
-    test("skips higher-q unregistered locales for a registered one", () => {
+    it("skips higher-q unregistered locales for a registered one", () => {
       expect(parseAcceptLanguage("xx;q=1.0,en;q=0.5", REG)).toBe("en");
     });
 
-    test("matches on the base language before the '-'", () => {
+    it("matches on the base language before the '-'", () => {
       // Kills split("-") → split("") and [0] → [1]: "de-CH" must reduce to base
       // "de", not "d" (char split) or "CH" (second segment).
       expect(parseAcceptLanguage("de-CH", REG)).toBe("de");
     });
 
-    test("falls back to en for unregistered locales", () => {
+    it("falls back to en for unregistered locales", () => {
       expect(parseAcceptLanguage("xx-YY", REG)).toBe("en");
     });
   });
@@ -292,7 +292,7 @@ describe("i18n", () => {
       }
     };
 
-    test("refuses a message that is not a string", async () => {
+    it("refuses a message that is not a string", async () => {
       const broken = JSON.parse('{"bad":5}');
       await withLoader(
         () => Promise.resolve(broken),
@@ -304,7 +304,7 @@ describe("i18n", () => {
       );
     });
 
-    test("refuses a key that two groups both claim", async () => {
+    it("refuses a key that two groups both claim", async () => {
       // The system group already owns this key; a second group offering it
       // must fail loudly instead of silently overwriting the copy.
       await withLoader(
@@ -317,7 +317,7 @@ describe("i18n", () => {
       );
     });
 
-    test("asks the loader once, even when ensured twice", async () => {
+    it("asks the loader once, even when ensured twice", async () => {
       let calls = 0;
       await withLoader(
         () => {
@@ -332,7 +332,7 @@ describe("i18n", () => {
       );
     });
 
-    test("asks the loader once for two overlapping requests", async () => {
+    it("asks the loader once for two overlapping requests", async () => {
       let calls = 0;
       let release = (): void => {};
       const gate = new Promise<void>((resolve) => {
@@ -354,7 +354,7 @@ describe("i18n", () => {
       );
     });
 
-    test("a failed load can be tried again", async () => {
+    it("a failed load can be tried again", async () => {
       let calls = 0;
       await withLoader(
         () => {
@@ -373,7 +373,7 @@ describe("i18n", () => {
       );
     });
 
-    test("withMessageGroups loads the group before running the work", () =>
+    it("withMessageGroups loads the group before running the work", () =>
       withColdMessages(async () => {
         expect(await withMessageGroups([GROUP], () => t(KEY))).toBe(
           "Example data",

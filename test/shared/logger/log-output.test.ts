@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
@@ -30,7 +30,7 @@ describe("logRequest", () => {
     expect(found).toBe(true);
   };
 
-  test("logs request with redacted path", () => {
+  it("logs request with redacted path", () => {
     logRequest({
       durationMs: 42,
       method: "GET",
@@ -40,7 +40,7 @@ describe("logRequest", () => {
     expectLogged("[Request] GET /ticket/[redacted] 200 42ms");
   });
 
-  test("logs POST request with redacted ID", () => {
+  it("logs POST request with redacted ID", () => {
     logRequest({
       durationMs: 100,
       method: "POST",
@@ -50,12 +50,12 @@ describe("logRequest", () => {
     expectLogged("[Request] POST /admin/listings/[id] 201 100ms");
   });
 
-  test("logs error status codes", () => {
+  it("logs error status codes", () => {
     logRequest({ durationMs: 5, method: "GET", path: "/admin", status: 403 });
     expectLogged("[Request] GET /admin 403 5ms");
   });
 
-  test("suppresses logs when override is true", () => {
+  it("suppresses logs when override is true", () => {
     setSuppressRequestLogs(true);
     logRequest({
       durationMs: 1,
@@ -66,7 +66,7 @@ describe("logRequest", () => {
     expect(debugSpy.calls.length).toBe(0);
   });
 
-  test("falls back to env var when override is null", () => {
+  it("falls back to env var when override is null", () => {
     setSuppressRequestLogs(null);
     using _env = withEnv({ TEST_SUPPRESS_REQUEST_LOGS: "1" });
     logRequest({ durationMs: 1, method: "GET", path: "/admin", status: 200 });
@@ -77,46 +77,46 @@ describe("logRequest", () => {
 describe("logDebug", () => {
   const debugSpy = useDebugLogSpy();
 
-  test("formats message with category prefix", () => {
+  it("formats message with category prefix", () => {
     logDebug("Setup", "Validation passed");
     expect(debugSpy().calls[0]?.args[0]).toBe("[Setup] Validation passed");
   });
 
-  test("suppresses output when setSuppressDebugLogs(true)", () => {
+  it("suppresses output when setSuppressDebugLogs(true)", () => {
     setSuppressDebugLogs(true);
     logDebug("Migration", "Step 1");
     expect(debugSpy().calls.length).toBe(0);
   });
 
-  test("falls back to the TEST_SUPPRESS_DEBUG_LOGS env var when no override is set", () => {
+  it("falls back to the TEST_SUPPRESS_DEBUG_LOGS env var when no override is set", () => {
     setSuppressDebugLogs(null);
     using _env = withEnv({ TEST_SUPPRESS_DEBUG_LOGS: "1" });
     logDebug("Migration", "Step 1");
     expect(debugSpy().calls.length).toBe(0);
   });
 
-  test("emits output when setSuppressDebugLogs(false)", () => {
+  it("emits output when setSuppressDebugLogs(false)", () => {
     logDebug("Migration", "Step 1");
     expect(debugSpy().calls.length).toBe(1);
   });
 });
 
 describe("createRequestTimer", () => {
-  test("returns non-negative integer", () => {
+  it("returns non-negative integer", () => {
     const getElapsed = createRequestTimer();
     const elapsed = getElapsed();
     expect(Number.isInteger(elapsed)).toBe(true);
     expect(elapsed).toBeGreaterThanOrEqual(0);
   });
 
-  test("successive calls return non-decreasing values", () => {
+  it("successive calls return non-decreasing values", () => {
     const getElapsed = createRequestTimer();
     const first = getElapsed();
     const second = getElapsed();
     expect(second).toBeGreaterThanOrEqual(first);
   });
 
-  test("reports elapsed as now minus start, not a ratio", () => {
+  it("reports elapsed as now minus start, not a ratio", () => {
     // Drive performance.now() deterministically so the elapsed value is the
     // exact difference (subtraction), not now/start (which would round to ~1).
     let clock = 1000;

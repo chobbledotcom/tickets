@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   expectHtmlResponse,
@@ -21,7 +21,7 @@ describeWithEnv(
   },
   () => {
     describe("image error messages in rendered pages", () => {
-      test("displays image error on admin dashboard", async () => {
+      it("displays image error on admin dashboard", async () => {
         const cookie = await testCookie();
         const response = await handleRequest(
           mockRequest(`/admin?flash=${FLASH_TEST_ID}`, {
@@ -40,7 +40,7 @@ describeWithEnv(
         );
       });
 
-      test("displays image error on listing detail page", async () => {
+      it("displays image error on listing detail page", async () => {
         const { listing, cookie } = await setupListingAndLogin();
 
         const response = await handleRequest(
@@ -60,7 +60,7 @@ describeWithEnv(
         );
       });
 
-      test("does not display image error when flash cookie is absent", async () => {
+      it("does not display image error when flash cookie is absent", async () => {
         const { listing, cookie } = await setupListingAndLogin();
 
         const response = await handleRequest(

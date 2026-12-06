@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
 import type { RunCommand } from "#scripts/precommit/git.ts";
 import { checkScriptRun } from "#test-utils/check-script.ts";
@@ -52,12 +52,12 @@ describe("check-single-assignment run", () => {
     };
   };
 
-  test("counts the unmarked sites of each tree as the fresh record", async () => {
+  it("counts the unmarked sites of each tree as the fresh record", async () => {
     const { ratchet, record } = await fixture();
     expect(await ratchet.fresh()).toEqual(record(1, 0));
   });
 
-  test("passes when every tree sits at its record", async () => {
+  it("passes when every tree sits at its record", async () => {
     const { ratchet, record } = await fixture();
     expect(await ratchet.run(record(1, 0), tree.output)).toBe(0);
     expect(tree.errors).toEqual([]);
@@ -66,7 +66,7 @@ describe("check-single-assignment run", () => {
     ]);
   });
 
-  test("fails a tree above its record and names the changed file's site", async () => {
+  it("fails a tree above its record and names the changed file's site", async () => {
     const { ratchet, record, src } = await fixture({
       diff: `M\t${tree.path}/src/a.ts\n`,
       untracked: "",
@@ -78,7 +78,7 @@ describe("check-single-assignment run", () => {
     expect(tree.errors[1]).toContain(`${src}/a.ts:1 [let-declaration]`);
   });
 
-  test("fails an untracked file that holds a site as a new file", async () => {
+  it("fails an untracked file that holds a site as a new file", async () => {
     const { ratchet, record, tests } = await fixture({
       diff: "",
       untracked: `${tree.path}/test/new.test.ts\n`,
@@ -89,7 +89,7 @@ describe("check-single-assignment run", () => {
     expect(tree.errors[1]).toContain(`${tests}/new.test.ts:1 [new-file]`);
   });
 
-  test("throws when git cannot list the changed files", async () => {
+  it("throws when git cannot list the changed files", async () => {
     const { ratchet, record } = await fixture({
       diff: "",
       diffFails: true,

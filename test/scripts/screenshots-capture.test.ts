@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import sharp from "sharp";
 import {
   capturePreparedLayers,
@@ -157,7 +157,7 @@ beforeEach(() => {
 afterEach(() => globals.restore());
 
 describe("capturePreparedPage", () => {
-  test("returns the body background and viewport screenshot", async () => {
+  it("returns the body background and viewport screenshot", async () => {
     const screenshot = await blankWhitePng();
     const { calls, page } = buildCaptureMockPage({
       screenshot: () => Promise.resolve(screenshot),
@@ -179,7 +179,7 @@ describe("capturePreparedPage", () => {
     ]);
   });
 
-  test("passes fullPage through for a whole-page capture", async () => {
+  it("passes fullPage through for a whole-page capture", async () => {
     const { calls, page } = buildCaptureMockPage({});
 
     await capturePreparedPage(page, undefined, true);
@@ -187,7 +187,7 @@ describe("capturePreparedPage", () => {
     expect(calls.screenshotOptions[0]?.fullPage).toBe(true);
   });
 
-  test("captures and trims the whole page without changing its viewport", async () => {
+  it("captures and trims the whole page without changing its viewport", async () => {
     const { calls, page } = elementPage();
 
     const result = await capturePreparedPage(page, "#element");
@@ -200,7 +200,7 @@ describe("capturePreparedPage", () => {
     );
   });
 
-  test("throws when the element has no bounding box", async () => {
+  it("throws when the element has no bounding box", async () => {
     const { calls, page } = elementPage({ elementBox: null });
 
     await expect(capturePreparedPage(page, "#element")).rejects.toThrow(
@@ -209,7 +209,7 @@ describe("capturePreparedPage", () => {
     expect(calls.screenshotOptions).toEqual([]);
   });
 
-  test("propagates screenshot failures", async () => {
+  it("propagates screenshot failures", async () => {
     const { page } = elementPage({
       screenshot: () => Promise.reject(new Error("playwright blew up")),
     });
@@ -219,7 +219,7 @@ describe("capturePreparedPage", () => {
     );
   });
 
-  test("throws when computed style returns no style object", async () => {
+  it("throws when computed style returns no style object", async () => {
     const { page } = buildCaptureMockPage({ bodyStyle: null });
 
     await expect(capturePreparedPage(page)).rejects.toThrow(
@@ -229,7 +229,7 @@ describe("capturePreparedPage", () => {
 });
 
 describe("capturePreparedLayers", () => {
-  test("captures transparent background, control and text layers", async () => {
+  it("captures transparent background, control and text layers", async () => {
     const { calls, page } = buildCaptureMockPage({});
 
     const result = await capturePreparedLayers(page);
@@ -250,7 +250,7 @@ describe("capturePreparedLayers", () => {
     expect(calls.styleRemovals).toBe(SCREENSHOT_LAYER_NAMES.length + 1);
   });
 
-  test("returns a normal PNG made from the captured layer frames", async () => {
+  it("returns a normal PNG made from the captured layer frames", async () => {
     const images = await Promise.all([
       blankWhitePng(),
       sharp({
@@ -305,7 +305,7 @@ describe("capturePreparedLayers", () => {
     expect(result.png).toEqual(new Uint8Array(combined));
   });
 
-  test("uses one element crop for every layer", async () => {
+  it("uses one element crop for every layer", async () => {
     const { calls, page } = elementPage();
 
     const result = await capturePreparedLayers(page, "#element");
@@ -335,7 +335,7 @@ describe("capturePreparedLayers", () => {
     ]);
   });
 
-  test("rejects a layered element that has no visible box", async () => {
+  it("rejects a layered element that has no visible box", async () => {
     const { calls, page } = elementPage({ elementBox: null });
 
     await expect(capturePreparedLayers(page, "#missing")).rejects.toThrow(
@@ -344,7 +344,7 @@ describe("capturePreparedLayers", () => {
     expect(calls.screenshotOptions).toEqual([]);
   });
 
-  test("removes the layer style when capture fails", async () => {
+  it("removes the layer style when capture fails", async () => {
     let screenshots = 0;
     const { calls, page } = buildCaptureMockPage({
       screenshot: async () => {
@@ -360,7 +360,7 @@ describe("capturePreparedLayers", () => {
     expect(calls.styleRemovals).toBe(3);
   });
 
-  test("fails when capture controls were not installed before navigation", async () => {
+  it("fails when capture controls were not installed before navigation", async () => {
     globals.set("__setLayerCaptureFrozen", undefined);
     const { page } = buildCaptureMockPage({});
 

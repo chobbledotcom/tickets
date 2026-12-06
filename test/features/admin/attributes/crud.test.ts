@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import {
   getAllAttributesWithOptions,
@@ -35,7 +35,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   describe("the two attribute forms", () => {
     // The expected label and hint are written out here so a changed form
     // definition fails this test instead of moving the expectation with it.
-    test("serves the name box with its label and hint", () => {
+    it("serves the name box with its label and hint", () => {
       const html = attributeNameForm.render();
       assertStringIncludes(html, "Attribute name");
       assertStringIncludes(
@@ -44,7 +44,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       );
     });
 
-    test("serves the option box with its label and hint", () => {
+    it("serves the option box with its label and hint", () => {
       const html = attributeOptionForm.render();
       assertStringIncludes(html, "Option text");
       assertStringIncludes(
@@ -55,14 +55,14 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   });
 
   describe("GET /admin/attributes", () => {
-    test("serves the attributes collection page", async () => {
+    it("serves the attributes collection page", async () => {
       const response = await adminGet("/admin/attributes");
       expect(response.status).toBe(200);
     });
   });
 
   describe("POST /admin/attributes", () => {
-    test("creating an attribute stores it, logs it, and says so", async () => {
+    it("creating an attribute stores it, logs it, and says so", async () => {
       const { response } = await adminFormPost("/admin/attributes", {
         name: "Terrain",
       });
@@ -85,7 +85,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       ]);
     });
 
-    test("a new attribute joins the order, so it can be moved", async () => {
+    it("a new attribute joins the order, so it can be moved", async () => {
       const firstId = await createAttributeViaRoute("Alpha");
       const secondId = await createAttributeViaRoute("Beta");
 
@@ -104,7 +104,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       ).toEqual(["Beta", "Alpha"]);
     });
 
-    test("an empty name is refused back to the attributes page", async () => {
+    it("an empty name is refused back to the attributes page", async () => {
       await setAdminFeatureEnabled("attributes", false);
       const { response } = await adminFormPost("/admin/attributes", {
         name: "",
@@ -118,7 +118,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       expect(await storedFeatureEnabled("attributes")).toBe(false);
     });
 
-    test("a failed order write leaves no half-made attribute behind", async () => {
+    it("a failed order write leaves no half-made attribute behind", async () => {
       // Fail the append's sort_order write: the insert and the append run in
       // one transaction, so the attribute must roll back with it.
       await withFailingOrderTrigger("attributes", async () => {
@@ -129,7 +129,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       expect(await getAllAttributesWithOptions()).toEqual([]);
     });
 
-    test("does not create an attribute when enabling the feature fails", async () => {
+    it("does not create an attribute when enabling the feature fails", async () => {
       await enableFeature("attributes");
       await expect(
         withFeatureWriteFailure(async () => {
@@ -141,7 +141,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes/:id/edit", () => {
-    test("editing saves the new name, logs it, and says so", async () => {
+    it("editing saves the new name, logs it, and says so", async () => {
       const attribute = await createTestAttributeWithOptions("Old name", [
         "Only",
       ]);
@@ -164,7 +164,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       ]);
     });
 
-    test("renaming an attribute keeps its place in the order", async () => {
+    it("renaming an attribute keeps its place in the order", async () => {
       const firstId = await createAttributeViaRoute("First");
       await createAttributeViaRoute("Second");
 
@@ -177,7 +177,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       ).toEqual(["First renamed", "Second"]);
     });
 
-    test("an empty name is refused on the attribute page, not with the stored name", async () => {
+    it("an empty name is refused on the attribute page, not with the stored name", async () => {
       const id = await createAttributeViaRoute("Required fields");
 
       const html = await expectHtmlResponse(
@@ -190,7 +190,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       expect((await getAttributeWithOptions(id))?.name).toBe("Required fields");
     });
 
-    test("does not update an attribute when enabling the feature fails", async () => {
+    it("does not update an attribute when enabling the feature fails", async () => {
       const attribute = await createTestAttributeWithOptions("Before", []);
       await enableFeature("attributes");
       await expect(
@@ -205,7 +205,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       );
     });
 
-    test("returns 404 when changing a missing attribute", async () => {
+    it("returns 404 when changing a missing attribute", async () => {
       expectStatus(404)(
         (
           await adminFormPost("/admin/attributes/999999/edit", {
@@ -231,7 +231,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes/:id/delete", () => {
-    test("deleting removes the attribute, logs it, and says so", async () => {
+    it("deleting removes the attribute, logs it, and says so", async () => {
       const attribute = await createTestAttributeWithOptions("Audience", [
         "Adults",
       ]);

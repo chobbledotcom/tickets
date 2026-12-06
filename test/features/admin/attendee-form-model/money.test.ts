@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseAttendeeForm,
   toLedgerOrder,
@@ -9,7 +9,7 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 import { line, makeForm, parsedBase } from "./fixtures.ts";
 
 describe("parseAttendeeForm agreed price", () => {
-  test("reads a line's agreed price raw", () => {
+  it("reads a line's agreed price raw", () => {
     const parsed = parseAttendeeForm(
       makeForm({
         lineListing0: "3",
@@ -26,7 +26,7 @@ describe("parseAttendeeForm agreed price", () => {
 describe("toLedgerOrder with an agreed price", () => {
   const listing = testListingWithCount({ id: 3, unitPrice: 900 });
 
-  test("the operator's agreed price wins over the package override", () => {
+  it("the operator's agreed price wins over the package override", () => {
     const parsed = parsedBase({
       lines: [
         line({
@@ -44,7 +44,7 @@ describe("toLedgerOrder with an agreed price", () => {
     expect(order.lines[0]!.chargedUnitAmount).toBe(500);
   });
 
-  test("a blank price keeps the package path's override", () => {
+  it("a blank price keeps the package path's override", () => {
     const parsed = parsedBase({
       lines: [
         line({ listing, listingId: 3, packageGroupId: 4, packagePrice: 700 }),
@@ -53,7 +53,7 @@ describe("toLedgerOrder with an agreed price", () => {
     expect(toLedgerOrder(parsed).lines[0]!.item.unitPrice).toBe(700);
   });
 
-  test("a blank price with no package falls back to the list price", () => {
+  it("a blank price with no package falls back to the list price", () => {
     const parsed = parsedBase({
       lines: [line({ listing, listingId: 3 })],
     });
@@ -62,7 +62,7 @@ describe("toLedgerOrder with an agreed price", () => {
 });
 
 describe("money validation", () => {
-  test("refuses an agreed price that is not an amount in pounds and pence", () => {
+  it("refuses an agreed price that is not an amount in pounds and pence", () => {
     for (const priceRaw of ["12ab", "12.505", "-5", "1,000"]) {
       for (const shape of [
         { quantity: 1 },
@@ -81,7 +81,7 @@ describe("money validation", () => {
     }
   });
 
-  test("refuses an agreed price on a row that books nothing", () => {
+  it("refuses an agreed price on a row that books nothing", () => {
     for (const shape of [
       { quantity: null },
       { noQuantity: true, quantity: 0 },
@@ -100,7 +100,7 @@ describe("money validation", () => {
     }
   });
 
-  test("accepts an agreed price on a booked row", () => {
+  it("accepts an agreed price on a booked row", () => {
     const result = validateParsedForm(
       parsedBase({
         lines: [line({ listingId: 3, priceRaw: "12.50", quantity: 1 })],

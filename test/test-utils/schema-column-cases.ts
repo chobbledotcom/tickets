@@ -1,7 +1,7 @@
 /** Table-driven checks over the SQL a declared table stores in one column. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Table } from "#db/migrations/schema/types.ts";
 import { columnSql } from "#test/shared/db/migrations/schema/payments/column-sql.ts";
 
@@ -19,7 +19,7 @@ export const testColumnSql = (
   cases: readonly ColumnSqlCase[],
 ): void => {
   for (const [name, column, sql] of cases) {
-    test(name, () => {
+    it(name, () => {
       expect(columnSql(table, column)).toBe(sql);
     });
   }

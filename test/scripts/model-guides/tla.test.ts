@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { definitionIndex, readTlaModule } from "#scripts/model-guides/tla.ts";
 
 const HEADER = "---------------- MODULE Sample ----------------";
@@ -12,7 +12,7 @@ const moduleText = (body: string, extendsLine = "EXTENDS Integers"): string =>
   );
 
 describe("readTlaModule", () => {
-  test("reads top-level rules, parameters, references, and extents", () => {
+  it("reads top-level rules, parameters, references, and extents", () => {
     const text = moduleText(
       [
         "Foo ==",
@@ -34,19 +34,19 @@ describe("readTlaModule", () => {
     expect(module.definitions.get("Next")!.references).toEqual(["Foo", "Bar"]);
   });
 
-  test("rejects an invalid module header", () => {
+  it("rejects an invalid module header", () => {
     expect(() =>
       readTlaModule("verification/Bad.tla", "MODULE Bad\n====\n"),
     ).toThrow(/header or end marker is invalid/);
   });
 
-  test("ignores a rule with an unclosed parameter list", () => {
+  it("ignores a rule with an unclosed parameter list", () => {
     const text = moduleText("Foo( == TRUE");
     const module = readTlaModule("verification/Sample.tla", text);
     expect([...module.definitions.keys()]).toEqual([]);
   });
 
-  test("removes a comment block that belongs to the next rule", () => {
+  it("removes a comment block that belongs to the next rule", () => {
     const text = moduleText(
       [
         "Foo ==",
@@ -65,14 +65,14 @@ describe("readTlaModule", () => {
     expect(module.definitions.get("Bar")!.text).toBe("Bar ==\n  FALSE");
   });
 
-  test("rejects a multi-line EXTENDS", () => {
+  it("rejects a multi-line EXTENDS", () => {
     const text = moduleText("Foo == TRUE", "EXTENDS Integers,");
     expect(() => readTlaModule("verification/Sample.tla", text)).toThrow(
       /multi-line EXTENDS/,
     );
   });
 
-  test("reads an empty EXTENDS and a parenthesised rule", () => {
+  it("reads an empty EXTENDS and a parenthesised rule", () => {
     const text = moduleText("Foo() == TRUE", "EXTENDS");
     const module = readTlaModule("verification/Sample.tla", text);
     expect(module.extends).toEqual([]);
@@ -81,7 +81,7 @@ describe("readTlaModule", () => {
 });
 
 describe("definitionIndex", () => {
-  test("lets the model win a rule name that a helper also defines", () => {
+  it("lets the model win a rule name that a helper also defines", () => {
     const model = readTlaModule(
       "verification/Sample.tla",
       moduleText("Foo == 1"),
@@ -95,7 +95,7 @@ describe("definitionIndex", () => {
     expect(index.get("Bar")!.text).toBe("Bar == 3");
   });
 
-  test("keeps the first helper that defines a shared name", () => {
+  it("keeps the first helper that defines a shared name", () => {
     const model = readTlaModule(
       "verification/Sample.tla",
       moduleText("Foo == 1"),

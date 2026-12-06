@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   checkGroupCapAfterDurationChange,
   recomputeListingBookingRanges,
@@ -63,7 +63,7 @@ const groupWithStandardAndDaily = async () => {
 };
 
 describeWithEnv("db > group cap after duration change", { db: true }, () => {
-  test("reports the earliest over-capacity day after a duration change", async () => {
+  it("reports the earliest over-capacity day after a duration change", async () => {
     const { group, listing, sibling } = await groupWithDailyPair();
     await bookAttendee(listing, { date: D1, quantity: 6 });
     await bookAttendee(sibling, { date: D2, quantity: 6 });
@@ -79,7 +79,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     );
   });
 
-  test("returns null when every day fits exactly at the cap", async () => {
+  it("returns null when every day fits exactly at the cap", async () => {
     // A non-daily sibling counts on EVERY day: base 4 + the daily 6 = 10, the
     // cap exactly — at the limit is not over it.
     const { daily, group, standard } = await groupWithStandardAndDaily();
@@ -92,7 +92,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("a non-daily sibling's quantity pushes a booked day over the cap", async () => {
+  it("a non-daily sibling's quantity pushes a booked day over the cap", async () => {
     const { daily, group, standard } = await groupWithStandardAndDaily();
     await bookAttendee(standard, { quantity: 6 });
     await bookAttendee(daily, { date: D1, quantity: 6 });
@@ -101,7 +101,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     expect(await checkGroupCapAfterDurationChange(daily.id, group.id)).toBe(D1);
   });
 
-  test("back-to-back bookings at the cap fit (occupancy falls when a range ends)", async () => {
+  it("back-to-back bookings at the cap fit (occupancy falls when a range ends)", async () => {
     // [D1, D2) then [D2, D3): the first booking's quantity must stop counting
     // the day it ends, or the second day would falsely read 12.
     const { group, listing } = await groupWithDaily();
@@ -114,7 +114,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("ignores legacy rows with a NULL range on a daily listing", async () => {
+  it("ignores legacy rows with a NULL range on a daily listing", async () => {
     const { group, listing } = await groupWithDaily();
     await bookAttendee(listing, { date: D1, quantity: 6 });
     // Two pre-daily legacy shapes: a row with no range at all, and a
@@ -135,7 +135,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("a group with no limit never reports an overflow", async () => {
+  it("a group with no limit never reports an overflow", async () => {
     const { group, listing } = await groupWithDaily();
     await bookAttendee(listing, { date: D1, quantity: 6 });
 
@@ -144,7 +144,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("a cap of one reports the over-booked day", async () => {
+  it("a cap of one reports the over-booked day", async () => {
     const { group, listing } = await groupWithDaily();
     await bookAttendee(listing, { date: D1, quantity: 2 });
     await setGroupCap(group.id, 1);
@@ -154,7 +154,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     );
   });
 
-  test("an overflow on days this listing does not cover is not reported", async () => {
+  it("an overflow on days this listing does not cover is not reported", async () => {
     // The sibling's day is heavily over the cap, but this listing's bookings
     // never touch it, so this listing's duration change cannot be blamed.
     const { group, listing } = await groupWithDaily();
@@ -171,7 +171,7 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("finds an overflow inside a later range once an earlier range has ended", async () => {
+  it("finds an overflow inside a later range once an earlier range has ended", async () => {
     // Two ranges on the checked listing: [09-01, 09-05) and [09-05, 09-09)
     // after a 4-day recompute. The sibling's 09-06 booking overflows a day
     // covered only by the SECOND range — the sweep must keep extending the

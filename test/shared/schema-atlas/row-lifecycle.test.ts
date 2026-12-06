@@ -4,7 +4,7 @@
  * this file pins what the /admin/schema page draws. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PAYMENT_ROW_LIFECYCLE } from "#payment/admit-move.ts";
 import { rowLifecycleAtlas } from "#shared/schema-atlas/row-lifecycle.ts";
 import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
@@ -12,7 +12,7 @@ import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
 const { byId, edgeIds, machine } = indexMachine(rowLifecycleAtlas);
 
 describe("the payment row atlas", () => {
-  test("declares its identity, keys, and every node's place on the map", () => {
+  it("declares its identity, keys, and every node's place on the map", () => {
     expect(machine.id).toBe("row");
     expect(machine.titleKey).toBe("schema.row.title");
     expect(machine.introKey).toBe("schema.row.intro");
@@ -75,7 +75,7 @@ describe("the payment row atlas", () => {
     ]);
   });
 
-  test("a free row can be held or ended, and an ended row only re-ends", () => {
+  it("a free row can be held or ended, and an ended row only re-ends", () => {
     expect(edgeIds("free")).toEqual([
       "claim_granted=>claim",
       "write_outcome=>settled",
@@ -83,7 +83,7 @@ describe("the payment row atlas", () => {
     expect(edgeIds("settled")).toEqual(["write_outcome=>settled"]);
   });
 
-  test("a held row settles somewhere for every kind of work", () => {
+  it("a held row settles somewhere for every kind of work", () => {
     expect(edgeIds("claim")).toEqual([
       "settle_release=>free",
       "settle_recorded=>free",
@@ -95,7 +95,7 @@ describe("the payment row atlas", () => {
     ]);
   });
 
-  test("ownerless work only moves by being held first", () => {
+  it("ownerless work only moves by being held first", () => {
     expect(edgeIds("review")).toEqual(["claim_granted=>claim_review"]);
     expect(edgeIds("unrecorded")).toEqual(["claim_granted=>claim_unrecorded"]);
     expect(edgeIds("review_unrecorded")).toEqual([
@@ -103,7 +103,7 @@ describe("the payment row atlas", () => {
     ]);
   });
 
-  test("each node shows the lifecycle facts of its worst work", () => {
+  it("each node shows the lifecycle facts of its worst work", () => {
     expect(byId.get("claim")!.facts).toEqual([
       { labelKey: "schema.fact.cleared_by", value: "settleAttendeeRows" },
       {

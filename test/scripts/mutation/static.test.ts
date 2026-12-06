@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { StaticGate } from "#scripts/mutation/execution.ts";
 import { evaluateStaticMutants } from "#scripts/mutation/static.ts";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./static-helpers.ts";
 
 describe("parallel mutation static gates", () => {
-  test("bounds isolated work and returns results in mutant order", async () => {
+  it("bounds isolated work and returns results in mutant order", async () => {
     const work = fakeWorkspace();
     const releases: Array<() => void> = [];
     const firstBatchStarted = Promise.withResolvers<void>();
@@ -58,7 +58,7 @@ describe("parallel mutation static gates", () => {
     expect(new Set(work.files.keys()).size).toBe(4);
   });
 
-  test("does not type-check a mutant rejected by lint", async () => {
+  it("does not type-check a mutant rejected by lint", async () => {
     const work = fakeWorkspace();
     const typeChecked: string[] = [];
     const gates: StaticGate[] = [
@@ -91,7 +91,7 @@ describe("parallel mutation static gates", () => {
     expect(typeChecked).toHaveLength(2);
   });
 
-  test("hands every mutant the run's own signal, queue wait or not", async () => {
+  it("hands every mutant the run's own signal, queue wait or not", async () => {
     const work = fakeWorkspace();
     const releases: Array<() => void> = [];
     const signals: AbortSignal[] = [];
@@ -126,7 +126,7 @@ describe("parallel mutation static gates", () => {
     await evaluated;
   });
 
-  test("uses the serial path for a tiny run", async () => {
+  it("uses the serial path for a tiny run", async () => {
     const work = fakeWorkspace();
     const results = await evaluateStaticMutants(
       plan(mutants.slice(0, 2)),
@@ -139,7 +139,7 @@ describe("parallel mutation static gates", () => {
     expect(work.files.get("/root/source.ts")).toBe("true");
   });
 
-  test("uses the serial path when static work is limited to one job", async () => {
+  it("uses the serial path when static work is limited to one job", async () => {
     const work = fakeWorkspace();
     const results = await evaluateStaticMutants(
       plan(mutants.slice(0, 3)),
@@ -151,7 +151,7 @@ describe("parallel mutation static gates", () => {
     expect(work.copied).toEqual([]);
   });
 
-  test("copies real workspaces and removes them after static gates", async () => {
+  it("copies real workspaces and removes them after static gates", async () => {
     const home = await Deno.makeTempDir();
     const root = join(home, "work");
     const workerParent = home;
@@ -180,7 +180,7 @@ describe("parallel mutation static gates", () => {
     }
   });
 
-  test("rejects a mutation target outside its workspace", async () => {
+  it("rejects a mutation target outside its workspace", async () => {
     const work = fakeWorkspace();
     await expect(
       evaluateStaticMutants(
@@ -192,7 +192,7 @@ describe("parallel mutation static gates", () => {
     ).rejects.toThrow("Mutation target is outside its workspace");
   });
 
-  test("accepts worker copies already removed during cleanup", async () => {
+  it("accepts worker copies already removed during cleanup", async () => {
     const work = fakeWorkspace();
     work.deps.remove = () => Promise.reject(new Deno.errors.NotFound());
     const results = await evaluateStaticMutants(

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -29,7 +29,7 @@ describeWithEnv(
     // test exercises the pre-drop schema the backfill runs against in production.
     beforeEach(seedPreDropLedgerColumns);
 
-    test("posts the ledger for an existing paid booking in the site currency", async () => {
+    it("posts the ledger for an existing paid booking in the site currency", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const result = await attendeesApi.createAttendeeAtomic({
         bookings: [{ listingId: listing.id, pricePaid: 4200 }],
@@ -49,7 +49,7 @@ describeWithEnv(
       expect(await accountBalance(attendeeAccount(attendee.id))).toBe(0);
     });
 
-    test("is a no-op on a database with no paid bookings", async () => {
+    it("is a no-op on a database with no paid bookings", async () => {
       await runMigration();
       expect((await allTransfers()).length).toBe(0);
     });

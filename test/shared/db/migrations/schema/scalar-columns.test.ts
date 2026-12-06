@@ -2,7 +2,7 @@
  *  spelling would change the schema of many tables at once. Pin it exactly. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   aboutTheRow,
   checked,
@@ -76,14 +76,14 @@ const spellings: readonly (readonly [
 
 describe("schema column types", () => {
   for (const [name, ...columns] of spellings) {
-    test(name, () => {
+    it(name, () => {
       const spelled = columns.map(([column]) => sqlText(column));
       const expected = columns.map(([, spelling]) => spelling);
       expect(spelled).toEqual(expected);
     });
   }
 
-  test("adds a rule about the column's own value", () => {
+  it("adds a rule about the column's own value", () => {
     expect(sqlText(checked(sql`state IN ('active', 'refunded')`)(text))).toBe(
       "TEXT NOT NULL CHECK (state IN ('active', 'refunded'))",
     );
@@ -97,7 +97,7 @@ describe("schema column types", () => {
     );
   });
 
-  test("holds one of a fixed set of words", () => {
+  it("holds one of a fixed set of words", () => {
     expect(sqlText(oneOf("state", ["active", "refunded"])(text))).toBe(
       "TEXT NOT NULL CHECK (state IN ('active', 'refunded'))",
     );
@@ -113,7 +113,7 @@ describe("schema column types", () => {
     );
   });
 
-  test("names the words of a fixed set as the stored value", () => {
+  it("names the words of a fixed set as the stored value", () => {
     const state = oneOf("state", ["active", "refunded"])(textOrNull);
     const stored: ColumnKind<"active" | "refunded" | null, "optional"> = state;
     // @ts-expect-error the column can hold a word, so it is not always empty
@@ -122,7 +122,7 @@ describe("schema column types", () => {
     expect(refused).toBe(state);
   });
 
-  test("hangs a rule about the whole row on its last column", () => {
+  it("hangs a rule about the whole row on its last column", () => {
     expect(
       sqlText(
         aboutTheRow([sql`a IS NULL`, sql`b IS NULL`])(wholeNumberOrNull).sql,
@@ -130,23 +130,23 @@ describe("schema column types", () => {
     ).toBe("INTEGER\n          CHECK (a IS NULL)\n          CHECK (b IS NULL)");
   });
 
-  test("leaves a row with no rules as it is", () => {
+  it("leaves a row with no rules as it is", () => {
     expect(sqlText(aboutTheRow([])(wholeNumberOrNull).sql)).toBe("INTEGER");
   });
 });
 
 describe("columnFacts", () => {
-  test("says whether a row can hold nothing in the column", () => {
+  it("says whether a row can hold nothing in the column", () => {
     expect(columnFacts(text)).toEqual({ canBeNull: false });
     expect(columnFacts(textOrNull)).toEqual({ canBeNull: true });
   });
 
-  test("keeps the facts of a type under a rule and a starting value", () => {
+  it("keeps the facts of a type under a rule and a starting value", () => {
     const ruled = checked(sql`a > 0`)(defaulted(wholeNumberOrNull, 1));
     expect(columnFacts(ruled)).toEqual({ canBeNull: true });
   });
 
-  test("refuses SQL that is not a column type of this module", () => {
+  it("refuses SQL that is not a column type of this module", () => {
     expect(() => columnFacts(sql`TEXT NOT NULL`)).toThrow(
       "Not a column type from scalar-columns.ts: TEXT NOT NULL",
     );

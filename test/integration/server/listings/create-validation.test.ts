@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -35,7 +35,7 @@ const expectRefusedCreate = async (
 
 describeWithEnv("server listings > create validation", { db: true }, () => {
   describe("POST /admin/listing with unit_price", () => {
-    test("creates listing with unit_price when authenticated", async () => {
+    it("creates listing with unit_price when authenticated", async () => {
       const { listing } = await createAnswer(302, {
         name: "Paid Listing",
         unitPrice: "10.00",
@@ -43,14 +43,14 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       expect(listing?.unitPrice).toBe(1000);
     });
 
-    test("refuses a blank unit_price and asks for 0 for a free listing", async () => {
+    it("refuses a blank unit_price and asks for 0 for a free listing", async () => {
       await expectRefusedCreate(
         { name: "Free Listing", unitPrice: "" },
         "Enter a price for the item. Type 0 for free.",
       );
     });
 
-    test("re-renders a physical product refusal with item copy", async () => {
+    it("re-renders a physical product refusal with item copy", async () => {
       const text = await expectRefusedCreate(
         {
           name: "Physical Listing",
@@ -67,7 +67,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
     });
   });
   describe("POST /admin/listing day-price validation", () => {
-    test("rejects a create when a day price is over-precise for the currency", async () => {
+    it("rejects a create when a day price is over-precise for the currency", async () => {
       // 10.005 has 3 decimals — invalid in GBP (2). Without validation this
       // would be silently dropped; instead the save is rejected.
       await expectRefusedCreate(
@@ -76,7 +76,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       );
     });
 
-    test("keeps repeated bookable days after a rejected create", async () => {
+    it("keeps repeated bookable days after a rejected create", async () => {
       const html = await expectRefusedCreate(
         {
           bookableDays: ["Monday", "Wednesday"],
@@ -92,7 +92,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       ]);
     });
 
-    test("accepts a create with a valid day price and stores it", async () => {
+    it("accepts a create with a valid day price and stores it", async () => {
       const { listing } = await createAnswer(302, {
         dayPrice1: "10.00",
         name: "Good Day Price",
@@ -101,7 +101,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
     });
   });
   describe("POST /admin/listing with can_pay_more", () => {
-    test("creates listing with can_pay_more enabled", async () => {
+    it("creates listing with can_pay_more enabled", async () => {
       const { listing } = await createAnswer(302, {
         canPayMore: "1",
         name: "Pay More Listing",
@@ -110,7 +110,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       expect([listing?.canPayMore, listing?.unitPrice]).toEqual([true, 1000]);
     });
 
-    test("creates listing with can_pay_more disabled by default", async () => {
+    it("creates listing with can_pay_more disabled by default", async () => {
       const { listing } = await createAnswer(302, {
         name: "Normal Listing",
         unitPrice: "5.00",
@@ -118,7 +118,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       expect(listing?.canPayMore).toBe(false);
     });
 
-    test("updates listing can_pay_more via edit", async () => {
+    it("updates listing can_pay_more via edit", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
 
       const { response } = await submitListingEdit(listing.id, {
@@ -136,7 +136,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
     });
   });
   describe("POST /admin/listing with max_price", () => {
-    test("creates listing with max_price", async () => {
+    it("creates listing with max_price", async () => {
       const listing = await createTestListing({
         canPayMore: true,
         maxPrice: 50000,
@@ -146,13 +146,13 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       expect(saved?.canPayMore).toBe(true);
     });
 
-    test("max_price defaults to 10000 when not set", async () => {
+    it("max_price defaults to 10000 when not set", async () => {
       const listing = await createTestListing({ canPayMore: true });
       const saved = await getListingWithCount(listing.id);
       expect(saved?.maxPrice).toBe(10000);
     });
 
-    test("rejects max_price less than unit_price + 100 when can_pay_more", async () => {
+    it("rejects max_price less than unit_price + 100 when can_pay_more", async () => {
       await expectRefusedCreate(
         {
           canPayMore: "1",
@@ -164,7 +164,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       );
     });
 
-    test("allows max_price less than unit_price + 100 when can_pay_more is off", async () => {
+    it("allows max_price less than unit_price + 100 when can_pay_more is off", async () => {
       const listing = await createTestListing({
         maxPrice: 1050,
         unitPrice: 1000,
@@ -173,7 +173,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       expect(saved?.maxPrice).toBe(1050);
     });
 
-    test("accepts max_price equal to unit_price + 100", async () => {
+    it("accepts max_price equal to unit_price + 100", async () => {
       const listing = await createTestListing({
         maxPrice: 1100,
         unitPrice: 1000,
@@ -181,7 +181,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
       expect(listing.maxPrice).toBe(1100);
     });
 
-    test("updates max_price via edit", async () => {
+    it("updates max_price via edit", async () => {
       const listing = await createTestListing({
         canPayMore: true,
         unitPrice: 1000,

@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   batchReportLines,
   csvLines,
@@ -58,7 +58,7 @@ const fileRows = (lines: string[]): string[] =>
   lines.filter((line) => line.includes("src/"));
 
 describe("summarise", () => {
-  test("weights each check by the share it earned", () => {
+  it("weights each check by the share it earned", () => {
     const summary = summarise({
       a: row({ goodness: 1, status: "PASS", weight: 4 }),
       b: row({ goodness: 0.5, status: "WARN", weight: 4 }),
@@ -69,7 +69,7 @@ describe("summarise", () => {
     expect(summary.counts).toEqual({ FAIL: 1, PASS: 1, WARN: 1 });
   });
 
-  test("scores a file with no checks at all", () => {
+  it("scores a file with no checks at all", () => {
     expect(summarise({})).toEqual({
       counts: { FAIL: 0, PASS: 0, WARN: 0 },
       letter: "F",
@@ -77,7 +77,7 @@ describe("summarise", () => {
     });
   });
 
-  test("drops skipped checks from the weight and the counts", () => {
+  it("drops skipped checks from the weight and the counts", () => {
     const summary = summarise({
       a: row({ goodness: 1, status: "PASS", weight: 4 }),
       skipped: row({ goodness: 0, status: "SKIP", weight: 100 }),
@@ -86,7 +86,7 @@ describe("summarise", () => {
     expect(summary.counts.PASS).toBe(1);
   });
 
-  test("lands on each letter boundary", () => {
+  it("lands on each letter boundary", () => {
     const grade = (score: number): string =>
       summarise({ a: row({ goodness: score / 100, weight: 100 }) }).letter;
     expect(grade(90)).toBe("A");
@@ -116,7 +116,7 @@ describe("singleReportLines", () => {
     score: 50,
   });
 
-  test("prints every check, the score, the call, and the critical failure", () => {
+  it("prints every check, the score, the call, and the critical failure", () => {
     const lines = singleReportLines(result);
     assertStringIncludes(
       lines[0] ?? "",
@@ -133,7 +133,7 @@ describe("singleReportLines", () => {
     assertArrayIncludes(lines, ["CRITICAL: Broken check: two imports"]);
   });
 
-  test("prints the call without token counts when jev reports none", () => {
+  it("prints the call without token counts when jev reports none", () => {
     const lines = singleReportLines(
       graded({ jev: { model: "jev-1.13", seconds: 1 }, score: 100 }),
     );
@@ -142,7 +142,7 @@ describe("singleReportLines", () => {
 });
 
 describe("batchReportLines", () => {
-  test("ranks worst first, separates errored files, and aggregates", () => {
+  it("ranks worst first, separates errored files, and aggregates", () => {
     const lines = batchReportLines(
       [
         graded({ score: 100 }),
@@ -172,7 +172,7 @@ describe("batchReportLines", () => {
     assertArrayIncludes(lines, ["  x1    Check"]);
   });
 
-  test("ranks a file Jev failed on apart from complete grades", () => {
+  it("ranks a file Jev failed on apart from complete grades", () => {
     const lines = batchReportLines(
       [
         ungraded({ error: "nope", file: "src/c.ts" }),
@@ -199,7 +199,7 @@ describe("batchReportLines", () => {
     assertArrayIncludes(lines, ["  x1    Alpha"]);
   });
 
-  test("prints no median when Jev failed on every file", () => {
+  it("prints no median when Jev failed on every file", () => {
     const lines = batchReportLines(
       [graded({ jevError: "HTTP 402: no credits" })],
       { model: "jev-1.13", seconds: 3 },
@@ -209,7 +209,7 @@ describe("batchReportLines", () => {
     ]);
   });
 
-  test("stops after the table when no file could be graded", () => {
+  it("stops after the table when no file could be graded", () => {
     const lines = batchReportLines(
       [ungraded({ error: "nope", file: "src/c.ts" })],
       { model: "jev-1.13", seconds: 3 },
@@ -218,7 +218,7 @@ describe("batchReportLines", () => {
     assertStringIncludes(lines.join("\n"), "src/c.ts - nope");
   });
 
-  test("breaks a score tie by file path", () => {
+  it("breaks a score tie by file path", () => {
     const lines = batchReportLines(
       [
         graded({ file: "src/z.ts", score: 80 }),
@@ -231,7 +231,7 @@ describe("batchReportLines", () => {
     assertStringIncludes(files[1] ?? "", "src/z.ts");
   });
 
-  test("names the model the rows report", () => {
+  it("names the model the rows report", () => {
     const lines = batchReportLines(
       [
         graded({ jev: { model: "jev-1.13-free", seconds: 1 } }),
@@ -245,7 +245,7 @@ describe("batchReportLines", () => {
 });
 
 describe("csvLines", () => {
-  test("writes a header row and one quoted row per file", () => {
+  it("writes a header row and one quoted row per file", () => {
     const lines = csvLines([
       graded({}),
       graded({

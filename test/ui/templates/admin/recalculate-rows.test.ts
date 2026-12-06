@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { recalculateRowsFor } from "#templates/admin/recalculate-rows.ts";
 
 describe("recalculateRowsFor", () => {
@@ -9,7 +9,7 @@ describe("recalculateRowsFor", () => {
   ];
   const buildRows = recalculateRowsFor<"booked" | "tickets">(() => fields);
 
-  test("shows the stored and recounted value for each field", () => {
+  it("shows the stored and recounted value for each field", () => {
     const rows = buildRows({
       booked: { current: 3, recalculated: 5 },
       tickets: { current: 10, recalculated: 10 },
@@ -27,7 +27,7 @@ describe("recalculateRowsFor", () => {
 
   // The field labels come from t(), so they must be read per request rather
   // than frozen when the module loads.
-  test("reads the field list again on every call", () => {
+  it("reads the field list again on every call", () => {
     let label = "First";
     const rows = recalculateRowsFor<"booked">(() => [
       { label, name: "booked" },
@@ -38,7 +38,7 @@ describe("recalculateRowsFor", () => {
     expect(rows(snapshot)[0]?.label).toBe("Second");
   });
 
-  test("throws, naming the field, when the snapshot is missing one", () => {
+  it("throws, naming the field, when the snapshot is missing one", () => {
     const missing = { booked: { current: 3, recalculated: 5 } } as Record<
       "booked" | "tickets",
       { current: number; recalculated: number }

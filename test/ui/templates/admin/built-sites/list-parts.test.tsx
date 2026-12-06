@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   BuiltSitesListActions,
   BuiltSitesListBody,
@@ -7,7 +7,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 
-test("renders the empty list with its renewal summary", () => {
+it("renders the empty list with its renewal summary", () => {
   const html = String(
     BuiltSitesListBody({
       hostingIds: "",
@@ -19,7 +19,7 @@ test("renders the empty list with its renewal summary", () => {
   expectIncludesAll(html, ["No built sites recorded.", "Renewal tiers"]);
 });
 
-test("renders a site's link, URL, status, channel, and host id", () => {
+it("renders a site's link, URL, status, channel, and host id", () => {
   const html = String(
     BuiltSitesListBody({
       hostingIds: "host-42",
@@ -47,7 +47,7 @@ test("renders a site's link, URL, status, channel, and host id", () => {
   ]);
 });
 
-test("labels an unassigned site that others can book as Available", () => {
+it("labels an unassigned site that others can book as Available", () => {
   const html = String(
     BuiltSitesListBody({
       hostingIds: "",
@@ -63,7 +63,7 @@ test("labels an unassigned site that others can book as Available", () => {
   assert(!html.includes("Not assignable"));
 });
 
-test("labels an unassigned site nobody can book as Not assignable", () => {
+it("labels an unassigned site nobody can book as Not assignable", () => {
   const html = String(
     BuiltSitesListBody({
       hostingIds: "",
@@ -79,7 +79,7 @@ test("labels an unassigned site nobody can book as Not assignable", () => {
   assert(!html.includes("Available</td>"));
 });
 
-test("links a bare bunny.run address as a working b-cdn.net link", () => {
+it("links a bare bunny.run address as a working b-cdn.net link", () => {
   const html = String(
     BuiltSitesListBody({
       hostingIds: "",
@@ -98,7 +98,7 @@ test("links a bare bunny.run address as a working b-cdn.net link", () => {
   assert(!html.includes("bunny.run"));
 });
 
-test("renders the list actions", () => {
+it("renders the list actions", () => {
   const actions = String(BuiltSitesListActions());
   expectIncludesAll(actions, [
     'href="/admin/built-sites/new"',

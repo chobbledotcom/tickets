@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import {
@@ -29,7 +29,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("terms and conditions (single ticket)", () => {
-      test("rejects a submission without agreeing, and books nothing", async () => {
+      it("rejects a submission without agreeing, and books nothing", async () => {
         await settings.update.terms("You must accept the rules.");
 
         const listing = await createTestListing({ maxAttendees: 50 });
@@ -46,7 +46,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(listing.id)).length).toBe(0);
       });
 
-      test("accepts a submission when terms are agreed to", async () => {
+      it("accepts a submission when terms are agreed to", async () => {
         await settings.update.terms("You must accept the rules.");
 
         const listing = await createTestListing({
@@ -63,7 +63,7 @@ describeWithEnv(
     });
 
     describe("terms and conditions (ticket)", () => {
-      test("rejects a joint submission without agreeing, and books nothing", async () => {
+      it("rejects a joint submission without agreeing, and books nothing", async () => {
         await settings.update.terms("Must agree to policy.");
 
         const listing1 = await createTestListing({

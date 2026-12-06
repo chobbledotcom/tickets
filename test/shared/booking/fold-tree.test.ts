@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import {
   childSelectableForSpan,
@@ -103,7 +103,7 @@ const PAY_MORE_CHILD: Partial<ListingWithCount> = {
 const SOLD_OUT = t("public.ticket.child_sold_out", { name: "Test Listing" });
 
 describe("foldBookingTree — walking the tree", () => {
-  test("no parent with children returns the base order unchanged", () => {
+  it("no parent with children returns the base order unchanged", () => {
     const fold = foldOf(
       { listings: [tl(1), tl(2)] },
       formFrom({}),
@@ -118,7 +118,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.dayCount).toBe(1);
   });
 
-  test("a zero-quantity parent ignores its child fields entirely", () => {
+  it("a zero-quantity parent ignores its child fields entirely", () => {
     const fold = foldOneChild({ maxQuantity: 9 }, { childQty1_9: "5" }, 0);
     expect(fold.ok).toBe(true);
     if (!fold.ok) return;
@@ -126,7 +126,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.quantities.has(9)).toBe(false);
   });
 
-  test("a parent absent from the submitted quantities does not fold children", () => {
+  it("a parent absent from the submitted quantities does not fold children", () => {
     const fold = foldOneChild({ maxQuantity: 9 }, { childQty1_9: "1" }, 1, {
       quantities: new Map(),
     });
@@ -135,7 +135,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.quantities.has(9)).toBe(false);
   });
 
-  test("folds a posted child quantity into one allocation and an ordinary line", () => {
+  it("folds a posted child quantity into one allocation and an ordinary line", () => {
     const fold = foldOneChild({ maxQuantity: 9 }, { childQty1_9: "2" }, 2);
     expect(fold.ok).toBe(true);
     if (!fold.ok) return;
@@ -147,7 +147,7 @@ describe("foldBookingTree — walking the tree", () => {
     );
   });
 
-  test("a parent booked through two paths folds its children exactly once", () => {
+  it("a parent booked through two paths folds its children exactly once", () => {
     const fold = foldOf(
       {
         childrenByParentId: new Map([[1, [tl(9, { maxQuantity: 9 })]]]),
@@ -165,14 +165,14 @@ describe("foldBookingTree — walking the tree", () => {
     );
   });
 
-  test("auto-fills a sole bookable child to the whole parent quantity", () => {
+  it("auto-fills a sole bookable child to the whole parent quantity", () => {
     const fold = foldOneChild({ maxQuantity: 9 }, {}, 3);
     expectFoldOk(fold);
     expect(fold.allocations).toEqual([{ childId: 9, parentId: 1, qty: 3 }]);
     expect(fold.quantities.get(9)).toBe(3);
   });
 
-  test("the same child under two parents is two allocations but one summed line", () => {
+  it("the same child under two parents is two allocations but one summed line", () => {
     const child = tl(9, { maxQuantity: 9 });
     const input: BuildTreeInput = {
       childrenByParentId: new Map([
@@ -199,14 +199,14 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.listings.filter((l) => l.listing.id === 9)).toHaveLength(1);
   });
 
-  test("a parent whose only child is sold out is rejected", () => {
+  it("a parent whose only child is sold out is rejected", () => {
     expectFoldError(
       foldOneChild({ attendeeCount: 1, maxAttendees: 1 }, {}, 1),
       SOLD_OUT,
     );
   });
 
-  test("a daily child with no chosen date is not bookable (sold out)", () => {
+  it("a daily child with no chosen date is not bookable (sold out)", () => {
     expectFoldError(
       foldOneChild({ listingType: "daily", maxQuantity: 9 }, {}, 1, {
         date: null,
@@ -215,7 +215,7 @@ describe("foldBookingTree — walking the tree", () => {
     );
   });
 
-  test("rejects a positive quantity on a child not bookable under the parent", () => {
+  it("rejects a positive quantity on a child not bookable under the parent", () => {
     expectFoldError(
       foldOneChild(
         { maxQuantity: 9 },
@@ -226,7 +226,7 @@ describe("foldBookingTree — walking the tree", () => {
     );
   });
 
-  test("ignores a child key that names no child id", () => {
+  it("ignores a child key that names no child id", () => {
     const fold = foldOneChild(
       { maxQuantity: 9 },
       { childQty1_9: "1", childQty1_abc: "1" },
@@ -236,7 +236,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.allocations).toEqual([{ childId: 9, parentId: 1, qty: 1 }]);
   });
 
-  test("propagates a folded customisable child's shared duration", () => {
+  it("propagates a folded customisable child's shared duration", () => {
     const fold = foldOneChild(
       { customisableDays: true, dayPrices: { 1: 500 }, maxQuantity: 9 },
       { childQty1_9: "1" },
@@ -249,7 +249,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.dayCount).toBe(1);
   });
 
-  test("keeps the page's own customisable flag when no child is customisable", () => {
+  it("keeps the page's own customisable flag when no child is customisable", () => {
     const fold = foldOneChild({ maxQuantity: 9 }, { childQty1_9: "1" }, 1, {
       dayCount: 2,
       hasCustomisable: true,
@@ -260,7 +260,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.dayCount).toBe(2);
   });
 
-  test("records a chosen pay-more child price", () => {
+  it("records a chosen pay-more child price", () => {
     const fold = foldOneChild(
       PAY_MORE_CHILD,
       { childPrice1_9: "20", childQty1_9: "1" },
@@ -271,7 +271,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.customPrices.get(9)).toBe(2000);
   });
 
-  test("names the package in an invalid pay-more child price", () => {
+  it("names the package in an invalid pay-more child price", () => {
     const fold = foldOneChild(
       PAY_MORE_CHILD,
       { childPrice1_9: "5", childQty1_9: "1" },
@@ -284,7 +284,7 @@ describe("foldBookingTree — walking the tree", () => {
     });
   });
 
-  test("rejects a child folded above its own max-purchasable", () => {
+  it("rejects a child folded above its own max-purchasable", () => {
     const fold = foldOneChild({}, { childQty1_9: "2" }, 2, {
       nameFor: () => "Mystery Box",
     });
@@ -294,7 +294,7 @@ describe("foldBookingTree — walking the tree", () => {
     });
   });
 
-  test("an empty stand-in name still hides the child's real name", () => {
+  it("an empty stand-in name still hides the child's real name", () => {
     // "" is a stand-in the page can hand over; it must not fall back to the
     // real listing name.
     const fold = foldOneChild({}, { childQty1_9: "2" }, 2, {
@@ -308,7 +308,7 @@ describe("foldBookingTree — walking the tree", () => {
 });
 
 describe("childSelectableForSpan", () => {
-  test("with no span applies only the date/span-independent disqualifiers", () => {
+  it("with no span applies only the date/span-independent disqualifiers", () => {
     expect(childSelectableForSpan(tl(1), null)).toBe(true);
     expect(
       childSelectableForSpan(
@@ -318,7 +318,7 @@ describe("childSelectableForSpan", () => {
     ).toBe(false);
   });
 
-  test("with a span rejects a customisable child that can't price it", () => {
+  it("with a span rejects a customisable child that can't price it", () => {
     const child = tl(1, {
       customisableDays: true,
       dayPrices: { 1: 500 },
@@ -328,7 +328,7 @@ describe("childSelectableForSpan", () => {
     expect(childSelectableForSpan(child, 2)).toBe(false);
   });
 
-  test("with a span rejects a fixed daily child whose duration differs", () => {
+  it("with a span rejects a fixed daily child whose duration differs", () => {
     const daily = tl(1, { durationDays: 2, listingType: "daily" });
     expect(childSelectableForSpan(daily, 2)).toBe(true);
     expect(childSelectableForSpan(daily, 1)).toBe(false);
@@ -338,7 +338,7 @@ describe("childSelectableForSpan", () => {
 describe("resolveChildSelections — error counts", () => {
   const parent = tl(100, { name: "P" });
 
-  test("reports the exact shortfall when too few are chosen", () => {
+  it("reports the exact shortfall when too few are chosen", () => {
     const result = resolveChildSelections(
       parent,
       [tl(1, { maxQuantity: 9 }), tl(2, { maxQuantity: 9 })],
@@ -350,7 +350,7 @@ describe("resolveChildSelections — error counts", () => {
     });
   });
 
-  test("reports the exact excess when too many are chosen", () => {
+  it("reports the exact excess when too many are chosen", () => {
     const result = resolveChildSelections(
       parent,
       [tl(1, { maxQuantity: 9 })],
@@ -362,7 +362,7 @@ describe("resolveChildSelections — error counts", () => {
     });
   });
 
-  test("treats malformed child quantities as no selection", () => {
+  it("treats malformed child quantities as no selection", () => {
     const result = resolveChildSelections(
       parent,
       [tl(1), tl(2)],
@@ -377,14 +377,14 @@ describe("resolveChildSelections — error counts", () => {
 });
 
 describe("foldChild — summing, capacity, duration, price", () => {
-  test("a daily child skips the date-less max-purchasable cap", () => {
+  it("a daily child skips the date-less max-purchasable cap", () => {
     const state = freshState();
     const daily = tl(9, { listingType: "daily", maxQuantity: 1 });
     expect(foldChild(state, daily, 5, 1, 1, undefined)).toBeNull();
     expect(state.quantities.get(9)).toBe(5);
   });
 
-  test("records a matching duration once and rejects a second distinct one", () => {
+  it("records a matching duration once and rejects a second distinct one", () => {
     const state = freshState();
     const cust = tl(9, {
       customisableDays: true,
@@ -400,7 +400,7 @@ describe("foldChild — summing, capacity, duration, price", () => {
     );
   });
 
-  test("keeps a repeated price but rejects a conflicting one for the same child", () => {
+  it("keeps a repeated price but rejects a conflicting one for the same child", () => {
     const state = freshState();
     const child = tl(9, {
       canPayMore: true,

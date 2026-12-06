@@ -4,7 +4,7 @@
 // (home, contact and terms) post to the home/contact page editors and the
 // terms setting, and to the API by name.
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { settings } from "#db/settings.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
@@ -38,7 +38,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     return row;
   };
 
-  test("page create stores the posted fields", async () => {
+  it("page create stores the posted fields", async () => {
     const response = await ownerPagePost("/admin/site/pages", {
       content: "Pack light.",
       hidden: "1",
@@ -62,7 +62,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     });
   });
 
-  test("api create stores the posted fields the same way", async () => {
+  it("api create stores the posted fields the same way", async () => {
     await assertJson(
       ownerApiPost("/api/admin/site-pages", {
         content: "Pack light.",
@@ -87,7 +87,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     expect(row.metaDescription).toBe("Before you come");
   });
 
-  test("page update unticks the Hidden box the way the form posts it", async () => {
+  it("page update unticks the Hidden box the way the form posts it", async () => {
     const page = await createTestSitePage("visit", {
       hidden: true,
       name: "Visit",
@@ -109,7 +109,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     expect(row.content).toBe("Still here");
   });
 
-  test("api update keeps a silent Hidden flag and stores a supplied one", async () => {
+  it("api update keeps a silent Hidden flag and stores a supplied one", async () => {
     const page = await createTestSitePage("api-visit", {
       hidden: true,
       name: "Api visit",
@@ -159,14 +159,14 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
   ): Promise<void> =>
     expectCreateRefusedOnBothSurfaces({ name: "Refused page", slug }, message);
 
-  test("both surfaces refuse a reserved slug with the same message", async () => {
+  it("both surfaces refuse a reserved slug with the same message", async () => {
     await expectSlugRefusedOnBothSurfaces(
       "home",
       t("site.pages.error.reserved"),
     );
   });
 
-  test("both surfaces refuse a taken slug with the same message", async () => {
+  it("both surfaces refuse a taken slug with the same message", async () => {
     const listing = await createTestListing({ name: "Kayak" });
     await expectSlugRefusedOnBothSurfaces(
       listing.slug,
@@ -174,7 +174,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     );
   });
 
-  test("both surfaces refuse a slug past the input cap with the same message", async () => {
+  it("both surfaces refuse a slug past the input cap with the same message", async () => {
     await expectSlugRefusedOnBothSurfaces(
       "a".repeat(MAX_INPUT_LENGTH + 1),
       t("fields.validation.max_length", {
@@ -184,7 +184,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     );
   });
 
-  test("both surfaces refuse a page name past the input cap with the same message", async () => {
+  it("both surfaces refuse a page name past the input cap with the same message", async () => {
     const message = t("fields.validation.max_length", {
       label: t("site.pages.field.name"),
       max: MAX_INPUT_LENGTH,
@@ -198,14 +198,14 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     );
   });
 
-  test("api update refuses a non-string name with the field message", async () => {
+  it("api update refuses a non-string name with the field message", async () => {
     await expectNonStringNameRefused("site-pages", "page", {
       name: "Pinned guard page",
       slug: "pinned-guard-page",
     });
   });
 
-  test("an editor writes pages on both surfaces", async () => {
+  it("an editor writes pages on both surfaces", async () => {
     const { cookie } = await createTestEditorSession();
 
     // The page form admits an editor (SITE_FORM), and so does the API.
@@ -223,7 +223,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     expect(api.status).toBe(201);
   });
 
-  test("a manager is refused on both surfaces", async () => {
+  it("a manager is refused on both surfaces", async () => {
     const managerCookie = await createTestManagerSession();
     const api = await apiPostAs(
       "/api/admin/site-pages",
@@ -287,7 +287,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     formPath: string,
     redirect: string = formPath,
   ): void => {
-    test(title, async () => {
+    it(title, async () => {
       await expectPageTextStoredAlike(
         page,
         formPath,
@@ -321,7 +321,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     "/admin/settings?form=settings-terms#settings-terms",
   );
 
-  test("both surfaces refuse fixed-page content past the textarea cap", async () => {
+  it("both surfaces refuse fixed-page content past the textarea cap", async () => {
     const long = "x".repeat(MAX_TEXTAREA_LENGTH + 1);
 
     // The home form refuses over-length homepage text as a flash redirect.
@@ -348,7 +348,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     expect(settings.homepageText).toBe("");
   });
 
-  test("the api refuses to create, delete, or hide a fixed page", async () => {
+  it("the api refuses to create, delete, or hide a fixed page", async () => {
     const created = await ownerApiPost("/api/admin/site-pages/home", {
       content: "A new home",
     });
@@ -374,7 +374,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     expect(settings.homepageText).toBe("");
   });
 
-  test("an editor reads and updates a fixed page through the api", async () => {
+  it("an editor reads and updates a fixed page through the api", async () => {
     const { cookie } = await createTestEditorSession();
     const read = await apiGetAs("/api/admin/site-pages/home", cookie);
     expect(read.status).toBe(200);
@@ -389,7 +389,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     expect(settings.homepageText).toBe("Editor home");
   });
 
-  test("a manager is refused on the fixed-page routes", async () => {
+  it("a manager is refused on the fixed-page routes", async () => {
     const managerCookie = await createTestManagerSession();
     const read = await apiGetAs("/api/admin/site-pages/home", managerCookie);
     expect(read.status).toBe(403);

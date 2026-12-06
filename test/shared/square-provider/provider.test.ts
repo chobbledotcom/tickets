@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { asSession } from "#test-utils/payment-session.ts";
@@ -14,7 +14,7 @@ import { describeSquare } from "#test-utils/square/harness.ts";
 
 describeSquare(() => {
   describe("squarePaymentProvider integration", () => {
-    test("retrieveSession maps COMPLETED order to paid status", async () => {
+    it("retrieveSession maps COMPLETED order to paid status", async () => {
       await withSquareClient(
         {
           ordersGet: () =>
@@ -58,7 +58,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession maps OPEN order to unpaid status", async () => {
+    it("retrieveSession maps OPEN order to unpaid status", async () => {
       await withSquareClient(
         {
           ordersGet: () =>
@@ -85,7 +85,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession maps CANCELED order to failed status", async () => {
+    it("retrieveSession maps CANCELED order to failed status", async () => {
       await withSquareClient(
         {
           ordersGet: () =>
@@ -113,7 +113,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession returns null for missing metadata", async () => {
+    it("retrieveSession returns null for missing metadata", async () => {
       await withSquareClient(
         {
           ordersGet: () =>
@@ -132,7 +132,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession returns null for incomplete metadata", async () => {
+    it("retrieveSession returns null for incomplete metadata", async () => {
       await withSquareClient(
         {
           ordersGet: () =>
@@ -152,7 +152,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession refuses a successful response with no order", async () => {
+    it("retrieveSession refuses a successful response with no order", async () => {
       await withSquareClient(
         { ordersGet: () => Promise.resolve({ order: null }) },
         async () => {
@@ -163,7 +163,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession reports the amount the payment took", async () => {
+    it("retrieveSession reports the amount the payment took", async () => {
       await withSquareClient(
         {
           ordersGet: () =>
@@ -200,7 +200,7 @@ describeSquare(() => {
       );
     });
 
-    test("retrieveSession handles multi-ticket order", async () => {
+    it("retrieveSession handles multi-ticket order", async () => {
       const items = JSON.stringify([
         { e: 1, q: 2 },
         { e: 2, q: 1 },
@@ -253,7 +253,7 @@ describeSquare(() => {
       expect(success.checkoutUrl).toBe(checkoutUrl);
     };
 
-    test("createCheckoutSession passes through SDK results", async () => {
+    it("createCheckoutSession passes through SDK results", async () => {
       await withSquareClient(
         linkResult("order_prov", "https://square.link/prov"),
         async () => {
@@ -267,7 +267,7 @@ describeSquare(() => {
       );
     });
 
-    test("createCheckoutSession passes through SDK results (variant)", async () => {
+    it("createCheckoutSession passes through SDK results (variant)", async () => {
       await withSquareClient(
         linkResult("order_mprov", "https://square.link/mprov"),
         async () => {
@@ -283,7 +283,7 @@ describeSquare(() => {
       );
     });
 
-    test("refundCharge delegates through the Square adapter", async () => {
+    it("refundCharge delegates through the Square adapter", async () => {
       await withSquareClient(
         {
           refundsRefundPayment: () =>
@@ -312,7 +312,7 @@ describeSquare(() => {
       );
     });
 
-    test("verifyWebhookSignature reports failure when no signature key configured", async () => {
+    it("verifyWebhookSignature reports failure when no signature key configured", async () => {
       // With no webhook signature key stored, verification fails up front.
       const body = '{"test": true}';
       const result = await squarePaymentProvider.verifyWebhookSignature(

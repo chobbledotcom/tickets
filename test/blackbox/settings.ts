@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type App,
   createApp,
@@ -123,7 +123,7 @@ export const testFormGuards = (
   start: unknown,
   owner: () => Promise<App> = loggedIn,
 ): void => {
-  test("a form with a wrong token is refused and changes nothing", async () => {
+  it("a form with a wrong token is refused and changes nothing", async () => {
     const app = await owner();
     const refused = await sendWithWrongToken(app, form, value);
     expect(refused.status).toBe(403);
@@ -131,7 +131,7 @@ export const testFormGuards = (
     expect(await shown(app)).toEqual(start);
   });
 
-  test("a visitor who is not logged in is sent to the login and changes nothing", async () => {
+  it("a visitor who is not logged in is sent to the login and changes nothing", async () => {
     const response = await sendLoggedOut(form, value);
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/admin");

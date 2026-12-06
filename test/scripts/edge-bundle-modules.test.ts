@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type AssetDef,
   buildAssetPathsModule,
@@ -26,7 +26,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("buildBuildInfoModule", () => {
-  test("emits both constants with the given timestamp and commit", () => {
+  it("emits both constants with the given timestamp and commit", () => {
     expect(buildBuildInfoModule("2026-07-04T00:00:00.000Z", "abc123")).toBe(
       [
         `export const BUILD_TIMESTAMP = "2026-07-04T00:00:00.000Z";`,
@@ -35,14 +35,14 @@ describe("buildBuildInfoModule", () => {
     );
   });
 
-  test("JSON-encodes an empty commit rather than emitting a bare token", () => {
+  it("JSON-encodes an empty commit rather than emitting a bare token", () => {
     assertStringIncludes(
       buildBuildInfoModule("2026-01-01T00:00:00.000Z", ""),
       `export const BUILD_COMMIT = "";`,
     );
   });
 
-  test("escapes values through JSON.stringify", () => {
+  it("escapes values through JSON.stringify", () => {
     // A quote in the value must be escaped, not emitted raw, or the module
     // would be syntactically broken.
     assertStringIncludes(
@@ -59,28 +59,28 @@ const PATH_DEFS: AssetDef[] = [
 ];
 
 describe("buildAssetPathsModule", () => {
-  test("emits a const only for defs that carry a path constant", () => {
+  it("emits a const only for defs that carry a path constant", () => {
     const out = buildAssetPathsModule(PATH_DEFS, 1234);
     // favicon.svg has no path constant, so it is filtered out entirely.
     assert(!out.includes("favicon"));
     expectIncludesAll(out, ["CSS_PATH", "EMBED_JS_PATH"]);
   });
 
-  test("cache-busts normal assets with the build timestamp", () => {
+  it("cache-busts normal assets with the build timestamp", () => {
     assertStringIncludes(
       buildAssetPathsModule(PATH_DEFS, 1234),
       `export const CSS_PATH = "/style.css?ts=1234";`,
     );
   });
 
-  test("never cache-busts the embed script (must always serve latest)", () => {
+  it("never cache-busts the embed script (must always serve latest)", () => {
     assertStringIncludes(
       buildAssetPathsModule(PATH_DEFS, 1234),
       `export const EMBED_JS_PATH = "/embed.js";`,
     );
   });
 
-  test("produces exactly the path consts, newline-joined", () => {
+  it("produces exactly the path consts, newline-joined", () => {
     expect(buildAssetPathsModule(PATH_DEFS, 1234)).toBe(
       [
         `export const CSS_PATH = "/style.css?ts=1234";`,
@@ -91,7 +91,7 @@ describe("buildAssetPathsModule", () => {
     );
   });
 
-  test("bakes published CDN URLs and origin into the bundle", () => {
+  it("bakes published CDN URLs and origin into the bundle", () => {
     const paths = buildAssetPathsModule(PATH_DEFS, 1234, {
       published: {
         origin: "https://assets.example.com",
@@ -108,7 +108,7 @@ describe("buildAssetPathsModule", () => {
     ]);
   });
 
-  test("bakes the published guide videos in slug order", () => {
+  it("bakes the published guide videos in slug order", () => {
     const paths = buildAssetPathsModule(PATH_DEFS, 1234, {
       guideVideos: Object.fromEntries([
         [
@@ -157,7 +157,7 @@ const importAssetsModule = <T extends Record<string, unknown>>(
   ) as Promise<T>;
 
 describe("buildAssetsModule", () => {
-  test("declares a variable per def carrying the pre-read content", () => {
+  it("declares a variable per def carrying the pre-read content", () => {
     const out = buildAssetsModule(ASSET_DEFS, STATIC_ASSETS);
     expectIncludesAll(out, [
       `const v0 = "<svg/>";`,
@@ -165,7 +165,7 @@ describe("buildAssetsModule", () => {
     ]);
   });
 
-  test("emits a handler wiring each export name to its content-type and var", () => {
+  it("emits a handler wiring each export name to its content-type and var", () => {
     const out = buildAssetsModule(ASSET_DEFS, STATIC_ASSETS);
     expectIncludesAll(out, [
       `export const handleFavicon = () => new Response(v0, { headers: { "content-type": "image/svg+xml", ...CACHE_HEADERS } });`,
@@ -173,14 +173,14 @@ describe("buildAssetsModule", () => {
     ]);
   });
 
-  test("declares the immutable cache header once", () => {
+  it("declares the immutable cache header once", () => {
     assertStringIncludes(
       buildAssetsModule(ASSET_DEFS, STATIC_ASSETS),
       `const CACHE_HEADERS = { "cache-control": "public, max-age=31536000, immutable" };`,
     );
   });
 
-  test("wires a fresh-revalidation asset to FRESH_HEADERS and serves it", async () => {
+  it("wires a fresh-revalidation asset to FRESH_HEADERS and serves it", async () => {
     const out = buildAssetsModule(
       [
         [
@@ -207,7 +207,7 @@ describe("buildAssetsModule", () => {
     );
   });
 
-  test("mirrors assets.ts's orderWidgetBody from the inlined order.js", () => {
+  it("mirrors assets.ts's orderWidgetBody from the inlined order.js", () => {
     const out = buildAssetsModule(ASSET_DEFS, STATIC_ASSETS);
     expectIncludesAll(out, [
       `const orderJsBody = "widget-source";`,
@@ -215,7 +215,7 @@ describe("buildAssetsModule", () => {
     ]);
   });
 
-  test("redirects published assets without embedding their bodies", () => {
+  it("redirects published assets without embedding their bodies", () => {
     const out = buildAssetsModule(ASSET_DEFS, STATIC_ASSETS, CDN_ASSETS);
     assert(!out.includes("console.log(1)"));
     expectIncludesAll(out, [
@@ -224,7 +224,7 @@ describe("buildAssetsModule", () => {
     ]);
   });
 
-  test("returns a CDN redirect whose security headers remain mutable", async () => {
+  it("returns a CDN redirect whose security headers remain mutable", async () => {
     const generated = await importAssetsModule<{
       handleAdminJs: () => Response;
     }>(buildAssetsModule(ASSET_DEFS, STATIC_ASSETS, CDN_ASSETS));
@@ -238,7 +238,7 @@ describe("buildAssetsModule", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
-  test("produces exactly the vars, cache header, handlers, and widget, newline-joined", () => {
+  it("produces exactly the vars, cache header, handlers, and widget, newline-joined", () => {
     expect(buildAssetsModule(ASSET_DEFS, STATIC_ASSETS)).toBe(
       [
         `const v0 = "<svg/>";`,
@@ -255,7 +255,7 @@ describe("buildAssetsModule", () => {
 });
 
 describe("renameSourceMapLink", () => {
-  test("re-points the sourceMappingURL comment at the new filename", () => {
+  it("re-points the sourceMappingURL comment at the new filename", () => {
     expect(
       renameSourceMapLink(
         "code;\n//# sourceMappingURL=edge.js.map",
@@ -265,7 +265,7 @@ describe("renameSourceMapLink", () => {
     ).toBe("code;\n//# sourceMappingURL=bunny-script.ts.map");
   });
 
-  test("leaves content untouched when the link is absent", () => {
+  it("leaves content untouched when the link is absent", () => {
     expect(renameSourceMapLink("no map here", "edge.js.map", "x.map")).toBe(
       "no map here",
     );
@@ -273,42 +273,42 @@ describe("renameSourceMapLink", () => {
 });
 
 describe("reactRuntimeGuard", () => {
-  test("trips when the bundle references React.createElement", () => {
+  it("trips when the bundle references React.createElement", () => {
     expect(
       reactRuntimeGuard("Edge").test("var x = React.createElement()"),
     ).toBe(true);
   });
 
-  test("passes a bundle using the automatic JSX runtime", () => {
+  it("passes a bundle using the automatic JSX runtime", () => {
     expect(reactRuntimeGuard("Edge").test("import { jsx } from '#jsx'")).toBe(
       false,
     );
   });
 
-  test("labels the message with the given build name", () => {
+  it("labels the message with the given build name", () => {
     assertStringIncludes(reactRuntimeGuard("Deploy").message, "Deploy bundle");
   });
 });
 
 describe("Sentry tree shaking", () => {
-  test("compiles out debug and tracing code", () => {
+  it("compiles out debug and tracing code", () => {
     expect(SENTRY_BUILD_DEFINES).toEqual({
       __SENTRY_DEBUG__: "false",
       __SENTRY_TRACING__: "false",
     });
   });
 
-  test("rejects a bundle that retains a Sentry compile-time flag", () => {
+  it("rejects a bundle that retains a Sentry compile-time flag", () => {
     expect(sentryTreeShakingGuard.test("if (__SENTRY_DEBUG__) log()")).toBe(
       true,
     );
   });
 
-  test("accepts a bundle with Sentry's optional paths compiled away", () => {
+  it("accepts a bundle with Sentry's optional paths compiled away", () => {
     expect(sentryTreeShakingGuard.test("captureException(error)")).toBe(false);
   });
 
-  test("explains which Sentry paths remain", () => {
+  it("explains which Sentry paths remain", () => {
     expect(sentryTreeShakingGuard.message).toBe(
       "Bundle retains a Sentry compile-time flag — expected debug and tracing code to be tree-shaken",
     );
@@ -316,34 +316,34 @@ describe("Sentry tree shaking", () => {
 });
 
 describe("bundleSizeGuard", () => {
-  test("trips when the bundle exceeds the limit", () => {
+  it("trips when the bundle exceeds the limit", () => {
     expect(bundleSizeGuard(3).test("abcd")).toBe(true);
   });
 
-  test("passes a bundle exactly at the limit", () => {
+  it("passes a bundle exactly at the limit", () => {
     // Boundary: `> max`, so an exactly-max bundle is allowed.
     expect(bundleSizeGuard(4).test("abcd")).toBe(false);
   });
 
-  test("names the byte limit in its message", () => {
+  it("names the byte limit in its message", () => {
     assertStringIncludes(bundleSizeGuard(10_000_000).message, "10000000");
   });
 });
 
 describe("nativeLibsqlGuard", () => {
-  test('trips on a native ".node" binding reference', () => {
+  it('trips on a native ".node" binding reference', () => {
     expect(nativeLibsqlGuard.test('require("foo.node")')).toBe(true);
   });
 
-  test("trips on a native libsql client path reference", () => {
+  it("trips on a native libsql client path reference", () => {
     expect(nativeLibsqlGuard.test("libsql/client/.")).toBe(true);
   });
 
-  test("passes the pure-JS web client bundle", () => {
+  it("passes the pure-JS web client bundle", () => {
     expect(nativeLibsqlGuard.test("libsql/client/web")).toBe(false);
   });
 
-  test("explains the native-binding failure in its message", () => {
+  it("explains the native-binding failure in its message", () => {
     expect(nativeLibsqlGuard.message).toBe(
       "Deploy bundle references a native libsql binding — expected the pure-JS web client via platform: 'browser'",
     );
@@ -351,17 +351,17 @@ describe("nativeLibsqlGuard", () => {
 });
 
 describe("threeJsGuard", () => {
-  test("trips when the renderer class reaches the bundle", () => {
+  it("trips when the renderer class reaches the bundle", () => {
     expect(threeJsGuard.test("class WebGLRenderer { constructor() {} }")).toBe(
       true,
     );
   });
 
-  test("trips when a THREE namespace reference reaches the bundle", () => {
+  it("trips when a THREE namespace reference reaches the bundle", () => {
     expect(threeJsGuard.test("const scene = new THREE.Scene()")).toBe(true);
   });
 
-  test("passes the app bundle, which only names the CDN MP4s", () => {
+  it("passes the app bundle, which only names the CDN MP4s", () => {
     expect(
       threeJsGuard.test(
         'export const GUIDE_VIDEOS = {"create-a-listing":{"video":"https://cdn.example.com/x.mp4"}};',
@@ -369,7 +369,7 @@ describe("threeJsGuard", () => {
     ).toBe(false);
   });
 
-  test("explains the build-time-only rule in its message", () => {
+  it("explains the build-time-only rule in its message", () => {
     assertStringIncludes(threeJsGuard.message, "build-time intermediate");
   });
 });

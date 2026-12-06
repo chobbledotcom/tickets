@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { shapeOf } from "#scripts/typescript-lex.ts";
 import { interpolated, template } from "./samples.ts";
 
 describe("shapeOf slash decisions inside template interpolations", () => {
-  test("keeps a pattern whole after a header", () => {
+  it("keeps a pattern whole after a header", () => {
     expect(
       shapeOf(
         template(interpolated(" (ready) => { if (ready) /}/.test(v); } ")),
@@ -92,7 +92,7 @@ describe("shapeOf slash decisions inside template interpolations", () => {
     ]);
   });
 
-  test("keeps a pattern whole after return", () => {
+  it("keeps a pattern whole after return", () => {
     expect(
       shapeOf(template(interpolated(" (() => { return /}/.test(s); })() "))),
     ).toEqual([
@@ -117,7 +117,7 @@ describe("shapeOf slash decisions inside template interpolations", () => {
     ]);
   });
 
-  test("keeps a pattern brace from closing the interpolation", () => {
+  it("keeps a pattern brace from closing the interpolation", () => {
     expect(
       shapeOf(template(interpolated(" _ ? /}/.test(_) : false "))),
     ).toEqual([
@@ -135,7 +135,7 @@ describe("shapeOf slash decisions inside template interpolations", () => {
     ]);
   });
 
-  test("reads a step operator before division", () => {
+  it("reads a step operator before division", () => {
     expect(shapeOf(template(interpolated("i++ / n")))).toEqual([
       "STR",
       "ID",
@@ -145,7 +145,7 @@ describe("shapeOf slash decisions inside template interpolations", () => {
     ]);
   });
 
-  test("still divides after a value", () => {
+  it("still divides after a value", () => {
     expect(shapeOf(template(interpolated("a / b")))).toEqual([
       "STR",
       "ID",
@@ -177,7 +177,7 @@ describe("shapeOf slash decisions inside template interpolations", () => {
     ]);
   });
 
-  test("leaves a comment before division", () => {
+  it("leaves a comment before division", () => {
     expect(shapeOf(template(interpolated("a /* note */ / b")))).toEqual([
       "STR",
       "ID",
@@ -186,7 +186,7 @@ describe("shapeOf slash decisions inside template interpolations", () => {
     ]);
   });
 
-  test("reads a leading object as a value inside an interpolation", () => {
+  it("reads a leading object as a value inside an interpolation", () => {
     expect(shapeOf(template(interpolated("{} / 2")))).toEqual([
       "STR",
       "{",

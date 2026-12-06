@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App, Page, Target } from "#test/blackbox/driver.ts";
 import { addBooking, addListing, openApi } from "#test/blackbox/seed.ts";
@@ -50,7 +50,7 @@ const answering = (answer: Answer) => {
 };
 
 describe("openApi", () => {
-  test("keeps the one key that the keys page shows, and sends it", async () => {
+  it("keeps the one key that the keys page shows, and sends it", async () => {
     const { app, requests } = owner(page(302, "", "/admin/api-keys?flash=1"), {
       "/admin/api-keys?flash=1": "<pre><code>abc_DEF-123</code></pre>",
     });
@@ -61,14 +61,14 @@ describe("openApi", () => {
     );
   });
 
-  test("fails when the key form is not answered with a redirect", async () => {
+  it("fails when the key form is not answered with a redirect", async () => {
     const { app } = owner(page(422), {});
     await expect(openApi(app)).rejects.toThrow(
       "Making the API key answered 422, not a redirect.",
     );
   });
 
-  test("fails when the keys page shows no key", async () => {
+  it("fails when the keys page shows no key", async () => {
     const { app } = owner(page(302, "", "/admin/api-keys"), {
       "/admin/api-keys": "<p>no key</p>",
     });
@@ -92,7 +92,7 @@ const postedBy = async <Result>(
 describe("addListing", () => {
   const made = { body: { listing: { id: 7, slug: "abc12" } }, status: 201 };
 
-  test("sends a standard listing, and gives back its number and address", async () => {
+  it("sends a standard listing, and gives back its number and address", async () => {
     const { posted, result } = await postedBy(made, (api) =>
       addListing(api, { max_attendees: 5, name: "Quiz" }),
     );
@@ -105,7 +105,7 @@ describe("addListing", () => {
     ]);
   });
 
-  test("lets a field replace the default type", async () => {
+  it("lets a field replace the default type", async () => {
     const { posted } = await postedBy(made, (api) =>
       addListing(api, {
         listing_type: "daily",
@@ -118,7 +118,7 @@ describe("addListing", () => {
     ]);
   });
 
-  test("fails and shows what the API said when it does not answer 201", async () => {
+  it("fails and shows what the API said when it does not answer 201", async () => {
     const { api } = answering({
       body: { error: "name is required" },
       status: 400,
@@ -135,7 +135,7 @@ describe("addBooking", () => {
   const listing = { id: 7, slug: "abc12" };
   const booked = { body: { attendee: { id: 41 } }, status: 201 };
 
-  test("books the places for one person and gives back the booking number", async () => {
+  it("books the places for one person and gives back the booking number", async () => {
     const { posted, result } = await postedBy(booked, (api) =>
       addBooking(api, listing, { name: "Ada", quantity: 2 }),
     );
@@ -152,7 +152,7 @@ describe("addBooking", () => {
     ]);
   });
 
-  test("books one place with the given email by default", async () => {
+  it("books one place with the given email by default", async () => {
     const { posted } = await postedBy(booked, (api) =>
       addBooking(api, listing, { email: "ada@example.com", name: "Ada" }),
     );
@@ -165,7 +165,7 @@ describe("addBooking", () => {
     ]);
   });
 
-  test("fails when the listing does not allow the quantity", async () => {
+  it("fails when the listing does not allow the quantity", async () => {
     const { api } = answering({
       body: { error: "lines[0].quantity is more than the listing allows" },
       status: 400,

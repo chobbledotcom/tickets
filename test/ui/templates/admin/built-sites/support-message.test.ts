@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
@@ -39,7 +39,7 @@ const editorContent = (html: string): string => {
 };
 
 describe("SupportMessagePanel", () => {
-  test("shows the Markdown editor holding the current value", () => {
+  it("shows the Markdown editor holding the current value", () => {
     const html = panelHtml({ ok: true, value: "# Ring us" });
     expectIncludesAll(html, [
       'class="prose"',
@@ -55,20 +55,20 @@ describe("SupportMessagePanel", () => {
     assertStringIncludes(html, "Save support message");
   });
 
-  test("shows an empty editor when no value is set", () => {
+  it("shows an empty editor when no value is set", () => {
     const html = panelHtml({ ok: true, value: null });
     assertStringIncludes(html, 'name="supportMessage"');
     expect(editorContent(html)).toBe("");
   });
 
-  test("keeps a leading newline in the stored message", () => {
+  it("keeps a leading newline in the stored message", () => {
     const html = panelHtml({ ok: true, value: "\n# Ring us" });
     // One spare newline for the parser, then the value exactly as stored.
     expect(editorRaw(html)).toBe("\n\n# Ring us");
     expect(editorContent(html)).toBe("\n# Ring us");
   });
 
-  test("shows the read failure instead of the editor", () => {
+  it("shows the read failure instead of the editor", () => {
     const html = panelHtml({
       error: "Read support message failed (401): Authentication is required.",
       ok: false,
@@ -76,7 +76,7 @@ describe("SupportMessagePanel", () => {
     assertStringIncludes(html, "The support message could not be read");
     assert(!html.includes('name="supportMessage"'));
   });
-  test("keeps a refused save's draft beside the read failure", async () => {
+  it("keeps a refused save's draft beside the read failure", async () => {
     const html = await withRequestContext(() => {
       setSavedFormData(
         new FormParams("supportMessage=%23+Draft+kept+through+the+outage"),
@@ -93,7 +93,7 @@ describe("SupportMessagePanel", () => {
     expect(editorContent(html)).toBe("# Draft kept through the outage");
   });
 
-  test("keeps a cleared draft, not the stored message, after a refused save", async () => {
+  it("keeps a cleared draft, not the stored message, after a refused save", async () => {
     const html = await withRequestContext(() => {
       // The operator cleared the field and the save failed: the empty
       // choice is theirs, so the stored value must not resurface.
@@ -103,7 +103,7 @@ describe("SupportMessagePanel", () => {
     expect(editorContent(html)).toBe("");
   });
 
-  test("renders the message as Markdown with no form while read-only", () => {
+  it("renders the message as Markdown with no form while read-only", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = panelHtml({ ok: true, value: "# Quiet hours" });
     assertStringIncludes(html, "<h1>Quiet hours</h1>");

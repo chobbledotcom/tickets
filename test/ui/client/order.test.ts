@@ -22,7 +22,7 @@
 
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   addLink,
@@ -68,11 +68,11 @@ describe("order widget", {
     expect(storedCart(h)).toEqual([{ quantity: 1, slug: "weekend" }]);
   };
 
-  test("has no stored cart before the widget starts", () => {
+  it("has no stored cart before the widget starts", () => {
     expect(storedCart(h)).toBeNull();
   });
 
-  test("mounts a shadow-root host and enhances only catalog links", () => {
+  it("mounts a shadow-root host and enhances only catalog links", () => {
     setBody(
       h,
       addLink("open") +
@@ -95,7 +95,7 @@ describe("order widget", {
     expect(anchors[3]!.getAttribute("data-chobble-enhanced")).toBeNull();
   });
 
-  test("logs init, enhancement, and skips when debug is on", () => {
+  it("logs init, enhancement, and skips when debug is on", () => {
     setBody(h, `${addLink("open")}<a data-add-listing="bad">y</a>`);
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], true));
 
@@ -108,7 +108,7 @@ describe("order widget", {
     expect(logHas(h, "skipped un-enhanceable link")).toBe(true);
   });
 
-  test("explains WHY each un-enhanceable link is skipped", () => {
+  it("explains WHY each un-enhanceable link is skipped", () => {
     setBody(
       h,
       [
@@ -133,14 +133,14 @@ describe("order widget", {
     ]);
   });
 
-  test("stays silent when debug is off", () => {
+  it("stays silent when debug is off", () => {
     mountOpenListing(h);
     clickAnchor(h, "open");
 
     expect(h.logs).toHaveLength(0);
   });
 
-  test("adding a listing reveals the cart button with a live count", () => {
+  it("adding a listing reveals the cart button with a live count", () => {
     mountOpenListing(h, true);
 
     // Scoped styles are adopted as an in-memory stylesheet (the CSP-safe path),
@@ -175,7 +175,7 @@ describe("order widget", {
     ]);
   });
 
-  test("renders accessible cart chrome with typed buttons", () => {
+  it("renders accessible cart chrome with typed buttons", () => {
     setBody(h, addLink("open"));
     h.run(
       makeCatalog([listing({ id: 1, name: "Open Day", slug: "open" })], false),
@@ -197,7 +197,7 @@ describe("order widget", {
     expect(steppers[1]!.getAttribute("aria-label")).toBe("Increase quantity");
   });
 
-  test("gives mobile cart rows and actions their own space", () => {
+  it("gives mobile cart rows and actions their own space", () => {
     mountOpenListing(h, true);
     const styles = adoptedCss(h);
 
@@ -208,7 +208,7 @@ describe("order widget", {
     ]);
   });
 
-  test("falls back to a <style> element when the browser can't build a sheet", () => {
+  it("falls back to a <style> element when the browser can't build a sheet", () => {
     // Pre-16.4 Safari has no constructable CSSStyleSheet; the widget must still
     // style itself, just without the CSP-safe adopted sheet.
     h.setGlobal("CSSStyleSheet", undefined);
@@ -223,7 +223,7 @@ describe("order widget", {
     expect(adoptedCss(h)).toBe("");
   });
 
-  test("falls back when CSSStyleSheet exists but isn't constructable", () => {
+  it("falls back when CSSStyleSheet exists but isn't constructable", () => {
     // The interface object exists on older Safari but lacks replaceSync, so
     // `new CSSStyleSheet()` would throw — the widget must detect that and use
     // the `<style>` fallback rather than crashing during init.
@@ -235,7 +235,7 @@ describe("order widget", {
     expect(adoptedCss(h)).toBe("");
   });
 
-  test("data-add-quantity adds the requested count, pluralising the label", () => {
+  it("data-add-quantity adds the requested count, pluralising the label", () => {
     setBody(h, addLink("open", "3"));
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
     clickAnchor(h, "open");
@@ -244,7 +244,7 @@ describe("order widget", {
     expect(cartButton(h).getAttribute("aria-label")).toBe("View cart, 3 items");
   });
 
-  test("data-add-quantity accepts exactly one", () => {
+  it("data-add-quantity accepts exactly one", () => {
     setBody(h, addLink("open", "1"));
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
     clickAnchor(h, "open");
@@ -252,7 +252,7 @@ describe("order widget", {
     expect(storedCart(h)).toEqual([{ quantity: 1, slug: "open" }]);
   });
 
-  test("an invalid data-add-quantity falls back to one", () => {
+  it("an invalid data-add-quantity falls back to one", () => {
     setBody(h, addLink("open", "0") + addLink("dup", "2.5"));
     h.run(
       makeCatalog(
@@ -266,7 +266,7 @@ describe("order widget", {
     expect(shadow(h).querySelector(".count")!.textContent).toBe("2");
   });
 
-  test("clicking the same listing twice increments the existing line", () => {
+  it("clicking the same listing twice increments the existing line", () => {
     setBody(h, addLink("open"));
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
     clickAnchor(h, "open");
@@ -275,14 +275,14 @@ describe("order widget", {
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("2");
   });
 
-  test("persists the cart to sessionStorage under an origin-scoped key", () => {
+  it("persists the cart to sessionStorage under an origin-scoped key", () => {
     mountOpenListing(h);
     clickAnchor(h, "open");
 
     expect(storedCart(h)).toEqual([{ quantity: 1, slug: "open" }]);
   });
 
-  test("reloads a stored cart and shows fixed and variable subtotals", () => {
+  it("reloads a stored cart and shows fixed and variable subtotals", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([
@@ -322,7 +322,7 @@ describe("order widget", {
     );
   });
 
-  test("a fixed-only cart shows a plain subtotal", () => {
+  it("a fixed-only cart shows a plain subtotal", () => {
     setBody(h, addLink("open"));
     h.run(
       makeCatalog([listing({ id: 1, slug: "open", unitPrice: 250 })], false),
@@ -336,7 +336,7 @@ describe("order widget", {
     ).toBe("Subtotal £2.50");
   });
 
-  test("the stepper raises, lowers, and removes a line", () => {
+  it("the stepper raises, lowers, and removes a line", () => {
     const dialog = openCartWithOne(h);
 
     // Order: decrease, increase, remove.
@@ -348,7 +348,7 @@ describe("order widget", {
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("1");
   });
 
-  test("the remove button clears the line entirely", () => {
+  it("the remove button clears the line entirely", () => {
     mountOpenListing(h);
     clickAnchor(h, "open");
     clickAnchor(h, "open");
@@ -360,7 +360,7 @@ describe("order widget", {
     expect(storedCart(h)).toEqual([]);
   });
 
-  test("decreasing to zero removes the line and empties the cart", () => {
+  it("decreasing to zero removes the line and empties the cart", () => {
     const dialog = openCartWithOne(h);
     clickIn(dialog, ".stepper button"); // decrease 1 -> 0 removes
 
@@ -373,7 +373,7 @@ describe("order widget", {
     expect(dialog.querySelector(".subtotal")).toBeNull();
   });
 
-  test("Continue navigates to the canonical ticket URL with quantities", () => {
+  it("Continue navigates to the canonical ticket URL with quantities", () => {
     setBody(h, addLink("a") + addLink("b"));
     h.run(
       makeCatalog(
@@ -391,7 +391,7 @@ describe("order widget", {
     expect(logHas(h, "continue ->")).toBe(true);
   });
 
-  test("Continue navigates for a one-listing cart", () => {
+  it("Continue navigates for a one-listing cart", () => {
     mountOpenListing(h);
     clickAnchor(h, "open");
     clickIn(openCart(h), ".continue");
@@ -399,7 +399,7 @@ describe("order widget", {
     expect(h.navigations).toEqual([`${ORIGIN}/ticket/open?q_1=1`]);
   });
 
-  test("Continue books a package beside a listing already in the cart", () => {
+  it("Continue books a package beside a listing already in the cart", () => {
     setBody(h, addLink("weekend") + addLink("open"));
     h.run(
       makeCatalog([listing({ id: 11, slug: "open" })], false, [weekendPackage]),
@@ -411,7 +411,7 @@ describe("order widget", {
     expect(h.navigations).toEqual([`${ORIGIN}/ticket/weekend+open?q_11=1`]);
   });
 
-  test("Continue with only a package books the whole bundle page", () => {
+  it("Continue with only a package books the whole bundle page", () => {
     mountPackageLink(h);
     clickAnchor(h, "weekend");
     clickIn(openCart(h), ".continue");
@@ -419,7 +419,7 @@ describe("order widget", {
     expect(h.navigations).toEqual([`${ORIGIN}/ticket/weekend`]);
   });
 
-  test("adding a package reveals the cart with one line", () => {
+  it("adding a package reveals the cart with one line", () => {
     mountPackageLink(h);
     const prevented = clickAnchor(h, "weekend");
 
@@ -428,7 +428,7 @@ describe("order widget", {
     expectOnePackageLine();
   });
 
-  test("clicking a package link twice keeps the package at one", () => {
+  it("clicking a package link twice keeps the package at one", () => {
     mountPackageLink(h);
     clickAnchor(h, "weekend");
     clickAnchor(h, "weekend");
@@ -437,7 +437,7 @@ describe("order widget", {
     expect(storedCart(h)).toEqual([{ quantity: 1, slug: "weekend" }]);
   });
 
-  test("a package row offers removal only and prices the package at checkout", () => {
+  it("a package row offers removal only and prices the package at checkout", () => {
     mountPackageLink(h);
     clickAnchor(h, "weekend");
     const dialog = openCart(h);
@@ -449,7 +449,7 @@ describe("order widget", {
     ]);
   });
 
-  test("a stored package line loads with quantity one", () => {
+  it("a stored package line loads with quantity one", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([{ quantity: 3, slug: "weekend" }]),
@@ -459,7 +459,7 @@ describe("order widget", {
     expectOnePackageLine();
   });
 
-  test("Continue with an empty cart does not navigate", () => {
+  it("Continue with an empty cart does not navigate", () => {
     setBody(h, "");
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
     // Open via the cart button is impossible when hidden; render directly by
@@ -469,7 +469,7 @@ describe("order widget", {
     expect(h.navigations).toEqual([]);
   });
 
-  test("the close button returns focus", () => {
+  it("the close button returns focus", () => {
     const dialog = openCartWithOne(h);
     expect(dialog.open).toBe(true);
 
@@ -478,7 +478,7 @@ describe("order widget", {
     expect(h.focusCalls).toHaveLength(1);
   });
 
-  test("the dialog close event returns focus", () => {
+  it("the dialog close event returns focus", () => {
     const dialog = openCartWithOne(h);
 
     dialog.dispatchEvent(new h.window.Event("close"));

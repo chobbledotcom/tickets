@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
   MaintenancePanel,
@@ -17,7 +17,7 @@ describe("built site maintenance panel", () => {
     await signCsrfToken();
   });
 
-  test("offers provisioning when the site has no scheduled key", () => {
+  it("offers provisioning when the site has no scheduled key", () => {
     const html = String(
       MaintenancePanel({
         monitor: { kind: "unconfigured" },
@@ -35,7 +35,7 @@ describe("built site maintenance panel", () => {
     assert(!html.includes("Site key"));
   });
 
-  test("shows the site key with a resend action", () => {
+  it("shows the site key with a resend action", () => {
     const html = String(
       MaintenancePanel({
         monitor: { kind: "missing" },
@@ -60,7 +60,7 @@ describe("built site maintenance panel", () => {
     ]);
   });
 
-  test("shows monitor details without exposing its request headers", () => {
+  it("shows monitor details without exposing its request headers", () => {
     const html = String(
       MaintenancePanel({
         monitor: {
@@ -90,7 +90,7 @@ describe("built site maintenance panel", () => {
     assert(!html.includes("add-uptime-monitor"));
   });
 
-  test("shows Kuma connection errors", () => {
+  it("shows Kuma connection errors", () => {
     const html = String(
       MaintenancePanel({
         monitor: { error: "connection refused", kind: "error" },
@@ -105,7 +105,7 @@ describe("built site maintenance panel", () => {
     assert(!html.includes("add-uptime-monitor"));
   });
 
-  test("asks for the site key before offering a missing monitor", () => {
+  it("asks for the site key before offering a missing monitor", () => {
     const html = String(
       MaintenancePanel({
         monitor: { kind: "missing" },
@@ -120,7 +120,7 @@ describe("built site maintenance panel", () => {
     assert(!html.includes("add-uptime-monitor"));
   });
 
-  test("shows paused monitors with a seconds interval", () => {
+  it("shows paused monitors with a seconds interval", () => {
     const html = String(
       MaintenancePanel({
         monitor: {
@@ -146,7 +146,7 @@ describe("built site maintenance panel", () => {
 describe("secrets panel", () => {
   const site = testBuiltSite({ id: 9, name: "Sec" });
 
-  test("lists missing, infrastructure, and present secrets", () => {
+  it("lists missing, infrastructure, and present secrets", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -171,7 +171,7 @@ describe("secrets panel", () => {
     ]);
   });
 
-  test("omits empty present and infrastructure sections", () => {
+  it("omits empty present and infrastructure sections", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -188,7 +188,7 @@ describe("secrets panel", () => {
     assert(!html.includes("host-level infrastructure credentials"));
   });
 
-  test("confirms when every expected secret is present", () => {
+  it("confirms when every expected secret is present", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -208,7 +208,7 @@ describe("secrets panel", () => {
     assert(!html.includes("add-secrets"));
   });
 
-  test("shows provider errors", () => {
+  it("shows provider errors", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -219,14 +219,14 @@ describe("secrets panel", () => {
     assert(!html.includes("add-secrets"));
   });
 
-  test("shows when secret status is unavailable", () => {
+  it("shows when secret status is unavailable", () => {
     assertStringIncludes(
       String(SecretsPanel({ site })),
       '<p class="prose">Secrets status is unavailable',
     );
   });
 
-  test("asks the operator before completing a half-held pair", () => {
+  it("asks the operator before completing a half-held pair", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -247,7 +247,7 @@ describe("secrets panel", () => {
     ]);
   });
 
-  test("separates multiple missing infrastructure secrets", () => {
+  it("separates multiple missing infrastructure secrets", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -267,7 +267,7 @@ describe("secrets panel", () => {
     ]);
   });
 
-  test("shows a single present secret", () => {
+  it("shows a single present secret", () => {
     const html = String(
       SecretsPanel({
         site,
@@ -303,7 +303,7 @@ describe("update panel", () => {
   const render = (overrides: Partial<typeof baseState> = {}): string =>
     String(UpdatePanel({ site, state: { ...baseState, ...overrides } }));
 
-  test("shows the versions and update action when behind", () => {
+  it("shows the versions and update action when behind", () => {
     const html = render();
     expectIncludesAll(html, [
       "Thu, 01 Jan 2026 00:00:00 UTC",
@@ -314,14 +314,14 @@ describe("update panel", () => {
     ]);
   });
 
-  test("shows up-to-date state", () => {
+  it("shows up-to-date state", () => {
     assertStringIncludes(
       render({ updateAvailable: false, upToDate: true }),
       '<output class="success">This site is on the latest known release',
     );
   });
 
-  test("keeps an empty stored site version label", () => {
+  it("keeps an empty stored site version label", () => {
     const html = render({
       siteVersionError: "must not replace the stored label",
       siteVersionLabel: "",
@@ -332,14 +332,14 @@ describe("update panel", () => {
     assert(!html.includes("must not replace the stored label"));
   });
 
-  test("shows unknown when no database keys are stored", () => {
+  it("shows unknown when no database keys are stored", () => {
     assertStringIncludes(
       render({ siteVersionLabel: null, updateAvailable: false }),
       "no read-only database credentials",
     );
   });
 
-  test("shows the site version read error", () => {
+  it("shows the site version read error", () => {
     assertStringIncludes(
       render({
         siteVersionError: "connection refused",
@@ -350,14 +350,14 @@ describe("update panel", () => {
     );
   });
 
-  test("shows when no release has been checked", () => {
+  it("shows when no release has been checked", () => {
     assertStringIncludes(
       render({ latestVersion: "", updateAvailable: false }),
       "None checked yet",
     );
   });
 
-  test("explains when automatic update is unavailable", () => {
+  it("explains when automatic update is unavailable", () => {
     const html = render({
       providerConfigured: false,
       updateAvailable: false,

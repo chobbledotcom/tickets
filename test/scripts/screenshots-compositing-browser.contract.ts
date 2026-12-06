@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser, Page } from "playwright";
 import sharp from "sharp";
 import { capturePreparedLayers } from "#scripts/screenshots/capture.ts";
@@ -61,7 +61,7 @@ describe("screenshot layer compositing browser contracts", () => {
     await browser.close();
   });
 
-  test("recombines whole-paint groups inside nested shadow roots", async () => {
+  it("recombines whole-paint groups inside nested shadow roots", async () => {
     await withPage(browser, '<div id="host"></div>', async (page) => {
       await page.locator("#host").evaluate((host) => {
         const outer = host.attachShadow({ mode: "open" });
@@ -79,7 +79,7 @@ describe("screenshot layer compositing browser contracts", () => {
     });
   });
 
-  test("recombines a whole-paint shadow host", async () => {
+  it("recombines a whole-paint shadow host", async () => {
     await withPage(
       browser,
       '<div id="host" style="opacity: 0.5"></div>',
@@ -87,7 +87,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("recombines a shadow host inside a whole-paint ancestor", async () => {
+  it("recombines a shadow host inside a whole-paint ancestor", async () => {
     await withPage(
       browser,
       '<div style="opacity: 0.5"><div id="host"></div></div>',
@@ -99,7 +99,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("recombines generated opacity groups", async () => {
+  it("recombines generated opacity groups", async () => {
     await withPage(
       browser,
       `<style>
@@ -110,7 +110,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("recombines mix-blend-mode groups", async () => {
+  it("recombines mix-blend-mode groups", async () => {
     await withPage(
       browser,
       `<style>
@@ -121,7 +121,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("recombines backdrop-filter groups", async () => {
+  it("recombines backdrop-filter groups", async () => {
     await withPage(
       browser,
       `<style>
@@ -132,7 +132,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("recombines masked paint groups", async () => {
+  it("recombines masked paint groups", async () => {
     await withPage(
       browser,
       `<style>
@@ -143,7 +143,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("separates generated content owned by the html root", async () => {
+  it("separates generated content owned by the html root", async () => {
     await withPage(
       browser,
       `<style>
@@ -162,7 +162,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("uses one animation state for normal and layered captures", async () => {
+  it("uses one animation state for normal and layered captures", async () => {
     await withPage(
       browser,
       `<style>
@@ -183,7 +183,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("keeps transitioned control chrome in one layer", async () => {
+  it("keeps transitioned control chrome in one layer", async () => {
     await withPage(
       browser,
       `<style>
@@ -197,7 +197,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("keeps modal stacking in browser paint order", async () => {
+  it("keeps modal stacking in browser paint order", async () => {
     await withPage(
       browser,
       `<style>
@@ -218,7 +218,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("keeps clipped paint together", async () => {
+  it("keeps clipped paint together", async () => {
     await withPage(
       browser,
       `<style>
@@ -234,7 +234,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("keeps generated images with their owner", async () => {
+  it("keeps generated images with their owner", async () => {
     const icon =
       "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='red' fill-opacity='.5'/%3E%3C/svg%3E";
     await withPage(
@@ -251,7 +251,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("marks paint once for the complete layer sequence", async () => {
+  it("marks paint once for the complete layer sequence", async () => {
     await withPage(
       browser,
       '<div style="opacity: 0.5">Words</div>',
@@ -283,7 +283,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("waits for pending page requests before capture", async () => {
+  it("waits for pending page requests before capture", async () => {
     await withPage(
       browser,
       '<output id="result">Waiting</output>',
@@ -329,7 +329,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("keeps background-clipped lettering in the text layer", async () => {
+  it("keeps background-clipped lettering in the text layer", async () => {
     await withPage(
       browser,
       `<style>
@@ -347,7 +347,7 @@ describe("screenshot layer compositing browser contracts", () => {
     );
   });
 
-  test("keeps timers still for the complete layer sequence", async () => {
+  it("keeps timers still for the complete layer sequence", async () => {
     await withPage(
       browser,
       `<button aria-label="Changing control" style="border: 0; height: 80px; margin: 0; width: 160px"></button><script>

@@ -10,7 +10,7 @@
  * (update) — so no half-saved service event ever remains.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -80,7 +80,7 @@ describeWithEnv(
   "servicing — create/update compensate on side-effect failure",
   { db: true },
   () => {
-    test("update rollback restores a prior FREE-TEXT answer, not just choice answers", async () => {
+    it("update rollback restores a prior FREE-TEXT answer, not just choice answers", async () => {
       // Regression: updateServicingEvent snapshotted answers with
       // { texts: false }, so restoreServicingState re-saved only choice ids and
       // dropped any free-text answer saveAttendeeAnswers had already deleted —
@@ -135,7 +135,7 @@ describeWithEnv(
       );
     });
 
-    test("create deletes the attendee when answer saving fails (no partial event)", async () => {
+    it("create deletes the attendee when answer saving fails (no partial event)", async () => {
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
       await withAnswerSaveFailure(async () => {
         await expectRejects(
@@ -157,7 +157,7 @@ describeWithEnv(
       expect(Number(row!.c)).toBe(0);
     });
 
-    test("update restores the prior state when answer saving fails (no half-applied edit)", async () => {
+    it("update restores the prior state when answer saving fails (no half-applied edit)", async () => {
       // Uses a DAILY listing with a date so the restore path's `start_at`
       // branch (a booking with a set date) is covered alongside the dateless
       // test below (which covers the `null` start_at path).
@@ -188,7 +188,7 @@ describeWithEnv(
       expect(after?.bookings[0]?.quantity).toBe(2);
     });
 
-    test("update restores a dateless (standard) listing booking when answer saving fails", async () => {
+    it("update restores a dateless (standard) listing booking when answer saving fails", async () => {
       // Standard listings have start_at = null, exercising the restore path's
       // null-date branch (desiredLinesFromExisting handles a null start_at by
       // setting date to null — the restore must not break on it).

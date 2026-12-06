@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   namedThings,
   type PutsThingsBack,
@@ -22,18 +22,18 @@ describe("what a story remembers", () => {
     return things;
   };
 
-  test("hands back the thing it was given, so setting up and keeping is one step", () => {
+  it("hands back the thing it was given, so setting up and keeping is one step", () => {
     const things = namedThings();
     const browser = new TestBrowser();
     expect(things.remember("browser", "the customer", browser)).toBe(browser);
   });
 
-  test("gives back what was kept under a name", () => {
+  it("gives back what was kept under a name", () => {
     const things = storyWith((s) => s.remember("ticket", "Ada", "abc123"));
     expect(things.require("ticket", "Ada")).toBe("abc123");
   });
 
-  test("keeps each kind apart, so one name can mean two things", () => {
+  it("keeps each kind apart, so one name can mean two things", () => {
     const things = storyWith((s) => {
       s.remember("ticket", "Pottery", "abc123");
       s.remember("key", "Pottery", "sk_live");
@@ -42,17 +42,17 @@ describe("what a story remembers", () => {
     expect(things.require("key", "Pottery")).toBe("sk_live");
   });
 
-  test("says nothing was kept, rather than failing, when only asked", () => {
+  it("says nothing was kept, rather than failing, when only asked", () => {
     expect(namedThings().recall("listing", "the Pottery")).toBe(undefined);
   });
 
-  test("names the kind and the name when the story never set one up", () => {
+  it("names the kind and the name when the story never set one up", () => {
     expect(() => namedThings().require("bundle", "the Weekend")).toThrow(
       'The story never set up the bundle "the Weekend"',
     );
   });
 
-  test("makes a thing the first time it is asked for", () => {
+  it("makes a thing the first time it is asked for", () => {
     const things = namedThings();
     const made = things.orMake(
       "browser",
@@ -62,7 +62,7 @@ describe("what a story remembers", () => {
     expect(things.require("browser", "the editor")).toBe(made);
   });
 
-  test("makes it only once, so later asks get the same one", () => {
+  it("makes it only once, so later asks get the same one", () => {
     const things = namedThings();
     let made = 0;
     const makeOne = () => {
@@ -74,7 +74,7 @@ describe("what a story remembers", () => {
     expect(made).toBe(1);
   });
 
-  test("forgets one name, so the next ask starts again", () => {
+  it("forgets one name, so the next ask starts again", () => {
     const things = namedThings();
     const first = things.orMake(
       "browser",
@@ -87,7 +87,7 @@ describe("what a story remembers", () => {
     ).not.toBe(first);
   });
 
-  test("lists the names one kind holds, in the order they were first used", () => {
+  it("lists the names one kind holds, in the order they were first used", () => {
     const things = namedThings();
     things.remember("daysOffered", "the Weekend", ["2026-01-01"]);
     things.remember("ticket", "Ada", "abc123");
@@ -95,7 +95,7 @@ describe("what a story remembers", () => {
     expect(things.names("daysOffered")).toEqual(["the Weekend", "the Pottery"]);
   });
 
-  test("lists nothing for a kind the story never used", () => {
+  it("lists nothing for a kind the story never used", () => {
     expect(namedThings().names("key")).toEqual([]);
   });
 });
@@ -163,12 +163,12 @@ describe("what a story puts back", () => {
   ];
 
   for (const { does, ran, say } of PUT_BACKS) {
-    test(does, async () => {
+    it(does, async () => {
       expect((await whatHappened(say)).done).toEqual(ran);
     });
   }
 
-  test("reports a task that failed, having still run the rest", async () => {
+  it("reports a task that failed, having still run the rest", async () => {
     const failed = new Error("could not put it back");
     const { done, raised } = await whatHappened((cleanup, note) => {
       cleanup.add(note("ran anyway"));

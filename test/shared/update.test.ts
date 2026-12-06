@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, getDb, queryAll, queryOne } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
@@ -32,7 +32,7 @@ import {
 } from "#test-utils/fetch-stub.ts";
 
 describe("update constants", () => {
-  test("points to the public tickets release page", () => {
+  it("points to the public tickets release page", () => {
     expect(GITHUB_REPO).toBe("chobbledotcom/tickets");
     expect(GITHUB_RELEASES_URL).toBe(
       "https://github.com/chobbledotcom/tickets/releases",
@@ -47,33 +47,33 @@ describe("update", () => {
   });
 
   describe("isNewerVersion", () => {
-    test("returns false in development (no build timestamp)", () => {
+    it("returns false in development (no build timestamp)", () => {
       expect(isNewerVersion("v2099-01-01-000000")).toBe(false);
     });
 
-    test("returns false for unparseable tags", () => {
+    it("returns false for unparseable tags", () => {
       setBuildTimestampForTest("2026-01-01T00:00:00Z");
       expect(isNewerVersion("invalid")).toBe(false);
       expect(isNewerVersion("1.0.0")).toBe(false);
       expect(isNewerVersion("v2026-03-28")).toBe(false);
     });
 
-    test("returns true when release tag is newer than build", () => {
+    it("returns true when release tag is newer than build", () => {
       setBuildTimestampForTest("2026-01-01T00:00:00Z");
       expect(isNewerVersion("v2026-06-15-120000")).toBe(true);
     });
 
-    test("returns false when release tag is older than build", () => {
+    it("returns false when release tag is older than build", () => {
       setBuildTimestampForTest("2026-06-15T12:00:00Z");
       expect(isNewerVersion("v2026-01-01-000000")).toBe(false);
     });
 
-    test("returns false when release tag equals build timestamp", () => {
+    it("returns false when release tag equals build timestamp", () => {
       setBuildTimestampForTest("2026-03-28T14:30:22Z");
       expect(isNewerVersion("v2026-03-28-143022")).toBe(false);
     });
 
-    test("handles build date newer than latest release", () => {
+    it("handles build date newer than latest release", () => {
       // Simulates a deploy-to-clients build that's newer than the latest release
       setBuildTimestampForTest("2026-04-01T10:00:00Z");
       expect(isNewerVersion("v2026-03-28-143022")).toBe(false);
@@ -81,19 +81,19 @@ describe("update", () => {
   });
 
   describe("formatBuildDate", () => {
-    test("formats an ISO timestamp for display", () => {
+    it("formats an ISO timestamp for display", () => {
       const result = formatBuildDate("2026-03-28T14:30:22.000Z");
       expect(result).toBe("Sat, 28 Mar 2026 14:30:22 UTC");
     });
 
-    test("returns Development build for empty string", () => {
+    it("returns Development build for empty string", () => {
       expect(formatBuildDate("")).toBe("Development build");
     });
   });
 });
 
 describe("fetchLatestRelease", () => {
-  test("sends the GitHub release media type", async () => {
+  it("sends the GitHub release media type", async () => {
     using fetchStub = stubReleaseFetch();
 
     await fetchLatestRelease();
@@ -104,7 +104,7 @@ describe("fetchLatestRelease", () => {
     );
   });
 
-  test("returns every release field", async () => {
+  it("returns every release field", async () => {
     using _fetch = stubReleaseFetch();
 
     expect(await fetchLatestRelease()).toEqual({
@@ -115,7 +115,7 @@ describe("fetchLatestRelease", () => {
     });
   });
 
-  test("preserves an empty matching asset URL", async () => {
+  it("preserves an empty matching asset URL", async () => {
     using _fetch = stubFetch(
       new Response(
         JSON.stringify({
@@ -128,7 +128,7 @@ describe("fetchLatestRelease", () => {
     expect((await fetchLatestRelease()).assetUrl).toBe("");
   });
 
-  test("throws the GitHub status when the release lookup fails", async () => {
+  it("throws the GitHub status when the release lookup fails", async () => {
     using _fetch = stubFetch(
       new Response(JSON.stringify(MOCK_RELEASE), { status: 503 }),
     );
@@ -138,7 +138,7 @@ describe("fetchLatestRelease", () => {
     );
   });
 
-  test("names a blocked GitHub release lookup", async () => {
+  it("names a blocked GitHub release lookup", async () => {
     await expect(
       runWithSubrequestBudget(() =>
         withSubrequestAllowance(
@@ -151,7 +151,7 @@ describe("fetchLatestRelease", () => {
 });
 
 describe("deployRelease", () => {
-  test("downloads an asset URL and deploys to a Bunny script", async () => {
+  it("downloads an asset URL and deploys to a Bunny script", async () => {
     using _fetch = stubFetch(new Response("console.log('asset')"));
     const deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
       Promise.resolve({ ok: true as const }),
@@ -164,7 +164,7 @@ describe("deployRelease", () => {
     }
   });
 
-  test("throws when the deploy fails", async () => {
+  it("throws when the deploy fails", async () => {
     using _fetch = stubFetch(new Response("code"));
     const deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
       Promise.resolve({ error: "upload failed", ok: false as const }),
@@ -178,7 +178,7 @@ describe("deployRelease", () => {
     }
   });
 
-  test("throws the asset status when the download fails", async () => {
+  it("throws the asset status when the download fails", async () => {
     using _fetch = stubFetch(new Response("Unavailable", { status: 503 }));
     const deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
       Promise.resolve({ ok: true as const }),
@@ -192,7 +192,7 @@ describe("deployRelease", () => {
     }
   });
 
-  test("names a blocked GitHub release download", async () => {
+  it("names a blocked GitHub release download", async () => {
     await expect(
       runWithSubrequestBudget(() =>
         withSubrequestAllowance({ database: 50, external: 0, total: 0 }, () =>
@@ -204,7 +204,7 @@ describe("deployRelease", () => {
 });
 
 describe("deployLatestReleaseToDeno", () => {
-  test("fetches the latest release and deploys it to a Deno app", async () => {
+  it("fetches the latest release and deploys it to a Deno app", async () => {
     using _fetch = stubReleaseFetch();
     const deployStub = stub(denoDeployApi, "deployCode", () =>
       Promise.resolve({ ok: true as const, value: undefined }),
@@ -226,7 +226,7 @@ describe("deployLatestReleaseToDeno", () => {
     }
   });
 
-  test("names a release with no downloadable asset", async () => {
+  it("names a release with no downloadable asset", async () => {
     using _fetch = stubFetch(
       new Response(JSON.stringify({ ...MOCK_RELEASE, assets: [] })),
     );
@@ -252,7 +252,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     setBuildCommitForTest(null);
   });
 
-  test("stores the commit under its stable plaintext key", async () => {
+  it("stores the commit under its stable plaintext key", async () => {
     setBuildCommitForTest("abc123def4567890");
     await recordScriptVersion();
 
@@ -263,7 +263,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     ).toEqual({ value: "abc123def4567890" });
   });
 
-  test("does not create an empty commit marker for a version-only build", async () => {
+  it("does not create an empty commit marker for a version-only build", async () => {
     setBuildTimestampForTest("2026-06-19T12:00:00Z");
     setBuildCommitForTest("");
     await recordScriptVersion();
@@ -275,7 +275,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("reads the restored commit from the primary", async () => {
+  it("reads the restored commit from the primary", async () => {
     setBuildCommitForTest("abc123def4567890");
     await recordScriptVersion();
     const client = getDb();
@@ -294,7 +294,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     expect(modes).toEqual(["write"]);
   });
 
-  test("stores the exact rows for each available build marker", async () => {
+  it("stores the exact rows for each available build marker", async () => {
     await clearMarkers();
     setBuildTimestampForTest("");
     setBuildCommitForTest("");

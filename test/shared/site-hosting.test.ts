@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { siteHostingAccess } from "#shared/site-hosting.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("site hosting access", {}, () => {
-  test("rejects a site with no hosting ID", () => {
+  it("rejects a site with no hosting ID", () => {
     expect(
       siteHostingAccess(
         { hostingId: "", hostingProvider: "bunny" },
@@ -16,7 +16,7 @@ describeWithEnv("site hosting access", {}, () => {
     });
   });
 
-  test("rejects a site when its provider key is missing", () => {
+  it("rejects a site when its provider key is missing", () => {
     expect(
       siteHostingAccess(
         { hostingId: "42", hostingProvider: "bunny" },

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
@@ -142,7 +142,7 @@ const CLEANUP_ORDERS: [string, (() => Promise<unknown>)[]][] = [
 ];
 
 describeWithEnv("Square payment webhooks", { db: true }, () => {
-  test("keeps a completed payment without an order retryable", async () => {
+  it("keeps a completed payment without an order retryable", async () => {
     const event: WebhookEvent = {
       data: {
         object: {
@@ -156,7 +156,7 @@ describeWithEnv("Square payment webhooks", { db: true }, () => {
     await expectWebhookResponse(event, squareOrderRead(null), 0, 503);
   });
 
-  test("keeps a completed payment whose order is not readable yet retryable", async () => {
+  it("keeps a completed payment whose order is not readable yet retryable", async () => {
     // Square named a payment it completed, so the order is ours and has not
     // caught up. A 200 here would end the redelivery and leave the buyer
     // charged with no booking.
@@ -177,7 +177,7 @@ describeWithEnv("Square payment webhooks", { db: true }, () => {
     await expectWebhookResponse(event, squareOrderRead(null), 1, 503);
   });
 
-  test("acknowledges a completed payment for a foreign Square order", async () => {
+  it("acknowledges a completed payment for a foreign Square order", async () => {
     const event: WebhookEvent = {
       data: {
         object: {
@@ -205,7 +205,7 @@ describeWithEnv("Square payment webhooks", { db: true }, () => {
     );
   });
 
-  test("keeps a completed payment with malformed order metadata retryable", async () => {
+  it("keeps a completed payment with malformed order metadata retryable", async () => {
     const event: WebhookEvent = {
       data: {
         object: {
@@ -238,7 +238,7 @@ describeWithEnv("Square payment webhooks", { db: true }, () => {
     ["a malformed price proof", "not-a-price-proof"],
   ] as const) {
     for (const [shape, order] of ORDER_SHAPES) {
-      test(`keeps a ${shape} order with ${description} retryable`, async () => {
+      it(`keeps a ${shape} order with ${description} retryable`, async () => {
         const event: WebhookEvent = {
           data: {
             object: {
@@ -273,7 +273,7 @@ describeWithEnv("Square payment webhooks", { db: true }, () => {
   }
 
   for (const [carried, orderMetadata] of ORDER_CARRIERS) {
-    test(`books one attendee across a redelivered completed payment, with the order ${carried}`, async () => {
+    it(`books one attendee across a redelivered completed payment, with the order ${carried}`, async () => {
       await setupSquare();
 
       const listing = await createTestListing({
@@ -313,7 +313,7 @@ describeWithEnv("Square payment webhooks", { db: true }, () => {
   }
 
   for (const [cleanups, steps] of CLEANUP_ORDERS) {
-    test(`a released Square link paid months later books its staged text when ${cleanups} before the callback`, async () => {
+    it(`a released Square link paid months later books its staged text when ${cleanups} before the callback`, async () => {
       await setupSquare();
       const listing = await createTestListing({
         fields: "email",

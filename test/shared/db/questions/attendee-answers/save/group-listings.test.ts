@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { groupListingAnswerSets } from "#db/questions/attendee-answers/save.ts";
 
-test("groups listing choices and keeps the last text for each attendee question", () => {
+it("groups listing choices and keeps the last text for each attendee question", () => {
   const grouped = groupListingAnswerSets(
     [
       { attendee: { id: 10 }, listing: { id: 1 } },
@@ -42,7 +42,7 @@ test("groups listing choices and keeps the last text for each attendee question"
   );
 });
 
-test("uses no answers when listing maps and entries are empty", () => {
+it("uses no answers when listing maps and entries are empty", () => {
   expect(
     groupListingAnswerSets([{ attendee: { id: 10 }, listing: { id: 1 } }], {}),
   ).toEqual(new Map());

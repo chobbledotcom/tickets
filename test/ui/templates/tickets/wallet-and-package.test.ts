@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -32,17 +32,17 @@ describe("ticketViewPage wallet links and package cards", () => {
   const packageDisplays = (hideListings: boolean) =>
     new Map([[7, { hideListings, name: "Welcome Pack" }]]);
 
-  test("wraps the cards in the ticket slider", () => {
+  it("wraps the cards in the ticket slider", () => {
     const html = ticketViewPage([cardFromEntry({}, token)]);
     assertStringIncludes(html, 'class="ticket-slider"');
   });
 
-  test("leaves no placeholder text on a plain card", () => {
+  it("leaves no placeholder text on a plain card", () => {
     const html = ticketViewPage([cardFromEntry({}, token)]);
     expectExcludesAll(html, ["mutated"]);
   });
 
-  test("joins consecutive cards with no placeholder text between them", () => {
+  it("joins consecutive cards with no placeholder text between them", () => {
     const html = ticketViewPage([
       cardFromEntry({ listing: { id: 1, name: "First" } }, "AABB0011CCDDEEF1"),
       cardFromEntry({ listing: { id: 2, name: "Second" } }, "AABB0011CCDDEEF2"),
@@ -51,7 +51,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["mutated"]);
   });
 
-  test("shows the QR code and the token on a check-in card", () => {
+  it("shows the QR code and the token on a check-in card", () => {
     const html = ticketViewPage([cardFromEntry({}, token)]);
     expectIncludesAll(html, [
       'class="ticket-card-qr"',
@@ -59,7 +59,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     ]);
   });
 
-  test("shows the listing image with its card class", () => {
+  it("shows the listing image with its card class", () => {
     const html = ticketViewPage([
       cardFromEntry({ listing: { imageUrl: "photo.jpg" } }, token),
     ]);
@@ -69,7 +69,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     ]);
   });
 
-  test("offers Add to: Apple Wallet and Google Wallet links", () => {
+  it("offers Add to: Apple Wallet and Google Wallet links", () => {
     const html = ticketViewPage([cardFromEntry({}, token)], true, true);
     assertStringIncludes(
       html,
@@ -81,7 +81,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     );
   });
 
-  test("offers only the Apple Wallet link when Google Wallet is off", () => {
+  it("offers only the Apple Wallet link when Google Wallet is off", () => {
     const html = ticketViewPage([cardFromEntry({}, token)], true, false);
     expectIncludesAll(html, [
       `href="/wallet/${token}.pkpass"`,
@@ -90,18 +90,18 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["Google Wallet", "gwallet"]);
   });
 
-  test("offers only the Google Wallet link when Apple Wallet is off", () => {
+  it("offers only the Google Wallet link when Apple Wallet is off", () => {
     const html = ticketViewPage([cardFromEntry({}, token)], false, true);
     expectIncludesAll(html, [`href="/gwallet/${token}"`, ">Google Wallet</a>"]);
     expectExcludesAll(html, ["Apple Wallet", ".pkpass"]);
   });
 
-  test("offers no wallet links when no wallet provider is enabled", () => {
+  it("offers no wallet links when no wallet provider is enabled", () => {
     const html = ticketViewPage([cardFromEntry({}, token)]);
     expectExcludesAll(html, ["ticket-card-wallet", "wallet-link", "Add to:"]);
   });
 
-  test("leaves no placeholder text on a purchase-only card", () => {
+  it("leaves no placeholder text on a purchase-only card", () => {
     const html = ticketViewPage(
       [cardFromEntry({ listing: { purchaseOnly: true } }, token)],
       true,
@@ -110,14 +110,14 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["mutated"]);
   });
 
-  test("heads and titles a purchase-only page Your order", () => {
+  it("heads and titles a purchase-only page Your order", () => {
     const html = ticketViewPage([
       cardFromEntry({ listing: { purchaseOnly: true } }, token),
     ]);
     expectIncludesAll(html, ["<h1>1 item</h1>", "<title>Your order</title>"]);
   });
 
-  test("names every member of a package on one card", () => {
+  it("names every member of a package on one card", () => {
     const html = ticketViewPage(
       [
         packageMember(undefined, { id: 1, name: "Spa Day" }),
@@ -138,7 +138,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["mutated"]);
   });
 
-  test("totals the booked quantity on a hidden-listings package card", () => {
+  it("totals the booked quantity on a hidden-listings package card", () => {
     const html = ticketViewPage(
       [
         packageMember({ quantity: 2 }, { id: 1, name: "Spa Day" }),
@@ -155,7 +155,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["Spa Day", "Meal For Two"]);
   });
 
-  test("shows no ID-required notice when every package member is transferable", () => {
+  it("shows no ID-required notice when every package member is transferable", () => {
     const html = ticketViewPage(
       [packageMember(undefined, { id: 1, name: "Spa Day" })],
       false,
@@ -165,7 +165,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["ticket-card-notice", "Non-transferable"]);
   });
 
-  test("warns that a package needs ID when a member is non-transferable", () => {
+  it("warns that a package needs ID when a member is non-transferable", () => {
     const html = ticketViewPage(
       [packageMember(undefined, { id: 1, nonTransferable: true })],
       false,
@@ -178,7 +178,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     ]);
   });
 
-  test("shows the Date: on a dated package", () => {
+  it("shows the Date: on a dated package", () => {
     const html = ticketViewPage(
       [
         packageMember(
@@ -193,7 +193,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     assertStringIncludes(html, "Date: Monday 15 June 2026");
   });
 
-  test("keeps wallet links off a card whose token also carries a package", () => {
+  it("keeps wallet links off a card whose token also carries a package", () => {
     const html = ticketViewPage(
       [
         packageMember(undefined, { id: 1, name: "Spa Day" }),

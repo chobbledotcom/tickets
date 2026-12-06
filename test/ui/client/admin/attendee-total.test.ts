@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initAttendeeTotal } from "#src/ui/client/admin/attendee-total.ts";
 import {
   createDomInstaller,
@@ -56,7 +56,7 @@ describe("attendee total", () => {
     return { field, shown, tick, type };
   };
 
-  test("does nothing on a page without the total", () => {
+  it("does nothing on a page without the total", () => {
     const window = dom.installDom(
       "<form><input class='line-price' name='price0'></form>",
     );
@@ -68,7 +68,7 @@ describe("attendee total", () => {
     });
   });
 
-  test("shows a zero total and hides every price box until a row books", () => {
+  it("shows a zero total and hides every price box until a row books", () => {
     const { field, shown } = setup();
     expect(shown()).toEqual({ hidden: false, text: "£0" });
     for (const name of ["price0", "price1"]) {
@@ -79,7 +79,7 @@ describe("attendee total", () => {
     }
   });
 
-  test("adds each booked row at its usual or agreed price", () => {
+  it("adds each booked row at its usual or agreed price", () => {
     const { field, shown, type } = setup();
     type("qty0", "2");
     expect(shown().text).toBe("£20");
@@ -92,14 +92,14 @@ describe("attendee total", () => {
     expect(shown().text).toBe("£32.50");
   });
 
-  test("bills the usual price while the agreed price is not valid yet", () => {
+  it("bills the usual price while the agreed price is not valid yet", () => {
     const { shown, type } = setup();
     type("qty0", "1");
     type("price0", "12.505");
     expect(shown().text).toBe("£10");
   });
 
-  test("counts a quantity that is not a whole number yet as none", () => {
+  it("counts a quantity that is not a whole number yet as none", () => {
     const { field, shown, type } = setup();
     type("qty0", "2");
     type("qty0", "1.5");
@@ -107,7 +107,7 @@ describe("attendee total", () => {
     expect(field("price0").hidden).toBe(true);
   });
 
-  test("a ticked No quantity box books nothing and hides the price box", () => {
+  it("a ticked No quantity box books nothing and hides the price box", () => {
     const { field, shown, tick, type } = setup();
     type("qty0", "2");
     type("price0", "5");
@@ -118,7 +118,7 @@ describe("attendee total", () => {
     expect(shown().text).toBe("£10");
   });
 
-  test("adds tax on top when the site adds tax to the total", () => {
+  it("adds tax on top when the site adds tax to the total", () => {
     const { shown, type } = setup(
       '{"mode":"add_to_total","rateBasisPoints":2000}',
     );
@@ -126,7 +126,7 @@ describe("attendee total", () => {
     expect(shown().text).toBe("£24");
   });
 
-  test("keeps the total the same when tax is inside the price", () => {
+  it("keeps the total the same when tax is inside the price", () => {
     const { shown, type } = setup(
       '{"mode":"calculate_from_total","rateBasisPoints":2000}',
     );
@@ -134,7 +134,7 @@ describe("attendee total", () => {
     expect(shown().text).toBe("£20");
   });
 
-  test("refuses a tax rule it cannot read", () => {
+  it("refuses a tax rule it cannot read", () => {
     dom.installDom(`<form>${TOTAL('{"mode":"sometimes"}')}</form>`);
     expect(() => initAttendeeTotal()).toThrow();
   });

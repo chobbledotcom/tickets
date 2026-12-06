@@ -10,7 +10,7 @@
 
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { paymentTables } from "#db/migrations/schema/payments/index.ts";
@@ -107,7 +107,7 @@ describeWithEnv(
   "upgrade from the intermediate payment-records build",
   { db: true, triggers: true },
   () => {
-    test("reaches the current schema from the deployed intermediate state", async () => {
+    it("reaches the current schema from the deployed intermediate state", async () => {
       await windBackToIntermediateBuild();
 
       await initDb();
@@ -131,7 +131,7 @@ describeWithEnv(
       );
     });
 
-    test("stops at the documented refusal when the dormant tables hold payment history", async () => {
+    it("stops at the documented refusal when the dormant tables hold payment history", async () => {
       await windBackToIntermediateBuild();
       await storeOneCharge();
 

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   loadIgnoreList,
   mutantKey,
@@ -18,32 +18,32 @@ describe("writing a mutant key onto one line", () => {
   const keyFor = (operator: string): string =>
     mutantKey(file, { ...mutant(1), newOperator: '""', operator });
 
-  test("escapes a comment mark, which would start the reason early", () => {
+  it("escapes a comment mark, which would start the reason early", () => {
     assertStringIncludes(keyFor("a#b"), " a%23b→");
   });
 
-  test("escapes a newline, which would end the line outright", () => {
+  it("escapes a newline, which would end the line outright", () => {
     assertStringIncludes(keyFor("a\nb"), " a%0ab→");
   });
 
-  test("escapes a percent, so an escape cannot be forged", () => {
+  it("escapes a percent, so an escape cannot be forged", () => {
     assertStringIncludes(keyFor("a%23b"), " a%2523b→");
   });
 
-  test("escapes a leading space the arrow's spacing would eat", () => {
+  it("escapes a leading space the arrow's spacing would eat", () => {
     assertStringIncludes(keyFor(" ab"), " %20ab→");
   });
 
-  test('escapes a trailing space, so "; " and ";" differ', () => {
+  it('escapes a trailing space, so "; " and ";" differ', () => {
     expect(keyFor("; ")).not.toBe(keyFor(";"));
     assertStringIncludes(keyFor("; "), " ;%20→");
   });
 
-  test("escapes a carriage return, which ends the line just as a newline does", () => {
+  it("escapes a carriage return, which ends the line just as a newline does", () => {
     assertStringIncludes(keyFor("a\rb"), " a%0db\u2192");
   });
 
-  test("escapes an arrow, which would read as the one splitting from and to", () => {
+  it("escapes an arrow, which would read as the one splitting from and to", () => {
     assertStringIncludes(
       keyFor("left \u2192 right"),
       " left %e2%86%92 right\u2192",
@@ -54,7 +54,7 @@ describe("writing a mutant key onto one line", () => {
    * itself uses — including, at the very front, the mark that starts a
    * comment. Reading one back has to give the file it named, because that is
    * what the checker opens on disk. */
-  test("keeps a path holding a comment mark, a space, an arrow, or all", () => {
+  it("keeps a path holding a comment mark, a space, an arrow, or all", () => {
     for (const name of [
       "a#b.ts",
       "a b.ts",
@@ -74,7 +74,7 @@ describe("writing a mutant key onto one line", () => {
     }
   });
 
-  test("writes a path starting with a comment mark so it cannot read as one", () => {
+  it("writes a path starting with a comment mark so it cannot read as one", () => {
     expect(mutantKey(`${projectRoot}/src/# a.ts`, mutant(1))).toBe(
       "src/%23 a.ts::fn1 ??→||",
     );
@@ -82,7 +82,7 @@ describe("writing a mutant key onto one line", () => {
 
   /** Escaping never writes a bare `%`, so a line carrying one names no real
    * file — it must fail loudly rather than resolve to some other path. */
-  test("refuses a written path holding a percent that begins no escape", async () => {
+  it("refuses a written path holding a percent that begins no escape", async () => {
     using temp = tempFile({ prefix: "mutation-ignore-" });
     await Deno.writeTextFile(temp.path, "src/50%.ts::fn1 ?? → ||\n");
 
@@ -93,7 +93,7 @@ describe("writing a mutant key onto one line", () => {
 
   /** The registry README documents the format by quoting example entries, so a
    * comment line can look exactly like one. */
-  test("reads a commented-out entry as a comment, not an entry", () => {
+  it("reads a commented-out entry as a comment, not an entry", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     expect(parseIgnoreLine(`#   ${key}`)).toBe(null);
@@ -103,7 +103,7 @@ describe("writing a mutant key onto one line", () => {
 
   /** Each is a line the loader must refuse rather than turn into a record it
    * would then fail to resolve. */
-  test("refuses a line whose fields do not make an entry", () => {
+  it("refuses a line whose fields do not make an entry", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     // Nothing on the `to` side but a reason.
@@ -119,7 +119,7 @@ describe("writing a mutant key onto one line", () => {
   /** A reason is prose: it may hold anything, including the marks the fields
    * before it use to say where they end. Every one of those fields escapes
    * its own, so the reason cannot be mistaken for any of them. */
-  test("reads a reason that holds an arrow, a delimiter, or a colon", () => {
+  it("reads a reason that holds an arrow, a delimiter, or a colon", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     for (const reason of [
@@ -137,7 +137,7 @@ describe("writing a mutant key onto one line", () => {
   /** The `from` and `to` carry a mutated literal's own text, which may hold a
    * `::` — an IPv6 address, a C++ name — with no bearing on where the path
    * ends. */
-  test("reads a mutation whose text holds the path delimiter", () => {
+  it("reads a mutation whose text holds the path delimiter", () => {
     const key = mutantKey(
       `${projectRoot}/src/example.ts`,
       mutant(1, '"[::1]"', '"[::ffff:1.2.3.4]"'),
@@ -151,12 +151,12 @@ describe("writing a mutant key onto one line", () => {
     );
   });
 
-  test("tells a leading tab from a leading space", () => {
+  it("tells a leading tab from a leading space", () => {
     expect(keyFor("\tab")).not.toBe(keyFor(" ab"));
     assertStringIncludes(keyFor("\tab"), " %09ab\u2192");
   });
 
-  test("leaves an interior space alone, so a statement reads as itself", () => {
+  it("leaves an interior space alone, so a statement reads as itself", () => {
     assertStringIncludes(
       keyFor("applyFlash(request); ok()"),
       " applyFlash(request); ok()→",
@@ -166,7 +166,7 @@ describe("writing a mutant key onto one line", () => {
   /** The stamp rides the line after the mutation and never reaches the key:
    * suppression keys on the mutant alone, so re-stamping a re-derived proof
    * never orphans the record. */
-  test("reads a re-audit stamp without putting it in the key", () => {
+  it("reads a re-audit stamp without putting it in the key", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     const parsed = parseIgnoreLine(`${key}  audited:041pxgm   # a reason`);
@@ -177,7 +177,7 @@ describe("writing a mutant key onto one line", () => {
     expect(parsed?.reason).toBe("a reason");
   });
 
-  test("reads a reason that itself mentions a stamp", () => {
+  it("reads a reason that itself mentions a stamp", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     expect(
@@ -189,14 +189,14 @@ describe("writing a mutant key onto one line", () => {
 
   /** The stamp is the proof's date. A line without one rests on a proof
    * nothing dates, so it is malformed exactly like a line with no mutation. */
-  test("refuses a line that carries no re-audit stamp", () => {
+  it("refuses a line that carries no re-audit stamp", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     expect(parseIgnoreLine(`${key}   # a reason`)).toBe(null);
     expect(parseIgnoreLine(`${key}`)).toBe(null);
   });
 
-  test("refuses a line carrying a second stamp or a stamp before another token", () => {
+  it("refuses a line carrying a second stamp or a stamp before another token", () => {
     const key = mutantKey(`${projectRoot}/src/example.ts`, mutant(1));
 
     expect(

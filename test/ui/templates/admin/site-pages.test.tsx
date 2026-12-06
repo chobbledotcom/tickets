@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   adminSitePageDeletePage,
@@ -39,7 +39,7 @@ const navPage = (
 describe("site page templates", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the empty page list without either table", () => {
+  it("renders the empty page list without either table", () => {
     const html = adminSitePagesListPage(
       { nested: [], roots: [] },
       OWNER_SESSION,
@@ -54,7 +54,7 @@ describe("site page templates", () => {
     assert(!html.includes("<table"));
   });
 
-  test("renders root ordering and the separate nested-page table", () => {
+  it("renders root ordering and the separate nested-page table", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = adminSitePagesListPage(
       {
@@ -93,7 +93,7 @@ describe("site page templates", () => {
     ]);
   });
 
-  test("renders page names as plain text when the list is read-only", () => {
+  it("renders page names as plain text when the list is read-only", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = adminSitePagesListPage(
       { nested: [], roots: [navPage(1, "First root", "first", 0)] },
@@ -107,7 +107,7 @@ describe("site page templates", () => {
     assert(!html.includes('class="col-reorder"'));
   });
 
-  test("renders the create form fields, action, error, and submit button", () => {
+  it("renders the create form fields, action, error, and submit button", () => {
     const html = adminSitePageNewPage(OWNER_SESSION, "Slug is already used");
 
     expectIncludesAll(html, [
@@ -123,7 +123,7 @@ describe("site page templates", () => {
     assert(!html.includes('href="/page/"'));
   });
 
-  test("prefills the edit panel and links to the saved public page", () => {
+  it("prefills the edit panel and links to the saved public page", () => {
     const html = String(sitePageEditPanel(PAGE));
 
     assertStringIncludes(html, 'action="/admin/site/pages/7/edit"');
@@ -135,7 +135,7 @@ describe("site page templates", () => {
     expectIncludesAll(html, ["Welcome **inside**.", "Save Changes"]);
   });
 
-  test("ticks the Hidden box on the edit panel of a hidden page only", () => {
+  it("ticks the Hidden box on the edit panel of a hidden page only", () => {
     const hiddenBox = '<input type="checkbox" name="hidden" value="1"';
     assertStringIncludes(
       String(sitePageEditPanel({ ...PAGE, hidden: true })),
@@ -146,7 +146,7 @@ describe("site page templates", () => {
     expect(visible).not.toContain(`${hiddenBox} checked`);
   });
 
-  test("shows only the no-items note when nothing exists or can be added", () => {
+  it("shows only the no-items note when nothing exists or can be added", () => {
     const html = String(
       sitePageItemsPanel({
         groupOptions: [],
@@ -162,7 +162,7 @@ describe("site page templates", () => {
     );
   });
 
-  test("renders item moves, removals, and only non-empty add pickers", () => {
+  it("renders item moves, removals, and only non-empty add pickers", () => {
     const html = String(
       sitePageItemsPanel({
         groupOptions: [],
@@ -211,7 +211,7 @@ describe("site page templates", () => {
     );
   });
 
-  test("renders the page delete prompt and submitted error", () => {
+  it("renders the page delete prompt and submitted error", () => {
     const html = adminSitePageDeletePage(
       PAGE,
       OWNER_SESSION,

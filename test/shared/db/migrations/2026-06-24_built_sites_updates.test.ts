@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import builtSitesUpdatesMigration from "#db/migrations/2026-06-24_built_sites_updates.ts";
 import { applySchemaChanges } from "#db/migrations/schema-sync.ts";
@@ -34,7 +34,7 @@ describeWithEnv(
   "db > migrations > 2026-06-24_built_sites_updates",
   { db: true },
   () => {
-    test("adds the updates column, defaulting existing rows to release", async () => {
+    it("adds the updates column, defaulting existing rows to release", async () => {
       await createPreUpdatesTable();
       await insertSite();
       assert(!(await columnNames("built_sites")).includes("updates"));
@@ -49,13 +49,13 @@ describeWithEnv(
       expect(rows[0]?.updates).toBe("release");
     });
 
-    test("the CHECK constraint rejects an unknown channel", async () => {
+    it("the CHECK constraint rejects an unknown channel", async () => {
       await createPreUpdatesTable();
       await runMigration();
       await expect(insertSite("stable")).rejects.toThrow();
     });
 
-    test("accepts every valid channel after the migration", async () => {
+    it("accepts every valid channel after the migration", async () => {
       await createPreUpdatesTable();
       await runMigration();
       for (const tier of ["alpha", "beta", "release"]) {

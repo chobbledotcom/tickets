@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
@@ -32,7 +32,7 @@ const post = async (data: Record<string, string>): Promise<Response> =>
   (await adminFormPost(PATH, data)).response;
 
 describeWithEnv("settings (sms gateway form)", { db: true }, () => {
-  test(`saves a username of exactly ${MAX_INPUT_LENGTH} characters`, async () => {
+  it(`saves a username of exactly ${MAX_INPUT_LENGTH} characters`, async () => {
     const username = "u".repeat(MAX_INPUT_LENGTH);
     const response = await post({
       smsGatewayPassphrase: "p".repeat(SMS_PASSPHRASE_MIN_LENGTH),
@@ -49,7 +49,7 @@ describeWithEnv("settings (sms gateway form)", { db: true }, () => {
     );
   });
 
-  test(`refuses a passphrase below ${SMS_PASSPHRASE_MIN_LENGTH} and saves nothing`, async () => {
+  it(`refuses a passphrase below ${SMS_PASSPHRASE_MIN_LENGTH} and saves nothing`, async () => {
     const response = await post({
       smsGatewayPassphrase: "p".repeat(SMS_PASSPHRASE_MIN_LENGTH - 1),
       smsGatewayUsername: "user",
@@ -66,7 +66,7 @@ describeWithEnv("settings (sms gateway form)", { db: true }, () => {
   });
 
   for (const [field, label] of SMS_FIELDS) {
-    test(`refuses an over-long ${field} before the save`, async () => {
+    it(`refuses an over-long ${field} before the save`, async () => {
       const data: Record<string, string> = {
         [field]: "x".repeat(MAX_INPUT_LENGTH + 1),
       };

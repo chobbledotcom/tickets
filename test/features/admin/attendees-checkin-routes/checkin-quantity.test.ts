@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
@@ -46,7 +46,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         ).rows[0]!.checked_in,
       );
 
-    test("offers 1 to the whole line, and no way out yet", async () => {
+    it("offers 1 to the whole line, and no way out yet", async () => {
       const { attendee, listing } = await threePlaceAttendee();
 
       const response = await adminGet(
@@ -66,7 +66,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       assert(!html.includes("Tickets to check out"));
     });
 
-    test("keeps the roster's filter and return link on its forms", async () => {
+    it("keeps the roster's filter and return link on its forms", async () => {
       const { attendee, listing } = await threePlaceAttendee();
 
       const html = await expectHtmlResponse(
@@ -82,7 +82,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       ]);
     });
 
-    test("offers both directions once part of the line is in", async () => {
+    it("offers both directions once part of the line is in", async () => {
       const { attendee, listing } = await threePlaceAttendee();
       await adminFormPost(
         `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
@@ -103,7 +103,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       ]);
     });
 
-    test("totals only the rows a refund has not returned", async () => {
+    it("totals only the rows a refund has not returned", async () => {
       // A person merged from two bookings on one listing holds two rows:
       // the dual-path shape a package booking and a standalone booking
       // make. Reverse the order the package row rides, and the page must
@@ -136,7 +136,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       assert(!html.includes('value="3"'));
     });
 
-    test("admits the count the page names", async () => {
+    it("admits the count the page names", async () => {
       const { attendee, listing } = await threePlaceAttendee();
 
       const { response } = await adminFormPost(
@@ -154,7 +154,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       assertStringIncludes(messages, "checked in 2 tickets");
     });
 
-    test("releases the count the page names", async () => {
+    it("releases the count the page names", async () => {
       const { attendee, listing } = await threePlaceAttendee();
       await adminFormPost(
         `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
@@ -172,7 +172,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expect(await storedCount(listing.id, attendee.id)).toBe(1);
     });
 
-    test("a fully admitted line offers only the way out", async () => {
+    it("a fully admitted line offers only the way out", async () => {
       const { attendee, listing } = await threePlaceAttendee();
       await adminFormPost(
         `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
@@ -191,7 +191,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       ]);
     });
 
-    test("refuses a count that is not a positive whole number", async () => {
+    it("refuses a count that is not a positive whole number", async () => {
       const { attendee, listing } = await threePlaceAttendee();
 
       const { response } = await adminFormPost(
@@ -202,7 +202,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expect(await storedCount(listing.id, attendee.id)).toBe(0);
     });
 
-    test("refuses a count with anything after its digits", async () => {
+    it("refuses a count with anything after its digits", async () => {
       const { attendee, listing } = await threePlaceAttendee();
 
       for (const quantity of ["2tickets", "1.5", "1e2"]) {
@@ -215,7 +215,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expect(await storedCount(listing.id, attendee.id)).toBe(0);
     });
 
-    test("refuses a post that names no count", async () => {
+    it("refuses a post that names no count", async () => {
       const { attendee, listing } = await threePlaceAttendee();
 
       const { response } = await adminFormPost(

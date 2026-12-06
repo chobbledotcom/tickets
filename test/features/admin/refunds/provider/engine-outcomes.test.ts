@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import type { RefundCounts } from "#routes/admin/refunds/provider.ts";
 import type {
@@ -156,14 +156,14 @@ const candidate = (): RefundCandidate =>
 describeWithEnv("refund engine answers", { db: true }, () => {
   setupErrorSpy();
 
-  test("says what the operator is told for every answer", () => {
+  it("says what the operator is told for every answer", () => {
     expect(new Set(ANSWERS.map(({ kind }) => kind))).toEqual(
       new Set(Object.keys(ANSWER_KINDS)),
     );
   });
 
   for (const { counts, name, result } of ANSWERS) {
-    test(`reports a ${name} answer`, async () => {
+    it(`reports a ${name} answer`, async () => {
       const source = provider();
 
       expect(

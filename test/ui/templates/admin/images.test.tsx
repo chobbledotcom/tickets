@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
@@ -75,7 +75,7 @@ const editPage = (content: ImageEditContent): string =>
 describe("admin image templates", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the library grid and hides edit actions in read-only mode", () => {
+  it("renders the library grid and hides edit actions in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = libraryPage([image(7, "Hero")]);
 
@@ -91,7 +91,7 @@ describe("admin image templates", () => {
     );
   });
 
-  test("renders each library image as one real edit link", () => {
+  it("renders each library image as one real edit link", () => {
     const html = libraryPage([image(7, "Hero")]);
 
     expectIncludesAll(html, [
@@ -105,13 +105,13 @@ describe("admin image templates", () => {
     assert(!html.includes("<table"));
   });
 
-  test("renders an image with no alt text without an alt box", () => {
+  it("renders an image with no alt text without an alt box", () => {
     const html = libraryPage([{ ...image(4, "No alt"), altText: "" }]);
 
     assert(!html.includes("image-library-alt"));
   });
 
-  test("renders the thumbnail from the image thumbnail filename", () => {
+  it("renders the thumbnail from the image thumbnail filename", () => {
     const html = libraryPage([image(8, "Poster")]);
 
     assertStringIncludes(
@@ -125,7 +125,7 @@ describe("admin image templates", () => {
     ]);
   });
 
-  test("lazy-loads library thumbnails from the tenth image on the page", () => {
+  it("lazy-loads library thumbnails from the tenth image on the page", () => {
     const html = libraryPage(images(12));
 
     expectThumbnailRule(html, 12);
@@ -135,15 +135,15 @@ describe("admin image templates", () => {
     ]);
   });
 
-  test("loads every library thumbnail with the page at nine images", () => {
+  it("loads every library thumbnail with the page at nine images", () => {
     expectThumbnailRule(libraryPage(images(9)), 9);
   });
 
-  test("renders the empty-library message when there are no images", () => {
+  it("renders the empty-library message when there are no images", () => {
     assertStringIncludes(libraryPage([]), "No images yet.");
   });
 
-  test("hides the image library table and actions when storage is disabled", () => {
+  it("hides the image library table and actions when storage is disabled", () => {
     withStorageDisabled(() => {
       const html = getImagePages().listPage(
         [image(8, "Poster")],
@@ -159,7 +159,7 @@ describe("admin image templates", () => {
     });
   });
 
-  test("renders the new image upload form", () => {
+  it("renders the new image upload form", () => {
     withStorageEnabled(() => {
       const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
       expectIncludesAll(html, [
@@ -175,7 +175,7 @@ describe("admin image templates", () => {
     });
   });
 
-  test("renders the new image disabled state when storage is disabled", () => {
+  it("renders the new image disabled state when storage is disabled", () => {
     withStorageDisabled(() => {
       const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
       expectIncludesAll(html, [
@@ -187,7 +187,7 @@ describe("admin image templates", () => {
     });
   });
 
-  test("renders one edit body for the full page and the modal", () => {
+  it("renders one edit body for the full page and the modal", () => {
     const content = {
       image: image(3, "Poster"),
       options: [
@@ -211,7 +211,7 @@ describe("admin image templates", () => {
     assert(!body.includes("Edit Poster"));
   });
 
-  test("renders the edit form with its fields and delete action", () => {
+  it("renders the edit form with its fields and delete action", () => {
     const html = editPage({
       image: image(3, "Poster"),
       options: [
@@ -243,7 +243,7 @@ describe("admin image templates", () => {
     ]);
   });
 
-  test("renders each kind of linked item set", () => {
+  it("renders each kind of linked item set", () => {
     // News posts and pages get their own labelled sections.
     expectIncludesAll(
       editPage({
@@ -292,7 +292,7 @@ describe("admin image templates", () => {
     );
   });
 
-  test("shows six listings and hides the rest behind More listings", () => {
+  it("shows six listings and hides the rest behind More listings", () => {
     const html = editPage({
       image: image(10, "Many"),
       options: Array.from({ length: 7 }, (_, index) => ({
@@ -311,7 +311,7 @@ describe("admin image templates", () => {
     expect(html.indexOf('value="listing:7"')).toBeGreaterThan(moreAt);
   });
 
-  test("renders the edit body without a delete action in read-only mode", () => {
+  it("renders the edit body without a delete action in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const body = withStorageEnabled(() =>
       String(
@@ -333,7 +333,7 @@ describe("admin image templates", () => {
     assert(!body.includes("Danger zone"));
   });
 
-  test("renders the delete confirmation page", () => {
+  it("renders the delete confirmation page", () => {
     const html = withStorageEnabled(() =>
       adminImageDeletePage(image(2, "Remove me"), OWNER_SESSION, "Nope"),
     );
@@ -347,7 +347,7 @@ describe("admin image templates", () => {
     ]);
   });
 
-  test("renders item image storage-disabled state", () =>
+  it("renders item image storage-disabled state", () =>
     withStorageDisabled(() => {
       const html = String(
         ItemImagesPanel({
@@ -366,7 +366,7 @@ describe("admin image templates", () => {
       assert(!html.includes('type="file"'));
     }));
 
-  test("renders linked item images without edit links in read-only mode", () => {
+  it("renders linked item images without edit links in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     withStorageEnabled(() => {
       const html = String(
@@ -384,7 +384,7 @@ describe("admin image templates", () => {
     });
   });
 
-  test("renders empty item image selection and enabled upload form", () =>
+  it("renders empty item image selection and enabled upload form", () =>
     withStorageEnabled(() => {
       const html = String(
         ItemImagesPanel({
@@ -404,7 +404,7 @@ describe("admin image templates", () => {
       ]);
     }));
 
-  test("renders selected item image checkboxes in current item order", () =>
+  it("renders selected item image checkboxes in current item order", () =>
     withStorageEnabled(() => {
       const html = String(
         ItemImagesPanel({
@@ -432,7 +432,7 @@ describe("admin image templates", () => {
       expect(library).toBeGreaterThan(second);
     }));
 
-  test("continues the lazy thumbnail count from the linked table into the image picker", () =>
+  it("continues the lazy thumbnail count from the linked table into the image picker", () =>
     withStorageEnabled(() => {
       const linked = images(9);
       const html = String(
@@ -454,7 +454,7 @@ describe("admin image templates", () => {
       );
     }));
 
-  test("counts picker thumbnails from the linked rows, not from the library size", () =>
+  it("counts picker thumbnails from the linked rows, not from the library size", () =>
     withStorageEnabled(() => {
       const library = images(12);
       const html = String(
@@ -475,7 +475,7 @@ describe("admin image templates", () => {
       ]);
     }));
 
-  test("starts the picker thumbnail count at the page top with nothing linked", () =>
+  it("starts the picker thumbnail count at the page top with nothing linked", () =>
     withStorageEnabled(() => {
       const html = String(
         ItemImagesPanel({

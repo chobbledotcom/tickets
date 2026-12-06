@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
@@ -42,7 +42,7 @@ const captureBackfillLogs = async (
 };
 
 describeWithEnv("db > activity log backfill", { db: true }, () => {
-  test("re-encrypts legacy rows to the owner key, preserving the plaintext", async () => {
+  it("re-encrypts legacy rows to the owner key, preserving the plaintext", async () => {
     const id1 = await insertLegacyActivity("legacy one");
     const id2 = await insertLegacyActivity("legacy two");
     expect((await rawActivityMessage(id1)).startsWith(ENCRYPTION_PREFIX)).toBe(
@@ -66,7 +66,7 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     assertArrayIncludes(messages, ["legacy two"]);
   });
 
-  test("leaves owner-key rows untouched", async () => {
+  it("leaves owner-key rows untouched", async () => {
     const legacyId = await insertLegacyActivity("legacy");
     const owner = await logActivity("already owner-key");
     const ownerBefore = await rawActivityMessage(owner.id);
@@ -80,7 +80,7 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     );
   });
 
-  test("writes each re-encrypted message back to its own row (by id)", async () => {
+  it("writes each re-encrypted message back to its own row (by id)", async () => {
     const id1 = await insertLegacyActivity("first plaintext");
     const id2 = await insertLegacyActivity("second plaintext");
 
@@ -97,12 +97,12 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     expect(byId.get(id2)).toBe("second plaintext");
   });
 
-  test("returns 0 when no legacy rows remain", async () => {
+  it("returns 0 when no legacy rows remain", async () => {
     await logActivity("owner-key only");
     expect(await backfillActivityLogBatch(settings.publicKey)).toBe(0);
   });
 
-  test("logs the exact number of converted rows", async () => {
+  it("logs the exact number of converted rows", async () => {
     const logs = await captureBackfillLogs(async () => {
       await insertLegacyActivity("legacy");
       await runActivityLogBackfill(settings.publicKey);
@@ -111,7 +111,7 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     expect(logs).toEqual(["[Backfill] activity_log: re-encrypted 1 rows"]);
   });
 
-  test("does not log when no rows need conversion", async () => {
+  it("does not log when no rows need conversion", async () => {
     const logs = await captureBackfillLogs(() =>
       runActivityLogBackfill(settings.publicKey),
     );
@@ -119,14 +119,14 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     expect(logs).toEqual([]);
   });
 
-  test("returns the size of each remaining batch", async () => {
+  it("returns the size of each remaining batch", async () => {
     expect(await runActivityLogBackfill(settings.publicKey)).toBe(0);
     await insertLegacyActivity("legacy");
     expect(await runActivityLogBackfill(settings.publicKey)).toBe(1);
     expect(await runActivityLogBackfill(settings.publicKey)).toBe(0);
   });
 
-  test("runs the legacy backfill through the maintenance registry", async () => {
+  it("runs the legacy backfill through the maintenance registry", async () => {
     const id = await insertLegacyActivity("registry legacy");
 
     await maintenance.run(MAINTENANCE_TASKS);
@@ -134,7 +134,7 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     expect((await rawActivityMessage(id)).startsWith(HYBRID_PREFIX)).toBe(true);
   });
 
-  test("a completed task does not scan the activity log again", async () => {
+  it("a completed task does not scan the activity log again", async () => {
     await maintenance.run(MAINTENANCE_TASKS);
     expect(
       await queryOne<{ checkpoint: string }>(
@@ -159,14 +159,14 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("surfaces a corrupt legacy message to the task runner", async () => {
+  it("surfaces a corrupt legacy message to the task runner", async () => {
     await execute(
       sql`INSERT INTO activity_log (message, created, listing_id, attendee_id) VALUES (${`${ENCRYPTION_PREFIX}AAAA:BBBB`}, ${nowIso()}, NULL, NULL)`,
     );
     await expect(runActivityLogBackfill(settings.publicKey)).rejects.toThrow();
   });
 
-  test("fails loudly when a raw activity row does not exist", async () => {
+  it("fails loudly when a raw activity row does not exist", async () => {
     await expect(rawActivityMessage(999_999)).rejects.toThrow(
       "Activity log entry not found: 999999",
     );

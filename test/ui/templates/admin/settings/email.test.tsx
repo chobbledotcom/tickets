@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { EmailNotificationsForm } from "#templates/admin/settings/email.tsx";
@@ -10,7 +10,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 describe("EmailNotificationsForm", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders provider choices with the host label as the none option", () => {
+  it("renders provider choices with the host label as the none option", () => {
     const html = String(
       EmailNotificationsForm({
         ...advancedDefaultState,
@@ -28,7 +28,7 @@ describe("EmailNotificationsForm", () => {
     ]);
   });
 
-  test("falls back to the none option when no host email exists", () => {
+  it("falls back to the none option when no host email exists", () => {
     const html = String(EmailNotificationsForm(advancedDefaultState));
 
     assertStringIncludes(
@@ -37,7 +37,7 @@ describe("EmailNotificationsForm", () => {
     );
   });
 
-  test("masks a stored API key and shows the saved from address", () => {
+  it("masks a stored API key and shows the saved from address", () => {
     const html = String(
       EmailNotificationsForm({
         ...advancedDefaultState,
@@ -55,7 +55,7 @@ describe("EmailNotificationsForm", () => {
     ]);
   });
 
-  test("leaves the API key blank and hints the from address fallback", () => {
+  it("leaves the API key blank and hints the from address fallback", () => {
     const html = String(EmailNotificationsForm(advancedDefaultState));
 
     expectIncludesAll(html, [
@@ -64,7 +64,7 @@ describe("EmailNotificationsForm", () => {
     ]);
   });
 
-  test("offers the send-test form only once a provider is chosen", () => {
+  it("offers the send-test form only once a provider is chosen", () => {
     const off = String(EmailNotificationsForm(advancedDefaultState));
     assert(!off.includes('action="/admin/settings/email/test"'));
 
@@ -81,7 +81,7 @@ describe("EmailNotificationsForm", () => {
     ]);
   });
 
-  test("posts to the email settings route with its save button", () => {
+  it("posts to the email settings route with its save button", () => {
     const html = String(EmailNotificationsForm(advancedDefaultState));
 
     expectIncludesAll(html, [

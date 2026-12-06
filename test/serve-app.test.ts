@@ -11,7 +11,7 @@
  */
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { queryAll } from "#db/client.ts";
@@ -45,7 +45,7 @@ const request = (path: string): Request =>
 
 describeWithEnv("serve-app", { db: true }, () => {
   describe("bunnyServeHandler", () => {
-    test("rejects an unset scheduled endpoint before broken boot and Sentry", async () => {
+    it("rejects an unset scheduled endpoint before broken boot and Sentry", async () => {
       using _env = withEnv({
         MAIN_INSTANCE_KEY: "too-short",
         SCHEDULED_TASK_KEY: undefined,
@@ -61,7 +61,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       expect(fetchStub.calls.length).toBe(0);
     });
 
-    test("rejects a wrong scheduled key without reading the body", async () => {
+    it("rejects a wrong scheduled key without reading the body", async () => {
       using _env = withEnv({
         MAIN_INSTANCE_KEY: "too-short",
         SCHEDULED_TASK_KEY: TEST_SCHEDULED_KEY,
@@ -82,7 +82,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       expect(request.bodyUsed).toBe(false);
     });
 
-    test("hides every non-POST scheduled method before boot", async () => {
+    it("hides every non-POST scheduled method before boot", async () => {
       using _env = withEnv({
         MAIN_INSTANCE_KEY: "too-short",
         SCHEDULED_TASK_KEY: TEST_SCHEDULED_KEY,
@@ -97,7 +97,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       await expectScheduledResponse(response, 404);
     });
 
-    test("returns an empty scheduled 503 when authorized boot fails", async () => {
+    it("returns an empty scheduled 503 when authorized boot fails", async () => {
       using _env = withEnv({
         MAIN_INSTANCE_KEY: "too-short",
         SCHEDULED_TASK_KEY: TEST_SCHEDULED_KEY,
@@ -115,7 +115,7 @@ describeWithEnv("serve-app", { db: true }, () => {
     });
 
     for (const method of ["GET", "HEAD"]) {
-      test(`refreshes ${method} after a failed boot`, async () => {
+      it(`refreshes ${method} after a failed boot`, async () => {
         using _env = withEnv({ MAIN_INSTANCE_KEY: "too-short" });
         await withExpectedError(async () => {
           const response = await serveFromBunny(
@@ -126,7 +126,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       });
     }
 
-    test("does not refresh a POST when the outer handler catches an error", async () => {
+    it("does not refresh a POST when the outer handler catches an error", async () => {
       using _env = withEnv({ MAIN_INSTANCE_KEY: "too-short" });
       await withExpectedError(async () => {
         const response = await serveFromBunny(
@@ -136,7 +136,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       });
     });
 
-    test("boots once, logs the start, and serves requests", async () => {
+    it("boots once, logs the start, and serves requests", async () => {
       setSuppressDebugLogs(false);
       const logSpy = stub(console, "debug");
       try {
@@ -175,7 +175,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       }
     });
 
-    test("boot puts the N+1 guard into notify-only mode", async () => {
+    it("boot puts the N+1 guard into notify-only mode", async () => {
       await serveFromBunny(request("/health"));
       // Crossing the guard threshold after a production boot must REPORT, not
       // throw — a real request is never killed by the guard (dev/test default
@@ -219,7 +219,7 @@ describeWithEnv("serve-app", { db: true }, () => {
     };
 
     for (const [name, serveFrom] of Object.entries(entries)) {
-      test(`${name} entry keeps one login limit for each client IP`, async () => {
+      it(`${name} entry keeps one login limit for each client IP`, async () => {
         for (let attempt = 0; attempt < MAX_LOGIN_ATTEMPTS; attempt++) {
           await serveFrom(await wrongLogin(), "192.0.2.1");
         }
@@ -239,7 +239,7 @@ describeWithEnv("serve-app", { db: true }, () => {
       });
     }
 
-    test("bunny entry throws on a request with no x-real-ip header", () => {
+    it("bunny entry throws on a request with no x-real-ip header", () => {
       expect(() =>
         bunnyServeHandler(new Request("http://localhost/health")),
       ).toThrow("Bunny request has no x-real-ip header");
@@ -247,12 +247,12 @@ describeWithEnv("serve-app", { db: true }, () => {
   });
 
   describe("devServerPort", () => {
-    test("uses PORT when set", () => {
+    it("uses PORT when set", () => {
       using _env = withEnv({ PORT: "8080" });
       expect(devServerPort()).toBe(8080);
     });
 
-    test("defaults to 3000 when PORT is unset", () => {
+    it("defaults to 3000 when PORT is unset", () => {
       using _env = withEnv({ PORT: undefined });
       expect(devServerPort()).toBe(3000);
     });

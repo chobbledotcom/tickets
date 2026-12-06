@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/deno";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { ErrorCode } from "#shared/logger.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
@@ -28,7 +28,7 @@ const requireClient = () => {
 describe("Sentry SDK transport", () => {
   afterEach(resetSentry);
 
-  test("starts the manual SDK client", async () => {
+  it("starts the manual SDK client", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     const initSpy = spy(Sentry.DenoClient.prototype, "init");
     try {
@@ -40,14 +40,14 @@ describe("Sentry SDK transport", () => {
     }
   });
 
-  test("does not sample traces", async () => {
+  it("does not sample traces", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     await initSentry();
 
     expect(requireClient().getOptions().tracesSampleRate).toBe(0);
   });
 
-  test("counts one external subrequest per envelope", async () => {
+  it("counts one external subrequest per envelope", async () => {
     using _env = withEnv({
       SENTRY_URL: DSN,
     });
@@ -65,7 +65,7 @@ describe("Sentry SDK transport", () => {
     expect(fetchStub.calls).toHaveLength(1);
   });
 
-  test("uses the exact HTTP transport and forwards rate-limit headers", async () => {
+  it("uses the exact HTTP transport and forwards rate-limit headers", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     using fetchStub = stubFetch(
       new Response(null, {
@@ -103,7 +103,7 @@ describe("Sentry SDK transport", () => {
     }
   });
 
-  test("names a blocked Sentry transport request", async () => {
+  it("names a blocked Sentry transport request", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     await initSentry();
     const client = requireClient();
@@ -159,7 +159,7 @@ describe("Sentry SDK transport", () => {
         }),
       );
 
-    test("marks the report as an error, tags it, and names its route", async () => {
+    it("marks the report as an error, tags it, and names its route", async () => {
       using _env = withEnv({ SENTRY_URL: DSN });
 
       const body = await captureAndRead(() =>
@@ -184,7 +184,7 @@ describe("Sentry SDK transport", () => {
       ]);
     });
 
-    test("groups a report with no stack even outside a request", async () => {
+    it("groups a report with no stack even outside a request", async () => {
       using _env = withEnv({ SENTRY_URL: DSN });
 
       assertStringIncludes(
@@ -193,13 +193,13 @@ describe("Sentry SDK transport", () => {
       );
     });
 
-    test("leaves a report that carries a stack trace ungrouped", async () => {
+    it("leaves a report that carries a stack trace ungrouped", async () => {
       using _env = withEnv({ SENTRY_URL: DSN });
 
       assert(!(await errorReportBody()).includes("fingerprint"));
     });
 
-    test("sends an attached error as an exception, not as prose", async () => {
+    it("sends an attached error as an exception, not as prose", async () => {
       using _env = withEnv({ SENTRY_URL: DSN });
 
       const body = await errorReportBody();
@@ -207,7 +207,7 @@ describe("Sentry SDK transport", () => {
       assert(!body.includes('"message":"Error: Database query failed"'));
     });
 
-    test("sends a report with no error as a message", async () => {
+    it("sends a report with no error as a message", async () => {
       using _env = withEnv({ SENTRY_URL: DSN });
 
       const body = await messageReportBody();

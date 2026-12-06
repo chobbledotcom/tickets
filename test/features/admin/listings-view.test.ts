@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
@@ -62,7 +62,7 @@ const coldGroupContextCalls = (listing: ListingWithCount): Promise<number> => {
 };
 
 describeWithEnv("listing detail group context", { db: true }, () => {
-  test("costs the same reads for six capped groups as for one", async () => {
+  it("costs the same reads for six capped groups as for one", async () => {
     const one = await listingInCappedGroups("Single", [1]);
     const six = await listingInCappedGroups("Many", [10, 9, 8, 7, 6, 5]);
 
@@ -71,7 +71,7 @@ describeWithEnv("listing detail group context", { db: true }, () => {
     );
   });
 
-  test("surfaces the group with the fewest spots left", async () => {
+  it("surfaces the group with the fewest spots left", async () => {
     const listing = await listingInCappedGroups("Tightest", [20, 3, 11]);
 
     const context = await loadGroupContext(listing, null);
@@ -79,13 +79,13 @@ describeWithEnv("listing detail group context", { db: true }, () => {
     expect(context?.attendeeCount).toBe(0);
   });
 
-  test("has no context when every group the listing joins is uncapped", async () => {
+  it("has no context when every group the listing joins is uncapped", async () => {
     const listing = await listingInCappedGroups("Uncapped", [0, 0]);
 
     expect(await loadGroupContext(listing, null)).toBe(undefined);
   });
 
-  test("fails loudly when a capped group is missing from the remaining map", async () => {
+  it("fails loudly when a capped group is missing from the remaining map", async () => {
     const listing = await listingInCappedGroups("Missing", [5]);
 
     await expect(
@@ -117,7 +117,7 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     return { attendees: [late.attendee, early.attendee], listing };
   };
 
-  test("keeps only the attendees booked for the chosen date", async () => {
+  it("keeps only the attendees booked for the chosen date", async () => {
     const { attendees } = await bookedOnTwoDates("Filtered");
 
     expect(filterByDate(attendees, testDate("2026-08-01"))).toEqual([
@@ -125,13 +125,13 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     ]);
   });
 
-  test("keeps every attendee when no date was chosen", async () => {
+  it("keeps every attendee when no date was chosen", async () => {
     const { attendees } = await bookedOnTwoDates("Unfiltered");
 
     expect(filterByDate(attendees, null)).toEqual(attendees);
   });
 
-  test("offers the booked dates for a daily listing", async () => {
+  it("offers the booked dates for a daily listing", async () => {
     const { attendees, listing } = await bookedOnTwoDates("Daily");
 
     expect(dateOptionsFor(listing, attendees).map((d) => d.value)).toEqual([
@@ -140,7 +140,7 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     ]);
   });
 
-  test("offers no dates for a standard listing", async () => {
+  it("offers no dates for a standard listing", async () => {
     const { attendees } = await bookedOnTwoDates("StandardDates");
     const listing = await createTestListing({
       name: "Standard dates listing",
@@ -149,7 +149,7 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     expect(dateOptionsFor(listing, attendees)).toEqual([]);
   });
 
-  test("narrows the handler's attendees to the chosen date", async () => {
+  it("narrows the handler's attendees to the chosen date", async () => {
     const { attendees, listing } = await bookedOnTwoDates("Daily");
     const session = await getTestAuthSession();
 
@@ -165,7 +165,7 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     await handler(listing, attendees, session);
   });
 
-  test("ignores a date on a standard listing rather than emptying the list", async () => {
+  it("ignores a date on a standard listing rather than emptying the list", async () => {
     const { attendees } = await bookedOnTwoDates("Standard");
     const listing = await createTestListing({
       name: "Standard detail listing",
@@ -184,7 +184,7 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     await handler(listing, attendees, session);
   });
 
-  test("describes the roster's controls from the listing", () => {
+  it("describes the roster's controls from the listing", () => {
     const daily = rosterListSetup({ id: 5, listingType: "daily" }, [
       { label: "3 August", value: testDate("2026-08-03") },
     ]);
@@ -206,7 +206,7 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
 });
 
 describeWithEnv("listing detail question answers", { db: true }, () => {
-  test("returns the listing's questions", async () => {
+  it("returns the listing's questions", async () => {
     const listing = await createTestListing({ name: "Asked listing" });
     const question = await createQuestionWithAnswers("Which size?", ["Large"]);
     await listingQuestions.setIds(listing.id, [question.id]);
@@ -217,7 +217,7 @@ describeWithEnv("listing detail question answers", { db: true }, () => {
     expect(data?.questions.map((q) => q.id)).toEqual([question.id]);
   });
 
-  test("returns nothing for a listing with no questions", async () => {
+  it("returns nothing for a listing with no questions", async () => {
     const listing = await createTestListing({ name: "Unasked listing" });
 
     expect(

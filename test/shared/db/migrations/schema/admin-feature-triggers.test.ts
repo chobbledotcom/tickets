@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ADMIN_FEATURE_TRIGGERS } from "#db/migrations/schema/admin-feature-triggers.ts";
 
 const SETTINGS_USE = { settings: ["key", "value"] } as const;
@@ -28,7 +28,7 @@ const listingTriggers = (feature: string, column: string, inUse: string) =>
     uses: { listings: [column], ...SETTINGS_USE },
   }));
 
-test("declares every feature trigger source and dependency", () => {
+it("declares every feature trigger source and dependency", () => {
   expect(ADMIN_FEATURE_TRIGGERS.map(triggerContract)).toEqual([
     {
       condition: null,

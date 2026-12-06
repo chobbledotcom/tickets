@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type ChildCapacityInfo,
   childJoinsMinimumBooking,
@@ -67,7 +67,7 @@ const joinsOver = (
 describeWithEnv("childJoinsMinimumBooking", { db: true }, () => {
   useSetting({ timezone: "UTC" });
 
-  test("refuses a standard child whose shared pool cannot carry it and the parent's minimum", () => {
+  it("refuses a standard child whose shared pool cannot carry it and the parent's minimum", () => {
     // The parent's three lines take all three of group 10's places, so the
     // target's own line has nowhere to go. The uncharged allocation still
     // reaches three — the free child outside the pool serves every line —
@@ -102,7 +102,7 @@ describeWithEnv("childJoinsMinimumBooking", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("judges a daily child's reserved line beside its paired parent line", () => {
+  it("judges a daily child's reserved line beside its paired parent line", () => {
     // The pool holds three places: three parent lines plus the child's own
     // line need four. Reserving the child's line alone undercharges the
     // pools by the paired parent line and read the child as able to join.
@@ -143,7 +143,7 @@ describeWithEnv("childJoinsMinimumBooking", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("reads a child its parent's evaluation omits as unable to join", () => {
+  it("reads a child its parent's evaluation omits as unable to join", () => {
     // A displayed child whose parent's evaluation carries no ceiling for it
     // has no pair to fold on, so the gate answers false instead of crashing.
     const other = testListingWithCount({

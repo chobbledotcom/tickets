@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   AGE_NOTES,
   AUDIENCE_OUTCOMES,
@@ -38,7 +38,7 @@ import {
 } from "#shared/band-name-generator.ts";
 
 describe("createRand", () => {
-  test("produces the expected Mulberry32 sequence for a fixed seed", () => {
+  it("produces the expected Mulberry32 sequence for a fixed seed", () => {
     const rand = createRand(0x12345678);
 
     expect([rand(), rand(), rand(), rand()]).toEqual([
@@ -47,7 +47,7 @@ describe("createRand", () => {
     ]);
   });
 
-  test("pickFrom maps seeded random values to stable array indexes", () => {
+  it("pickFrom maps seeded random values to stable array indexes", () => {
     const rand = createRand(0x12345678);
     const pool = ["alpha", "beta", "gamma", "delta"];
 
@@ -61,25 +61,25 @@ describe("createRand", () => {
 });
 
 describe("generateBandNames", () => {
-  test("returns exactly `count` names", () => {
+  it("returns exactly `count` names", () => {
     expect(generateBandNames(5, 1).length).toBe(5);
     expect(generateBandNames(60, DEFAULT_BAND_SEED).length).toBe(60);
   });
 
-  test("the seeded default list contains no duplicates", () => {
+  it("the seeded default list contains no duplicates", () => {
     const names = generateBandNames(60, DEFAULT_BAND_SEED);
     expect(new Set(names).size).toBe(names.length);
   });
 
-  test("is deterministic for the same seed", () => {
+  it("is deterministic for the same seed", () => {
     expect(generateBandNames(20, 7)).toEqual(generateBandNames(20, 7));
   });
 
-  test("differs between seeds", () => {
+  it("differs between seeds", () => {
     expect(generateBandNames(10, 1)).not.toEqual(generateBandNames(10, 2));
   });
 
-  test("each name is built from the band word pools", () => {
+  it("each name is built from the band word pools", () => {
     const haystack = [
       ...BAND_ADJECTIVES,
       ...BAND_NOUNS,
@@ -92,7 +92,7 @@ describe("generateBandNames", () => {
     }
   });
 
-  test("produces a wide variety (no single template dominates)", () => {
+  it("produces a wide variety (no single template dominates)", () => {
     const names = generateBandNames(60, DEFAULT_BAND_SEED);
     const startsWithThe = names.filter((n) => n.startsWith("The ")).length;
     expect(startsWithThe).toBeLessThan(names.length);
@@ -100,17 +100,17 @@ describe("generateBandNames", () => {
 });
 
 describe("generateVenueNames", () => {
-  test("returns exactly `count` unique names", () => {
+  it("returns exactly `count` unique names", () => {
     const names = generateVenueNames(40, DEFAULT_VENUE_SEED);
     expect(names.length).toBe(40);
     expect(new Set(names).size).toBe(40);
   });
 
-  test("is deterministic for the same seed", () => {
+  it("is deterministic for the same seed", () => {
     expect(generateVenueNames(15, 5)).toEqual(generateVenueNames(15, 5));
   });
 
-  test("each name incorporates a venue or festival type word", () => {
+  it("each name incorporates a venue or festival type word", () => {
     const venueWords = [...VENUE_TYPES, ...FESTIVAL_TYPES];
     for (const name of generateVenueNames(40, DEFAULT_VENUE_SEED)) {
       expect(venueWords.some((w) => name.includes(w))).toBe(true);
@@ -119,28 +119,28 @@ describe("generateVenueNames", () => {
 });
 
 describe("generateDescriptions", () => {
-  test("returns exactly `count` descriptions", () => {
+  it("returns exactly `count` descriptions", () => {
     expect(generateDescriptions(40, DEFAULT_DESCRIPTION_SEED).length).toBe(40);
   });
 
-  test("is deterministic for the same seed", () => {
+  it("is deterministic for the same seed", () => {
     expect(generateDescriptions(20, 42)).toEqual(generateDescriptions(20, 42));
   });
 
-  test("differs between seeds", () => {
+  it("differs between seeds", () => {
     expect(generateDescriptions(10, 1)).not.toEqual(
       generateDescriptions(10, 2),
     );
   });
 
-  test("every description starts with a capital letter", () => {
+  it("every description starts with a capital letter", () => {
     for (const d of generateDescriptions(40, DEFAULT_DESCRIPTION_SEED)) {
       expect(d.length).toBeGreaterThan(0);
       expect(d[0]).toBe(d[0]!.toUpperCase());
     }
   });
 
-  test("articles agree with the following word", () => {
+  it("articles agree with the following word", () => {
     for (const d of generateDescriptions(80, DEFAULT_DESCRIPTION_SEED)) {
       // No "An <consonant>" or "A <vowel>" left after fixArticles runs.
       expect(d).not.toMatch(/\bAn [^aeiouAEIOU]/);
@@ -154,31 +154,31 @@ describe("generateDescriptions", () => {
 // on renderTemplate's capitalisation (a botched charAt/slice index would
 // produce different text at the same position).
 describe("golden outputs for the default seeds", () => {
-  test("first band name", () => {
+  it("first band name", () => {
     expect(generateBandNames(1, DEFAULT_BAND_SEED)[0]).toBe(
       "Insatiable Rabid Hydra",
     );
   });
 
-  test("first venue name", () => {
+  it("first venue name", () => {
     expect(generateVenueNames(1, DEFAULT_VENUE_SEED)[0]).toBe(
       "The Boiler Room of Caboose",
     );
   });
 
-  test("first description (capitalises a lowercase pool word)", () => {
+  it("first description (capitalises a lowercase pool word)", () => {
     expect(generateDescriptions(1, DEFAULT_DESCRIPTION_SEED)[0]).toBe(
       "Approximately-original-lineup reckoning supported by blackgaze eternal underdogs",
     );
   });
 
-  test("fixes 'A' to 'An' before a vowel-starting building state", () => {
+  it("fixes 'A' to 'An' before a vowel-starting building state", () => {
     expect(generateDescriptions(120, DEFAULT_DESCRIPTION_SEED)[119]).toBe(
       "An informally-occupied former HMV hosts emo-violence warriors",
     );
   });
 
-  test("leaves 'A' as-is before a consonant-starting building state", () => {
+  it("leaves 'A' as-is before a consonant-starting building state", () => {
     expect(generateDescriptions(24, DEFAULT_DESCRIPTION_SEED)[23]).toBe(
       "A derelict padlocked snooker hall hosts crust-punk diehards",
     );
@@ -332,21 +332,21 @@ const expectFullPatternCoverage = (
 };
 
 describe("pattern template coverage", () => {
-  test("every band pattern is used, and every band name matches a known pattern", () => {
+  it("every band pattern is used, and every band name matches a known pattern", () => {
     expectFullPatternCoverage(
       BAND_PATTERNS,
       generateBandNames(120, DEFAULT_BAND_SEED),
     );
   });
 
-  test("every venue pattern is used, and every venue name matches a known pattern", () => {
+  it("every venue pattern is used, and every venue name matches a known pattern", () => {
     expectFullPatternCoverage(
       VENUE_PATTERNS,
       generateVenueNames(150, DEFAULT_VENUE_SEED),
     );
   });
 
-  test("every description pattern is used, and every description matches a known pattern", () => {
+  it("every description pattern is used, and every description matches a known pattern", () => {
     expectFullPatternCoverage(
       DESCRIPTION_PATTERNS,
       generateDescriptions(250, DEFAULT_DESCRIPTION_SEED),

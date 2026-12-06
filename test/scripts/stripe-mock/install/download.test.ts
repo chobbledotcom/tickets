@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { relativeToProject } from "#scripts/path.ts";
 import {
   defaultStripeMockPaths,
@@ -76,7 +76,7 @@ const curlArgsFor = async (build?: {
 };
 
 describe("what stripe-mock is fetched with", () => {
-  test("asks for the pinned release built for this machine", async () => {
+  it("asks for the pinned release built for this machine", async () => {
     const url = (await curlArgsFor()).find((arg) => arg.startsWith("https://"));
 
     // The version is pinned on purpose. Changing it here means changing it in
@@ -87,7 +87,7 @@ describe("what stripe-mock is fetched with", () => {
     );
   });
 
-  test("names the release for a Mac on Apple silicon", async () => {
+  it("names the release for a Mac on Apple silicon", async () => {
     const url = (await curlArgsFor({ arch: "aarch64", os: "darwin" })).find(
       (arg) => arg.startsWith("https://"),
     );
@@ -95,7 +95,7 @@ describe("what stripe-mock is fetched with", () => {
     assertStringIncludes(url ?? "", "_darwin_arm64.tar.gz");
   });
 
-  test("names the release for an ordinary Linux machine", async () => {
+  it("names the release for an ordinary Linux machine", async () => {
     const url = (await curlArgsFor({ arch: "x86_64", os: "linux" })).find(
       (arg) => arg.startsWith("https://"),
     );
@@ -103,7 +103,7 @@ describe("what stripe-mock is fetched with", () => {
     assertStringIncludes(url ?? "", "_linux_amd64.tar.gz");
   });
 
-  test("asks curl to work quietly, follow redirects, and hand the file back", async () => {
+  it("asks curl to work quietly, follow redirects, and hand the file back", async () => {
     const args = await curlArgsFor();
 
     assertArrayIncludes(args, ["-sL"]);
@@ -111,7 +111,7 @@ describe("what stripe-mock is fetched with", () => {
     assertArrayIncludes(args, ["-"]);
   });
 
-  test("puts the binary where everything else looks for it", async () => {
+  it("puts the binary where everything else looks for it", async () => {
     // Nothing is downloaded: the real binary is already where it belongs, and
     // finding it there is what stops a second fetch.
     const fetched: string[] = [];
@@ -128,7 +128,7 @@ describe("what stripe-mock is fetched with", () => {
     );
   });
 
-  test("fetches with curl when no other command is named", async () => {
+  it("fetches with curl when no other command is named", async () => {
     const fakeArchive = await createFakeArchive();
     try {
       await withFakeCurl(
@@ -164,7 +164,7 @@ describe("what stripe-mock is fetched with", () => {
 });
 
 describe("when a step of the install goes wrong", () => {
-  test("says which step failed when the archive cannot be opened", async () => {
+  it("says which step failed when the archive cannot be opened", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withFakeCurl("echo not-an-archive", async (curl) => {
         await withFakeTar(
@@ -183,7 +183,7 @@ describe("when a step of the install goes wrong", () => {
     });
   });
 
-  test("says which step failed when the binary cannot be made runnable", async () => {
+  it("says which step failed when the binary cannot be made runnable", async () => {
     const fakeArchive = await createFakeArchive();
     try {
       await withTempStripeMockPaths(async (paths) => {
@@ -208,7 +208,7 @@ describe("when a step of the install goes wrong", () => {
     }
   });
 
-  test("makes the bin folder before reaching for the lock in it", async () => {
+  it("makes the bin folder before reaching for the lock in it", async () => {
     const fakeArchive = await createFakeArchive();
     const parent = await Deno.makeTempDir();
     try {

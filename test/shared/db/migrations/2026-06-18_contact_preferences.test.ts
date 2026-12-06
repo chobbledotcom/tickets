@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import contactPreferencesMigration from "#db/migrations/2026-06-18_contact_preferences.ts";
 import {
@@ -62,7 +62,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("legacy table repair", () => {
-      test("renames legacy email_preferences rows and backfills last activity", async () => {
+      it("renames legacy email_preferences rows and backfills last activity", async () => {
         await resetContactPreferenceTables();
         await createLegacyEmailPreferences();
         await insertLegacyPreference("legacy-hash");
@@ -89,7 +89,7 @@ describeWithEnv(
         expect(lastActivity).toBeLessThanOrEqual(Date.now());
       });
 
-      test("replaces an empty target table with the populated legacy table", async () => {
+      it("replaces an empty target table with the populated legacy table", async () => {
         await resetContactPreferenceTables();
         await createLegacyEmailPreferences();
         await insertLegacyPreference("legacy-only");
@@ -105,7 +105,7 @@ describeWithEnv(
         expect(rows.rows[0]?.contact_hash).toBe("legacy-only");
       });
 
-      test("drops an empty legacy table when the target table has rows", async () => {
+      it("drops an empty legacy table when the target table has rows", async () => {
         await resetContactPreferenceTables();
         await createLegacyEmailPreferences();
         await createTargetContactPreferences();
@@ -126,7 +126,7 @@ describeWithEnv(
         });
       });
 
-      test("throws when both legacy and target tables contain rows", async () => {
+      it("throws when both legacy and target tables contain rows", async () => {
         await resetContactPreferenceTables();
         await createLegacyEmailPreferences();
         await insertLegacyPreference("legacy-row");
@@ -140,7 +140,7 @@ describeWithEnv(
         expect(await tableExists("contact_preferences")).toBe(true);
       });
 
-      test("creates the target table when neither legacy nor target exists", async () => {
+      it("creates the target table when neither legacy nor target exists", async () => {
         await resetContactPreferenceTables();
 
         await runContactPreferencesMigration();
@@ -159,7 +159,7 @@ describeWithEnv(
         ]);
       });
 
-      test("leaves a target table alone when contact_hash already exists", async () => {
+      it("leaves a target table alone when contact_hash already exists", async () => {
         await resetContactPreferenceTables();
         await createTargetContactPreferences();
         await getDb().execute(

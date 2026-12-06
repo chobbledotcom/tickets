@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createRouter } from "#routes/router.ts";
 
 describe("route matching", () => {
-  test("extracts slug and generic parameters", async () => {
+  it("extracts slug and generic parameters", async () => {
     const router = createRouter({
       "GET /file/:name": (_request, params) =>
         new Response(String(params.name)),
@@ -18,7 +18,7 @@ describe("route matching", () => {
     expect(await name?.text()).toBe("report.csv");
   });
 
-  test("converts ID parameters to numbers", async () => {
+  it("converts ID parameters to numbers", async () => {
     const router = createRouter({
       "GET /item/:itemId": (_request, params) =>
         new Response(`${typeof params.itemId}:${params.itemId}`),
@@ -31,7 +31,7 @@ describe("route matching", () => {
     expect(await response?.text()).toBe("number:42");
   });
 
-  test("prefers a literal route over a parameter route", async () => {
+  it("prefers a literal route over a parameter route", async () => {
     const router = createRouter({
       "GET /join/:code": () => new Response("code"),
       "GET /join/complete": () => new Response("complete"),
@@ -44,7 +44,7 @@ describe("route matching", () => {
     expect(await response?.text()).toBe("complete");
   });
 
-  test("prefers the route with more literal text, whichever order they are declared in", async () => {
+  it("prefers the route with more literal text, whichever order they are declared in", async () => {
     // Both patterns match "/x/end" and both take one parameter, so the tie is
     // broken by how much of the path is spelled out. Declaration order must
     // not matter — that is the promise that lets tooling sort route files.
@@ -70,7 +70,7 @@ describe("route matching", () => {
     }
   });
 
-  test("returns null when the method or path does not match", async () => {
+  it("returns null when the method or path does not match", async () => {
     const router = createRouter({ "GET /known": () => new Response("ok") });
     const request = new Request("http://localhost/unknown");
     expect(await router(request, "/unknown", "GET")).toBeNull();

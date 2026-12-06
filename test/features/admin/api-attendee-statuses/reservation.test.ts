@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("Admin API - Attendee status zero amount", { db: true }, () => {
-  test("a create that is not a reservation stores a zero amount", async () => {
+  it("a create that is not a reservation stores a zero amount", async () => {
     const answered = await adminApiTestTransport({
       body: { name: "Plain" },
       method: "POST",

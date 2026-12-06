@@ -1,7 +1,7 @@
 import { inflateSync } from "node:zlib";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import {
   BROKEN_IMAGE_FILENAME,
@@ -21,11 +21,11 @@ const pngNumberAt = (offset: number): number =>
 
 describe("images > broken image fallback", () => {
   describe("the red pixel", () => {
-    test("marker filename maps to the PNG content type", () => {
+    it("marker filename maps to the PNG content type", () => {
       expect(getMimeTypeFromFilename(BROKEN_IMAGE_FILENAME)).toBe("image/png");
     });
 
-    test("bytes are a valid 1x1 PNG", () => {
+    it("bytes are a valid 1x1 PNG", () => {
       expect([...BROKEN_IMAGE_PNG.slice(0, 8)]).toEqual([
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
       ]);
@@ -36,7 +36,7 @@ describe("images > broken image fallback", () => {
       expect(BROKEN_IMAGE_PNG[25]).toBe(2);
     });
 
-    test("pixel is pure red", () => {
+    it("pixel is pure red", () => {
       // The IDAT chunk holds the one deflated scanline: filter byte 0, then
       // the RGB bytes — red means exactly [255, 0, 0].
       const marker = new TextEncoder().encode("IDAT");
@@ -54,7 +54,7 @@ describe("images > broken image fallback", () => {
   describeWithEnv("filename reads", { encryptionKey: true }, () => {
     const errors = setupErrorSpy();
 
-    test("returns a readable filename unchanged without reporting", async () => {
+    it("returns a readable filename unchanged without reporting", async () => {
       const stored = await encrypt("hero.webp");
       expect(await decryptImageFilename(stored, "image 1 filename")).toBe(
         "hero.webp",
@@ -62,7 +62,7 @@ describe("images > broken image fallback", () => {
       expect(errors.calls.length).toBe(0);
     });
 
-    test("falls back and reports when the filename decrypts to empty", async () => {
+    it("falls back and reports when the filename decrypts to empty", async () => {
       const stored = await encrypt("");
       expect(await decryptImageFilename(stored, "image 2 filename")).toBe(
         BROKEN_IMAGE_FILENAME,
@@ -74,14 +74,14 @@ describe("images > broken image fallback", () => {
       );
     });
 
-    test("lets a decryption failure throw instead of swallowing it", async () => {
+    it("lets a decryption failure throw instead of swallowing it", async () => {
       await expect(
         decryptImageFilename("garbage", "image 3 filename"),
       ).rejects.toThrow("Invalid encrypted data format");
       expect(errors.calls.length).toBe(0);
     });
 
-    test("treats an empty or missing projection as no image, not broken", async () => {
+    it("treats an empty or missing projection as no image, not broken", async () => {
       expect(await decryptImageFilenameOrEmpty("", "listing 4 image")).toBe("");
       expect(
         await decryptImageFilenameOrEmpty(undefined, "listing 4 image"),
@@ -89,7 +89,7 @@ describe("images > broken image fallback", () => {
       expect(errors.calls.length).toBe(0);
     });
 
-    test("routes a non-empty projection through the broken fallback", async () => {
+    it("routes a non-empty projection through the broken fallback", async () => {
       expect(
         await decryptImageFilenameOrEmpty(
           await encrypt("poster.webp"),

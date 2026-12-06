@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   questionDisplayTypeError,
   requireQuestionDisplayType,
@@ -29,13 +29,13 @@ describeWithEnv(
   { db: true },
   () => {
     describe("questions CRUD", () => {
-      test("rejects unsupported display types", () => {
+      it("rejects unsupported display types", () => {
         expect(() => requireQuestionDisplayType("dropdown")).toThrow(
           questionDisplayTypeError,
         );
       });
 
-      test("creates and retrieves a question", async () => {
+      it("creates and retrieves a question", async () => {
         const q = await createQuestion("Favourite colour?");
         expect(q.id).toBeGreaterThan(0);
 
@@ -44,27 +44,27 @@ describeWithEnv(
         expect(found!.text).toBe("Favourite colour?");
       });
 
-      test("reads a written question back from the primary with its answers", async () => {
+      it("reads a written question back from the primary with its answers", async () => {
         const q = await createQuestionWithAnswers("Just written?", ["One"]);
 
         const read = await requireQuestionWithAnswersOnPrimary(q.id);
         expect(read.answers.map((answer) => answer.text)).toEqual(["One"]);
       });
 
-      test("refuses the write read-back when the question is missing", async () => {
+      it("refuses the write read-back when the question is missing", async () => {
         await expect(
           requireQuestionWithAnswersOnPrimary(99999),
         ).rejects.toThrow("Question 99999 is missing after its write");
       });
 
-      test("updates a question", async () => {
+      it("updates a question", async () => {
         const q = await createQuestion("Old text");
         await records.questions.update(q.id, { text: "New text" });
         const found = await records.questions.find(q.id);
         expect(found!.text).toBe("New text");
       });
 
-      test("deletes a question and cascades", async () => {
+      it("deletes a question and cascades", async () => {
         const q = await createQuestion("To delete");
         const a = await addAnswer(q.id, 0, "Opt A");
 
@@ -86,7 +86,7 @@ describeWithEnv(
       });
     });
     describe("answers CRUD", () => {
-      test("creates answers for a question", async () => {
+      it("creates answers for a question", async () => {
         const q = await createQuestionWithAnswers("Size?", ["Small", "Large"]);
 
         const withAnswers = await getQuestionWithAnswers(q.id);
@@ -96,7 +96,7 @@ describeWithEnv(
         ]);
       });
 
-      test("deletes a single answer", async () => {
+      it("deletes a single answer", async () => {
         const q = await createQuestion("Size?");
         const small = await addAnswer(q.id, 0, "Small");
         await addAnswer(q.id, 1, "Large");

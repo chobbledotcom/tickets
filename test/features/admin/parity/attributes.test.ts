@@ -2,7 +2,7 @@
 // today, one test per fact. The page posts to /admin/attributes; the JSON API
 // posts to /api/admin/attributes (OWNER_API). Both surfaces are owner-only.
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllAttributesWithOptions } from "#db/attributes.ts";
 import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import { describeWithAttributes } from "#test-utils/feature-suites.ts";
@@ -23,7 +23,7 @@ describeWithAttributes("Attribute parity pins", { db: true }, () => {
     return row;
   };
 
-  test("page create stores the posted name", async () => {
+  it("page create stores the posted name", async () => {
     const response = await ownerPagePost("/admin/attributes", {
       name: "Pinned Page Attribute",
     });
@@ -35,7 +35,7 @@ describeWithAttributes("Attribute parity pins", { db: true }, () => {
     expect(row.name).toBe("Pinned Page Attribute");
   });
 
-  test("api create stores the posted name", async () => {
+  it("api create stores the posted name", async () => {
     await assertJson(
       ownerApiPost("/api/admin/attributes", {
         name: "Pinned Api Attribute",
@@ -49,13 +49,13 @@ describeWithAttributes("Attribute parity pins", { db: true }, () => {
 
   // The attributes API answers a non-string name with the field-named 400
   // before the shared parser runs (issue #2476 records the shared defect).
-  test("api update rejects a non-string name with 400", async () => {
+  it("api update rejects a non-string name with 400", async () => {
     await expectNonStringNameRefused("attributes", "attribute", {
       name: "Pinned Guard Attribute",
     });
   });
 
-  test("a manager is refused on both surfaces", async () => {
+  it("a manager is refused on both surfaces", async () => {
     const managerCookie = await createTestManagerSession();
     const api = await apiPostAs(
       "/api/admin/attributes",

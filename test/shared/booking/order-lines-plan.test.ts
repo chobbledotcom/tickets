@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { buildOrderLines } from "#booking/order-lines.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 
 describe("buildOrderLines: plan and renewal unit terms", () => {
-  test("carries a plan line's unit as its initial term", () => {
+  it("carries a plan line's unit as its initial term", () => {
     const tree = buildBookingTree({
       listings: [
         resolved({
@@ -38,7 +38,7 @@ describe("buildOrderLines: plan and renewal unit terms", () => {
     ]);
   });
 
-  test("prices a renewal order's tier lines by their months per unit", () => {
+  it("prices a renewal order's tier lines by their months per unit", () => {
     // A renewal tier is hidden and purchase-only; the renewal purchase context
     // — not the listing's facts alone — makes its units count months.
     const tree = buildBookingTree({

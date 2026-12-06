@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bookingLegBatchInsert,
   byColumnIn,
@@ -73,7 +73,7 @@ describe("accounting > rows > insertStatement", () => {
   });
   const recordedAt = "2026-06-21T12:00:00.000Z";
 
-  test("defaults posted_by and reverses_id only when absent, preserving explicit edge values", () => {
+  it("defaults posted_by and reverses_id only when absent, preserving explicit edge values", () => {
     // `?? "system"` / `?? null` default solely on undefined, so an explicit ""
     // actor and a 0 reverses_id are kept — a `|| "system"` / `|| null` would
     // wrongly replace the empty string and the zero.
@@ -101,7 +101,7 @@ describe("accounting > rows > bookingLegBatchInsert", () => {
   });
   const guard = sql`${"g"} = 'g'`;
 
-  test("renders ONLY the attendee side via the in-batch id subquery", () => {
+  it("renders ONLY the attendee side via the in-batch id subquery", () => {
     const built = bookingLegBatchInsert(
       leg,
       recordedAt,
@@ -160,7 +160,7 @@ const storedIdFor = async (reference: string): Promise<number> => {
 describe("accounting > rows > selectTransfersMany", () => {
   useTransactionalDb();
 
-  test("gives each set of rows back to the query that asked for it", async () => {
+  it("gives each set of rows back to the query that asked for it", async () => {
     await storeTwoLegs();
 
     const [byGroup, byReference] = await selectTransfersMany(queryBatch, [
@@ -173,7 +173,7 @@ describe("accounting > rows > selectTransfersMany", () => {
     expect(byReference.map((row) => row.reference)).toEqual(["ref-a"]);
   });
 
-  test("answers a query nothing can match without asking for it", async () => {
+  it("answers a query nothing can match without asking for it", async () => {
     const { asked, reader } = recordingReader();
 
     const [none, some] = await selectTransfersMany(reader, [
@@ -187,7 +187,7 @@ describe("accounting > rows > selectTransfersMany", () => {
     expect(asked[0]?.map((statement) => statement.args)).toEqual([["ref-a"]]);
   });
 
-  test("asks for nothing at all when no query can match", async () => {
+  it("asks for nothing at all when no query can match", async () => {
     const { asked, reader } = recordingReader();
 
     const rows = await selectTransfersMany(reader, [
@@ -199,7 +199,7 @@ describe("accounting > rows > selectTransfersMany", () => {
     expect(asked).toEqual([]);
   });
 
-  test("asks an open transaction once, not once per query", async () => {
+  it("asks an open transaction once, not once per query", async () => {
     await storeTwoLegs();
     let batches = 0;
     let singles = 0;
@@ -233,7 +233,7 @@ describe("accounting > rows > selectTransfersMany", () => {
 describe("accounting > rows > readers for one event and one row", () => {
   useTransactionalDb();
 
-  test("selectByEventGroup reads that event's legs and not its neighbour's", async () => {
+  it("selectByEventGroup reads that event's legs and not its neighbour's", async () => {
     await storeTwoLegs();
 
     const legs = await selectByEventGroup(queryBatch, "evt-a");
@@ -241,7 +241,7 @@ describe("accounting > rows > readers for one event and one row", () => {
     expect(legs.map((row) => row.reference)).toEqual(["ref-a"]);
   });
 
-  test("selectById reads the transfer stored under that id", async () => {
+  it("selectById reads the transfer stored under that id", async () => {
     await storeTwoLegs();
     const id = await storedIdFor("ref-b");
 
@@ -251,7 +251,7 @@ describe("accounting > rows > readers for one event and one row", () => {
     expect(found?.reference).toBe("ref-b");
   });
 
-  test("selectById answers null when no transfer has that id", async () => {
+  it("selectById answers null when no transfer has that id", async () => {
     await storeTwoLegs();
 
     expect(await selectById(queryBatch, 999_999)).toBeNull();
@@ -286,7 +286,7 @@ describe("accounting > rows > stored-row round-trip", () => {
     );
   };
 
-  test("selectTransfers reads every column back, reversesId present and absent", async () => {
+  it("selectTransfers reads every column back, reversesId present and absent", async () => {
     const plain = namedLeg("plain", { kind: "sale", memo: "first" });
     // A void leg carrying a (non-FK) reverses_id, so the NULL vs real-id branch of
     // the row→Transfer mapping is exercised both ways.
@@ -318,21 +318,21 @@ describe("accounting > rows > stored-row round-trip", () => {
     expect(second!.reversesId).toBe(999);
   });
 
-  test("a kindless leg stores as '' and reads back with kind omitted", async () => {
+  it("a kindless leg stores as '' and reads back with kind omitted", async () => {
     const stored = await roundTripLeg("kindless", { amount: 100 });
     // Omitted, not "": a stored transfer and a never-stored input must agree
     // on what "no kind" looks like (mirroring reverses_id).
     expect("kind" in stored).toBe(false);
   });
 
-  test("a leg with no memo stores an empty one, not a stand-in", async () => {
+  it("a leg with no memo stores an empty one, not a stand-in", async () => {
     const stored = await roundTripLeg("memoless", { amount: 100 });
     // Unlike kind, memo keeps its "" — so the absence must be stored as empty
     // rather than as any filler a reader would later show to an operator.
     expect(stored.memo).toBe("");
   });
 
-  test("a reversal leg reads back naming its order; a plain leg carries no mark", async () => {
+  it("a reversal leg reads back naming its order; a plain leg carries no mark", async () => {
     // A refund leg and a plain leg of the same order: the round-trip must
     // return the reversed order's group on the refund leg and omit the field
     // for a leg with none, mirroring `reverses_id`'s NULL-vs-id mapping.

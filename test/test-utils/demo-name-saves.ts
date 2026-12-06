@@ -2,7 +2,7 @@
  * and edit saves store a sample name in place of the typed one. */
 
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import type { tables } from "#db/select/tables.ts";
@@ -43,13 +43,13 @@ export const describeDemoNameSaves = (spec: DemoNameSaves): void => {
       ["create", create],
       ["edit", edit],
     ] as const) {
-      test(`stores a sample name in place of the typed one on ${action}`, async () => {
+      it(`stores a sample name in place of the typed one on ${action}`, async () => {
         setDemoModeForTest(true);
         expect(samples).toContain(await save(realName));
       });
     }
 
-    test("stores the typed name on create and edit while demo mode is off", async () => {
+    it("stores the typed name on create and edit while demo mode is off", async () => {
       expect(await create(realName)).toBe(realName);
       expect(await edit(typedName)).toBe(typedName);
     });

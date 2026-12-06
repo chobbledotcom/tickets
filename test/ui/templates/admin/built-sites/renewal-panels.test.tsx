@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
@@ -15,7 +15,7 @@ describe("renewal panel", () => {
     renewalTokenIndex: null,
   });
 
-  test("shows every provisioned-site action and the real renewal URL", () => {
+  it("shows every provisioned-site action and the real renewal URL", () => {
     const html = String(renewalPanelFor(provisionedSite));
     expectIncludesAll(html, [
       "/renew/?t=real-customer-renewal-token",
@@ -30,7 +30,7 @@ describe("renewal panel", () => {
     assert(!html.includes("tier_listing_id"));
   });
 
-  test("labels provisioned deadline forms inline", () => {
+  it("labels provisioned deadline forms inline", () => {
     const html = String(renewalPanelFor(provisionedSite));
     expectIncludesAll(html, [
       '<label for="bump_months">Bump deadline by months',
@@ -39,7 +39,7 @@ describe("renewal panel", () => {
     assert(!html.includes("<h3>Bump deadline</h3>"));
   });
 
-  test("shows provisioning and deadline actions for an unprovisioned site", () => {
+  it("shows provisioning and deadline actions for an unprovisioned site", () => {
     const html = String(renewalPanelFor(unprovisionedSite));
     expectIncludesAll(html, [
       "provision-renewal",
@@ -54,7 +54,7 @@ describe("renewal panel", () => {
     );
   });
 
-  test("labels unprovisioned deadline forms with headings", () => {
+  it("labels unprovisioned deadline forms with headings", () => {
     const html = String(renewalPanelFor(unprovisionedSite));
     expectIncludesAll(html, [
       "<h3>Bump deadline</h3>",
@@ -64,7 +64,7 @@ describe("renewal panel", () => {
     assert(!html.includes('for="override_date"'));
   });
 
-  test("shows only the retry provision form for a reserved-unconfirmed site", () => {
+  it("shows only the retry provision form for a reserved-unconfirmed site", () => {
     const html = String(
       renewalPanelFor(
         testBuiltSite({
@@ -86,7 +86,7 @@ describe("renewal panel", () => {
     assert(!html.includes("/renew/?t="));
   });
 
-  test("omits raw deadline details when no deadline is set", () => {
+  it("omits raw deadline details when no deadline is set", () => {
     const html = String(
       renewalPanelFor(
         testBuiltSite({

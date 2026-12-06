@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   addLinkedReview,
   withReviews,
@@ -17,7 +17,7 @@ const longName =
   "Zebra photography in the national park with a guide and a picnic at sunset";
 
 describeWithBrowser("the review link editor", { db: true }, (contract) => {
-  test("shows full labels on phones and saves every checked item", () =>
+  it("shows full labels on phones and saves every checked item", () =>
     withReviews(async (app) => {
       const listing = await createTestListing({ name: "Active listing" });
       for (const number of [1, 2, 3, 4, 5]) {

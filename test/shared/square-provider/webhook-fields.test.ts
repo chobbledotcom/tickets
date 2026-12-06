@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
 import { setupSquareProviderSuite } from "#test-utils/square/fixtures.ts";
 
@@ -13,13 +13,13 @@ describe("square-provider payment webhook fields", () => {
       type: "payment.updated",
     });
 
-  test("rejects a payment event that omits status and order id", async () => {
+  it("rejects a payment event that omits status and order id", async () => {
     await expect(resolvePayment({ id: "pay_missing_fields" })).rejects.toThrow(
       "Square payment webhook is missing status",
     );
   });
 
-  test("rejects a payment event whose status is not text", async () => {
+  it("rejects a payment event whose status is not text", async () => {
     await expect(
       resolvePayment({
         id: "pay_invalid_status",
@@ -29,7 +29,7 @@ describe("square-provider payment webhook fields", () => {
     ).rejects.toThrow("Square payment webhook is missing status");
   });
 
-  test("rejects an empty payment status", async () => {
+  it("rejects an empty payment status", async () => {
     await expect(
       resolvePayment({
         id: "pay_empty_status",
@@ -39,13 +39,13 @@ describe("square-provider payment webhook fields", () => {
     ).rejects.toThrow("Square payment webhook is missing status");
   });
 
-  test("keeps a payment id that is a single character", async () => {
+  it("keeps a payment id that is a single character", async () => {
     // A short id is still an id. Reading the field as blank would refuse a
     // real callback as malformed, and Square never sends it again.
     expect(await resolvePayment({ id: "x", status: "PENDING" })).toBe("skip");
   });
 
-  test("rejects an unknown payment status", async () => {
+  it("rejects an unknown payment status", async () => {
     await expect(
       resolvePayment({
         id: "pay_unknown_status",

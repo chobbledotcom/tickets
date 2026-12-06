@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
@@ -21,7 +21,7 @@ import { setupStripe } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 
 describeWithEnv("the paid success balance page", { db: true }, () => {
-  test("shows a concealed package's balance payment without its member URL", async () => {
+  it("shows a concealed package's balance payment without its member URL", async () => {
     await settings.update.showPublicApi(true);
     const group = await createHiddenPackageGroup("Balance Box");
     const member = await createTestListing({
@@ -67,7 +67,7 @@ describeWithEnv("the paid success balance page", { db: true }, () => {
     expect(refund.calls).toHaveLength(0);
   });
 
-  test("shows a named booking's balance payment without its thank-you URL", async () => {
+  it("shows a named booking's balance payment without its thank-you URL", async () => {
     await setupStripe();
     const { attendeeId, listingId } = await createReservedAttendee(500);
     using refund = stubRefundPayment("re_balance_named", 500);
@@ -94,7 +94,7 @@ describeWithEnv("the paid success balance page", { db: true }, () => {
     expect(refund.calls).toHaveLength(0);
   });
 
-  test("collapses a concealing package row behind the package name", async () => {
+  it("collapses a concealing package row behind the package name", async () => {
     const group = await createHiddenPackageGroup("Mystery Box");
     const { attendeeId } = await createMixedConcealedAttendee(group);
     expect((await getAttendeeBalanceState(attendeeId))?.remainingBalance).toBe(

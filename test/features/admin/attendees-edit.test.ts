@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { mapBooking } from "#accounting/mappers.ts";
@@ -150,7 +150,7 @@ const expectIncompleteRefreshRefused = async (
 
 describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
   describe("POST /admin/attendees/:attendeeId/refresh-payment", () => {
-    test("refreshes a deposit and its balance charge in one request", async () => {
+    it("refreshes a deposit and its balance charge in one request", async () => {
       const attendee = await setupBalanceRefresh(
         "refresh-balance-session",
         "pi_refresh_balance",
@@ -168,7 +168,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       ]);
     });
 
-    test("does not refresh an indexed balance while its tagged deposit is unindexed", async () => {
+    it("does not refresh an indexed balance while its tagged deposit is unindexed", async () => {
       const attendee = await setupBalanceRefresh(
         "refresh-incomplete-balance-session",
         "pi_refresh_incomplete_balance",
@@ -183,7 +183,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       await expectIncompleteRefreshRefused(attendee);
     });
 
-    test("logs a repeated refund refresh once against the first real booking", async () => {
+    it("logs a repeated refund refresh once against the first real booking", async () => {
       const ghost = await createTestListing({
         listingType: "daily",
         maxAttendees: 100,
@@ -264,7 +264,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       ).toEqual([{ attendeeId: attendee.id, listingId: firstReal.id }]);
     });
 
-    test("reuses already-refunded balance charges before recording the refund", async () => {
+    it("reuses already-refunded balance charges before recording the refund", async () => {
       const attendee = await setupBalanceRefresh(
         "refresh-balance-already-refunded",
         "pi_refresh_balance_done",
@@ -284,7 +284,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       expect(queried).toEqual(["pi_refresh_deposit"]);
     });
 
-    test("returns 404 with an empty body for a non-existent attendee", async () => {
+    it("returns 404 with an empty body for a non-existent attendee", async () => {
       const { response } = await adminFormPost(
         "/admin/attendees/9999999/refresh-payment",
       );
@@ -292,7 +292,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       expect(await response.text()).toBe("");
     });
 
-    test("reports no payment to refresh for an attendee without payment references", async () => {
+    it("reports no payment to refresh for an attendee without payment references", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         unitPrice: 1000,
@@ -309,7 +309,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       expectErrorFlash(response, "No payment to refresh");
     });
 
-    test("reports the status is current when a provider charge is not refunded", async () => {
+    it("reports the status is current when a provider charge is not refunded", async () => {
       const { attendee } = await setupTaggedRefresh(
         "not_refunded",
         "Not Refunded",
@@ -325,7 +325,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       expect(queried).toEqual(["pi_not_refunded"]);
     });
 
-    test("reports a refund already in progress when another run owns the payment", async () => {
+    it("reports a refund already in progress when another run owns the payment", async () => {
       const { attendee } = await setupTaggedRefresh(
         "already_refreshing",
         "Already Refreshing",
@@ -345,7 +345,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
     describe("a provider refund the ledger has no clean order to reverse", () => {
       const errors = setupErrorSpy();
 
-      test("records a refund-not-recorded error and reports the broken promise", async () => {
+      it("records a refund-not-recorded error and reports the broken promise", async () => {
         const { attendee, listingId } = await setupTaggedRefresh(
           "refunded_no_ledger",
           "Refunded No Ledger",
@@ -374,7 +374,7 @@ describeWithEnv(
   "server (admin attendee refresh payment) > a charge only partly returned",
   { db: true },
   () => {
-    test("is sent to owner refund recovery rather than read as nothing returned", async () => {
+    it("is sent to owner refund recovery rather than read as nothing returned", async () => {
       const { attendee } = await setupTaggedRefresh(
         "refresh_partial",
         "Partly Refunded",

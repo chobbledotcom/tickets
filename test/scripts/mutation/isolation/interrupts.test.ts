@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { runMutationInSnapshot } from "#scripts/mutation/isolation.ts";
 import { runClaimPath } from "#scripts/mutation/isolation-state.ts";
@@ -24,7 +24,7 @@ import {
 } from "./helpers.ts";
 
 describe("interrupting a snapshot run", () => {
-  test("marks the run interrupted when a signal arrives before the child starts", async () => {
+  it("marks the run interrupted when a signal arrives before the child starts", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -39,7 +39,7 @@ describe("interrupting a snapshot run", () => {
     });
   });
 
-  test("records an interrupted run when snapshot copying fails after a signal", async () => {
+  it("records an interrupted run when snapshot copying fails after a signal", async () => {
     await withTempDir(async (root) => {
       await Deno.mkdir(join(root, "src"));
       await Deno.symlink("missing.ts", join(root, "src", "missing.ts"));
@@ -58,7 +58,7 @@ describe("interrupting a snapshot run", () => {
     });
   });
 
-  test("gives a stopping child a moment to end before forcing it", async () => {
+  it("gives a stopping child a moment to end before forcing it", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -81,7 +81,7 @@ describe("interrupting a snapshot run", () => {
     });
   });
 
-  test("records interrupted when a running child exits after a signal", async () => {
+  it("records interrupted when a running child exits after a signal", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "await new Promise(() => {});\n");
 
@@ -99,7 +99,7 @@ describe("interrupting a snapshot run", () => {
     });
   });
 
-  test("records interrupted when the signalled child already stopped", async () => {
+  it("records interrupted when the signalled child already stopped", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -126,7 +126,7 @@ describe("interrupting a snapshot run", () => {
     });
   });
 
-  test("escalates repeated interrupts", async () => {
+  it("escalates repeated interrupts", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "await new Promise(() => {});\n");
 

@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { matchesNothing } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
@@ -12,7 +12,7 @@ import { tables } from "#db/select/tables.ts";
 import { placed } from "#test-utils/sql-text.ts";
 
 describe("a match", () => {
-  test("narrows a read to the rows whose columns hold its values", () => {
+  it("narrows a read to the rows whose columns hold its values", () => {
     expect(
       placed(
         from(tables.listings)
@@ -25,7 +25,7 @@ describe("a match", () => {
     });
   });
 
-  test("names the columns of the first table of a read with joins", () => {
+  it("names the columns of the first table of a read with joins", () => {
     expect(
       from(tables.listing_attendees, { listing: {} })
         .where({ quantity: 2 })
@@ -35,7 +35,7 @@ describe("a match", () => {
     );
   });
 
-  test("keeps every row when it names no column", () => {
+  it("keeps every row when it names no column", () => {
     expect(
       from(tables.holidays)
         .where({})
@@ -43,11 +43,11 @@ describe("a match", () => {
     ).toBe("SELECT holiday.id FROM holidays AS holiday");
   });
 
-  test("marks a read that no row can pass", () => {
+  it("marks a read that no row can pass", () => {
     expect(from(tables.listings).where({ id: [] }).matchesNothing()).toBe(true);
   });
 
-  test("compares a column with another expression", () => {
+  it("compares a column with another expression", () => {
     const line = tableNode(tables.listing_attendees, "line");
     expect(
       from(tables.listings)
@@ -58,7 +58,7 @@ describe("a match", () => {
     );
   });
 
-  test("refuses a name that is not a column of the table", () => {
+  it("refuses a name that is not a column of the table", () => {
     const match: { id?: number } = Object.fromEntries([["nothing", 1]]);
     expect(() =>
       from(tables.listings)
@@ -69,7 +69,7 @@ describe("a match", () => {
 });
 
 describe("sortedBy", () => {
-  test("orders the rows by the named columns of the first table", () => {
+  it("orders the rows by the named columns of the first table", () => {
     expect(
       from(tables.listings).sortedBy("maxAttendees", "id").pick("id").sql,
     ).toBe(
@@ -79,14 +79,14 @@ describe("sortedBy", () => {
 });
 
 describe("pick", () => {
-  test("refuses a name that is not a column of the table", () => {
+  it("refuses a name that is not a column of the table", () => {
     const name = "nothing" as "id";
     expect(() => from(tables.listings).pick(name)).toThrow(
       "A match names nothing, which is not a column of its table.",
     );
   });
 
-  test("selects the named columns under their own names", () => {
+  it("selects the named columns under their own names", () => {
     expect(from(tables.listings).pick("id", "maxAttendees").sql).toBe(
       "SELECT listing.id AS id, listing.max_attendees AS maxAttendees FROM listings AS listing",
     );
@@ -96,21 +96,21 @@ describe("pick", () => {
 describe("a read of one answer", () => {
   const listingSeven = from(tables.listings).where({ id: 7 });
 
-  test("counts the rows that the read keeps", () => {
+  it("counts the rows that the read keeps", () => {
     expect(placed(listingSeven.count())).toEqual({
       args: [7],
       sql: "SELECT COUNT(*) AS count FROM listings AS listing WHERE listing.id = ?",
     });
   });
 
-  test("probes for one row at most, and reads no column", () => {
+  it("probes for one row at most, and reads no column", () => {
     expect(placed(listingSeven.probe())).toEqual({
       args: [7, 1],
       sql: "SELECT 1 FROM listings AS listing WHERE listing.id = ? LIMIT ?",
     });
   });
 
-  test("marks a probe that no row can pass", () => {
+  it("marks a probe that no row can pass", () => {
     expect(
       matchesNothing(from(tables.listings).where({ id: [] }).probe()),
     ).toBe(true);

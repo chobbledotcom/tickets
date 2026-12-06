@@ -4,7 +4,7 @@
  * and a quantity the booking cannot supply admits what is left and alerts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getNoteRows } from "#db/notes/queries.ts";
 import { openNotes } from "#db/notes/sealing.ts";
 import {
@@ -40,7 +40,7 @@ describeWithEnv(
      * the delivery named 4, the booking held 3, and 3 got in. */
     const overAdmissionAlert = { admitted: 3, bought: 3, named: 4 };
 
-    test("a delivery admits exactly the quantity it names", async () => {
+    it("a delivery admits exactly the quantity it names", async () => {
       // A party of three. The door admits two of them on this delivery's
       // word, and the third still waits for a delivery of their own.
       const { door, attendee } = await partyOfThree();
@@ -57,7 +57,7 @@ describeWithEnv(
       expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 2 }]);
     });
 
-    test("a resend of a quantity delivery admits nobody and answers the recorded quantity", async () => {
+    it("a resend of a quantity delivery admits nobody and answers the recorded quantity", async () => {
       const { door, attendee } = await partyOfThree();
       const body = {
         operation_id: "018f3c2e-1b7d-7f31-9d4a-2f5c8e6a9b21",
@@ -74,7 +74,7 @@ describeWithEnv(
       expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 2 }]);
     });
 
-    test("a quantity larger than the booking owes admits what is left and alerts", async () => {
+    it("a quantity larger than the booking owes admits what is left and alerts", async () => {
       const { door, attendee } = await partyOfThree();
 
       const answer = await deliverDigest(
@@ -113,7 +113,7 @@ describeWithEnv(
       expect(await getNoteRows("attendee", [attendee.id])).toHaveLength(1);
     });
 
-    test("a delivery landing on a spent booking alerts and records the attempt", async () => {
+    it("a delivery landing on a spent booking alerts and records the attempt", async () => {
       const { door, attendee } = await partyOfThree();
       const spent = await deliverDigest(
         door.group.id,
@@ -156,7 +156,7 @@ describeWithEnv(
       expect(await getNoteRows("attendee", [attendee.id])).toHaveLength(1);
     });
 
-    test("a quantity below one is refused for a queued delivery too", async () => {
+    it("a quantity below one is refused for a queued delivery too", async () => {
       const { door, attendee } = await partyOfThree();
 
       for (const [suffix, quantity] of [
@@ -175,7 +175,7 @@ describeWithEnv(
       expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 0 }]);
     });
 
-    test("a partial delivery leaves the rest of the party for a new delivery", async () => {
+    it("a partial delivery leaves the rest of the party for a new delivery", async () => {
       const { door, attendee } = await partyOfThree();
 
       const first = await deliverDigest(
@@ -209,7 +209,7 @@ describeWithEnv(
       expect(third.json.status).toBe("already_checked_in");
     });
 
-    test("a quantity delivery across a two-listing ticket admits exactly its quantity", async () => {
+    it("a quantity delivery across a two-listing ticket admits exactly its quantity", async () => {
       // A group door that checks every listing in. The ticket holds four
       // places at the first listing and two at the second; a delivery that
       // names five admits four and one, never more.
@@ -251,7 +251,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a one-listing-per-scan door admits one listing's places per delivery and says so when asked for more", async () => {
+    it("a one-listing-per-scan door admits one listing's places per delivery and says so when asked for more", async () => {
       // Each scan at this door checks in one listing at a time. The saved
       // list bounds the door's ask at the first listing's places, so the
       // delivery naming that bound checks them in and alerts nobody. The
@@ -285,7 +285,7 @@ describeWithEnv(
       expect(answer.json.status).toBe("checked_in");
       expect(answer.json.quantity).toBe(2);
       expect(answer.json.remaining).toBe(3);
-      expect(answer.json.overAdmission).toBeUndefined();
+      expect(answer.json.overAdmission).toBe(undefined);
       expect(await storedCheckinRows(attendee.id)).toEqual([
         { checked_in: 2 },
         { checked_in: 0 },
@@ -317,7 +317,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a delivery a concurrent door shortens still alerts with the true numbers", async () => {
+    it("a delivery a concurrent door shortens still alerts with the true numbers", async () => {
       // The delivery names three, the plan covers all three, and another
       // door takes one place between the decision and the write. The
       // landing admits two, so the answer and the note say the numbers,
@@ -363,7 +363,7 @@ describeWithEnv(
       expect(await getNoteRows("attendee", [attendee.id])).toHaveLength(1);
     });
 
-    test("a delivery a concurrent door shortens to one still records the shortfall", async () => {
+    it("a delivery a concurrent door shortens to one still records the shortfall", async () => {
       // One delivery takes one place; two stay for the racing second door.
       const { door, attendee } = await partyOfThree();
       await deliverDigest(

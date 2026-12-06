@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initSchemaAtlas } from "#src/ui/client/admin/schema-atlas.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
@@ -117,13 +117,13 @@ const mountOf = (): HTMLElement | null =>
   document.querySelector<HTMLElement>('[data-schema-atlas="refund"]');
 
 describe("initSchemaAtlas", () => {
-  test("stays inert when the page carries no atlas data", () => {
+  it("stays inert when the page carries no atlas data", () => {
     const window = installDom("<p>no map here</p>");
     initSchemaAtlas();
     expect(window.document.querySelector("svg")).toBe(null);
   });
 
-  test("draws every declared node and skips edges to undeclared states", () => {
+  it("draws every declared node and skips edges to undeclared states", () => {
     const window = installDom(pageWith(REFUND_JSON));
     initSchemaAtlas();
     const mount = mountOf();
@@ -157,7 +157,7 @@ describe("initSchemaAtlas", () => {
     );
   });
 
-  test("renders each node completely: label, detail, start badge, arrows", () => {
+  it("renders each node completely: label, detail, start badge, arrows", () => {
     const window = installDom(pageWith(REFUND_JSON));
     initSchemaAtlas();
     const ready = window.document.querySelector('[data-schema-node="ready"]')!;
@@ -185,7 +185,7 @@ describe("initSchemaAtlas", () => {
     }
   });
 
-  test("choosing a state lights up exactly its own arrows; choosing again clears", () => {
+  it("choosing a state lights up exactly its own arrows; choosing again clears", () => {
     const window = installDom(pageWith(REFUND_JSON));
     initSchemaAtlas();
     const mount = mountOf()!;
@@ -214,7 +214,7 @@ describe("initSchemaAtlas", () => {
     expect(window.document.querySelector(".schema-edge-live")).toBe(null);
   });
 
-  test("the keyboard answers for a focused state too", () => {
+  it("the keyboard answers for a focused state too", () => {
     const window = installDom(pageWith(REFUND_JSON));
     initSchemaAtlas();
     const mount = mountOf()!;
@@ -241,7 +241,7 @@ describe("initSchemaAtlas", () => {
     expect(mount.hasAttribute("data-schema-selected")).toBe(false);
   });
 
-  test("a machine with no mount on the page is skipped, not an error", () => {
+  it("a machine with no mount on the page is skipped, not an error", () => {
     const orphan = JSON.stringify({
       machines: [
         {
@@ -266,7 +266,7 @@ describe("initSchemaAtlas", () => {
     expect(mountOf()?.hasAttribute("hidden")).toBe(true);
   });
 
-  test("a mount outside its machine section is left alone", () => {
+  it("a mount outside its machine section is left alone", () => {
     installDom(`
       <div class="schema-widget" data-schema-atlas="refund" hidden></div>
       <script id="schema-atlas-data" type="application/json">${REFUND_JSON}</script>
@@ -277,14 +277,14 @@ describe("initSchemaAtlas", () => {
     expect(mount?.children.length).toBe(0);
   });
 
-  test("survives unreadable data without touching the page", () => {
+  it("survives unreadable data without touching the page", () => {
     installDom(pageWith("{not json"));
     initSchemaAtlas();
     expect(document.querySelector("svg")).toBe(null);
     expect(mountOf()?.hasAttribute("hidden")).toBe(true);
   });
 
-  test("an empty data script is inert too", () => {
+  it("an empty data script is inert too", () => {
     installDom(`
       <div class="schema-widget" data-schema-atlas="refund" hidden></div>
       <script id="schema-atlas-data" type="application/json"></script>

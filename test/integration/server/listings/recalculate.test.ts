@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
@@ -23,7 +23,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("listing aggregate recalculation routes", () => {
-      test("shows current and attendee-derived listing totals", async () => {
+      it("shows current and attendee-derived listing totals", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           maxQuantity: 100,
@@ -56,7 +56,7 @@ describeWithEnv(
         );
       });
 
-      test("resets selected listing totals", async () => {
+      it("resets selected listing totals", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           maxQuantity: 100,
@@ -99,7 +99,7 @@ describeWithEnv(
         expect(updated?.ticketsCount).toBe(5);
       });
 
-      test("records an activity-log entry when totals are recalculated", async () => {
+      it("records an activity-log entry when totals are recalculated", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           thankYouUrl: "https://example.com",
@@ -118,7 +118,7 @@ describeWithEnv(
         );
       });
 
-      test("shows recalculation success on the redirected edit page", async () => {
+      it("shows recalculation success on the redirected edit page", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           thankYouUrl: "https://example.com",
@@ -146,7 +146,7 @@ describeWithEnv(
         );
       });
 
-      test("rejects listing recalculation with no selected totals", async () => {
+      it("rejects listing recalculation with no selected totals", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           thankYouUrl: "https://example.com",

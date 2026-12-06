@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
@@ -21,12 +21,12 @@ const plan = {
 } as const;
 
 describe("subscription plan on the booking row", () => {
-  test("leaves an order without a subscription unchanged", () => {
+  it("leaves an order without a subscription unchanged", () => {
     const bookings: ListingBooking[] = [{ listingId: 4 }];
     expect(withSubscriptionPlan(bookings, undefined, NO_TAX)).toBe(bookings);
   });
 
-  test("puts the plan only on the row booked on its own", () => {
+  it("puts the plan only on the row booked on its own", () => {
     const bookings: ListingBooking[] = [
       { listingId: 4, packageGroupId: 9 },
       { listingId: 4, parentListingId: 2 },
@@ -41,7 +41,7 @@ describe("subscription plan on the booking row", () => {
     ]);
   });
 
-  test("refuses a subscription for a listing the order does not book on its own", () => {
+  it("refuses a subscription for a listing the order does not book on its own", () => {
     expect(() =>
       withSubscriptionPlan(
         [{ listingId: 4, packageGroupId: 9 }, { listingId: 2 }],

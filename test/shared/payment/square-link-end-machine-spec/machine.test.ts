@@ -2,7 +2,7 @@
  * says, every absent cell refuses, and the laws over the declaration hold. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   LINK_END_CHECKABLE_NODES,
   LINK_END_EVENTS,
@@ -32,7 +32,7 @@ describe("square link end machine", () => {
   registerConformanceSweep(spec);
   registerTableChecks(spec, { events: 8, nodes: 4, shapes: 4 });
 
-  test("exactly the two stored states can still take payment", () => {
+  it("exactly the two stored states can still take payment", () => {
     // The retention arm, not the machine, deletes old rows: past Square's
     // own page lifetime no link can take payment, whatever state it sat in.
     expect(
@@ -42,15 +42,15 @@ describe("square link end machine", () => {
     ).toEqual(["pending", "ending"]);
   });
 
-  test("the closed node is the one no event moves", () => {
+  it("the closed node is the one no event moves", () => {
     expect(LINK_END_TERMINAL).toEqual(["gone"]);
   });
 
-  test("the expiry task asks about exactly the two stored states", () => {
+  it("the expiry task asks about exactly the two stored states", () => {
     expect(LINK_END_CHECKABLE_NODES).toEqual(["pending", "ending"]);
   });
 
-  test("no event moves money", () => {
+  it("no event moves money", () => {
     // Law 3: the task ends links and rows only. Money moves in the payment
     // engine, never here.
     expect(LINK_END_EVENTS.every((event) => event.movesMoney === false)).toBe(
@@ -58,7 +58,7 @@ describe("square link end machine", () => {
     );
   });
 
-  test("the create and check events act as the system, the completion as the provider", () => {
+  it("the create and check events act as the system, the completion as the provider", () => {
     // The actor names who made the move on the admin page: the expiry task
     // (create, check) or the payment engine (complete).
     const actorByKind: Record<string, string> = {
@@ -71,7 +71,7 @@ describe("square link end machine", () => {
     }
   });
 
-  test("refuses the virtual nodes as stored words", () => {
+  it("refuses the virtual nodes as stored words", () => {
     // The virtual nodes carry no stored word: no read can produce one, and
     // no writer can store one.
     for (const word of ["gone", "unwritten"]) {

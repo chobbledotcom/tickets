@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
 import { sql } from "#db/sql.ts";
@@ -29,14 +29,14 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refund-all)", { db: true }, () => {
   describe("GET /admin/listing/:id/refund-all", () => {
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const response = await awaitTestRequest(refundAllUrl(999), {
         cookie: await testCookie(),
       });
       expect(response.status).toBe(404);
     });
 
-    test("shows error when no attendees have payments", async () => {
+    it("shows error when no attendees have payments", async () => {
       const { listing } = await setupListingAndAttendee();
 
       const response = await awaitTestRequest(refundAllUrl(listing.id), {
@@ -50,7 +50,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       );
     });
 
-    test("shows refund all confirmation page with refundable count", async () => {
+    it("shows refund all confirmation page with refundable count", async () => {
       const listing = await createPaidListing();
       await createRefundableAttendee(
         listing.id,
@@ -85,7 +85,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
     beforeEach(() => setN1GuardNotifyOnly(true));
     afterEach(() => setN1GuardNotifyOnly(null));
 
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const response = await handleRequest(
         mockFormRequest(
           refundAllUrl(999),
@@ -96,7 +96,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("rejects mismatched listing name", async () => {
+    it("rejects mismatched listing name", async () => {
       const ctx = await setupRefundTest("pi_refundall_1");
       const response = await submitRefundAll(ctx, {
         confirmIdentifier: "Wrong Listing Name",
@@ -108,7 +108,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects when confirmIdentifier is missing", async () => {
+    it("rejects when confirmIdentifier is missing", async () => {
       const ctx = await setupRefundTest("pi_refundall_missing");
       const response = await handleRequest(
         mockFormRequest(
@@ -124,7 +124,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       )(response);
     });
 
-    test("returns error when no attendees have payments", async () => {
+    it("returns error when no attendees have payments", async () => {
       const { listing } = await setupListingAndAttendee();
       const response = await handleRequest(
         mockFormRequest(
@@ -143,7 +143,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       )(response);
     });
 
-    test("explains when no configured provider recognizes the payment", async () => {
+    it("explains when no configured provider recognizes the payment", async () => {
       const ctx = await setupRefundTest("pi_noprov_all");
       const response = await submitRefundAll(ctx);
       await expectFlashRedirect(
@@ -153,7 +153,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       )(response);
     });
 
-    test("successfully refunds all attendees", async () => {
+    it("successfully refunds all attendees", async () => {
       const listing = await createPaidListing();
       await createRefundableAttendee(
         listing.id,
@@ -193,7 +193,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("refunds each attendee once when one has two booking rows", async () => {
+    it("refunds each attendee once when one has two booking rows", async () => {
       const listing = await createPaidListing();
       const repeated = await createRefundableAttendee(
         listing.id,

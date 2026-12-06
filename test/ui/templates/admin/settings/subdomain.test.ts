@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { HostSubdomainForm } from "#templates/admin/settings/subdomain.tsx";
 import { advancedDefaultState } from "#test/ui/templates/admin/settings-advanced/state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -9,7 +9,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 describe("HostSubdomainForm", () => {
   beforeAll(setupAdminPageTest);
 
-  test("shows the domain-change warning when sales are off", () => {
+  it("shows the domain-change warning when sales are off", () => {
     const html = String(
       HostSubdomainForm({
         ...advancedDefaultState,
@@ -23,7 +23,7 @@ describe("HostSubdomainForm", () => {
     ]);
   });
 
-  test("hides the domain-change warning when no provider is configured", () => {
+  it("hides the domain-change warning when no provider is configured", () => {
     const html = String(
       HostSubdomainForm({
         ...advancedDefaultState,
@@ -34,7 +34,7 @@ describe("HostSubdomainForm", () => {
     assert(!html.includes("Changing your domain"));
   });
 
-  test("hides the warning on the preview when no provider is configured", () => {
+  it("hides the warning on the preview when no provider is configured", () => {
     const html = String(
       HostSubdomainForm({
         ...advancedDefaultState,
@@ -47,7 +47,7 @@ describe("HostSubdomainForm", () => {
     assert(!html.includes("Changing your domain"));
   });
 
-  test("renders the register form when a subdomain is available", () => {
+  it("renders the register form when a subdomain is available", () => {
     const html = String(
       HostSubdomainForm({
         ...advancedDefaultState,
@@ -90,7 +90,7 @@ describe("HostSubdomainForm", () => {
     assertStringIncludes(form[0] ?? "", 'id="settings-host-subdomain"');
   });
 
-  test("renders the check form when no subdomain is set", () => {
+  it("renders the check form when no subdomain is set", () => {
     const html = String(
       HostSubdomainForm({
         ...advancedDefaultState,
@@ -121,7 +121,7 @@ describe("HostSubdomainForm", () => {
     ]);
   });
 
-  test("renders the active subdomain state", () => {
+  it("renders the active subdomain state", () => {
     const html = String(
       HostSubdomainForm({
         ...advancedDefaultState,

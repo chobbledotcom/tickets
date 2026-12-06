@@ -5,7 +5,7 @@
 // listing-write-roles.test.ts and the api-*.test.ts suites.
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
@@ -36,7 +36,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("Listing parity pins", { db: true }, () => {
-  test("api create keeps a zero day price and refuses day zero", async () => {
+  it("api create keeps a zero day price and refuses day zero", async () => {
     const post = (dayPrices: Record<number, number>) =>
       ownerApiPost("/api/admin/listings", {
         day_prices: dayPrices,
@@ -54,7 +54,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     );
   });
 
-  test("api create links the posted groups", async () => {
+  it("api create links the posted groups", async () => {
     const group = await createTestGroup({ name: "Pinned Price Group" });
     const created = await assertJson<{ listing: { id: number } }>(
       ownerApiPost("/api/admin/listings", {
@@ -68,7 +68,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     expect(await listingGroups.getIds(created.listing.id)).toEqual([group.id]);
   });
 
-  test("page create links the posted groups the same way", async () => {
+  it("page create links the posted groups the same way", async () => {
     const group = await createTestGroup({ name: "Pinned Page Grouped Group" });
     // The real multipart page request carries groupIds, so this pin proves
     // the create route persists the join — no test helper writes it.
@@ -90,7 +90,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     expect(await listingGroups.getIds(listing.id)).toEqual([group.id]);
   });
 
-  test("api update refuses a non-string name with the field message", async () => {
+  it("api update refuses a non-string name with the field message", async () => {
     // Issue #2476: the shared update parser refused to coerce a non-string
     // name into stored text.
     const listing = await createTestListing({ name: "Pinned Name Type" });
@@ -115,7 +115,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     );
   });
 
-  test("both deactivate routes flip active and refuse a repeat", async () => {
+  it("both deactivate routes flip active and refuse a repeat", async () => {
     const pageListing = await createTestListing({ name: "Pinned Page Toggle" });
     const apiListing = await createTestListing({ name: "Pinned Api Toggle" });
 
@@ -159,7 +159,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     assertStringIncludes((await apiRepeat.json()).error, "already deactivated");
   });
 
-  test("api round trip keeps an undated listing's empty date", async () => {
+  it("api round trip keeps an undated listing's empty date", async () => {
     const created = await assertJson<{ listing: { id: number } }>(
       ownerApiPost("/api/admin/listings", {
         max_attendees: 10,

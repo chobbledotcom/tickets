@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
@@ -30,18 +30,18 @@ import { describeStripe } from "#test-utils/stripe/harness.ts";
 
 describeStripe("stripe", () => {
   describe("client", () => {
-    test("returns null when stripe key not set", async () => {
+    it("returns null when stripe key not set", async () => {
       const client = await stripeClientRuntime.get();
       expect(client).toBeNull();
     });
 
-    test("returns client when stripe key is set in database", async () => {
+    it("returns client when stripe key is set in database", async () => {
       await settings.update.stripe.secretKey("sk_test_123");
       const client = await stripeClientRuntime.get();
       expect(client).not.toBeNull();
     });
 
-    test("returns same client on subsequent calls", async () => {
+    it("returns same client on subsequent calls", async () => {
       await settings.update.stripe.secretKey("sk_test_123");
       const client1 = await stripeClientRuntime.get();
       const client2 = await stripeClientRuntime.get();
@@ -50,7 +50,7 @@ describeStripe("stripe", () => {
   });
 
   describe("client configuration", () => {
-    test("returns null after the key is removed", async () => {
+    it("returns null after the key is removed", async () => {
       await settings.update.stripe.secretKey("sk_test_123");
       const client1 = await stripeClientRuntime.get();
       expect(client1).not.toBeNull();
@@ -65,12 +65,12 @@ describeStripe("stripe", () => {
   });
 
   describe("retrieveCheckoutSession", () => {
-    test("returns null when stripe key not set", async () => {
+    it("returns null when stripe key not set", async () => {
       const result = await stripeApi.retrieveCheckoutSession("cs_test_123");
       expect(result).toBeNull();
     });
 
-    test("returns null for Stripe's explicit not-found answer", async () => {
+    it("returns null for Stripe's explicit not-found answer", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -94,7 +94,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("throws when an unexpected Stripe read fails", async () => {
+    it("throws when an unexpected Stripe read fails", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -109,7 +109,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("fails loudly when Stripe returns a malformed checkout", async () => {
+    it("fails loudly when Stripe returns a malformed checkout", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -128,7 +128,7 @@ describeStripe("stripe", () => {
   });
 
   describe("readPaymentIntent", () => {
-    test("expands and narrows the latest charge", async () => {
+    it("expands and narrows the latest charge", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -171,7 +171,7 @@ describeStripe("stripe", () => {
   });
 
   describe("mock configuration", () => {
-    test("creates client with mock config when STRIPE_MOCK_HOST is set", async () => {
+    it("creates client with mock config when STRIPE_MOCK_HOST is set", async () => {
       // This test exercises the getMockConfig code path
       await settings.update.stripe.secretKey("sk_test_123");
       Deno.env.set("STRIPE_MOCK_HOST", "localhost");
@@ -182,7 +182,7 @@ describeStripe("stripe", () => {
       expect(client).not.toBeNull();
     });
 
-    test("uses default port 12111 when STRIPE_MOCK_PORT not set", async () => {
+    it("uses default port 12111 when STRIPE_MOCK_PORT not set", async () => {
       await settings.update.stripe.secretKey("sk_test_123");
       Deno.env.set("STRIPE_MOCK_HOST", "localhost");
       Deno.env.delete("STRIPE_MOCK_PORT");
@@ -195,7 +195,7 @@ describeStripe("stripe", () => {
   describe("stripe-mock integration", () => {
     // These tests use the stripe-mock host and port chosen by the harness.
 
-    test("retrieves checkout session with stripe-mock", async () => {
+    it("retrieves checkout session with stripe-mock", async () => {
       await settings.update.stripe.secretKey("sk_test_mock");
 
       // First create a session using intent-based flow
@@ -218,7 +218,7 @@ describeStripe("stripe", () => {
       expect(retrievedSession?.id).toBe(createdSession?.id);
     });
 
-    test("creates checkout session with intent metadata", async () => {
+    it("creates checkout session with intent metadata", async () => {
       await settings.update.stripe.secretKey("sk_test_mock");
 
       const listing = testListing({ maxQuantity: 5, unitPrice: 1000 });
@@ -235,7 +235,7 @@ describeStripe("stripe", () => {
       expect(session?.url).toMatch(/^https:\/\/checkout\.stripe\.com\//u);
     });
 
-    test("refunds payment with stripe-mock", async () => {
+    it("refunds payment with stripe-mock", async () => {
       await settings.update.stripe.secretKey("sk_test_mock");
 
       // stripe-mock accepts any payment_intent ID
@@ -277,7 +277,7 @@ describeStripe("stripe", () => {
         },
       );
 
-    test("returns null when stripe key not set", async () => {
+    it("returns null when stripe key not set", async () => {
       const result = await stripeApi.createCheckoutSession(
         checkoutIntent({
           email: "john@example.com",
@@ -310,7 +310,7 @@ describeStripe("stripe", () => {
       return result;
     };
 
-    test("closes Stripe API failures before they reach diagnostics", async () => {
+    it("closes Stripe API failures before they reach diagnostics", async () => {
       const privateMessage = "card for private.person@example.com was refused";
       const privateRequest = "req_private_123";
       const providerError = transportError.answered(
@@ -330,7 +330,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("closes Stripe connection failures", async () => {
+    it("closes Stripe connection failures", async () => {
       const providerError = transportError.unreachable(
         providerDetail.stripe(),
         "network_error",
@@ -343,7 +343,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("closes malformed Stripe checkout responses", async () => {
+    it("closes malformed Stripe checkout responses", async () => {
       const privateMessage = "malformed body includes cs_private_123";
       const providerError = transportError.unusable(
         providerDetail.stripe(),
@@ -358,7 +358,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("does not relabel an internal Stripe checkout failure", async () => {
+    it("does not relabel an internal Stripe checkout failure", async () => {
       const applicationError = new Error("Stripe checkout mapper bug");
       await expectSameThrown(
         checkoutFailure(applicationError),
@@ -366,7 +366,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("includes booking fee line item when fee is set", async () => {
+    it("includes booking fee line item when fee is set", async () => {
       const { settings: s } = await import("#db/settings.ts");
       await s.update.bookingFee("5");
       const client = await stripeClient();
@@ -407,7 +407,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("charges the deposit per ticket but the fee on the full order", async () => {
+    it("charges the deposit per ticket but the fee on the full order", async () => {
       const { settings: s } = await import("#db/settings.ts");
       await s.update.bookingFee("5");
       const client = await stripeClient();
@@ -472,7 +472,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("omits customer email when the checkout has no email", async () => {
+    it("omits customer email when the checkout has no email", async () => {
       const client = await stripeClient();
 
       await withCreateSpy(

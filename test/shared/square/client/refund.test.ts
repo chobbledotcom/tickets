@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -36,7 +36,7 @@ describeSquare(() => {
       },
     });
 
-    test("sends correct snake_case body to /v2/refunds", async () => {
+    it("sends correct snake_case body to /v2/refunds", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(jsonResponse(refundBody("ref_1", 3000))),
       );
@@ -59,7 +59,7 @@ describeSquare(() => {
       expect(body.amount_money.currency).toBe("GBP");
     });
 
-    test("reads Square's refund into the shape the engine judges", async () => {
+    it("reads Square's refund into the shape the engine judges", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(jsonResponse(refundBody("ref_done", 4250))),
       );
@@ -79,7 +79,7 @@ describeSquare(() => {
       });
     });
 
-    test("refuses an answer that names no refund", async () => {
+    it("refuses an answer that names no refund", async () => {
       mockFetch = installMockFetch(() => Promise.resolve(jsonResponse({})));
 
       const client = await squareApi.getSquareClient();
@@ -92,7 +92,7 @@ describeSquare(() => {
       ).rejects.toBeInstanceOf(ProviderTransportError);
     });
 
-    test("uses production URL when sandbox is disabled", async () => {
+    it("uses production URL when sandbox is disabled", async () => {
       squareApi.resetSquareClient();
       await settings.update.square.sandbox(false);
       mockFetch = installMockFetch(() =>

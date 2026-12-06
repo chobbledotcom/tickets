@@ -1,7 +1,7 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { fn } from "@std/expect/fn";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -38,7 +38,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
     mockErrorPage = makeMockErrorPage();
   });
 
-  test("redirects with flash on success", async () => {
+  it("redirects with flash on success", async () => {
     const { handler, saveFn } = makeCreate({ label: "Test setting" });
     const res = await runHandler(handler, { value: "hello" }, mockErrorPage);
 
@@ -48,7 +48,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
     expect(await lastLogMessage()).toBe("Test setting updated");
   });
 
-  test("uses custom log fn for activity log and flash message", async () => {
+  it("uses custom log fn for activity log and flash message", async () => {
     const { handler } = makeCreate({ log: (v) => `Set to ${v}` });
     const res = await runHandler(handler, { value: "y" }, mockErrorPage);
 
@@ -74,7 +74,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
   ];
 
   for (const { name, validate, message } of VALIDATION_CASES) {
-    test(name, async () => {
+    it(name, async () => {
       const { handler, saveFn } = makeCreate({ validate });
       const res = await runHandler(handler, { value: "" }, mockErrorPage);
 
@@ -85,7 +85,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
   }
 
   describe("taskName", () => {
-    test("saves under the task when the sent settings version matches", async () => {
+    it("saves under the task when the sent settings version matches", async () => {
       await settings.loadKeys([]);
       const { handler, saveFn } = makeCreate({ taskName: "settings-test" });
       const res = await runHandler(
@@ -99,7 +99,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
       expect(mockErrorPage).not.toHaveBeenCalled();
     });
 
-    test("refuses the save when the sent settings version is stale", async () => {
+    it("refuses the save when the sent settings version is stale", async () => {
       await settings.loadKeys([]);
       const { handler, saveFn } = makeCreate({ taskName: "settings-test" });
       await runHandler(
@@ -116,7 +116,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
     });
   });
 
-  test("proceeds without calling errorPage when no validate function provided", async () => {
+  it("proceeds without calling errorPage when no validate function provided", async () => {
     const { handler, saveFn } = makeCreate();
     const res = await runHandler(handler, { value: "" }, mockErrorPage);
 
@@ -126,19 +126,19 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
   });
 
   describe("redirect targets", () => {
-    test("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
+    it("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
       const { handler } = makeCreate({ endpoint: "resetDatabase" });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
       expectRedirect(res, "/admin/settings-advanced");
     });
 
-    test("redirects to the main settings page without an endpoint or a path", async () => {
+    it("redirects to the main settings page without an endpoint or a path", async () => {
       const { handler } = makeCreate({ endpoint: undefined });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
       expectRedirect(res, /^\/admin\/settings\?/);
     });
 
-    test("redirects to custom path when redirectTo is set", async () => {
+    it("redirects to custom path when redirectTo is set", async () => {
       const { handler } = makeCreate({
         redirectTo: "/admin/site",
       });
@@ -146,7 +146,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
       expectRedirect(res, "/admin/site");
     });
 
-    test("omits form= param from redirect when no endpoint is given", async () => {
+    it("omits form= param from redirect when no endpoint is given", async () => {
       const { handler } = makeCreate({
         endpoint: undefined,
         redirectTo: "/admin/site",
@@ -156,7 +156,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
       assert(!location.includes("form="));
     });
 
-    test("passes no formId to errorPage when no endpoint is given", async () => {
+    it("passes no formId to errorPage when no endpoint is given", async () => {
       const { handler } = makeCreate({
         endpoint: undefined,
         redirectTo: "/admin/site",

@@ -2,7 +2,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   addLink,
@@ -30,7 +30,7 @@ describe("order widget storage and lifecycle", {
 }, () => {
   const h = useOrderHarness();
 
-  test("drops stored items no longer in the catalog and notes it once", () => {
+  it("drops stored items no longer in the catalog and notes it once", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([
@@ -50,7 +50,7 @@ describe("order widget storage and lifecycle", {
     expect(dialog.querySelector(".notice")).toBeNull();
   });
 
-  test("merges duplicate stored lines for the same slug", () => {
+  it("merges duplicate stored lines for the same slug", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([
@@ -66,7 +66,7 @@ describe("order widget storage and lifecycle", {
     expect(h.navigations).toEqual([`${ORIGIN}/ticket/open?q_7=3`]);
   });
 
-  test("keeps only well-formed stored cart lines", () => {
+  it("keeps only well-formed stored cart lines", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([
@@ -83,7 +83,7 @@ describe("order widget storage and lifecycle", {
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("1");
   });
 
-  test("ignores a non-array stored value", () => {
+  it("ignores a non-array stored value", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify({ quantity: 1, slug: "open" }),
@@ -95,7 +95,7 @@ describe("order widget storage and lifecycle", {
     expect(cartButton(h).hidden).toBe(true);
   });
 
-  test("discards a corrupt stored cart but keeps using storage", () => {
+  it("discards a corrupt stored cart but keeps using storage", () => {
     const key = `tickets:external-order:v1:${ORIGIN}`;
     h.window.sessionStorage.setItem(key, "{not json");
     const removeSpy = spy(h.window.sessionStorage, "removeItem");
@@ -114,7 +114,7 @@ describe("order widget storage and lifecycle", {
     ]);
   });
 
-  test("falls back to memory-only when storage reads throw", () => {
+  it("falls back to memory-only when storage reads throw", () => {
     const setCalls = stubStorage(h, {
       getItem: () => {
         throw new Error("blocked");
@@ -132,7 +132,7 @@ describe("order widget storage and lifecycle", {
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("1");
   });
 
-  test("goes memory-only when a corrupt cart cannot be cleared", () => {
+  it("goes memory-only when a corrupt cart cannot be cleared", () => {
     const setCalls = stubStorage(h, {
       getItem: () => "{not json",
       removeItem: () => {
@@ -146,7 +146,7 @@ describe("order widget storage and lifecycle", {
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("1");
   });
 
-  test("removes corrupt storage before saving the empty cart", () => {
+  it("removes corrupt storage before saving the empty cart", () => {
     const calls: string[] = [];
     h.setGlobal("sessionStorage", {
       getItem: () => "{not json",
@@ -159,7 +159,7 @@ describe("order widget storage and lifecycle", {
     expect(calls).toEqual(["remove", "set"]);
   });
 
-  test("stops retrying writes once a save fails", () => {
+  it("stops retrying writes once a save fails", () => {
     const setCalls = stubStorage(h, {
       failSet: true,
       getItem: () => null,
@@ -173,7 +173,7 @@ describe("order widget storage and lifecycle", {
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("1");
   });
 
-  test("a second init for the same origin is a no-op", () => {
+  it("a second init for the same origin is a no-op", () => {
     setBody(h, addLink("open"));
     const catalog = makeCatalog([listing({ id: 1, slug: "open" })], true);
     h.run(catalog);
@@ -187,7 +187,7 @@ describe("order widget storage and lifecycle", {
     ]);
   });
 
-  test("runs init immediately when the document is already parsed", () => {
+  it("runs init immediately when the document is already parsed", () => {
     h.setReadyState("complete");
     setBody(h, addLink("open"));
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
@@ -195,7 +195,7 @@ describe("order widget storage and lifecycle", {
     expect(hostElOrNull(h)).not.toBeNull();
   });
 
-  test("defers init to DOMContentLoaded while the document is loading", () => {
+  it("defers init to DOMContentLoaded while the document is loading", () => {
     h.setReadyState("loading");
     setBody(h, addLink("open"));
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
@@ -205,7 +205,7 @@ describe("order widget storage and lifecycle", {
     expect(hostElOrNull(h)).not.toBeNull();
   });
 
-  test("enhances direct and nested links added after load", async () => {
+  it("enhances direct and nested links added after load", async () => {
     setBody(h, "<section></section>");
     h.run(makeCatalog([listing({ id: 1, slug: "late" })], false));
 
@@ -220,7 +220,7 @@ describe("order widget storage and lifecycle", {
     ).toHaveLength(2);
   });
 
-  test("observes deep subtree insertions, not just body's children", async () => {
+  it("observes deep subtree insertions, not just body's children", async () => {
     setBody(h, "<div><p></p></div>");
     h.run(makeCatalog([listing({ id: 1, slug: "deep" })], false));
 
@@ -232,7 +232,7 @@ describe("order widget storage and lifecycle", {
     expect(h.document.querySelector("a[data-chobble-enhanced]")).not.toBeNull();
   });
 
-  test("re-resolves at click time and ignores a now-foreign link", () => {
+  it("re-resolves at click time and ignores a now-foreign link", () => {
     setBody(h, addLink("open"));
     h.run(makeCatalog([listing({ id: 1, slug: "open" })], false));
     h.document
@@ -243,7 +243,7 @@ describe("order widget storage and lifecycle", {
     expect(cartButton(h).hidden).toBe(true);
   });
 
-  test("keeps module-only syntax via the exported marker", () => {
+  it("keeps module-only syntax via the exported marker", () => {
     setBody(h, "");
     h.run(makeCatalog([], false));
     const marker = (globalThis as Record<string, unknown>)[MODULE_MARKER] as

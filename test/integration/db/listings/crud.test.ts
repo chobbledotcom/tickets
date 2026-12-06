@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   getAllListings,
@@ -13,7 +13,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > listings", { db: true, triggers: true }, () => {
   describe("CRUD", () => {
-    test("createListing creates listing with correct properties", async () => {
+    it("createListing creates listing with correct properties", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         name: "My Test Listing",
@@ -29,7 +29,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(listing.unitPrice).toBe(0);
     });
 
-    test("createListing creates listing with unit_price", async () => {
+    it("createListing creates listing with unit_price", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com/thanks",
@@ -39,7 +39,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(listing.unitPrice).toBe(1000);
     });
 
-    test("createListing stores and retrieves description", async () => {
+    it("createListing stores and retrieves description", async () => {
       const listing = await createTestListing({
         description: "A test description",
         maxAttendees: 50,
@@ -48,7 +48,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(listing.description).toBe("A test description");
     });
 
-    test("createListing defaults description to empty string", async () => {
+    it("createListing defaults description to empty string", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
       });
@@ -56,12 +56,12 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(listing.description).toBe("");
     });
 
-    test("getAllListings returns empty array when no listings", async () => {
+    it("getAllListings returns empty array when no listings", async () => {
       const listings = await getAllListings();
       expect(listings).toEqual([]);
     });
 
-    test("getAllListings returns listings with attendee count", async () => {
+    it("getAllListings returns listings with attendee count", async () => {
       await createTestListing({
         maxAttendees: 50,
         name: "Listing One",
@@ -79,12 +79,12 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(listings[1]?.attendeeCount).toBe(0);
     });
 
-    test("getListingWithCount returns null for missing listing", async () => {
+    it("getListingWithCount returns null for missing listing", async () => {
       const listing = await getListingWithCount(999);
       expect(listing).toBeNull();
     });
 
-    test("getListingWithCount returns listing by id", async () => {
+    it("getListingWithCount returns listing by id", async () => {
       const created = await createTestListing({
         maxAttendees: 50,
         name: "Fetch Test",
@@ -96,12 +96,12 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(fetched?.name).toBe("Fetch Test");
     });
 
-    test("getListingWithCount returns null for missing listing", async () => {
+    it("getListingWithCount returns null for missing listing", async () => {
       const listing = await getListingWithCount(999);
       expect(listing).toBeNull();
     });
 
-    test("getListingWithCount returns listing with count", async () => {
+    it("getListingWithCount returns listing with count", async () => {
       const created = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -112,7 +112,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(fetched?.attendeeCount).toBe(0);
     });
 
-    test("getListingWithCount reflects added attendees", async () => {
+    it("getListingWithCount reflects added attendees", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -134,7 +134,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(fetched?.attendeeCount).toBe(2);
     });
 
-    test("getAllListings reflects added attendees per listing", async () => {
+    it("getAllListings reflects added attendees per listing", async () => {
       const listing1 = await createTestListing({ maxAttendees: 50 });
       const listing2 = await createTestListing({ maxAttendees: 50 });
 
@@ -163,7 +163,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(byId.get(listing2.id)).toBe(1);
     });
 
-    test("listingsTable.update updates listing properties", async () => {
+    it("listingsTable.update updates listing properties", async () => {
       const created = await createTestListing({
         maxAttendees: 50,
         name: "Original Listing",
@@ -186,7 +186,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(updated?.unitPrice).toBe(1500);
     });
 
-    test("listingsTable.update returns null for non-existent listing", async () => {
+    it("listingsTable.update returns null for non-existent listing", async () => {
       const result = await updateListing(999, {
         maxAttendees: 50,
         name: "Non Existent",
@@ -198,7 +198,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(result).toBeNull();
     });
 
-    test("listingsTable.update can set unit_price to zero", async () => {
+    it("listingsTable.update can set unit_price to zero", async () => {
       const created = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -219,7 +219,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
   });
 
   describe("slug", () => {
-    test("isSlugTaken with excludeListingId excludes that listing", async () => {
+    it("isSlugTaken with excludeListingId excludes that listing", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         name: "Slug Taken Test",

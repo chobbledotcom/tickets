@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -54,7 +54,7 @@ describe("email config resolution", () => {
   });
 
   describe("getEmailConfig", () => {
-    test("prefers the stored from address over the business email", () => {
+    it("prefers the stored from address over the business email", () => {
       overrideSiteEmail({ business_email: "owner@example.com" });
       expect(getEmailConfig()).toEqual({
         apiKey: "site-key",
@@ -63,7 +63,7 @@ describe("email config resolution", () => {
       });
     });
 
-    test("falls back to the business email when no from address is stored", () => {
+    it("falls back to the business email when no from address is stored", () => {
       overrideSiteEmail({
         business_email: "owner@example.com",
         email_from_address: "",
@@ -71,22 +71,22 @@ describe("email config resolution", () => {
       expect(getEmailConfig()?.fromAddress).toBe("owner@example.com");
     });
 
-    test("is null while no provider is stored", () => {
+    it("is null while no provider is stored", () => {
       overrideSiteEmail({ email_provider: "" });
       expect(getEmailConfig()).toBeNull();
     });
 
-    test("is null while the api key is missing", () => {
+    it("is null while the api key is missing", () => {
       overrideSiteEmail({ email_api_key: "" });
       expect(getEmailConfig()).toBeNull();
     });
 
-    test("is null while no address is available", () => {
+    it("is null while no address is available", () => {
       overrideSiteEmail({ email_from_address: "" });
       expect(getEmailConfig()).toBeNull();
     });
 
-    test("throws on an unknown stored provider", () => {
+    it("throws on an unknown stored provider", () => {
       overrideSiteEmail({ email_provider: "imap" });
       expect(() => getEmailConfig()).toThrow(
         "Unknown stored email provider: imap",
@@ -95,17 +95,17 @@ describe("email config resolution", () => {
   });
 
   describe("getHostEmailConfig", () => {
-    test("reads the HOST_EMAIL_* environment", () => {
+    it("reads the HOST_EMAIL_* environment", () => {
       using _env = withEnv(hostEnv);
       expect(hostEmail.getHostConfig()).toEqual(hostConfig);
     });
 
-    test("is null while any host variable is missing", () => {
+    it("is null while any host variable is missing", () => {
       using _env = withEnv({ ...hostEnv, HOST_EMAIL_API_KEY: undefined });
       expect(hostEmail.getHostConfig()).toBeNull();
     });
 
-    test("logs and refuses an unknown host provider", () => {
+    it("logs and refuses an unknown host provider", () => {
       using _env = withEnv({ ...hostEnv, HOST_EMAIL_PROVIDER: "imap" });
       using errors = stub(console, "error");
       expect(hostEmail.getHostConfig()).toBeNull();
@@ -117,7 +117,7 @@ describe("email config resolution", () => {
   });
 
   describe("getActiveEmailConfig", () => {
-    test("prefers the site config over the host config", () => {
+    it("prefers the site config over the host config", () => {
       using _env = withEnv(hostEnv);
       overrideSiteEmail();
       expect(getActiveEmailConfig()).toEqual({
@@ -127,7 +127,7 @@ describe("email config resolution", () => {
       });
     });
 
-    test("falls back to the host config when the site has none", () => {
+    it("falls back to the host config when the site has none", () => {
       using _env = withEnv(hostEnv);
       overrideSiteEmail({ email_provider: "" });
       expect(getActiveEmailConfig()).toEqual(hostConfig);
@@ -136,14 +136,14 @@ describe("email config resolution", () => {
 });
 
 describeWithEnv("getEmailConfig", { db: true }, () => {
-  test("returns null when no provider configured", async () => {
+  it("returns null when no provider configured", async () => {
     settings.invalidateCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
     const config = await getEmailConfig();
     expect(config).toBeNull();
   });
 
-  test("returns config when all settings present", async () => {
+  it("returns config when all settings present", async () => {
     await configureTestEmail();
 
     const config = await getEmailConfig();
@@ -154,7 +154,7 @@ describeWithEnv("getEmailConfig", { db: true }, () => {
     });
   });
 
-  test("returns null when API key missing", async () => {
+  it("returns null when API key missing", async () => {
     await settings.update.email.provider("resend");
     await settings.update.email.fromAddress("from@test.com");
     settings.invalidateCache();
@@ -164,7 +164,7 @@ describeWithEnv("getEmailConfig", { db: true }, () => {
     expect(config).toBeNull();
   });
 
-  test("falls back to business email when from address not set", async () => {
+  it("falls back to business email when from address not set", async () => {
     await settings.update.email.provider("resend");
     await settings.update.email.apiKey("test-key");
     await updateBusinessEmail("biz@example.com");
@@ -179,7 +179,7 @@ describeWithEnv("getEmailConfig", { db: true }, () => {
     });
   });
 
-  test("returns null when neither from address nor business email set", async () => {
+  it("returns null when neither from address nor business email set", async () => {
     await settings.update.email.provider("resend");
     await settings.update.email.apiKey("test-key");
     settings.invalidateCache();
@@ -200,23 +200,23 @@ describeWithEnv(
     },
   },
   () => {
-    test("returns null when no env vars set", () => {
+    it("returns null when no env vars set", () => {
       expect(hostEmail.getHostConfig()).toBeNull();
     });
 
-    test("returns null when HOST_EMAIL_PROVIDER missing", () => {
+    it("returns null when HOST_EMAIL_PROVIDER missing", () => {
       Deno.env.set("HOST_EMAIL_API_KEY", "key-123");
       Deno.env.set("HOST_EMAIL_FROM_ADDRESS", "noreply@example.com");
       expect(hostEmail.getHostConfig()).toBeNull();
     });
 
-    test("returns null when HOST_EMAIL_API_KEY missing", () => {
+    it("returns null when HOST_EMAIL_API_KEY missing", () => {
       Deno.env.set("HOST_EMAIL_PROVIDER", "resend");
       Deno.env.set("HOST_EMAIL_FROM_ADDRESS", "noreply@example.com");
       expect(hostEmail.getHostConfig()).toBeNull();
     });
 
-    test("returns null when HOST_EMAIL_FROM_ADDRESS missing", () => {
+    it("returns null when HOST_EMAIL_FROM_ADDRESS missing", () => {
       Deno.env.set("HOST_EMAIL_PROVIDER", "resend");
       Deno.env.set("HOST_EMAIL_API_KEY", "key-123");
       expect(hostEmail.getHostConfig()).toBeNull();
@@ -230,7 +230,7 @@ describeWithEnv(
       return hostEmail.getHostConfig();
     };
 
-    test("returns config with specified provider", () => {
+    it("returns config with specified provider", () => {
       expect(hostConfigFor("resend")).toEqual({
         apiKey: "key-123",
         fromAddress: "noreply@example.com",
@@ -238,7 +238,7 @@ describeWithEnv(
       });
     });
 
-    test("supports mailgun-eu provider", () => {
+    it("supports mailgun-eu provider", () => {
       expect(hostConfigFor("mailgun-eu")).toEqual({
         apiKey: "key-123",
         fromAddress: "noreply@example.com",
@@ -246,7 +246,7 @@ describeWithEnv(
       });
     });
 
-    test("returns null and logs error for invalid provider", () => {
+    it("returns null and logs error for invalid provider", () => {
       Deno.env.set("HOST_EMAIL_PROVIDER", "mailgun");
       Deno.env.set("HOST_EMAIL_API_KEY", "key-123");
       Deno.env.set("HOST_EMAIL_FROM_ADDRESS", "noreply@example.com");

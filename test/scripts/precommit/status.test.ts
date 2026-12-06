@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
@@ -44,7 +44,7 @@ describe("precommit status producer", () => {
     return found[0]!;
   };
 
-  test("persists transitions without a heartbeat or private data", async () => {
+  it("persists transitions without a heartbeat or private data", async () => {
     using time = new FakeTime("2026-09-10T10:00:00.000Z");
     const createdAt = new Date().toISOString();
     const result = await runWithPrecommitStatus(async (status) => {
@@ -96,7 +96,7 @@ describe("precommit status producer", () => {
     });
   });
 
-  test("retains a failed step completion before the final exit code", async () => {
+  it("retains a failed step completion before the final exit code", async () => {
     const exitCode = await runWithPrecommitStatus(async (status) => {
       expect(await status.runStep("lint", () => Promise.resolve(false))).toBe(
         false,
@@ -109,7 +109,7 @@ describe("precommit status producer", () => {
     expect((await record()).exitCode).toBe(3);
   });
 
-  test("records thrown failures without the error text or a false completion", async () => {
+  it("records thrown failures without the error text or a false completion", async () => {
     const error = new Error("SECRET command args logs");
     await expect(
       runWithPrecommitStatus(async (status) => {
@@ -124,7 +124,7 @@ describe("precommit status producer", () => {
     assert(!JSON.stringify(failed).includes("SECRET"));
   });
 
-  test("records a failure before a step starts", async () => {
+  it("records a failure before a step starts", async () => {
     const error = new Error("Lock failed");
     await expect(
       runWithPrecommitStatus(() => Promise.reject(error), directory),
@@ -133,7 +133,7 @@ describe("precommit status producer", () => {
     expect((await record()).step).toBeNull();
   });
 
-  test("rejects an unknown label before the action or any private write", async () => {
+  it("rejects an unknown label before the action or any private write", async () => {
     let called = false;
     await expect(
       runWithPrecommitStatus(async (status) => {
@@ -150,7 +150,7 @@ describe("precommit status producer", () => {
     assert(!JSON.stringify(await record()).includes("SECRET"));
   });
 
-  test("retains completed checks when the push fails", async () => {
+  it("retains completed checks when the push fails", async () => {
     const error = new Error("Push failed");
     await expect(
       runWithPrecommitStatus(async (status) => {
@@ -170,7 +170,7 @@ describe("precommit status producer", () => {
     expect((await record()).stepCompletedAt).not.toBeNull();
   });
 
-  test("keeps separate queued records while the real lock serialises checks", async () => {
+  it("keeps separate queued records while the real lock serialises checks", async () => {
     const lock = precommitLockAt(join(directory, "checks.lock"));
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -217,7 +217,7 @@ describe("precommit status producer", () => {
     expect(pushes).toBe(2);
   });
 
-  test("replaces complete JSON atomically and removes temporary files", async () => {
+  it("replaces complete JSON atomically and removes temporary files", async () => {
     const rename = Deno.rename;
     const previous: Array<string | null> = [];
     using _rename = stub(Deno, "rename", async (oldPath, newPath) => {
@@ -241,7 +241,7 @@ describe("precommit status producer", () => {
     expect(entries).toHaveLength(1);
   });
 
-  test("surfaces atomic write failures without a partial record", async () => {
+  it("surfaces atomic write failures without a partial record", async () => {
     const error = new Error("Disk failure");
     using _rename = stub(Deno, "rename", () => Promise.reject(error));
     await expect(

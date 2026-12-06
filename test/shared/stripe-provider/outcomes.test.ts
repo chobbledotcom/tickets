@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
@@ -37,14 +37,14 @@ const paymentIntent = (
 
 describeStripe("Stripe provider outcomes", () => {
   describe("readPaymentIntent", () => {
-    test("names an unconfigured provider", async () => {
+    it("names an unconfigured provider", async () => {
       expect(await stripeApi.readPaymentIntent("pi_refund")).toEqual({
         reason: "not_configured",
         status: "unavailable",
       });
     });
 
-    test("returns the matching intent", async () => {
+    it("returns the matching intent", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -60,7 +60,7 @@ describeStripe("Stripe provider outcomes", () => {
       );
     });
 
-    test("refuses an intent with a different id", async () => {
+    it("refuses an intent with a different id", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -102,7 +102,7 @@ describeStripe("Stripe provider outcomes", () => {
         { status: "missing" },
       ],
     ] as const) {
-      test(`classifies ${error.name}: ${JSON.stringify(expected)}`, async () => {
+      it(`classifies ${error.name}: ${JSON.stringify(expected)}`, async () => {
         const client = await stripeClient();
         await withMocks(
           () =>
@@ -118,7 +118,7 @@ describeStripe("Stripe provider outcomes", () => {
       });
     }
 
-    test("lets unexpected implementation errors propagate", async () => {
+    it("lets unexpected implementation errors propagate", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -135,7 +135,7 @@ describeStripe("Stripe provider outcomes", () => {
   });
 
   describe("readCharge", () => {
-    test("normalises charge money", async () => {
+    it("normalises charge money", async () => {
       using _read = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve({ resource: paymentIntent(), status: "found" }),
       );
@@ -145,7 +145,7 @@ describeStripe("Stripe provider outcomes", () => {
       });
     });
 
-    test("keeps a partial refund amount", async () => {
+    it("keeps a partial refund amount", async () => {
       using _read = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve({
           resource: paymentIntent({
@@ -160,7 +160,7 @@ describeStripe("Stripe provider outcomes", () => {
       });
     });
 
-    test("uses the amount captured instead of the amount intended", async () => {
+    it("uses the amount captured instead of the amount intended", async () => {
       using _read = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve({
           resource: paymentIntent({
@@ -180,7 +180,7 @@ describeStripe("Stripe provider outcomes", () => {
       ["unpaid", capturedCharge({ paid: false })],
       ["pending", capturedCharge({ status: "pending" })],
     ] as const) {
-      test(`refuses a ${state} latest charge`, async () => {
+      it(`refuses a ${state} latest charge`, async () => {
         using _read = stub(stripeApi, "readPaymentIntent", () =>
           Promise.resolve({
             resource: paymentIntent({ latest_charge: latestCharge }),
@@ -194,7 +194,7 @@ describeStripe("Stripe provider outcomes", () => {
       });
     }
 
-    test("refuses an intent without its documented charge", async () => {
+    it("refuses an intent without its documented charge", async () => {
       using _read = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve({
           resource: paymentIntent({ latest_charge: null }),
@@ -207,7 +207,7 @@ describeStripe("Stripe provider outcomes", () => {
       });
     });
 
-    test("refuses malformed charge money", async () => {
+    it("refuses malformed charge money", async () => {
       using _read = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve({
           resource: paymentIntent({
@@ -227,7 +227,7 @@ describeStripe("Stripe provider outcomes", () => {
       { reason: "timeout", status: "unavailable" },
       { reason: "mismatched_id", status: "invalid" },
     ] as const satisfies ProviderRead<never>[]) {
-      test(`preserves ${read.status} reads`, async () => {
+      it(`preserves ${read.status} reads`, async () => {
         using _read = stub(stripeApi, "readPaymentIntent", () =>
           Promise.resolve(read),
         );

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import {
@@ -123,7 +123,7 @@ const chosenNow = async (app: App, choice: Choice): Promise<string> =>
 
 for (const choice of CHOICES) {
   describeWithEnv(`the setting ${choice.action}`, { db: true }, () => {
-    test("the page asks the question, with the starting choice chosen", async () => {
+    it("the page asks the question, with the starting choice chosen", async () => {
       const app = await loggedIn();
       const page = await app.get(choice.page);
       expect(page.status).toBe(200);
@@ -131,7 +131,7 @@ for (const choice of CHOICES) {
       expect(chosenValue(page.html, choice)).toBe(choice.start);
     });
 
-    test("a new choice saves, says so beside its form, and stays chosen", async () => {
+    it("a new choice saves, says so beside its form, and stays chosen", async () => {
       const app = await loggedIn();
       const sent = await pick(app, choice, choice.other);
       const to = new URL(redirectOf(sent), "http://localhost");
@@ -143,7 +143,7 @@ for (const choice of CHOICES) {
       expect(await chosenNow(app, choice)).toBe(choice.other);
     });
 
-    test("the starting choice saves again after a change", async () => {
+    it("the starting choice saves again after a change", async () => {
       const app = await loggedIn();
       await pick(app, choice, choice.other);
       const back = await followed(app, await pick(app, choice, choice.start));
@@ -170,7 +170,7 @@ for (const [choice, messageKey] of REFUSALS) {
   describeWithEnv(`the setting ${choice.action}`, { db: true }, () => {
     describe("refuses a value it does not offer", () => {
       for (const value of ["nonsense", null]) {
-        test(`refuses ${value ?? "no value"} and keeps the saved choice`, async () => {
+        it(`refuses ${value ?? "no value"} and keeps the saved choice`, async () => {
           const app = await loggedIn();
           const sent = await send(app, choice, { [choice.field]: value });
           expect((await followed(app, sent)).html).toContain(t(messageKey));
@@ -185,7 +185,7 @@ describeWithEnv("the underline links box", { db: true }, () => {
   const underlined = async (app: App): Promise<boolean> =>
     boxTicked((await app.get(THEME.page)).html, "underlineLinks");
 
-  test("a ticked box saves, and an unticked box saves again", async () => {
+  it("a ticked box saves, and an unticked box saves again", async () => {
     const app = await loggedIn();
     expect(await underlined(app)).toBe(false);
 

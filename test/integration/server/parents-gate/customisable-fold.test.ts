@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectCapturedItemPriced } from "#test-utils/checkout.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -40,7 +40,7 @@ describeWithEnv(
   "server > parents gate > customisable duration fold",
   { db: true, triggers: true },
   () => {
-    test("an order needing two distinct customisable durations is rejected", async () => {
+    it("an order needing two distinct customisable durations is rejected", async () => {
       // A customisable page listing booked at 2 days, alongside a fixed-3-day
       // parent whose customisable child must inherit 3 days — the single
       // CheckoutIntent.dayCount can't represent both, so reject.
@@ -72,7 +72,7 @@ describeWithEnv(
       await expectRejectedBooking(res, parent.id);
     });
 
-    test("a customisable child inherits the fixed daily parent's duration", async () => {
+    it("a customisable child inherits the fixed daily parent's duration", async () => {
       // A fixed 3-day daily parent; its customisable child must be priced and
       // booked for 3 days (the parent's resolved duration), not the default 1.
       const { parent } = await makeCustomisableDailyParent();
@@ -87,7 +87,7 @@ describeWithEnv(
       assertStringIncludes(html, "£30");
     });
 
-    test("a customisable child under a non-customisable parent marks the order customisable (dayCount carried)", async () => {
+    it("a customisable child under a non-customisable parent marks the order customisable (dayCount carried)", async () => {
       // The page listing is a FIXED 3-day daily parent — NOT customisable — so the
       // order's base `hasCustomisable` is false. Folding its customisable child
       // (which inherits the 3-day span) must flip the order to customisable, so the
@@ -118,7 +118,7 @@ describeWithEnv(
       }
     });
 
-    test("two customisable lines sharing one inherited duration price once, not doubled", async () => {
+    it("two customisable lines sharing one inherited duration price once, not doubled", async () => {
       // A customisable PAGE listing seeds the order's single shared duration with
       // the chosen day_count (2); its customisable child inherits the SAME 2-day
       // duration and folds at it. The order's day count must stay 2 — the one
@@ -154,7 +154,7 @@ describeWithEnv(
       assert(!html.includes("£0"));
     });
 
-    test("a customisable parent's child folds at the parent's chosen duration", async () => {
+    it("a customisable parent's child folds at the parent's chosen duration", async () => {
       // The parent is customisable; its standard child folds dateless and the
       // parent's resolved duration is the buyer's chosen day_count.
       const { parent, child } = await makeParent({
@@ -175,7 +175,7 @@ describeWithEnv(
       await expectFoldedLine(child, 1);
     });
 
-    test("a customisable daily child validates its inherited span against its calendar", async () => {
+    it("a customisable daily child validates its inherited span against its calendar", async () => {
       // A daily parent with a customisable daily child: the child folds only when
       // its inherited multi-day span is bookable on its own calendar.
       const { parent, child } = await makeParent({
@@ -208,7 +208,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(child.id)).length).toBe(1);
     });
 
-    test("a fixed daily child whose span differs from the chosen duration is rejected", async () => {
+    it("a fixed daily child whose span differs from the chosen duration is rejected", async () => {
       // A customisable daily parent offering 1 or 3 days, with a fixed 3-day
       // daily child. A 1-day booking can't fold the 3-day child (its span would
       // not match the parent's), so the parent is sold out.
@@ -228,7 +228,7 @@ describeWithEnv(
       );
     });
 
-    test("a fixed daily child whose span matches the chosen duration folds", async () => {
+    it("a fixed daily child whose span matches the chosen duration folds", async () => {
       // The same parent + fixed 3-day child, booked for a 3-day span: the
       // child's span matches the parent's chosen duration, so it folds fine.
       const { parent, child } = await makeFixedDailyChildParent();

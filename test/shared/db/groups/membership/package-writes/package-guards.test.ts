@@ -3,7 +3,7 @@
  *  membership.test.ts so each file stays under the ~400-line target. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import {
   assignListingsToGroup,
@@ -46,7 +46,7 @@ describeWithEnv(
   "db > groups > writePackageMembersTx guards",
   { db: true },
   () => {
-    test("reads only package flags from the transaction view", async () => {
+    it("reads only package flags from the transaction view", async () => {
       const ordinary = await createTestGroup({ name: "Flag reader ordinary" });
       const hidden = await createHiddenPackageGroup("Flag reader hidden");
 
@@ -63,7 +63,7 @@ describeWithEnv(
       ]);
     });
 
-    test("writePackageMembersTx rolls back un-packaging a sold hidden package", async () => {
+    it("writePackageMembersTx rolls back un-packaging a sold hidden package", async () => {
       const { group } = await createSoldPackageMember(
         "Tx block unpackage",
         true,
@@ -83,7 +83,7 @@ describeWithEnv(
       ).rejects.toThrow(t("error.sold_hidden_package"));
     });
 
-    test("writePackageMembersTx allows un-packaging a sold visible package", async () => {
+    it("writePackageMembersTx allows un-packaging a sold visible package", async () => {
       const { group } = await createSoldPackageMember(
         "Tx visible unpackage",
         false,
@@ -93,7 +93,7 @@ describeWithEnv(
       expect(await runAndFirstPrice(group.id, existing, false)).toBeNull();
     });
 
-    test("writePackageMembersTx clears submitted members while un-packaging", async () => {
+    it("writePackageMembersTx clears submitted members while un-packaging", async () => {
       const group = await createHiddenPackageGroup("Tx ok unpackage");
       const member = await createTestListing({
         groupId: group.id,
@@ -111,7 +111,7 @@ describeWithEnv(
       ).toBeNull();
     });
 
-    test("writePackageMembersTx allows keeping a sold hidden package packaged", async () => {
+    it("writePackageMembersTx allows keeping a sold hidden package packaged", async () => {
       const { group, member } = await createSoldPackageMember(
         "Tx stay package",
         true,
@@ -136,7 +136,7 @@ describeWithEnv(
       expect(prices[0]!.packagePrice).toBe(700);
     });
 
-    test("writePackageMembersTx rechecks package member rules for an existing package", async () => {
+    it("writePackageMembersTx rechecks package member rules for an existing package", async () => {
       const group = await createHiddenPackageGroup("Tx recheck members");
       const parent = await createTestListing({
         groupId: group.id,
@@ -163,7 +163,7 @@ describeWithEnv(
       );
     });
 
-    test("a group becoming a hidden package rechecks its member edges", async () => {
+    it("a group becoming a hidden package rechecks its member edges", async () => {
       const group = await createTestGroup({ name: "New Hidden Package" });
       const parent = await createTestListing({ name: "New Package Parent" });
       const child = await createTestListing({ name: "New Package Child" });
@@ -191,7 +191,7 @@ describeWithEnv(
       });
     });
 
-    test("a deleted package group leaves not-found handling to its caller", async () => {
+    it("a deleted package group leaves not-found handling to its caller", async () => {
       await expect(
         withTransaction((tx) =>
           writePackageMembersTx(
@@ -202,10 +202,10 @@ describeWithEnv(
             undefined,
           ),
         ),
-      ).resolves.toBeUndefined();
+      ).resolves.toBe(undefined);
     });
 
-    test("writePackageMembersTx rechecks final members for an ordinary group", async () => {
+    it("writePackageMembersTx rechecks final members for an ordinary group", async () => {
       const group = await createTestGroup({ name: "Ordinary Plan Guard" });
       await createPlanMemberWithGroup(group.id, "Ordinary Guard Plan");
 
@@ -225,7 +225,7 @@ describeWithEnv(
       });
     });
 
-    test("writePackageMembersTx rechecks final members for a package conversion", async () => {
+    it("writePackageMembersTx rechecks final members for a package conversion", async () => {
       const group = await createTestGroup({ name: "Conversion Plan Guard" });
       await createPlanMemberWithGroup(group.id, "Conversion Guard Plan");
 

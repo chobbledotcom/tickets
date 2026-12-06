@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -38,7 +38,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server bulk email > notes and history", { db: true }, () => {
   describe("draft helpers", () => {
-    test("a malformed stored draft is treated as absent", async () => {
+    it("a malformed stored draft is treated as absent", async () => {
       await settings.setForTest({
         bulk_email_draft: await encryptWithOwnerKey(
           "{not valid draft json",
@@ -49,7 +49,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       expectRedirect(response, "/admin/emails");
     });
 
-    test("a valid stored draft renders the preview", async () => {
+    it("a valid stored draft renders the preview", async () => {
       useResend();
       const listing = await seedListingWithAttendees();
       await seedDraft({
@@ -99,7 +99,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
     };
 
-    test("preview reports never-contacted recipients", async () => {
+    it("preview reports never-contacted recipients", async () => {
       useResend();
       const listing = await seedListingWithAttendees();
       const html = await previewListing(listing);
@@ -109,7 +109,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
     });
 
-    test("a send records a contact, surfaced on the next preview", async () => {
+    it("a send records a contact, surfaced on the next preview", async () => {
       useResend();
       const listing = await seedListingWithAttendees();
       await adminFormPost("/admin/emails/preview", {
@@ -134,7 +134,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
     });
 
-    test("the attendee page shows per-channel stats, counts and markdown notes", async () => {
+    it("the attendee page shows per-channel stats, counts and markdown notes", async () => {
       useResend();
       const listing = await createTestListing({
         maxAttendees: 5,
@@ -206,7 +206,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       assert(!after.includes("**Email VIP** customer"));
     });
 
-    test("the Previous bookings table lists other bookings by the same contact", async () => {
+    it("the Previous bookings table lists other bookings by the same contact", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Repeat",
@@ -256,7 +256,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       assert(!html.includes(`<a href="/admin/attendees/${second.id}">`));
     });
 
-    test("a previous booking edited down to no real lines is not shown", async () => {
+    it("a previous booking edited down to no real lines is not shown", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Emptyable",
@@ -298,7 +298,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       assert(!html.includes(`/admin/attendees/${emptied.id}`));
     });
 
-    test("changing an attendee's email moves its Previous bookings link", async () => {
+    it("changing an attendee's email moves its Previous bookings link", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Movable",
@@ -341,7 +341,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
     });
 
-    test("adding an email to an existing booking links it to that contact", async () => {
+    it("adding an email to an existing booking links it to that contact", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Added Contact",
@@ -368,7 +368,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       assertStringIncludes(html, `/admin/attendees/${added.id}`);
     });
 
-    test("editing a placeholder into a real booking links its token", async () => {
+    it("editing a placeholder into a real booking links its token", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "First Real",
@@ -402,7 +402,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
     });
 
-    test("a placeholder edited to a real booking links its token when no contact row exists yet", async () => {
+    it("a placeholder edited to a real booking links its token when no contact row exists yet", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Fresh Contact",
@@ -444,7 +444,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
     });
 
-    test("editing unrelated attendee fields skips unchanged contact token repair", async () => {
+    it("editing unrelated attendee fields skips unchanged contact token repair", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Plain Edit",

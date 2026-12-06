@@ -5,7 +5,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobsForListings } from "#db/attendees/pii.ts";
 import { getListingsNotInGroup } from "#db/groups/candidates.ts";
 import {
@@ -147,7 +147,7 @@ describeWithEnv(
     ];
 
     for (const surface of SURFACES) {
-      test(`the ${surface.name} shows no listing date`, async () => {
+      it(`the ${surface.name} shows no listing date`, async () => {
         const listing = await dailyListingWithStoredDate();
         const rendered = await surface.rendered(listing.id);
         for (const token of DATE_TOKENS) {
@@ -156,7 +156,7 @@ describeWithEnv(
       });
     }
 
-    test("the public API reports no date", async () => {
+    it("the public API reports no date", async () => {
       const listing = await dailyListingWithStoredDate();
       await settings.update.showPublicApi(true);
       const response = await handleRequest(
@@ -169,14 +169,14 @@ describeWithEnv(
       expect(publicListing.date).toBeNull();
     });
 
-    test("the sort keys read an empty date", async () => {
+    it("the sort keys read an empty date", async () => {
       const listing = await dailyListingWithStoredDate();
       const { listings } = await loadSortedListings();
       const sorted = listings.find((entry) => entry.id === listing.id)!;
       expect(sorted.date).toBe("");
     });
 
-    test("the upcoming bulk-email audience still covers a daily listing whose stored date has passed", async () => {
+    it("the upcoming bulk-email audience still covers a daily listing whose stored date has passed", async () => {
       const listing = await dailyListingWithStoredDate();
       await createTestAttendeeDirect(
         listing.id,
@@ -195,13 +195,13 @@ describeWithEnv(
       assert(blobs.includes(ownBlob));
     });
 
-    test("the derived dated fact is false while the listing is daily", async () => {
+    it("the derived dated fact is false while the listing is daily", async () => {
       const listing = await dailyListingWithStoredDate();
       const effective = (await getListingWithCount(listing.id))!;
       expect(dimensionsOf(effective).dated).toBe(false);
     });
 
-    test("the effective read empties the date and the stored read keeps it", async () => {
+    it("the effective read empties the date and the stored read keeps it", async () => {
       const listing = await dailyListingWithStoredDate();
       expect((await getListingWithCount(listing.id))!.date).toBe("");
       expect((await getStoredListingWithCount(listing.id))!.date).toBe(
@@ -209,14 +209,14 @@ describeWithEnv(
       );
     });
 
-    test("the narrow group-candidate read empties the date", async () => {
+    it("the narrow group-candidate read empties the date", async () => {
       const listing = await dailyListingWithStoredDate();
       const group = await createTestGroup({ name: "Candidates" });
       const candidates = await getListingsNotInGroup(group.id);
       expect(candidates.find((row) => row.id === listing.id)!.date).toBe("");
     });
 
-    test("saving a daily listing with an empty date keeps the stored date", async () => {
+    it("saving a daily listing with an empty date keeps the stored date", async () => {
       const listing = await createTestListing({ date: STORED_DATE });
       await updateTestListing(listing.id, { date: "", listingType: "daily" });
       expect((await getStoredListingWithCount(listing.id))!.date).toBe(
@@ -224,7 +224,7 @@ describeWithEnv(
       );
     });
 
-    test("saving a daily listing with a typed date writes it", async () => {
+    it("saving a daily listing with a typed date writes it", async () => {
       const listing = await dailyListingWithStoredDate();
       await updateTestListing(listing.id, { date: "2021-01-01T10:00" });
       expect((await getStoredListingWithCount(listing.id))!.date).toBe(
@@ -232,7 +232,7 @@ describeWithEnv(
       );
     });
 
-    test("a standard listing still clears its date", async () => {
+    it("a standard listing still clears its date", async () => {
       const listing = await createTestListing({ date: STORED_DATE });
       await updateTestListing(listing.id, { date: "" });
       expect((await getStoredListingWithCount(listing.id))!.date).toBe("");
@@ -252,21 +252,21 @@ describeWithEnv(
       return (await getStoredListingWithCount(listing.id))!.date;
     };
 
-    test("the admin API keeps the stored date on an empty-date update of a daily listing", async () => {
+    it("the admin API keeps the stored date on an empty-date update of a daily listing", async () => {
       const listing = await dailyListingWithStoredDate();
       expect(await storedDateAfterApiPut(listing, { date: "" })).toBe(
         "2020-06-15T18:00:00.000Z",
       );
     });
 
-    test("the admin API keeps the stored date when an update omits it", async () => {
+    it("the admin API keeps the stored date when an update omits it", async () => {
       const listing = await dailyListingWithStoredDate();
       expect(await storedDateAfterApiPut(listing, { name: listing.name })).toBe(
         "2020-06-15T18:00:00.000Z",
       );
     });
 
-    test("switching the type back to standard restores the date on every reader", async () => {
+    it("switching the type back to standard restores the date on every reader", async () => {
       const listing = await createTestListing({ date: STORED_DATE });
       await updateTestListing(listing.id, { date: "", listingType: "daily" });
       await updateTestListing(listing.id, {

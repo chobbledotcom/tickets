@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   AttendeeCreationFailureReasonSchema,
@@ -37,7 +37,7 @@ describe("attendee failure schemas", () => {
   ] as const;
 
   for (const testCase of cases) {
-    test(testCase.name, () => {
+    it(testCase.name, () => {
       expect(v.is(testCase.schema, testCase.reason)).toBe(testCase.accepted);
     });
   }
@@ -88,7 +88,7 @@ describe("attendeeFailureFormatter", () => {
   });
 
   for (const testCase of FORMAT_CASES) {
-    test(testCase.name, () => {
+    it(testCase.name, () => {
       expect(format(testCase.reason, testCase.listingName)).toBe(
         testCase.expected,
       );
@@ -103,15 +103,15 @@ describe("refusedOrderItem", () => {
   ];
   const idOf = (item: { listingId: number }) => item.listingId;
 
-  test("names the first item the failure says is out of room", () => {
+  it("names the first item the failure says is out of room", () => {
     expect(refusedOrderItem(items, idOf, [20]).name).toBe("second");
   });
 
-  test("falls back to the order's first item when none is named", () => {
+  it("falls back to the order's first item when none is named", () => {
     expect(refusedOrderItem(items, idOf, []).name).toBe("first");
   });
 
-  test("throws for an order with no items", () => {
+  it("throws for an order with no items", () => {
     expect(() => refusedOrderItem([], idOf, [])).toThrow(
       "A refused order carries no items to name",
     );

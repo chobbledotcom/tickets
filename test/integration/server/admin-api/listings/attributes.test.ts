@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { handleRequest } from "#routes";
@@ -19,7 +19,7 @@ import {
 
 describeWithAttributes("Admin API - Listings", { db: true }, () => {
   describe("attribute_option_ids on listing writes", () => {
-    test("creates a listing with its attribute selection", async () => {
+    it("creates a listing with its attribute selection", async () => {
       const attribute = await createTestAttribute("Player Count");
       const option = await createTestAttributeOption(
         attribute.id,
@@ -44,7 +44,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       ]);
     });
 
-    test("rejects an unknown option id instead of storing a smaller selection", async () => {
+    it("rejects an unknown option id instead of storing a smaller selection", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -63,7 +63,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("rejects non-integer entries like group_ids", async () => {
+    it("rejects non-integer entries like group_ids", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -82,7 +82,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("replaces the selection on update and keeps it when absent", async () => {
+    it("replaces the selection on update and keeps it when absent", async () => {
       const attribute = await createTestAttribute("Game Length");
       const first = await createTestAttributeOption(
         attribute.id,
@@ -138,7 +138,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       expect(await listingAttributeOptions.getIds(listingId)).toEqual([]);
     });
 
-    test("accepts options created moments earlier without a replica read", async () => {
+    it("accepts options created moments earlier without a replica read", async () => {
       // The importer creates options and immediately creates a listing that
       // selects them. The existence check shares the link write's transaction
       // (the primary), so the fresh ids pass with no replica read to lag.
@@ -161,7 +161,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("refuses a manager's write that carries attribute_option_ids", async () => {
+    it("refuses a manager's write that carries attribute_option_ids", async () => {
       // Attribute assignment is owner-only in the dashboard, so a manager (or
       // any non-owner) cannot set it through the listing routes either.
       const attribute = await createTestAttribute("Game Length");
@@ -193,7 +193,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       expect(body.error).toBe("attribute_option_ids is owner-only");
     });
 
-    test("accepts an owner's write that carries attribute_option_ids", async () => {
+    it("accepts an owner's write that carries attribute_option_ids", async () => {
       const attribute = await createTestAttribute("Game Length");
       const option = await createTestAttributeOption(
         attribute.id,
@@ -221,7 +221,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
       expect(response.status).toBe(201);
     });
 
-    test("an update that omits the field never reads the stored links", async () => {
+    it("an update that omits the field never reads the stored links", async () => {
       // The stored selection must not flow back through persistence on an
       // unrelated update: a lagging read would restore a stale selection.
       // Stub the link read to fail; the update must not touch it.

@@ -3,7 +3,7 @@
 // fast-check runs each property with a fixed seed and run count, so every run
 // generates the same cases.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as fc from "fast-check";
 import { sql, sqlList } from "#db/sql.ts";
 
@@ -26,7 +26,7 @@ const slotNumbers = (text: string): number[] =>
   [...text.matchAll(/\?(\d+)/g)].map((match) => Number(match[1]));
 
 describe("sql properties", () => {
-  test("the slots are 1 to the argument count, with no gap", () => {
+  it("the slots are 1 to the argument count, with no gap", () => {
     fc.assert(
       fc.property(arbitraryValues(), (values) => {
         const statement = sql`SELECT ${sqlList(values)}`;
@@ -38,7 +38,7 @@ describe("sql properties", () => {
     );
   });
 
-  test("each place reads back the value that was written there", () => {
+  it("each place reads back the value that was written there", () => {
     fc.assert(
       fc.property(arbitraryValues(), (values) => {
         const statement = sql`SELECT ${sqlList(values)}`;
@@ -50,7 +50,7 @@ describe("sql properties", () => {
     );
   });
 
-  test("no value changes the text around the slots", () => {
+  it("no value changes the text around the slots", () => {
     fc.assert(
       fc.property(arbitraryValues(), (values) => {
         const { sql: text } = sql`SELECT ${sqlList(values)} FROM t`;
@@ -62,7 +62,7 @@ describe("sql properties", () => {
     );
   });
 
-  test("a statement inside another keeps the same values in the same places", () => {
+  it("a statement inside another keeps the same values in the same places", () => {
     fc.assert(
       fc.property(arbitraryValues(), arbitraryValues(), (first, second) => {
         const whole = sql`${sqlList(first)} | ${sqlList(second)}`;

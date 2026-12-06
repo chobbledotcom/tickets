@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { parseProductFile } from "#cli/product-catalog/parse.ts";
 import {
@@ -53,7 +53,7 @@ options:
     name: "8 Lane Reindeer Racing Hire",
   };
 
-  test("builds the listing body from the rental options", () => {
+  it("builds the listing body from the rental options", () => {
     expect(
       listingApiBody(
         checkedListingData(sampleProduct.filename, listingData(sampleProduct)),
@@ -62,7 +62,7 @@ options:
     ).toEqual(sampleBody);
   });
 
-  test("builds listing data that the admin schema accepts and the API body it maps to", () => {
+  it("builds listing data that the admin schema accepts and the API body it maps to", () => {
     const parsed = v.safeParse(ListingDataSchema, listingData(sampleProduct));
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -74,7 +74,7 @@ options:
     ).toEqual(sampleBody);
   });
 
-  test("caps the listing quantity at the strictest option", () => {
+  it("caps the listing quantity at the strictest option", () => {
     const product = parseProductFile(
       "a.md",
       [
@@ -101,7 +101,7 @@ options:
     expect(body.max_attendees).toBe(2);
   });
 
-  test("refuses a listing data key that no listing field names", () => {
+  it("refuses a listing data key that no listing field names", () => {
     // The adapter guards the wire body against a key the transfer type does
     // not carry. A caller can only reach it with a value the type does not
     // describe, so the test supplies one.
@@ -114,7 +114,7 @@ options:
     ).toThrow("hidde is not a listing field; add it to the table or omit it");
   });
 
-  test("omits a listing field whose value is undefined", () => {
+  it("omits a listing field whose value is undefined", () => {
     // The optional field can carry an own key with an undefined value at
     // runtime, which the adapter must not put on the wire.
     const data = listingData(sampleProduct);
@@ -130,7 +130,7 @@ options:
     expect("description" in body).toBe(false);
   });
 
-  test("refuses a product whose day price is above its duration", () => {
+  it("refuses a product whose day price is above its duration", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     // A product whose duration is shorter than one priced day would store a
     // price the admin importer refuses. The CLI must refuse it too.

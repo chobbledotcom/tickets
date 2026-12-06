@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
 import { addMonthsIso } from "#shared/dates.ts";
@@ -44,7 +44,7 @@ describeWithEnv(
     };
 
     describe("assignAndNotifyBuiltSites", () => {
-      test("assigns one site per booking and sends email", async () => {
+      it("assigns one site per booking and sends email", async () => {
         await insertSitesAAndB();
 
         await assignAndNotifyBuiltSites([siteEntry({ quantity: 2 })]);
@@ -56,7 +56,7 @@ describeWithEnv(
         expect(suite.fetchStub.calls.length).toBe(1);
       });
 
-      test("skips listings without assign_built_site", async () => {
+      it("skips listings without assign_built_site", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
 
         await assignAndNotifyBuiltSites([
@@ -69,7 +69,7 @@ describeWithEnv(
         expect(suite.fetchStub.calls.length).toBe(0);
       });
 
-      test("combines one buyer's plan listings into one site with summed months", async () => {
+      it("combines one buyer's plan listings into one site with summed months", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2005");
         await insertBuiltSite("Site B", "b.test.net", "", "", true, "2006");
 
@@ -107,7 +107,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a no-quantity plan line beside a booked one adds no site and no months", async () => {
+      it("a no-quantity plan line beside a booked one adds no site and no months", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2007");
 
         await assignAndNotifyBuiltSites([
@@ -142,7 +142,7 @@ describeWithEnv(
         return JSON.parse(suite.fetchStub.calls[0]!.args[1].body);
       };
 
-      test("an empty pool keeps the booking and warns the business email", async () => {
+      it("an empty pool keeps the booking and warns the business email", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", false);
         await settings.update.businessEmail("biz@example.com");
         using _build = forbidBuildDuringAssignment();
@@ -176,7 +176,7 @@ describeWithEnv(
         }
       });
 
-      test("one warning email names every buyer the pool could not serve", async () => {
+      it("one warning email names every buyer the pool could not serve", async () => {
         await settings.update.businessEmail("biz@example.com");
         using _build = forbidBuildDuringAssignment();
 
@@ -194,12 +194,12 @@ describeWithEnv(
         }
       });
 
-      test("no-ops for empty entries", async () => {
+      it("no-ops for empty entries", async () => {
         await assignAndNotifyBuiltSites([]);
         expect(suite.fetchStub.calls.length).toBe(0);
       });
 
-      test("leaves later buyers unassigned when the pool runs short", async () => {
+      it("leaves later buyers unassigned when the pool runs short", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
         await settings.update.businessEmail("biz@example.com");
         using _build = forbidBuildDuringAssignment();
@@ -225,7 +225,7 @@ describeWithEnv(
         expect(warning.html.match(/<li>/g)?.length).toBe(2);
       });
 
-      test("sends email with plural subject for multiple sites", async () => {
+      it("sends email with plural subject for multiple sites", async () => {
         await insertSitesAAndB();
 
         // Two buyers in one order, each with their own site.
@@ -247,7 +247,7 @@ describeWithEnv(
         assertStringIncludes(body.subject, "2 new sites");
       });
 
-      test("sends email with singular subject for one site", async () => {
+      it("sends email with singular subject for one site", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
 
         await assignAndNotifyBuiltSites([siteEntry()]);
@@ -255,26 +255,26 @@ describeWithEnv(
         suite.expectLastEmailBody({ subject: "Your new site is ready" });
       });
 
-      test("email links to the assigned site's /setup/ page", async () => {
+      it("email links to the assigned site's /setup/ page", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
 
         const body = await expectSetupEmailBody("https://a.test.net/setup/");
         assertStringIncludes(body.html, "activate your site");
       });
 
-      test("email setup link keeps the scheme when the site URL already has one", async () => {
+      it("email setup link keeps the scheme when the site URL already has one", async () => {
         await insertBuiltSite("Site C", "https://c.test.net/", "", "", true);
 
         await expectSetupEmailBody("https://c.test.net/setup/");
       });
 
-      test("email setup link names a bunny.run site by its stable b-cdn.net address", async () => {
+      it("email setup link names a bunny.run site by its stable b-cdn.net address", async () => {
         await insertBuiltSite("Site D", "newbooking.bunny.run", "", "", true);
 
         await expectSetupEmailBody("https://newbooking.b-cdn.net/setup/");
       });
 
-      test("uses DB email config when available and includes reply-to", async () => {
+      it("uses DB email config when available and includes reply-to", async () => {
         // Configure email via DB settings (not host config) so getEmailConfig()
         // returns non-null, covering the left branch of the ?? operator
         await settings.update.email.provider("resend");
@@ -289,7 +289,7 @@ describeWithEnv(
         suite.expectLastEmailBody({ reply_to: "biz@example.com" });
       });
 
-      test("skips email when no email config", async () => {
+      it("skips email when no email config", async () => {
         hostEmail.setOverride(null);
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
@@ -298,7 +298,7 @@ describeWithEnv(
         await expectAssignedNoEmail();
       });
 
-      test("assigns the site but skips email when the attendee email is invalid", async () => {
+      it("assigns the site but skips email when the attendee email is invalid", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
         await assignAndNotifyBuiltSites([siteEntry({ email: "not-an-email" })]);
 
@@ -307,7 +307,7 @@ describeWithEnv(
     });
 
     describe("feature flag", () => {
-      test("no-ops when CAN_BUILD_SITES is disabled", async () => {
+      it("no-ops when CAN_BUILD_SITES is disabled", async () => {
         using _env = withEnv({ CAN_BUILD_SITES: undefined });
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
         await assignAndNotifyBuiltSites([siteEntry()]);

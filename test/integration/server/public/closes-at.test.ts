@@ -14,7 +14,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   assertPublicHtml,
@@ -64,7 +64,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("closes_at (single ticket)", () => {
-      test("shows 'This listing is closed.' when closes_at is in the past", async () => {
+      it("shows 'This listing is closed.' when closes_at is in the past", async () => {
         const listing = await createTestListing({
           closesAt: pastCloseTime(),
         });
@@ -80,7 +80,7 @@ describeWithEnv(
         assert(!html.includes("Continue"));
       });
 
-      test("shows 'registration closed while you were submitting' on POST when closes_at is past", async () => {
+      it("shows 'registration closed while you were submitting' on POST when closes_at is past", async () => {
         // Create listing with future closes_at so we can get CSRF token
         const listing = await createTestListing({
           closesAt: futureCloseTime(),
@@ -99,7 +99,7 @@ describeWithEnv(
     });
 
     describe("closes_at (ticket)", () => {
-      test("shows 'This listing is closed.' when all listings are closed", async () => {
+      it("shows 'This listing is closed.' when all listings are closed", async () => {
         const pastDate = pastCloseTime();
         const listing1 = await createTestListing({ closesAt: pastDate });
         const listing2 = await createTestListing({ closesAt: pastDate });
@@ -114,7 +114,7 @@ describeWithEnv(
         assert(!html.includes(`name="quantity${listing1.id}"`));
       });
 
-      test("shows 'Closed' label for individual closed listing in ticket", async () => {
+      it("shows 'Closed' label for individual closed listing in ticket", async () => {
         const listing1 = await createTestListing({
           closesAt: pastCloseTime(),
         });
@@ -127,7 +127,7 @@ describeWithEnv(
         );
       });
 
-      test("shows error on POST when listing closes during submission", async () => {
+      it("shows error on POST when listing closes during submission", async () => {
         // Create two listings, one will close during submission
         const listing1 = await createTestListing({
           closesAt: futureCloseTime(),

@@ -6,7 +6,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
   expectIncludesAll,
@@ -55,7 +55,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     expect(fetch.calls).toHaveLength(before);
   };
 
-  test("offers the webhook choices only when the listing has a webhook", async () => {
+  it("offers the webhook choices only when the listing has a webhook", async () => {
     const plain = await setupListingAndAttendee({ name: "No Hook Page" });
     const hooked = await setupListingAndAttendee({
       listing: { webhookUrl: hookUrl },
@@ -99,7 +99,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
   /* jscpd:ignore-end */
 
   for (const { counts, flags, sides } of sideCases) {
-    test(`the "${sides}" choice sends those sides and settles only them`, async () => {
+    it(`the "${sides}" choice sends those sides and settles only them`, async () => {
       await configureTestEmail();
       const { attendee } = await bookWebhookBuyer(`Chose ${sides}`, 1, 1);
 
@@ -115,7 +115,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     });
   }
 
-  test("an email choice needs no webhook on the listing", async () => {
+  it("an email choice needs no webhook on the listing", async () => {
     await configureTestEmail();
     const { attendee } = await bookTestAttendeeWithFlags("Mail Only", 1, 0);
 
@@ -130,7 +130,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     );
   });
 
-  test("no choice sends the email, keeps an owed webhook badge, and is logged", async () => {
+  it("no choice sends the email, keeps an owed webhook badge, and is logged", async () => {
     await configureTestEmail();
     const { attendee } = await bookWebhookBuyer("Default Choice", 0, 1);
 
@@ -149,7 +149,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
   });
 
   for (const sides of ["", "pigeon"]) {
-    test(`refuses the choice "${sides}" that the form never offers`, async () => {
+    it(`refuses the choice "${sides}" that the form never offers`, async () => {
       const { attendee } = await bookTestAttendeeWithFlags("Odd Press", 1, 0);
 
       await expectRefusedPress(
@@ -161,7 +161,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     });
   }
 
-  test("refuses a webhook choice when the listing has no webhook", async () => {
+  it("refuses a webhook choice when the listing has no webhook", async () => {
     const { attendee } = await bookTestAttendeeWithFlags("No Hook Press", 1, 1);
 
     await expectRefusedPress(
@@ -172,7 +172,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     );
   });
 
-  test("refuses a line with no places", async () => {
+  it("refuses a line with no places", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Gave It Up",
     });
@@ -186,7 +186,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     );
   });
 
-  test("refuses a purchase that was refunded", async () => {
+  it("refuses a purchase that was refunded", async () => {
     const listing = await createTestListing({ maxAttendees: 100 });
     const attendee = bookedAttendee(
       await bookAttendee(listing, {
@@ -218,7 +218,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
   /* jscpd:ignore-end */
 
   for (const { failureLines, owed } of refusedEmailCases) {
-    test(`a refused email choice with email flag ${owed} leaves that flag and ${failureLines} failure lines`, async () => {
+    it(`a refused email choice with email flag ${owed} leaves that flag and ${failureLines} failure lines`, async () => {
       await configureTestEmail();
       const name = `Refused Mail ${owed}`;
       const { attendee } = await bookTestAttendeeWithFlags(name, owed, 0);
@@ -241,7 +241,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     });
   }
 
-  test("a failed send gives the claimed flags back", async () => {
+  it("a failed send gives the claimed flags back", async () => {
     await configureTestEmail();
     const { attendee } = await bookWebhookBuyer("Failed Send", 2, 1);
 

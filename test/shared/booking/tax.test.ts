@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { processBooking } from "#shared/booking.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
@@ -32,7 +32,7 @@ describeWithEnv("public API creation VAT", { db: true, triggers: true }, () => {
     ["add_to_total", 2400],
     ["calculate_from_total", 2000],
   ] as const) {
-    test(`records current ${mode} VAT on a provider-less booking`, async () => {
+    it(`records current ${mode} VAT on a provider-less booking`, async () => {
       const policy = { mode, rateBasisPoints: 2000 };
       await withSetting({ tax: JSON.stringify(policy) }, async () => {
         const listing = await createTestListing({
@@ -56,7 +56,7 @@ describeWithEnv("public API creation VAT", { db: true, triggers: true }, () => {
       });
     });
   }
-  test("persists the current assessment for a genuinely free booking", async () => {
+  it("persists the current assessment for a genuinely free booking", async () => {
     const policy = { mode: "add_to_total", rateBasisPoints: 2000 };
     await withSetting({ tax: JSON.stringify(policy) }, async () => {
       const listing = await createTestListing({

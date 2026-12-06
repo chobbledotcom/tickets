@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { unzipSync } from "fflate";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { sql } from "#db/sql.ts";
@@ -35,7 +35,7 @@ const walletRequest = (
 
 describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
   describe("POST /v1/devices/:deviceId/registrations/:passTypeId/:serialNumber", () => {
-    test("returns 201 for device registration", async () => {
+    it("returns 201 for device registration", async () => {
       const response = await walletRequest(
         "/v1/devices/abc123/registrations/pass.com.test/serial-1",
         { method: "POST" },
@@ -45,7 +45,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
   });
 
   describe("DELETE /v1/devices/:deviceId/registrations/:passTypeId/:serialNumber", () => {
-    test("returns 200 for device unregistration", async () => {
+    it("returns 200 for device unregistration", async () => {
       const response = await walletRequest(
         "/v1/devices/abc123/registrations/pass.com.test/serial-1",
         { method: "DELETE" },
@@ -55,7 +55,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
   });
 
   describe("GET /v1/devices/:deviceId/registrations/:passTypeId", () => {
-    test("returns 204 without Authorization header", async () => {
+    it("returns 204 without Authorization header", async () => {
       await configureAppleWallet();
       const response = await walletRequest(
         "/v1/devices/abc123/registrations/pass.com.test.tickets",
@@ -63,7 +63,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       expect(response.status).toBe(204);
     });
 
-    test("returns 204 when passTypeId does not match config", async () => {
+    it("returns 204 when passTypeId does not match config", async () => {
       await configureAppleWallet();
       const response = await walletRequest(
         "/v1/devices/abc123/registrations/pass.com.wrong",
@@ -72,7 +72,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       expect(response.status).toBe(204);
     });
 
-    test("returns 204 when wallet is not configured", async () => {
+    it("returns 204 when wallet is not configured", async () => {
       const response = await walletRequest(
         "/v1/devices/abc123/registrations/pass.com.test.tickets",
         { headers: { Authorization: "ApplePass some-token" } },
@@ -80,7 +80,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       expect(response.status).toBe(204);
     });
 
-    test("returns serial numbers and lastUpdated for valid request", async () => {
+    it("returns serial numbers and lastUpdated for valid request", async () => {
       await configureAppleWallet();
       await assertJson(
         walletRequest(
@@ -95,7 +95,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       );
     });
 
-    test("ignores passesUpdatedSince parameter", async () => {
+    it("ignores passesUpdatedSince parameter", async () => {
       await configureAppleWallet();
       await assertJson(
         walletRequest(
@@ -111,14 +111,14 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
   });
 
   describe("GET /v1/passes/:passTypeId/:serialNumber", () => {
-    test("returns 404 when wallet is not configured", async () => {
+    it("returns 404 when wallet is not configured", async () => {
       const response = await walletRequest(
         "/v1/passes/pass.com.test.tickets/some-token",
       );
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 when passTypeId does not match", async () => {
+    it("returns 404 when passTypeId does not match", async () => {
       await configureAppleWallet();
       const response = await walletRequest(
         "/v1/passes/pass.com.wrong/some-token",
@@ -126,7 +126,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 for invalid serial number", async () => {
+    it("returns 404 for invalid serial number", async () => {
       await configureAppleWallet();
       const response = await walletRequest(
         "/v1/passes/pass.com.test.tickets/nonexistent-token",
@@ -134,7 +134,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("returns valid pkpass for existing attendee token", async () => {
+    it("returns valid pkpass for existing attendee token", async () => {
       await configureAppleWallet();
       const { token } = await createTestAttendeeWithToken(
         "Alice",
@@ -165,7 +165,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       ).toBe("DATE");
     });
 
-    test("404s a package booking's token (a single-member pass would leak/misrepresent the bundle)", async () => {
+    it("404s a package booking's token (a single-member pass would leak/misrepresent the bundle)", async () => {
       await configureAppleWallet();
       const group = await createHiddenPackageGroup();
       const member = await createTestListing({
@@ -189,7 +189,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("404s a token mixing a standalone and a package booking, whatever the row order", async () => {
+    it("404s a token mixing a standalone and a package booking, whatever the row order", async () => {
       // A merge can leave one token with both a standalone row and a package
       // row. The pass QR's /checkin covers every row, so a single-listing pass
       // is wrong even if the standalone row sorts first — the gate must inspect
@@ -230,7 +230,7 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
   });
 
   describe("POST /v1/log", () => {
-    test("returns 200 for log submission", async () => {
+    it("returns 200 for log submission", async () => {
       const response = await walletRequest("/v1/log", { method: "POST" });
       expect(response.status).toBe(200);
     });

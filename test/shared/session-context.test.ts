@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AuthSession } from "#routes/auth.ts";
 import { getCachedSession, setCachedSession } from "#shared/session-context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
@@ -13,24 +13,24 @@ const makeSession = (token = "tok"): AuthSession => ({
 
 describe("session-context", () => {
   describe("getCachedSession", () => {
-    test("returns undefined outside a context", () => {
-      expect(getCachedSession()).toBeUndefined();
+    it("returns undefined outside a context", () => {
+      expect(getCachedSession()).toBe(undefined);
     });
 
-    test("returns undefined before session is resolved", () => {
+    it("returns undefined before session is resolved", () => {
       withRequestContext(() => {
-        expect(getCachedSession()).toBeUndefined();
+        expect(getCachedSession()).toBe(undefined);
       });
     });
 
-    test("returns null after caching null", () => {
+    it("returns null after caching null", () => {
       withRequestContext(() => {
         setCachedSession(null);
         expect(getCachedSession()).toBeNull();
       });
     });
 
-    test("returns session after caching a session", () => {
+    it("returns session after caching a session", () => {
       const session = makeSession();
       withRequestContext(() => {
         setCachedSession(session);
@@ -40,14 +40,14 @@ describe("session-context", () => {
   });
 
   describe("setCachedSession", () => {
-    test("is a no-op outside a context", () => {
+    it("is a no-op outside a context", () => {
       setCachedSession(makeSession());
-      expect(getCachedSession()).toBeUndefined();
+      expect(getCachedSession()).toBe(undefined);
     });
   });
 
   describe("runWithSessionContext", () => {
-    test("isolates contexts between nested runs", () => {
+    it("isolates contexts between nested runs", () => {
       const outer = makeSession("outer");
       const inner = makeSession("inner");
 
@@ -55,7 +55,7 @@ describe("session-context", () => {
         setCachedSession(outer);
 
         withRequestContext(() => {
-          expect(getCachedSession()).toBeUndefined();
+          expect(getCachedSession()).toBe(undefined);
           setCachedSession(inner);
           expect(getCachedSession()!.token).toBe("inner");
         });
@@ -64,12 +64,12 @@ describe("session-context", () => {
       });
     });
 
-    test("returns the value from the wrapped function", async () => {
+    it("returns the value from the wrapped function", async () => {
       const result = await withRequestContext(() => 42);
       expect(result).toBe(42);
     });
 
-    test("isolates concurrent async flows that interleave their awaits", async () => {
+    it("isolates concurrent async flows that interleave their awaits", async () => {
       // The security-critical property: two requests in flight at once must each
       // only ever see their own session, even when their awaits interleave on
       // the event loop. A leak here would let one request read another's

@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   PARENT_CHILD_GROUP_UNITS,
   sharedGroupCapacity,
@@ -19,7 +19,7 @@ import {
 import { byGroup } from "#test-utils/by-group-map.ts";
 
 describe("PARENT_CHILD_GROUP_UNITS", () => {
-  test("is two: the parent line and its one required child line", () => {
+  it("is two: the parent line and its one required child line", () => {
     // Every "how many whole orders fit?" division uses this. A different
     // number would let a pool of one spot look like it holds a whole order.
     expect(PARENT_CHILD_GROUP_UNITS).toBe(2);
@@ -27,42 +27,42 @@ describe("PARENT_CHILD_GROUP_UNITS", () => {
 });
 
 describe("sharedGroupRemaining", () => {
-  test("is undefined when the two share no group at all", () => {
+  it("is undefined when the two share no group at all", () => {
     expect(sharedGroupRemaining([1], [2], byGroup({ 1: 5, 2: 5 }))).toBe(
       undefined,
     );
   });
 
-  test("is undefined when the group they share has no cap", () => {
+  it("is undefined when the group they share has no cap", () => {
     // An uncapped group is absent from the map, so there is no pool to contend
     // over and nothing to report.
     expect(sharedGroupRemaining([7], [7], byGroup({}))).toBe(undefined);
   });
 
-  test("is the free spots of the one capped group they share", () => {
+  it("is the free spots of the one capped group they share", () => {
     expect(sharedGroupRemaining([7], [7], byGroup({ 7: 5 }))).toBe(5);
   });
 
-  test("is the tightest of several shared capped groups", () => {
+  it("is the tightest of several shared capped groups", () => {
     expect(sharedGroupRemaining([7, 8], [7, 8], byGroup({ 7: 5, 8: 2 }))).toBe(
       2,
     );
   });
 
-  test("ignores a capped group only one of them belongs to", () => {
+  it("ignores a capped group only one of them belongs to", () => {
     // The parent's own capped group is not a pool the pair contends over. A
     // check that accepted it would report a cap from a group the child never
     // takes a spot in.
     expect(sharedGroupRemaining([1, 7], [7], byGroup({ 1: 0, 7: 5 }))).toBe(5);
   });
 
-  test("ignores the child's tighter group when it is not shared", () => {
+  it("ignores the child's tighter group when it is not shared", () => {
     expect(sharedGroupRemaining([7], [7, 9], byGroup({ 7: 5, 9: 1 }))).toBe(5);
   });
 });
 
 describe("sharedGroupCapacity", () => {
-  test("reports neither fact when the two share no capped group", () => {
+  it("reports neither fact when the two share no capped group", () => {
     expect(
       sharedGroupCapacity(
         [1],
@@ -73,13 +73,13 @@ describe("sharedGroupCapacity", () => {
     ).toEqual({ remaining: undefined, staticCap: undefined });
   });
 
-  test("reports both facts from the one capped group they share", () => {
+  it("reports both facts from the one capped group they share", () => {
     expect(
       sharedGroupCapacity([7], [7], byGroup({ 7: 10 }), byGroup({ 7: 3 })),
     ).toEqual({ remaining: 3, staticCap: 10 });
   });
 
-  test("reports the tightest of several shared capped groups", () => {
+  it("reports the tightest of several shared capped groups", () => {
     expect(
       sharedGroupCapacity(
         [7, 8],
@@ -90,7 +90,7 @@ describe("sharedGroupCapacity", () => {
     ).toEqual({ remaining: 1, staticCap: 4 });
   });
 
-  test("takes neither fact from a tighter group only the child is in", () => {
+  it("takes neither fact from a tighter group only the child is in", () => {
     // The child's own tighter group must not drag the shared pool down: the
     // parent never takes a spot in it, so it caps nothing they contend over.
     expect(
@@ -103,7 +103,7 @@ describe("sharedGroupCapacity", () => {
     ).toEqual({ remaining: 3, staticCap: 10 });
   });
 
-  test("reports a static cap while the free spots are unknown", () => {
+  it("reports a static cap while the free spots are unknown", () => {
     // A daily child with no submitted date has no per-date remaining, so that
     // group is absent from the remaining map. The structural ceiling still
     // says whether the pair can ever fit.

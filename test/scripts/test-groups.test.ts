@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import {
   CHILD_FIXTURE_MARKER,
@@ -22,20 +22,20 @@ import { withTempDir } from "#test-utils/files.ts";
 
 describe("test-groups", () => {
   describe("mustRunAlone", () => {
-    test("a module-level hook forces a solo isolate", () => {
+    it("a module-level hook forces a solo isolate", () => {
       expect(
         mustRunAlone('beforeAll(() => {});\ndescribe("x", () => {});'),
       ).toBe(true);
       expect(mustRunAlone("afterEach(() => {});")).toBe(true);
     });
 
-    test("hooks inside a describe do not force a solo isolate", () => {
+    it("hooks inside a describe do not force a solo isolate", () => {
       expect(
         mustRunAlone('describe("x", () => {\n  beforeEach(() => {});\n});'),
       ).toBe(false);
     });
 
-    test("a module-level useSetting call in an assignment forces a solo isolate", () => {
+    it("a module-level useSetting call in an assignment forces a solo isolate", () => {
       // The assignment carries the same root-scoped hooks as a bare call, so
       // the file cannot share an isolate.
       expect(
@@ -45,7 +45,7 @@ describe("test-groups", () => {
       ).toBe(true);
     });
 
-    test("a useSetting call inside a braceless arrow does not force a solo isolate", () => {
+    it("a useSetting call inside a braceless arrow does not force a solo isolate", () => {
       // The arrow body runs when the caller calls it, not at import time.
       expect(
         mustRunAlone(
@@ -54,7 +54,7 @@ describe("test-groups", () => {
       ).toBe(false);
     });
 
-    test("a useSetting mention inside a string does not force a solo isolate", () => {
+    it("a useSetting mention inside a string does not force a solo isolate", () => {
       expect(
         mustRunAlone(
           'const sample = "useSetting({})";\ndescribe("x", () => {});',
@@ -62,13 +62,13 @@ describe("test-groups", () => {
       ).toBe(false);
     });
 
-    test("a useSetting call inside a comment does not force a solo isolate", () => {
+    it("a useSetting call inside a comment does not force a solo isolate", () => {
       expect(mustRunAlone("// useSetting({});")).toBe(false);
       expect(mustRunAlone("/* useSetting({}); */")).toBe(false);
       expect(mustRunAlone("/* useSetting({}); */ useSetting({});")).toBe(true);
     });
 
-    test("an escaped quote ends the string at the real quote", () => {
+    it("an escaped quote ends the string at the real quote", () => {
       // The scan reads the apostrophe as text, so the statement after the
       // string still names a module-level call.
       expect(
@@ -78,14 +78,14 @@ describe("test-groups", () => {
       ).toBe(true);
     });
 
-    test("an unterminated literal or comment reads as text to the file end", () => {
+    it("an unterminated literal or comment reads as text to the file end", () => {
       expect(mustRunAlone('const s = "unterminated useSetting({});')).toBe(
         false,
       );
       expect(mustRunAlone("/* unterminated useSetting({});")).toBe(false);
     });
 
-    test("a useSetting call on another object is not a module-level call", () => {
+    it("a useSetting call on another object is not a module-level call", () => {
       expect(
         mustRunAlone(
           'const settings = helper.useSetting({ timezone: "UTC" });\ndescribe("x", () => {});',
@@ -93,11 +93,11 @@ describe("test-groups", () => {
       ).toBe(false);
     });
 
-    test("a tab between the helper name and its call still reads as a call", () => {
+    it("a tab between the helper name and its call still reads as a call", () => {
       expect(mustRunAlone('useSetting\t({ timezone: "UTC" });')).toBe(true);
     });
 
-    test("a useSetting call inside a top-level initialiser forces a solo isolate", () => {
+    it("a useSetting call inside a top-level initialiser forces a solo isolate", () => {
       // The initialiser runs at module load, so a call inside brackets,
       // parens, or an object literal executes just the same as a bare
       // assignment.
@@ -118,7 +118,7 @@ describe("test-groups", () => {
       ).toBe(true);
     });
 
-    test("a useSetting call inside a function body does not force a solo isolate", () => {
+    it("a useSetting call inside a function body does not force a solo isolate", () => {
       // A function body only runs when the function is invoked, so a call
       // behind one is not a module-load execution.
       expect(
@@ -133,7 +133,7 @@ describe("test-groups", () => {
       ).toBe(false);
     });
 
-    test("the run-alone marker forces a solo isolate", () => {
+    it("the run-alone marker forces a solo isolate", () => {
       expect(mustRunAlone(`// ${RUN_ALONE_MARKER}\ndescribe("x");`)).toBe(true);
       // The solo files carry a reason after the marker, so a stricter match
       // would silently drop them back into a shared isolate.
@@ -144,13 +144,13 @@ describe("test-groups", () => {
       ).toBe(true);
     });
 
-    test("a plain test file can share an isolate", () => {
+    it("a plain test file can share an isolate", () => {
       expect(mustRunAlone('describe("x", () => {});')).toBe(false);
     });
   });
 
   describe("shardRoundRobin", () => {
-    test("deals items round-robin so pile sizes differ by at most one", () => {
+    it("deals items round-robin so pile sizes differ by at most one", () => {
       const piles = shardRoundRobin([1, 2, 3, 4, 5, 6, 7], 3);
       expect(piles).toEqual([
         [1, 4, 7],
@@ -159,17 +159,17 @@ describe("test-groups", () => {
       ]);
     });
 
-    test("never makes more piles than there are items", () => {
+    it("never makes more piles than there are items", () => {
       expect(shardRoundRobin(["a", "b"], 5)).toEqual([["a"], ["b"]]);
     });
 
-    test("clamps a zero group count to one pile", () => {
+    it("clamps a zero group count to one pile", () => {
       expect(shardRoundRobin(["a", "b"], 0)).toEqual([["a", "b"]]);
     });
   });
 
   describe("renderGroupEntry", () => {
-    test("renders one import per member file", () => {
+    it("renders one import per member file", () => {
       const source = renderGroupEntry([
         "../test/a.test.ts",
         "../test/b.test.ts",
@@ -184,7 +184,7 @@ describe("test-groups", () => {
   });
 
   describe("planTestGroups", () => {
-    test("splits solo files out and shards the rest", () => {
+    it("splits solo files out and shards the rest", () => {
       const plan = planTestGroups(
         [
           { path: "a.test.ts", runsAlone: false },
@@ -199,7 +199,7 @@ describe("test-groups", () => {
   });
 
   describe("parseWorkerCount", () => {
-    test("uses a positive whole number and falls back on anything else", () => {
+    it("uses a positive whole number and falls back on anything else", () => {
       expect(parseWorkerCount("2", 8)).toBe(2);
       expect(parseWorkerCount("1", 8)).toBe(1);
       expect(parseWorkerCount(undefined, 8)).toBe(8);
@@ -212,15 +212,15 @@ describe("test-groups", () => {
   });
 
   describe("defaultGroupCount", () => {
-    test("gives each worker several groups to draw from", () => {
+    it("gives each worker several groups to draw from", () => {
       expect(defaultGroupCount(4)).toBe(16);
     });
 
-    test("never drops below the floor on small machines", () => {
+    it("never drops below the floor on small machines", () => {
       expect(defaultGroupCount(1)).toBe(8);
     });
 
-    test("splits the file count so no isolate holds too many files", () => {
+    it("splits the file count so no isolate holds too many files", () => {
       // The suite deals about two thousand three hundred files; at eight
       // workers the worker term alone would hold seventy-odd files per
       // isolate, and the file-count term keeps every group near the size a
@@ -229,20 +229,20 @@ describe("test-groups", () => {
       expect(defaultGroupCount(8, 2000)).toBe(50);
     });
 
-    test("keeps the worker term when the file count is small", () => {
+    it("keeps the worker term when the file count is small", () => {
       expect(defaultGroupCount(8, 40)).toBe(32);
     });
   });
 
   describe("cleanup error filters", () => {
-    test("rethrowUnlessNotFound lets only a missing file pass", () => {
+    it("rethrowUnlessNotFound lets only a missing file pass", () => {
       expect(() =>
         rethrowUnlessNotFound(new Deno.errors.NotFound("gone")),
       ).not.toThrow();
       expect(() => rethrowUnlessNotFound(new Error("boom"))).toThrow("boom");
     });
 
-    test("rethrowUnlessLeftoverDir lets only the expected leftovers pass", () => {
+    it("rethrowUnlessLeftoverDir lets only the expected leftovers pass", () => {
       expect(() =>
         rethrowUnlessLeftoverDir(new Deno.errors.NotFound("gone")),
       ).not.toThrow();
@@ -281,7 +281,7 @@ describe("test-groups", () => {
         { prefix: "tickets-test-groups-" },
       );
 
-    test("collectTestFiles accepts a marked child fixture with a global hook", async () => {
+    it("collectTestFiles accepts a marked child fixture with a global hook", async () => {
       await withScratchRoot(async (root) => {
         await Deno.writeTextFile(
           `${root}/test/hooks-child-fixture.ts`,
@@ -294,7 +294,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("collectTestFiles rejects a shared helper with a global hook", async () => {
+    it("collectTestFiles rejects a shared helper with a global hook", async () => {
       await withScratchRoot(async (root) => {
         await Deno.writeTextFile(
           `${root}/test/hooky-helper.ts`,
@@ -307,7 +307,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("collectTestFiles rejects a test file whose top level calls useSetting", async () => {
+    it("collectTestFiles rejects a test file whose top level calls useSetting", async () => {
       await withScratchRoot(async (root) => {
         await Deno.writeTextFile(
           `${root}/test/pin.test.ts`,
@@ -324,7 +324,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("collectTestFiles rejects a helper whose module level calls useSetting", async () => {
+    it("collectTestFiles rejects a helper whose module level calls useSetting", async () => {
       await withScratchRoot(async (root) => {
         await Deno.writeTextFile(
           `${root}/test/hooky-helper.ts`,
@@ -337,7 +337,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("collectTestFiles accepts a useSetting call inside a describe", async () => {
+    it("collectTestFiles accepts a useSetting call inside a describe", async () => {
       await withScratchRoot(async (root) => {
         await Deno.writeTextFile(
           `${root}/test/pin.test.ts`,
@@ -354,7 +354,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("collectTestFiles finds .test.ts and .test.tsx files, sorted", async () => {
+    it("collectTestFiles finds .test.ts and .test.tsx files, sorted", async () => {
       await withScratchRoot(async (root) => {
         await Deno.writeTextFile(
           `${root}/test/component.test.tsx`,
@@ -375,7 +375,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("writes group entries, keeps solo files separate, and cleans up", async () => {
+    it("writes group entries, keeps solo files separate, and cleans up", async () => {
       await withScratchRoot(async (root) => {
         const groups = await writeTestGroups(root, 2);
 
@@ -398,7 +398,7 @@ describe("test-groups", () => {
       });
     });
 
-    test("cleanup leaves a groups dir holding someone else's files", async () => {
+    it("cleanup leaves a groups dir holding someone else's files", async () => {
       await withScratchRoot(async (root) => {
         const groups = await writeTestGroups(root, 1);
         await Deno.writeTextFile(`${root}/${GROUPS_DIR}/keep.txt`, "mine");
@@ -429,23 +429,23 @@ describe("test-groups", () => {
       });
     };
 
-    test("group count defaults from DENO_JOBS when set", async () => {
+    it("group count defaults from DENO_JOBS when set", async () => {
       await expectOneGroupEntryWithEnv({ DENO_JOBS: "2" });
     });
 
-    test("group count falls back to the machine's cores without DENO_JOBS", async () => {
+    it("group count falls back to the machine's cores without DENO_JOBS", async () => {
       await expectOneGroupEntryWithEnv({ DENO_JOBS: undefined });
     });
   });
 
   describe("groupEntryImport", () => {
-    test("climbs out of the entries directory to a project-relative path", () => {
+    it("climbs out of the entries directory to a project-relative path", () => {
       expect(groupEntryImport("/repo", "/repo/test/a.test.ts")).toBe(
         "../test/a.test.ts",
       );
     });
 
-    test("treats a member that is already project-relative as such", () => {
+    it("treats a member that is already project-relative as such", () => {
       expect(groupEntryImport("/repo", "test/a.test.ts")).toBe(
         "../test/a.test.ts",
       );

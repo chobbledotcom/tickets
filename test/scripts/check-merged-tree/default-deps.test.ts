@@ -1,11 +1,11 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { defaultDeps } from "#scripts/check-merged-tree/run.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 
 describe("merged-tree check default dependencies", () => {
-  test("captures a real git run, defaulting to the checkout root", async () => {
+  it("captures a real git run, defaulting to the checkout root", async () => {
     const deps = defaultDeps();
     const bare = await deps.command("git", ["--version"]);
     expect(bare.success).toBe(true);
@@ -19,7 +19,7 @@ describe("merged-tree check default dependencies", () => {
     expect(rooted.stdout.trim()).toBe(projectRoot);
   });
 
-  test("creates and removes a throwaway directory", async () => {
+  it("creates and removes a throwaway directory", async () => {
     const deps = defaultDeps();
     const dir = await deps.makeTempDir();
     const stat = await Deno.stat(dir);
@@ -28,7 +28,7 @@ describe("merged-tree check default dependencies", () => {
     await expect(Deno.stat(dir)).rejects.toThrow();
   });
 
-  test("copies the pinned stripe-mock binary into the worktree", async () => {
+  it("copies the pinned stripe-mock binary into the worktree", async () => {
     const deps = defaultDeps();
     const dir = await deps.makeTempDir();
     await deps.copyStripeMock(dir);
@@ -37,7 +37,7 @@ describe("merged-tree check default dependencies", () => {
     await deps.removeTree(dir);
   });
 
-  test("copies nothing when the stripe-mock binary is missing", async () => {
+  it("copies nothing when the stripe-mock binary is missing", async () => {
     const deps = defaultDeps("/tmp/no-such-stripe-mock");
     const dir = await deps.makeTempDir();
     await deps.copyStripeMock(dir);
@@ -45,14 +45,14 @@ describe("merged-tree check default dependencies", () => {
     await deps.removeTree(dir);
   });
 
-  test("runs a deno task and returns its exit code", async () => {
+  it("runs a deno task and returns its exit code", async () => {
     const deps = defaultDeps();
     const code = await deps.denoTask("check:copy", projectRoot);
     expect(code).toBe(0);
   });
 
-  test("logs one line of progress", () => {
+  it("logs one line of progress", () => {
     const deps = defaultDeps();
-    deps.log("merged-tree dependency probe");
+    expect(() => deps.log("merged-tree dependency probe")).not.toThrow();
   });
 });

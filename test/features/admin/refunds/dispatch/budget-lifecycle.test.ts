@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { refundPreparedSubrequestCost } from "#routes/admin/refunds/budget.ts";
 import { processRefundBatch } from "#routes/admin/refunds/provider.ts";
 import {
@@ -14,7 +14,7 @@ import {
 } from "#test/features/admin/refunds/provider/helpers.ts";
 import { grantingRowClaim } from "#test-utils/refund-routes.ts";
 
-test("an over-budget batch makes zero durable authority or provider calls", async () => {
+it("an over-budget batch makes zero durable authority or provider calls", async () => {
   const attendeeIds = [72, 73];
   const references = ["pi_budget_a", "pi_budget_b"];
   const sessionIds = references.map((reference) => `sess_${reference}`);

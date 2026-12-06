@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import {
@@ -21,7 +21,7 @@ import {
 
 describeWithEnv("server listings > delete", { db: true }, () => {
   describe("GET /admin/listing/:id/delete", () => {
-    test("shows delete confirmation page when authenticated", async () => {
+    it("shows delete confirmation page when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing",
@@ -37,7 +37,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/delete", () => {
-    test("deletes listing with matching identifier (case insensitive)", async () => {
+    it("deletes listing with matching identifier (case insensitive)", async () => {
       await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing",
@@ -54,7 +54,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
       expect(deletedListing).toBeNull();
     });
 
-    test("deletes listing with matching identifier (trimmed)", async () => {
+    it("deletes listing with matching identifier (trimmed)", async () => {
       await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing",
@@ -67,7 +67,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
       await expectFlashRedirect("/admin", "Listing deleted")(response);
     });
 
-    test("deletes the listing and unlinks its attendees", async () => {
+    it("deletes the listing and unlinks its attendees", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing",
@@ -101,7 +101,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
       expect(attendees).toEqual([]);
     });
 
-    test("skips identifier verification when verify_identifier=false (for API users)", async () => {
+    it("skips identifier verification when verify_identifier=false (for API users)", async () => {
       await createTestListing({
         maxAttendees: 50,
         name: "API Listing",
@@ -120,7 +120,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("DELETE /admin/listing/:id/delete", () => {
-    test("deletes listing using DELETE method", async () => {
+    it("deletes listing using DELETE method", async () => {
       await createTestListing({
         maxAttendees: 50,
         name: "Delete Method Test",
@@ -152,7 +152,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/delete with custom onDelete", () => {
-    test("deletes the listing when identifier verification is skipped", async () => {
+    it("deletes the listing when identifier verification is skipped", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 50,
         name: "Skip Verify Delete",
@@ -175,7 +175,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("admin/listings.ts (listing delete handler via onDelete)", () => {
-    test("delete listing handler cleans up associated data", async () => {
+    it("delete listing handler cleans up associated data", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "On Delete Test",
@@ -201,7 +201,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("admin listing onDelete handler", () => {
-    test("deleting an listing triggers the onDelete handler which calls deleteListing", async () => {
+    it("deleting an listing triggers the onDelete handler which calls deleteListing", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 10,
         name: "Delete OnDelete Test",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
 import {
   checkoutIntentForSession,
@@ -112,7 +112,7 @@ describe("checkoutIntentForSession", () => {
       expect(priceCheckout(legacy).total).toBe(1000);
     },
   );
-  test("copies every contact field and current signed pricing field", () => {
+  it("copies every contact field and current signed pricing field", () => {
     const packageItem = { e: 7, k: "p", p: 3000, q: 3, r: 9 } as const;
     const value = checkoutIntentForSession(
       bookingIntent({
@@ -148,7 +148,7 @@ describe("checkoutIntentForSession", () => {
     });
   });
 
-  test("omits deposit and day fields when the signed values are absent", () => {
+  it("omits deposit and day fields when the signed values are absent", () => {
     const value = checkoutIntentForSession(bookingIntent(), [validated()], []);
 
     expect(value.items).toEqual([checkoutItem()]);
@@ -156,7 +156,7 @@ describe("checkoutIntentForSession", () => {
     expect("reservationAmount" in value).toBe(false);
   });
 
-  test("does not turn a group edge into package membership", () => {
+  it("does not turn a group edge into package membership", () => {
     const groupItem = { e: 7, k: "g", p: 1000, q: 1, r: 9 } as const;
     const value = checkoutIntentForSession(
       bookingIntent({ items: [groupItem] }),
@@ -167,7 +167,7 @@ describe("checkoutIntentForSession", () => {
     expect(value.items).toEqual([checkoutItem()]);
   });
 
-  test("carries a renewal tier's months per unit when the session renews", () => {
+  it("carries a renewal tier's months per unit when the session renews", () => {
     // siteTokenIndex is the renewal context a paid session carries; the same
     // tier outside a renewal would price as plain tickets.
     const tier = { e: 8, p: 1400, q: 2 } as const;
@@ -204,7 +204,7 @@ describe("checkoutIntentForSession", () => {
 });
 
 describe("payment item totals", () => {
-  test("adds split deposit lines without including modifier extras", () => {
+  it("adds split deposit lines without including modifier extras", () => {
     const order = pricedOrder({
       extras: [{ amount: 300, key: "mod:4", name: "Programme", quantity: 2 }],
       lines: [
@@ -217,7 +217,7 @@ describe("payment item totals", () => {
     expect(orderLineTotal(order)).toBe(925);
   });
 
-  test("adds every charged line for the same checkout item", () => {
+  it("adds every charged line for the same checkout item", () => {
     const item = checkoutItem({ quantity: 3 });
     const order = pricedOrder({
       lines: [
@@ -229,7 +229,7 @@ describe("payment item totals", () => {
     expect(paidByItem(order).get(item)).toBe(900);
   });
 
-  test("keeps two booking paths for one listing as separate item totals", () => {
+  it("keeps two booking paths for one listing as separate item totals", () => {
     const packagePath = checkoutItem({ packageGroupId: 9 });
     const standalonePath = checkoutItem();
     const totals = paidByItem(
@@ -251,11 +251,11 @@ describe("payment item totals", () => {
 });
 
 describe("paidPricingRefund", () => {
-  test("accepts an unchanged fixed-price order", () => {
+  it("accepts an unchanged fixed-price order", () => {
     expect(paidPricingRefund([validated()], standardOrder(), 1000)).toBeNull();
   });
 
-  test("accepts a signed deposit while checking the full item price", () => {
+  it("accepts a signed deposit while checking the full item price", () => {
     const depositOrder = standardOrder({
       lines: [
         {
@@ -276,7 +276,7 @@ describe("paidPricingRefund", () => {
     ).toBeNull();
   });
 
-  test("accepts a modifier when its re-derived total matches the signed total", () => {
+  it("accepts a modifier when its re-derived total matches the signed total", () => {
     const modifiedOrder = standardOrder({
       extras: [{ amount: 250, key: "mod:4", name: "Programme", quantity: 2 }],
       total: 1500,
@@ -285,7 +285,7 @@ describe("paidPricingRefund", () => {
     expect(paidPricingRefund([validated()], modifiedOrder, 1500)).toBeNull();
   });
 
-  test("rejects a package member that is no longer in its package", () => {
+  it("rejects a package member that is no longer in its package", () => {
     expect(
       paidPricingRefund(
         [validated({ expectedPrice: null })],
@@ -298,7 +298,7 @@ describe("paidPricingRefund", () => {
   });
 
   for (const amount of [999, 1001]) {
-    test(`rejects a fixed item total of ${amount} when 1000 is current`, () => {
+    it(`rejects a fixed item total of ${amount} when 1000 is current`, () => {
       expect(
         paidPricingRefund(
           [validated({ item: { e: 7, p: amount, q: 1 } })],
@@ -314,7 +314,7 @@ describe("paidPricingRefund", () => {
   }
 
   for (const amount of [2000, 4000]) {
-    test(`accepts the pay-more boundary total ${amount}`, () => {
+    it(`accepts the pay-more boundary total ${amount}`, () => {
       expect(
         paidPricingRefund(
           [payMoreItem(amount)],
@@ -326,7 +326,7 @@ describe("paidPricingRefund", () => {
   }
 
   for (const amount of [1999, 4001]) {
-    test(`rejects the out-of-range pay-more total ${amount}`, () => {
+    it(`rejects the out-of-range pay-more total ${amount}`, () => {
       expect(
         paidPricingRefund(
           [payMoreItem(amount)],
@@ -341,7 +341,7 @@ describe("paidPricingRefund", () => {
     });
   }
 
-  test("rejects a free item whose current price became positive", () => {
+  it("rejects a free item whose current price became positive", () => {
     expect(
       paidPricingRefund(
         [validated({ expectedPrice: 100, item: { e: 7, p: 0, q: 1 } })],
@@ -355,7 +355,7 @@ describe("paidPricingRefund", () => {
     );
   });
 
-  test("rejects a changed modifier total against the signed total", () => {
+  it("rejects a changed modifier total against the signed total", () => {
     expect(
       paidPricingRefund([validated()], standardOrder({ total: 1501 }), 1500),
     ).toEqual(

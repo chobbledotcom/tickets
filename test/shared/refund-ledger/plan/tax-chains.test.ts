@@ -1,6 +1,6 @@
 import { assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -155,7 +155,7 @@ const bookingRefunded = async () => {
 
 describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
   setupErrorSpy();
-  test("reverses every physical correction exactly, closes the assessment, and replays without more rows", async () => {
+  it("reverses every physical correction exactly, closes the assessment, and replays without more rows", async () => {
     await postChain();
     const assessedLegs = await transfersByAccount(attendeeAccount(ATTENDEE));
     await updateTaxPolicy({ mode: "add_to_total", rateBasisPoints: 10000 });
@@ -177,7 +177,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     expect(await transfersByAccount(attendeeAccount(ATTENDEE))).toEqual(before);
   });
 
-  test("repairs an original-only reversal instead of reporting the tax chain recorded", async () => {
+  it("repairs an original-only reversal instead of reporting the tax chain recorded", async () => {
     await postChain();
     const original = (
       await transfersByAccount(attendeeAccount(ATTENDEE))
@@ -198,7 +198,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     expect(await bookingRefunded()).toBe(1);
   });
 
-  test("keeps an unpaid added-tax chain for review when another reference is still with the provider", async () => {
+  it("keeps an unpaid added-tax chain for review when another reference is still with the provider", async () => {
     await postChain(true);
     await postBooking({
       amountPaid: 1000,
@@ -213,7 +213,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     expect(await accountBalance(TAX_VAT)).toBe(100);
   });
 
-  test("keeps balance-payment attribution until both references return", async () => {
+  it("keeps balance-payment attribution until both references return", async () => {
     await postChain(true);
     await postTransfers([
       {
@@ -243,7 +243,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     ]);
   });
 
-  test("rejects a stale refund before writing any chain reversal", async () => {
+  it("rejects a stale refund before writing any chain reversal", async () => {
     await postChain();
     const computed = await computeAttendeeRefund({
       attendeeId: ATTENDEE,
@@ -257,7 +257,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     expect(await accountBalance(TAX_VAT)).toBe(91);
   });
 
-  test("fences the first assessment added to a legacy booking during refund preparation", async () => {
+  it("fences the first assessment added to a legacy booking during refund preparation", async () => {
     await postBooking({
       amountPaid: 1000,
       eventId: "tax-chain",
@@ -274,7 +274,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     await expectNoRefundLegs();
   });
 
-  test("rolls assessment closure back when the atomic refund batch fails", async () => {
+  it("rolls assessment closure back when the atomic refund batch fails", async () => {
     await postChain();
     const computed = await computeAttendeeRefund({
       attendeeId: ATTENDEE,
@@ -294,7 +294,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("does not call an incomplete physical correction reversal recorded", async () => {
+  it("does not call an incomplete physical correction reversal recorded", async () => {
     await postChain();
     const original = (
       await transfersByAccount(attendeeAccount(ATTENDEE))
@@ -312,7 +312,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     expect(await bookingRefunded()).toBe(0);
   });
 
-  test("a refunded booking keeps its taxed charge as it is", async () => {
+  it("a refunded booking keeps its taxed charge as it is", async () => {
     await updateTaxPolicy({ mode: "add_to_total", rateBasisPoints: 2000 });
     const listing = await createTestListing({
       maxAttendees: 10,
@@ -353,7 +353,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     expect(await accountBalance(attendeeAccount(attendeeId))).toBe(-1800);
   });
 
-  test("reports signed tax income without altering cash, and refunds the corrected income", async () => {
+  it("reports signed tax income without altering cash, and refunds the corrected income", async () => {
     await postChain();
     const group = await bookingEventGroup("tax-chain");
     const row = await queryOne<Record<string, number>>(sql`SELECT

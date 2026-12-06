@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -9,13 +9,13 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 describe("generateListingsCsv", () => {
   beforeAll(setupAdminPageTest);
 
-  test("emits the header row when there are no listings", () => {
+  it("emits the header row when there are no listings", () => {
     expect(generateListingsCsv([])).toBe(
       "Name,Status,Type,Customers,Capacity,Sales,Revenue,Price,Date,Location,Created,Description",
     );
   });
 
-  test("renders a listing's values in column order", () => {
+  it("renders a listing's values in column order", () => {
     const csv = generateListingsCsv([
       testListingWithCount({
         attendeeCount: 4,
@@ -36,14 +36,14 @@ describe("generateListingsCsv", () => {
     );
   });
 
-  test("shows Free for a zero-price listing and Inactive status", () => {
+  it("shows Free for a zero-price listing and Inactive status", () => {
     const csv = generateListingsCsv([
       testListingWithCount({ active: false, name: "Freebie", unitPrice: 0 }),
     ]);
     expectIncludesAll(csv, ["Freebie,Inactive,", ",Free,"]);
   });
 
-  test("shows the day-price range for a paid customisable-days listing", () => {
+  it("shows the day-price range for a paid customisable-days listing", () => {
     const csv = generateListingsCsv([
       testListingWithCount({
         customisableDays: true,
@@ -57,7 +57,7 @@ describe("generateListingsCsv", () => {
     assert(!csv.includes("Free"));
   });
 
-  test("shows a single day price when only one duration is offered", () => {
+  it("shows a single day price when only one duration is offered", () => {
     const csv = generateListingsCsv([
       testListingWithCount({
         customisableDays: true,
@@ -70,7 +70,7 @@ describe("generateListingsCsv", () => {
     assert(!csv.includes("Free"));
   });
 
-  test("shows the pay-what-you-want range instead of Free for can_pay_more", () => {
+  it("shows the pay-what-you-want range instead of Free for can_pay_more", () => {
     // can_pay_more listings are paid even with a zero base price: buyers may
     // pay up to max_price, so the CSV must not report them as Free.
     const csv = generateListingsCsv([
@@ -85,7 +85,7 @@ describe("generateListingsCsv", () => {
     assert(!csv.includes("Free"));
   });
 
-  test("shows the pay-what-you-want range from a non-zero base price", () => {
+  it("shows the pay-what-you-want range from a non-zero base price", () => {
     const csv = generateListingsCsv([
       testListingWithCount({
         canPayMore: true,
@@ -96,7 +96,7 @@ describe("generateListingsCsv", () => {
     assertStringIncludes(csv, "20.00–50.00");
   });
 
-  test("uses day prices for a customisable listing with a non-zero base price", () => {
+  it("uses day prices for a customisable listing with a non-zero base price", () => {
     // Checkout charges from day_prices; the legacy unit_price must be ignored.
     const csv = generateListingsCsv([
       testListingWithCount({
@@ -110,21 +110,21 @@ describe("generateListingsCsv", () => {
     assert(!csv.includes("50.00"));
   });
 
-  test("labels a daily listing's type", () => {
+  it("labels a daily listing's type", () => {
     const csv = generateListingsCsv([
       testListingWithCount({ listingType: "daily", name: "Day Pass" }),
     ]);
     assertStringIncludes(csv.split("\n")[1] ?? "", "Day Pass,Active,Daily,");
   });
 
-  test("escapes a listing name containing a comma", () => {
+  it("escapes a listing name containing a comma", () => {
     const csv = generateListingsCsv([
       testListingWithCount({ name: "Wine, Cheese" }),
     ]);
     assertStringIncludes(csv, '"Wine, Cheese"');
   });
 
-  test("renders the Date column (with time) in the configured timezone", () => {
+  it("renders the Date column (with time) in the configured timezone", () => {
     // 23:30 UTC is 00:30 the next calendar day in Europe/London (BST, UTC+1).
     const listing = testListingWithCount({ date: "2026-06-15T23:30:00Z" });
     assertStringIncludes(

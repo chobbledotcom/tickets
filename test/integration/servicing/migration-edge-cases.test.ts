@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
@@ -19,7 +19,7 @@ describeWithEnv(
   "servicing edge cases — migration idempotency",
   { db: true },
   () => {
-    test("running the kind migration twice is a no-op the second time", async () => {
+    it("running the kind migration twice is a no-op the second time", async () => {
       const migration = MIGRATIONS.find((m) => m.id === MIGRATION_ID)!;
       await migration.up();
       // Capture the state after the first run.
@@ -46,7 +46,7 @@ describeWithEnv(
       (m) => m.id === "2026-06-26_attendees_kind_not_null",
     )!;
 
-    test("the schema's CHECK constraint rejects a NULL kind at INSERT (no limbo row can exist)", async () => {
+    it("the schema's CHECK constraint rejects a NULL kind at INSERT (no limbo row can exist)", async () => {
       // The kind column is now a real NOT NULL invariant: a NULL-kind row —
       // which would consume booked_capacity while counting as neither attendee
       // nor servicing — cannot be created. The CHECK constraint is the defence.
@@ -61,7 +61,7 @@ describeWithEnv(
       expect(rows.rows.length).toBe(0);
     });
 
-    test("the 2026-06-26 migration repairs a legacy nullable-kind table (NULL rows → ATTENDEE_KIND)", async () => {
+    it("the 2026-06-26 migration repairs a legacy nullable-kind table (NULL rows → ATTENDEE_KIND)", async () => {
       // A pre-2026-06-26 database carried the nullable `CHECK (kind IS NULL OR
       // kind IN (...))` shape, so a NULL-kind "limbo" row could land. Bend the
       // live attendees table back into that legacy nullable shape, seed a NULL
@@ -92,7 +92,7 @@ describeWithEnv(
       expect(Number(kindRow?.notnull ?? 0)).toBe(1);
     });
 
-    test("a backup taken before the migration restores onto a post-migration DB with kind intact", async () => {
+    it("a backup taken before the migration restores onto a post-migration DB with kind intact", async () => {
       // A pre-migration backup (no kind column) restored onto a
       // post-migration DB: the restore must add the column with the default
       // ('attendee'), not crash on its absence.
@@ -109,7 +109,7 @@ describeWithEnv(
       expect(await kindOf(id)).toBe(SERVICING_KIND);
     });
 
-    test("the schema's CHECK constraint rejects an invalid kind on insert", () => {
+    it("the schema's CHECK constraint rejects an invalid kind on insert", () => {
       // The CHECK constraint on the kind column (pinned in §1) must reject
       // a value outside {ATTENDEE_KIND, SERVICING_KIND} at the SQL layer.
       const kindCol = SCHEMA.find(

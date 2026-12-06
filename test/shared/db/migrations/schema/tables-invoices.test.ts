@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { invoiceTables } from "#db/migrations/schema/tables-invoices.ts";
 import {
   expectSchemaDeclarationExact,
@@ -7,14 +7,14 @@ import {
 } from "#test-utils/db/schema-declaration.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
-test("keeps the complete invoice schema declaration exact", async () => {
+it("keeps the complete invoice schema declaration exact", async () => {
   await expectSchemaDeclarationExact(
     invoiceTables,
     "ff60926fcd2528a9b4d80749cc00e8136dbfe8a89835bc233c6ac155ad9d9b4e",
   );
 });
 
-test("holds at most one open invoice per attendee", () => {
+it("holds at most one open invoice per attendee", () => {
   expect(
     sqlText(schemaTableNamed(invoiceTables, "invoices").indexes),
   ).toContainEqual({

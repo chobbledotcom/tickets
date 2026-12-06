@@ -1,6 +1,6 @@
 import { assert, assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   answerModifierQuantities,
   oversubscribedAnswerTiers,
@@ -19,7 +19,7 @@ const capsQuantityAt = (
   input: Partial<ModifierInput> & { name: string },
   expected: number,
 ): void =>
-  test(description, async () => {
+  it(description, async () => {
     const { answerIds } = await setUpAnswerModifier(1, input);
     const specs = await resolveAnswerPicks(
       { "1": [answerIds[0]!] },
@@ -37,7 +37,7 @@ const refusesStoredCap = (
   badCap: number,
   ticketsPicked = 5,
 ): void =>
-  test(description, async () => {
+  it(description, async () => {
     const { answerIds, modifierId } = await setUpAnswerModifier(1, {
       maxPerOrder: 1,
       name: "Zone 2 delivery",
@@ -60,7 +60,7 @@ const refusesStoredCap = (
  */
 describeWithEnv("modifier-resolve answer triggers", { db: true }, () => {
   describe("resolveModifiers", () => {
-    test("applies an answer-triggered modifier when a linked answer is selected", async () => {
+    it("applies an answer-triggered modifier when a linked answer is selected", async () => {
       const { answerIds } = await setUpAnswerModifier(1, {
         name: "Large size",
       });
@@ -97,7 +97,7 @@ describeWithEnv("modifier-resolve answer triggers", { db: true }, () => {
       1,
     );
 
-    test("applies a once-per-order answer modifier once across several linked answers", async () => {
+    it("applies a once-per-order answer modifier once across several linked answers", async () => {
       const { answerIds } = await setUpAnswerModifier(2, {
         maxPerOrder: 1,
         name: "Delivery",
@@ -115,7 +115,7 @@ describeWithEnv("modifier-resolve answer triggers", { db: true }, () => {
       expect(specs.find((s) => s.name === "Delivery")?.quantity).toBe(1);
     });
 
-    test("does not read the cap of an answer modifier no order picked", async () => {
+    it("does not read the cap of an answer modifier no order picked", async () => {
       // The same corrupt row, but this cart picked no linked answer: the cap
       // decides nothing here, so the order prices normally without it.
       const { modifierId } = await setUpAnswerModifier(1, {
@@ -128,7 +128,7 @@ describeWithEnv("modifier-resolve answer triggers", { db: true }, () => {
       assert(!specs.map((s) => s.name).includes("Zone 2 delivery"));
     });
 
-    test("does not read the cap of a modifier the cart is too small for", async () => {
+    it("does not read the cap of a modifier the cart is too small for", async () => {
       // Same corrupt row behind a minimum subtotal this cart does not meet:
       // the gates run first, so the modifier never applies and its cap is
       // never read.
@@ -160,7 +160,7 @@ describeWithEnv("modifier-resolve answer triggers", { db: true }, () => {
   });
 
   describe("oversubscribedAnswerTiers with a per-order cap", () => {
-    test("counts stock per order for a once-per-order answer modifier", async () => {
+    it("counts stock per order for a once-per-order answer modifier", async () => {
       const { answerIds, modifierId } = await setUpAnswerModifier(1, {
         maxPerOrder: 1,
         name: "Van slot",
@@ -186,7 +186,7 @@ describeWithEnv("modifier-resolve answer triggers", { db: true }, () => {
       expect(specs.find((s) => s.name === "Van slot")?.quantity).toBe(1);
     });
 
-    test("reports a once-per-order answer modifier whose stock ran out", async () => {
+    it("reports a once-per-order answer modifier whose stock ran out", async () => {
       const { answerIds, modifierId } = await setUpAnswerModifier(1, {
         maxPerOrder: 1,
         name: "Last van",

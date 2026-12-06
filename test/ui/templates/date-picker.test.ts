@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   DatePicker,
   type DatePickerDate,
@@ -38,16 +38,16 @@ const daySelectOptions = (html: string): (string | undefined)[] =>
   selectOptionLabels(html, baseProps.ariaLabel);
 
 describe("DatePicker month resolution", () => {
-  test("defaults the displayed month to today's month", () => {
+  it("defaults the displayed month to today's month", () => {
     expect(render()).toMatch(/<option selected[^>]*>March 2026<\/option>/);
   });
 
-  test("derives the displayed month from the selected date", () => {
+  it("derives the displayed month from the selected date", () => {
     const html = render({ selected: "2026-07-15" });
     expect(html).toMatch(/<option selected[^>]*>July 2026<\/option>/);
   });
 
-  test("an explicit view month overrides the selected date's month", () => {
+  it("an explicit view month overrides the selected date's month", () => {
     const html = render({ selected: "2026-07-15", viewMonth: "2026-09" });
     expect(html).toMatch(/<option selected[^>]*>September 2026<\/option>/);
   });
@@ -59,14 +59,14 @@ describe("DatePicker month select", () => {
       /<select[^>]*calendar-month-select[^>]*>([\s\S]*?)<\/select>/,
     )![1]!;
 
-  test("the month label is a nav-select that reads as plain text", () => {
+  it("the month label is a nav-select that reads as plain text", () => {
     const html = render();
     assertStringIncludes(html, 'class="calendar-month-select"');
     expect(monthSelect(html)).toContain("<option");
     assertStringIncludes(html, "data-nav-select");
   });
 
-  test("lists every month from five years before to five years after", () => {
+  it("lists every month from five years before to five years after", () => {
     const labels = [
       ...monthSelect(render()).matchAll(/>([^<]+)<\/option>/g),
     ].map((m) => m[1]);
@@ -75,19 +75,19 @@ describe("DatePicker month select", () => {
     expect(labels).toHaveLength(11 * 12);
   });
 
-  test("each month option navigates via monthHref", () => {
+  it("each month option navigates via monthHref", () => {
     // April 2026 option carries the monthHref value (the arrows use href=).
     assertStringIncludes(render(), 'value="/m/2026-04"');
   });
 });
 
 describe("DatePicker month navigation", () => {
-  test("links to the previous and next months", () => {
+  it("links to the previous and next months", () => {
     const html = render();
     expectIncludesAll(html, ['href="/m/2026-02"', 'href="/m/2026-04"']);
   });
 
-  test("navigation arrows have accessible labels", () => {
+  it("navigation arrows have accessible labels", () => {
     const html = render();
     expectIncludesAll(html, [
       'aria-label="Previous month"',
@@ -95,14 +95,14 @@ describe("DatePicker month navigation", () => {
     ]);
   });
 
-  test("crosses the year boundary when paging forward from December", () => {
+  it("crosses the year boundary when paging forward from December", () => {
     const html = render({ viewMonth: "2026-12" });
     assertStringIncludes(html, 'href="/m/2027-01"');
   });
 });
 
 describe("DatePicker grid", () => {
-  test("renders Monday-first weekday initials", () => {
+  it("renders Monday-first weekday initials", () => {
     const html = render();
     const initials = [...html.matchAll(/calendar-dow">([^<]+)</g)].map(
       (m) => m[1],
@@ -110,12 +110,12 @@ describe("DatePicker grid", () => {
     expect(initials).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
   });
 
-  test("renders selectable dates as links", () => {
+  it("renders selectable dates as links", () => {
     const html = render({ dates: [date({ value: "2026-03-12" })] });
     assertStringIncludes(html, 'href="/go/2026-03-12"');
   });
 
-  test("renders non-selectable dates as plain text, not links", () => {
+  it("renders non-selectable dates as plain text, not links", () => {
     const html = render({
       dates: [date({ selectable: false, value: "2026-03-12" })],
     });
@@ -123,16 +123,16 @@ describe("DatePicker grid", () => {
     assert(!html.includes("/go/2026-03-12"));
   });
 
-  test("dates absent from the list are plain text", () => {
+  it("dates absent from the list are plain text", () => {
     // 2026-03-12 is in the grid but not in `dates`, so it is not a link.
     assertStringIncludes(render(), '<span class="cal-day">12</span>');
   });
 
-  test("marks today within the grid", () => {
+  it("marks today within the grid", () => {
     assertStringIncludes(render(), 'class="cal-day cal-day-today">10</span>');
   });
 
-  test("marks the selected date as a link with aria-current", () => {
+  it("marks the selected date as a link with aria-current", () => {
     const html = render({
       dates: [date({ value: "2026-03-15" })],
       selected: "2026-03-15",
@@ -140,12 +140,12 @@ describe("DatePicker grid", () => {
     expectIncludesAll(html, ['aria-current="date"', "cal-day-selected"]);
   });
 
-  test("selectable but unselected days omit aria-current", () => {
+  it("selectable but unselected days omit aria-current", () => {
     const html = render({ dates: [date({ value: "2026-03-12" })] });
     assert(!html.includes("aria-current"));
   });
 
-  test("shows one extra week of adjacent-month context either side", () => {
+  it("shows one extra week of adjacent-month context either side", () => {
     // March 2026: grid runs Mon 16 Feb → Sun 12 Apr (whole weeks + a week each side).
     const html = render();
     expectIncludesAll(html, [
@@ -157,17 +157,17 @@ describe("DatePicker grid", () => {
 });
 
 describe("DatePicker dropdown", () => {
-  test("renders a navigable select with a clear option", () => {
+  it("renders a navigable select with a clear option", () => {
     const html = render();
     expectIncludesAll(html, ["data-nav-select", "Select a date"]);
   });
 
-  test("the clear option is selected when nothing is chosen", () => {
+  it("the clear option is selected when nothing is chosen", () => {
     const html = render();
     assertStringIncludes(html, '<option selected value="/clear">Select a date');
   });
 
-  test("the clear option is not selected when a date is chosen", () => {
+  it("the clear option is not selected when a date is chosen", () => {
     const html = render({
       dates: [date({ label: "Pick", value: "2026-03-15" })],
       selected: "2026-03-15",
@@ -175,7 +175,7 @@ describe("DatePicker dropdown", () => {
     assertStringIncludes(html, '<option value="/clear">Select a date');
   });
 
-  test("selectable dates are options linking to their day href", () => {
+  it("selectable dates are options linking to their day href", () => {
     const html = render({
       dates: [date({ label: "Pick me", value: "2026-03-15" })],
     });
@@ -185,7 +185,7 @@ describe("DatePicker dropdown", () => {
     );
   });
 
-  test("the chosen date's option is marked selected", () => {
+  it("the chosen date's option is marked selected", () => {
     const html = render({
       dates: [date({ label: "Pick", value: "2026-03-15" })],
       selected: "2026-03-15",
@@ -193,14 +193,14 @@ describe("DatePicker dropdown", () => {
     assertStringIncludes(html, '<option selected value="/go/2026-03-15">Pick');
   });
 
-  test("non-selectable dates are disabled options", () => {
+  it("non-selectable dates are disabled options", () => {
     const html = render({
       dates: [date({ label: "Closed", selectable: false })],
     });
     assertStringIncludes(html, "<option disabled>Closed</option>");
   });
 
-  test("inserts the clear option between past and future dates", () => {
+  it("inserts the clear option between past and future dates", () => {
     const html = render({
       dates: [
         date({ label: "Past", value: "2026-03-01" }),
@@ -210,7 +210,7 @@ describe("DatePicker dropdown", () => {
     expect(daySelectOptions(html)).toEqual(["Past", "Select a date", "Future"]);
   });
 
-  test("appends the clear option when every date is in the past", () => {
+  it("appends the clear option when every date is in the past", () => {
     const html = render({
       dates: [
         date({ label: "Past A", value: "2026-03-01" }),
@@ -226,7 +226,7 @@ describe("DatePicker dropdown", () => {
 });
 
 describe("selectableDates", () => {
-  test("labels each ISO date with the words a person reads", () => {
+  it("labels each ISO date with the words a person reads", () => {
     // The deliveries date-nav shape: one entry per stored activity date.
     expect(selectableDates(["2026-03-09", "2026-03-10"])).toEqual([
       {
@@ -242,7 +242,7 @@ describe("selectableDates", () => {
     ]);
   });
 
-  test("returns no picker dates for no dates", () => {
+  it("returns no picker dates for no dates", () => {
     expect(selectableDates([])).toEqual([]);
   });
 });

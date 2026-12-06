@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { PRICE_TYPE_GROUP } from "#db/price-types.ts";
@@ -75,7 +75,7 @@ const requestErrorLogs = async (body: () => Promise<void>): Promise<string> => {
 describeWithEnv("registration delivery errors", { db: true }, () => {
   const fetchSpy = stubWebhookFetch();
 
-  test("records failure activity with catalog copy", async () => {
+  it("records failure activity with catalog copy", async () => {
     fetchSpy.reply(() => new Response("refused", { status: 503 }));
 
     await withRequestContext(() =>
@@ -91,7 +91,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     assertArrayIncludes(await activityMessages(), [expected]);
   });
 
-  test("reports an unexpected failure from pending registration work", async () => {
+  it("reports an unexpected failure from pending registration work", async () => {
     fetchSpy.reply(() => Promise.reject(new Error("private failure detail")));
     const entries = [
       makeTestEntry({ webhookUrl: "https://private-webhook.example.com" }),
@@ -106,7 +106,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     );
   });
 
-  test("reports one incident for unexpected failures in both delivery channels", async () => {
+  it("reports one incident for unexpected failures in both delivery channels", async () => {
     await configureTestEmail();
     fetchSpy.reply(() =>
       Promise.reject(new Error("unexpected delivery error")),
@@ -119,7 +119,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     expectOneError(logs, "E_REGISTRATION_DELIVERY");
   });
 
-  test("reports template fallbacks as one registration incident", async () => {
+  it("reports template fallbacks as one registration incident", async () => {
     await configureTestEmail();
     await setBrokenConfirmationTemplate();
     fetchSpy.reply(() => new Response("{}"));
@@ -131,7 +131,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await expectOneFailureActivity();
   });
 
-  test("rejects an unknown stored email provider before sending", async () => {
+  it("rejects an unknown stored email provider before sending", async () => {
     await configureTestEmail();
     await execute(
       sql`UPDATE settings SET value = ${"unknown-provider"} WHERE key = ${"email_provider"}`,
@@ -146,7 +146,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await expectOneFailureActivity();
   });
 
-  test("a failed failure-activity write keeps the report standing", async () => {
+  it("a failed failure-activity write keeps the report standing", async () => {
     // The report's own activity write can refuse. The helper logs the
     // database failure, and the report still goes on to queue the owner's
     // ntfy and Sentry fan-out: the write failure may not replace the
@@ -169,7 +169,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     }
   });
 
-  test("a failed release keeps the original refusal and still reports it", async () => {
+  it("a failed release keeps the original refusal and still reports it", async () => {
     // A recovery's provider refusal throws before any send. The claim's
     // release then fails too, because the database refuses the restore. The
     // boundary must log the release failure, still report the delivery
@@ -230,7 +230,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     }
   });
 
-  test("reports an error while a notification channel is prepared", async () => {
+  it("reports an error while a notification channel is prepared", async () => {
     await configureTestEmail();
     const privateValue = "PRIVATE-CHANNEL-PREPARATION-ERROR";
     const displays = new Map();
@@ -251,7 +251,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await expectOneFailureActivity();
   });
 
-  test("records an email refusal when the webhook throws", async () => {
+  it("records an email refusal when the webhook throws", async () => {
     await configureTestEmail();
     fetchSpy.reply((url) =>
       url === "https://failed-hook.com"
@@ -273,7 +273,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     ]);
   });
 
-  test("records a refused sibling when another webhook throws", async () => {
+  it("records a refused sibling when another webhook throws", async () => {
     fetchSpy.reply((url) =>
       url === "https://refused-hook.com"
         ? new Response("refused", { status: 503 })
@@ -295,7 +295,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await expectOneFailureActivity();
   });
 
-  test("keeps raw delivery errors out of the incident fan-out", async () => {
+  it("keeps raw delivery errors out of the incident fan-out", async () => {
     const privateValue = "PRIVATE-DELIVERY-ERROR";
     using _env = withEnv({
       NTFY_URL: "https://ntfy.example.test/delivery",
@@ -348,7 +348,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     }
   });
 
-  test("waits for sibling sends before rejecting an unexpected failure", async () => {
+  it("waits for sibling sends before rejecting an unexpected failure", async () => {
     const slow = Promise.withResolvers<Response>();
     const unexpected = new Error("Unexpected send failure");
     fetchSpy.reply((url) =>
@@ -387,7 +387,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     });
   });
 
-  test("records one activity when webhook and both emails fail", async () => {
+  it("records one activity when webhook and both emails fail", async () => {
     await configureTestEmail({ businessEmail: "admin@example.com" });
     fetchSpy.reply(() => new Response("refused", { status: 503 }));
     const entries = [makeTestEntry({ webhookUrl: "https://failed-hook.com" })];
@@ -404,7 +404,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await expectOneFailureActivity();
   });
 
-  test("reports a failure-activity write error locally", async () => {
+  it("reports a failure-activity write error locally", async () => {
     const entries = [
       makeTestEntry({ webhookUrl: "http://unsafe-webhook.example.com" }),
     ];
@@ -428,7 +428,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     );
   });
 
-  test("prices the notification from the loaded package facts", async () => {
+  it("prices the notification from the loaded package facts", async () => {
     // Webhooks on: the queue loads the package pricing and hands it to the
     // send, so the payload's ticket price is the package's flat override
     // (2500), not the member listing's own price.

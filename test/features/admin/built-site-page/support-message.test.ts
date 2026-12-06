@@ -3,7 +3,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { supportMessageApi } from "#shared/site-support-message.ts";
@@ -33,7 +33,7 @@ describeWithEnv(
   "built-site page",
   { db: true, env: { BUNNY_API_KEY: "k", CAN_BUILD_SITES: "true" } },
   () => {
-    test("links the built sites guide section under the page", async () => {
+    it("links the built sites guide section under the page", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8300",
         name: "Guided Site",
@@ -50,7 +50,7 @@ describeWithEnv(
       ]);
     });
 
-    test("resolves a refused draft's picture when the follow-up read fails", async () => {
+    it("resolves a refused draft's picture when the follow-up read fails", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8301",
         name: "Draft Pictures",

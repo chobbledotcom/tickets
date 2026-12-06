@@ -7,7 +7,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
   getAllAttendeePiiBlobs,
@@ -34,7 +34,7 @@ const ghostLine = (attendeeId: number): Promise<unknown> =>
   );
 
 describeWithEnv("no-quantity audit > token flows", { db: true }, () => {
-  test("a quantity-0-only token returns not-found on /t and /t/svg", async () => {
+  it("a quantity-0-only token returns not-found on /t and /t/svg", async () => {
     const { attendee, token } = await createTestAttendeeWithToken(
       "Ghost",
       "ghost@test.com",
@@ -45,7 +45,7 @@ describeWithEnv("no-quantity audit > token flows", { db: true }, () => {
     expect((await awaitTestRequest(`/t/${token}/svg`)).status).toBe(404);
   });
 
-  test("a mixed attendee's ticket shows only the real listing", async () => {
+  it("a mixed attendee's ticket shows only the real listing", async () => {
     const real = await createTestListing({
       maxAttendees: 50,
       name: "RealShow",
@@ -73,7 +73,7 @@ describeWithEnv("no-quantity audit > token flows", { db: true }, () => {
     assert(!body.includes("GhostShow"));
   });
 
-  test("the reservation success page drops the CTA for a ghost-only token", async () => {
+  it("the reservation success page drops the CTA for a ghost-only token", async () => {
     const { attendee, token } = await createTestAttendeeWithToken(
       "Resv",
       "resv@test.com",
@@ -87,7 +87,7 @@ describeWithEnv("no-quantity audit > token flows", { db: true }, () => {
     assert(!body.includes(`/t/${token}`));
   });
 
-  test("the reservation success page keeps the CTA for a real-line token", async () => {
+  it("the reservation success page keeps the CTA for a real-line token", async () => {
     // Mirror of the ghost case: an attendee that keeps its real (quantity ≥ 1)
     // line is verified, so the success page DOES link to its /t ticket URL.
     const { token } = await createTestAttendeeWithToken(
@@ -101,7 +101,7 @@ describeWithEnv("no-quantity audit > token flows", { db: true }, () => {
     assertStringIncludes(body, `/t/${token}`);
   });
 
-  test("the payment success page rejects a ghost-only token", async () => {
+  it("the payment success page rejects a ghost-only token", async () => {
     const { attendee, token } = await createTestAttendeeWithToken(
       "Pay",
       "pay@test.com",
@@ -131,11 +131,11 @@ describeWithEnv("no-quantity audit > attachment auth", { db: true }, () => {
     return hasActiveBookingLine(result.attendees[0]!.id, listing.id);
   };
 
-  test("hasActiveBookingLine ignores quantity-0 rows", async () => {
+  it("hasActiveBookingLine ignores quantity-0 rows", async () => {
     expect(await lineIsActive(0)).toBe(false);
   });
 
-  test("hasActiveBookingLine is true for a real line", async () => {
+  it("hasActiveBookingLine is true for a real line", async () => {
     expect(await lineIsActive(1)).toBe(true);
   });
 });
@@ -144,7 +144,7 @@ describeWithEnv(
   "no-quantity audit > bulk email recipients",
   { db: true },
   () => {
-    test("excludes a quantity-0-only attendee from the listing and all audiences", async () => {
+    it("excludes a quantity-0-only attendee from the listing and all audiences", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       const real = await attendeesApi.createAttendeeAtomic({
         bookings: [{ listingId: listing.id, quantity: 1 }],
@@ -185,7 +185,7 @@ describeWithEnv("no-quantity audit > logistics", { db: true }, () => {
     },
   };
 
-  test("the run sheet and setLegDone exclude a quantity-0 line", async () => {
+  it("the run sheet and setLegDone exclude a quantity-0 line", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     // Attendee 1 holds the real line; attendee 2 holds the quantity-0 ghost.
     await seedAggregateRows(logisticsRows, listing.id, [

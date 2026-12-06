@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { imageUrlsFor } from "#db/image-urls.ts";
@@ -17,7 +17,7 @@ import { makeImage } from "#test-utils/admin-images.ts";
 import { createTestDbWithSetup, describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("db > image record writes", { db: true }, () => {
-  test("advance the shared version when an insert, an update, and a delete land", async () => {
+  it("advance the shared version when an insert, an update, and a delete land", async () => {
     // The shared version is the counter other isolates read, so every
     // record write must move it in the same transaction as the row change.
     const before = await getCurrentSettingsVersion();
@@ -46,7 +46,7 @@ describeWithEnv("db > image record writes", { db: true }, () => {
     expect(afterDelete).toBeGreaterThan(afterUpdate);
   });
 
-  test("a fresh test database does not inherit the image-URL cache", async () => {
+  it("a fresh test database does not inherit the image-URL cache", async () => {
     // The next describeWithEnv test gets a fresh copy of the same golden
     // state: the same settings version, but its own images rows. This
     // database's insert does not move the version (only the record spine
@@ -64,7 +64,7 @@ describeWithEnv("db > image record writes", { db: true }, () => {
     expect(carried.has(image.id)).toBe(false);
   });
 
-  test("refuse an update that names no column", async () => {
+  it("refuse an update that names no column", async () => {
     // An empty partial cannot build an UPDATE: the statement takes its SET
     // clause from the provided columns alone. Refuse it with a clear error
     // instead of a database syntax error.
@@ -83,7 +83,7 @@ describeWithEnv("db > image record writes", { db: true }, () => {
     ).rejects.toThrow("names no column to write");
   });
 
-  test("looks up exactly the ids the texts reference", async () => {
+  it("looks up exactly the ids the texts reference", async () => {
     // The images write above clears the cache through the table hook, so
     // the lookup starts cold with no warm answers.
     await makeImage("LookupGuard");

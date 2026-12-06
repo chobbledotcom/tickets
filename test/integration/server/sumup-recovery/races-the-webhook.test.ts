@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -71,7 +71,7 @@ describeWithEnv(
       }
     };
 
-    test("books exactly once when the callback and the check run together", async () => {
+    it("books exactly once when the callback and the check run together", async () => {
       // The recovery task exists because the callback can be lost. When it is
       // not lost, both reach the same engine at the same moment — and the
       // buyer must still get one ticket and one set of money records.
@@ -85,13 +85,13 @@ describeWithEnv(
       expect(await ledgerEventGroups()).toHaveLength(1);
     });
 
-    test("never leaves the row claiming money is owed for a booked ticket", async () => {
+    it("never leaves the row claiming money is owed for a booked ticket", async () => {
       await runAllAtOnce([]);
 
       expect((await sumupRecoveryRow(CHECKOUT_ID)).state).not.toBe("owed");
     });
 
-    test("books exactly once when the callback, the buyer's return, and the check run together", async () => {
+    it("books exactly once when the callback, the buyer's return, and the check run together", async () => {
       // All three roads to the same payment can fire at once: the provider's
       // callback, the buyer's browser, and the maintenance check. Each
       // reaches the same engine, and together they must still leave one

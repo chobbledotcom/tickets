@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
@@ -8,7 +8,7 @@ import { mockWebhookRequest } from "#test-utils/mocks.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describeWithEnv("server webhooks > signature validation", { db: true }, () => {
-  test("returns 400 when no provider configured", async () => {
+  it("returns 400 when no provider configured", async () => {
     const response = await handleRequest(
       mockWebhookRequest(
         { type: "checkout.session.completed" },
@@ -18,7 +18,7 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
     await expectHtmlResponse(response, 400, "Payment provider not configured");
   });
 
-  test("returns 400 when signature header is missing", async () => {
+  it("returns 400 when signature header is missing", async () => {
     await setupStripe();
 
     const response = await handleRequest(
@@ -27,7 +27,7 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
     await expectHtmlResponse(response, 400, "Missing signature");
   });
 
-  test("handles trailing slash on webhook URL (body buffered correctly)", async () => {
+  it("handles trailing slash on webhook URL (body buffered correctly)", async () => {
     await setupStripe();
 
     // Trailing slash: /payment/webhook/ should still buffer body before
@@ -54,7 +54,7 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("returns 400 when signature verification fails", async () => {
+  it("returns 400 when signature verification fails", async () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
@@ -80,7 +80,7 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
     }
   });
 
-  test("webhook rejects POST with wrong content-type", async () => {
+  it("webhook rejects POST with wrong content-type", async () => {
     const response = await handleRequest(
       new Request("http://localhost/payment/webhook", {
         body: "test=123",

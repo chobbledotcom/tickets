@@ -264,7 +264,7 @@ const expectWebhookAcknowledged =
  * proof whose booking will not parse is a different, retryable outcome.
  */
 export const expectWebhookIgnored: ExpectsAWebhookOutcome =
-  expectWebhookAcknowledged((json) => expect(json.processed).toBeUndefined());
+  expectWebhookAcknowledged((json) => expect(json.processed).toBe(undefined));
 
 /** Assert a listing has exactly one attendee recorded with the given
  *  `price_paid` — the tail check for a processed webhook whose test cares

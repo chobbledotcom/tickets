@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { CustomDomainForm } from "#templates/admin/settings/custom-domain.tsx";
 import { advancedDefaultState } from "#test/ui/templates/admin/settings-advanced/state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -9,7 +9,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 describe("CustomDomainForm", () => {
   beforeAll(setupAdminPageTest);
 
-  test("shows the domain-change warning when sales are off", () => {
+  it("shows the domain-change warning when sales are off", () => {
     const html = String(
       CustomDomainForm({
         ...advancedDefaultState,
@@ -23,7 +23,7 @@ describe("CustomDomainForm", () => {
     ]);
   });
 
-  test("hides the warning when no provider is configured", () => {
+  it("hides the warning when no provider is configured", () => {
     const html = String(
       CustomDomainForm({
         ...advancedDefaultState,
@@ -34,7 +34,7 @@ describe("CustomDomainForm", () => {
     assert(!html.includes("Changing your domain"));
   });
 
-  test("renders all form fields, actions, and hints", () => {
+  it("renders all form fields, actions, and hints", () => {
     const html = String(
       CustomDomainForm({
         ...advancedDefaultState,
@@ -89,7 +89,7 @@ describe("CustomDomainForm", () => {
     assert(!html.includes("Last validated"));
   });
 
-  test("shows the last validation time beside its label", () => {
+  it("shows the last validation time beside its label", () => {
     const html = String(
       CustomDomainForm({
         ...advancedDefaultState,
@@ -105,7 +105,7 @@ describe("CustomDomainForm", () => {
     ]);
   });
 
-  test("blocks a domain change until provider recovery is complete", () => {
+  it("blocks a domain change until provider recovery is complete", () => {
     const html = String(
       CustomDomainForm({
         ...advancedDefaultState,

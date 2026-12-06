@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { FileMutationPlan } from "#scripts/mutation/evaluate.ts";
 import type { Mutant } from "#scripts/mutation/generate.ts";
@@ -103,7 +103,7 @@ const expectNoResult = async (
 };
 
 describe("mutation file coordinator", () => {
-  test("reports ordered static and test outcomes", async () => {
+  it("reports ordered static and test outcomes", async () => {
     const opts = options({
       ignoreList: {
         entries: [],
@@ -174,7 +174,7 @@ describe("mutation file coordinator", () => {
     expect(opts.originals.size).toBe(0);
   });
 
-  test("skips every gate and test when every mutant is a confirmed equivalent", async () => {
+  it("skips every gate and test when every mutant is a confirmed equivalent", async () => {
     const opts = options({
       ignoreList: {
         entries: [],
@@ -202,7 +202,7 @@ describe("mutation file coordinator", () => {
     expect(opts.originals.size).toBe(0);
   });
 
-  test("gives every static survivor to the tests, however long the gates took", async () => {
+  it("gives every static survivor to the tests, however long the gates took", async () => {
     // A gate's duration never decides a mutant: every mutant that cleared the
     // gates reaches the tests, whatever the gates' timings say.
     const opts = options();
@@ -233,7 +233,7 @@ describe("mutation file coordinator", () => {
   /** An unconfirmed entry suppresses nothing: its mutant surfaces as the
    * survivor it is, so the gate reports a real score until the proof is
    * re-derived or the entry deleted. */
-  test("reports a survivor whose entry is unconfirmed instead of ignoring it", async () => {
+  it("reports a survivor whose entry is unconfirmed instead of ignoring it", async () => {
     const key = mutantKey(plan.file, mutants[0]!);
     const opts = options({
       ignoreList: {
@@ -260,14 +260,14 @@ describe("mutation file coordinator", () => {
     expect(opts.results.map(({ status }) => status)).toEqual(["survived"]);
   });
 
-  test("stops before test evaluation when the run is aborted", async () => {
+  it("stops before test evaluation when the run is aborted", async () => {
     const opts = options({ isAborted: () => true });
     const deps = withStaticSurvivor();
 
     await expectNoResult(opts, deps);
   });
 
-  test("drops a test result when the run aborts during evaluation", async () => {
+  it("drops a test result when the run aborts during evaluation", async () => {
     let aborted = false;
     const opts = options({ isAborted: () => aborted });
     const deps = withStaticSurvivor({
@@ -284,7 +284,7 @@ describe("mutation file coordinator", () => {
     await expectNoResult(opts, deps);
   });
 
-  test("keeps a frozen test batch as the run's named cause", async () => {
+  it("keeps a frozen test batch as the run's named cause", async () => {
     const opts = options();
     const ctx = context();
     const deps = withStaticSurvivor({
@@ -314,7 +314,7 @@ describe("mutation file coordinator", () => {
     expect(opts.results).toEqual([]);
   });
 
-  test("cleans source tracking when static evaluation fails", async () => {
+  it("cleans source tracking when static evaluation fails", async () => {
     const opts = options();
     const deps = dependencies({
       evaluateStatic: () => Promise.reject(new Error("static worker failed")),
@@ -326,7 +326,7 @@ describe("mutation file coordinator", () => {
     expect(opts.originals.size).toBe(0);
   });
 
-  test("cleans source tracking when test evaluation fails", async () => {
+  it("cleans source tracking when test evaluation fails", async () => {
     const opts = options();
     const deps = withStaticSurvivor({
       evaluateTests: () => Promise.reject(new Error("test runner failed")),

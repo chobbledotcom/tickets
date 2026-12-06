@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createTestDbWithSetup } from "#test-utils/db.ts";
 import {
   createTestGroup,
@@ -10,7 +10,7 @@ import { urlFromFetchInput } from "#test-utils/mocks.ts";
 
 describe("test-compat", () => {
   describe("group helpers", () => {
-    test("createTestGroup uses defaults when no overrides provided", async () => {
+    it("createTestGroup uses defaults when no overrides provided", async () => {
       await createTestDbWithSetup();
       const group = await createTestGroup();
       expect(group).toMatchObject({
@@ -52,7 +52,7 @@ describe("test-compat", () => {
     ];
 
     for (const { expected, field, patch, seed } of updateCases) {
-      test(`updateTestGroup can update only the ${field}`, async () => {
+      it(`updateTestGroup can update only the ${field}`, async () => {
         await createTestDbWithSetup();
         const group = await createTestGroup(seed);
         const updated = await updateTestGroup(group.id, patch);
@@ -60,7 +60,7 @@ describe("test-compat", () => {
       });
     }
 
-    test("deleteTestGroup deletes the group", async () => {
+    it("deleteTestGroup deletes the group", async () => {
       await createTestDbWithSetup();
       const group = await createTestGroup({
         name: "Del",
@@ -73,18 +73,18 @@ describe("test-compat", () => {
   });
 
   describe("urlFromFetchInput", () => {
-    test("returns string input unchanged", () => {
+    it("returns string input unchanged", () => {
       expect(urlFromFetchInput("https://example.com/path")).toBe(
         "https://example.com/path",
       );
     });
 
-    test("converts URL object to string", () => {
+    it("converts URL object to string", () => {
       const url = new URL("https://example.com/path");
       expect(urlFromFetchInput(url)).toBe("https://example.com/path");
     });
 
-    test("extracts url from Request object", () => {
+    it("extracts url from Request object", () => {
       const request = new Request("https://example.com/path");
       expect(urlFromFetchInput(request)).toBe("https://example.com/path");
     });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { sanitizeStripeError } from "#shared/stripe/runtime.ts";
@@ -22,7 +22,7 @@ import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 
 describeStripe("stripe-provider", () => {
   describe("verifyWebhookSignature delegation", () => {
-    test("delegates to Stripe webhook verification", async () => {
+    it("delegates to Stripe webhook verification", async () => {
       const TEST_SECRET = "whsec_provider_verify_test";
       await activateStripe(TEST_SECRET, "we_provider_test");
 
@@ -46,7 +46,7 @@ describeStripe("stripe-provider", () => {
       }
     });
 
-    test("returns error for invalid signature", async () => {
+    it("returns error for invalid signature", async () => {
       const TEST_SECRET = "whsec_provider_invalid_test";
       await activateStripe(TEST_SECRET, "we_provider_inv");
 
@@ -67,7 +67,7 @@ describeStripe("stripe-provider", () => {
   });
 
   describe("sanitizeStripeError edge cases", () => {
-    test("returns err.name when no statusCode/code/type and name is set", () => {
+    it("returns err.name when no statusCode/code/type and name is set", () => {
       const err = new TypeError("something went wrong");
       const detail = sanitizeStripeError(err);
       expect(detail).toBe("TypeError");
@@ -75,7 +75,7 @@ describeStripe("stripe-provider", () => {
   });
 
   describe("getMockConfig without STRIPE_MOCK_HOST", () => {
-    test("creates client without mock config when STRIPE_MOCK_HOST not set", async () => {
+    it("creates client without mock config when STRIPE_MOCK_HOST not set", async () => {
       await settings.update.stripe.secretKey("sk_test_123");
       using _env = withEnv({
         STRIPE_MOCK_HOST: undefined,
@@ -87,7 +87,7 @@ describeStripe("stripe-provider", () => {
   });
 
   describe("createCheckoutSession - via provider", () => {
-    test("refuses a created session that names no address", async () => {
+    it("refuses a created session that names no address", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -112,7 +112,7 @@ describeStripe("stripe-provider", () => {
   });
 
   describe("metadata size limits", () => {
-    test("propagates non-PaymentUserError exceptions", async () => {
+    it("propagates non-PaymentUserError exceptions", async () => {
       await settings.update.stripe.secretKey("sk_test_mock");
       using _mockCreate = stub(stripeApi, "createCheckoutSession", () =>
         Promise.reject(new TypeError("unexpected")),
@@ -125,7 +125,7 @@ describeStripe("stripe-provider", () => {
       ).rejects.toThrow("unexpected");
     });
 
-    test("propagates checkout client failures from the production path", async () => {
+    it("propagates checkout client failures from the production path", async () => {
       const client = await stripeClient();
       const failure = new TypeError("Stripe connection failed");
       await withMocks(
@@ -146,7 +146,7 @@ describeStripe("stripe-provider", () => {
   });
 
   describe("resolveWebhookSession", () => {
-    test("extracts session directly from listing with complete metadata", async () => {
+    it("extracts session directly from listing with complete metadata", async () => {
       const result = await stripePaymentProvider.resolveWebhookSession(
         checkoutSessionEvent({
           amountTotal: 2000,
@@ -171,7 +171,7 @@ describeStripe("stripe-provider", () => {
       }
     });
 
-    test("falls back to retrieveSession when listing lacks metadata", async () => {
+    it("falls back to retrieveSession when listing lacks metadata", async () => {
       const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(null),
       );
@@ -193,7 +193,7 @@ describeStripe("stripe-provider", () => {
       }
     });
 
-    test("returns null when listing has no id", async () => {
+    it("returns null when listing has no id", async () => {
       const result = await stripePaymentProvider.resolveWebhookSession({
         data: {
           object: {

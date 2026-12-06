@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   AREA_FACE,
   guideOf,
@@ -43,13 +43,13 @@ const GUIDED = [
 /* jscpd:ignore-end */
 
 describe("the face of each area", () => {
-  test("names each area that the surface declares, and only those", () => {
+  it("names each area that the surface declares, and only those", () => {
     expect(Object.keys(AREA_FACE).toSorted()).toEqual(
       Object.keys(ADMIN_SURFACE.areas).toSorted(),
     );
   });
 
-  test("puts an area in a section that the nav declares, or in none", () => {
+  it("puts an area in a section that the nav declares, or in none", () => {
     const outside = Object.entries(AREA_FACE).filter(
       ([, { section }]) =>
         section !== null && !sectionLandings.includes(section),
@@ -70,16 +70,16 @@ const expectLookups = <Key extends string>(
 };
 
 describe("what a route gives a page", () => {
-  test("the nav marks a route that it links, and sits any other route within its section", () => {
+  it("the nav marks a route that it links, and sits any other route within its section", () => {
     expectLookups(MARKED, navActiveOf);
   });
 
-  test("the nav entry at a path and the guide of a route come from the table", () => {
+  it("the nav entry at a path and the guide of a route come from the table", () => {
     expectLookups(NAV_ENTRIES, navEntryAtOrNull);
     expectLookups(GUIDED, guideOf);
   });
 
-  test("the guide is refused for an area that has none", () => {
+  it("the guide is refused for an area that has none", () => {
     expect(() => guideOf("home")).toThrow(
       'Admin route "home" is in an area that has no guide section',
     );

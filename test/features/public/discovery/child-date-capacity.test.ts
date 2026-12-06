@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type ChildDateCapacityCtx,
   childDateCapacity,
@@ -43,7 +43,7 @@ describeWithEnv("childDateCapacity", { db: true }, () => {
     remaining: new Map([[1, remaining]]),
   });
 
-  test("an inactive child serves none, whatever its places", () => {
+  it("an inactive child serves none, whatever its places", () => {
     const child = {
       ...dailyChild(),
       active: false,
@@ -51,7 +51,7 @@ describeWithEnv("childDateCapacity", { db: true }, () => {
     expect(childDateCapacity(child, ctx(9))).toBe(0);
   });
 
-  test("a closed child serves none", () => {
+  it("a closed child serves none", () => {
     const child = {
       ...dailyChild(),
       closesAt: "2020-01-01T00:00:00.000Z",
@@ -59,13 +59,13 @@ describeWithEnv("childDateCapacity", { db: true }, () => {
     expect(childDateCapacity(child, ctx(9))).toBe(0);
   });
 
-  test("an active open daily child serves its places on a startable date", () => {
+  it("an active open daily child serves its places on a startable date", () => {
     // Five places left on the child and five per purchase: the fold takes
     // the child's own ceiling, not the nine remaining.
     expect(childDateCapacity(dailyChild(), ctx(9))).toBe(5);
   });
 
-  test("a daily child that cannot start on the date serves none", () => {
+  it("a daily child that cannot start on the date serves none", () => {
     const child = dailyChild();
     const ctxOff: ChildDateCapacityCtx = { ...ctx(9), date: "2020-01-01" };
     expect(childDateCapacity(child, ctxOff)).toBe(0);

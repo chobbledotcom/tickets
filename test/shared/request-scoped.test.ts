@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   createBooleanScope,
   createScope,
@@ -8,12 +8,12 @@ import {
 } from "#shared/request-scoped.ts";
 
 describe("shared > request scoped > createBooleanScope", () => {
-  test("reads false outside any scope", () => {
+  it("reads false outside any scope", () => {
     const flag = createBooleanScope();
     expect(flag.read()).toBe(false);
   });
 
-  test("holds the switch on for the calls inside the scope, and only there", () => {
+  it("holds the switch on for the calls inside the scope, and only there", () => {
     const flag = createBooleanScope();
     let readInside: boolean | undefined;
 
@@ -25,7 +25,7 @@ describe("shared > request scoped > createBooleanScope", () => {
     expect(flag.read()).toBe(false);
   });
 
-  test("each runUnder hold is independent of the others", () => {
+  it("each runUnder hold is independent of the others", () => {
     const flag = createBooleanScope();
     const reads: boolean[] = [];
 
@@ -38,12 +38,12 @@ describe("shared > request scoped > createBooleanScope", () => {
     assertArrayIncludes(reads, [false]);
   });
 
-  test("a scoped value answers its own false, not the fallback", () => {
+  it("a scoped value answers its own false, not the fallback", () => {
     const value = createScopedValue<boolean>(() => true);
     expect(value.run(false, () => value.read())).toBe(false);
   });
 
-  test("a scope store cannot run twice", () => {
+  it("a scope store cannot run twice", () => {
     const scope = createScope<{ tag: string }>();
     // Strongly referenced by this test, so collection cannot remove the
     // ended-store tracking between the runs.
@@ -59,7 +59,7 @@ describe("shared > request scoped > createBooleanScope", () => {
     expect(() => scope.run(store, () => {})).toThrow(/reused/);
   });
 
-  test("a scope store cannot run twice after an async run settles", async () => {
+  it("a scope store cannot run twice after an async run settles", async () => {
     const scope = createScope<{ tag: string }>();
     // Strongly referenced by this test, so collection cannot remove the
     // ended-store tracking between the runs. The async path ends the store
@@ -70,7 +70,7 @@ describe("shared > request scoped > createBooleanScope", () => {
     expect(() => scope.run(store, () => {})).toThrow(/reused/);
   });
 
-  test("a scope store cannot run twice after its callback threw", () => {
+  it("a scope store cannot run twice after its callback threw", () => {
     const scope = createScope<{ tag: string }>();
     const store = { tag: "one" };
     expect(() =>

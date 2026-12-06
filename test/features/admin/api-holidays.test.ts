@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { holidays } from "#db/holidays.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
@@ -48,7 +48,7 @@ const expectUpdateRefused = async (
 
 describeWithEnv("Admin API - Holidays", { db: true }, () => {
   describe("GET /api/admin/holidays", () => {
-    test("lists all holidays", async () => {
+    it("lists all holidays", async () => {
       await createTestHoliday({ name: "Christmas" });
       await createTestHoliday({ name: "New Year" });
 
@@ -58,7 +58,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       });
     });
 
-    test("returns empty array when no holidays", async () => {
+    it("returns empty array when no holidays", async () => {
       await assertJson(apiRequest(HOLIDAYS), 200, (body) => {
         expect(body.holidays).toEqual([]);
       });
@@ -66,7 +66,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
   });
 
   describe("GET /api/admin/holidays/:holidayId", () => {
-    test("returns single holiday by ID", async () => {
+    it("returns single holiday by ID", async () => {
       const holiday = await createTestHoliday({ name: "Easter" });
 
       await expectHoliday(apiRequest(holidayPath(holiday.id)), 200, (row) => {
@@ -79,7 +79,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       });
     });
 
-    test("works with cookie+CSRF auth", async () => {
+    it("works with cookie+CSRF auth", async () => {
       const holiday = await createTestHoliday({ name: "Cookie Holiday" });
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
@@ -95,7 +95,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
   });
 
   describe("POST /api/admin/holidays", () => {
-    test("creates holiday with all fields", async () => {
+    it("creates holiday with all fields", async () => {
       await expectHoliday(
         postJson(HOLIDAYS, {
           end_date: "2026-08-31",
@@ -114,7 +114,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
 
     // The shared date parser runs at the JSON boundary: every unusable shape
     // the parser refuses answers the field-named message.
-    test("refuses unusable date shapes with the field message", async () => {
+    it("refuses unusable date shapes with the field message", async () => {
       for (const [name, start_date] of [
         ["Unpadded", "2026-7-1"],
         ["Rollover", "2026-02-30"],
@@ -129,7 +129,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       }
     });
 
-    test("trims a padded date and stores the clean value", async () => {
+    it("trims a padded date and stores the clean value", async () => {
       await expectHoliday(
         postJson(HOLIDAYS, {
           end_date: "2026-08-31",
@@ -141,7 +141,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       );
     });
 
-    test("names the first missing field", async () => {
+    it("names the first missing field", async () => {
       for (const [body, message] of [
         [
           { end_date: "2026-01-02", start_date: "2026-01-01" },
@@ -154,7 +154,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       }
     });
 
-    test("validates end_date >= start_date", async () => {
+    it("validates end_date >= start_date", async () => {
       await expectApiError(
         postJson(HOLIDAYS, {
           end_date: "2026-12-20",
@@ -168,7 +168,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
   });
 
   describe("PUT /api/admin/holidays/:holidayId", () => {
-    test("updates holiday name", async () => {
+    it("updates holiday name", async () => {
       const holiday = await createTestHoliday({ name: "Old Name" });
 
       await expectHoliday(
@@ -181,7 +181,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       );
     });
 
-    test("keeps the stored dates when none are supplied", async () => {
+    it("keeps the stored dates when none are supplied", async () => {
       const holiday = await newYearHoliday("Stored Dates");
 
       await expectHoliday(
@@ -195,7 +195,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       );
     });
 
-    test("updates dates only", async () => {
+    it("updates dates only", async () => {
       const holiday = await newYearHoliday("Keep Name");
 
       await expectHoliday(
@@ -214,21 +214,21 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
 
     // The update mapper runs the same shared date readers: a stored fallback
     // applies to an absent field, and a supplied unusable date is refused.
-    test("refuses an unusable supplied date on update", async () => {
+    it("refuses an unusable supplied date on update", async () => {
       await expectUpdateRefused(
         { start_date: "2027-02-30" },
         "start_date has an invalid value",
       );
     });
 
-    test("refuses a non-string date on update", async () => {
+    it("refuses a non-string date on update", async () => {
       await expectUpdateRefused(
         { start_date: 42 },
         "start_date has an invalid value",
       );
     });
 
-    test("trims a padded date on update", async () => {
+    it("trims a padded date on update", async () => {
       const holiday = await createTestHoliday({
         endDate: "2027-06-30",
         name: "Padded Date",
@@ -245,12 +245,12 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       ).toBe("2027-06-01");
     });
 
-    test("rejects empty name", async () => {
+    it("rejects empty name", async () => {
       const holiday = await createTestHoliday();
       await expectRejectsEmptyName(holidayPath(holiday.id));
     });
 
-    test("validates date range on update", async () => {
+    it("validates date range on update", async () => {
       await expectUpdateRefused(
         { end_date: "2026-12-20", start_date: "2026-12-25" },
         "End date must be on or after the start date",
@@ -259,7 +259,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/holidays/:holidayId", () => {
-    test("deletes holiday with correct confirmation", async () => {
+    it("deletes holiday with correct confirmation", async () => {
       const holiday = await createTestHoliday({ name: "To Delete" });
 
       await assertApiDeleteOk(holidayPath(holiday.id), "To Delete");
@@ -273,11 +273,11 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
   // reject managers too (a cookie-authenticated manager would otherwise reach
   // owner-gated operations through the API).
   describe("owner-only authorization", () => {
-    test("rejects a manager listing holidays with 403 Forbidden", async () => {
+    it("rejects a manager listing holidays with 403 Forbidden", async () => {
       await expectApiError(requestAsManager(HOLIDAYS), 403, "Forbidden");
     });
 
-    test("rejects a manager creating a holiday with 403", async () => {
+    it("rejects a manager creating a holiday with 403", async () => {
       const res = await requestAsManager(HOLIDAYS, {
         body: {
           end_date: "2025-12-26",
@@ -290,7 +290,7 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       expect(await holidays.getAll()).toEqual([]);
     });
 
-    test("rejects a manager deleting a holiday with 403", async () => {
+    it("rejects a manager deleting a holiday with 403", async () => {
       const holiday = await createTestHoliday({ name: "Locked" });
       const res = await requestAsManager(holidayPath(holiday.id), {
         method: "DELETE",

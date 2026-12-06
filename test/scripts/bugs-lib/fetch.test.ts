@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fetchIssueBundle, fetchIssueSummaries } from "#scripts/bugs-lib.ts";
 import { stubFetchEachTest, type TestFetch } from "#test-utils/fetch-stub.ts";
 import {
@@ -33,7 +33,7 @@ describe("fetchIssueBundle", () => {
       return json(eventDetail(url.split("/").slice(-2)[0]!));
     });
 
-  test("fetches the issue and its latest event, and keeps the raw payloads", async () => {
+  it("fetches the issue and its latest event, and keeps the raw payloads", async () => {
     answerBy((url) => {
       if (url === `${BASE}/api/canonical/0/issues/${ISSUE_ID}/`)
         return json(ISSUE);
@@ -70,7 +70,7 @@ describe("fetchIssueBundle", () => {
     expect(bundle.events[0]!.data).toEqual(EVENT.data);
   });
 
-  test("with an event count of 0, fetches the issue only", async () => {
+  it("with an event count of 0, fetches the issue only", async () => {
     answerBy((url) => {
       if (url.endsWith(`/issues/${ISSUE_ID}/`)) return json(ISSUE);
       return json({ detail: "not found" }, 404);
@@ -82,7 +82,7 @@ describe("fetchIssueBundle", () => {
     expect(callsOf(fetcher).length).toBe(1);
   });
 
-  test("follows pagination until it has the wanted number of events", async () => {
+  it("follows pagination until it has the wanted number of events", async () => {
     answerBy((url) => {
       if (url.endsWith(`/issues/${ISSUE_ID}/`)) return json(ISSUE);
       if (url.includes("cursor=2")) return json(page([{ id: EVENT_2_ID }]));
@@ -108,7 +108,7 @@ describe("fetchIssueBundle", () => {
     ).toBe(1);
   });
 
-  test("stops reading pages once the event limit is reached", async () => {
+  it("stops reading pages once the event limit is reached", async () => {
     answerBy((url) => {
       if (url.endsWith(`/issues/${ISSUE_ID}/`)) return json(ISSUE);
       if (url.includes("cursor=2")) return json(page([]));
@@ -131,7 +131,7 @@ describe("fetchIssueBundle", () => {
     );
   });
 
-  test("refuses a pagination URL on another origin", async () => {
+  it("refuses a pagination URL on another origin", async () => {
     routeEventsNext("https://evil.example/api/canonical/0/events/?cursor=2");
 
     await expect(fetchIssueBundle(CONFIG, ISSUE_ID, 2)).rejects.toThrow(
@@ -142,7 +142,7 @@ describe("fetchIssueBundle", () => {
     ).toBe(false);
   });
 
-  test("refuses a pagination URL outside the canonical API", async () => {
+  it("refuses a pagination URL outside the canonical API", async () => {
     routeEventsNext(`${BASE}/other?cursor=2`);
 
     await expect(fetchIssueBundle(CONFIG, ISSUE_ID, 2)).rejects.toThrow(
@@ -150,7 +150,7 @@ describe("fetchIssueBundle", () => {
     );
   });
 
-  test("refuses a pagination URL that is not a URL", async () => {
+  it("refuses a pagination URL that is not a URL", async () => {
     routeEventsNext("not a URL");
 
     await expect(fetchIssueBundle(CONFIG, ISSUE_ID, 2)).rejects.toThrow(
@@ -158,7 +158,7 @@ describe("fetchIssueBundle", () => {
     );
   });
 
-  test("reports a missing issue with its status and body", async () => {
+  it("reports a missing issue with its status and body", async () => {
     answerBy(() => json({ detail: "issue TIC-999 unknown" }, 404));
 
     await expect(fetchIssueBundle(CONFIG, "TIC-999", 1)).rejects.toThrow(
@@ -169,7 +169,7 @@ describe("fetchIssueBundle", () => {
     );
   });
 
-  test("reports an unexpected payload shape", async () => {
+  it("reports an unexpected payload shape", async () => {
     answerBy(() => json({ id: ISSUE_ID, project: "one" }));
 
     await expect(fetchIssueBundle(CONFIG, ISSUE_ID, 1)).rejects.toThrow(
@@ -177,7 +177,7 @@ describe("fetchIssueBundle", () => {
     );
   });
 
-  test("reports a payload that fails at the root", async () => {
+  it("reports a payload that fails at the root", async () => {
     answerBy(() => json("nope"));
 
     await expect(fetchIssueBundle(CONFIG, ISSUE_ID, 1)).rejects.toThrow(
@@ -188,7 +188,7 @@ describe("fetchIssueBundle", () => {
     );
   });
 
-  test("reports a non-JSON body", async () => {
+  it("reports a non-JSON body", async () => {
     fetcher.reply(new Response("<html>busy</html>", { status: 200 }));
 
     await expect(fetchIssueBundle(CONFIG, ISSUE_ID, 1)).rejects.toThrow(
@@ -220,7 +220,7 @@ describe("fetchIssueSummaries", () => {
     last_seen: "2026-09-01T12:00:00Z",
   };
 
-  test("lists unresolved issues of every project, newest first", async () => {
+  it("lists unresolved issues of every project, newest first", async () => {
     answerBy((url) => {
       if (url.endsWith("/api/canonical/0/projects/")) {
         return json(
@@ -259,7 +259,7 @@ describe("fetchIssueSummaries", () => {
     });
   });
 
-  test("with the flag, resolved issues are listed too", async () => {
+  it("with the flag, resolved issues are listed too", async () => {
     answerBy(singleProjectRoutes([RESOLVED]));
 
     const summaries = await fetchIssueSummaries(CONFIG, true);

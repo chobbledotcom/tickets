@@ -1,6 +1,6 @@
 import { assertThrows } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type PublishedGuideVideos,
   type PublishVideosOptions,
@@ -155,7 +155,7 @@ const expectRenderAfterPointer = async (
 };
 
 describe("publishVideos", () => {
-  test("uploads the MP4 under its content hash beside an inputs pointer", async () => {
+  it("uploads the MP4 under its content hash beside an inputs pointer", async () => {
     const { fetcher, objects } = fakeCdn();
     const rendered: string[] = [];
     const render = (slug: string): Promise<Uint8Array> => {
@@ -188,7 +188,7 @@ describe("publishVideos", () => {
     });
   });
 
-  test("reuses the uploaded video when the inputs still match", async () => {
+  it("reuses the uploaded video when the inputs still match", async () => {
     const { fetcher } = fakeCdn();
     const first = await publishWith(fetcher);
 
@@ -199,7 +199,7 @@ describe("publishVideos", () => {
     expect(second.videos).toEqual(first.videos);
   });
 
-  test("renders again when an anchored screenshot changes", async () => {
+  it("renders again when an anchored screenshot changes", async () => {
     const { fetcher } = fakeCdn();
     const before = await publishWith(fetcher);
     const changed = new TextEncoder().encode("different-footage");
@@ -212,15 +212,15 @@ describe("publishVideos", () => {
     expect(after.videos[SLUG]?.video).not.toBe(before.videos[SLUG]?.video);
   });
 
-  test("renders again when the pointer is unusable", () =>
+  it("renders again when the pointer is unusable", () =>
     expectRenderAfterPointer(new Response("not a pointer")));
 
-  test("renders again when the pointer names other inputs", () =>
+  it("renders again when the pointer names other inputs", () =>
     expectRenderAfterPointer(
       pointerFor("0".repeat(16), "guides/other-0123456789abcdef.mp4"),
     ));
 
-  test("renders again when the pointer's video is gone", async () =>
+  it("renders again when the pointer's video is gone", async () =>
     expectRenderAfterPointer(
       pointerFor(
         await inputsHashFor(ANCHORS),
@@ -229,7 +229,7 @@ describe("publishVideos", () => {
       new Response("gone", { status: 404 }),
     ));
 
-  test("publishes every guide when no slug is named", async () => {
+  it("publishes every guide when no slug is named", async () => {
     const { fetcher } = fakeCdn();
 
     const published = await publishVideos(CONFIG, {
@@ -242,7 +242,7 @@ describe("publishVideos", () => {
     await expectRendered(published);
   });
 
-  test("refuses a guide with no anchors instead of rendering blind", async () => {
+  it("refuses a guide with no anchors instead of rendering blind", async () => {
     const { fetcher } = fakeCdn();
     await expect(publishWith(fetcher, { anchors: {} })).rejects.toThrow(
       "specs:evidence",
@@ -251,7 +251,7 @@ describe("publishVideos", () => {
 });
 
 describe("guideStoryboard", () => {
-  test("refuses a slug that names no guide", () => {
+  it("refuses a slug that names no guide", () => {
     assertThrows(
       () => guideStoryboard("unknown-guide"),
       Error,

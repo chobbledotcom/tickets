@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { CliError } from "#cli/errors.ts";
 import { type RunDeps, runApi } from "#cli/run.ts";
 import type { AdminApiRequest } from "#shared/admin-api-client.ts";
@@ -11,7 +11,7 @@ import {
 } from "#test-utils/cli-table.ts";
 
 describe("CLI run", () => {
-  test("writes one JSON document to stdout and nothing to stderr", async () => {
+  it("writes one JSON document to stdout and nothing to stderr", async () => {
     const { transport } = recordingTransport({ gadgets: [{ id: 1 }] });
     const result = await runApi(
       ["list", "gadgets"],
@@ -23,7 +23,7 @@ describe("CLI run", () => {
     expect(result.out?.endsWith("\n")).toBe(true);
   });
 
-  test("answers a describe with the table's resources and no request", async () => {
+  it("answers a describe with the table's resources and no request", async () => {
     const { requests, transport } = recordingTransport({});
     const result = await runApi(
       ["describe", "gadgets"],
@@ -39,7 +39,7 @@ describe("CLI run", () => {
     expect(requests).toEqual([]);
   });
 
-  test("maps the client's statuses to the contract's exit codes", async () => {
+  it("maps the client's statuses to the contract's exit codes", async () => {
     const cases: { expected: number; kind: string; status: number }[] = [
       { expected: 3, kind: "validation", status: 400 },
       { expected: 4, kind: "not_allowed", status: 401 },
@@ -62,7 +62,7 @@ describe("CLI run", () => {
     }
   });
 
-  test("maps a transport failure to exit 6", async () => {
+  it("maps a transport failure to exit 6", async () => {
     const transport = async (_request: AdminApiRequest): Promise<never> => {
       throw new Error("curl request failed");
     };
@@ -119,7 +119,7 @@ describe("CLI run", () => {
     return answer;
   };
 
-  test("stops a bad body before any request and answers exit 3 with fields", async () => {
+  it("stops a bad body before any request and answers exit 3 with fields", async () => {
     const refused = await expectRefusedWithFields([
       "create",
       "gadgets",
@@ -130,14 +130,14 @@ describe("CLI run", () => {
     ]);
   });
 
-  test("answers exit 3 with fields when a delete carries no confirmation", async () => {
+  it("answers exit 3 with fields when a delete carries no confirmation", async () => {
     const refused = await expectRefusedWithFields(["delete", "gadgets", "5"]);
     expect(refused.fields).toEqual([
       { field: "confirm_identifier", message: expect.any(String) },
     ]);
   });
 
-  test("sends a server-validated body as it parsed it", async () => {
+  it("sends a server-validated body as it parsed it", async () => {
     const { requests, transport } = recordingTransport({ gadget: {} });
     const result = await runApi(
       ["update", "gadgets", "5", '{"name":"N","extra":true}'],
@@ -153,7 +153,7 @@ describe("CLI run", () => {
     ]);
   });
 
-  test("reads a '-' body from stdin", async () => {
+  it("reads a '-' body from stdin", async () => {
     const { requests, transport } = recordingTransport({ gadget: {} });
     const result = await runApi(
       ["create", "gadgets", "-"],
@@ -167,7 +167,7 @@ describe("CLI run", () => {
     });
   });
 
-  test("answers exit 3 when the body argument is not JSON", async () => {
+  it("answers exit 3 when the body argument is not JSON", async () => {
     const { requests, transport } = recordingTransport({});
     const result = await runApi(
       ["create", "gadgets", "not json"],
@@ -181,7 +181,7 @@ describe("CLI run", () => {
     );
   });
 
-  test("reads a '-' body through the default stdin side", async () => {
+  it("reads a '-' body through the default stdin side", async () => {
     const { requests, transport } = recordingTransport({});
     const result = await runApi(
       ["delete", "gadgets", "5", "-"],
@@ -195,14 +195,14 @@ describe("CLI run", () => {
     ]);
   });
 
-  test("answers exit 3 when a checked body is not an object", async () => {
+  it("answers exit 3 when a checked body is not an object", async () => {
     const refused = await expectRefusedWithFields(["create", "gadgets", "5"]);
     expect(refused.fields).toEqual([
       { field: "", message: expect.any(String) },
     ]);
   });
 
-  test("sends a delete with its confirmation through the typed client", async () => {
+  it("sends a delete with its confirmation through the typed client", async () => {
     const { requests, transport } = recordingTransport({ status: "ok" });
     const result = await runApi(
       ["delete", "gadgets", "5", '{"confirm_identifier":"Gadget"}'],
@@ -219,7 +219,7 @@ describe("CLI run", () => {
     expect(JSON.parse(result.out ?? "")).toEqual({ status: "ok" });
   });
 
-  test("reads one row through the typed client", async () => {
+  it("reads one row through the typed client", async () => {
     const { requests, transport } = recordingTransport({ gadget: { id: 5 } });
     const result = await runApi(
       ["get", "gadgets", "5"],
@@ -229,7 +229,7 @@ describe("CLI run", () => {
     expect(requests).toEqual([{ method: "GET", path: "/api/admin/gadgets/5" }]);
   });
 
-  test("carries the server's error text when its body is not an error object", async () => {
+  it("carries the server's error text when its body is not an error object", async () => {
     const bodies: unknown[] = ["oops", null, { detail: "nope" }, { error: 42 }];
     for (const data of bodies) {
       const { transport } = recordingTransport(data, 400);
@@ -245,7 +245,7 @@ describe("CLI run", () => {
     }
   });
 
-  test("answers the contract's error for a transport that throws a non-error", async () => {
+  it("answers the contract's error for a transport that throws a non-error", async () => {
     const transport = async (_request: AdminApiRequest): Promise<never> => {
       throw "not an error object"; // A broken transport may reject with anything.
     };
@@ -253,14 +253,14 @@ describe("CLI run", () => {
     expect(answer.message).toBe("not an error object");
   });
 
-  test("keeps the served status when a success reply fails the envelope schema", async () => {
+  it("keeps the served status when a success reply fails the envelope schema", async () => {
     const answer = await expectServerFailure(
       recordingTransport({}, 200).transport,
     );
     expect(answer.status).toBe(200);
   });
 
-  test("sends a child create through the typed client", async () => {
+  it("sends a child create through the typed client", async () => {
     const { requests, transport } = recordingTransport({
       gadget: { id: 3, parts: [{ id: 9, label: "L" }] },
     });
@@ -278,7 +278,7 @@ describe("CLI run", () => {
     ]);
   });
 
-  test("sends child update and delete with the child id in the path", async () => {
+  it("sends child update and delete with the child id in the path", async () => {
     const update = recordingTransport({
       gadget: { id: 9, parts: [{ id: 9, label: "L2" }] },
     });
@@ -309,21 +309,21 @@ describe("CLI run", () => {
     ]);
   });
 
-  test("rejects a child update without the child id before any request", async () => {
+  it("rejects a child update without the child id before any request", async () => {
     await expectUsageRejection(
       ["update", "gadgets", "1/parts", '{"label":"changed"}'],
       "needs the child id",
     );
   });
 
-  test("rejects a child delete without the child id before any request", async () => {
+  it("rejects a child delete without the child id before any request", async () => {
     await expectUsageRejection(
       ["delete", "gadgets", "1/parts", '{"confirm_identifier":"1"}'],
       "needs the child id",
     );
   });
 
-  test("rejects an inherited table property as a resource", async () => {
+  it("rejects an inherited table property as a resource", async () => {
     await expectUsageRejection(
       ["describe", "constructor"],
       "Unknown resource 'constructor'",
@@ -334,21 +334,21 @@ describe("CLI run", () => {
     );
   });
 
-  test("rejects an inherited property as a child key", async () => {
+  it("rejects an inherited property as a child key", async () => {
     await expectUsageRejection(
       ["create", "gadgets", "1/constructor", '{"label":"L"}'],
       "has no child 'constructor'",
     );
   });
 
-  test("rejects an inherited property as a custom route", async () => {
+  it("rejects an inherited property as a custom route", async () => {
     await expectUsageRejection(
       ["toString", "listings", "1"],
       "Unknown command 'toString'",
     );
   });
 
-  test("sends a custom route with the id substituted", async () => {
+  it("sends a custom route with the id substituted", async () => {
     const { requests, transport } = recordingTransport({ status: "ok" });
     const result = await runApi(
       ["recalibrate", "gadgets", "7"],
@@ -360,7 +360,7 @@ describe("CLI run", () => {
     ]);
   });
 
-  test("sends the filtered link reads with an encoded query string", async () => {
+  it("sends the filtered link reads with an encoded query string", async () => {
     const cases: [string[], string][] = [
       [
         ["linkLookup", "external-sources", "external_id=a b&c"],
@@ -385,25 +385,25 @@ describe("CLI run", () => {
     }
   });
 
-  test("answers exit 2 for a route the resource does not carry", async () => {
+  it("answers exit 2 for a route the resource does not carry", async () => {
     await expectUsageRejection(
       ["recalibrate", "listings", "7"],
       "is not a route of 'listings'",
     );
   });
 
-  test("answers exit 2 when the command is missing", async () => {
+  it("answers exit 2 when the command is missing", async () => {
     await expectUsageRejection([], "needs a command");
   });
 
-  test("answers exit 2 when the arguments are too many", async () => {
+  it("answers exit 2 when the arguments are too many", async () => {
     await expectUsageRejection(
       ["get", "gadgets", "5", "6"],
       "Too many arguments.",
     );
   });
 
-  test("answers exit 2 with a JSON error when the config is missing", async () => {
+  it("answers exit 2 with a JSON error when the config is missing", async () => {
     const { transport } = recordingTransport({});
     const result = await runApi(
       ["list", "gadgets"],

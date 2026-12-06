@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   armWitnessedAttempt,
   interactable,
@@ -58,17 +58,17 @@ const scriptedLocator = (
 };
 
 describe("interactable", () => {
-  test("a visible, enabled control can be acted on", async () => {
+  it("a visible, enabled control can be acted on", async () => {
     expect(await interactable(scriptedLocator(fakeElement(), []))).toBe(true);
   });
 
-  test("a disabled control cannot be acted on", async () => {
+  it("a disabled control cannot be acted on", async () => {
     expect(
       await interactable(scriptedLocator(fakeElement(), [], true, false)),
     ).toBe(false);
   });
 
-  test("an invisible control cannot be acted on", async () => {
+  it("an invisible control cannot be acted on", async () => {
     expect(await interactable(scriptedLocator(fakeElement(), [], false))).toBe(
       false,
     );
@@ -76,7 +76,7 @@ describe("interactable", () => {
 });
 
 describe("armWitnessedAttempt", () => {
-  test("a finished ordinary action reports success and is not replayed", async () => {
+  it("a finished ordinary action reports success and is not replayed", async () => {
     const attempt = await armWitnessedAttempt(
       scriptedLocator(fakeElement(), [{}, {}]),
     );
@@ -90,7 +90,7 @@ describe("armWitnessedAttempt", () => {
     expect(acted).toBe(1);
   });
 
-  test("a click the witness saw is never replayed", async () => {
+  it("a click the witness saw is never replayed", async () => {
     const element = fakeElement();
     const attempt = await armWitnessedAttempt(
       scriptedLocator(element, [{}, {}]),
@@ -104,7 +104,7 @@ describe("armWitnessedAttempt", () => {
     ).rejects.toBe(failure);
   });
 
-  test("an undispatched click on a live control replays exactly once", async () => {
+  it("an undispatched click on a live control replays exactly once", async () => {
     const element = fakeElement();
     const attempt = await armWitnessedAttempt(
       scriptedLocator(element, [{}, {}]),
@@ -118,7 +118,7 @@ describe("armWitnessedAttempt", () => {
     expect(acted).toBe(1);
   });
 
-  test("an undispatched click on a control that is gone rethrows", async () => {
+  it("an undispatched click on a control that is gone rethrows", async () => {
     const element = fakeElement();
     const attempt = await armWitnessedAttempt(
       scriptedLocator(element, [{}, {}], false),
@@ -127,7 +127,7 @@ describe("armWitnessedAttempt", () => {
     await expect(attempt(() => Promise.reject(failure))).rejects.toBe(failure);
   });
 
-  test("a witness that could not arm answers may-have-dispatched", async () => {
+  it("a witness that could not arm answers may-have-dispatched", async () => {
     const attempt = await armWitnessedAttempt(
       scriptedLocator(fakeElement(), [{ fail: true }]),
     );
@@ -135,7 +135,7 @@ describe("armWitnessedAttempt", () => {
     await expect(attempt(() => Promise.reject(failure))).rejects.toBe(failure);
   });
 
-  test("a read-back that fails answers may-have-dispatched", async () => {
+  it("a read-back that fails answers may-have-dispatched", async () => {
     const element = fakeElement();
     const attempt = await armWitnessedAttempt(
       scriptedLocator(element, [{}, { fail: true }]),

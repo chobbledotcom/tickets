@@ -3,7 +3,7 @@
  *  ambiguous create result rethrows without refunding. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
@@ -27,7 +27,7 @@ import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
 describeWithEnv("paid webhook create boundary", { db: true }, () => {
-  test("a concurrent redirect and webhook converge on one stable ticket without refund", async () => {
+  it("a concurrent redirect and webhook converge on one stable ticket without refund", async () => {
     const listing = await setupWithListing();
     const sessionId = "cs_redirect_webhook_race";
     const metadata = signedMeta(1000, {
@@ -107,7 +107,7 @@ describeWithEnv("paid webhook create boundary", { db: true }, () => {
     });
   });
 
-  test("rethrows an ambiguous create without refunding", async () => {
+  it("rethrows an ambiguous create without refunding", async () => {
     const listing = await setupWithListing();
     const sessionId = "cs_ambiguous_create";
     const ambiguous = stub(attendeesApi, "createBookingAtomic", async () => {

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { enableFooterDebug } from "#db/query-log.ts";
 import {
   adminFooterHtml,
@@ -47,12 +47,12 @@ describe("admin footer templates", () => {
       renderTimeMs: 40,
     });
 
-    test("renders summary with render time", () => {
+    it("renders summary with render time", () => {
       const html = renderDebug({ renderTimeMs: 42.7 });
       assertStringIncludes(html, "43ms");
     });
 
-    test("wraps content in a details/summary element", () => {
+    it("wraps content in a details/summary element", () => {
       expectIncludesAll(bareHtml, [
         "<details",
         "<summary>",
@@ -61,7 +61,7 @@ describe("admin footer templates", () => {
       ]);
     });
 
-    test("lists each query with its duration", () => {
+    it("lists each query with its duration", () => {
       const html = renderDebug({
         queries: [
           { durationMs: 5.2, sql: "SELECT * FROM listings", startedAtMs: 0 },
@@ -81,7 +81,7 @@ describe("admin footer templates", () => {
       ]);
     });
 
-    test("escapes HTML in SQL strings", () => {
+    it("escapes HTML in SQL strings", () => {
       const html = renderDebug({
         queries: [
           { durationMs: 1.0, sql: "SELECT '<script>' FROM t", startedAtMs: 0 },
@@ -91,18 +91,18 @@ describe("admin footer templates", () => {
       expectHtmlEscaped(html);
     });
 
-    test("renders empty query list gracefully", () => {
+    it("renders empty query list gracefully", () => {
       const html = renderDebug({ renderTimeMs: 5 });
       assertStringIncludes(html, "0 queries");
       assert(!html.includes("SQL queries"));
     });
 
-    test("summary SQL time is the wall-clock union, not the sum of durations", () => {
+    it("summary SQL time is the wall-clock union, not the sum of durations", () => {
       // Two sequential (disjoint) queries: union 10+15 = 25ms.
       assertStringIncludes(sequentialHtml, "2 queries 25ms");
     });
 
-    test("summary counts concurrent queries' overlap only once", () => {
+    it("summary counts concurrent queries' overlap only once", () => {
       // Two queries overlapping in wall-clock time: union [0,15] = 15ms, even
       // though the durations sum to 25ms. The summary reports the honest 15ms.
       const html = renderDebug({
@@ -115,7 +115,7 @@ describe("admin footer templates", () => {
       assertStringIncludes(html, "2 queries 15ms");
     });
 
-    test("shows singular query for single query", () => {
+    it("shows singular query for single query", () => {
       const html = renderDebug({
         queries: [{ durationMs: 5, sql: "SELECT 1", startedAtMs: 0 }],
         renderTimeMs: 20,
@@ -123,7 +123,7 @@ describe("admin footer templates", () => {
       assertStringIncludes(html, "1 query 5ms");
     });
 
-    test("breakdown splits render into wall-clock sql and other", () => {
+    it("breakdown splits render into wall-clock sql and other", () => {
       // Disjoint queries → wall-clock sql 50ms, leaving other 50ms of 100ms.
       const html = renderDebug({
         queries: [
@@ -135,13 +135,13 @@ describe("admin footer templates", () => {
       expectIncludesAll(html, ["sql 50.0ms", "other 50.0ms"]);
     });
 
-    test("breakdown keeps other non-negative when queries overlap", () => {
+    it("breakdown keeps other non-negative when queries overlap", () => {
       // Durations sum to 60ms but only 35ms of wall-clock ([0,35]); without the
       // union, other would be render − 60 = −10ms. With it, other is 5ms.
       expectIncludesAll(overlappingHtml, ["sql 35.0ms", "other 5.0ms"]);
     });
 
-    test("reports total query work and the parallel factor", () => {
+    it("reports total query work and the parallel factor", () => {
       // 60ms of work folded into 35ms wall-clock → 60/35 ≈ 1.7×.
       expectIncludesAll(overlappingHtml, [
         "60.0ms work across 2 queries",
@@ -149,18 +149,18 @@ describe("admin footer templates", () => {
       ]);
     });
 
-    test("reports a 1.0x parallel factor for sequential queries", () => {
+    it("reports a 1.0x parallel factor for sequential queries", () => {
       expectIncludesAll(sequentialHtml, [
         "25.0ms work across 2 queries",
         "1.0&times; parallel",
       ]);
     });
 
-    test("omits the SQL work line when there are no queries", () => {
+    it("omits the SQL work line when there are no queries", () => {
       assert(!bareHtml.includes("parallel"));
     });
 
-    test("shows cache stats section", () => {
+    it("shows cache stats section", () => {
       const html = renderDebug({
         cacheStats: [
           { entries: 3, name: "sessions" },
@@ -175,7 +175,7 @@ describe("admin footer templates", () => {
       ]);
     });
 
-    test("shows total cached entries in summary", () => {
+    it("shows total cached entries in summary", () => {
       const html = renderDebug({
         cacheStats: [
           { entries: 5, name: "users" },
@@ -186,11 +186,11 @@ describe("admin footer templates", () => {
       assertStringIncludes(html, "15 cached");
     });
 
-    test("omits cache section when no caches registered", () => {
+    it("omits cache section when no caches registered", () => {
       assert(!bareHtml.includes("Caches"));
     });
 
-    test("escapes HTML in cache names", () => {
+    it("escapes HTML in cache names", () => {
       const html = renderDebug({
         cacheStats: [{ entries: 1, name: "<script>" }],
         renderTimeMs: 10,
@@ -198,7 +198,7 @@ describe("admin footer templates", () => {
       expectHtmlEscaped(html);
     });
 
-    test("shows app uptime in whole seconds in the summary", () => {
+    it("shows app uptime in whole seconds in the summary", () => {
       const html = renderDebug({
         renderTimeMs: 10,
         uptimeSeconds: 1234.7,
@@ -208,12 +208,12 @@ describe("admin footer templates", () => {
   });
 
   describe("adminFooterHtml", () => {
-    test("renders a footer with the admin-footer class", () => {
+    it("renders a footer with the admin-footer class", () => {
       const html = adminFooterHtml(null, "owner");
       expectIncludesAll(html, ['<footer class="admin-footer">', "</footer>"]);
     });
 
-    test("links to the GitHub repo", () => {
+    it("links to the GitHub repo", () => {
       const html = adminFooterHtml(null, "owner");
       expectIncludesAll(html, [
         'href="https://github.com/chobbledotcom/tickets"',
@@ -221,7 +221,7 @@ describe("admin footer templates", () => {
       ]);
     });
 
-    test("wraps the Chobble link in a span so it doesn't stretch the row", () => {
+    it("wraps the Chobble link in a span so it doesn't stretch the row", () => {
       const html = adminFooterHtml(null, "owner");
       assertStringIncludes(
         html,
@@ -229,7 +229,7 @@ describe("admin footer templates", () => {
       );
     });
 
-    test("staff see log, guide, and logout links separated by dots", () => {
+    it("staff see log, guide, and logout links separated by dots", () => {
       const html = adminFooterHtml(null, "owner");
       expectIncludesAll(html, [
         '<div class="admin-footer-links">',
@@ -239,26 +239,26 @@ describe("admin footer templates", () => {
       assert(!html.includes("#log-out"));
     });
 
-    test("editors get only logout (log and guide are staff-only)", () => {
+    it("editors get only logout (log and guide are staff-only)", () => {
       const html = adminFooterHtml(null, "editor");
       assert(!html.includes('href="/admin/log"'));
       assert(!html.includes('href="/admin/guide"'));
       assertStringIncludes(html, '<a href="/admin/logout">Log out</a>');
     });
 
-    test("delivery agents get only logout (no log or guide they can't open)", () => {
+    it("delivery agents get only logout (no log or guide they can't open)", () => {
       const html = adminFooterHtml(null, "agent");
       assert(!html.includes('href="/admin/log"'));
       assert(!html.includes('href="/admin/guide"'));
       assertStringIncludes(html, '<a href="/admin/logout">Log out</a>');
     });
 
-    test("omits the debug menu when no debug data is supplied", () => {
+    it("omits the debug menu when no debug data is supplied", () => {
       const html = adminFooterHtml(null, "owner");
       assert(!html.includes("debug-menu"));
     });
 
-    test("includes the debug menu when debug data is supplied", () => {
+    it("includes the debug menu when debug data is supplied", () => {
       const html = adminFooterHtml(
         {
           cacheStats: [],
@@ -273,13 +273,13 @@ describe("admin footer templates", () => {
   });
 
   describe("renderAdminFooter", () => {
-    test("returns empty string when the page was not flagged as admin", async () => {
+    it("returns empty string when the page was not flagged as admin", async () => {
       await withRequestContext(async () => {
         expect(renderAdminFooter()).toBe("");
       });
     });
 
-    test("renders the footer with logout once flagged, with no debug menu when query logging is off", async () => {
+    it("renders the footer with logout once flagged, with no debug menu when query logging is off", async () => {
       await withRequestContext(async () => {
         markAdminFooter("owner");
         const html = renderAdminFooter();
@@ -296,7 +296,7 @@ describe("admin footer templates", () => {
       });
     });
 
-    test("renders only logout for a non-staff role flagged via the store", async () => {
+    it("renders only logout for a non-staff role flagged via the store", async () => {
       await withRequestContext(async () => {
         markAdminFooter("editor");
         const html = renderAdminFooter();
@@ -306,7 +306,7 @@ describe("admin footer templates", () => {
       });
     });
 
-    test("consumes the flag so a later render is empty", async () => {
+    it("consumes the flag so a later render is empty", async () => {
       await withRequestContext(async () => {
         markAdminFooter("owner");
         renderAdminFooter();
@@ -314,7 +314,7 @@ describe("admin footer templates", () => {
       });
     });
 
-    test("includes the debug menu and uptime when footer debug is enabled", async () => {
+    it("includes the debug menu and uptime when footer debug is enabled", async () => {
       await withRequestContext(async () => {
         enableFooterDebug();
         markAdminFooter("owner");

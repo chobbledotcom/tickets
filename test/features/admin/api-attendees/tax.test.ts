@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { settings } from "#db/settings.ts";
@@ -20,7 +20,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API booking tax", { db: true }, () => {
-  test("returns and stores the full balance with added tax", async () => {
+  it("returns and stores the full balance with added tax", async () => {
     await settings.update.tax({ mode: "add_to_total", rateBasisPoints: 2000 });
     const listing = await createTestListing({
       maxAttendees: 10,
@@ -61,7 +61,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     taxable: true,
   });
 
-  test("taxes a taxable adjustment with the lines and keeps the others outside", async () => {
+  it("taxes a taxable adjustment with the lines and keeps the others outside", async () => {
     // 134000 + 4560 + 18000 = 156560 net. Tax is 31312. The total is 187872.
     // The writeoff and the untaxed charge add -500.
     const created = await assertJson(
@@ -117,7 +117,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       12000,
     );
 
-  test("takes the tax out of a taxable adjustment when prices include tax", async () => {
+  it("takes the tax out of a taxable adjustment when prices include tax", async () => {
     const id = await bookIncludedDelivery();
     const legs = await transfersByAccount(account("attendee", id));
     // 2000 of tax sits inside 12000. The delivery carries 333 of it.
@@ -128,7 +128,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     expect(await accountBalance(account("tax", "vat"))).toBe(2000);
   });
 
-  test("a taxable adjustment adds nothing when the site charges no tax", async () => {
+  it("a taxable adjustment adds nothing when the site charges no tax", async () => {
     await assertJson(
       bookWithAdjustments({ mode: "none" }, 1000, [delivery(250)]),
       201,
@@ -136,7 +136,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     );
   });
 
-  test("refuses a taxable writeoff and a taxable value that is not true or false", async () => {
+  it("refuses a taxable writeoff and a taxable value that is not true or false", async () => {
     for (const [adjustment, message] of [
       [
         { ...delivery(-100), description: "Goodwill" },
@@ -251,7 +251,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       state: { charges: [{ gross: 0 }], owed: 12500, revision: 1, vat: 2000 },
     },
   ]) {
-    test(`a taxed charge's ${change.action} works out the booking's tax again`, async () => {
+    it(`a taxed charge's ${change.action} works out the booking's tax again`, async () => {
       const id = await bookTaxedAndUntaxed();
       const taxed = await chargeLeg(id, 1000);
       await changeFromFirstPage(taxed.id, change.action, change.fields);
@@ -265,7 +265,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     });
   }
 
-  test("other charges, and a taxed charge at the same amount, add no tax revision", async () => {
+  it("other charges, and a taxed charge at the same amount, add no tax revision", async () => {
     const id = await bookTaxedAndUntaxed();
     await postAttendeePayment(id, "3.00", "manual_attendee_charge");
     for (const [from, typed, to] of [
@@ -282,7 +282,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     await expectBooking(id, [1000], 14300, 0, 2200);
   });
 
-  test("editing one taxed charge keeps the booking's other taxed charges", async () => {
+  it("editing one taxed charge keeps the booking's other taxed charges", async () => {
     const id = await bookedId(
       added,
       10000,
@@ -301,7 +301,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     });
   });
 
-  test("a page from before a tax change saves nothing", async () => {
+  it("a page from before a tax change saves nothing", async () => {
     const id = await bookTaxedAndUntaxed();
     const taxed = await chargeLeg(id, 1000);
     await changeFromFirstPage(taxed.id, "edit", { amount: "20.00" });
@@ -320,7 +320,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     expect(await bookingState(id)).toEqual(saved);
   });
 
-  test("a taxed charge's page shows the amount that the tax counts", async () => {
+  it("a taxed charge's page shows the amount that the tax counts", async () => {
     const taxed = await chargeLeg(await bookIncludedDelivery(), 1667);
     const html = await (await adminGet(editPage(taxed.id))).text();
     expectIncludesAll(html, [
@@ -347,7 +347,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
   const orderOf = async (id: number) =>
     (await readTaxAssessments([id]))[0]!.bookingGroup;
 
-  test("adds a taxed extra amount at the booking's own tax, not today's setting", async () => {
+  it("adds a taxed extra amount at the booking's own tax, not today's setting", async () => {
     const id = await bookedId(added, 10000, [], 12000);
     await settings.update.tax({ mode: "none" });
     const order = await orderOf(id);
@@ -367,7 +367,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     expect((await bookingState(id)).owed).toBe(14400);
   });
 
-  test("a taxed extra amount inside tax-inclusive prices holds its share of the tax", async () => {
+  it("a taxed extra amount inside tax-inclusive prices holds its share of the tax", async () => {
     const id = await bookedId(
       { mode: "calculate_from_total", rateBasisPoints: 2000 },
       10000,
@@ -379,7 +379,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     await expectBooking(id, [1200], 11200, 1, 1867);
   });
 
-  test("refuses tax on another kind of entry, and an order that is not on offer", async () => {
+  it("refuses tax on another kind of entry, and an order that is not on offer", async () => {
     const id = await bookedId(added, 10000, [], 12000);
     const order = await orderOf(id);
     for (const [fields, message] of [
@@ -398,7 +398,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     expect((await bookingState(id)).revision).toBe(0);
   });
 
-  test("offers no tax choice when no booking order charges tax", async () => {
+  it("offers no tax choice when no booking order charges tax", async () => {
     const id = await bookedId({ mode: "none" }, 10000, [], 10000);
     const html = await (await adminGet(addPage(id))).text();
     expect(html).not.toContain("Tax on this amount");

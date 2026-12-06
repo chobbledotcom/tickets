@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
@@ -37,7 +37,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
   const D = useDebugLogSpy();
   const E = useErrorLogSpy();
 
-  test("skip session returns pending status", async () => {
+  it("skip session returns pending status", async () => {
     await setupStripe();
     const { stripePaymentProvider } = await import(
       "#shared/stripe-provider.ts"
@@ -62,7 +62,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(j.status).toBe("pending");
   });
 
-  test("retry session answers the fixed retryable refusal", async () => {
+  it("retry session answers the fixed retryable refusal", async () => {
     await setupStripe();
     const { stripePaymentProvider } = await import(
       "#shared/stripe-provider.ts"
@@ -91,7 +91,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(D, "Refused a payment callback retryably")).toBe(true);
   });
 
-  test("Stripe fallback read failure stays retryable", async () => {
+  it("Stripe fallback read failure stays retryable", async () => {
     await setupStripe();
     const client = await stripeClient();
     using _retrieve = stub(client.checkout.sessions, "retrieve", () =>
@@ -118,7 +118,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(E, "PRIVATE_STRIPE_READ_FAILURE")).toBe(false);
   });
 
-  test("site-signed unreadable booking stays retryable without local state", async () => {
+  it("site-signed unreadable booking stays retryable without local state", async () => {
     await setupStripe();
     const listing = await createTestListing({ unitPrice: 500 });
     const sessionId = "cs_unreadable_private";
@@ -160,7 +160,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     assert(!activity.includes(privateEmail));
   });
 
-  test("unpaid session acks as pending and logs", async () => {
+  it("unpaid session acks as pending and logs", async () => {
     await setupStripe();
     await withWebhookVerify(
       webhookEvent({
@@ -179,7 +179,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     );
   });
 
-  test("unrecognized session acks without processing and logs 'unrecognized'", async () => {
+  it("unrecognized session acks without processing and logs 'unrecognized'", async () => {
     await setupStripe();
     await withWebhookVerify(
       webhookEvent({
@@ -198,7 +198,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     );
   });
 
-  test("unverifiable session acks without processing and logs 'unverifiable'", async () => {
+  it("unverifiable session acks without processing and logs 'unverifiable'", async () => {
     await setupStripe();
     await withWebhookVerify(
       webhookEvent({
@@ -223,7 +223,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     );
   });
 
-  test("webhook with no provider returns 400 and logs rejection", async () => {
+  it("webhook with no provider returns 400 and logs rejection", async () => {
     const res = await handleRequest(
       mockWebhookRequest({}, { "stripe-signature": "sig" }),
     );
@@ -233,7 +233,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(D, "Rejected webhook")).toBe(true);
   });
 
-  test("webhook with missing signature returns 400 and logs", async () => {
+  it("webhook with missing signature returns 400 and logs", async () => {
     await setupStripe();
     const res = await handleRequest(
       mockWebhookRequest({ private: "PRIVATE_WEBHOOK_BODY" }),
@@ -245,7 +245,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(D, "PRIVATE_WEBHOOK_BODY")).toBe(false);
   });
 
-  test("webhook with bad signature returns 400 and logs", async () => {
+  it("webhook with bad signature returns 400 and logs", async () => {
     await setupStripe();
     const res = await handleRequest(
       mockWebhookRequest({}, { "stripe-signature": "bad" }),
@@ -255,7 +255,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(D, "Rejected webhook")).toBe(true);
   });
 
-  test("processed webhook returns received=true and processed=true", async () => {
+  it("processed webhook returns received=true and processed=true", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 5, unitPrice: 500 });
     await withWebhookVerify(
@@ -273,7 +273,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     );
   });
 
-  test("concurrent reservation returns 409 with being-processed message", async () => {
+  it("concurrent reservation returns 409 with being-processed message", async () => {
     await setupStripe();
     const l = await createTestListing({ maxAttendees: 50, unitPrice: 500 });
     const { reserveSession } = await import("#db/processed-payments.ts");
@@ -295,7 +295,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     assertStringIncludes(await res.text(), "being processed");
   });
 
-  test("kept-refunded webhook acks with the correct listing in the error log", async () => {
+  it("kept-refunded webhook acks with the correct listing in the error log", async () => {
     const { l, refundStub, refundedStub } =
       await setupMismatchWithFailingRefund();
     using _rf = refundStub;
@@ -319,7 +319,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(E, `listing=${l.id}`)).toBe(true);
   });
 
-  test("multi-listing webhook failure logs the first listing", async () => {
+  it("multi-listing webhook failure logs the first listing", async () => {
     const { first, items, refundStub, refundedStub, second } =
       await setupMultiMismatchWithFailingRefund();
     using _rf = refundStub;
@@ -343,7 +343,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
     expect(logLogged(E, `listing=${second.id}`)).toBe(false);
   });
 
-  test("validation-failure refund returns 503 status", async () => {
+  it("validation-failure refund returns 503 status", async () => {
     const { l, refundStub, refundedStub } =
       await setupMismatchWithFailingRefund(1000);
     using _rf = refundStub;

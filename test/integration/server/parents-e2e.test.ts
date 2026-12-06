@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -204,7 +204,7 @@ describeWithEnv(
   "server > parents end-to-end booking journey",
   { db: true, triggers: true },
   () => {
-    test("the booking page renders child selectors with quantity guidance", async () => {
+    it("the booking page renders child selectors with quantity guidance", async () => {
       const { parent, childA, childB } = await setupParentWithTwoChildren();
       const html = await bookingPageHtml(parent.slug);
 
@@ -221,7 +221,7 @@ describeWithEnv(
       ]);
     });
 
-    test("parent qty 1 with no child chosen is rejected (choose 1 more)", async () => {
+    it("parent qty 1 with no child chosen is rejected (choose 1 more)", async () => {
       const { parent, date } = await setupParentWithTwoChildren();
       const res = await bookParent(parent.slug, {
         date,
@@ -234,7 +234,7 @@ describeWithEnv(
       );
     });
 
-    test("parent qty 1 with one child unit is accepted", async () => {
+    it("parent qty 1 with one child unit is accepted", async () => {
       const { parent, childA, childB, date } =
         await setupParentWithTwoChildren();
       const res = await bookParent(parent.slug, {
@@ -249,7 +249,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(childB.id)).length).toBe(0);
     });
 
-    test("parent qty 2 with two of one child is accepted and folds a single line", async () => {
+    it("parent qty 2 with two of one child is accepted and folds a single line", async () => {
       const { parent, childA, childB, date, baseFields } =
         await setupTwoChildrenBase();
       const res = await bookParent(parent.slug, { date, ...baseFields });
@@ -258,7 +258,7 @@ describeWithEnv(
       await assertTwoOfOnePersisted(childA, childB);
     });
 
-    test("parent qty 2 with one of each child is accepted and folds two lines", async () => {
+    it("parent qty 2 with one of each child is accepted and folds two lines", async () => {
       const { parent, childA, childB, date } =
         await setupParentWithTwoChildren();
       const res = await bookParent(parent.slug, {
@@ -271,7 +271,7 @@ describeWithEnv(
       await assertOneEachPersisted(childA, childB);
     });
 
-    test("parent qty 2 with only one child unit is rejected (too few)", async () => {
+    it("parent qty 2 with only one child unit is rejected (too few)", async () => {
       const { parent, childA, date } = await setupParentWithTwoChildren();
       const res = await bookParent(parent.slug, {
         date,
@@ -285,7 +285,7 @@ describeWithEnv(
       );
     });
 
-    test("parent qty 2 with three child units is rejected (too many)", async () => {
+    it("parent qty 2 with three child units is rejected (too many)", async () => {
       const { parent, childB, date, baseFields } = await setupTwoChildrenBase();
       const res = await bookParent(parent.slug, {
         date,
@@ -301,7 +301,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(parent.id)).length).toBe(0);
     });
 
-    test("the quote prices the parent plus the two distinct-priced children", async () => {
+    it("the quote prices the parent plus the two distinct-priced children", async () => {
       const { parent, childA, childB, date } =
         await setupParentWithTwoChildren();
       // Parent £40 × 2 + child Alpha £15 + child Beta £25 = £120, exercising both
@@ -331,7 +331,7 @@ describeWithEnv(
       assertStringIncludes(betaOnly, "£65");
     });
 
-    test("a one-of-each booking persists parent qty 2 and each child qty 1 on the parent's date", async () => {
+    it("a one-of-each booking persists parent qty 2 and each child qty 1 on the parent's date", async () => {
       const { parent, childA, childB, date } = await setupAndBookOneOfEach();
 
       const parentRows = await getAttendeesRaw(parent.id);
@@ -345,13 +345,13 @@ describeWithEnv(
       expect(rowsB[0]?.date).toBe(date);
     });
 
-    test("a two-of-one booking persists child Alpha qty 2 and no child Beta line", async () => {
+    it("a two-of-one booking persists child Alpha qty 2 and no child Beta line", async () => {
       const { childA, childB } = await setupAndBookTwoOfOne();
 
       await assertTwoOfOnePersisted(childA, childB);
     });
 
-    test("admin attendee pages show the booking and each chosen child quantity", async () => {
+    it("admin attendee pages show the booking and each chosen child quantity", async () => {
       const { parent, childA, childB, date } = await setupAndBookOneOfEach();
 
       const { adminGet } = await import("#test-utils/session.ts");
@@ -390,7 +390,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a one-of-each booking shares one order token and records each child's parent", async () => {
+    it("a one-of-each booking shares one order token and records each child's parent", async () => {
       const { parent, childA, childB } = await setupAndBookOneOfEach();
 
       const parentRow = (await orderRowsFor(parent.id))[0]!;
@@ -408,7 +408,7 @@ describeWithEnv(
       expect(rowB.parent_listing_id).toBe(parent.id);
     });
 
-    test("a two-of-one booking records both units of the child under the parent", async () => {
+    it("a two-of-one booking records both units of the child under the parent", async () => {
       const { parent, childA } = await setupAndBookTwoOfOne();
 
       const rowsA = await orderRowsFor(childA.id);
@@ -421,7 +421,7 @@ describeWithEnv(
       expect(rowsA[0]!.order_token).not.toBe("");
     });
 
-    test("a standalone booking has an empty order token and no parent", async () => {
+    it("a standalone booking has an empty order token and no parent", async () => {
       const { standalone } = await setupStandalone();
 
       const rows = await orderRowsFor(standalone.id);
@@ -430,7 +430,7 @@ describeWithEnv(
       expect(rows[0]!.parent_listing_id).toBe(0);
     });
 
-    test("the admin attendee detail page labels each child under its parent", async () => {
+    it("the admin attendee detail page labels each child under its parent", async () => {
       const { parent } = await setupAndBookOneOfEach();
 
       const html = await attendeeDetailHtml(parent.id);
@@ -444,14 +444,14 @@ describeWithEnv(
       ]);
     });
 
-    test("a standalone booking's attendee detail page shows no add-on annotation", async () => {
+    it("a standalone booking's attendee detail page shows no add-on annotation", async () => {
       const { standalone } = await setupStandalone();
 
       const html = await attendeeDetailHtml(standalone.id);
       assert(!html.includes("Add-on chosen under"));
     });
 
-    test("the admin calendar shows the parent and inherited-date child bookings on the parent's date", async () => {
+    it("the admin calendar shows the parent and inherited-date child bookings on the parent's date", async () => {
       const { date } = await setupAndBookOneOfEach();
 
       const { adminGet } = await import("#test-utils/session.ts");

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { defineKeyedTable, defineTable } from "#shared/tables/definition.ts";
 import {
@@ -11,7 +11,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("typed table rendering", () => {
-  test("ignores non-text and empty cell classes through the renderer", () => {
+  it("ignores non-text and empty cell classes through the renderer", () => {
     const table = defineTable<{
       className: boolean | number | string | undefined;
       value: string;
@@ -38,7 +38,7 @@ describe("typed table rendering", () => {
     );
   });
 
-  test("uses the label as the default column header", () => {
+  it("uses the label as the default column header", () => {
     const listingColumnText = tableColumnText("listings_table.column");
     const defaults = listingColumnText("description");
     expect(defaults.label()).toBe(t("listings_table.column.description.label"));
@@ -53,7 +53,7 @@ describe("typed table rendering", () => {
     );
   });
 
-  test("renders row values, attributes, classes, and an empty state", () => {
+  it("renders row values, attributes, classes, and an empty state", () => {
     const table = defineTable<{ amount: number }>([
       {
         cell: (row) => row.amount,
@@ -73,7 +73,7 @@ describe("typed table rendering", () => {
     );
   });
 
-  test("hides default-order columns named in hiddenKeys", () => {
+  it("hides default-order columns named in hiddenKeys", () => {
     const table = defineKeyedTable<{ hidden: string; shown: string }>([
       { cell: (row) => row.shown, header: "Shown", key: "shown" },
       { cell: (row) => row.hidden, header: "Hidden", key: "hidden" },
@@ -90,7 +90,7 @@ describe("typed table rendering", () => {
     ]);
   });
 
-  test("renders attributes derived from each row", () => {
+  it("renders attributes derived from each row", () => {
     const table = defineTable<{ active: boolean; name: string }>([
       { cell: (row) => row.name, header: "Name" },
     ]);
@@ -106,7 +106,7 @@ describe("typed table rendering", () => {
     );
   });
 
-  test("renders semantic row headers", () => {
+  it("renders semantic row headers", () => {
     const table = defineTable<{ label: string; value: string }>([
       {
         cell: (row) => row.label,
@@ -122,7 +122,7 @@ describe("typed table rendering", () => {
     );
   });
 
-  test("renders only documented columns in the reference", () => {
+  it("renders only documented columns in the reference", () => {
     const table = defineKeyedTable<{ name: string }>([
       {
         cell: (row) => row.name,

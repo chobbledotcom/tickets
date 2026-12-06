@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   fetchQueue,
   GhFailure,
@@ -74,7 +74,7 @@ const settledReply = (numbers: number[]): string =>
 const noWait = () => Promise.resolve();
 
 describe("running the gh command itself", () => {
-  test("runs gh with both streams captured", async () => {
+  it("runs gh with both streams captured", async () => {
     const captured = captureCommands({
       code: 2,
       signal: null,
@@ -98,7 +98,7 @@ describe("running the gh command itself", () => {
     expect(captured.commands[0]?.options.stderr).toBe("piped");
   });
 
-  test("spawns gh from a loader-path environment under --allow-run=gh", async () => {
+  it("spawns gh from a loader-path environment under --allow-run=gh", async () => {
     // Reproduces the NixOS failure the env clear fixes: the child runs with
     // only gh permitted, a non-empty loader path inherited, and the production
     // spawn. Without the clear, Deno refuses the spawn with NotCapable.
@@ -139,7 +139,7 @@ describe("running the gh command itself", () => {
 });
 
 describe("working out which repo to report on", () => {
-  test("takes owner and name from --repo without asking gh", async () => {
+  it("takes owner and name from --repo without asking gh", async () => {
     const { calls, run } = ghSaying();
 
     expect(await resolveRepo(run, "chobbledotcom/tickets")).toEqual({
@@ -149,7 +149,7 @@ describe("working out which repo to report on", () => {
     expect(calls).toEqual([]);
   });
 
-  test("asks gh when no repo was given", async () => {
+  it("asks gh when no repo was given", async () => {
     const { calls, run } = ghSaying({
       stdout: '{"nameWithOwner":"chobbledotcom/tickets"}',
     });
@@ -161,7 +161,7 @@ describe("working out which repo to report on", () => {
     expect(calls).toEqual([["repo", "view", "--json", "nameWithOwner"]]);
   });
 
-  test("rejects a --repo with a trailing path", async () => {
+  it("rejects a --repo with a trailing path", async () => {
     const { run } = ghSaying();
 
     const failure = await failureFrom(resolveRepo(run, "owner/name/extra"));
@@ -171,7 +171,7 @@ describe("working out which repo to report on", () => {
     expect(failure.exitCode).toBe(1);
   });
 
-  test("rejects a --repo with an empty half", async () => {
+  it("rejects a --repo with an empty half", async () => {
     const { run } = ghSaying();
 
     expect((await failureFrom(resolveRepo(run, "/name"))).message).toBe(
@@ -182,7 +182,7 @@ describe("working out which repo to report on", () => {
     );
   });
 
-  test("strips control characters from a repo it echoes back", async () => {
+  it("strips control characters from a repo it echoes back", async () => {
     const { run } = ghSaying();
 
     expect((await failureFrom(resolveRepo(run, "[31mbad"))).message).toBe(
@@ -190,7 +190,7 @@ describe("working out which repo to report on", () => {
     );
   });
 
-  test("rejects a name gh reported that is not owner/name", async () => {
+  it("rejects a name gh reported that is not owner/name", async () => {
     const { run } = ghSaying({ stdout: '{"nameWithOwner":"lonely"}' });
 
     expect((await failureFrom(resolveRepo(run))).message).toBe(
@@ -198,7 +198,7 @@ describe("working out which repo to report on", () => {
     );
   });
 
-  test("tells you how to name a repo when gh cannot find one", async () => {
+  it("tells you how to name a repo when gh cannot find one", async () => {
     const { run } = ghSaying({ code: 1, stderr: "not a repository" });
 
     expect((await failureFrom(resolveRepo(run))).message).toBe(
@@ -206,13 +206,13 @@ describe("working out which repo to report on", () => {
     );
   });
 
-  test("names the failure so it can be told apart from a crash", async () => {
+  it("names the failure so it can be told apart from a crash", async () => {
     const { run } = ghSaying({ code: 1, stderr: "no" });
 
     expect((await failureFrom(resolveRepo(run))).name).toBe("GhFailure");
   });
 
-  test("says how long it waited when gh hangs", async () => {
+  it("says how long it waited when gh hangs", async () => {
     const { run } = ghSaying({ timedOut: true });
 
     const failure = await failureFrom(resolveRepo(run));
@@ -222,7 +222,7 @@ describe("working out which repo to report on", () => {
     expect(failure.exitCode).toBe(1);
   });
 
-  test("passes gh's own exit code on", async () => {
+  it("passes gh's own exit code on", async () => {
     const { run } = ghSaying({ code: 4, stderr: "not logged in" });
 
     expect((await failureFrom(resolveRepo(run))).exitCode).toBe(4);
@@ -230,7 +230,7 @@ describe("working out which repo to report on", () => {
 });
 
 describe("fetching the queue", () => {
-  test("passes values as named variables, never inside the query", async () => {
+  it("passes values as named variables, never inside the query", async () => {
     const { calls, run } = ghSaying({ stdout: queueReply([]) });
 
     await fetchQueue(run, "query {}", "me", 'a"b', noWait);
@@ -247,7 +247,7 @@ describe("fetching the queue", () => {
     ]);
   });
 
-  test("hands back the pull requests and whether a page was left behind", async () => {
+  it("hands back the pull requests and whether a page was left behind", async () => {
     const { run } = ghSaying({
       stdout: queueReply([pr(1, "MERGEABLE")], true),
     });
@@ -260,7 +260,7 @@ describe("fetching the queue", () => {
     expect(prs.map((p) => p.number)).toEqual([1]);
   });
 
-  test("lists every problem GitHub reported", async () => {
+  it("lists every problem GitHub reported", async () => {
     const { run } = ghSaying({
       stdout: '{"errors":[{"message":"one"},{"message":"two"}]}',
     });
@@ -272,7 +272,7 @@ describe("fetching the queue", () => {
     expect(failure.exitCode).toBe(1);
   });
 
-  test("says which call failed when gh itself fails", async () => {
+  it("says which call failed when gh itself fails", async () => {
     const { run } = ghSaying({ code: 3, stderr: "bad token" });
 
     expect(
@@ -281,7 +281,7 @@ describe("fetching the queue", () => {
     ).toBe("gh api graphql failed:\nbad token");
   });
 
-  test("accepts a reply that carries an empty problem list", async () => {
+  it("accepts a reply that carries an empty problem list", async () => {
     const { run } = ghSaying({
       stdout: JSON.stringify({
         data: { repository: { pullRequests: { nodes: [], pageInfo: {} } } },
@@ -294,7 +294,7 @@ describe("fetching the queue", () => {
     ).toEqual([]);
   });
 
-  test("fails loudly when the reply has no pull requests in it", async () => {
+  it("fails loudly when the reply has no pull requests in it", async () => {
     const { run } = ghSaying({ stdout: '{"data":{"repository":{}}}' });
 
     await expect(
@@ -316,14 +316,14 @@ describe("asking again about pull requests GitHub has not settled", () => {
     return { calls, queued: fetchQueue(run, "query {}", "me", "repo", noWait) };
   };
 
-  test("asks nothing more when every pull request is already settled", async () => {
+  it("asks nothing more when every pull request is already settled", async () => {
     const { calls, queued } = fetchWith([pr(1, "MERGEABLE")]);
     await queued;
 
     expect(calls.length).toBe(1);
   });
 
-  test("fills in the answer for the ones that were unknown", async () => {
+  it("fills in the answer for the ones that were unknown", async () => {
     const { calls, queued } = fetchWith(
       [pr(7, "UNKNOWN"), pr(8, "CONFLICTING")],
       settledReply([7]),
@@ -338,7 +338,7 @@ describe("asking again about pull requests GitHub has not settled", () => {
     assert(!(calls[1]?.[3] ?? "").includes("pr8"));
   });
 
-  test("asks about every unsettled pull request in one query", async () => {
+  it("asks about every unsettled pull request in one query", async () => {
     const { calls, queued } = fetchWith(
       [pr(3, "UNKNOWN"), pr(4, "UNKNOWN")],
       '{"data":{"repository":{}}}',
@@ -352,7 +352,7 @@ describe("asking again about pull requests GitHub has not settled", () => {
     );
   });
 
-  test("gives up after three tries rather than asking forever", async () => {
+  it("gives up after three tries rather than asking forever", async () => {
     const { calls, queued } = fetchWith(
       [pr(1, "UNKNOWN")],
       '{"data":{"repository":{}}}',
@@ -363,7 +363,7 @@ describe("asking again about pull requests GitHub has not settled", () => {
     expect(calls.length).toBe(4);
   });
 
-  test("stops early once the answer arrives", async () => {
+  it("stops early once the answer arrives", async () => {
     const { calls, queued } = fetchWith(
       [pr(1, "UNKNOWN")],
       '{"data":{"repository":{}}}',
@@ -375,7 +375,7 @@ describe("asking again about pull requests GitHub has not settled", () => {
     expect(prs[0]?.mergeable).toBe("MERGEABLE");
   });
 
-  test("waits a short time first, then longer between tries", async () => {
+  it("waits a short time first, then longer between tries", async () => {
     const waits: number[] = [];
     const { run } = ghSaying(
       { stdout: queueReply([pr(1, "UNKNOWN")]) },

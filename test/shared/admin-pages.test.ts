@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseEnabledFeatures,
   setFeatureEnabled,
@@ -31,7 +31,7 @@ const baseContext = {
 };
 
 describe("admin navigation", () => {
-  test("shows the Site section to editors only when Site is enabled", () => {
+  it("shows the Site section to editors only when Site is enabled", () => {
     const context = {
       ...baseContext,
       adminLevel: "editor" as const,
@@ -54,7 +54,7 @@ describe("admin navigation", () => {
     );
   });
 
-  test("applies per-link feature visibility", () => {
+  it("applies per-link feature visibility", () => {
     const context = {
       ...baseContext,
       active: "/admin/settings",
@@ -97,7 +97,7 @@ describe("admin navigation", () => {
     );
   });
 
-  test("shows the Invoices section only when Invoices is enabled", () => {
+  it("shows the Invoices section only when Invoices is enabled", () => {
     const context = { ...baseContext };
     assert(
       !visibleTopLevel(context)
@@ -117,7 +117,7 @@ describe("admin navigation", () => {
     );
   });
 
-  test("omits sections with no sub-navigation", () => {
+  it("omits sections with no sub-navigation", () => {
     const sections = visibleSections({
       ...baseContext,
       active: "/admin/ledger",
@@ -127,12 +127,12 @@ describe("admin navigation", () => {
     );
   });
 
-  test("derives read-only blocks from destination intent", () => {
+  it("derives read-only blocks from destination intent", () => {
     assertArrayIncludes(readOnlyGetRoutePatterns(), ["/admin/listing/new"]);
     assert(!readOnlyGetRoutePatterns().includes("/admin/listings"));
   });
 
-  test("keeps only the declared writes open, by mode", () => {
+  it("keeps only the declared writes open, by mode", () => {
     // Update mode keeps sign-in and sign-out, and nothing else.
     expect(readOnlyWriteRoutePatterns(true)).toEqual([
       "/admin/login",
@@ -150,12 +150,12 @@ describe("admin navigation", () => {
 });
 
 describe("entityReturnPath", () => {
-  test("sends a reader to the record's own page", () => {
+  it("sends a reader to the record's own page", () => {
     expect(entityReturnPath("/admin/listings", 5)).toBe("/admin/listing/5");
     expect(entityReturnPath("/admin/groups", 7)).toBe("/admin/groups/7");
   });
 
-  test("falls back to the list when a section has no record page", () => {
+  it("falls back to the list when a section has no record page", () => {
     expect(entityReturnPath("/admin/settings", 1)).toBe("/admin/settings");
   });
 });
@@ -167,7 +167,7 @@ describe("links a section hides", () => {
     enabledFeatures: setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true),
   };
 
-  test("drops a section whose only link is its own landing", () => {
+  it("drops a section whose only link is its own landing", () => {
     // Money is on, so the owner can see the Ledger section, and it still has
     // no sub-navigation of its own because it holds exactly one link.
     assertArrayIncludes(
@@ -181,7 +181,7 @@ describe("links a section hides", () => {
     );
   });
 
-  test("hides an add link while the site is read only, keeping the rest", () => {
+  it("hides an add link while the site is read only, keeping the rest", () => {
     const readOnly = visibleSections({ ...ownerContext, isReadOnly: true })
       .flatMap((section) => section.items)
       .map((link) => link.href);
@@ -193,7 +193,7 @@ describe("links a section hides", () => {
     assertArrayIncludes(readOnly, ["/admin/listings"]);
   });
 
-  test("hides a link the viewer's role cannot reach", () => {
+  it("hides a link the viewer's role cannot reach", () => {
     const editorLinks = visibleSections({
       ...ownerContext,
       active: "/admin/listings",
@@ -217,7 +217,7 @@ describe("adminLandingPath", () => {
     return route;
   };
 
-  test("lands every role on a route that role can open", () => {
+  it("lands every role on a route that role can open", () => {
     for (const adminLevel of ALL_ADMIN_LEVELS) {
       assertArrayIncludes(
         routeServingAt(adminLandingPath(adminLevel)).audience,
@@ -226,7 +226,7 @@ describe("adminLandingPath", () => {
     }
   });
 
-  test("keeps each role's landing page", () => {
+  it("keeps each role's landing page", () => {
     expect(adminLandingPath("agent")).toBe("/admin/deliveries");
     expect(adminLandingPath("editor")).toBe("/admin/listings");
     expect(adminLandingPath("scanner")).toBe("/admin/scanner");
@@ -234,7 +234,7 @@ describe("adminLandingPath", () => {
     expect(adminLandingPath("manager")).toBe("/admin");
   });
 
-  test("says which role has no landing", () => {
+  it("says which role has no landing", () => {
     // Reached only past the types, which is how a role the declaration does
     // not cover shows itself.
     expect(() => adminLandingPath("spectator" as AdminLevel)).toThrow(

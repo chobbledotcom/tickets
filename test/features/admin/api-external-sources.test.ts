@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { requireOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -38,7 +38,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   useSetting(featureSetting("externalSources"));
 
   describe("the feature gate", () => {
-    test("answers 403 while the feature is off", async () => {
+    it("answers 403 while the feature is off", async () => {
       settings.setForTest(featureSetting());
 
       await assertJson(
@@ -54,7 +54,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   });
 
   describe("GET /api/admin/external-sources", () => {
-    test("lists every source with its URL pattern", async () => {
+    it("lists every source with its URL pattern", async () => {
       await createSource();
       await createSource({
         name: "Shipping labels",
@@ -79,7 +79,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   });
 
   describe("GET /api/admin/external-sources/:sourceId", () => {
-    test("returns one source with its stored created stamp", async () => {
+    it("returns one source with its stored created stamp", async () => {
       const created = await createSource();
 
       await assertJson(
@@ -94,28 +94,28 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   });
 
   describe("POST /api/admin/external-sources", () => {
-    test("refuses a source with no URL pattern", () =>
+    it("refuses a source with no URL pattern", () =>
       expectSourceRefused({ name: "Invoices" }, "url_pattern is required"));
 
-    test("refuses a blank name", () =>
+    it("refuses a blank name", () =>
       expectSourceRefused(
         { name: "  ", url_pattern: SOURCE_BODY.url_pattern },
         "name is required",
       ));
 
-    test("refuses a name longer than a short input", () =>
+    it("refuses a name longer than a short input", () =>
       expectSourceRefused(
         { name: "n".repeat(251), url_pattern: SOURCE_BODY.url_pattern },
         "Name must be 250 characters or fewer",
       ));
 
-    test("refuses a URL pattern that is not a string", () =>
+    it("refuses a URL pattern that is not a string", () =>
       expectSourceRefused(
         { name: "Invoices", url_pattern: 7 },
         "url_pattern must be a string",
       ));
 
-    test("refuses a URL pattern that is not a web address", () =>
+    it("refuses a URL pattern that is not a web address", () =>
       expectSourceRefused(
         {
           name: "Invoices",
@@ -124,7 +124,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
         "url_pattern must start with http:// or https://",
       ));
 
-    test("refuses a URL pattern with a placeholder it cannot fill", () =>
+    it("refuses a URL pattern with a placeholder it cannot fill", () =>
       expectSourceRefused(
         {
           name: "Diary",
@@ -133,7 +133,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
         "url_pattern can fill only {external_id}",
       ));
 
-    test("refuses a URL pattern that holds a placeholder twice", () =>
+    it("refuses a URL pattern that holds a placeholder twice", () =>
       expectSourceRefused(
         {
           name: "Diary",
@@ -142,7 +142,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
         "url_pattern must hold each placeholder once",
       ));
 
-    test("stores a destination address that needs no external id", async () => {
+    it("stores a destination address that needs no external id", async () => {
       await assertJson(
         apiRequest("/api/admin/external-sources", {
           body: {
@@ -162,7 +162,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   });
 
   describe("PUT /api/admin/external-sources/:sourceId", () => {
-    test("changes one field and keeps the other", async () => {
+    it("changes one field and keeps the other", async () => {
       const created = await createSource();
 
       await assertJson(
@@ -180,7 +180,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
       );
     });
 
-    test("trims the name and the URL pattern an update stores", async () => {
+    it("trims the name and the URL pattern an update stores", async () => {
       const created = await createSource();
 
       await assertJson(
@@ -201,7 +201,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
       );
     });
 
-    test("refuses a blank field on an update", async () => {
+    it("refuses a blank field on an update", async () => {
       const cases = [
         { body: { name: "  " }, error: "name cannot be empty" },
         {
@@ -226,7 +226,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/external-sources/:sourceId", () => {
-    test("deletes the source and its links", async () => {
+    it("deletes the source and its links", async () => {
       const created = await createSource();
       const sourceId = Number(created.source.id);
       const listing = await addListing();

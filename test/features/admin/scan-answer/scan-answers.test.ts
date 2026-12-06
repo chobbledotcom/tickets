@@ -11,7 +11,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -51,7 +51,7 @@ const orphanedTokenFrom = async (listingId: number): Promise<string> => {
 };
 
 describeWithEnv("group scanner answer edges", { db: true }, () => {
-  test("answers 404 with not_found for a token no attendee holds", async () => {
+  it("answers 404 with not_found for a token no attendee holds", async () => {
     const { group } = await groupDoor();
 
     const answer = await scanAtDoor(group.id, {
@@ -61,7 +61,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectScanAnswer(answer, 404, "not_found");
   });
 
-  test("a manual pick of an id no attendee holds answers not_found", async () => {
+  it("a manual pick of an id no attendee holds answers not_found", async () => {
     const { group } = await groupDoor();
 
     const answer = await scanAtDoor(group.id, { attendee_id: 987654 });
@@ -69,7 +69,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectScanAnswer(answer, 404, "not_found");
   });
 
-  test("a scan with neither token nor attendee id answers Missing token", async () => {
+  it("a scan with neither token nor attendee id answers Missing token", async () => {
     const { group } = await groupDoor();
 
     const answer = await scanAtDoor(group.id, {});
@@ -77,7 +77,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectScanAnswer(answer, 400, { error: "Missing token" });
   });
 
-  test("a manual pick admits by attendee id, with no ticket token in the request", async () => {
+  it("a manual pick admits by attendee id, with no ticket token in the request", async () => {
     const { answer, attendee } = await bookedScanAnswer(
       "Picked Person",
       "picked@example.com",
@@ -88,7 +88,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     await expectCheckinRow(attendee.id, 1);
   });
 
-  test("a manual pick for a person on another door's listings answers not_found and names nobody", async () => {
+  it("a manual pick for a person on another door's listings answers not_found and names nobody", async () => {
     const { door, stranger } = await strangerAtAnotherDoor(
       "Stranger Person",
       "stranger@example.com",
@@ -103,7 +103,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     await expectCheckinRow(stranger.id, 0);
   });
 
-  test("a line owing more than one ticket asks how many, then admits the answer", async () => {
+  it("a line owing more than one ticket asks how many, then admits the answer", async () => {
     const door = await groupDoor(1);
     const attendee = await createMultiBookingAttendee(
       "Nia",
@@ -124,7 +124,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectPlacesTaken(admission, 2, 1);
   });
 
-  test("a quantity the door cannot read answers Invalid quantity", async () => {
+  it("a quantity the door cannot read answers Invalid quantity", async () => {
     const { attendee, door } = await doorWithAttendee("Pia", "pia@example.com");
 
     for (const quantity of [0, -1, 1.5, "2"]) {
@@ -136,7 +136,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     }
   });
 
-  test("an orphaned ticket line answers wrong_listing, naming its person", async () => {
+  it("an orphaned ticket line answers wrong_listing, naming its person", async () => {
     const door = await groupDoor(2);
     const token = await orphanedTokenFrom(door.members[0]!.id);
 
@@ -148,7 +148,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectNamedAnswer(answer, "wrong_listing", "Owen");
   });
 
-  test("a ticket whose every line is a no-quantity sentinel answers Unknown listing", async () => {
+  it("a ticket whose every line is a no-quantity sentinel answers Unknown listing", async () => {
     // The "no quantity" box keeps a line as a quantity-0 sentinel, and a
     // ticket holding nothing else resolves to no checkable row at all. The
     // door cannot name a listing, so it says so.
@@ -166,7 +166,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expect(answer.json.listingName).toBe("Unknown listing");
   });
 
-  test("a forced scan of an orphaned ticket line answers not_found", async () => {
+  it("a forced scan of an orphaned ticket line answers not_found", async () => {
     const door = await groupDoor();
     const token = await orphanedTokenFrom(door.members[0]!.id);
 
@@ -175,7 +175,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectScanAnswer(answer, 404, "not_found");
   });
 
-  test("a ticket with only no-check-in rows never admits, forceably too", async () => {
+  it("a ticket with only no-check-in rows never admits, forceably too", async () => {
     // A group whose only member sells with no door: its scope holds no
     // listing, and the attendee's one row sits on exactly that listing.
     const { group, members } = await groupDoor(1);
@@ -199,7 +199,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     }
   });
 
-  test("a door action leaves a merged attendee's refunded order untouched", async () => {
+  it("a door action leaves a merged attendee's refunded order untouched", async () => {
     // One attendee, two orders on the same listing: the first is refunded
     // (the state an attendee merge supports), the second still waits.
     const { attendee, door } = await doorWithAttendee(
@@ -229,7 +229,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
   describe("the site's private key cannot be unwrapped", () => {
     const errorLog = setupErrorSpy();
 
-    test("answers 500 and names the screen the failure came from", async () => {
+    it("answers 500 and names the screen the failure came from", async () => {
       const door = await groupDoor();
       const ticket = await createMultiBookingAttendee(
         "Ivy",

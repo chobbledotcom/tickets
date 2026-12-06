@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PRICE_TYPE_GROUP, PRICE_TYPE_GROUP_DAY } from "#db/price-types.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -26,11 +26,11 @@ const statementFor = (
 ) => statements.find(({ sql }) => sql.startsWith(`INSERT INTO ${table} `));
 
 describe("catalog transfer memberships", () => {
-  test("writes nothing when there are no memberships", () => {
+  it("writes nothing when there are no memberships", () => {
     expect(membershipStatements([])).toEqual([]);
   });
 
-  test("writes only the membership row when nothing is overridden", () => {
+  it("writes only the membership row when nothing is overridden", () => {
     const statements = membershipStatements([membership()]);
 
     expect(statements).toEqual([
@@ -38,7 +38,7 @@ describe("catalog transfer memberships", () => {
     ]);
   });
 
-  test("puts a flat override in the group price dimension", () => {
+  it("puts a flat override in the group price dimension", () => {
     const prices = statementFor(
       membershipStatements([membership({ packagePrice: 2500 })]),
       "listing_prices",
@@ -52,7 +52,7 @@ describe("catalog transfer memberships", () => {
     );
   });
 
-  test("keys a per-day override by its group and day count", () => {
+  it("keys a per-day override by its group and day count", () => {
     const prices = statementFor(
       membershipStatements([membership({ dayPrices: { 1: 1000, 2: 1800 } })]),
       "listing_prices",
@@ -70,7 +70,7 @@ describe("catalog transfer memberships", () => {
     ]);
   });
 
-  test("drops a day price the stored shape does not allow", () => {
+  it("drops a day price the stored shape does not allow", () => {
     const prices = statementFor(
       membershipStatements([
         membership({ dayPrices: { 0: 500, 2: 1800 } as never }),
@@ -86,7 +86,7 @@ describe("catalog transfer memberships", () => {
     ]);
   });
 
-  test("writes the flat override before the per-day ones", () => {
+  it("writes the flat override before the per-day ones", () => {
     const prices = statementFor(
       membershipStatements([
         membership({ dayPrices: { 1: 1000 }, packagePrice: 2500 }),
@@ -110,7 +110,7 @@ describe("catalog transfer memberships", () => {
 
   // A statement per member would blow past the transaction's round-trip cap
   // for a group of any size, so many members must still be two statements.
-  test("batches every member into one statement per table", () => {
+  it("batches every member into one statement per table", () => {
     const members = Array.from({ length: 30 }, (_, index) =>
       membership({
         listingId: index + 1,
@@ -129,7 +129,7 @@ describe("catalog transfer memberships", () => {
     expect(placed(prices!).args).toHaveLength(120);
   });
 
-  test("separates one row's placeholders from the next", () => {
+  it("separates one row's placeholders from the next", () => {
     const rows = statementFor(
       membershipStatements([
         membership(),
@@ -147,7 +147,7 @@ describe("catalog transfer memberships", () => {
     expect(placed(rows!).args).toEqual([4, 9, 1, 5, 10, 2]);
   });
 
-  test("gives every argument its own placeholder", () => {
+  it("gives every argument its own placeholder", () => {
     for (const { args, sql } of membershipStatements([
       membership({ dayPrices: { 3: 2400 }, packagePrice: 2500 }),
       membership({ groupId: 5, listingId: 10, quantity: 2 }),

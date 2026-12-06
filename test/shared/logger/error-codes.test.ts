@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 
 // The wire code is what an operator filters an error report by, in Bugsink and
@@ -113,11 +113,11 @@ const CODE_LABELS = {
 /* jscpd:ignore-end */
 
 describe("error codes", () => {
-  test("every code keeps its wire string", () => {
+  it("every code keeps its wire string", () => {
     expect(ErrorCode).toEqual(WIRE_CODES);
   });
 
-  test("every wire string keeps its label", () => {
+  it("every wire string keeps its label", () => {
     expect(errorCodeLabel).toEqual(CODE_LABELS);
   });
 });

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { InvoiceSummary } from "#db/invoices.ts";
 import {
@@ -46,7 +46,7 @@ beforeAll(() => {
 });
 
 describe("attendee summary section", () => {
-  test("always shows name, ticket link and registered", () => {
+  it("always shows name, ticket link and registered", () => {
     const html = renderDetail(
       testAttendee({ name: "Jane Doe", ticket_token: "tok-123" }),
     );
@@ -58,7 +58,7 @@ describe("attendee summary section", () => {
     ]);
   });
 
-  test("shows the no-quantity indicator instead of a dead ticket link for a ghost-only attendee", () => {
+  it("shows the no-quantity indicator instead of a dead ticket link for a ghost-only attendee", () => {
     // A no-quantity-only attendee's /t page 404s, so we must not render a link
     // that fails on click — show the same "No quantity" indicator as the table.
     const html = renderDetail(
@@ -70,17 +70,17 @@ describe("attendee summary section", () => {
     assertStringIncludes(html, "No quantity");
   });
 
-  test("renders email as a mailto link when present", () => {
+  it("renders email as a mailto link when present", () => {
     const html = renderDetail(testAttendee({ email: "jane@example.com" }));
     assertStringIncludes(html, 'href="mailto:jane@example.com"');
   });
 
-  test("omits the email row when there is no email", () => {
+  it("omits the email row when there is no email", () => {
     const html = renderDetail(testAttendee({ email: "" }));
     assert(!html.includes('<th scope="row">Email</th>'));
   });
 
-  test("shows the phone number with small tel and whatsapp links", () => {
+  it("shows the phone number with small tel and whatsapp links", () => {
     const html = renderDetail(testAttendee({ phone: "07700 900000" }));
     expectIncludesAll(html, [
       "07700 900000",
@@ -90,7 +90,7 @@ describe("attendee summary section", () => {
     ]);
   });
 
-  test("normalises the phone with the given dialling code", () => {
+  it("normalises the phone with the given dialling code", () => {
     const html = renderDetail(testAttendee({ phone: "0234 567 8900" }), "1");
     expectIncludesAll(html, [
       'href="tel:+12345678900"',
@@ -98,13 +98,13 @@ describe("attendee summary section", () => {
     ]);
   });
 
-  test("omits the phone row when there is no phone", () => {
+  it("omits the phone row when there is no phone", () => {
     const html = renderDetail(testAttendee({ phone: "" }));
     assert(!html.includes('<th scope="row">Phone</th>'));
     assert(!html.includes("tel:"));
   });
 
-  test("preserves line breaks for address and special instructions", () => {
+  it("preserves line breaks for address and special instructions", () => {
     const html = renderDetail(
       testAttendee({
         address: "1 High St\nTownsville",
@@ -118,7 +118,7 @@ describe("attendee summary section", () => {
     ]);
   });
 
-  test("links the attendee's invoice and names its status and date", () => {
+  it("links the attendee's invoice and names its status and date", () => {
     const html = renderDetail(testAttendee(), "44", true, [presentInvoice]);
     expectIncludesAll(html, [
       '<th scope="row">Invoice</th>',
@@ -127,21 +127,21 @@ describe("attendee summary section", () => {
     ]);
   });
 
-  test("omits the invoice row when the attendee has no invoice", () => {
+  it("omits the invoice row when the attendee has no invoice", () => {
     const html = renderDetail(testAttendee());
     assert(!html.includes('<th scope="row">Invoice</th>'));
   });
 });
 
 describe("BookingStatusBadges", () => {
-  test("returns null when the booking is neither checked in nor refunded", () => {
+  it("returns null when the booking is neither checked in nor refunded", () => {
     // Null lets the table swap in an em dash for the status cell.
     expect(
       BookingStatusBadges({ checkedIn: 0, quantity: 1, refunded: false }),
     ).toBeNull();
   });
 
-  test("renders a plain badge when checked in", () => {
+  it("renders a plain badge when checked in", () => {
     const html = String(
       BookingStatusBadges({ checkedIn: 1, quantity: 1, refunded: false }),
     );
@@ -152,14 +152,14 @@ describe("BookingStatusBadges", () => {
     assert(!html.includes("Refunded"));
   });
 
-  test("names the count a part booking admitted", () => {
+  it("names the count a part booking admitted", () => {
     const html = String(
       BookingStatusBadges({ checkedIn: 2, quantity: 3, refunded: false }),
     );
     assertStringIncludes(html, "Checked in (2 of 3)");
   });
 
-  test("renders a danger badge when refunded", () => {
+  it("renders a danger badge when refunded", () => {
     const html = String(
       BookingStatusBadges({ checkedIn: 0, quantity: 1, refunded: true }),
     );
@@ -167,7 +167,7 @@ describe("BookingStatusBadges", () => {
     assert(!html.includes("Checked in"));
   });
 
-  test("renders both badges when checked in and refunded", () => {
+  it("renders both badges when checked in and refunded", () => {
     const html = String(
       BookingStatusBadges({ checkedIn: 1, quantity: 1, refunded: true }),
     );
@@ -179,11 +179,11 @@ describe("BookingStatusBadges", () => {
 });
 
 describe("InactiveNote", () => {
-  test("returns nothing for an active listing", () => {
+  it("returns nothing for an active listing", () => {
     expect(InactiveNote({ active: true })).toBeNull();
   });
 
-  test("marks an inactive listing, with and without a leading space", () => {
+  it("marks an inactive listing, with and without a leading space", () => {
     expect(String(InactiveNote({ active: false, leadingSpace: true }))).toBe(
       '<span class="muted small"> (Inactive)</span>',
     );
@@ -204,7 +204,7 @@ describe("attendee activity section", () => {
     },
   ];
 
-  test("renders the log table with the same Time/Activity columns as /admin/log", () => {
+  it("renders the log table with the same Time/Activity columns as /admin/log", () => {
     const html = String(
       renderSection({ entries, kind: "activity", viewAllHref: null }),
     );
@@ -217,7 +217,7 @@ describe("attendee activity section", () => {
     assert(!html.includes("View all activity"));
   });
 
-  test("a preview links through to the full Activity tab", () => {
+  it("a preview links through to the full Activity tab", () => {
     const html = String(
       renderSection({
         entries,
@@ -231,7 +231,7 @@ describe("attendee activity section", () => {
     ]);
   });
 
-  test("shows the empty state when the attendee has no log entries", () => {
+  it("shows the empty state when the attendee has no log entries", () => {
     const html = String(
       renderSection({ entries: [], kind: "activity", viewAllHref: null }),
     );

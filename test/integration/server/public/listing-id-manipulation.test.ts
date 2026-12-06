@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   expectAttendeeCounts,
@@ -21,7 +21,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("booking form listing_id manipulation", () => {
-      test("single-ticket form ignores injected listing_id field", async () => {
+      it("single-ticket form ignores injected listing_id field", async () => {
         const [target, other] = await createNamedListingPair(
           ["Target Listing", "Other Listing"],
           { maxAttendees: 50 },
@@ -43,7 +43,7 @@ describeWithEnv(
         ]);
       });
 
-      test("ticket form ignores quantity fields for listings not in URL", async () => {
+      it("ticket form ignores quantity fields for listings not in URL", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Legit Listing 1", "Legit Listing 2"],
           { maxAttendees: 50, maxQuantity: 5 },
@@ -76,7 +76,7 @@ describeWithEnv(
         ]);
       });
 
-      test("ticket URL cannot book inactive listings", async () => {
+      it("ticket URL cannot book inactive listings", async () => {
         const [active, inactive] = await createNamedListingPair(
           ["Active Listing", "Inactive Listing"],
           { maxAttendees: 50 },

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -14,23 +14,23 @@ const accepts = async (stored: string): Promise<boolean> => {
 };
 
 describeWithEnv("db > admin feature setting SQL", { db: true }, () => {
-  test("accepts a feature list that lacks a key a newer release adds", async () => {
+  it("accepts a feature list that lacks a key a newer release adds", async () => {
     const { invoices: _absent, ...saved } = parseEnabledFeatures("");
 
     expect(await accepts(JSON.stringify(saved))).toBe(true);
   });
 
-  test("accepts every key when each is a boolean", async () => {
+  it("accepts every key when each is a boolean", async () => {
     expect(await accepts(JSON.stringify(parseEnabledFeatures("")))).toBe(true);
   });
 
-  test("rejects a key that is not a boolean", async () => {
+  it("rejects a key that is not a boolean", async () => {
     const stored = { ...parseEnabledFeatures(""), money: "true" };
 
     expect(await accepts(JSON.stringify(stored))).toBe(false);
   });
 
-  test("rejects malformed JSON and a value that is not an object", async () => {
+  it("rejects malformed JSON and a value that is not an object", async () => {
     expect(await accepts("not json")).toBe(false);
     expect(await accepts("[]")).toBe(false);
   });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -10,7 +10,7 @@ import { expectRecordDelete } from "#test-utils/record-commands.ts";
 import { describeRecord } from "#test-utils/record-labels.ts";
 
 describeRecord(attributeRecord, "Attribute", "Attribute name", () => {
-  test("creates attributes in the order they were made and logs each", async () => {
+  it("creates attributes in the order they were made and logs each", async () => {
     await attributeRecord.create({ name: "Size" });
     await attributeRecord.create({ name: "Colour" });
 
@@ -29,7 +29,7 @@ describeRecord(attributeRecord, "Attribute", "Attribute name", () => {
     ]);
   });
 
-  test("deletes an attribute with its options and logs it", async () => {
+  it("deletes an attribute with its options and logs it", async () => {
     const attribute = await createTestAttributeWithOptions("Size", ["S", "M"]);
 
     await expectRecordDelete(attributeRecord, attribute.id, [

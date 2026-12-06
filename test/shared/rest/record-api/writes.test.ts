@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { TxScope } from "#db/client.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -67,7 +67,7 @@ const writeWithSideEffect = async (
 };
 
 describeWithEnv("the record API writes", { db: true }, () => {
-  test("a create hands its side effect to the write as a plan", async () => {
+  it("a create hands its side effect to the write as a plan", async () => {
     const { calls, seen } = await writeWithSideEffect(
       "POST /api/admin/widgets",
       { name: "Made" },
@@ -84,7 +84,7 @@ describeWithEnv("the record API writes", { db: true }, () => {
     ]);
   });
 
-  test("an update plan validates against the stored row", async () => {
+  it("an update plan validates against the stored row", async () => {
     const { calls, seen } = await writeWithSideEffect(
       "PUT /api/admin/widgets/:widgetId",
       { name: "New" },
@@ -97,7 +97,7 @@ describeWithEnv("the record API writes", { db: true }, () => {
     ]);
   });
 
-  test("a confirmed delete answers ok", async () => {
+  it("a confirmed delete answers ok", async () => {
     const calls = newCalls();
 
     expect(await answerOf(await deleteWith({}, calls))).toEqual([
@@ -107,7 +107,7 @@ describeWithEnv("the record API writes", { db: true }, () => {
     expect(calls.remove).toEqual([[1, undefined]]);
   });
 
-  test("a delete whose name does not match deletes nothing", async () => {
+  it("a delete whose name does not match deletes nothing", async () => {
     const calls = newCalls();
 
     expect(await answerOf(await deleteWith({}, calls, "Wrong"))).toEqual([
@@ -120,7 +120,7 @@ describeWithEnv("the record API writes", { db: true }, () => {
     expect(calls.remove).toEqual([]);
   });
 
-  test("a refused delete answers 400 and a vanished one 404", async () => {
+  it("a refused delete answers 400 and a vanished one 404", async () => {
     expect(
       await answerOf(
         await deleteWith({ remove: { kind: "refused", message: "In use" } }),
@@ -131,7 +131,7 @@ describeWithEnv("the record API writes", { db: true }, () => {
     ).toEqual([404, { error: "Widget not found" }]);
   });
 
-  test("an editor reads the widgets but cannot delete one", async () => {
+  it("an editor reads the widgets but cannot delete one", async () => {
     const { cookie } = await createTestEditorSession();
     const routes = widgetRoutes();
     const asEditor = (key: string, init: RequestInit) =>

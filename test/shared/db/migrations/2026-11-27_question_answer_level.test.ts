@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, executeBatch, getDb } from "#db/client.ts";
 import questionAnswerLevel from "#db/migrations/2026-11-27_question_answer_level.ts";
 import {
@@ -39,7 +39,7 @@ const indexSql = async (name: string): Promise<string> => {
 };
 
 describeWithEnv("db > migrations > question answer level", { db: true }, () => {
-  test("starts every stored question asking once for the booking", async () => {
+  it("starts every stored question asking once for the booking", async () => {
     await execute(
       sql`INSERT INTO questions (id, text, display_type) VALUES (9201, 'Name?', 'free_text')`,
     );
@@ -53,7 +53,7 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
     expect({ ...stored.rows[0] }).toEqual({ answer_level: "booking" });
   });
 
-  test("keeps a stored answer for the booking, and refuses a second answer to a question for the booking or for one ticket of a row", async () => {
+  it("keeps a stored answer for the booking, and refuses a second answer to a question for the booking or for one ticket of a row", async () => {
     await removeAnswerLevel();
     await executeBatch([
       sql`INSERT INTO questions (id, text, display_type) VALUES (9201, 'Name?', 'free_text')`,
@@ -84,7 +84,7 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
     await expect(answer(9501, 1)).rejects.toThrow("UNIQUE constraint failed");
   });
 
-  test("indexes only the answers for a booking row, and a row delete finds them by that index", async () => {
+  it("indexes only the answers for a booking row, and a row delete finds them by that index", async () => {
     await removeAnswerLevel();
 
     await questionAnswerLevel(context).up();
@@ -100,7 +100,7 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
     );
   });
 
-  test("takes a booking row's answers with the row once the trigger is back", async () => {
+  it("takes a booking row's answers with the row once the trigger is back", async () => {
     await removeAnswerLevel();
 
     await questionAnswerLevel(context).up();

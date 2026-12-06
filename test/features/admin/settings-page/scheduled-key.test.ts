@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
@@ -14,7 +14,7 @@ describeWithEnv(
   "scheduled key owner settings",
   { db: true, env: SCHEDULED_OWNER_ENV },
   () => {
-    test("shows the local active key on the owner advanced page", async () => {
+    it("shows the local active key on the owner advanced page", async () => {
       const response = await adminGet("/admin/settings-advanced");
 
       expect(response.status).toBe(200);
@@ -22,7 +22,7 @@ describeWithEnv(
       assertStringIncludes(await response.text(), TEST_SCHEDULED_KEY);
     });
 
-    test("does not show the local key to a manager", async () => {
+    it("does not show the local key to a manager", async () => {
       const managerCookie = await createTestManagerSession();
       const response = await handleRequest(
         mockRequest("/admin/settings-advanced", {

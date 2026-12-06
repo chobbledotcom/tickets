@@ -15,7 +15,7 @@
  *     and range, so the existing capacity readers see it without a special case.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { checkListingAvailability } from "#db/attendees/capacity/checks.ts";
 import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
@@ -32,7 +32,7 @@ import {
 } from "#test-utils/servicing.ts";
 
 describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
-  test("a servicing hold reduces availability for its date range", async () => {
+  it("a servicing hold reduces availability for its date range", async () => {
     const listing = await createDailyTestListing({ maxAttendees: 5 });
     expect(await checkListingAvailability(listing.id, 1, "2026-07-01")).toBe(
       true,
@@ -46,7 +46,7 @@ describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
     expect(await getListingRemainingForRange(listing.id, "2026-07-01")).toBe(3);
   });
 
-  test("a customer booking is rejected once servicing fills the listing", async () => {
+  it("a customer booking is rejected once servicing fills the listing", async () => {
     const listing = await createDailyTestListing({ maxAttendees: 3 });
     await createServicingHold({
       date: "2026-07-01",
@@ -61,7 +61,7 @@ describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
     );
   });
 
-  test("servicing only blocks overlapping days (half-open range)", async () => {
+  it("servicing only blocks overlapping days (half-open range)", async () => {
     const listing = await createDailyTestListing({ maxAttendees: 5 });
     // A two-day hold [2026-07-01, 2026-07-03) covers 07-01 and 07-02 only.
     await createServicingHold({
@@ -78,7 +78,7 @@ describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
     expect(await getListingRemainingForRange(listing.id, "2026-07-03")).toBe(5);
   });
 
-  test("deleting a servicing event restores capacity", async () => {
+  it("deleting a servicing event restores capacity", async () => {
     const { id, listing } = await createServicingHold({
       date: "2026-07-01",
       listing: { maxAttendees: 5 },
@@ -89,7 +89,7 @@ describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
     expect(await getListingRemainingForRange(listing.id, "2026-07-01")).toBe(5);
   });
 
-  test("servicing consumes group-level capacity", async () => {
+  it("servicing consumes group-level capacity", async () => {
     const group = await createTestGroup({
       maxAttendees: 4,
       name: "g",
@@ -110,19 +110,19 @@ describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
     expect(await getGroupRemainingForListing(listing.id, "2026-07-01")).toBe(2);
   });
 
-  test("group remaining returns undefined for a missing listing id", async () => {
+  it("group remaining returns undefined for a missing listing id", async () => {
     expect(await getGroupRemainingForListing(999_999, "2026-07-01")).toBe(
       undefined,
     );
   });
 
-  test("listing range remaining returns undefined for a missing listing id", async () => {
+  it("listing range remaining returns undefined for a missing listing id", async () => {
     expect(await getListingRemainingForRange(999_999, "2026-07-01")).toBe(
       undefined,
     );
   });
 
-  test("servicing on a standard listing consumes cumulative capacity", async () => {
+  it("servicing on a standard listing consumes cumulative capacity", async () => {
     const listing = await createTestListing({ maxAttendees: 5 });
     await createServicingHold({
       listing: { maxAttendees: 5 },
@@ -134,7 +134,7 @@ describeWithEnv("servicing §2 — capacity blocking", { db: true }, () => {
     expect(await attendeesApi.hasAvailableSpots(listing.id, 4)).toBe(false);
   });
 
-  test("servicing may overbook when allowOverbook is set (close a day past the cap)", async () => {
+  it("servicing may overbook when allowOverbook is set (close a day past the cap)", async () => {
     const listing = await createDailyTestListing({ maxAttendees: 2 });
     // Holding 5 against a cap of 2 would normally be rejected; an operator
     // closing the day opts into overbook.

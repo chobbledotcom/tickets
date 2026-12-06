@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   modifierAccount,
@@ -29,7 +29,7 @@ const customerTotals = () =>
 describe("db > accounting > tax modifier corrections", () => {
   useTransactionalDb();
 
-  test("reclassifies option income in either direction without changing cash or the included-tax deposit", async () => {
+  it("reclassifies option income in either direction without changing cash or the included-tax deposit", async () => {
     await postTransfers(
       await mapBooking({
         amountPaid: 1100,

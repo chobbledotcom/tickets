@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -13,7 +13,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale, tx } from "#test-utils/ledger.ts";
 
 describeWithEnv("db > attendees > booking row columns", { db: true }, () => {
-  test("the booking row projection reads every stored column", async () => {
+  it("the booking row projection reads every stored column", async () => {
     const listing = await createTestListing({
       listingType: "daily",
       maxAttendees: 10,

@@ -1,7 +1,7 @@
 /** The docs of a record whose route descriptions follow the common wording. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { recordDocsFor } from "#shared/admin-api-example/endpoint-doc.ts";
 import { OPEN_ACCESS } from "#test/shared/admin-api-example/helpers.ts";
 
@@ -13,7 +13,7 @@ const descriptionsOf = (
   recordDocsFor(OPEN_ACCESS)(...args).map((endpoint) => endpoint.description);
 
 describe("record docs", () => {
-  test("a record every admin can call names no caller", () => {
+  it("a record every admin can call names no caller", () => {
     expect(descriptionsOf("holidays", "a holiday", PARTS)).toEqual([
       "List all holidays",
       "Get a holiday by ID",
@@ -23,7 +23,7 @@ describe("record docs", () => {
     ]);
   });
 
-  test("an owner-only record names the owner, and a path of two words reads as two words", () => {
+  it("an owner-only record names the owner, and a path of two words reads as two words", () => {
     expect(
       descriptionsOf("attendee-statuses", "an attendee status", PARTS, "owner"),
     ).toEqual([
@@ -35,7 +35,7 @@ describe("record docs", () => {
     ]);
   });
 
-  test("the routes are the routes of the resource the path names", () => {
+  it("the routes are the routes of the resource the path names", () => {
     const routes = recordDocsFor(OPEN_ACCESS)("groups", "a group", PARTS).map(
       (endpoint) => `${endpoint.method} ${endpoint.path}`,
     );

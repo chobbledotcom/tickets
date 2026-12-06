@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   catalogStemOf,
   deleteLabelKeyOf,
@@ -88,7 +88,7 @@ const listPage = (
 describe("admin resource page factory", () => {
   beforeAll(setupAdminPageTest);
 
-  test("the delete link column opens the row's delete page", () => {
+  it("the delete link column opens the row's delete page", () => {
     const column = deleteLinkColumn<SyntheticResource>(
       ({ id }) => `/delete/${id}`,
     );
@@ -100,7 +100,7 @@ describe("admin resource page factory", () => {
     );
   });
 
-  test("the writable name column links to the row's edit page", () => {
+  it("the writable name column links to the row's edit page", () => {
     const column = writableNameColumn<SyntheticResource>(
       (item) => `/edit/${item.id}`,
       (item) => item.name,
@@ -112,7 +112,7 @@ describe("admin resource page factory", () => {
     expectIncludesAll(cell, ["/edit/17", "Widget &amp; One"]);
   });
 
-  test("the edit name column links staff and shows bare text when read-only", () => {
+  it("the edit name column links staff and shows bare text when read-only", () => {
     const column = editNameColumn<"imageEdit", SyntheticResource>("imageEdit");
     expect(typeof column.header === "function" ? column.header() : "").toBe(
       "Name",
@@ -124,7 +124,7 @@ describe("admin resource page factory", () => {
     expect(column.cell(entity, undefined, 0, [entity])).toBe("Widget & One");
   });
 
-  test("renders the synthetic list schema and writable row link", () => {
+  it("renders the synthetic list schema and writable row link", () => {
     const html = listPage(
       [entity, secondEntity],
       false,
@@ -150,7 +150,7 @@ describe("admin resource page factory", () => {
     ]);
   });
 
-  test("renders the configured empty state instead of a table", () => {
+  it("renders the configured empty state instead of a table", () => {
     const html = listPage([], false);
 
     assertStringIncludes(html, "<p>No synthetic widgets.</p>");
@@ -158,7 +158,7 @@ describe("admin resource page factory", () => {
     assert(!html.includes("W-17"));
   });
 
-  test("turns the name into text and hides actions in read-only mode", () => {
+  it("turns the name into text and hides actions in read-only mode", () => {
     const html = listPage([entity], true);
 
     assertStringIncludes(html, "<span>Widget &amp; One</span>");
@@ -169,7 +169,7 @@ describe("admin resource page factory", () => {
     assertStringIncludes(html, "Customer statuses guide");
   });
 
-  test("renders the create form from the synthetic field callback", () => {
+  it("renders the create form from the synthetic field callback", () => {
     const html = pages.newPage(OWNER_SESSION, "Widget name is required.");
 
     expectIncludesAll(html, [
@@ -189,7 +189,7 @@ describe("admin resource page factory", () => {
 describe("delete page table", () => {
   beforeAll(setupAdminPageTest);
 
-  test("gives a record the stem and delete key of its delete page", () => {
+  it("gives a record the stem and delete key of its delete page", () => {
     const record = {
       deleteDestination: "reviewDelete",
       list: "siteReviews",
@@ -199,7 +199,7 @@ describe("delete page table", () => {
     expect(deleteLabelKeyOf(record)).toBe("reviews.delete.submit");
   });
 
-  test("refuses a record whose delete route has no delete page", () => {
+  it("refuses a record whose delete route has no delete page", () => {
     expect(() =>
       catalogStemOf({
         deleteDestination: "externalSources",
@@ -208,7 +208,7 @@ describe("delete page table", () => {
     ).toThrow("The delete route externalSources has no delete page");
   });
 
-  test("renders every delete detail from the table and the record", () => {
+  it("renders every delete detail from the table and the record", () => {
     const html = recordDeletePage("groupDelete", {
       args: ({ code }: SyntheticResource) => ({ slug: code }),
       children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
@@ -229,7 +229,7 @@ describe("delete page table", () => {
     ]);
   });
 
-  test("names a page from its resource keys and escapes only the HTML", () => {
+  it("names a page from its resource keys and escapes only the HTML", () => {
     const html = recordDeletePage("userDelete", {
       args: (user: { id: number; level: string; name: string }) => ({
         level: user.level,
@@ -247,7 +247,7 @@ describe("delete page table", () => {
     ]);
   });
 
-  test("leaves out the heading and opens with the warning", () => {
+  it("leaves out the heading and opens with the warning", () => {
     const html = resourceDeletePage("apiKeyDelete", {
       name: (apiKey: { id: number; name: string }) => apiKey.name,
       params: (apiKey) => ({ apiKeyId: apiKey.id }),

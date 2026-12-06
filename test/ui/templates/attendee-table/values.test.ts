@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import {
   buildAnswerMaps,
@@ -20,7 +20,7 @@ import {
 
 attendeeTableSuite(() => {
   describe("sortAttendeeRows", () => {
-    test("sorts by listing date with missing dates last", () => {
+    it("sorts by listing date with missing dates last", () => {
       const rows = [
         namedListingRow("A", testAttendee({ date: "2026-03-01", id: 2 })),
         namedListingRow("A", testAttendee({ date: null, id: 1 })),
@@ -31,7 +31,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("sorts by first listing name when dates match", () => {
+    it("sorts by first listing name when dates match", () => {
       const rows = [
         namedListingRow("Zebra", testAttendee({ date: "2026-03-01", id: 1 })),
         namedListingRow("Alpha", testAttendee({ date: "2026-03-01", id: 2 })),
@@ -41,7 +41,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("sorts by attendee name when date and listing match", () => {
+    it("sorts by attendee name when date and listing match", () => {
       const rows = [
         namedListingRow("Gala", testAttendee({ id: 1, name: "Zara" })),
         namedListingRow("Gala", testAttendee({ id: 2, name: "Alice" })),
@@ -51,7 +51,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("sorts by id when all other fields match", () => {
+    it("sorts by id when all other fields match", () => {
       const rows = [
         namedListingRow("Gala", testAttendee({ id: 5, name: "Sam" })),
         namedListingRow("Gala", testAttendee({ id: 2, name: "Sam" })),
@@ -61,7 +61,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("applies the complete multi-key order", () => {
+    it("applies the complete multi-key order", () => {
       const rows = [
         namedListingRow(
           "Concert",
@@ -85,7 +85,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("sorts a listing-less row before a named listing", () => {
+    it("sorts a listing-less row before a named listing", () => {
       const rows = [
         namedListingRow("Gala", testAttendee({ id: 1 })),
         makeRow({ attendee: testAttendee({ id: 2 }), listings: [] }),
@@ -95,7 +95,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("sorts listing-less rows by attendee name", () => {
+    it("sorts listing-less rows by attendee name", () => {
       const rows = [
         makeRow({
           attendee: testAttendee({ id: 1, name: "Zara" }),
@@ -111,7 +111,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("preserves input order when all sort keys match", () => {
+    it("preserves input order when all sort keys match", () => {
       const first = namedListingRow(
         "Gala",
         testAttendee({ email: "second@example.com", id: 1, name: "Sam" }),
@@ -126,7 +126,7 @@ attendeeTableSuite(() => {
       ).toEqual(["second@example.com", "first@example.com"]);
     });
 
-    test("preserves input order for a longer run of matching keys", () => {
+    it("preserves input order for a longer run of matching keys", () => {
       // A hundred rows cross V8's small-array sort threshold, so its TimSort
       // run handling is what must keep these equal rows in input order.
       // The emails stay deliberately out of alphabet order.
@@ -152,7 +152,7 @@ attendeeTableSuite(() => {
       );
     });
 
-    test("keeps a matching pair together between rows with other ids", () => {
+    it("keeps a matching pair together between rows with other ids", () => {
       // One pair matches on every key (both id 5, differing only by email)
       // and sits apart in the input; the rows with ids 1 and 9 must sort
       // around it without splitting or flipping the pair.
@@ -172,7 +172,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("does not mutate the input", () => {
+    it("does not mutate the input", () => {
       const rows = [
         namedListingRow("B", testAttendee({ id: 2 })),
         namedListingRow("A", testAttendee({ id: 1 })),
@@ -183,17 +183,17 @@ attendeeTableSuite(() => {
   });
 
   describe("formatInstructionsInline", () => {
-    test("returns an empty string for empty input", () => {
+    it("returns an empty string for empty input", () => {
       expect(formatInstructionsInline("")).toBe("");
     });
 
-    test("puts every line on one line", () => {
+    it("puts every line on one line", () => {
       expect(formatInstructionsInline("No nuts\nUses a wheelchair")).toBe(
         "No nuts Uses a wheelchair",
       );
     });
 
-    test("collapses blank lines and trims the ends", () => {
+    it("collapses blank lines and trims the ends", () => {
       expect(formatInstructionsInline("  No nuts\n\nLate arrival  ")).toBe(
         "No nuts Late arrival",
       );
@@ -201,29 +201,29 @@ attendeeTableSuite(() => {
   });
 
   describe("formatAddressInline", () => {
-    test("returns an empty string for empty input", () => {
+    it("returns an empty string for empty input", () => {
       expect(formatAddressInline("")).toBe("");
     });
 
-    test("joins lines with commas", () => {
+    it("joins lines with commas", () => {
       expect(formatAddressInline("123 Main St\nApt 4\nNew York")).toBe(
         "123 Main St, Apt 4, New York",
       );
     });
 
-    test("does not duplicate an existing trailing comma", () => {
+    it("does not duplicate an existing trailing comma", () => {
       expect(formatAddressInline("123 Main St,\nNew York")).toBe(
         "123 Main St, New York",
       );
     });
 
-    test("trims each line", () => {
+    it("trims each line", () => {
       expect(formatAddressInline("  123 Main St  \n  New York  ")).toBe(
         "123 Main St, New York",
       );
     });
 
-    test("removes blank lines", () => {
+    it("removes blank lines", () => {
       expect(formatAddressInline("123 Main St\n\nNew York")).toBe(
         "123 Main St, New York",
       );
@@ -254,7 +254,7 @@ const questions: QuestionWithAnswers[] = [
 ];
 
 describe("buildAnswerMaps", () => {
-  test("indexes each option's text and its question's text by option id", () => {
+  it("indexes each option's text and its question's text by option id", () => {
     const maps = buildAnswerMaps(questions);
     expect(maps.answerTextMap.get(11)).toBe("Vegan");
     expect(maps.answerTextMap.get(12)).toBe("None");
@@ -263,7 +263,7 @@ describe("buildAnswerMaps", () => {
 });
 
 describe("getAnswerDisplay", () => {
-  test("joins chosen options and free text in both views", () => {
+  it("joins chosen options and free text in both views", () => {
     const questionData = {
       attendeeAnswerMap: new Map([[7, [11, 12]]]),
       questions,
@@ -282,7 +282,7 @@ describe("getAnswerDisplay", () => {
     );
   });
 
-  test("marks the answers of an attendee changed since booking", () => {
+  it("marks the answers of an attendee changed since booking", () => {
     const maps = buildAnswerMaps(questions);
     const display = (attendeeId: number) =>
       getAnswerDisplay(
@@ -303,7 +303,7 @@ describe("getAnswerDisplay", () => {
     expect(display(8).short).toBe("Vegan");
   });
 
-  test("leaves an option without a known question out of the tooltip", () => {
+  it("leaves an option without a known question out of the tooltip", () => {
     const questionData = {
       attendeeAnswerMap: new Map([[7, [99]]]),
       questions,
@@ -324,7 +324,7 @@ describe("hiddenAttendeeColumnKeys", () => {
     ...hiddenAttendeeColumnKeys([makeRow()], makeOpts(overrides)),
   ];
 
-  test("hides the contact columns no row fills", () => {
+  it("hides the contact columns no row fills", () => {
     // The shared row's attendee holds an email but nothing else, and no
     // question data or listing/date columns were asked for.
     expect(cols().sort()).toEqual([
@@ -337,7 +337,7 @@ describe("hiddenAttendeeColumnKeys", () => {
     ]);
   });
 
-  test("keeps a contact column any row fills", () => {
+  it("keeps a contact column any row fills", () => {
     const filled = makeRow({
       attendee: testAttendee({
         address: "1 Road",
@@ -350,20 +350,20 @@ describe("hiddenAttendeeColumnKeys", () => {
     ).toEqual(new Set(["answers", "date", "listings"]));
   });
 
-  test("hides status only when check-in is turned off", () => {
+  it("hides status only when check-in is turned off", () => {
     assert(!cols().includes("status"));
     assertArrayIncludes(cols({ showCheckin: false }), ["status"]);
     assert(!cols({ showCheckin: true }).includes("status"));
   });
 
-  test("hides the listings and date columns the caller turns off", () => {
+  it("hides the listings and date columns the caller turns off", () => {
     assertArrayIncludes(cols(), ["listings"]);
     assert(!cols({ showListing: true }).includes("listings"));
     assertArrayIncludes(cols(), ["date"]);
     assert(!cols({ showDate: true }).includes("date"));
   });
 
-  test("hides the answers column until question data with questions arrives", () => {
+  it("hides the answers column until question data with questions arrives", () => {
     const withQuestions = (questionList: QuestionWithAnswers[]) => ({
       attendeeAnswerMap: new Map<number, number[]>(),
       questions: questionList,

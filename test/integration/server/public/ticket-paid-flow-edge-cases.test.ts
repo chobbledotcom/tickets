@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   expectCheckoutRedirect,
@@ -24,7 +24,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("routes/public.ts (ticket paid flow)", () => {
-      test("ticket paid flow redirects to Stripe checkout", async () => {
+      it("ticket paid flow redirects to Stripe checkout", async () => {
         await setupStripe();
 
         const [listing1, listing2] = await createListingPair(
@@ -43,7 +43,7 @@ describeWithEnv(
         assertStringIncludes(location ?? "", "checkout.stripe.com");
       });
 
-      test("ticket paid flow shows error when session creation fails", async () => {
+      it("ticket paid flow shows error when session creation fails", async () => {
         await setupStripe();
 
         const [listing1, listing2] = await createListingPair(
@@ -73,7 +73,7 @@ describeWithEnv(
         }
       });
 
-      test("ticket paid flow shows validation error from checkout session", async () => {
+      it("ticket paid flow shows validation error from checkout session", async () => {
         await setupStripe();
 
         const [listing1, listing2] = await createListingPair(
@@ -102,7 +102,7 @@ describeWithEnv(
         }
       });
 
-      test("skips sold-out listings in quantity parsing", async () => {
+      it("skips sold-out listings in quantity parsing", async () => {
         const [listing1, listing2] = await createListingPair(
           { maxAttendees: 1, name: "Multi Soldout 1" },
           { maxAttendees: 50, name: "Multi Soldout 2" },
@@ -127,7 +127,7 @@ describeWithEnv(
     });
 
     describe("routes/public.ts (ticket paid availability check fails)", () => {
-      test("returns error when paid ticket availability check fails", async () => {
+      it("returns error when paid ticket availability check fails", async () => {
         await setupStripe();
 
         const [listing1, listing2] = await createListingPair(
@@ -166,7 +166,7 @@ describeWithEnv(
     });
 
     describe("iframe checkout popup (Stripe cannot run in iframes)", () => {
-      test("returns popup page instead of redirect for single-ticket paid listing in iframe", async () => {
+      it("returns popup page instead of redirect for single-ticket paid listing in iframe", async () => {
         await setupStripe();
         const listing = await createTestListing({
           maxAttendees: 50,
@@ -193,7 +193,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 302 redirect for single-ticket paid listing without iframe", async () => {
+      it("returns 302 redirect for single-ticket paid listing without iframe", async () => {
         await setupStripe();
         const listing = await createTestListing({
           maxAttendees: 50,
@@ -209,7 +209,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("returns popup page for ticket paid listing in iframe", async () => {
+      it("returns popup page for ticket paid listing in iframe", async () => {
         await setupStripe();
         const [listing1, listing2] = await createListingPair(
           {

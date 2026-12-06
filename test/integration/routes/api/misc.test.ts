@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -21,7 +21,7 @@ import { jsonRequest } from "#test-utils/mocks.ts";
 
 describePublicApi(() => {
   describe("OPTIONS /api/*", () => {
-    test("returns 204 with CORS headers for listings", async () => {
+    it("returns 204 with CORS headers for listings", async () => {
       const response = await handleRequest(
         jsonRequest("/api/listings", { method: "OPTIONS" }),
       );
@@ -35,7 +35,7 @@ describePublicApi(() => {
       );
     });
 
-    test("returns 204 for listing slug path", async () => {
+    it("returns 204 for listing slug path", async () => {
       const response = await handleRequest(
         jsonRequest("/api/listings/test-slug", { method: "OPTIONS" }),
       );
@@ -43,7 +43,7 @@ describePublicApi(() => {
       expectCorsHeaders(response);
     });
 
-    test("returns 204 for availability path", async () => {
+    it("returns 204 for availability path", async () => {
       const response = await handleRequest(
         jsonRequest("/api/listings/test-slug/availability", {
           method: "OPTIONS",
@@ -53,7 +53,7 @@ describePublicApi(() => {
       expectCorsHeaders(response);
     });
 
-    test("returns 204 for book path", async () => {
+    it("returns 204 for book path", async () => {
       const response = await handleRequest(
         jsonRequest("/api/listings/test-slug/book", { method: "OPTIONS" }),
       );
@@ -63,7 +63,7 @@ describePublicApi(() => {
   });
 
   describe("API disabled", () => {
-    test("returns 404 when public API setting is disabled", async () => {
+    it("returns 404 when public API setting is disabled", async () => {
       await settings.update.showPublicApi(false);
       const response = await handleRequest(jsonRequest("/api/listings"));
       expect(response.status).toBe(404);
@@ -79,7 +79,7 @@ describePublicApi(() => {
       return { other, target };
     };
 
-    test("ignores listing_id in JSON body", async () => {
+    it("ignores listing_id in JSON body", async () => {
       const { other, target } = await targetAndDecoy();
 
       const { response } = await bookListing(target.slug, {
@@ -94,7 +94,7 @@ describePublicApi(() => {
       await expectBookedTo(target.id, other.id);
     });
 
-    test("returns 404 for non-existent slug even with valid listing_id in body", async () => {
+    it("returns 404 for non-existent slug even with valid listing_id in body", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
 
       const { response } = await bookListing("nonexistent", {
@@ -112,7 +112,7 @@ describePublicApi(() => {
       expect(attendees.length).toBe(0);
     });
 
-    test("ignores slug field in JSON body", async () => {
+    it("ignores slug field in JSON body", async () => {
       const { other, target } = await targetAndDecoy();
 
       const { response } = await bookListing(target.slug, {
@@ -135,7 +135,7 @@ describePublicApi(() => {
       return createTestListing({ groupId: group.id, name: "Secret Member" });
     };
 
-    test("lists the bundle and the standalone member", async () => {
+    it("lists the bundle and the standalone member", async () => {
       const member = await hiddenPackageMember();
       const { listings } = await fetchListingsList();
       assertArrayIncludes(
@@ -150,14 +150,14 @@ describePublicApi(() => {
       expect(raw.packages[0].url).toBe(`/ticket/${raw.packages[0].slug}`);
     });
 
-    test("serves the member's detail, availability and book endpoints", async () => {
+    it("serves the member's detail, availability and book endpoints", async () => {
       const member = await hiddenPackageMember();
       expect((await fetchListingBySlug(member.slug)).response.status).toBe(200);
       expect((await fetchAvailability(member.slug)).response.status).toBe(200);
       expect((await bookListing(member.slug)).response.status).toBe(200);
     });
 
-    test("a VISIBLE package member stays listable and bookable", async () => {
+    it("a VISIBLE package member stays listable and bookable", async () => {
       const group = await createTestGroup({ isPackage: true, name: "Open" });
       const member = await createTestListing({
         groupId: group.id,

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -22,7 +22,7 @@ describeWithEnv(
   "server webhooks > multi-ticket price-mismatch refunds",
   { db: true },
   () => {
-    test("multi-ticket webhook keeps and refunds when capacity exceeded", async () => {
+    it("multi-ticket webhook keeps and refunds when capacity exceeded", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({
@@ -90,7 +90,7 @@ describeWithEnv(
       );
     });
 
-    test("multi-ticket is kept and refunded when prices changed since checkout", async () => {
+    it("multi-ticket is kept and refunded when prices changed since checkout", async () => {
       await setupStripe();
 
       // expectedTotal = 500*1 + 300*2 = 1100, but amountTotal = 1000: the
@@ -156,7 +156,7 @@ describeWithEnv(
     ];
 
     for (const refusal of singleListingRefusals) {
-      test(refusal.name, async () => {
+      it(refusal.name, async () => {
         await setupStripe();
 
         // The listing costs 1000*1=1000; only the metadata price differs.

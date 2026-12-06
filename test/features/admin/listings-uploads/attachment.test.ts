@@ -5,7 +5,7 @@
 
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { requireOne } from "#db/client.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { from } from "#db/select/query.ts";
@@ -78,7 +78,7 @@ const upload = async (
 };
 
 describeWithEnv("uploading a listing's attachment", { db: true }, () => {
-  test("keeps both the operator's file name and the stored one", async () => {
+  it("keeps both the operator's file name and the stored one", async () => {
     await withStorageMock(async () => {
       const { response, stored } = await upload(leaflet());
 
@@ -88,7 +88,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("writes the upload to the activity log", async () => {
+  it("writes the upload to the activity log", async () => {
     await withStorageMock(async () => {
       await upload(leaflet());
 
@@ -98,7 +98,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("deletes the file it replaces", async () => {
+  it("deletes the file it replaces", async () => {
     await withBunnyDeleteCapture(async (storageCalls) => {
       await upload(leaflet(), "old-leaflet.pdf");
 
@@ -108,7 +108,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("leaves the listing alone when the field holds no file", async () => {
+  it("leaves the listing alone when the field holds no file", async () => {
     await withStorageMock(async () => {
       const { response, stored } = await upload("leaflet.pdf");
 
@@ -120,7 +120,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
   describe("with the debug log captured", () => {
     const debugSpy = useDebugLogSpy();
 
-    test("says in the debug log that the field held no file", async () => {
+    it("says in the debug log that the field held no file", async () => {
       await withStorageMock(async () => {
         await upload("leaflet.pdf");
 
@@ -131,7 +131,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("leaves the listing alone when the file is empty", async () => {
+  it("leaves the listing alone when the file is empty", async () => {
     await withStorageMock(async () => {
       const { stored } = await upload(leaflet(0));
 
@@ -139,7 +139,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("refuses a file over the size limit and says so", async () => {
+  it("refuses a file over the size limit and says so", async () => {
     await withStorageMock(async () => {
       const { response, stored } = await upload(
         leaflet(MAX_ATTACHMENT_SIZE + 1),
@@ -157,7 +157,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
   describe("with the error log captured", () => {
     const errorSpy = useErrorLogSpy();
 
-    test("writes the failed upload to the error log", async () => {
+    it("writes the failed upload to the error log", async () => {
       await withCdnRejecting(new Error("storage is down"), async () => {
         await upload(leaflet());
 
@@ -166,7 +166,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("says the upload failed rather than claiming a plain success", async () => {
+  it("says the upload failed rather than claiming a plain success", async () => {
     await withCdnRejecting(new Error("storage is down"), async () => {
       const { response, stored } = await upload(leaflet());
 
@@ -183,7 +183,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  test("keeps the caveats apart when a save carries two of them", async () => {
+  it("keeps the caveats apart when a save carries two of them", async () => {
     await withCdnRejecting(new Error("storage is down"), async () => {
       const listing = await createTestListing({ name: "Two Caveats" });
       const response = await processUploadsAndRedirect(
@@ -209,7 +209,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
 });
 
 describeWithEnv("removing a listing's attachment", { db: true }, () => {
-  test("clears the record and logs it once the file is gone", async () => {
+  it("clears the record and logs it once the file is gone", async () => {
     await withBunnyDeleteCapture(async (storageCalls) => {
       const listing = await createTestListing({ name: "Had A Leaflet" });
       await updateListing(listing.id, {

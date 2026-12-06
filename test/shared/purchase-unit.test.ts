@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resolvePurchaseUnit } from "#shared/purchase-unit.ts";
 import { testListing } from "#test-utils/factories.ts";
 
 describe("resolvePurchaseUnit", () => {
-  test("counts an assigned-site plan's units in its initial term", () => {
+  it("counts an assigned-site plan's units in its initial term", () => {
     const plan = testListing({
       assignBuiltSite: true,
       initialSiteMonths: 3,
@@ -15,7 +15,7 @@ describe("resolvePurchaseUnit", () => {
     });
   });
 
-  test("counts a renewal tier's units in their months per unit", () => {
+  it("counts a renewal tier's units in their months per unit", () => {
     const tier = testListing({
       hidden: true,
       monthsPerUnit: 2,
@@ -27,13 +27,13 @@ describe("resolvePurchaseUnit", () => {
     });
   });
 
-  test("counts an ordinary listing's units as tickets", () => {
+  it("counts an ordinary listing's units as tickets", () => {
     expect(resolvePurchaseUnit(testListing(), { renewal: false })).toEqual({
       kind: "tickets",
     });
   });
 
-  test("keeps a retired plan on tickets once its flag is off", () => {
+  it("keeps a retired plan on tickets once its flag is off", () => {
     const retired = testListing({
       assignBuiltSite: false,
       initialSiteMonths: 3,
@@ -43,7 +43,7 @@ describe("resolvePurchaseUnit", () => {
     });
   });
 
-  test("counts a renewal context's non-tier listings as tickets", () => {
+  it("counts a renewal context's non-tier listings as tickets", () => {
     // A renewal page only offers qualifying tiers, so a listing that prices
     // no positive whole months per unit cannot be renewed: its units stay
     // what they are.
@@ -63,7 +63,7 @@ describe("resolvePurchaseUnit", () => {
     ).toEqual({ kind: "tickets" });
   });
 
-  test("throws for an enabled plan that states no initial term", () => {
+  it("throws for an enabled plan that states no initial term", () => {
     const zeroed = testListing({
       assignBuiltSite: true,
       initialSiteMonths: 0,

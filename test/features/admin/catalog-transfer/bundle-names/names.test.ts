@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   checkItemNames,
   failureCollector,
@@ -26,7 +26,7 @@ const listingBundle = (
 });
 
 describeWithEnv("bundle name checks", { db: true }, () => {
-  test("collects one entry per failing item, naming every reason", async () => {
+  it("collects one entry per failing item, naming every reason", async () => {
     await createTestListing({ name: "Taken" });
     const bundle = listingBundle("Taken", { assignBuiltSite: true });
     const fail = failureCollector();
@@ -46,7 +46,7 @@ describeWithEnv("bundle name checks", { db: true }, () => {
     expect(fail.hasFailed("Other")).toBe(false);
   });
 
-  test("reports the same duplicate reason once per item", async () => {
+  it("reports the same duplicate reason once per item", async () => {
     const bundle: CatalogBundle = {
       groups: [],
       kind: "bundle",
@@ -86,7 +86,7 @@ describeWithEnv("bundle name checks", { db: true }, () => {
     ]);
   });
 
-  test("indexes clean items for document-side lookups", async () => {
+  it("indexes clean items for document-side lookups", async () => {
     const bundle: CatalogBundle = {
       groups: [{ group: { name: "Solo" }, members: [] }],
       kind: "bundle",

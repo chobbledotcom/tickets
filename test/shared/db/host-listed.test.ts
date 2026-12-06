@@ -2,12 +2,12 @@
  *  reaches, and the provider's database behind it. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { addressHost, requireListedDatabase } from "#db/host.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 
 describe("the database at an address", () => {
-  test("reads the host an address reaches", () => {
+  it("reads the host an address reaches", () => {
     expect(
       ["libsql://first.turso.io", "https://FIRST.turso.io/path"].map(
         addressHost,
@@ -16,7 +16,7 @@ describe("the database at an address", () => {
     expect(() => addressHost("not a url")).toThrow(TypeError);
   });
 
-  test("answers the listed database an address reaches, or the refusal", () => {
+  it("answers the listed database an address reaches, or the refusal", () => {
     const second = { host: "second.lite.bunnydb.net", id: "second" };
     const find = (url: string, provider: string) =>
       requireListedDatabase(

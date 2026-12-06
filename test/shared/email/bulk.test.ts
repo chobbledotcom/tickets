@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   BULK_UNSUBSCRIBE_PLACEHOLDER,
@@ -78,7 +78,7 @@ describe("sendBulkEmails", () => {
   const replyWith = (body: string, status = 200) =>
     fetch.restubFetch(() => Promise.resolve(new Response(body, { status })));
 
-  test("Resend posts one batch request with all recipients", async () => {
+  it("Resend posts one batch request with all recipients", async () => {
     const result = await sendBulkEmails(config, payload(3));
 
     expect(result).toEqual({
@@ -108,7 +108,7 @@ describe("sendBulkEmails", () => {
     });
   });
 
-  test("Resend substitutes each recipient's unsubscribe URL", async () => {
+  it("Resend substitutes each recipient's unsubscribe URL", async () => {
     await sendBulkEmails(config, {
       html: `<p>Hi</p>${BULK_UNSUBSCRIBE_PLACEHOLDER}`,
       recipients: [
@@ -122,7 +122,7 @@ describe("sendBulkEmails", () => {
     expect(body[0].text).toBe("Hi https://x/u/a");
   });
 
-  test("Resend chunks recipients beyond the 100-per-batch limit", async () => {
+  it("Resend chunks recipients beyond the 100-per-batch limit", async () => {
     const result = await sendBulkEmails(config, payload(101));
 
     expect(result).toEqual({
@@ -139,7 +139,7 @@ describe("sendBulkEmails", () => {
     expect(fetch.getFetchJsonBody(1)).toHaveLength(1);
   });
 
-  test("Postmark posts to the batch endpoint with Postmark field names", async () => {
+  it("Postmark posts to the batch endpoint with Postmark field names", async () => {
     replyWith(postmarkReply(0, 0));
     const result = await sendBulkEmails(postmark, payload(2));
 
@@ -158,7 +158,7 @@ describe("sendBulkEmails", () => {
     });
   });
 
-  test("SendGrid posts one request with a personalization per recipient", async () => {
+  it("SendGrid posts one request with a personalization per recipient", async () => {
     await sendBulkEmails(
       { ...config, provider: "sendgrid" },
       twoRecipientUnsubPayload(),
@@ -197,7 +197,7 @@ describe("sendBulkEmails", () => {
     text: `Hi ${BULK_UNSUBSCRIBE_PLACEHOLDER}`,
   });
 
-  test("Postmark blanks the placeholder for a recipient with no link", async () => {
+  it("Postmark blanks the placeholder for a recipient with no link", async () => {
     replyWith(postmarkReply(0));
 
     await sendBulkEmails(postmark, oneRecipientNoUnsubPayload());
@@ -207,7 +207,7 @@ describe("sendBulkEmails", () => {
     expect(body[0].TextBody).toBe("Hi ");
   });
 
-  test("Resend blanks the placeholder for a recipient with no link", async () => {
+  it("Resend blanks the placeholder for a recipient with no link", async () => {
     await sendBulkEmails(config, oneRecipientNoUnsubPayload());
 
     const body = fetch.getFetchJsonBody();
@@ -215,7 +215,7 @@ describe("sendBulkEmails", () => {
     expect(body[0].text).toBe("Hi ");
   });
 
-  test("SendGrid omits substitutions for a transactional send", async () => {
+  it("SendGrid omits substitutions for a transactional send", async () => {
     await sendBulkEmails({ ...config, provider: "sendgrid" }, payload(1));
     const body = fetch.getFetchJsonBody();
     expect(body.personalizations).toEqual([
@@ -223,7 +223,7 @@ describe("sendBulkEmails", () => {
     ]);
   });
 
-  test("Mailgun posts one message with recipient-variables", async () => {
+  it("Mailgun posts one message with recipient-variables", async () => {
     const result = await sendBulkEmails(
       {
         ...config,
@@ -251,7 +251,7 @@ describe("sendBulkEmails", () => {
     });
   });
 
-  test("Mailgun (EU) uses the EU host and empty vars for transactional sends", async () => {
+  it("Mailgun (EU) uses the EU host and empty vars for transactional sends", async () => {
     await sendBulkEmails(
       {
         ...config,
@@ -268,7 +268,7 @@ describe("sendBulkEmails", () => {
     });
   });
 
-  test("counts a failed batch's recipients and logs the error", async () => {
+  it("counts a failed batch's recipients and logs the error", async () => {
     fetch.restubFetch(() =>
       Promise.resolve(new Response("nope", { status: 500 })),
     );
@@ -299,7 +299,7 @@ describe("sendBulkEmails", () => {
     }
   });
 
-  test("counts a message Postmark refused inside an accepted batch", async () => {
+  it("counts a message Postmark refused inside an accepted batch", async () => {
     replyWith(postmarkReply(0, 406, 0));
     const result = await sendBulkEmails(postmark, payload(3));
 
@@ -316,7 +316,7 @@ describe("sendBulkEmails", () => {
     ]);
   });
 
-  test("counts no refusal when Postmark took every message", async () => {
+  it("counts no refusal when Postmark took every message", async () => {
     replyWith(postmarkReply(0, 0));
     const result = await sendBulkEmails(postmark, payload(2));
 
@@ -324,7 +324,7 @@ describe("sendBulkEmails", () => {
     expect(result.responses[0]?.outcome).toEqual(tookAll);
   });
 
-  test("logs the refused count when an accepted batch refuses a message", async () => {
+  it("logs the refused count when an accepted batch refuses a message", async () => {
     replyWith(postmarkReply(406));
     const errorSpy = spy(console, "error");
     try {
@@ -336,7 +336,7 @@ describe("sendBulkEmails", () => {
     }
   });
 
-  test("blanks an address a Postmark refusal quotes", async () => {
+  it("blanks an address a Postmark refusal quotes", async () => {
     replyWith(
       JSON.stringify([
         { ErrorCode: 406, Message: "Recipient user0@example.com is inactive" },
@@ -348,7 +348,7 @@ describe("sendBulkEmails", () => {
     expect(reason).toBe("Postmark error 406: Recipient [redacted] is inactive");
   });
 
-  test("leaves the batch unconfirmed when Postmark's reply cannot be read", async () => {
+  it("leaves the batch unconfirmed when Postmark's reply cannot be read", async () => {
     replyWith("not json at all");
     const result = await sendBulkEmails(postmark, payload(2));
 
@@ -358,7 +358,7 @@ describe("sendBulkEmails", () => {
     expect(result.failed).toBe(0);
   });
 
-  test("leaves the batch unconfirmed when a Postmark reply is the wrong shape", async () => {
+  it("leaves the batch unconfirmed when a Postmark reply is the wrong shape", async () => {
     replyWith('{"Message":"queued"}');
     const result = await sendBulkEmails(postmark, payload(2));
 
@@ -366,7 +366,7 @@ describe("sendBulkEmails", () => {
     expect(result.failed).toBe(0);
   });
 
-  test("leaves the batch unconfirmed when Postmark skips a message", async () => {
+  it("leaves the batch unconfirmed when Postmark skips a message", async () => {
     replyWith(postmarkReply(0));
     const result = await sendBulkEmails(postmark, payload(2));
 
@@ -374,7 +374,7 @@ describe("sendBulkEmails", () => {
     expect(result.failed).toBe(0);
   });
 
-  test("keeps an unconfirmed recipient out of the taken list", async () => {
+  it("keeps an unconfirmed recipient out of the taken list", async () => {
     replyWith("not json at all");
     const result = await sendBulkEmails(postmark, payload(2));
 
@@ -383,7 +383,7 @@ describe("sendBulkEmails", () => {
     expect(result.taken).toEqual([]);
   });
 
-  test("takes only the messages a mixed Postmark reply confirmed", async () => {
+  it("takes only the messages a mixed Postmark reply confirmed", async () => {
     replyWith(postmarkReply(0, 406, 0));
     const result = await sendBulkEmails(postmark, payload(3));
 
@@ -394,7 +394,7 @@ describe("sendBulkEmails", () => {
     expect(result.unconfirmed).toBe(0);
   });
 
-  test("does not log an error for a batch it merely could not confirm", async () => {
+  it("does not log an error for a batch it merely could not confirm", async () => {
     replyWith("not json at all");
     const errorSpy = spy(console, "error");
     try {
@@ -405,7 +405,7 @@ describe("sendBulkEmails", () => {
     }
   });
 
-  test("a provider that answers 200 with prose still counts as sent", async () => {
+  it("a provider that answers 200 with prose still counts as sent", async () => {
     replyWith("queued");
     const result = await sendBulkEmails(config, payload(2));
 
@@ -413,7 +413,7 @@ describe("sendBulkEmails", () => {
     expect(result.responses[0]?.outcome).toEqual(tookAll);
   });
 
-  test("aborting the signal stops the batch request in flight", async () => {
+  it("aborting the signal stops the batch request in flight", async () => {
     const controller = new AbortController();
     fetch.restubFetch(
       (_url, init) =>
@@ -432,7 +432,7 @@ describe("sendBulkEmails", () => {
     await expect(sending).rejects.toThrow("Aborted");
   });
 
-  test("sending no recipients makes no requests", async () => {
+  it("sending no recipients makes no requests", async () => {
     const result = await sendBulkEmails(config, payload(0));
     expect(result).toEqual({
       attempted: 0,

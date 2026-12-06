@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { itemLinkTables, itemLinkTargets } from "#shared/item-links/target.ts";
 
 describe("item link targets", () => {
-  test("names the table each kind of record lives in", () => {
+  it("names the table each kind of record lives in", () => {
     expect(itemLinkTables).toEqual({
       group: "groups",
       listing: "listings",
@@ -12,7 +12,7 @@ describe("item link targets", () => {
     });
   });
 
-  test("round-trips a stable key and refuses a foreign one", () => {
+  it("round-trips a stable key and refuses a foreign one", () => {
     const target = itemLinkTargets.of("listing")(12);
     const key = itemLinkTargets.key(target);
     expect(key).toBe("listing:12");
@@ -23,7 +23,7 @@ describe("item link targets", () => {
     expect(() => itemLinkTargets.fromKey("attendee:12" as never)).toThrow();
   });
 
-  test("drops repeated targets and keeps the first of each", () => {
+  it("drops repeated targets and keeps the first of each", () => {
     const first = itemLinkTargets.of("listing")(3);
     const second = itemLinkTargets.of("group")(4);
     expect(itemLinkTargets.unique([first, second, { ...first }])).toEqual([

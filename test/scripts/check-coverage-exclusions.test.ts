@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   addedExclusions,
   EXCLUSIONS_PATH,
@@ -14,7 +14,7 @@ const module = (entries: string[]): string =>
     .join("\n")}\n];\n`;
 
 describe("parseExclusionEntries", () => {
-  test("reads the quoted entries and skips comments and blanks", () => {
+  it("reads the quoted entries and skips comments and blanks", () => {
     expect(
       parseExclusionEntries(
         [
@@ -30,7 +30,7 @@ describe("parseExclusionEntries", () => {
     ).toEqual(["src/a.ts", "src/b.ts"]);
   });
 
-  test("reads an entry that carries an inline comment", () => {
+  it("reads an entry that carries an inline comment", () => {
     expect(
       parseExclusionEntries(
         [
@@ -43,7 +43,7 @@ describe("parseExclusionEntries", () => {
     ).toEqual(["src/a.ts", "src/b.ts"]);
   });
 
-  test("reads a final entry written without its trailing comma", () => {
+  it("reads a final entry written without its trailing comma", () => {
     expect(
       parseExclusionEntries(
         [
@@ -56,7 +56,7 @@ describe("parseExclusionEntries", () => {
     ).toEqual(["src/a.ts", "src/b.ts"]);
   });
 
-  test("reads CRLF lines the same way", () => {
+  it("reads CRLF lines the same way", () => {
     expect(
       parseExclusionEntries(
         [
@@ -69,33 +69,33 @@ describe("parseExclusionEntries", () => {
     ).toEqual(["src/a.ts", "src/b.ts"]);
   });
 
-  test("parses the real data module into the array the gate imports", () => {
+  it("parses the real data module into the array the gate imports", () => {
     const source = Deno.readTextFileSync(EXCLUSIONS_PATH);
     expect(parseExclusionEntries(source)).toEqual([...COVERAGE_EXCLUSIONS]);
   });
 });
 
 describe("addedExclusions", () => {
-  test("names the entries HEAD adds against the base", () => {
+  it("names the entries HEAD adds against the base", () => {
     expect(addedExclusions(["src/a.ts", "src/b.ts"], ["src/a.ts"])).toEqual([
       "src/b.ts",
     ]);
   });
 
-  test("accepts removals and reordering", () => {
+  it("accepts removals and reordering", () => {
     expect(addedExclusions(["src/b.ts"], ["src/a.ts", "src/b.ts"])).toEqual([]);
     expect(
       addedExclusions(["src/b.ts", "src/a.ts"], ["src/a.ts", "src/b.ts"]),
     ).toEqual([]);
   });
 
-  test("treats every entry as added when the base holds none", () => {
+  it("treats every entry as added when the base holds none", () => {
     expect(addedExclusions(["src/a.ts"], [])).toEqual(["src/a.ts"]);
   });
 });
 
 describe("exclusionFindings", () => {
-  test("reports each added entry at its line with the way out", () => {
+  it("reports each added entry at its line with the way out", () => {
     const head = module(["src/kept.ts", "src/added.ts"]);
     expect(exclusionFindings(head, ["src/kept.ts"])).toEqual([
       `${EXCLUSIONS_PATH}:4 [added-exclusion]: "src/added.ts" is a new ` +
@@ -105,11 +105,11 @@ describe("exclusionFindings", () => {
     ]);
   });
 
-  test("reports nothing when HEAD only removes", () => {
+  it("reports nothing when HEAD only removes", () => {
     expect(exclusionFindings(module([]), ["src/gone.ts"])).toEqual([]);
   });
 
-  test("reports an inline-commented added entry at its line", () => {
+  it("reports an inline-commented added entry at its line", () => {
     const head = [
       "export const COVERAGE_EXCLUSIONS = [",
       '  "src/kept.ts",',
@@ -125,7 +125,7 @@ describe("exclusionFindings", () => {
     ]);
   });
 
-  test("reports a comma-less added entry at its line", () => {
+  it("reports a comma-less added entry at its line", () => {
     const head = [
       "export const COVERAGE_EXCLUSIONS = [",
       '  "src/kept.ts",',
@@ -141,7 +141,7 @@ describe("exclusionFindings", () => {
     ]);
   });
 
-  test("reports a CRLF added entry at its line", () => {
+  it("reports a CRLF added entry at its line", () => {
     const head = [
       "export const COVERAGE_EXCLUSIONS = [",
       '  "src/kept.ts",',

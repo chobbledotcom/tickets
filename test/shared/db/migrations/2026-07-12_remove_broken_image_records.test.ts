@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { execute, queryAll } from "#db/client.ts";
 import {
@@ -22,7 +22,7 @@ describeWithEnv(
   "db > migrations > 2026-07-12_remove_broken_image_records",
   { db: true },
   () => {
-    test("deletes broken image records and their item links, keeping real ones", async () => {
+    it("deletes broken image records and their item links, keeping real ones", async () => {
       const listing = await createTestListing({ name: "Repaired listing" });
       const real = await makeImage("Real");
       const brokenId = await insertBrokenImage();
@@ -56,7 +56,7 @@ describeWithEnv(
       ]);
     });
 
-    test("fails loudly on a filename that will not decrypt, deleting nothing", async () => {
+    it("fails loudly on a filename that will not decrypt, deleting nothing", async () => {
       const listing = await createTestListing({ name: "Aborted repair" });
       const kept = await makeImage("Kept");
       // Seeded BEFORE the malformed row, so the scan (which walks ids in
@@ -99,7 +99,7 @@ describeWithEnv(
       ]);
     });
 
-    test("is a no-op when every image record is readable (idempotent re-run)", async () => {
+    it("is a no-op when every image record is readable (idempotent re-run)", async () => {
       const image = await makeImage("Healthy");
 
       await runMigration();

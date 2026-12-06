@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stripeResponseFor } from "#test-utils/stripe/responses.ts";
 import { refundKeySentWith, withStripeWire } from "./request/fixtures.ts";
 
@@ -50,7 +50,7 @@ const ENDPOINT_REQUESTS = [
 ];
 /* jscpd:ignore-end */
 
-test("maps every used Stripe operation to its endpoint", async () => {
+it("maps every used Stripe operation to its endpoint", async () => {
   const requests = await withStripeWire(
     [
       (url, init) =>
@@ -94,13 +94,13 @@ test("maps every used Stripe operation to its endpoint", async () => {
   expect(requests).toEqual(ENDPOINT_REQUESTS);
 });
 
-test("sends the supplied idempotency key as the Idempotency-Key header on a refund", async () => {
+it("sends the supplied idempotency key as the Idempotency-Key header on a refund", async () => {
   expect(await refundKeySentWith("stable-refund-key")).toBe(
     "stable-refund-key",
   );
 });
 
-test("asks once for each subscription read, so the check spends what it declares", async () => {
+it("asks once for each subscription read, so the check spends what it declares", async () => {
   const attempts = await withStripeWire(
     [() => new Response("{}", { status: 500 })],
     async (client, wire) => {

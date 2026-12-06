@@ -3,7 +3,7 @@
  * ticket line keeps the list price with the discount itemised separately. */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -47,7 +47,7 @@ const quotePromoListing = async (
 };
 
 describeWithEnv("server (/calculate promo-code quotes)", { db: true }, () => {
-  test("applies a promo code discount when the correct code is submitted", async () => {
+  it("applies a promo code discount when the correct code is submitted", async () => {
     const html = await quotePromoListing({ promoCode: "SAVE10" });
 
     // Discount line shown with modifier name and negative amount.
@@ -60,7 +60,7 @@ describeWithEnv("server (/calculate promo-code quotes)", { db: true }, () => {
     ]);
   });
 
-  test("shows the listing price before modifiers, not the discounted line price", async () => {
+  it("shows the listing price before modifiers, not the discounted line price", async () => {
     const html = await quotePromoListing({ promoCode: "SAVE10" });
 
     // The ticket line is the full £10.00 list price, so the discount isn't
@@ -74,7 +74,7 @@ describeWithEnv("server (/calculate promo-code quotes)", { db: true }, () => {
     ]);
   });
 
-  test("does not apply a promo code discount when no code is submitted", async () => {
+  it("does not apply a promo code discount when no code is submitted", async () => {
     const html = await quotePromoListing();
 
     // Full price — no promo code entered, no discount line.
@@ -83,7 +83,7 @@ describeWithEnv("server (/calculate promo-code quotes)", { db: true }, () => {
     assert(!html.includes("10% off"));
   });
 
-  test("does not apply a promo code discount when a wrong code is submitted", async () => {
+  it("does not apply a promo code discount when a wrong code is submitted", async () => {
     const html = await quotePromoListing({ promoCode: "WRONGCODE" });
 
     // Full price — wrong promo code, no discount line.
@@ -92,7 +92,7 @@ describeWithEnv("server (/calculate promo-code quotes)", { db: true }, () => {
     assert(!html.includes("10% off"));
   });
 
-  test("applies a promo code discount case-insensitively", async () => {
+  it("applies a promo code discount case-insensitively", async () => {
     const html = await quotePromoListing({ promoCode: "save10" });
 
     // Lowercase variant of the code should still match.

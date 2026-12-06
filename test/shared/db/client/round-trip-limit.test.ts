@@ -1,6 +1,6 @@
 import type { Transaction } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryBatch, setDb, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -14,7 +14,7 @@ import { rawDbClient } from "#test-utils/raw-db.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describeWithEnv("db > client round-trip limit", { db: true }, () => {
-  test("counts every database operation at the client boundary", async () => {
+  it("counts every database operation at the client boundary", async () => {
     await withRequestContext(async () => {
       // Eleven guarded calls below are counted, including the rolledBack
       // rollback: a rollback is counted like any other subrequest (it is only
@@ -52,7 +52,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     });
   });
 
-  test("the blocked call names the operation it stopped", async () => {
+  it("the blocked call names the operation it stopped", async () => {
     type Operation = {
       label: string;
       needsTx: boolean;
@@ -126,7 +126,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     }
   });
 
-  test("a rollback runs within the reserved headroom, below the platform limit", async () => {
+  it("a rollback runs within the reserved headroom, below the platform limit", async () => {
     // A rollback is mandatory cleanup: if the guard blocked it, the interactive
     // transaction would be left open and poison the shared write connection for
     // the rest of the request. The migration runner reserves a few round-trips
@@ -155,7 +155,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
               /allowance exceeded/,
             );
             // ...but the rollback still runs, closing the transaction.
-            await expect(tx.rollback()).resolves.toBeUndefined();
+            await expect(tx.rollback()).resolves.toBe(undefined);
           },
         );
         // The whole request stayed well under Bunny's real subrequest limit, so
@@ -167,7 +167,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     );
   });
 
-  test("a rollback is still blocked at the hard platform limit, as Bunny would", async () => {
+  it("a rollback is still blocked at the hard platform limit, as Bunny would", async () => {
     // The budget exemption only lets a rollback past our own stricter reserve,
     // never past the real round-trip limit: at the platform cap the rollback
     // would be a genuine over-limit subrequest that Bunny rejects, so the guard
@@ -208,7 +208,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
       ),
     );
 
-  test("a transaction leaves a database call spare for the rollback it may need", async () => {
+  it("a transaction leaves a database call spare for the rollback it may need", async () => {
     // The reserve is what keeps a failure recoverable: a transaction that
     // spent the last call of its allowance on the commit would have nothing
     // left for the rollback that must close it. So it is refused one call
@@ -221,7 +221,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     ).rejects.toThrow(/allowance exceeded/);
   });
 
-  test("the spare call is held against the total allowance too", async () => {
+  it("the spare call is held against the total allowance too", async () => {
     // Same reserve, counted the other way: an allowance that only limits the
     // combined total still has to fit the rollback.
     await expect(
@@ -232,7 +232,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     ).rejects.toThrow(/allowance exceeded/);
   });
 
-  test("one call above its work is all a transaction needs", async () => {
+  it("one call above its work is all a transaction needs", async () => {
     // One more than the work itself, on both counts, and it commits — so the
     // reserve is a single call, not a wider margin.
     await expect(
@@ -243,7 +243,7 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     ).resolves.toBe("committed");
   });
 
-  test("a re-set guarded client is not wrapped again (no double counting)", async () => {
+  it("a re-set guarded client is not wrapped again (no double counting)", async () => {
     // Handing an already-guarded client back to setDb must not stack a second
     // guard on top: each statement would then count two round trips, halving
     // the real budget (the 26th statement would throw here).

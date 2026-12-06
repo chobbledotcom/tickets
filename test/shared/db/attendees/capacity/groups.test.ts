@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getDatelessGroupRemaining,
   getGroupPerDayRemaining,
@@ -24,7 +24,7 @@ describeWithEnv(
   "db > attendees > getDatelessGroupRemaining",
   { db: true },
   () => {
-    test("includes only groups reachable from dateLessCap members", async () => {
+    it("includes only groups reachable from dateLessCap members", async () => {
       const standardGroup = await createTestGroup({
         maxAttendees: 5,
         name: "Standard Pool",
@@ -56,7 +56,7 @@ describeWithEnv(
       expect(remaining.has(dailyGroup.id)).toBe(false);
     });
 
-    test("returns static caps only for capped groups", async () => {
+    it("returns static caps only for capped groups", async () => {
       const capped = await createTestGroup({
         maxAttendees: 5,
         name: "Capped Pool",
@@ -81,7 +81,7 @@ describeWithEnv(
   () => {
     const day = (): string => addDays(testDate(todayInTz("UTC")), 2);
 
-    test("answers for a single group capped at a single unit", async () => {
+    it("answers for a single group capped at a single unit", async () => {
       const group = await createTestGroup({
         maxAttendees: 1,
         name: "Just one",
@@ -93,7 +93,7 @@ describeWithEnv(
       expect(perDay.get(group.id)?.get(day())).toBe(1);
     });
 
-    test("takes both the any-day bookings and that day's from the limit", async () => {
+    it("takes both the any-day bookings and that day's from the limit", async () => {
       const group = await createTestGroup({ maxAttendees: 10, name: "Mixed" });
       const anyDay = await createTestListing({
         groupId: group.id,
@@ -114,7 +114,7 @@ describeWithEnv(
       expect(perDay.get(group.id)?.get(day())).toBe(5);
     });
 
-    test("counts both kinds of member against the limit on a chosen day", async () => {
+    it("counts both kinds of member against the limit on a chosen day", async () => {
       const group = await createTestGroup({ maxAttendees: 10, name: "Both" });
       const anyDay = await createTestListing({
         groupId: group.id,
@@ -135,7 +135,7 @@ describeWithEnv(
       expect(remaining.get(group.id)).toBe(5);
     });
 
-    test("reports nothing left, not one, for a full group", async () => {
+    it("reports nothing left, not one, for a full group", async () => {
       const group = await createTestGroup({ maxAttendees: 4, name: "Full" });
       const listing = await createTestListing({
         groupId: group.id,
@@ -155,7 +155,7 @@ describeWithEnv(
   "db > attendees > group limits per listing",
   { db: true },
   () => {
-    test("gives a listing the lowest limit of the groups it is in", () => {
+    it("gives a listing the lowest limit of the groups it is in", () => {
       const membership = new Map([
         [1, [10, 20]],
         [2, []],
@@ -176,7 +176,7 @@ describeWithEnv(
       expect(perListing.has(2)).toBe(false);
     });
 
-    test("leaves day-by-day listings out of a read with no date", async () => {
+    it("leaves day-by-day listings out of a read with no date", async () => {
       const standardGroup = await createTestGroup({
         maxAttendees: 6,
         name: "Any day pool",

@@ -3,7 +3,7 @@
 import { createClient } from "@libsql/client";
 import { expect } from "@std/expect";
 import { join, toFileUrl } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import {
   uploadTursoDatabaseFile,
@@ -33,7 +33,7 @@ const createSqliteFile = async (
 };
 
 describe("Turso migration file", () => {
-  test("accepts a complete SQLite file prepared for Turso", () =>
+  it("accepts a complete SQLite file prepared for Turso", () =>
     withTempDir(async (dir) => {
       const path = join(dir, "database.sqlite");
       await createSqliteFile(path, [
@@ -43,12 +43,12 @@ describe("Turso migration file", () => {
         "PRAGMA journal_mode = WAL",
       ]);
 
-      await expect(
-        verifyTursoUploadFile(path, createClient),
-      ).resolves.toBeUndefined();
+      await expect(verifyTursoUploadFile(path, createClient)).resolves.toBe(
+        undefined,
+      );
     }));
 
-  test("rejects every SQLite setting Turso cannot upload", async () => {
+  it("rejects every SQLite setting Turso cannot upload", async () => {
     for (const example of [
       {
         message: "Database file must use WAL journal mode",
@@ -78,7 +78,7 @@ describe("Turso migration file", () => {
     }
   });
 
-  test("streams the full SQLite file with its exact byte length", () =>
+  it("streams the full SQLite file with its exact byte length", () =>
     withTempDir(async (dir) => {
       const path = join(dir, "database.sqlite");
       const bytes = new Uint8Array(130_000).map((_, index) => index % 251);
@@ -108,14 +108,14 @@ describe("Turso migration file", () => {
       expect(uploaded).toEqual(bytes);
     }));
 
-  test("rejects a snapshot path that is not a file", () =>
+  it("rejects a snapshot path that is not a file", () =>
     withTempDir(async (dir) => {
       await expect(
         uploadTursoDatabaseFile(dir, TEST_TURSO_CREDENTIALS),
       ).rejects.toThrow(`Database snapshot is not a file: ${dir}`);
     }));
 
-  test("reports an upload API failure", () =>
+  it("reports an upload API failure", () =>
     withTempDir(async (dir) => {
       const path = join(dir, "database.sqlite");
       await Deno.writeTextFile(path, "sqlite bytes");
@@ -136,7 +136,7 @@ describe("Turso migration file", () => {
       );
     }));
 
-  test("rejects an interrupted upload before opening the snapshot", () =>
+  it("rejects an interrupted upload before opening the snapshot", () =>
     withTempDir(async (dir) => {
       const path = join(dir, "database.sqlite");
       await Deno.writeFile(path, new Uint8Array(130_000));
@@ -154,7 +154,7 @@ describe("Turso migration file", () => {
       await Deno.remove(path);
     }));
 
-  test("rejects database upload URLs without TLS", () =>
+  it("rejects database upload URLs without TLS", () =>
     withTempDir(async (dir) => {
       const path = join(dir, "database.sqlite");
       await Deno.writeTextFile(path, "sqlite bytes");

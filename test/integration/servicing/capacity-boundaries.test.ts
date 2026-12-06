@@ -7,7 +7,7 @@
  * range predicate (`[start, end)`) are the only defence for.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -17,7 +17,7 @@ describeWithEnv(
   "servicing edge cases — capacity boundaries",
   { db: true },
   () => {
-    test("a hold whose quantity equals the cap exactly fills it; one more is refused", async () => {
+    it("a hold whose quantity equals the cap exactly fills it; one more is refused", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 5,
         name: "L",
@@ -40,7 +40,7 @@ describeWithEnv(
       );
     });
 
-    test("adjacent holds tile perfectly — the shared boundary day is not double-counted", async () => {
+    it("adjacent holds tile perfectly — the shared boundary day is not double-counted", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 5,
         name: "L",
@@ -74,7 +74,7 @@ describeWithEnv(
       );
     });
 
-    test("two holds on the same day whose sum exceeds the cap: the second is refused (cumulative guard)", async () => {
+    it("two holds on the same day whose sum exceeds the cap: the second is refused (cumulative guard)", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 5,
         name: "L",
@@ -104,7 +104,7 @@ describeWithEnv(
       );
     });
 
-    test("a hold with quantity 0 is rejected (a servicing hold must consume capacity)", async () => {
+    it("a hold with quantity 0 is rejected (a servicing hold must consume capacity)", async () => {
       // quantity=0 is the no-quantity sentinel concept for attendees; a
       // servicing hold with qty 0 would consume no capacity and be invisible
       // to tickets_count — it's not a hold at all.
@@ -121,7 +121,7 @@ describeWithEnv(
       );
     });
 
-    test("a listing with max_attendees = 0 refuses any hold (only overbook can land)", async () => {
+    it("a listing with max_attendees = 0 refuses any hold (only overbook can land)", async () => {
       await createDailyTestListing({
         maxAttendees: 0,
         name: "Closed",

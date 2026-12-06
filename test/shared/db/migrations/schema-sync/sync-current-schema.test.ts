@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { syncCurrentSchema } from "#db/migrations/schema-sync.ts";
@@ -41,7 +41,7 @@ const expectBackfilled = async <T>(
 describeWithEnv("db > migrations > syncCurrentSchema", { db: true }, () => {
   const debugSpy = useDebugLogSpy();
 
-  test("recreates a declared index that is missing from the live database", async () => {
+  it("recreates a declared index that is missing from the live database", async () => {
     // applySchemaChanges only creates tables and columns — index creation is
     // syncIndexes' job alone, so a dropped index must come back through it.
     await expectIndexRepaired(
@@ -50,7 +50,7 @@ describeWithEnv("db > migrations > syncCurrentSchema", { db: true }, () => {
     );
   });
 
-  test("recreates declared triggers that are missing from the live database", async () => {
+  it("recreates declared triggers that are missing from the live database", async () => {
     await getDb().execute(
       sql`DROP TRIGGER IF EXISTS trg_listing_attendees_aggregates_insert`,
     );
@@ -66,7 +66,7 @@ describeWithEnv("db > migrations > syncCurrentSchema", { db: true }, () => {
     }
   });
 
-  test("backfills listing aggregates from listing_attendees", async () => {
+  it("backfills listing aggregates from listing_attendees", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     await getDb().execute(
       sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (${listing.id}, 1, 3)`,
@@ -80,7 +80,7 @@ describeWithEnv("db > migrations > syncCurrentSchema", { db: true }, () => {
     );
   });
 
-  test("backfills modifier aggregates from modifier_usages", async () => {
+  it("backfills modifier aggregates from modifier_usages", async () => {
     const modifier = await insertModifierWithUsages({ name: "Sync backfill" });
 
     await expectBackfilled(
@@ -90,7 +90,7 @@ describeWithEnv("db > migrations > syncCurrentSchema", { db: true }, () => {
     );
   });
 
-  test("backfills answer aggregates from attendee_answers", async () => {
+  it("backfills answer aggregates from attendee_answers", async () => {
     const { answerId, questionId } = await createQuestionWithAnswer();
     await getDb().execute(
       sql`INSERT INTO attendee_answers (attendee_id, question_id, answer_id) VALUES (${1}, ${questionId}, ${answerId})`,
@@ -108,7 +108,7 @@ describeWithEnv("db > migrations > syncCurrentSchema", { db: true }, () => {
     );
   });
 
-  test("announces every step in the debug log, including the legacy-rename preamble", async () => {
+  it("announces every step in the debug log, including the legacy-rename preamble", async () => {
     let repaired = false;
     await syncCurrentSchema(async () => {
       repaired = true;

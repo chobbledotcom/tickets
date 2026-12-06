@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
@@ -79,7 +79,7 @@ const expectPricePaid = (
 };
 
 describeWithEnv("server webhooks > pricePaid calculation", { db: true }, () => {
-  test("multi-ticket pricePaid calculation uses unit_price * quantity", async () => {
+  it("multi-ticket pricePaid calculation uses unit_price * quantity", async () => {
     await setupStripe();
 
     const listing = await createTestListing({
@@ -103,7 +103,7 @@ describeWithEnv("server webhooks > pricePaid calculation", { db: true }, () => {
     expectPricePaid(attendees, 3, 1500);
   });
 
-  test("single-ticket pricePaid calculation uses unit_price * quantity", async () => {
+  it("single-ticket pricePaid calculation uses unit_price * quantity", async () => {
     await setupStripe();
 
     const listing = await createTestListing({
@@ -126,7 +126,7 @@ describeWithEnv("server webhooks > pricePaid calculation", { db: true }, () => {
     expectPricePaid(attendees, 2, 2000);
   });
 
-  test("multi-ticket pricePaid records zero when listing has no unit_price", async () => {
+  it("multi-ticket pricePaid records zero when listing has no unit_price", async () => {
     await setupStripe();
 
     const listing = await createTestListing({
@@ -149,7 +149,7 @@ describeWithEnv("server webhooks > pricePaid calculation", { db: true }, () => {
     expectPricePaid(attendees, 2, 0);
   });
 
-  test("single-ticket pricePaid records zero when listing has no unit_price", async () => {
+  it("single-ticket pricePaid records zero when listing has no unit_price", async () => {
     await setupStripe();
 
     const listing = await createTestListing({

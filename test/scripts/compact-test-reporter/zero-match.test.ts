@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runCompactDenoTest } from "#scripts/compact-test-reporter.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { capturingConsole } from "#test-utils/captured-console.ts";
@@ -44,23 +44,23 @@ const runFixture = async (fixture: string, filter: string): Promise<number> => {
 };
 
 describe("the zero-match guard on the compact runner", () => {
-  test("fails a filtered run whose only match is an ignored leaf", async () => {
+  it("fails a filtered run whose only match is an ignored leaf", async () => {
     expect(await runFixture("ignored-only.ts", "ignored leaf")).toBe(1);
   });
 
-  test("fails a filtered run that selects only an all-ignored group", async () => {
+  it("fails a filtered run that selects only an all-ignored group", async () => {
     expect(await runFixture("ignored-only.ts", "all ignored group")).toBe(1);
   });
 
-  test("fails a filtered run whose match sits in a nested all-ignored suite", async () => {
+  it("fails a filtered run whose match sits in a nested all-ignored suite", async () => {
     expect(await runFixture("ignored-only.ts", "nested ignored leaf")).toBe(1);
   });
 
-  test("passes a filtered run that executed a leaf", async () => {
+  it("passes a filtered run that executed a leaf", async () => {
     expect(await runFixture("nested.ts", "leaf alpha")).toBe(0);
   });
 
-  test("passes a filtered run whose match is a plain parent with an ignored step", async () => {
+  it("passes a filtered run whose match is a plain parent with an ignored step", async () => {
     expect(await runFixture("step-parent.ts", "plain parent")).toBe(0);
   });
 });

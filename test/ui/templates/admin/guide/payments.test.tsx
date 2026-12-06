@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import {
@@ -19,7 +19,7 @@ const sectionByTitle = (titleKey: string): GuideSection => {
 };
 
 describe("payments guide schema", () => {
-  test("keeps every payments section in its intended order", () => {
+  it("keeps every payments section in its intended order", () => {
     expect(sections.map(({ id, titleKey }) => ({ id, titleKey }))).toEqual([
       { id: undefined, titleKey: "payments" },
       { id: "payment-setup", titleKey: "payment_setup" },
@@ -31,7 +31,7 @@ describe("payments guide schema", () => {
     ]);
   });
 
-  test("explains the booking fee with worked example prices", () => {
+  it("explains the booking fee with worked example prices", () => {
     const html = String(renderGuideSections([sectionByTitle("payments")]));
     expectIncludesAll(html, [
       t("guide.q.what_is_booking_fee"),
@@ -43,7 +43,7 @@ describe("payments guide schema", () => {
     ]);
   });
 
-  test("states the checkout window the site actually uses", () => {
+  it("states the checkout window the site actually uses", () => {
     const html = String(renderGuideSections([sectionByTitle("payments")]));
     expectIncludesAll(html, [
       t("guide.q.checkout_window"),
@@ -54,7 +54,7 @@ describe("payments guide schema", () => {
     ]);
   });
 
-  test("names the booking duration field the way the listing form does", () => {
+  it("names the booking duration field the way the listing form does", () => {
     const html = String(
       renderGuideSections([sectionByTitle("daily_listings_and_holidays")]),
     );
@@ -65,7 +65,7 @@ describe("payments guide schema", () => {
     ]);
   });
 
-  test("names the invoice preview button the invoice page shows", () => {
+  it("names the invoice preview button the invoice page shows", () => {
     const html = String(renderGuideSections([sectionByTitle("invoices")]));
     expectIncludesAll(html, [
       t("guide.q.invoices_how_they_work"),
@@ -73,7 +73,7 @@ describe("payments guide schema", () => {
     ]);
   });
 
-  test("explains selling, reading, and cancelling subscriptions", () => {
+  it("explains selling, reading, and cancelling subscriptions", () => {
     const html = String(renderGuideSections([sectionByTitle("subscriptions")]));
     expectIncludesAll(html, [
       t("guide.q.subscriptions_selling"),

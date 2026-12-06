@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   createUptimeKumaClient,
@@ -26,7 +26,7 @@ const successfulLoginClient = (
 };
 
 describe("Uptime Kuma Socket.IO protocol", () => {
-  test("logs in with the username and password payload", async () => {
+  it("logs in with the username and password payload", async () => {
     const socket = new FakeSocket();
     const client = successfulLoginClient(socket);
 
@@ -41,7 +41,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(socket.timeoutMs).toBe(10_000);
   });
 
-  test("reports rejected credentials", async () => {
+  it("reports rejected credentials", async () => {
     const socket = new FakeSocket();
     socket.reply("login", {
       msg: "Incorrect password.",
@@ -54,7 +54,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     ).rejects.toThrow("Incorrect password.");
   });
 
-  test("identifies Kuma's translated incorrect-credentials error", async () => {
+  it("identifies Kuma's translated incorrect-credentials error", async () => {
     const socket = new FakeSocket();
     socket.reply("login", {
       msg: "authIncorrectCreds",
@@ -70,7 +70,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     });
   });
 
-  test("reports unsupported two-factor login", async () => {
+  it("reports unsupported two-factor login", async () => {
     const socket = new FakeSocket();
     socket.reply("login", { tokenRequired: true });
 
@@ -79,21 +79,21 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     ).rejects.toMatchObject({ kind: "two_factor" });
   });
 
-  test("accepts Uptime Kuma 2.4", async () => {
+  it("accepts Uptime Kuma 2.4", async () => {
     const socket = new FakeSocket();
     const client = successfulLoginClient(socket);
 
-    await expect(client.login("owner", "secret")).resolves.toBeUndefined();
+    await expect(client.login("owner", "secret")).resolves.toBe(undefined);
   });
 
-  test("accepts later Uptime Kuma versions", async () => {
+  it("accepts later Uptime Kuma versions", async () => {
     const socket = new FakeSocket();
     const client = successfulLoginClient(socket, "12.3.4");
 
-    await expect(client.login("owner", "secret")).resolves.toBeUndefined();
+    await expect(client.login("owner", "secret")).resolves.toBe(undefined);
   });
 
-  test("sends login before waiting for the versioned info event", async () => {
+  it("sends login before waiting for the versioned info event", async () => {
     const socket = new FakeSocket();
     socket.reply("login", { ok: true, token: "session-token" });
     const client = createUptimeKumaClient(socket);
@@ -104,11 +104,11 @@ describe("Uptime Kuma Socket.IO protocol", () => {
 
     socket.emitEvent("info", { version: "2.4.0" });
 
-    await expect(login).resolves.toBeUndefined();
+    await expect(login).resolves.toBe(undefined);
   });
 
   for (const version of ["1.23.16", "2.3.1", "next"]) {
-    test(`rejects unsupported Uptime Kuma version ${version}`, async () => {
+    it(`rejects unsupported Uptime Kuma version ${version}`, async () => {
       const socket = new FakeSocket();
       const client = successfulLoginClient(socket, version);
 
@@ -118,7 +118,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     });
   }
 
-  test("times out when Kuma does not send its version", async () => {
+  it("times out when Kuma does not send its version", async () => {
     using time = new FakeTime();
     const socket = new FakeSocket();
     socket.reply("login", { ok: true, token: "session-token" });
@@ -131,7 +131,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     await version;
   });
 
-  test("requests and validates the pushed monitor list", async () => {
+  it("requests and validates the pushed monitor list", async () => {
     using time = new FakeTime();
     const socket = new FakeSocket();
     socket.reply("getMonitorList", () => {
@@ -229,7 +229,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(time.next()).toBe(false);
   });
 
-  test("uses the monitor list paired with the request acknowledgement", async () => {
+  it("uses the monitor list paired with the request acknowledgement", async () => {
     const socket = new FakeSocket();
     socket.reply("getMonitorList", () => {
       socket.emitEvent("monitorList", {});
@@ -260,7 +260,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(socket.timeoutMs).toBe(60_000);
   });
 
-  test("reports a rejected monitor-list request", async () => {
+  it("reports a rejected monitor-list request", async () => {
     const socket = new FakeSocket();
     socket.reply("getMonitorList", () => {
       socket.emitEvent("monitorList", {});
@@ -272,7 +272,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     );
   });
 
-  test("cleans up the monitor listener when the request fails", async () => {
+  it("cleans up the monitor listener when the request fails", async () => {
     const socket = new FakeSocket();
     socket.reply("getMonitorList", () =>
       Promise.reject(new Error("socket closed")),
@@ -284,7 +284,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(socket.listenerCount("monitorList")).toBe(0);
   });
 
-  test("times out when Kuma does not push its monitor list", async () => {
+  it("times out when Kuma does not push its monitor list", async () => {
     using time = new FakeTime();
     const socket = new FakeSocket();
     socket.reply("getMonitorList", { ok: true });
@@ -311,7 +311,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     ["parent", 0],
     ["timeout", 0],
   ] as const) {
-    test(`rejects a monitor whose ${field} is ${value}`, async () => {
+    it(`rejects a monitor whose ${field} is ${value}`, async () => {
       const socket = new FakeSocket();
       socket.reply("getMonitorList", () => {
         socket.emitEvent("monitorList", {
@@ -341,7 +341,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     });
   }
 
-  test("returns the monitor number from an add acknowledgement", async () => {
+  it("returns the monitor number from an add acknowledgement", async () => {
     const socket = new FakeSocket();
     socket.reply("add", { monitorID: 1, msg: "Added.", ok: true });
     const input = { name: "Child", type: "http" };
@@ -350,7 +350,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(socket.calls[0]).toEqual({ args: [input], event: "add" });
   });
 
-  test("reports a rejected add acknowledgement", async () => {
+  it("reports a rejected add acknowledgement", async () => {
     const socket = new FakeSocket();
     socket.reply("add", { msg: "Invalid monitor.", ok: false });
 
@@ -359,7 +359,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     );
   });
 
-  test("deletes a monitor by number", async () => {
+  it("deletes a monitor by number", async () => {
     const socket = new FakeSocket();
     socket.reply("deleteMonitor", { msg: "Deleted.", ok: true });
 
@@ -368,7 +368,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(socket.calls[0]).toEqual({ args: [41], event: "deleteMonitor" });
   });
 
-  test("reports a rejected monitor deletion", async () => {
+  it("reports a rejected monitor deletion", async () => {
     const socket = new FakeSocket();
     socket.reply("deleteMonitor", { msg: "Monitor not found.", ok: false });
 
@@ -377,7 +377,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     ).rejects.toThrow("Monitor not found.");
   });
 
-  test("rejects a zero monitor number from an add acknowledgement", async () => {
+  it("rejects a zero monitor number from an add acknowledgement", async () => {
     const socket = new FakeSocket();
     socket.reply("add", { monitorID: 0, ok: true });
 
@@ -386,7 +386,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     ).rejects.toMatchObject({ kind: "invalid_response" });
   });
 
-  test("disconnects the wrapped socket", () => {
+  it("disconnects the wrapped socket", () => {
     const socket = new FakeSocket();
 
     createUptimeKumaClient(socket).disconnect();

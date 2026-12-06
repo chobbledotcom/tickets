@@ -5,7 +5,7 @@
  * framework's own edges. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   atlasMachineFrom,
@@ -49,7 +49,7 @@ const reader = movesIn<ToyNodeId, ToyEventId>(TOY_MOVES);
 const resolve = reader.expected;
 
 describe("the machine-spec framework", () => {
-  test("factsAndStart reads the first shape and flags only the start node", () => {
+  it("factsAndStart reads the first shape and flags only the start node", () => {
     const extras = factsAndStart(
       (state: boolean) => [
         { labelKey: "toy.fact", value: state ? "lit" : "dark" },
@@ -70,7 +70,7 @@ describe("the machine-spec framework", () => {
     });
   });
 
-  test("factsFromNode reads the node itself and flags only the start node", () => {
+  it("factsFromNode reads the node itself and flags only the start node", () => {
     const extras = factsFromNode(
       (node: { id: string; kept: string; reps: never[] }) => [
         { labelKey: "toy.kept", value: node.kept },
@@ -86,7 +86,7 @@ describe("the machine-spec framework", () => {
     });
   });
 
-  test("nodeIdsWhere keeps declaration order and only matching nodes", () => {
+  it("nodeIdsWhere keeps declaration order and only matching nodes", () => {
     expect(nodeIdsWhere(TOY_TABLE.nodes, (node) => node.id !== "on")).toEqual([
       "",
       "end",
@@ -94,7 +94,7 @@ describe("the machine-spec framework", () => {
     expect(nodeIdsWhere(TOY_TABLE.nodes, () => false)).toEqual([]);
   });
 
-  test("movedBy answers from the cells the matching events name", () => {
+  it("movedBy answers from the cells the matching events name", () => {
     // A split cell still moves its node, and the event filter is real: only
     // "on" has a halt cell, while flip moves both non-terminal nodes.
     const derived = derivedNodeIds(TOY_TABLE);
@@ -106,49 +106,49 @@ describe("the machine-spec framework", () => {
     expect(derived.movedBy(() => false)).toEqual([]);
   });
 
-  test("terminal names exactly the nodes no cell moves", () => {
+  it("terminal names exactly the nodes no cell moves", () => {
     expect(derivedNodeIds(TOY_TABLE).terminal()).toEqual(["end"]);
   });
 
-  test("a plain cell names the move for every shape", () => {
+  it("a plain cell names the move for every shape", () => {
     expect(resolve("", "flip", "anything")).toBe("on");
   });
 
-  test("an absent cell is the declared refusal", () => {
+  it("an absent cell is the declared refusal", () => {
     expect(resolve("", "halt", "anything")).toBe("refused");
   });
 
-  test("a split cell moves only the shapes it names", () => {
+  it("a split cell moves only the shapes it names", () => {
     expect(resolve("on", "flip", "lit")).toBe("");
     expect(resolve("on", "flip", "unlit")).toBe("refused");
   });
 
-  test("a falsy node id is a real destination, never a refusal", () => {
+  it("a falsy node id is a real destination, never a refusal", () => {
     // The distinguishing input: "" is present in the split, so it must be
     // returned as-is — a refusal is only ever the absence of a cell.
     expect(resolve("on", "flip", "lit")).toBe("");
     expect(resolve("on", "flip", "lit")).not.toBe("refused");
   });
 
-  test("moveOrRefuse throws the refusal it was given on an absent cell", () => {
+  it("moveOrRefuse throws the refusal it was given on an absent cell", () => {
     expect(() =>
       moveOrRefuse(reader, "end", "flip", "the row is gone"),
     ).toThrow("the row is gone");
   });
 
-  test("parseMachineState reads a word the picklist has", () => {
+  it("parseMachineState reads a word the picklist has", () => {
     expect(parseMachineState(v.picklist(["on", "end"]), "on", "toy")).toBe(
       "on",
     );
   });
 
-  test("parseMachineState refuses a word the picklist lacks", () => {
+  it("parseMachineState refuses a word the picklist lacks", () => {
     expect(() =>
       parseMachineState(v.picklist(["on", "end"]), "off", "toy_rows"),
     ).toThrow("A toy_rows row holds unknown state off");
   });
 
-  test("a plain resolver answers plain cells and refuses the rest", () => {
+  it("a plain resolver answers plain cells and refuses the rest", () => {
     const plain = movesIn<ToyNodeId, ToyEventId>({
       "": { flip: "on" },
       end: {},
@@ -159,23 +159,23 @@ describe("the machine-spec framework", () => {
     expect(() => plain("on", "flip")).toThrow("does not name one plain move");
   });
 
-  test("targets lists the plain target, every split target, or nothing", () => {
+  it("targets lists the plain target, every split target, or nothing", () => {
     expect(reader.targets("", "flip")).toEqual(["on"]);
     expect(reader.targets("on", "flip")).toEqual([""]);
     expect(reader.targets("", "halt")).toEqual([]);
   });
 
-  test("splitTags names a split's shapes and nothing else", () => {
+  it("splitTags names a split's shapes and nothing else", () => {
     expect(reader.splitTags("on", "flip")).toEqual(["lit"]);
     expect(reader.splitTags("", "flip")).toEqual([]);
     expect(reader.splitTags("", "halt")).toEqual([]);
   });
 
-  test("machineRep pairs a tag with its stored shape", () => {
+  it("machineRep pairs a tag with its stored shape", () => {
     expect(machineRep("tag", 7)).toEqual({ state: 7, tag: "tag" });
   });
 
-  test("the atlas builder draws nodes, discovered edges, and its own keys", () => {
+  it("the atlas builder draws nodes, discovered edges, and its own keys", () => {
     // A one-bit machine: flipping toggles, halting only works when on.
     const flip: MachineEvent<boolean, ToyEventId> = {
       actor: "system",

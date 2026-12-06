@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { handleRequest } from "#routes";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
@@ -28,7 +28,7 @@ const getDuplicateForm = getGroupActionForm("duplicate");
 
 describeWithEnv("Group actions — duplicate", { db: true }, () => {
   describe("GET /admin/groups/:id/duplicate", () => {
-    test("shows an empty-state message when the group has no listings", async () => {
+    it("shows an empty-state message when the group has no listings", async () => {
       const group = await createTestGroup({ name: "Empty" });
 
       const html = await getDuplicateForm(group.id);
@@ -36,7 +36,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       assertStringIncludes(html, "This group has no listings");
     });
 
-    test("renders the duplicate form with listing preview data", async () => {
+    it("renders the duplicate form with listing preview data", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`,
       // which opens the form and submits it. The story exercises the GET route
       // indirectly, but `fillInAndSend` reads fields by name — so a regression
@@ -54,7 +54,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
   });
 
   describe("POST /admin/groups/:id/duplicate", () => {
-    test("refuses a duplicate whose generated names pass the catalog length cap", async () => {
+    it("refuses a duplicate whose generated names pass the catalog length cap", async () => {
       // Regression: the batch insert bypasses the create-path validators, so
       // the duplicate flow re-checks the catalog-name rules itself. Without
       // the length leg, an over-long new group name or find/replace result
@@ -97,7 +97,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       );
     });
 
-    test("refuses to duplicate a group that contains a built-site plan", async () => {
+    it("refuses to duplicate a group that contains a built-site plan", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const group = await createTestGroup({ name: "Plan Source" });
       const plan = await createTestListing({
@@ -154,7 +154,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       newName: "Summer Tour",
     };
 
-    test("keeps the submitted values when the duplicate fails", async () => {
+    it("keeps the submitted values when the duplicate fails", async () => {
       const group = await createTestGroup({ name: "Summer Tour" });
       await createTestListing({ groupId: group.id, name: "First Night" });
 
@@ -174,7 +174,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       ]);
     });
 
-    test("rebuilds the preview from the restored replacements", async () => {
+    it("rebuilds the preview from the restored replacements", async () => {
       const group = await createTestGroup({ name: "Summer Tour" });
       await createTestListing({
         date: "2026-03-02T18:00",

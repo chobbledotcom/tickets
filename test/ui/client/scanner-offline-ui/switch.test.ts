@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   drain,
   whenStatusShows,
@@ -60,7 +60,7 @@ describe("scanner offline switch and banner", {
   const bannerWords = (h: ScannerHarness): string | null =>
     elementOf("scanner-offline-banner-text")(h).textContent;
 
-  test("words the banner for the connection each time it flips, and hides it online", () => {
+  it("words the banner for the connection each time it flips, and hides it online", () => {
     using _fetch = refusingDoor();
     const h = fresh({ onLine: false });
     // No switch, no saved list: the banner says the door needs offline
@@ -76,7 +76,7 @@ describe("scanner offline switch and banner", {
     expect(bannerOf(h).className).not.toContain("hidden");
   });
 
-  test("words the banner for the switch while the connection holds", () => {
+  it("words the banner for the switch while the connection holds", () => {
     using _fetch = refusingDoor();
     const h = fresh(switchArmed);
 
@@ -87,7 +87,7 @@ describe("scanner offline switch and banner", {
     expect(bannerWords(h)).toBe(MANUAL_WORDS);
   });
 
-  test("sends the queue when the connection returns", async () => {
+  it("sends the queue when the connection returns", async () => {
     using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh({ onLine: false, ...queueSeeded() });
     expect(postedDeliveryHashes(fetchStub)).toEqual([]);
@@ -99,7 +99,7 @@ describe("scanner offline switch and banner", {
     expect(storedQueue(h)).toBe("[]");
   });
 
-  test("sends the queue when the page loads online", async () => {
+  it("sends the queue when the page loads online", async () => {
     using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh(queueSeeded());
 
@@ -107,7 +107,7 @@ describe("scanner offline switch and banner", {
     expect(postedDeliveryHashes(fetchStub)).toEqual([queuedItem.tokenHash]);
   });
 
-  test("asks for a fresh list when the door arms the switch online", () => {
+  it("asks for a fresh list when the door arms the switch online", () => {
     using fetchStub = stubFetch(() => Response.json({}, { status: 500 }));
     const h = fresh();
     const before = askedUrls(fetchStub).length;
@@ -117,7 +117,7 @@ describe("scanner offline switch and banner", {
     expect(askedUrls(fetchStub).slice(before)).toEqual([CACHE_PATH]);
   });
 
-  test("holds the queue while the door arms the switch", async () => {
+  it("holds the queue while the door arms the switch", async () => {
     using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh({ onLine: false, ...queueSeeded() });
     h.stash.set("navigator", { onLine: true });
@@ -129,7 +129,7 @@ describe("scanner offline switch and banner", {
     expect(storedQueue(h)).toBe(JSON.stringify([queuedItem]));
   });
 
-  test("queues a ticket beside one the door already holds", async () => {
+  it("queues a ticket beside one the door already holds", async () => {
     using _fetch = refusingDoor();
     const h = fresh({ onLine: false, ...queueSeeded() });
 
@@ -154,7 +154,7 @@ describe("scanner offline page with a one-day replay window", {
     ),
   );
 
-  test("wires the offline side for the window", () => {
+  it("wires the offline side for the window", () => {
     using _fetch = refusingDoor();
     const h = fresh();
 

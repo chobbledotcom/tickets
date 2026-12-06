@@ -1,7 +1,7 @@
 /** Attendee Actions-tab links and the payment states that make them safe. */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { deleteListing } from "#db/listings/delete.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -56,7 +56,7 @@ const paidPagePayment = async (
 
 describeWithEnv("the attendee Actions tab", { db: true }, () => {
   describe("ordinary actions", () => {
-    test("sends the reader back to the tab they came from", async () => {
+    it("sends the reader back to the tab they came from", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions");
       // The return URL is threaded through as a query value, so the confirm
@@ -69,7 +69,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       );
     });
 
-    test("links a text message to this attendee on this listing", async () => {
+    it("links a text message to this attendee on this listing", async () => {
       const listing = await createTestListing({});
       const attendee = await createTestAttendee(
         listing.id,
@@ -85,25 +85,25 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       );
     });
 
-    test("offers deleting without a return URL, since there is nothing to come back to", async () => {
+    it("offers deleting without a return URL, since there is nothing to come back to", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions");
       assertStringIncludes(html, `/admin/attendees/${id}/delete"`);
     });
 
-    test("still offers managers an ordinary attendee delete they may perform", async () => {
+    it("still offers managers an ordinary attendee delete they may perform", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions", MANAGER);
       assertStringIncludes(html, `/admin/attendees/${id}/delete"`);
     });
 
-    test("does not offer a refund for an attendee who never paid", async () => {
+    it("does not offer a refund for an attendee who never paid", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions");
       assert(!html.includes(`/admin/attendees/${id}/refund`));
     });
 
-    test("marks deleting as the dangerous action it is", async () => {
+    it("marks deleting as the dangerous action it is", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions");
       const deleteLink = html.slice(
@@ -115,7 +115,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
   });
 
   describe("refund safety", () => {
-    test("offers a refund for an attendee who paid", async () => {
+    it("offers a refund for an attendee who paid", async () => {
       const { attendeeId } = await paidPagePayment("refund");
       const html = await tabHtml(attendeeId, "actions");
       expectIncludesAll(html, [
@@ -125,7 +125,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       ]);
     });
 
-    test("shows only owners the review action instead of refund", async () => {
+    it("shows only owners the review action instead of refund", async () => {
       const { attendeeId, sessionId } = await paidPagePayment("review");
       await putRowState(
         sessionId,
@@ -149,7 +149,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assert(!managerHtml.includes(`/admin/attendees/${attendeeId}/delete`));
     });
 
-    test("keeps attendee work reachable after the final listing is deleted", async () => {
+    it("keeps attendee work reachable after the final listing is deleted", async () => {
       const { attendeeId, listingId, sessionId } =
         await paidPagePayment("orphan-review");
       await putRowState(
@@ -174,7 +174,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assert(!html.includes("/admin/sms?listing="));
     });
 
-    test("offers no refund while Money still has to record a returned payment", async () => {
+    it("offers no refund while Money still has to record a returned payment", async () => {
       const { attendeeId, sessionId } = await paidPagePayment("unrecorded");
       await putRowState(
         sessionId,
@@ -190,7 +190,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assert(!html.includes(`/admin/attendees/${attendeeId}/delete`));
     });
 
-    test("offers only owners the canonical provider recovery queue", async () => {
+    it("offers only owners the canonical provider recovery queue", async () => {
       const paymentId = "pi_page_provider-recovery";
       const { attendeeId } = await paidPagePayment(
         "provider-recovery",
@@ -215,7 +215,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assert(!managerHtml.includes(`/admin/attendees/${attendeeId}/delete`));
     });
 
-    test("maps ordinary, stale, and in-progress rows to safe actions", async () => {
+    it("maps ordinary, stale, and in-progress rows to safe actions", async () => {
       const { attendeeId, sessionId } = await paidPagePayment("states");
       const refundUrl = `/admin/attendees/${attendeeId}/refund`;
       const reviewUrl = `/admin/attendees/${attendeeId}/payment-review`;
@@ -249,7 +249,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
   });
 
   describe("merging", () => {
-    test("does not render a merge submit whose claimed payment cannot move", async () => {
+    it("does not render a merge submit whose claimed payment cannot move", async () => {
       const { attendeeId, sessionId } = await paidPagePayment("merge-claim");
       const { token: sourceToken } = await createTestAttendeeWithToken(
         "Source Person",
@@ -276,7 +276,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assert(!html.includes(`/admin/attendees/${attendeeId}/merge`));
     });
 
-    test("keeps movable review, ledger, and provider work in the merge form", async () => {
+    it("keeps movable review, ledger, and provider work in the merge form", async () => {
       const suffix = "merge-movable";
       const paymentId = `pi_page_${suffix}`;
       const { attendeeId, sessionId } = await paidPagePayment(suffix, "sumup");
@@ -316,7 +316,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assertStringIncludes(await preview(), "Merge and delete source customer");
     });
 
-    test("looks up the ticket the caller named, and says when there is none", async () => {
+    it("looks up the ticket the caller named, and says when there is none", async () => {
       const id = await bookAttendee();
       const response = await withTestSession(() =>
         attendeePage.renderPage(OWNER, id, "actions", {
@@ -326,7 +326,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       assertStringIncludes(await response.text(), "Order token not found");
     });
 
-    test("looks nothing up when the caller named no ticket", async () => {
+    it("looks nothing up when the caller named no ticket", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions");
       assert(!html.includes("Order token not found"));

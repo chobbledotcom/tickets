@@ -2,7 +2,7 @@
  *  each writer cannot set. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   byFieldKey,
   closedFieldErrorOrNull,
@@ -19,7 +19,7 @@ const FIELDS = [
 ] as const;
 
 describe("field specs", () => {
-  test("byFieldKey keys each built value by its own column", () => {
+  it("byFieldKey keys each built value by its own column", () => {
     expect(byFieldKey(FIELDS, (field) => `${field.kind}:${field.key}`)).toEqual(
       {
         isPublic: "switch:isPublic",
@@ -30,7 +30,7 @@ describe("field specs", () => {
     );
   });
 
-  test("a field closes for its feature turned off and for each writer it locks out", () => {
+  it("a field closes for its feature turned off and for each writer it locks out", () => {
     const closedFor = (
       editor: boolean,
       demo: boolean,
@@ -60,7 +60,7 @@ describe("field specs", () => {
     ]);
   });
 
-  test("a supplied closed field is refused with its reason, and an open one passes", () => {
+  it("a supplied closed field is refused with its reason, and an open one passes", () => {
     const closed = new Map([
       ["assignBuiltSite", "builder"],
       ["webhookUrl", "demo"],
@@ -89,7 +89,7 @@ describe("field specs", () => {
     ]);
   });
 
-  test("the refusal names the attributes feature and the owner-only rule", () => {
+  it("the refusal names the attributes feature and the owner-only rule", () => {
     const closed = new Map([
       ["attributeOptionIds", "attributes"],
       ["optionIds", "nonOwner"],
@@ -104,7 +104,7 @@ describe("field specs", () => {
     ]);
   });
 
-  test("an answer leaves out each key whose feature is off, and no other key", () => {
+  it("an answer leaves out each key whose feature is off, and no other key", () => {
     const hidden = (logistics: boolean) =>
       featureClosedKeys(FIELDS, {
         attributes: true,
@@ -116,7 +116,7 @@ describe("field specs", () => {
     expect([hidden(false), hidden(true)]).toEqual([["is_public"], []]);
   });
 
-  test("fieldOfKey finds the declared field, and refuses a key it does not declare", () => {
+  it("fieldOfKey finds the declared field, and refuses a key it does not declare", () => {
     expect(fieldOfKey(FIELDS, "note")).toBe(FIELDS[3]);
     expect(() => fieldOfKey(FIELDS, "missing" as "note")).toThrow(
       "No declared field missing",

@@ -12,7 +12,7 @@
  *     the existing builder with name-only input.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildPiiBlob,
   decryptAttendeeFields,
@@ -43,7 +43,7 @@ describe("servicing §0 — buildPiiBlob with name only produces an all-empty-bu
     ticket_token: "kept-token",
   };
 
-  test("the blob JSON has the name in `n` and empty strings for `e/p/a/s`", () => {
+  it("the blob JSON has the name in `n` and empty strings for `e/p/a/s`", () => {
     const json = buildPiiBlob(input);
     const parsed = parsePiiBlob(json);
     expect(parsed.n).toBe("Boiler Service");
@@ -53,19 +53,19 @@ describe("servicing §0 — buildPiiBlob with name only produces an all-empty-bu
     expect(parsed.s).toBe("");
   });
 
-  test("the kept ticket token round-trips through `t`", () => {
+  it("the kept ticket token round-trips through `t`", () => {
     const parsed = parsePiiBlob(buildPiiBlob(input));
     expect(parsed.t).toBe("kept-token");
     // payment_id is also empty — servicing holds are free, never a payment.
     expect(parsed.pi).toBe("");
   });
 
-  test("the blob carries the current PII schema version", () => {
+  it("the blob carries the current PII schema version", () => {
     const parsed = parsePiiBlob(buildPiiBlob(input));
     expect(parsed.v).toBe(PII_BLOB_VERSION);
   });
 
-  test("name only is the smallest possible servicing blob — single source of truth (mutation: trimming any field would drop the round-trip)", () => {
+  it("name only is the smallest possible servicing blob — single source of truth (mutation: trimming any field would drop the round-trip)", () => {
     // Re-encoding with a non-empty contact field must NOT match the
     // name-only baseline — this pins the contract that servicing inputs
     // really do leave those fields blank.
@@ -103,11 +103,11 @@ const encInput = {
 };
 
 describe("PII blob encoding", () => {
-  test("PII_BLOB_VERSION is 1", () => {
+  it("PII_BLOB_VERSION is 1", () => {
     expect(PII_BLOB_VERSION).toBe(1);
   });
 
-  test("buildPiiBlob keeps a pinned lat/lng but omits an empty one", () => {
+  it("buildPiiBlob keeps a pinned lat/lng but omits an empty one", () => {
     const pinned = JSON.parse(
       buildPiiBlob({ ...samplePii, lat: "1.5", lng: "2.5" }),
     );
@@ -119,13 +119,13 @@ describe("PII blob encoding", () => {
     expect("lo" in unpinned).toBe(false);
   });
 
-  test("parsePiiBlob defaults a missing version", () => {
+  it("parsePiiBlob defaults a missing version", () => {
     const blob = JSON.parse(buildPiiBlob(samplePii));
     delete blob.v;
     expect(parsePiiBlob(JSON.stringify(blob)).v).toBe(PII_BLOB_VERSION);
   });
 
-  test("parsePiiBlob rejects an unknown version", () => {
+  it("parsePiiBlob rejects an unknown version", () => {
     const blob = { ...JSON.parse(buildPiiBlob(samplePii)), v: 2 };
     expect(() => parsePiiBlob(JSON.stringify(blob))).toThrow(
       "Invalid stored JSON in attendees.pii_blob",
@@ -149,7 +149,7 @@ const roundTrip = async (pii: typeof samplePii, paidListing: boolean) =>
   );
 
 describeWithEnv("PII crypto", { db: true }, () => {
-  test("decryptPiiBlob round-trips fields and exposes payment id only when paid", async () => {
+  it("decryptPiiBlob round-trips fields and exposes payment id only when paid", async () => {
     const pinned = { ...samplePii, lat: "1.5", lng: "2.5" };
 
     const paid = await roundTrip(pinned, true);
@@ -162,13 +162,13 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(unpaid.payment_id).toBe("");
   });
 
-  test("decryptPiiBlob returns empty coordinates for an unpinned blob", async () => {
+  it("decryptPiiBlob returns empty coordinates for an unpinned blob", async () => {
     const pii = await roundTrip(samplePii, true);
     expect(pii.lat).toBe("");
     expect(pii.lng).toBe("");
   });
 
-  test("encryptAttendeeFields encrypts blank coordinates that decrypt back to empty", async () => {
+  it("encryptAttendeeFields encrypts blank coordinates that decrypt back to empty", async () => {
     const result = await encryptAttendeeFields(encInput);
     const pii = await decryptPiiBlob(
       result.encryptedPiiBlob,
@@ -185,7 +185,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
     ).toBe("");
   });
 
-  test("decryptAttendeeFields defaults to paid, surfacing payment id and refunded", async () => {
+  it("decryptAttendeeFields defaults to paid, surfacing payment id and refunded", async () => {
     const row = await encryptedRow({ checked_in: 0, refunded: true });
     const decrypted = await decryptAttendeeFields(
       row,
@@ -196,7 +196,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(decrypted.refunded).toBe(true);
   });
 
-  test("decryptAttendeeFields normalizes a selected numeric price", async () => {
+  it("decryptAttendeeFields normalizes a selected numeric price", async () => {
     const row = { ...(await encryptedRow()), price_paid: 2500 };
     const decrypted = await decryptAttendeeFields(
       row,
@@ -205,7 +205,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(decrypted.price_paid).toBe("2500");
   });
 
-  test("decryptAttendeeFields hides payment id and forces refunded false when unpaid", async () => {
+  it("decryptAttendeeFields hides payment id and forces refunded false when unpaid", async () => {
     const row = await encryptedRow({ refunded: true });
     const decrypted = await decryptAttendeeFields(
       row,
@@ -216,7 +216,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(decrypted.refunded).toBe(false);
   });
 
-  test("decryptAttendees decrypts each row, defaulting to paid", async () => {
+  it("decryptAttendees decrypts each row, defaulting to paid", async () => {
     const rows = [await encryptedRow({ refunded: true })];
     const [decrypted] = await decryptAttendees(rows, await getTestPrivateKey());
     expect(decrypted!.name).toBe("Aggie Attendee");
@@ -224,7 +224,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(decrypted!.refunded).toBe(true);
   });
 
-  test("decryptAttendeeOrNull passes null through and decrypts a row", async () => {
+  it("decryptAttendeeOrNull passes null through and decrypts a row", async () => {
     const key = await getTestPrivateKey();
     expect(await decryptAttendeeOrNull(null, key)).toBeNull();
 

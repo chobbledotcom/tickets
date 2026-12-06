@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { initSentry } from "#shared/sentry.ts";
@@ -29,11 +29,11 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    test("runs authenticated local maintenance through the production handler", async () => {
+    it("runs authenticated local maintenance through the production handler", async () => {
       await expectScheduledResponse(await scheduledRequest(), 204);
     });
 
-    test("returns 503 until site setup is complete", async () => {
+    it("returns 503 until site setup is complete", async () => {
       using _env = withEnv({
         SENTRY_URL: "https://scheduled@bugs.example.test/2",
       });
@@ -60,7 +60,7 @@ describeWithEnv(
       }
     });
 
-    test("does not read an authenticated request body", async () => {
+    it("does not read an authenticated request body", async () => {
       const request = mockRequest("/scheduled", {
         body: "ignored",
         headers: scheduledAuthorization(),
@@ -70,7 +70,7 @@ describeWithEnv(
       expect(request.bodyUsed).toBe(false);
     });
 
-    test("returns a bearer challenge for missing credentials", async () => {
+    it("returns a bearer challenge for missing credentials", async () => {
       const response = await serveFromBunny(
         mockRequest("/scheduled", { method: "POST" }),
       );
@@ -78,7 +78,7 @@ describeWithEnv(
       await expectScheduledResponse(response, 401);
     });
 
-    test("returns a bearer challenge for malformed credentials", async () => {
+    it("returns a bearer challenge for malformed credentials", async () => {
       const response = await serveFromBunny(
         mockRequest("/scheduled", {
           headers: { authorization: `Basic ${TEST_SCHEDULED_KEY}` },
@@ -89,13 +89,13 @@ describeWithEnv(
       await expectScheduledResponse(response, 401);
     });
 
-    test("returns a bearer challenge for the wrong key", async () => {
+    it("returns a bearer challenge for the wrong key", async () => {
       const response = await scheduledRequest("wrong");
       expect(response.headers.get("www-authenticate")).toBe("Bearer");
       await expectScheduledResponse(response, 401);
     });
 
-    test("does not expose the endpoint through the normal app router", async () => {
+    it("does not expose the endpoint through the normal app router", async () => {
       const response = await handleRequest(
         mockRequest("/scheduled", {
           headers: {
@@ -108,7 +108,7 @@ describeWithEnv(
       expect(response.status).toBe(404);
     });
 
-    test("does not make outbound scheduler requests on a builder", async () => {
+    it("does not make outbound scheduler requests on a builder", async () => {
       const originalFetch = globalThis.fetch;
       let calls = 0;
       globalThis.fetch = () => {
@@ -135,7 +135,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("permits an authenticated local run", async () => {
+    it("permits an authenticated local run", async () => {
       await expectScheduledResponse(await scheduledRequest(), 204);
     });
   },

@@ -1,7 +1,7 @@
 /** The buyer lines of one order: a package stays whole and concealed. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -15,7 +15,7 @@ const linesFor = async (attendeeId: number): Promise<LineItem[]> =>
   orderLineItems((await getAttendeeOrderSummary(attendeeId)).lines, "Package");
 
 describeWithEnv("shared > order line items", { db: true }, () => {
-  test("collapses a package behind its name and keeps other rows", async () => {
+  it("collapses a package behind its name and keeps other rows", async () => {
     const group = await createHiddenPackageGroup("Mystery Box");
     const { attendeeId } = await createMixedConcealedAttendee(group);
 
@@ -25,7 +25,7 @@ describeWithEnv("shared > order line items", { db: true }, () => {
     ]);
   });
 
-  test("names a package row that is gone with the caller's name", async () => {
+  it("names a package row that is gone with the caller's name", async () => {
     const group = await createHiddenPackageGroup("Vanished Bundle");
     const { attendeeId } = await createMixedConcealedAttendee(group);
     await getDb().execute(

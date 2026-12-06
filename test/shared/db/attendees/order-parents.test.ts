@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
 import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
@@ -13,7 +13,7 @@ import { makeParent } from "#test-utils/parents.ts";
 const line = (listingId: number): ListingBooking => ({ listingId });
 
 describeWithEnv("db > attendees > annotateOrderParents", { db: true }, () => {
-  test("leaves a parent-less order untouched — no token, no parent", async () => {
+  it("leaves a parent-less order untouched — no token, no parent", async () => {
     const a = await createTestListing({ name: "Solo A" });
     const b = await createTestListing({ name: "Solo B" });
     const result = await annotateOrderParents([line(a.id), line(b.id)]);
@@ -22,7 +22,7 @@ describeWithEnv("db > attendees > annotateOrderParents", { db: true }, () => {
     expect(result).toEqual([line(a.id), line(b.id)]);
   });
 
-  test("shares one token and records each child's parent", async () => {
+  it("shares one token and records each child's parent", async () => {
     const { child, parent } = await makeParent({
       children: [{ name: "Add-on" }],
       parent: { name: "Base" },
@@ -43,7 +43,7 @@ describeWithEnv("db > attendees > annotateOrderParents", { db: true }, () => {
     expect(childRow.parentListingId).toBe(parent.id);
   });
 
-  test("ignores a child whose parent is not booked in this order", async () => {
+  it("ignores a child whose parent is not booked in this order", async () => {
     // The child has a parent edge, but the parent listing is not in the order —
     // so there is no in-order pairing to record and the order stays plain.
     const { child } = await makeParent({
@@ -55,7 +55,7 @@ describeWithEnv("db > attendees > annotateOrderParents", { db: true }, () => {
     expect(result).toEqual([line(child.id)]);
   });
 
-  test("records the first in-order parent for a child shared by two parents", async () => {
+  it("records the first in-order parent for a child shared by two parents", async () => {
     // The rare multi-parent corner: the summed child row holds one parent, the
     // first whose listing is booked in the order.
     const { child, parent: parentA } = await makeParent({
@@ -75,7 +75,7 @@ describeWithEnv("db > attendees > annotateOrderParents", { db: true }, () => {
     );
   });
 
-  test("skips recomputation when bookings already carry an orderToken", async () => {
+  it("skips recomputation when bookings already carry an orderToken", async () => {
     // Pre-expanded bookings (expandChildAllocations path) already have a token
     // set: annotateOrderParents must return them unchanged so the exact
     // parentListingId values are preserved.
@@ -111,7 +111,7 @@ describe("db > attendees > expandChildAllocations", () => {
     qty: number,
   ): ChildAllocation => ({ childId, parentId, qty });
 
-  test("single-parent allocation: produces parent + one child row", () => {
+  it("single-parent allocation: produces parent + one child row", () => {
     const result = expandChildAllocations(
       [booking(10), booking(20)],
       [alloc(20, 10, 1)],
@@ -129,7 +129,7 @@ describe("db > attendees > expandChildAllocations", () => {
     expect(childRow.orderToken).toBe(parentRow.orderToken);
   });
 
-  test("two-parent allocation: child under each parent → 4 rows", () => {
+  it("two-parent allocation: child under each parent → 4 rows", () => {
     // One parent-A row, one parent-B row, two child rows (one per parent).
     const result = expandChildAllocations(
       [booking(10), booking(20), booking(30, 2)],
@@ -149,7 +149,7 @@ describe("db > attendees > expandChildAllocations", () => {
     expect(result.every((r) => r.orderToken === token)).toBe(true);
   });
 
-  test("proportional pricePaid split across allocations", () => {
+  it("proportional pricePaid split across allocations", () => {
     // Child booking has pricePaid=100, split 3:1 across two allocations.
     const result = expandChildAllocations(
       [booking(10), booking(20, 4, 100)],
@@ -160,7 +160,7 @@ describe("db > attendees > expandChildAllocations", () => {
     expect(childRows.map((r) => r.pricePaid)).toEqual([75, 25]);
   });
 
-  test("standalone listing (no allocation) gets only the orderToken", () => {
+  it("standalone listing (no allocation) gets only the orderToken", () => {
     // Listing 99 has no allocation entry — it's a standalone row.
     const result = expandChildAllocations([booking(99)], []);
     expect(result).toHaveLength(1);
@@ -170,7 +170,7 @@ describe("db > attendees > expandChildAllocations", () => {
     expect(result[0]!.parentListingId ?? 0).toBe(0);
   });
 
-  test("booking without explicit quantity uses its allocation total", () => {
+  it("booking without explicit quantity uses its allocation total", () => {
     const noQty: import("#db/attendee-types.ts").ListingBooking = {
       listingId: 20,
       pricePaid: 60,
@@ -187,7 +187,7 @@ describe("db > attendees > expandChildAllocations", () => {
     ]);
   });
 
-  test("un-allocated units become a parent-less remainder row", () => {
+  it("un-allocated units become a parent-less remainder row", () => {
     // Booking of 2 units, but only 1 is allocated under a parent — the other 1
     // was bought standalone in the same order (reachable once a child is
     // bookable on its own). The remainder must NOT be dropped: it becomes one
@@ -210,7 +210,7 @@ describe("db > attendees > expandChildAllocations", () => {
     expect(remainderRow.orderToken).toBe(allocRow.orderToken);
   });
 
-  test("an odd fully-allocated split conserves pricePaid to the cent", () => {
+  it("an odd fully-allocated split conserves pricePaid to the cent", () => {
     // 100 across three single-unit allocations rounds to 33/33/33 = 99 under a
     // naive per-row round; the last row must absorb the residual penny (→ 34)
     // so ledger/email totals never drift.
@@ -223,7 +223,7 @@ describe("db > attendees > expandChildAllocations", () => {
     expect(prices.reduce((a, b) => a + b, 0)).toBe(100);
   });
 
-  test("a free (price-less) remainder row carries no pricePaid", () => {
+  it("a free (price-less) remainder row carries no pricePaid", () => {
     // No pricePaid on the booking → neither the allocation row nor the
     // remainder row gains one (the ?? 1 / undefined guards hold).
     const result = expandChildAllocations([booking(20, 3)], [alloc(20, 10, 1)]);

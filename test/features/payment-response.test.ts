@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   checkoutResponse,
   paymentErrorResponse,
@@ -10,7 +10,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("paymentErrorResponse", () => {
-  test("renders the message on a 400 by default", async () => {
+  it("renders the message on a 400 by default", async () => {
     const response = await paymentErrorResponse("Something went wrong");
 
     expect(response.status).toBe(400);
@@ -19,12 +19,12 @@ describe("paymentErrorResponse", () => {
     assert(!page.includes("Staff diagnostics"));
   });
 
-  test("honours the given status", async () => {
+  it("honours the given status", async () => {
     const response = await paymentErrorResponse("Busy", 503);
     expect(response.status).toBe(503);
   });
 
-  test("renders the diagnostics panel when handed one", async () => {
+  it("renders the diagnostics panel when handed one", async () => {
     const response = await paymentErrorResponse("Payment failed", 400, {
       reasons: ["The card step was never finished."],
       rows: [{ label: "Session id", value: "cs_panel" }],
@@ -45,7 +45,7 @@ describe("checkoutResponse", () => {
     detectIframeMode(new URL("https://example.com/"));
   });
 
-  test("redirects straight to the checkout outside an iframe", () => {
+  it("redirects straight to the checkout outside an iframe", () => {
     const response = checkoutResponse("https://checkout.example.com/pay");
 
     expect(response.status).toBe(302);
@@ -54,7 +54,7 @@ describe("checkoutResponse", () => {
     );
   });
 
-  test("renders the popup page inside an iframe", async () => {
+  it("renders the popup page inside an iframe", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const response = checkoutResponse("https://checkout.example.com/pay");

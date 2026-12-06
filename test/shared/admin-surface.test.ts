@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   ADMIN_SURFACE,
@@ -15,7 +15,7 @@ import {
 } from "#shared/admin-surface.ts";
 
 describe("the pattern a route declares", () => {
-  test("is the one the surface holds, for every route", () => {
+  it("is the one the surface holds, for every route", () => {
     // adminPattern names the literal its declaration wrote, which the fold
     // cannot carry through as a type. This reads all of them back, so the
     // name and the value can never drift apart unnoticed.
@@ -28,7 +28,7 @@ describe("the pattern a route declares", () => {
     expect(wrong).toEqual([]);
   });
 
-  test("says which id was never declared", () => {
+  it("says which id was never declared", () => {
     // Reached only past the types, which is how a page definition naming a
     // route that does not exist shows itself.
     expect(() => adminPattern("nowhere" as AdminDestinationId)).toThrow(
@@ -36,7 +36,7 @@ describe("the pattern a route declares", () => {
     );
   });
 
-  test("refuses to mint a record URL for a route taking two parameters", () => {
+  it("refuses to mint a record URL for a route taking two parameters", () => {
     // An entity page names the route it serves, so a route that needs a
     // second value cannot be one, and saying so at the page definition beats
     // minting a URL with a parameter still in it.
@@ -45,7 +45,7 @@ describe("the pattern a route declares", () => {
     );
   });
 
-  test("refuses to mint a record URL for a route taking none", () => {
+  it("refuses to mint a record URL for a route taking none", () => {
     // A collection's own path names no record either, and quietly returning
     // it would send every record to the same page.
     expect(() => adminRecordPath("holidays", 7)).toThrow(
@@ -53,31 +53,31 @@ describe("the pattern a route declares", () => {
     );
   });
 
-  test("mints a record URL whatever the route calls its parameter", () => {
+  it("mints a record URL whatever the route calls its parameter", () => {
     expect(adminRecordPath("attendee", 7)).toBe("/admin/attendees/7");
     expect(adminRecordPath("holiday", 7)).toBe("/admin/holidays/7");
   });
 
-  test("says which path has no route", () => {
+  it("says which path has no route", () => {
     expect(() => adminDestinationAt("/admin/nowhere")).toThrow(
       'No admin route is declared at "/admin/nowhere"',
     );
   });
 
-  test("keeps the parameters the route takes", () => {
+  it("keeps the parameters the route takes", () => {
     expect(adminPattern("holiday")).toBe("/admin/holidays/:id");
     expect(adminPattern("holidays")).toBe("/admin/holidays");
   });
 });
 
 describe("admin surface paths", () => {
-  test("fills every named route parameter", () => {
+  it("fills every named route parameter", () => {
     expect(adminPath("answerEdit", { answerId: 9, id: 42 })).toBe(
       "/admin/questions/42/answers/9/edit",
     );
   });
 
-  test("allows write forms only for their audience while writable", () => {
+  it("allows write forms only for their audience while writable", () => {
     expect(adminDestinationAllowed("modifierEdit", "manager", false)).toBe(
       true,
     );
@@ -87,16 +87,16 @@ describe("admin surface paths", () => {
     expect(adminDestinationAllowed("modifierEdit", "owner", true)).toBe(false);
   });
 
-  test("allows view routes in read-only mode", () => {
+  it("allows view routes in read-only mode", () => {
     expect(adminDestinationAllowed("modifiers", "manager", true)).toBe(true);
   });
 
-  test("takes each route's intent from the group it is declared in", () => {
+  it("takes each route's intent from the group it is declared in", () => {
     expect(adminDestination("modifiers").intent).toBe("view");
     expect(adminDestination("modifierEdit").intent).toBe("write-form");
   });
 
-  test("gives every route the audience its area declares", () => {
+  it("gives every route the audience its area declares", () => {
     // holidayNew states no role of its own, so it takes the area's owner-only
     // audience — the same one the handler enforces.
     expect(adminDestination("holidayNew").audience).toEqual(["owner"]);
@@ -105,7 +105,7 @@ describe("admin surface paths", () => {
 });
 
 describe("generated CRUD save paths", () => {
-  test("uses the collection list when the POST route has no override", () => {
+  it("uses the collection list when the POST route has no override", () => {
     expect(afterSavePath(adminDestination("modifiers"), "modifiers", 3)).toBe(
       "/admin/modifiers",
     );
@@ -117,7 +117,7 @@ describe("generated CRUD save paths", () => {
     );
   });
 
-  test("uses record overrides on the create and edit POST routes", () => {
+  it("uses record overrides on the create and edit POST routes", () => {
     expect(afterSavePath(adminDestination("groups"), "groups", 7)).toBe(
       "/admin/groups/7",
     );
@@ -131,7 +131,7 @@ describe("generated CRUD save paths", () => {
 });
 
 describe("the roles that reach a record's page", () => {
-  test("include the roles of the page itself and of the routes beneath it", () => {
+  it("include the roles of the page itself and of the routes beneath it", () => {
     expect(adminPageAudience(adminDestination("holiday"))).toEqual(["owner"]);
   });
 });
@@ -143,7 +143,7 @@ const servedPaths = (patterns: string[]) =>
   );
 
 describe("one served path", () => {
-  test("gives a numeric parameter an id and any other parameter a word", () => {
+  it("gives a numeric parameter an id and any other parameter a word", () => {
     expect(
       servedPaths([
         "/admin/holidays/:id",
@@ -159,7 +159,7 @@ describe("one served path", () => {
     });
   });
 
-  test("drops a trailing slash", () => {
+  it("drops a trailing slash", () => {
     expect(servedPaths(["/admin/", "/admin/holidays"])).toEqual({
       "/admin/": "/admin",
       "/admin/holidays": "/admin/holidays",

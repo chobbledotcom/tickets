@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
@@ -42,7 +42,7 @@ describeWithEnv(
   },
   () => {
     describe("POST /admin/listing/:id/attachment/delete", () => {
-      test("removes attachment from listing and storage", async () => {
+      it("removes attachment from listing and storage", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await updateListing(listing.id, {
           attachmentName: "file.pdf",
@@ -66,7 +66,7 @@ describeWithEnv(
         });
       });
 
-      test("redirects when listing has no attachment", async () => {
+      it("redirects when listing has no attachment", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
 
         const response = await submitAttachmentDelete(
@@ -80,7 +80,7 @@ describeWithEnv(
         )(response);
       });
 
-      test("keeps attachment linked when storage deletion fails", async () => {
+      it("keeps attachment linked when storage deletion fails", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await updateListing(listing.id, {
           attachmentName: "guide.pdf",
@@ -112,7 +112,7 @@ describeWithEnv(
         expect(updated?.attachmentName).toBe("guide.pdf");
       });
 
-      test("returns 404 for non-existent listing", async () => {
+      it("returns 404 for non-existent listing", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 

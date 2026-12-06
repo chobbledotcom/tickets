@@ -9,7 +9,7 @@
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createServicingHold, renderAdminPage } from "#test-utils/servicing.ts";
@@ -21,14 +21,14 @@ describeWithEnv(
   "servicing §0 — listing names are escaped on the servicing form",
   { db: true },
   () => {
-    test("the create page escapes the listing name in the booking table", async () => {
+    it("the create page escapes the listing name in the booking table", async () => {
       await createDailyTestListing({ maxAttendees: 5, name: XSS_NAME });
       const body = await renderAdminPage("/admin/servicing/new");
       assertStringIncludes(body, ESCAPED_NAME);
       assert(!body.includes(XSS_NAME));
     });
 
-    test("the edit page escapes the listing name in the booking table and the cost <option>", async () => {
+    it("the edit page escapes the listing name in the booking table and the cost <option>", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 5,
         name: XSS_NAME,

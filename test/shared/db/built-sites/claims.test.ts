@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
 import {
   assignedSiteListings,
@@ -20,7 +20,7 @@ import {
 } from "#test-utils/record-queries.ts";
 
 describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
-  test("stores the assignment and hands back the claimed site", async () => {
+  it("stores the assignment and hands back the claimed site", async () => {
     const row = await insertBuiltSite(
       "To Assign",
       "assign.b-cdn.net",
@@ -42,7 +42,7 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
     });
   });
 
-  test("claims the last pool entry first, then the next", async () => {
+  it("claims the last pool entry first, then the next", async () => {
     await insertBuiltSite("First", "first.b-cdn.net", "", "", true);
     await insertBuiltSite("Second", "second.b-cdn.net", "", "", true);
     // Sorted by id, so the pool order does not depend on the read order.
@@ -55,7 +55,7 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
     expect(secondTake.kind === "claimed" && secondTake.site.name).toBe("First");
   });
 
-  test("reads a served buyer back on a second take", async () => {
+  it("reads a served buyer back on a second take", async () => {
     await insertBuiltSite("Serving", "serving.b-cdn.net", "", "", true);
     const pool = await getAssignableBuiltSites();
 
@@ -70,7 +70,7 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
     );
   });
 
-  test("reports an empty pool when every candidate is already taken", async () => {
+  it("reports an empty pool when every candidate is already taken", async () => {
     await insertBuiltSite("Already Taken", "taken.b-cdn.net", "", "", true);
     const pool = await getAssignableBuiltSites();
 
@@ -82,12 +82,12 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
     expect(secondBuyer).toEqual({ kind: "empty" });
   });
 
-  test("reports an empty pool for a buyer with no candidates", async () => {
+  it("reports an empty pool for a buyer with no candidates", async () => {
     const take = await takePooledSiteForBuyer([], 42, [7], 7);
     expect(take).toEqual({ kind: "empty" });
   });
 
-  test("hands back the claimed row as it stands after the claim", async () => {
+  it("hands back the claimed row as it stands after the claim", async () => {
     const site = await insertBuiltSite(
       "Fresh Read",
       "stale.test",
@@ -115,7 +115,7 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
     }
   });
 
-  test("keeps an assignment made during scheduler-key provisioning", async () => {
+  it("keeps an assignment made during scheduler-key provisioning", async () => {
     const site = await insertBuiltSite(
       "Concurrent assignment",
       "concurrent.example.test",
@@ -170,7 +170,7 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
 });
 
 describeWithEnv("reading the sites of a list of buyers", { db: true }, () => {
-  test("finds each buyer's assigned plan listings through the buyer index", async () => {
+  it("finds each buyer's assigned plan listings through the buyer index", async () => {
     await insertBuiltSite("Assigned", "assigned.b-cdn.net", "", "", true);
     await takePooledSiteForBuyer(await getAssignableBuiltSites(), 42, [7], 7);
 
@@ -183,7 +183,7 @@ describeWithEnv("reading the sites of a list of buyers", { db: true }, () => {
     expect(plan).toContain("USING COVERING INDEX idx_built_sites_buyer");
   });
 
-  test("returns an empty map without querying when either id list is empty", async () => {
+  it("returns an empty map without querying when either id list is empty", async () => {
     expect(await assignedSiteListings([], [7])).toEqual(new Map());
     expect(await assignedSiteListings([42], [])).toEqual(new Map());
   });

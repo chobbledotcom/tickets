@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { App } from "#test/blackbox/driver.ts";
 import {
   boxTicked,
@@ -58,12 +58,12 @@ describeWithEnv(
   "the setting /admin/settings/calendar-feeds",
   { db: true },
   () => {
-    test("a new site shows the feeds off, grouped by attendees", async () => {
+    it("a new site shows the feeds off, grouped by attendees", async () => {
       expect(await shownNow(await loggedIn())).toEqual(START);
     });
 
     for (const groupBy of ["attendees", "listings"]) {
-      test(`a ticked box turns the feeds on, grouped by ${groupBy}`, async () => {
+      it(`a ticked box turns the feeds on, grouped by ${groupBy}`, async () => {
         const app = await loggedIn();
         expect(await save(app, true, groupBy)).toContain(
           `Calendar feeds enabled (${groupBy})`,
@@ -72,7 +72,7 @@ describeWithEnv(
       });
     }
 
-    test("an unticked box turns the feeds off again", async () => {
+    it("an unticked box turns the feeds off again", async () => {
       const app = await loggedIn();
       await save(app, true, "listings");
       expect(await save(app, false, "attendees")).toContain(
@@ -81,7 +81,7 @@ describeWithEnv(
       expect(await shownNow(app)).toEqual(START);
     });
 
-    test("a grouping that the form does not offer saves as attendees", async () => {
+    it("a grouping that the form does not offer saves as attendees", async () => {
       const app = await loggedIn();
       await save(app, true, "listings");
       await save(app, true, "nonsense");

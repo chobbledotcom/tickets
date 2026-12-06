@@ -13,7 +13,7 @@
  */
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -36,7 +36,7 @@ describeWithEnv(
   "servicing §14 — validation & negative paths",
   { db: true },
   () => {
-    test("a blank name is rejected with the name-required error", async () => {
+    it("a blank name is rejected with the name-required error", async () => {
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
       await expectRejects(
         createTestServicingEvent({
@@ -47,13 +47,13 @@ describeWithEnv(
       );
     });
 
-    test("zero bookings is rejected (NO_LINES_ERROR)", async () => {
+    it("zero bookings is rejected (NO_LINES_ERROR)", async () => {
       await expectRejects(
         createTestServicingEvent({ bookings: [], name: "Boiler Service" }),
       );
     });
 
-    test("a negative quantity is rejected, never stored (would skew capacity sums)", async () => {
+    it("a negative quantity is rejected, never stored (would skew capacity sums)", async () => {
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
       await expectRejects(
         createTestServicingEvent({
@@ -63,7 +63,7 @@ describeWithEnv(
       );
     });
 
-    test("a daily listing booking without a start date is rejected at the route (date validation)", async () => {
+    it("a daily listing booking without a start date is rejected at the route (date validation)", async () => {
       // normalizeServicingForSave must throw when a daily listing is booked but
       // no start_date is provided — the route catches it and redirects back.
       const listing = await createDailyTestListing({
@@ -102,7 +102,7 @@ describeWithEnv(
       )(response);
     };
 
-    test("a day count below the declared minimum is refused on create, not clamped", async () => {
+    it("a day count below the declared minimum is refused on create, not clamped", async () => {
       // The rendered field declares min 1. The route must refuse the raw 0
       // through the field schema before the parser clamps it into a one-day
       // hold.
@@ -113,7 +113,7 @@ describeWithEnv(
       await expectZeroDayCountRefused("/admin/servicing/new", listing.id);
     });
 
-    test("a day count below the declared minimum is refused on edit", async () => {
+    it("a day count below the declared minimum is refused on edit", async () => {
       const { id, listing } = await createDatedServicingScenario();
       await expectZeroDayCountRefused(`/admin/servicing/${id}`, listing.id);
     });
@@ -134,7 +134,7 @@ describeWithEnv(
       return event!;
     };
 
-    test("a day count at the declared minimum books a one-day hold", async () => {
+    it("a day count at the declared minimum books a one-day hold", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 5,
         name: "L",
@@ -149,7 +149,7 @@ describeWithEnv(
       expect(event.bookings[0]?.durationDays).toBe(1);
     });
 
-    test("zero-quantity bookings are filtered so only positive-quantity bookings are saved", async () => {
+    it("zero-quantity bookings are filtered so only positive-quantity bookings are saved", async () => {
       // normalizeServicingForSave must strip zero-quantity bookings so they
       // don't cause a NO_LINES_ERROR or attempt to insert a 0-qty row.
       const listingA = await createTestListing({ maxAttendees: 10, name: "A" });
@@ -166,7 +166,7 @@ describeWithEnv(
       expect(bookings[0]?.quantity).toBe(2);
     });
 
-    test("updating a servicing event with a daily listing but no start_date redirects back with an error (update catch block)", async () => {
+    it("updating a servicing event with a daily listing but no start_date redirects back with an error (update catch block)", async () => {
       // Exercises the try/catch in handleServicingPost: normalizeServicingForSave
       // throws when a daily listing is booked but start_date is absent.
       const { id, listing } = await createDatedServicingScenario();
@@ -178,7 +178,7 @@ describeWithEnv(
       assertRedirectTo(response, `/admin/servicing/${id}`);
     });
 
-    test("duplicating a full-capacity event redirects back with an error (duplicate catch block)", async () => {
+    it("duplicating a full-capacity event redirects back with an error (duplicate catch block)", async () => {
       // Exercises the try/catch in handleServicingDuplicatePost: duplicateServicingEvent
       // calls createServicingEvent which throws when the listing is at capacity.
       const { id } = await createServicingHold({
@@ -193,7 +193,7 @@ describeWithEnv(
       assertRedirectTo(response, `/admin/servicing/${id}`);
     });
 
-    test("expectRejects meta: fails the enclosing test when the promise resolves", async () => {
+    it("expectRejects meta: fails the enclosing test when the promise resolves", async () => {
       // This meta-test covers the 'promise resolved' path in expectRejects that
       // normal rejection tests can never reach (promise always rejects there).
       let threw = false;
@@ -205,7 +205,7 @@ describeWithEnv(
       expect(threw).toBe(true);
     });
 
-    test("duplicate (listing, date) slots in one submission are rejected (unique-index guard)", async () => {
+    it("duplicate (listing, date) slots in one submission are rejected (unique-index guard)", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 10,
         name: "L",

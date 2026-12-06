@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   commandDetail,
   commandExitCode,
@@ -9,7 +9,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("denoNpmArgs", () => {
-  test("builds the deno run -A npm:<pkg> arg list with the extra args", () => {
+  it("builds the deno run -A npm:<pkg> arg list with the extra args", () => {
     expect(denoNpmArgs("biome@2.4.16", ["check", "--write"])).toEqual([
       "run",
       "-A",
@@ -19,7 +19,7 @@ describe("denoNpmArgs", () => {
     ]);
   });
 
-  test("keeps just the scaffold when there are no extra args", () => {
+  it("keeps just the scaffold when there are no extra args", () => {
     expect(denoNpmArgs("biome@2.4.16", [])).toEqual([
       "run",
       "-A",
@@ -29,7 +29,7 @@ describe("denoNpmArgs", () => {
 });
 
 describe("commandExitCode", () => {
-  test("returns the exit code of the spawned command", async () => {
+  it("returns the exit code of the spawned command", async () => {
     const ok = await commandExitCode(Deno.execPath(), {
       args: ["eval", "Deno.exit(0)"],
       stderr: "null",
@@ -46,7 +46,7 @@ describe("commandExitCode", () => {
 });
 
 describe("commandDetail", () => {
-  test("captures what the spawned command printed", async () => {
+  it("captures what the spawned command printed", async () => {
     const detail = await commandDetail(Deno.execPath(), {
       args: ["eval", "console.log('out line'); console.error('err line');"],
     });
@@ -54,7 +54,7 @@ describe("commandDetail", () => {
     expectIncludesAll(detail.output, ["out line", "err line"]);
   });
 
-  test("carries a failed child's exit code with its output", async () => {
+  it("carries a failed child's exit code with its output", async () => {
     const detail = await commandDetail(Deno.execPath(), {
       args: ["eval", "console.error('it broke'); Deno.exit(2);"],
     });

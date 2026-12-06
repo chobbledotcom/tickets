@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { followed, loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,7 +16,7 @@ const sendWithoutName = (app: App) =>
   );
 
 describeWithEnv("a form that the site refuses", { db: true }, () => {
-  test("the next page shows the reason and the text that the owner typed", async () => {
+  it("the next page shows the reason and the text that the owner typed", async () => {
     const app = await loggedIn();
     const page = await followed(app, await sendWithoutName(app));
     expect(page.status).toBe(200);
@@ -24,7 +24,7 @@ describeWithEnv("a form that the site refuses", { db: true }, () => {
     expect(page.html).toContain(TYPED);
   });
 
-  test("the typed text shows once: a second visit with the same cookies keeps the reason only", async () => {
+  it("the typed text shows once: a second visit with the same cookies keeps the reason only", async () => {
     const app = await loggedIn();
     const sent = await sendWithoutName(app);
     const again = createApp(inProcess, app.cookieHeader());

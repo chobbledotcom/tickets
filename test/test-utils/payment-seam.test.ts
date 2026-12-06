@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { reserveSession } from "#db/processed-payments.ts";
@@ -54,7 +54,7 @@ const expectClaimGuardFailure = async (
 };
 
 describeWithEnv("payment proof boundary observer", { db: true }, () => {
-  test("records a changed refund generation even after the authority leaves its armed state", async () => {
+  it("records a changed refund generation even after the authority leaves its armed state", async () => {
     const verify = await observePaymentSeam();
     const reference = taggedPaymentReference("pi_changed_generation");
     const attendeeId = await bookedWithPayment(
@@ -95,7 +95,7 @@ describeWithEnv("payment proof boundary observer", { db: true }, () => {
     await expect(verify()).rejects.toThrow("Payment send guard failed");
   });
 
-  test("records an unindexed claim even after its release", async () => {
+  it("records an unindexed claim even after its release", async () => {
     const verify = await observePaymentSeam();
     await reserveSession("sess_missing_reference");
     await expectClaimGuardFailure(
@@ -106,7 +106,7 @@ describeWithEnv("payment proof boundary observer", { db: true }, () => {
     );
   });
 
-  test("records a claimed reference that was stripped and restored", async () => {
+  it("records a claimed reference that was stripped and restored", async () => {
     const verify = await observePaymentSeam();
     const reference = taggedPaymentReference("pi_stripped_reference");
     const attendeeId = await bookedWithPayment(
@@ -122,7 +122,7 @@ describeWithEnv("payment proof boundary observer", { db: true }, () => {
     );
   });
 
-  test("a callback sends under its durable armed authority before any attendee row exists", async () => {
+  it("a callback sends under its durable armed authority before any attendee row exists", async () => {
     const verify = await observePaymentSeam();
     const reference = taggedPaymentReference("pi_callback_before_booking");
     const index = await paymentReferenceIndex(reference);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   modifierAccount,
@@ -37,7 +37,7 @@ import {
 } from "#test-utils/processed-payments.ts";
 
 describeWithEnv("db > createBookingAtomic", { db: true }, () => {
-  test("posts legs, consumes modifier stock, and finalizes the session in one batch", async () => {
+  it("posts legs, consumes modifier stock, and finalizes the session in one batch", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -85,7 +85,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     expect(await storedEventGroup(attendeeId)).toBe(plan.legs[0]!.eventGroup);
   });
 
-  test("refuses payment provenance that does not match the encrypted payment id", async () => {
+  it("refuses payment provenance that does not match the encrypted payment id", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -123,7 +123,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     ).toBe(null);
   });
 
-  test("returns 'sold-out' and writes nothing when a chosen modifier is sold out", async () => {
+  it("returns 'sold-out' and writes nothing when a chosen modifier is sold out", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -158,7 +158,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     );
   });
 
-  test("returns capacity_exceeded (not sold-out) when the listing is full", async () => {
+  it("returns capacity_exceeded (not sold-out) when the listing is full", async () => {
     const listing = await createTestListing({
       maxAttendees: 0,
       unitPrice: 500,
@@ -172,7 +172,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     await expectCapacityExceeded(plan, listing.id, 500, 0);
   });
 
-  test("creates the attendee with no legs, stamp, or finalize for an empty plan", async () => {
+  it("creates the attendee with no legs, stamp, or finalize for an empty plan", async () => {
     const listing = await createTestListing({ maxAttendees: 5, unitPrice: 0 });
     const { plan } = await buildPlan({
       eventId: "free-1",
@@ -197,7 +197,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     expect(await storedEventGroup(ok.attendees[0]!.id)).toBe("");
   });
 
-  test("postBookingLegsTx stamps a one-leg owed booking's event group", async () => {
+  it("postBookingLegsTx stamps a one-leg owed booking's event group", async () => {
     // The transactional poster (owed bookings, manual adds) — distinct from
     // the batch path above. An owed booking posts exactly one sale leg, so
     // the stamp must come from the first (only) leg.
@@ -232,7 +232,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     expect(await accountBalance(attendeeAccount(attendeeId))).toBe(-500);
   });
 
-  test("postBookingLegsTx leaves the stamp empty and posts nothing for no legs", async () => {
+  it("postBookingLegsTx leaves the stamp empty and posts nothing for no legs", async () => {
     const listing = await createTestListing({ maxAttendees: 5, unitPrice: 0 });
     const { plan } = await buildPlan({
       eventId: "owed-empty",
@@ -255,7 +255,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     expect((await allTransfers()).length).toBe(transfersBefore);
   });
 
-  test("blames capacity, not the modifiers, when the booking fails but every modifier still has stock", async () => {
+  it("blames capacity, not the modifiers, when the booking fails but every modifier still has stock", async () => {
     const listing = await createTestListing({
       maxAttendees: 0,
       unitPrice: 500,
@@ -288,7 +288,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     await expectCapacityExceeded(plan, listing.id, 800, 0);
   });
 
-  test("refuses to create a booking when the payment event already has ledger legs", async () => {
+  it("refuses to create a booking when the payment event already has ledger legs", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,

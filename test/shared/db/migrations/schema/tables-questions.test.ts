@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { questionTables } from "#db/migrations/schema/tables-questions.ts";
 import { jsonHash } from "#test-utils/hash.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
@@ -10,11 +10,11 @@ import { sqlText } from "#test-utils/sql-text.ts";
 const QUESTION_TABLES_HASH =
   "5e9cebacfb325b872909f7aa7c766d5341b45e7d1e796f7b91fe0a13877a4dd6";
 
-test("keeps the complete question and built-site schema exact", async () => {
+it("keeps the complete question and built-site schema exact", async () => {
   expect(await jsonHash(sqlText(questionTables))).toBe(QUESTION_TABLES_HASH);
 });
 
-test("versions built-site data without the retired prune marker", () => {
+it("versions built-site data without the retired prune marker", () => {
   const builtSites = questionTables.find(([name]) => name === "built_sites");
   if (!builtSites) throw new Error("built_sites schema is missing");
 

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { ShownField } from "#shared/rest/field-specs.ts";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -29,7 +29,7 @@ const headerText = (header: unknown): string =>
 describe("fieldTableColumns", () => {
   beforeAll(setupAdminPageTest);
 
-  test("builds one column per field, headed by the field", () => {
+  it("builds one column per field, headed by the field", () => {
     const columns = fieldTableColumns(FIELDS, (r) => `/edit/${r.id}`);
     expect(columns.map((column) => headerText(column.header))).toEqual([
       "End date",
@@ -37,7 +37,7 @@ describe("fieldTableColumns", () => {
     ]);
   });
 
-  test("a name cell links to the record and a date cell shows its text", () => {
+  it("a name cell links to the record and a date cell shows its text", () => {
     const columns = fieldTableColumns(FIELDS, (r) => `/edit/${r.id}`);
     expect(
       columns.map((column) => String(column.cell(row, undefined, 0, [row]))),

@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   candidate,
   completedRefund,
@@ -38,7 +38,7 @@ describeWithEnv(
   "admin refund authority > ordered local writes",
   { db: true },
   () => {
-    test("waits for the provider answer before ledger and retirement", async () => {
+    it("waits for the provider answer before ledger and retirement", async () => {
       const events: string[] = [];
       const started = Promise.withResolvers<void>();
       const finish = Promise.withResolvers<void>();
@@ -81,7 +81,7 @@ describeWithEnv(
       expect(counts.refundedCount).toBe(1);
     });
 
-    test("keeps recorded row facts when authority retirement fails", async () => {
+    it("keeps recorded row facts when authority retirement fails", async () => {
       const reference = "pi_retire_crash";
       const claim = grantingRowClaim(new Map([[11, [`sess_${reference}`]]]));
       const source = provider({ refunded: new Set([reference]) });
@@ -102,7 +102,7 @@ describeWithEnv(
       expect(claim.released).toEqual([[`sess_${reference}`]]);
     });
 
-    test("a ledger throw preserves every returned row before propagating", async () => {
+    it("a ledger throw preserves every returned row before propagating", async () => {
       const active = ["pi_active"];
       const knownReturned = "pi_known_returned";
       const claim = grantingRowClaim(
@@ -130,7 +130,7 @@ describeWithEnv(
       expect(claim.released[0]).toHaveLength(2);
     });
 
-    test("a provider throw still preserves returned evidence from a sibling", async () => {
+    it("a provider throw still preserves returned evidence from a sibling", async () => {
       const active = ["pi_throw"];
       const returned = "pi_returned_after_throw";
       const returnedSession = `sess_${returned}`;

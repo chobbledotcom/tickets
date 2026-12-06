@@ -9,7 +9,7 @@
  */
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "servicing edge cases — cross-feature interactions",
   { db: true },
   () => {
-    test("a servicing hold on a listing with logistics agents does not split or assign agents", async () => {
+    it("a servicing hold on a listing with logistics agents does not split or assign agents", async () => {
       // The listing has `uses_logistics = true` and logistics agents configured;
       // a customer booking on it would split the attendee row. A servicing
       // hold must not — `split_logistics_agents` stays 0, no agents assigned.
@@ -34,7 +34,7 @@ describeWithEnv(
       await expectLogisticsDisabled(id);
     });
 
-    test("a servicing hold on a purchase_only listing is accepted (no payment required)", async () => {
+    it("a servicing hold on a purchase_only listing is accepted (no payment required)", async () => {
       // `purchase_only` listings refuse the public booking flow (no payment =
       // no booking). A servicing hold is free and admin-created, so it bypasses
       // the purchase gate — the hold must actually land on that listing (not
@@ -45,7 +45,7 @@ describeWithEnv(
       expect(event.bookings.map((b) => b.listingId)).toEqual([listing.id]);
     });
 
-    test("a servicing hold on a listing with a webhook configured does not fire the webhook", async () => {
+    it("a servicing hold on a listing with a webhook configured does not fire the webhook", async () => {
       // The listing's `webhook_url` is set; a customer booking fires it. A
       // servicing hold must not — it's not a customer event. We assert no
       // outbound fetch was made by stubbing fetch and checking call count.
@@ -59,7 +59,7 @@ describeWithEnv(
       expect(fetchStub.calls).toHaveLength(0);
     });
 
-    test("a servicing hold does not consume modifier stock or apply a modifier", async () => {
+    it("a servicing hold does not consume modifier stock or apply a modifier", async () => {
       // The listing has a price modifier (e.g. a discount); a customer booking
       // applies it. A servicing hold is free, so no modifier leg should post.
       // We assert the transfers ledger has no modifier legs after the hold.
@@ -72,7 +72,7 @@ describeWithEnv(
       expect(id).toBeGreaterThan(0);
     });
 
-    test("a servicing hold on a listing with an attached built-site assignment does not trigger site provisioning", async () => {
+    it("a servicing hold on a listing with an attached built-site assignment does not trigger site provisioning", async () => {
       // `assign_built_site = true` on a listing triggers site provisioning for
       // customer bookings. A servicing hold must not provision a site.
       const { id } = await createServicingHold({

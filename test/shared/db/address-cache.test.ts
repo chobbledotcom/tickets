@@ -5,7 +5,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   computeAddressSearchIndex,
   getCachedAddresses,
@@ -36,19 +36,19 @@ const backdateRow = async (searchIndex: string, ageMs: number) => {
 };
 
 describeWithEnv("address cache", { db: true }, () => {
-  test("stores and returns a result list by search index", async () => {
+  it("stores and returns a result list by search index", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(index, ADDRESSES);
     expect(await getCachedAddresses(index)).toEqual(ADDRESSES);
   });
 
-  test("caches an empty result list distinctly from a miss", async () => {
+  it("caches an empty result list distinctly from a miss", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "ZZ99 9ZZ");
     await storeCachedAddresses(index, []);
     expect(await getCachedAddresses(index)).toEqual([]);
   });
 
-  test("rejects invalid address shapes before storing them", async () => {
+  it("rejects invalid address shapes before storing them", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "BAD");
     await expect(
       storeCachedAddresses(
@@ -58,30 +58,30 @@ describeWithEnv("address cache", { db: true }, () => {
     ).rejects.toThrow("Invalid value for stored JSON in address_cache.results");
   });
 
-  test("misses for a search that was never cached", async () => {
+  it("misses for a search that was never cached", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "M1 1AE");
     expect(await getCachedAddresses(index)).toBeNull();
   });
 
-  test("the search index is an HMAC, not the search text", async () => {
+  it("the search index is an HMAC, not the search text", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     assert(!index.includes("SW1A"));
     assert(!index.includes("easypostcodes"));
   });
 
-  test("the same provider and search always produce the same index", async () => {
+  it("the same provider and search always produce the same index", async () => {
     const first = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     const second = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     expect(second).toBe(first);
   });
 
-  test("two providers' caches for the same search never collide", async () => {
+  it("two providers' caches for the same search never collide", async () => {
     const a = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     const b = await computeAddressSearchIndex("other-provider", "SW1A 2AA");
     expect(a).not.toBe(b);
   });
 
-  test("results are encrypted at rest", async () => {
+  it("results are encrypted at rest", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(index, ADDRESSES);
     const row = await queryOne<{ results: string }>(
@@ -91,7 +91,7 @@ describeWithEnv("address cache", { db: true }, () => {
     assert(!row!.results.includes("Downing"));
   });
 
-  test("a row cached before coordinates existed reads as a miss", async () => {
+  it("a row cached before coordinates existed reads as a miss", async () => {
     // Old rows hold a JSON array of bare line strings; serving them would pin
     // nothing for up to the whole cache window, so the next lookup re-fetches
     // the postcode with coordinates and overwrites the row instead.
@@ -100,7 +100,7 @@ describeWithEnv("address cache", { db: true }, () => {
     expect(await getCachedAddresses(index)).toBeNull();
   });
 
-  test("re-storing a search replaces the previous row", async () => {
+  it("re-storing a search replaces the previous row", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(index, [{ lat: "", line: "old line", lng: "" }]);
     await storeCachedAddresses(index, ADDRESSES);
@@ -111,21 +111,21 @@ describeWithEnv("address cache", { db: true }, () => {
     expect(count!.n).toBe(1);
   });
 
-  test("an expired row is never served, even before pruning", async () => {
+  it("an expired row is never served, even before pruning", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(index, ADDRESSES);
     await backdateRow(index, ADDRESS_CACHE_MS + 1000);
     expect(await getCachedAddresses(index)).toBeNull();
   });
 
-  test("a row just inside the window is still served", async () => {
+  it("a row just inside the window is still served", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(index, ADDRESSES);
     await backdateRow(index, ADDRESS_CACHE_MS - 60_000);
     expect(await getCachedAddresses(index)).toEqual(ADDRESSES);
   });
 
-  test("pruneAddressCache deletes only expired rows", async () => {
+  it("pruneAddressCache deletes only expired rows", async () => {
     const stale = await computeAddressSearchIndex("easypostcodes", "M1 1AE");
     const fresh = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(stale, [{ lat: "", line: "old", lng: "" }]);

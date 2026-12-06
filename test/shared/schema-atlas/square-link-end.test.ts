@@ -3,7 +3,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   LINK_END_NODES,
   type SquareLinkEndNodeId,
@@ -18,7 +18,7 @@ const stateById = (id: SquareLinkEndNodeId) => {
 };
 
 describe("square link ends atlas", () => {
-  test("declares its identity and every node's place on the map", () => {
+  it("declares its identity and every node's place on the map", () => {
     expect(squareLinkEndAtlas.id).toBe("square_link_ends");
     expect(squareLinkEndAtlas.titleKey).toBe("schema.square_link_ends.title");
     expect(squareLinkEndAtlas.introKey).toBe("schema.square_link_ends.intro");
@@ -52,13 +52,13 @@ describe("square link ends atlas", () => {
     ]);
   });
 
-  test("draws every node the machine declares, and no others", () => {
+  it("draws every node the machine declares, and no others", () => {
     expect(squareLinkEndAtlas.states.map((state) => state.id).sort()).toEqual(
       LINK_END_NODES.map((node) => node.id).sort(),
     );
   });
 
-  test("starts at the row before Square made the link", () => {
+  it("starts at the row before Square made the link", () => {
     expect(
       squareLinkEndAtlas.states
         .filter((state) => state.start === true)
@@ -66,7 +66,7 @@ describe("square link ends atlas", () => {
     ).toEqual(["unwritten"]);
   });
 
-  test("tells the operator whether the link can still take payment", () => {
+  it("tells the operator whether the link can still take payment", () => {
     expect(stateById("pending").facts).toEqual([
       {
         labelKey: "schema.square_link_ends.fact.takes_payment",
@@ -84,17 +84,17 @@ describe("square link ends atlas", () => {
     ]);
   });
 
-  test("draws an edge out of every state the run can move", () => {
+  it("draws an edge out of every state the run can move", () => {
     for (const id of ["unwritten", "pending", "ending"] as const) {
       expect(stateById(id).edges.length, id).toBeGreaterThan(0);
     }
   });
 
-  test("draws no way out of a closed state", () => {
+  it("draws no way out of a closed state", () => {
     expect(stateById("gone").edges).toEqual([]);
   });
 
-  test("joins the machines the schema page folds over", () => {
+  it("joins the machines the schema page folds over", () => {
     assertArrayIncludes(
       SCHEMA_ATLAS_MACHINES.map((machine) => machine.id),
       ["square_link_ends"],

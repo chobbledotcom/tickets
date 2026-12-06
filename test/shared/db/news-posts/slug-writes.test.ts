@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { updateNewsPost } from "#db/news-posts.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
@@ -16,7 +16,7 @@ const renameNewsPost = (id: number, slug: string) =>
   });
 
 describeWithEnv("db > news post slug writes", { db: true }, () => {
-  test("concurrent updates settle as one rename and one slug conflict", async () => {
+  it("concurrent updates settle as one rename and one slug conflict", async () => {
     const first = await createTestNewsPost("First race post");
     const second = await createTestNewsPost("Second race post");
 
@@ -28,7 +28,7 @@ describeWithEnv("db > news post slug writes", { db: true }, () => {
     expectOneSlugConflict(results);
   });
 
-  test("update reports a missing post", async () => {
+  it("update reports a missing post", async () => {
     expect(await renameNewsPost(99_999, "missing-news-post")).toEqual({
       error: "notFound",
       ok: false,

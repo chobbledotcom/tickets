@@ -1,7 +1,7 @@
 /** The Subscriptions page: who subscribed, to what, and its Stripe status. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
@@ -71,14 +71,14 @@ const refundFive = (attendeeId: number) =>
   ]);
 
 describeWithEnv("server (admin subscriptions)", { db: true }, () => {
-  test("says nobody has subscribed yet", async () => {
+  it("says nobody has subscribed yet", async () => {
     expectIncludesAll(await pageHtml("/admin/subscriptions"), [
       "<title>Subscriptions",
       "Nobody has bought a subscription yet.",
     ]);
   });
 
-  test("lists each subscriber with the plan and status Stripe reported, newest first", async () => {
+  it("lists each subscriber with the plan and status Stripe reported, newest first", async () => {
     const { attendeeId: ada } = await subscribe("Ada", MONTHLY);
     const { attendeeId: bob } = await subscribe("Bob", {
       interval: "year",
@@ -107,7 +107,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  test("shows a failed checkout after its ticket was removed", async () => {
+  it("shows a failed checkout after its ticket was removed", async () => {
     const { attendeeId, listingId } = await subscribe("Ada", MONTHLY);
     await executeBatch([
       sql`UPDATE listing_attendees SET quantity = 0 WHERE attendee_id = ${attendeeId}`,
@@ -121,12 +121,12 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  test("leaves out bookings that never subscribed", async () => {
+  it("leaves out bookings that never subscribed", async () => {
     await bookOwnListing("Cy");
     expect(tableRows(await pageHtml("/admin/subscriptions"))).toEqual([]);
   });
 
-  test("a manager can open the page", async () => {
+  it("a manager can open the page", async () => {
     await subscribe("Ada", MONTHLY);
     const cookie = await createTestManagerSession();
     expect(await pageHtml("/admin/subscriptions", cookie)).toContain(
@@ -134,7 +134,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     );
   });
 
-  test("shows the owner a cancel button only for a subscription that still charges", async () => {
+  it("shows the owner a cancel button only for a subscription that still charges", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await subscribe("Bob", { ...MONTHLY, status: "canceled" });
     const html = await pageHtml("/admin/subscriptions");
@@ -151,7 +151,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     expect(bob).not.toContain("Cancel subscription");
   });
 
-  test("shows a manager no cancel button and no warning", async () => {
+  it("shows a manager no cancel button and no warning", async () => {
     await subscribe("Ada", MONTHLY);
     const html = await pageHtml(
       "/admin/subscriptions",
@@ -161,7 +161,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     expect(html).not.toContain("Warning: cancelling");
   });
 
-  test("shows the owner each subscriber's payments, linked to their ledger", async () => {
+  it("shows the owner each subscriber's payments, linked to their ledger", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     await renew("sub_ada");
     await postAttendeePayment(attendeeId);
@@ -178,7 +178,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  test("shows a subscriber with no payment as none", async () => {
+  it("shows a subscriber with no payment as none", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     expectIncludesAll(tableRows(await pageHtml("/admin/subscriptions"))[0]!, [
       `<a href="/admin/ledger/attendee/${attendeeId}">0</a>`,
@@ -187,7 +187,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  test("counts only the payments of each subscriber", async () => {
+  it("counts only the payments of each subscriber", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     const bob = await subscribe("Bob", MONTHLY);
     await postAttendeePayment(ada.attendeeId);
@@ -200,7 +200,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     );
   });
 
-  test("takes each refund off the total paid, but not off the count", async () => {
+  it("takes each refund off the total paid, but not off the count", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     await renew("sub_ada");
     await postAttendeePayment(attendeeId);
@@ -212,7 +212,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  test("does not count a charge that the owner adds as a payment", async () => {
+  it("does not count a charge that the owner adds as a payment", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     await postAttendeePayment(attendeeId, "5.00", "manual_attendee_charge");
     expectIncludesAll(tableRows(await pageHtml("/admin/subscriptions"))[0]!, [
@@ -221,7 +221,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  test("shows a manager no payments and no ledger link", async () => {
+  it("shows a manager no payments and no ledger link", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     await postAttendeePayment(attendeeId);
     const html = await pageHtml(
@@ -233,7 +233,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     expect(html).not.toContain("£12.34");
   });
 
-  test("the menu links to the page only while the feature is on", async () => {
+  it("the menu links to the page only while the feature is on", async () => {
     const link = 'href="/admin/subscriptions"';
     expect(await pageHtml("/admin/")).not.toContain(link);
     await withSetting(featureSetting("subscriptions"), async () => {

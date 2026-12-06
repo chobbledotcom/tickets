@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { settings } from "#db/settings.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -54,17 +54,17 @@ describe("asset-paths", () => {
   beforeAll(setupLayoutTest);
   afterEach(resetLayoutTest);
 
-  test("pages include CSS_PATH in stylesheet link", () => {
+  it("pages include CSS_PATH in stylesheet link", () => {
     const html = adminLoginPage();
     expectIncludesAll(html, [`href="${CSS_PATH}"`, 'rel="stylesheet"']);
   });
 
-  test("pages include JS_PATH in deferred script tag", () => {
+  it("pages include JS_PATH in deferred script tag", () => {
     const html = adminLoginPage();
     expectIncludesAll(html, [`src="${JS_PATH}"`, "defer"]);
   });
 
-  test("pages link /custom.css cache-busted by the settings version", () => {
+  it("pages link /custom.css cache-busted by the settings version", () => {
     const html = adminLoginPage();
     assertStringIncludes(html, `href="/custom.css?v=${settings.version}"`);
   });
@@ -74,7 +74,7 @@ describe("Layout skip navigation", () => {
   beforeAll(setupLayoutTest);
   afterEach(resetLayoutTest);
 
-  test("renders skip-nav link targeting main-content", () => {
+  it("renders skip-nav link targeting main-content", () => {
     const html = String(
       Layout({ children: "", family: "public", title: "Test" }),
     );
@@ -87,7 +87,7 @@ describe("Layout skip navigation", () => {
     ]);
   });
 
-  test("keeps global chrome direct while grouping page regions", () => {
+  it("keeps global chrome direct while grouping page regions", () => {
     const html = String(
       Layout({
         beforeContent: Raw({ html: '<nav class="example-nav">Menu</nav>' }),
@@ -109,7 +109,7 @@ describe("Layout document shell", () => {
   beforeAll(setupLayoutTest);
   afterEach(resetLayoutTest);
 
-  test("renders the required document metadata and stylesheet contracts", () => {
+  it("renders the required document metadata and stylesheet contracts", () => {
     const html = String(
       Layout({ children: "", family: "public", title: "Test" }),
     );
@@ -122,7 +122,7 @@ describe("Layout document shell", () => {
     ]);
   });
 
-  test("renders head extras as markup", () => {
+  it("renders head extras as markup", () => {
     const extra = '<meta content="raw" name="test-extra">';
     const html = String(
       Layout({
@@ -137,7 +137,7 @@ describe("Layout document shell", () => {
     assert(!html.includes("&lt;meta"));
   });
 
-  test("applies an explicit body class without adding the iframe script", () => {
+  it("applies an explicit body class without adding the iframe script", () => {
     const html = String(
       Layout({
         bodyClass: "example-page",
@@ -154,7 +154,7 @@ describe("Layout document shell", () => {
     assert(!html.includes(IFRAME_RESIZER_CHILD_JS_PATH));
   });
 
-  test("adds the iframe script only for an iframe body class", () => {
+  it("adds the iframe script only for an iframe body class", () => {
     const html = String(
       Layout({
         bodyClass: "example iframe",
@@ -170,7 +170,7 @@ describe("Layout document shell", () => {
     ]);
   });
 
-  test("renders the configured header image with decorative semantics", () => {
+  it("renders the configured header image with decorative semantics", () => {
     settings.setForTest({ header_image_url: "header.jpg" });
     const html = String(
       Layout({ children: "", family: "public", title: "Test" }),
@@ -184,7 +184,7 @@ describe("Layout document shell", () => {
     );
   });
 
-  test("hides the configured header image in iframe mode", async () => {
+  it("hides the configured header image in iframe mode", async () => {
     settings.setForTest({ header_image_url: "header.jpg" });
     const html = await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
@@ -195,7 +195,7 @@ describe("Layout document shell", () => {
     assert(!html.includes(getImageProxyUrl("header.jpg")));
   });
 
-  test("renders the demo banner only in demo mode", () => {
+  it("renders the demo banner only in demo mode", () => {
     const normalHtml = String(
       Layout({ children: "", family: "public", title: "Test" }),
     );
@@ -208,7 +208,7 @@ describe("Layout document shell", () => {
     assertStringIncludes(demoHtml, 'class="demo-banner"');
   });
 
-  test("renders an unconsumed request flash before the page content", async () => {
+  it("renders an unconsumed request flash before the page content", async () => {
     const html = await withRequestContext(() => {
       setFlashContext({ success: "Saved from context" });
       return String(
@@ -222,7 +222,7 @@ describe("Layout document shell", () => {
     );
   });
 
-  test("does not repeat a consumed request flash", async () => {
+  it("does not repeat a consumed request flash", async () => {
     const html = await withRequestContext(() => {
       setFlashContext({ error: "Already shown" });
       consumeFlash();
@@ -240,7 +240,7 @@ describe("adminLoginPage", () => {
   beforeAll(setupLayoutTest);
   afterEach(resetLayoutTest);
 
-  test("renders login form", () => {
+  it("renders login form", () => {
     const html = adminLoginPage();
     expectIncludesAll(html, [
       "Login",
@@ -250,12 +250,12 @@ describe("adminLoginPage", () => {
     ]);
   });
 
-  test("shows error when provided", () => {
+  it("shows error when provided", () => {
     const html = adminLoginPage("Invalid password");
     expectIncludesAll(html, ["Invalid password", 'class="error"']);
   });
 
-  test("escapes error message", () => {
+  it("escapes error message", () => {
     const html = adminLoginPage("<script>evil()</script>");
     assertStringIncludes(html, "&lt;script&gt;");
   });
@@ -265,7 +265,7 @@ describe("Layout image storage marker", () => {
   beforeAll(setupLayoutTest);
   afterEach(resetLayoutTest);
 
-  test("marks the page only when the shell reports missing storage", () => {
+  it("marks the page only when the shell reports missing storage", () => {
     const marker = (imageStorageOff?: boolean): string =>
       String(
         Layout({
@@ -286,7 +286,7 @@ describe("AdminNav image storage gating", () => {
   beforeAll(setupLayoutTest);
   afterEach(resetLayoutTest);
 
-  test("shows Images only when file storage is enabled", () => {
+  it("shows Images only when file storage is enabled", () => {
     const hasImagesLink = (session: AdminSession): boolean =>
       String(AdminNav({ active: "/admin/", session })).includes(
         'href="/admin/images"',
@@ -310,7 +310,7 @@ describeWithEnv(
     beforeAll(setupLayoutTest);
     afterEach(resetLayoutTest);
 
-    test("AdminNav shows read-only banner", () => {
+    it("AdminNav shows read-only banner", () => {
       const html = String(
         AdminNav({ active: "/admin/", session: OWNER_SESSION }),
       );
@@ -320,11 +320,11 @@ describeWithEnv(
       ]);
     });
 
-    test("AdminNav read-only banner includes renewal link when RENEWAL_URL is set", async () => {
+    it("AdminNav read-only banner includes renewal link when RENEWAL_URL is set", async () => {
       await expectRenewalLink();
     });
 
-    test("ticketPage hides booking form in read-only mode", () => {
+    it("ticketPage hides booking form in read-only mode", () => {
       const listing = testListingWithCount({ attendeeCount: 0 });
       const html = ticketPage({
         dates: [],
@@ -348,18 +348,18 @@ describeWithEnv(
     beforeAll(setupLayoutTest);
     afterEach(resetLayoutTest);
 
-    test("AdminNav shows warning banner before expiry", () => {
+    it("AdminNav shows warning banner before expiry", () => {
       const html = String(
         AdminNav({ active: "/admin/", session: OWNER_SESSION }),
       );
       expectIncludesAll(html, ["read-only-banner-warning", "expires on"]);
     });
 
-    test("AdminNav warning banner includes renewal link when RENEWAL_URL is set", async () => {
+    it("AdminNav warning banner includes renewal link when RENEWAL_URL is set", async () => {
       await expectRenewalLink();
     });
 
-    test("AdminNav warning banner falls back when the cutoff date cannot be displayed", () => {
+    it("AdminNav warning banner falls back when the cutoff date cannot be displayed", () => {
       const original = Date.prototype.toLocaleDateString;
       Date.prototype.toLocaleDateString = () => "";
       try {

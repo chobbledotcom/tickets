@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   addMissingSiteSecrets,
   expectedSiteSecrets,
@@ -57,7 +57,7 @@ describeWithEnv(
       }
     };
 
-    test("reports no pair conflict when the site holds neither key", async () => {
+    it("reports no pair conflict when the site holds neither key", async () => {
       await withMocks(
         () => stubEdgeScriptSecrets([]),
         async () => {
@@ -69,7 +69,7 @@ describeWithEnv(
       );
     });
 
-    test("reports the pair conflict from either half of the pair", async () => {
+    it("reports the pair conflict from either half of the pair", async () => {
       for (const absent of ["BOTPOISON_SECRET_KEY", "BOTPOISON_PUBLIC_KEY"]) {
         await withMocks(
           () => stubEdgeScriptSecrets(presentExcept(absent)),
@@ -84,7 +84,7 @@ describeWithEnv(
       }
     });
 
-    test("refuses to complete a pair the site holds half of", async () => {
+    it("refuses to complete a pair the site holds half of", async () => {
       const { calls, result } = await backfillHalfPair(false);
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -98,7 +98,7 @@ describeWithEnv(
       expect(calls).toEqual([]);
     });
 
-    test("completes the pair when the operator confirms", async () => {
+    it("completes the pair when the operator confirms", async () => {
       const { calls, result } = await backfillHalfPair(true);
       expect(result).toEqual({ added: ["BOTPOISON_SECRET_KEY"], ok: true });
       // Only the missing half is written; the held half is never touched.

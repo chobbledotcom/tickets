@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   adminLoginPageHref,
   adminReturnPath,
@@ -90,13 +90,13 @@ const REFUSED: readonly RefusedClass[] = [
 ];
 
 describe("the admin login return target", () => {
-  test("keeps a safe admin path, with its query", () => {
+  it("keeps a safe admin path, with its query", () => {
     for (const [input, expected] of ACCEPTED) {
       expect(adminReturnPath(input), input).toBe(expected);
     }
   });
 
-  test("refuses every attack shape and off-admin value", () => {
+  it("refuses every attack shape and off-admin value", () => {
     for (const [attack, values] of REFUSED) {
       for (const value of values) {
         expect(adminReturnPath(value), `${attack}: ${value}`).toBeNull();
@@ -104,13 +104,13 @@ describe("the admin login return target", () => {
     }
   });
 
-  test("refuses a missing target", () => {
+  it("refuses a missing target", () => {
     expect(adminReturnPath(null)).toBeNull();
     expect(adminReturnPath(undefined)).toBeNull();
     expect(adminReturnPath("")).toBeNull();
   });
 
-  test("reads the target from the login page's address", () => {
+  it("reads the target from the login page's address", () => {
     const carried = new Request(
       `http://localhost/admin?${RETURN_URL_PARAM}=${encodeURIComponent(
         "/admin/listings/12?tab=notes",
@@ -127,7 +127,7 @@ describe("the admin login return target", () => {
     ).toBe(null);
   });
 
-  test("reads the target the auth gate hands over, with its query", () => {
+  it("reads the target the auth gate hands over, with its query", () => {
     expect(
       returnPathFromRequest(
         new Request("http://localhost/admin/listings/12?tab=notes"),
@@ -138,7 +138,7 @@ describe("the admin login return target", () => {
     ).toBe("/admin/listings/12");
   });
 
-  test("hands over a target only for a navigable GET request", () => {
+  it("hands over a target only for a navigable GET request", () => {
     // Only a GET is navigable after login: a POST-only path would answer 404
     // when the browser follows the redirect with GET.
     const target = "http://localhost/admin/listings/12";
@@ -153,7 +153,7 @@ describe("the admin login return target", () => {
     );
   });
 
-  test("keeps a query value's encoded characters through the login round trip", () => {
+  it("keeps a query value's encoded characters through the login round trip", () => {
     // The gate hands the raw path to the login page, the page hides it in
     // the form, and the form's value is checked again on POST. The filter
     // value A%26B must still parse as one value A&B after login, and a
@@ -167,7 +167,7 @@ describe("the admin login return target", () => {
     }
   });
 
-  test("encodes the target into the login page's address", () => {
+  it("encodes the target into the login page's address", () => {
     expect(adminLoginPageHref(null)).toBe("/admin");
     expect(adminLoginPageHref("/admin/listings/12")).toBe(
       "/admin?return_url=%2Fadmin%2Flistings%2F12",

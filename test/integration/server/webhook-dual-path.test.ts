@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
@@ -140,7 +140,7 @@ const expectSavedAndRefunded = () =>
   );
 
 describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => {
-  test("stores one placeholder per path and refunds when capacity fails", async () => {
+  it("stores one placeholder per path and refunds when capacity fails", async () => {
     await setupStripe();
     // One spot only: the two-path order (2 units) can never be honoured.
     const { group, listing } = await paidBundle(
@@ -162,7 +162,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     await expectDualPathRefused(listing, group, stubs);
   });
 
-  test("package concealment does not invalidate its standalone path", async () => {
+  it("package concealment does not invalidate its standalone path", async () => {
     await setupStripe();
     const { group, listing } = await paidBundle(
       "Quiet Bundle",
@@ -198,7 +198,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     }
   });
 
-  test("a non-first line deleted mid-checkout keeps a ghost for EVERY signed line", async () => {
+  it("a non-first line deleted mid-checkout keeps a ghost for EVERY signed line", async () => {
     await setupStripe();
     const { group, listing } = await paidBundle(
       "Ghost Bundle",
@@ -257,7 +257,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     }
   });
 
-  test("a paid order folding a child AND buying its surplus standalone books both paths", async () => {
+  it("a paid order folding a child AND buying its surplus standalone books both paths", async () => {
     await setupStripe();
     const parent = await createTestListing({
       maxAttendees: 10,
@@ -325,7 +325,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     }
   });
 
-  test("surplus standalone units of a folded child fail closed when its flag clears", async () => {
+  it("surplus standalone units of a folded child fail closed when its flag clears", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,

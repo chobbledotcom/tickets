@@ -4,7 +4,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { adminApiRoutes } from "#routes/admin/api.ts";
 import { apiRoutes } from "#routes/api/index.ts";
@@ -24,13 +24,13 @@ import {
 describe("every documented endpoint", () => {
   const allEndpoints = [...PUBLIC_API_ENDPOINTS, ...ADMIN_API_ENDPOINTS];
 
-  test("all endpoint responses are valid JSON", () => {
+  it("all endpoint responses are valid JSON", () => {
     for (const endpoint of allEndpoints) {
       expect(() => JSON.parse(endpoint.response)).not.toThrow();
     }
   });
 
-  test("all endpoint requests (when present) are valid JSON", () => {
+  it("all endpoint requests (when present) are valid JSON", () => {
     for (const endpoint of allEndpoints) {
       if (endpoint.request) {
         expect(() => JSON.parse(endpoint.request!)).not.toThrow();
@@ -38,7 +38,7 @@ describe("every documented endpoint", () => {
     }
   });
 
-  test("public listing list response uses PublicListing shape", () => {
+  it("public listing list response uses PublicListing shape", () => {
     const listEndpoint = documented(
       PUBLIC_API_ENDPOINTS,
       "GET",
@@ -56,7 +56,7 @@ describe("every documented endpoint", () => {
       documented(PUBLIC_API_ENDPOINTS, "GET", "/api/packages/:slug").response,
     ).package.slug;
 
-  test("the listing list also shows the packages on sale", () => {
+  it("the listing list also shows the packages on sale", () => {
     // A caller browsing what is for sale gets bundles as well as listings, so
     // an example showing only listings hides half the answer.
     const parsed = JSON.parse(
@@ -72,7 +72,7 @@ describe("every documented endpoint", () => {
     }
   });
 
-  test("the single listing example is one the endpoint could send", () => {
+  it("the single listing example is one the endpoint could send", () => {
     const listing = JSON.parse(
       documented(PUBLIC_API_ENDPOINTS, "GET", "/api/listings/:slug").response,
     ).listing;
@@ -81,7 +81,7 @@ describe("every documented endpoint", () => {
     expect(() => v.parse(PublicListingDetailSchema, listing)).not.toThrow();
   });
 
-  test("only a listing sold by the day offers dates to choose", () => {
+  it("only a listing sold by the day offers dates to choose", () => {
     const listing = JSON.parse(
       documented(PUBLIC_API_ENDPOINTS, "GET", "/api/listings/:slug").response,
     ).listing;
@@ -91,7 +91,7 @@ describe("every documented endpoint", () => {
     expect("availableDates" in listing).toBe(listing.listingType === "daily");
   });
 
-  test("toggling a listing answers with the state it was moved to", () => {
+  it("toggling a listing answers with the state it was moved to", () => {
     const stateAfter = (action: string) =>
       JSON.parse(
         documented(
@@ -105,7 +105,7 @@ describe("every documented endpoint", () => {
     expect(stateAfter("reactivate")).toBe(true);
   });
 
-  test("the documented create answer echoes the body created instant", () => {
+  it("the documented create answer echoes the body created instant", () => {
     // The answer example is the booking the body example creates, so a caller
     // copying both reads one business time, not two.
     const endpoint = documented(
@@ -118,7 +118,7 @@ describe("every documented endpoint", () => {
     expect(answered).toBe(requested);
   });
 
-  test("a child rename answer changes one item's text and keeps the rest", () => {
+  it("a child rename answer changes one item's text and keeps the rest", () => {
     const renames = [
       {
         base: "/api/admin/attributes/:attributeId",
@@ -157,7 +157,7 @@ describe("every documented endpoint", () => {
     }
   });
 
-  test("no documented request asks for a blank or zero value", () => {
+  it("no documented request asks for a blank or zero value", () => {
     // Every value in a request example is something a caller would copy, so an
     // empty name or a zero quantity would be a request the endpoint refuses.
     const blanks = allEndpoints
@@ -174,7 +174,7 @@ describe("every documented endpoint", () => {
     expect(blanks).toEqual([]);
   });
 
-  test("documented JSON is indented so it can be read", () => {
+  it("documented JSON is indented so it can be read", () => {
     for (const endpoint of allEndpoints) {
       for (const body of [endpoint.request, endpoint.response]) {
         if (body === undefined) continue;
@@ -183,13 +183,13 @@ describe("every documented endpoint", () => {
     }
   });
 
-  test("every endpoint has a description", () => {
+  it("every endpoint has a description", () => {
     for (const endpoint of allEndpoints) {
       expect(endpoint.description.length).toBeGreaterThan(0);
     }
   });
 
-  test("every public API route has an OPTIONS preflight route", () => {
+  it("every public API route has an OPTIONS preflight route", () => {
     const routes = Object.keys(apiRoutes);
     const preflights = new Set(
       routes
@@ -205,7 +205,7 @@ describe("every documented endpoint", () => {
     expect([...preflights]).toEqual([]);
   });
 
-  test("every public API route has a documented endpoint", () => {
+  it("every public API route has a documented endpoint", () => {
     const documentedPaths = PUBLIC_API_ENDPOINTS.map(
       (e: EndpointDoc) => `${e.method} ${e.path}`,
     );
@@ -216,7 +216,7 @@ describe("every documented endpoint", () => {
     expect(documentedPaths.sort()).toEqual(expected.sort());
   });
 
-  test("every admin API route has a documented endpoint", () => {
+  it("every admin API route has a documented endpoint", () => {
     const documentedPaths = ADMIN_API_ENDPOINTS.map(
       (e: EndpointDoc) => `${e.method} ${e.path}`,
     );

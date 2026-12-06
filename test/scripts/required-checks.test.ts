@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   driftFindings,
@@ -28,15 +28,15 @@ const liveRules = [
 ];
 
 describe("required checks", () => {
-  test("reads the required contexts and ignores the other rules", () => {
+  it("reads the required contexts and ignores the other rules", () => {
     expect(requiredContexts(liveRules)).toEqual(["checks", "test"]);
   });
 
-  test("reads a ruleset with no status-check rule as an empty list", () => {
+  it("reads a ruleset with no status-check rule as an empty list", () => {
     expect(requiredContexts([{ type: "creation" }])).toEqual([]);
   });
 
-  test("rejects a response whose check has no context name", () => {
+  it("rejects a response whose check has no context name", () => {
     expect(() =>
       requiredContexts([
         {
@@ -47,11 +47,11 @@ describe("required checks", () => {
     ).toThrow();
   });
 
-  test("rejects a response that is not a list of rules", () => {
+  it("rejects a response that is not a list of rules", () => {
     expect(() => requiredContexts({ type: "creation" })).toThrow();
   });
 
-  test("finds no drift when the manifest and the ruleset agree", () => {
+  it("finds no drift when the manifest and the ruleset agree", () => {
     expect(
       driftFindings({
         expected: ["checks", "test"],
@@ -60,13 +60,13 @@ describe("required checks", () => {
     ).toEqual([]);
   });
 
-  test("reports a manifest check the ruleset does not require", () => {
+  it("reports a manifest check the ruleset does not require", () => {
     expect(driftFindings({ expected: ["checks"], required: [] })).toEqual([
       'scripts/required-checks/checks.json [required-check]: "checks" is in the manifest but the main ruleset does not require it — add the required status check in repository Settings, or remove it from the manifest.',
     ]);
   });
 
-  test("reports a required check the manifest does not list", () => {
+  it("reports a required check the manifest does not list", () => {
     expect(driftFindings({ expected: [], required: ["e2e-payments"] })).toEqual(
       [
         'scripts/required-checks/checks.json [required-check]: "e2e-payments" is required by the main ruleset but missing from the manifest — add it to the manifest, or remove the required status check in repository Settings.',
@@ -74,7 +74,7 @@ describe("required checks", () => {
     );
   });
 
-  test("reports a renamed context as one missing and one extra name", () => {
+  it("reports a renamed context as one missing and one extra name", () => {
     const found = driftFindings({
       expected: ["checks"],
       required: ["unit-checks"],
@@ -84,7 +84,7 @@ describe("required checks", () => {
     expect(found[1]).toContain('"unit-checks"');
   });
 
-  test("passes when the ruleset requires exactly the manifest names", () => {
+  it("passes when the ruleset requires exactly the manifest names", () => {
     const lines: string[] = [];
     const errors: string[] = [];
     const code = runRequiredChecksCheck({
@@ -102,7 +102,7 @@ describe("required checks", () => {
     ]);
   });
 
-  test("fails and names each drifted name", () => {
+  it("fails and names each drifted name", () => {
     const errors: string[] = [];
     const code = runRequiredChecksCheck({
       expected: ["checks"],
@@ -113,15 +113,15 @@ describe("required checks", () => {
     expect(errors.filter((line) => line.includes('"test"'))).toHaveLength(1);
   });
 
-  test("rejects a manifest entry with no name", () => {
+  it("rejects a manifest entry with no name", () => {
     expect(() => v.parse(manifestSchema, ["checks", ""])).toThrow();
   });
 
-  test("rejects a manifest that lists one check twice", () => {
+  it("rejects a manifest that lists one check twice", () => {
     expect(() => v.parse(manifestSchema, ["checks", "checks"])).toThrow();
   });
 
-  test("records the checks the merge queue requires", async () => {
+  it("records the checks the merge queue requires", async () => {
     const manifest = v.parse(
       manifestSchema,
       JSON.parse(
@@ -134,7 +134,7 @@ describe("required checks", () => {
     expect(manifest).toEqual(["checks", "specs", "test"]);
   });
 
-  test("lists no name a workflow job cannot emit", async () => {
+  it("lists no name a workflow job cannot emit", async () => {
     // A manifest name no job emits would hold the merge queue for a check
     // that never runs — the silent-drift class issue #2671 names. The
     // live-ruleset gate holds the manifest to Settings; this holds it to the

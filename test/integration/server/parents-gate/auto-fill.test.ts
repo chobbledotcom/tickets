@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -16,7 +16,7 @@ describeWithEnv(
   "server > parents gate > sole-child auto-fill",
   { db: true, triggers: true },
   () => {
-    test("a single bookable child auto-selects and folds into a free booking", async () => {
+    it("a single bookable child auto-selects and folds into a free booking", async () => {
       const { parent, child } = await makeParent({
         children: [{ maxQuantity: 5 }],
         parent: { maxQuantity: 5 },
@@ -34,7 +34,7 @@ describeWithEnv(
       expect(childRows[0]?.quantity).toBe(2);
     });
 
-    test("a sole child whose cap exceeds the chosen parent qty books at the parent qty", async () => {
+    it("a sole child whose cap exceeds the chosen parent qty books at the parent qty", async () => {
       // When the sole child's cap (5) exceeds the chosen
       // parent quantity (1), the render must NOT post a fixed child quantity — that
       // would over-submit a total of 5 and the fold would reject it as 'too many'.
@@ -57,7 +57,7 @@ describeWithEnv(
       expect(childRows[0]?.quantity).toBe(1);
     });
 
-    test("the /calculate quote for a sole-child parent below the child cap succeeds", async () => {
+    it("the /calculate quote for a sole-child parent below the child cap succeeds", async () => {
       // The live quote runs the same fold; a form that posted the child's max as
       // the quantity would fail identically ('too many').
       const { parent } = await makeParent({
@@ -75,7 +75,7 @@ describeWithEnv(
       assertStringIncludes(fragment, "£15");
     });
 
-    test("a sole pay-more child auto-fills and still collects its price without a posted qty", async () => {
+    it("a sole pay-more child auto-fills and still collects its price without a posted qty", async () => {
       // The informational sole-child render posts NO `child_qty_*` field, yet the
       // pay-more price input is still rendered and the fold auto-fills the child
       // to the parent quantity and charges the submitted custom price.
@@ -95,7 +95,7 @@ describeWithEnv(
       assertStringIncludes(html, "£30");
     });
 
-    test("the /calculate quote includes the auto-selected child", async () => {
+    it("the /calculate quote includes the auto-selected child", async () => {
       const { parent } = await makeParent({
         children: [{ maxPrice: 0, unitPrice: 1500 }],
       });

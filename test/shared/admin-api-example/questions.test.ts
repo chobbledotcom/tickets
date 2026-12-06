@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { QUESTION_ENDPOINTS } from "#shared/admin-api-example/questions.ts";
 import { documentedBodies, documentedRoutes } from "./helpers.ts";
 
@@ -55,7 +55,7 @@ const booking = (
 });
 
 describe("documented question endpoints", () => {
-  test("every question route and every answer route is documented in order", () => {
+  it("every question route and every answer route is documented in order", () => {
     expect(documentedRoutes(QUESTION_ENDPOINTS)).toEqual([
       `GET ${QUESTIONS}`,
       `GET ${ONE_QUESTION}`,
@@ -69,7 +69,7 @@ describe("documented question endpoints", () => {
     ]);
   });
 
-  test("every route says what it does, and names the owner as its only caller", () => {
+  it("every route says what it does, and names the owner as its only caller", () => {
     const vague = QUESTION_ENDPOINTS.filter(
       ({ description }) => !description.includes("(owner only"),
     );
@@ -77,7 +77,7 @@ describe("documented question endpoints", () => {
     expect(vague).toEqual([]);
   });
 
-  test("the question reads answer with the example question", () => {
+  it("the question reads answer with the example question", () => {
     expect(bodiesOf("GET", QUESTIONS).response).toEqual({
       questions: [QUESTION],
     });
@@ -86,7 +86,7 @@ describe("documented question endpoints", () => {
     });
   });
 
-  test("a question create, update, and delete carry the documented bodies", () => {
+  it("a question create, update, and delete carry the documented bodies", () => {
     const created = {
       answer_level: "booking",
       assign_all: false,
@@ -108,7 +108,7 @@ describe("documented question endpoints", () => {
     });
   });
 
-  test("the bookings read shows two bookings, newest first", () => {
+  it("the bookings read shows two bookings, newest first", () => {
     expect(bodiesOf("GET", `${ONE_QUESTION}/bookings`).response).toEqual({
       bookings: [
         booking([21, "Small"], 7, "2026-06-01T09:00:00.000Z", [4]),
@@ -117,7 +117,7 @@ describe("documented question endpoints", () => {
     });
   });
 
-  test("an answer add, rename, and delete carry the documented bodies", () => {
+  it("an answer add, rename, and delete carry the documented bodies", () => {
     expect(bodiesOf("POST", ANSWERS)).toEqual({
       request: { text: "Medium" },
       response: {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   formatPushPrompt,
@@ -41,7 +41,7 @@ const runPushPrompt = (
   });
 
 describe("precommit push prompt", () => {
-  test("builds prompt context for a clean branch with unpushed commits", async () => {
+  it("builds prompt context for a clean branch with unpushed commits", async () => {
     const run = spy(
       runFrom([
         capturedOk("true\n"),
@@ -77,7 +77,7 @@ describe("precommit push prompt", () => {
     ]);
   });
 
-  test("uses origin main as a fallback when no upstream exists", async () => {
+  it("uses origin main as a fallback when no upstream exists", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -97,7 +97,7 @@ describe("precommit push prompt", () => {
     });
   });
 
-  test("assumes one unpushed commit when no comparison ref exists", async () => {
+  it("assumes one unpushed commit when no comparison ref exists", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -116,30 +116,30 @@ describe("precommit push prompt", () => {
     });
   });
 
-  test("does not build context outside a git work tree", async () => {
+  it("does not build context outside a git work tree", async () => {
     const run = (_cmd: string[]): Promise<CapturedOutput> =>
       Promise.resolve(fail(128));
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context when the worktree is dirty", async () => {
+  it("does not build context when the worktree is dirty", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(" M scripts/precommit.ts\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context when there is no commit message", async () => {
+  it("does not build context when there is no commit message", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
       capturedOk("\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context when there are no unpushed commits", async () => {
+  it("does not build context when there are no unpushed commits", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -147,10 +147,10 @@ describe("precommit push prompt", () => {
       capturedOk("origin/feature\n"),
       capturedOk("0\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context when unpushed count is blank", async () => {
+  it("does not build context when unpushed count is blank", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -158,10 +158,10 @@ describe("precommit push prompt", () => {
       capturedOk("origin/feature\n"),
       capturedOk("\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context when unpushed count is invalid", async () => {
+  it("does not build context when unpushed count is invalid", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -169,10 +169,10 @@ describe("precommit push prompt", () => {
       capturedOk("origin/feature\n"),
       capturedOk("many\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context without an origin remote", async () => {
+  it("does not build context without an origin remote", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -182,10 +182,10 @@ describe("precommit push prompt", () => {
       fail(128),
       capturedOk("feature\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("does not build context for a detached head", async () => {
+  it("does not build context for a detached head", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk(""),
@@ -195,10 +195,10 @@ describe("precommit push prompt", () => {
       capturedOk("git@github.com:chobbledotcom/tickets.git\n"),
       capturedOk("HEAD\n"),
     ]);
-    await expect(getPushPromptContext(run)).resolves.toBeUndefined();
+    await expect(getPushPromptContext(run)).resolves.toBe(undefined);
   });
 
-  test("formats push prompts with commit counts and subjects", () => {
+  it("formats push prompts with commit counts and subjects", () => {
     expect(
       formatPushPrompt({
         branchName: "feature",
@@ -221,14 +221,14 @@ describe("precommit push prompt", () => {
     );
   });
 
-  test("accepts only explicit yes answers", () => {
+  it("accepts only explicit yes answers", () => {
     expect(shouldPushFromAnswer("y\n")).toBe(true);
     expect(shouldPushFromAnswer("YES")).toBe(true);
     expect(shouldPushFromAnswer("no")).toBe(false);
     expect(shouldPushFromAnswer("")).toBe(false);
   });
 
-  test("skips pushing when not interactive", async () => {
+  it("skips pushing when not interactive", async () => {
     const push = spy((_cmd: string[]) => Promise.resolve(capturedOk()));
     await expect(
       runPushPrompt({ isInteractive: () => false, push }),
@@ -236,13 +236,13 @@ describe("precommit push prompt", () => {
     expect(push.calls.length).toBe(0);
   });
 
-  test("skips pushing when there is no prompt context", async () => {
+  it("skips pushing when there is no prompt context", async () => {
     const push = spy((_cmd: string[]) => Promise.resolve(capturedOk()));
     await expect(runPushPrompt({ push })).resolves.toBe(true);
     expect(push.calls.length).toBe(0);
   });
 
-  test("skips pushing when the user declines", async () => {
+  it("skips pushing when the user declines", async () => {
     const push = spy((_cmd: string[]) => Promise.resolve(capturedOk()));
     await expect(
       runPushPrompt({
@@ -254,7 +254,7 @@ describe("precommit push prompt", () => {
     expect(push.calls.length).toBe(0);
   });
 
-  test("pushes when the user confirms", async () => {
+  it("pushes when the user confirms", async () => {
     const push = spy((_cmd: string[]) => Promise.resolve(capturedOk()));
     await expect(
       runPushPrompt({ push, run: runFrom(pushReady()) }),
@@ -262,7 +262,7 @@ describe("precommit push prompt", () => {
     expect(push.calls.map((call) => call.args[0])).toEqual([["git", "push"]]);
   });
 
-  test("reports push failure", async () => {
+  it("reports push failure", async () => {
     await expect(
       runPushPrompt({
         push: () => Promise.resolve(fail(1)),

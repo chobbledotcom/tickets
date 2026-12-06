@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { durationWords } from "#shared/format-units.ts";
 import {
@@ -23,7 +23,7 @@ const sectionById = (id: string) => {
 };
 
 describe("accounts guide schema", () => {
-  test("keeps every account section in its intended order", () => {
+  it("keeps every account section in its intended order", () => {
     expect(sections.map(({ id, titleKey }) => ({ id, titleKey }))).toEqual([
       { id: "user-classes", titleKey: "users_and_permissions" },
       { id: "login-security", titleKey: "login_security" },
@@ -35,7 +35,7 @@ describe("accounts guide schema", () => {
     ]);
   });
 
-  test("names every user class the invite form offers, in role order", () => {
+  it("names every user class the invite form offers, in role order", () => {
     const faqs = sectionById("user-classes").entries.map((entry) =>
       typeof entry === "string" ? entry : false,
     );
@@ -49,7 +49,7 @@ describe("accounts guide schema", () => {
     ]);
   });
 
-  test("renders the scanner answer with the role's reach and its limits", () => {
+  it("renders the scanner answer with the role's reach and its limits", () => {
     const html = String(renderGuideSections([sectionById("user-classes")]));
     const question = t("guide.q.scanner_role");
     const answerStart = html.indexOf(question);
@@ -65,7 +65,7 @@ describe("accounts guide schema", () => {
     ]);
   });
 
-  test("renders the webhook answer with its developer framing", () => {
+  it("renders the webhook answer with its developer framing", () => {
     const html = String(renderGuideSections([sectionById("webhooks")]));
     expectIncludesAll(html, [
       "sent as JSON — a text shape",
@@ -74,7 +74,7 @@ describe("accounts guide schema", () => {
     ]);
   });
 
-  test("renders the lockout answer with the attempt count and the minutes", () => {
+  it("renders the lockout answer with the attempt count and the minutes", () => {
     const html = String(renderGuideSections([sectionById("login")]));
     expectIncludesAll(html, [
       `After <strong>${MAX_LOGIN_ATTEMPTS} wrong tries</strong>`,
@@ -84,7 +84,7 @@ describe("accounts guide schema", () => {
     ]);
   });
 
-  test("states the session length the site actually uses", () => {
+  it("states the session length the site actually uses", () => {
     const html = String(renderGuideSections([sectionById("login")]));
     assertStringIncludes(
       html,
@@ -92,7 +92,7 @@ describe("accounts guide schema", () => {
     );
   });
 
-  test("states the login security lengths the site actually uses", () => {
+  it("states the login security lengths the site actually uses", () => {
     const html = String(renderGuideSections([sectionById("login-security")]));
     expectIncludesAll(html, [
       `blocked from logging in for <strong>${durationWords(

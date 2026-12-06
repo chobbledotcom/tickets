@@ -1,6 +1,6 @@
 import { LibsqlError } from "@libsql/client";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   classifyDatabaseError,
   DATABASE_RETRY,
@@ -17,7 +17,7 @@ import {
  * examples.
  */
 describe("db > error kinds", () => {
-  test("the classifier maps the real event messages to their kinds", () => {
+  it("the classifier maps the real event messages to their kinds", () => {
     expect(
       classifyDatabaseError(new Error("SQLITE_BUSY: database is locked")),
     ).toBe("locked");
@@ -56,7 +56,7 @@ describe("db > error kinds", () => {
     ).toBe("transport-send");
   });
 
-  test("the classifier leaves lookalikes and application errors as other", () => {
+  it("the classifier leaves lookalikes and application errors as other", () => {
     // A plain Error quoting a transient status never passed through the
     // libsql client, so it is not an upstream answer.
     expect(
@@ -71,7 +71,7 @@ describe("db > error kinds", () => {
     ).toBe("other");
   });
 
-  test("isDatabaseError says which errors the database layer raised", () => {
+  it("isDatabaseError says which errors the database layer raised", () => {
     expect(isDatabaseError(new Error("SQLITE_BUSY: database is locked"))).toBe(
       true,
     );
@@ -95,7 +95,7 @@ describe("db > error kinds", () => {
     ).toBe(false);
   });
 
-  test("the retry table says what replays on a read and on a write", () => {
+  it("the retry table says what replays on a read and on a write", () => {
     expect(DATABASE_RETRY).toEqual({
       locked: { read: "ladder", write: "ladder" },
       other: { read: 0, write: 0 },
@@ -105,7 +105,7 @@ describe("db > error kinds", () => {
     });
   });
 
-  test("a transport report groups by kind and route, another error does not", () => {
+  it("a transport report groups by kind and route, another error does not", () => {
     expect(
       databaseErrorFingerprint(
         "transport-send",
@@ -141,9 +141,9 @@ describe("db > error kinds", () => {
         "GET",
         "/",
       ),
-    ).toBeUndefined();
-    expect(
-      databaseErrorFingerprint("other", "E_CDN_REQUEST", "GET", "/"),
-    ).toBeUndefined();
+    ).toBe(undefined);
+    expect(databaseErrorFingerprint("other", "E_CDN_REQUEST", "GET", "/")).toBe(
+      undefined,
+    );
   });
 });

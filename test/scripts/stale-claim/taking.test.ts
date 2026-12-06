@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   ageFile,
@@ -13,7 +13,7 @@ import {
 } from "#test/scripts/stale-claim/helpers.ts";
 
 describe("taking a claim", () => {
-  test("takes a free claim, writing who holds it and since when", async () => {
+  it("takes a free claim, writing who holds it and since when", async () => {
     await withClaimDir(async (path) => {
       const before = Date.now();
       await withTestClaim(path, async () => {
@@ -26,7 +26,7 @@ describe("taking a claim", () => {
     });
   });
 
-  test("refuses while somebody else's claim is fresh", async () => {
+  it("refuses while somebody else's claim is fresh", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `someone-else\n${Date.now()}`);
 
@@ -34,7 +34,7 @@ describe("taking a claim", () => {
     });
   });
 
-  test("removes and takes over a claim whose owner walked away", async () => {
+  it("removes and takes over a claim whose owner walked away", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `someone-else\n${LONG_AGO_MS}`);
 
@@ -44,16 +44,18 @@ describe("taking a claim", () => {
     });
   });
 
-  test("judges a claim by its file's age when it names no readable time", async () => {
+  it("judges a claim by its file's age when it names no readable time", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, "someone-else\nnot-a-time");
       await ageFile(path, LONG_AGO_MS);
 
-      await withTestClaim(path, doNothing);
+      expect(await withTestClaim(path, () => Promise.resolve("claimed"))).toBe(
+        "claimed",
+      );
     });
   });
 
-  test("keeps a fresh file's claim when its time has nothing after it", async () => {
+  it("keeps a fresh file's claim when its time has nothing after it", async () => {
     await withClaimDir(async (path) => {
       // A time with a newline and nothing else is not a record we ever write,
       // so the file's own age decides — and this file is new.
@@ -63,17 +65,19 @@ describe("taking a claim", () => {
     });
   });
 
-  test("takes over a claim naming a time from the very start of the clock", async () => {
+  it("takes over a claim naming a time from the very start of the clock", async () => {
     await withClaimDir(async (path) => {
       // The file was touched a moment ago, so only reading the time it
       // claims — 1970, however unlikely — can tell that it is abandoned.
       await writeClaim(path, "someone-else\n1");
 
-      await withTestClaim(path, doNothing);
+      expect(await withTestClaim(path, () => Promise.resolve("claimed"))).toBe(
+        "claimed",
+      );
     });
   });
 
-  test("leaves a freshly made claim alone while its time is unreadable", async () => {
+  it("leaves a freshly made claim alone while its time is unreadable", async () => {
     await withClaimDir(async (path) => {
       // A taker between creating the file and writing the record: the file is
       // moments old, so it is somebody's claim, not an abandoned one.
@@ -83,7 +87,7 @@ describe("taking a claim", () => {
     });
   });
 
-  test("surfaces a claim file that cannot be made at all", async () => {
+  it("surfaces a claim file that cannot be made at all", async () => {
     await withClaimDir(async (path) => {
       // Only the claim file itself is unmakeable; the takers' guard beside
       // it opens fine, so the failure under test is the claim's own.
@@ -100,7 +104,7 @@ describe("taking a claim", () => {
     });
   });
 
-  test("takes the claim when a stale one vanishes during the steal", async () => {
+  it("takes the claim when a stale one vanishes during the steal", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `someone-else\n${LONG_AGO_MS}`);
 
@@ -116,7 +120,9 @@ describe("taking a claim", () => {
         throw new Deno.errors.NotFound("already gone");
       }) as typeof Deno.remove);
 
-      await withTestClaim(path, doNothing);
+      expect(await withTestClaim(path, () => Promise.resolve("claimed"))).toBe(
+        "claimed",
+      );
     });
   });
 });

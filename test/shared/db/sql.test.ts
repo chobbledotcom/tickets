@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   sql,
   sqlCommas,
@@ -20,14 +20,14 @@ const rendered = ({ args, sql: text }: { args: unknown[]; sql: string }) => ({
 });
 
 describe("sql", () => {
-  test("keeps a template with no slot as its own text", () => {
+  it("keeps a template with no slot as its own text", () => {
     expect(rendered(sql`SELECT id FROM listings`)).toEqual({
       args: [],
       sql: "SELECT id FROM listings",
     });
   });
 
-  test("binds each value where it is written", () => {
+  it("binds each value where it is written", () => {
     expect(
       rendered(sql`SELECT id FROM listings WHERE id = ${7} AND slug = ${"a"}`),
     ).toEqual({
@@ -36,7 +36,7 @@ describe("sql", () => {
     });
   });
 
-  test("gives a repeated value one slot", () => {
+  it("gives a repeated value one slot", () => {
     expect(
       rendered(sql`SELECT ${3} AS a, ${"2026-05-01"} AS b, ${3} AS c`),
     ).toEqual({
@@ -45,14 +45,14 @@ describe("sql", () => {
     });
   });
 
-  test("keeps equal-looking values of different types apart", () => {
+  it("keeps equal-looking values of different types apart", () => {
     expect(rendered(sql`SELECT ${1}, ${"1"}, ${true}, ${1n}`)).toEqual({
       args: [1, "1", true, 1n],
       sql: "SELECT ?1, ?2, ?3, ?4",
     });
   });
 
-  test("binds null, bytes, a buffer and a date", () => {
+  it("binds null, bytes, a buffer and a date", () => {
     const bytes = new Uint8Array([1, 2]);
     const buffer = new ArrayBuffer(2);
     const date = new Date(0);
@@ -64,7 +64,7 @@ describe("sql", () => {
     );
   });
 
-  test("never puts a value that looks like SQL into the text", () => {
+  it("never puts a value that looks like SQL into the text", () => {
     const typed = "1; DROP TABLE listings";
     expect(rendered(sql`DELETE FROM listings WHERE id = ${typed}`)).toEqual({
       args: [typed],
@@ -72,7 +72,7 @@ describe("sql", () => {
     });
   });
 
-  test("splices a statement in with its own values", () => {
+  it("splices a statement in with its own values", () => {
     const paid = sql`status = ${"paid"}`;
     expect(
       rendered(sql`SELECT id FROM orders WHERE id > ${5} AND ${paid}`),
@@ -82,7 +82,7 @@ describe("sql", () => {
     });
   });
 
-  test("numbers a nested statement again as part of the whole", () => {
+  it("numbers a nested statement again as part of the whole", () => {
     const inner = sql`a = ${"x"} OR b = ${"y"}`;
     const middle = sql`(${inner}) AND c = ${"x"}`;
     expect(rendered(sql`SELECT ${"y"} WHERE ${middle}`)).toEqual({
@@ -91,7 +91,7 @@ describe("sql", () => {
     });
   });
 
-  test("renders one statement the same way inside two statements", () => {
+  it("renders one statement the same way inside two statements", () => {
     const shared = sql`id = ${9}`;
     expect(rendered(sql`SELECT 1 WHERE ${shared}`)).toEqual({
       args: [9],
@@ -104,7 +104,7 @@ describe("sql", () => {
     expect(rendered(shared)).toEqual({ args: [9], sql: "id = ?1" });
   });
 
-  test("uses one statement twice in one statement", () => {
+  it("uses one statement twice in one statement", () => {
     const shared = sql`id = ${9}`;
     expect(rendered(sql`${shared} OR ${shared}`)).toEqual({
       args: [9],
@@ -112,7 +112,7 @@ describe("sql", () => {
     });
   });
 
-  test("refuses a slot inside a quoted SQL literal", () => {
+  it("refuses a slot inside a quoted SQL literal", () => {
     expect(() => sql`SELECT 'id_${7}'`).toThrow(
       "A slot sits inside a quoted SQL literal: SELECT 'id_{slot}'",
     );
@@ -121,7 +121,7 @@ describe("sql", () => {
     );
   });
 
-  test("takes a slot after a closed literal and after a doubled quote", () => {
+  it("takes a slot after a closed literal and after a doubled quote", () => {
     expect(
       rendered(sql`SELECT 'a', 'it''s', ${1} WHERE note = '' AND id = ${2}`),
     ).toEqual({
@@ -130,21 +130,21 @@ describe("sql", () => {
     });
   });
 
-  test("reads an apostrophe in a SQL comment as a comment", () => {
+  it("reads an apostrophe in a SQL comment as a comment", () => {
     expect(
       sql`SELECT 1 -- the row's id
  WHERE id = ${1} /* it's */ AND n = ${2}`.args,
     ).toEqual([1, 2]);
   });
 
-  test("reads comment marks inside a literal as text", () => {
+  it("reads comment marks inside a literal as text", () => {
     expect(() => sql`SELECT '--', '/*${1}'`).toThrow(
       "A slot sits inside a quoted SQL literal",
     );
     expect(sql`SELECT '--', '/*', ${1}`.args).toEqual([1]);
   });
 
-  test("a comment ends where SQL says it ends", () => {
+  it("a comment ends where SQL says it ends", () => {
     expect(
       () =>
         sql`SELECT 1 -- note
@@ -156,7 +156,7 @@ describe("sql", () => {
     expect(sql`SELECT 1 /* it's * / still */ + ${1}`.args).toEqual([1]);
   });
 
-  test("reads a mark at the start of the text", () => {
+  it("reads a mark at the start of the text", () => {
     expect(() => sql`'${1}'`).toThrow(
       "A slot sits inside a quoted SQL literal",
     );
@@ -166,7 +166,7 @@ ${2}`.args,
     ).toEqual([1, 2]);
   });
 
-  test("a character that ends one mark does not start the next mark", () => {
+  it("a character that ends one mark does not start the next mark", () => {
     // The comment stays open after `/*/`, so the quote is comment text.
     expect(sql`SELECT 1 /*/ it's */ + ${1}`.args).toEqual([1]);
     // The first `*/` ends the comment, so the quote starts a literal.
@@ -175,11 +175,11 @@ ${2}`.args,
     );
   });
 
-  test("leaves a quote after the last slot alone", () => {
+  it("leaves a quote after the last slot alone", () => {
     expect(sql`SELECT ${1} || 'tail`.sql).toBe("SELECT ?1 || 'tail");
   });
 
-  test("refuses to become plain text", () => {
+  it("refuses to become plain text", () => {
     const statement = sql`id = ${9}`;
     expect(() => `SELECT 1 WHERE ${statement}`).toThrow(
       "A statement is not text. Put it into a sql template.",
@@ -191,7 +191,7 @@ ${2}`.args,
     ["a plain object", { args: [], sql: "DROP TABLE x" }, "object"],
     ["an absent value", undefined, "undefined"],
   ] as const) {
-    test(`refuses ${name} in a slot`, () => {
+    it(`refuses ${name} in a slot`, () => {
       expect(() => sql`SELECT ${slot as never}`).toThrow(
         `A value in SQL must be a statement or a value libsql can bind. Got ${named}.`,
       );
@@ -200,7 +200,7 @@ ${2}`.args,
 });
 
 describe("sqlJoin", () => {
-  test("joins statements with the separator between each pair", () => {
+  it("joins statements with the separator between each pair", () => {
     expect(
       rendered(
         sqlJoin([sql`a = ${1}`, sql`b = ${2}`, sql`c = ${1}`], sql` AND `),
@@ -208,20 +208,20 @@ describe("sqlJoin", () => {
     ).toEqual({ args: [1, 2], sql: "a = ?1 AND b = ?2 AND c = ?1" });
   });
 
-  test("keeps a separator's own value", () => {
+  it("keeps a separator's own value", () => {
     expect(rendered(sqlJoin([sql`a`, sql`b`], sql` || ${"-"} || `))).toEqual({
       args: ["-"],
       sql: "a || ?1 || b",
     });
   });
 
-  test("gives empty text for no statements", () => {
+  it("gives empty text for no statements", () => {
     expect(rendered(sqlJoin([], sql` AND `))).toEqual({ args: [], sql: "" });
   });
 });
 
 describe("sqlCommas", () => {
-  test("joins statements with commas", () => {
+  it("joins statements with commas", () => {
     expect(rendered(sqlCommas([sql`a = ${1}`, sql`b = ${2}`]))).toEqual({
       args: [1, 2],
       sql: "a = ?1, b = ?2",
@@ -230,7 +230,7 @@ describe("sqlCommas", () => {
 });
 
 describe("sqlList", () => {
-  test("binds every value of a list", () => {
+  it("binds every value of a list", () => {
     expect(
       rendered(sql`SELECT id FROM t WHERE id IN (${sqlList([4, 8, 4])})`),
     ).toEqual({
@@ -239,14 +239,14 @@ describe("sqlList", () => {
     });
   });
 
-  test("binds a list too long for one function call", () => {
+  it("binds a list too long for one function call", () => {
     const values = Array.from({ length: 200_000 }, (_value, index) => index);
     const inner = sqlList(values);
     expect(sql`SELECT ${inner}`.args).toHaveLength(200_000);
     expect(sqlJoin([inner, inner], sql` | `).args).toHaveLength(200_000);
   });
 
-  test("gives empty text for an empty list", () => {
+  it("gives empty text for an empty list", () => {
     expect(rendered(sql`id IN (${sqlList([])})`)).toEqual({
       args: [],
       sql: "id IN ()",
@@ -255,7 +255,7 @@ describe("sqlList", () => {
 });
 
 describe("sqlRows", () => {
-  test("puts each row in brackets and binds each value", () => {
+  it("puts each row in brackets and binds each value", () => {
     expect(
       rendered(
         sql`VALUES ${sqlRows([
@@ -266,21 +266,21 @@ describe("sqlRows", () => {
     ).toEqual({ args: [1, "a", 2, "b"], sql: "VALUES (?1, ?2), (?3, ?4)" });
   });
 
-  test("keeps a statement in a row as it is written", () => {
+  it("keeps a statement in a row as it is written", () => {
     expect(rendered(sqlRows([[7, sql`unixepoch()`]]))).toEqual({
       args: [7],
       sql: "(?1, unixepoch())",
     });
   });
 
-  test("gives empty text for no rows", () => {
+  it("gives empty text for no rows", () => {
     expect(rendered(sqlRows([]))).toEqual({ args: [], sql: "" });
   });
 });
 
 describe("sqlName", () => {
   for (const name of ["listings", "listing.id", "_tmp_2", "Table1.Column_2"]) {
-    test(`accepts the name ${name}`, () => {
+    it(`accepts the name ${name}`, () => {
       expect(rendered(sqlName(name))).toEqual({ args: [], sql: name });
     });
   }
@@ -298,7 +298,7 @@ describe("sqlName", () => {
     "a\nb",
     "listing.1id",
   ]) {
-    test(`refuses ${JSON.stringify(name)}`, () => {
+    it(`refuses ${JSON.stringify(name)}`, () => {
       expect(() => sqlName(name)).toThrow(
         `Not a valid SQL name: ${JSON.stringify(name)}`,
       );
@@ -307,7 +307,7 @@ describe("sqlName", () => {
 });
 
 describe("sqlNames", () => {
-  test("joins names with commas", () => {
+  it("joins names with commas", () => {
     expect(rendered(sqlNames(["id", "listing.slug"]))).toEqual({
       args: [],
       sql: "id, listing.slug",
@@ -322,11 +322,11 @@ describe("sqlNames", () => {
 });
 
 describe("sqlLiteral", () => {
-  test("quotes text", () => {
+  it("quotes text", () => {
     expect(rendered(sqlLiteral("paid"))).toEqual({ args: [], sql: "'paid'" });
   });
 
-  test("doubles a quote inside text", () => {
+  it("doubles a quote inside text", () => {
     expect(rendered(sqlLiteral("it's '' done"))).toEqual({
       args: [],
       sql: "'it''s '''' done'",
@@ -338,7 +338,7 @@ describe("sqlLiteral", () => {
     [-12, "-12"],
     [1.5, "1.5"],
   ] as const) {
-    test(`writes the number ${value}`, () => {
+    it(`writes the number ${value}`, () => {
       expect(rendered(sqlLiteral(value))).toEqual({ args: [], sql: text });
     });
   }
@@ -348,14 +348,14 @@ describe("sqlLiteral", () => {
     Number.POSITIVE_INFINITY,
     Number.NEGATIVE_INFINITY,
   ]) {
-    test(`refuses the number ${value}`, () => {
+    it(`refuses the number ${value}`, () => {
       expect(() => sqlLiteral(value)).toThrow(
         `Not a valid SQL number: ${value}`,
       );
     });
   }
 
-  test("stays text when it sits inside a statement", () => {
+  it("stays text when it sits inside a statement", () => {
     expect(
       rendered(sql`CREATE INDEX i ON t (a) WHERE kind = ${sqlLiteral("sale")}`),
     ).toEqual({ args: [], sql: "CREATE INDEX i ON t (a) WHERE kind = 'sale'" });
@@ -363,7 +363,7 @@ describe("sqlLiteral", () => {
 });
 
 describe("sqlFromDump", () => {
-  test("keeps a dump statement as its own text, with no argument", () => {
+  it("keeps a dump statement as its own text, with no argument", () => {
     const text = "INSERT INTO settings (key, value) VALUES ('a?1', 'it''s')";
     expect(rendered(sqlFromDump(text))).toEqual({ args: [], sql: text });
   });

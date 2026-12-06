@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -50,7 +50,7 @@ const renderCancelPage = async (items: string) => {
 };
 
 describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
-  test("offers the listing's own page to try again", async () => {
+  it("offers the listing's own page to try again", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       unitPrice: 1000,
@@ -64,7 +64,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assertStringIncludes(html, `/ticket/${listing.slug}`);
   });
 
-  test("offers the first listing's page when the order had several lines", async () => {
+  it("offers the first listing's page when the order had several lines", async () => {
     const first = await createTestListing({
       maxAttendees: 50,
       unitPrice: 1000,
@@ -85,7 +85,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assert(!html.includes(`/ticket/${second.slug}`));
   });
 
-  test("offers the bundle's page when the order bought a package", async () => {
+  it("offers the bundle's page when the order bought a package", async () => {
     // A member's own page may hide members or use different prices, so the
     // bundle's page is the one that re-offers what was being bought.
     const group = await createTestGroup({
@@ -127,7 +127,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     return { group, member };
   };
 
-  test("offers the member's page when the bundle can no longer be bought", async () => {
+  it("offers the member's page when the bundle can no longer be bought", async () => {
     // A package is all or nothing, so turning off a second member leaves the
     // bundle incomplete and its page gone.
     const { group, member } = await deadBundle(() =>
@@ -144,7 +144,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assert(!html.includes(`/ticket/${group.slug}`));
   });
 
-  test("keeps a concealed member private when the bundle can no longer be bought", async () => {
+  it("keeps a concealed member private when the bundle can no longer be bought", async () => {
     // The hidden bundle became unbookable, but a live standalone page is not
     // permission to name its member — the buyer only ever chose the bundle.
     const { group, member } = await deadBundle(() =>
@@ -157,7 +157,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assert(!html.includes(`/ticket/${member.slug}`));
   });
 
-  test("keeps a member private when the package no longer resolves", async () => {
+  it("keeps a member private when the package no longer resolves", async () => {
     // An unresolved package grants no evidence for naming the first member.
     const member = await createTestListing({
       maxAttendees: 50,
@@ -168,7 +168,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assert(!html.includes(`/ticket/${member.slug}`));
   });
 
-  test("offers no retry when the package became a regular group", async () => {
+  it("offers no retry when the package became a regular group", async () => {
     // The group still serves, but as a plain group it no longer sells the
     // bundle this checkout bought — and the conversion leaves the buyer's
     // package path with no display, so neither link is honest.
@@ -191,7 +191,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assert(!html.includes(`/ticket/${member.slug}`));
   });
 
-  test("offers no retry link for a cancelled balance checkout", async () => {
+  it("offers no retry link for a cancelled balance checkout", async () => {
     // The synthetic balance line references a listing but selects no path.
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -216,7 +216,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     assert(!html.includes(`/ticket/${listing.slug}`));
   });
 
-  test("offers nothing to try again when the listing lost its own page", async () => {
+  it("offers nothing to try again when the listing lost its own page", async () => {
     // The child had its own page when the checkout began. It is a plain child
     // now, so that page is gone and a link to it would dead-end.
     const { child } = await makeParent({
@@ -240,7 +240,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     ["what was bought cannot be read", "not-json", 0],
     ["a line names no listing", JSON.stringify([{ e: 0, p: 1, q: 1 }]), 0],
   ] as const) {
-    test(`says the listing was not found when ${name}`, async () => {
+    it(`says the listing was not found when ${name}`, async () => {
       const { html, logged, status } = await renderCancelPage(items);
 
       expect(status).toBe(404);

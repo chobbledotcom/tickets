@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assertSpyCalls, spy } from "@std/testing/mock";
 import { runGradeCodeCli } from "#scripts/grade-code/cli.ts";
 import { gradeCode } from "#scripts/grade-code/grade.ts";
@@ -47,7 +47,7 @@ const observedModel = (
 };
 
 describe("TLA grading", () => {
-  test("grades a model mechanically without TypeScript checks or execution", async () => {
+  it("grades a model mechanically without TypeScript checks or execution", async () => {
     const { control, deps, generator } = observedModel();
     deps.grade.fetchText = () => {
       throw new Error("No network expected");
@@ -61,7 +61,7 @@ describe("TLA grading", () => {
     assertSpyCalls(control, 0);
   });
 
-  test("grades a helper without invented state-machine obligations", async () => {
+  it("grades a helper without invented state-machine obligations", async () => {
     const deps = tlaDeps(declaration("helper"), {
       "verification/Laws.tla": HELPER_SOURCE,
     });
@@ -80,7 +80,7 @@ describe("TLA grading", () => {
     expect(questions).not.toContain("tla_producer_controls");
   });
 
-  test("reports concrete structural violations with diagnostic locations", async () => {
+  it("reports concrete structural violations with diagnostic locations", async () => {
     const deps = tlaDeps(declaration(), {
       "verification/Sample.tla": MODEL_SOURCE.replace(
         "MODULE Sample",
@@ -93,7 +93,7 @@ describe("TLA grading", () => {
     expect(row.checks.tla_structure?.note).toMatch(/line 1:.*Sample/);
   });
 
-  test("malformed lexical input and absent registration are ungraded", async () => {
+  it("malformed lexical input and absent registration are ungraded", async () => {
     for (const source of [`${MODEL_SOURCE}\n"unfinished`, "not a TLA module"]) {
       const deps = tlaDeps(declaration(), {
         "verification/Sample.tla": source,
@@ -110,7 +110,7 @@ describe("TLA grading", () => {
     expect(row.error).toContain("unregistered Sample");
   });
 
-  test("supplies only labelled source and inert declared metadata to Jev", async () => {
+  it("supplies only labelled source and inert declared metadata to Jev", async () => {
     const files = {
       "scripts/sample.ts": "export const observed = 1;\n",
       "src/shared/sample.ts": "export const expected = 2;\n",
@@ -161,7 +161,7 @@ describe("TLA grading", () => {
     assertSpyCalls(control, 0);
   });
 
-  test("missing and forbidden declared context never becomes an empty review", async () => {
+  it("missing and forbidden declared context never becomes an empty review", async () => {
     for (const path of [
       "scripts/missing.ts",
       "../secret.ts",
@@ -183,7 +183,7 @@ describe("TLA grading", () => {
     }
   });
 
-  test("retains non-Error context failures as ungraded diagnostics without a paid request", async () => {
+  it("retains non-Error context failures as ungraded diagnostics without a paid request", async () => {
     const path = "scripts/context.ts";
     const deps = tlaDeps(declaration("model", [path]));
     deps.grade.readContext = () => Promise.reject("source access revoked");
@@ -198,7 +198,7 @@ describe("TLA grading", () => {
     assertSpyCalls(requests, 0);
   });
 
-  test("unavailable or missing Jev answers preserve explicit mechanical-only results", async () => {
+  it("unavailable or missing Jev answers preserve explicit mechanical-only results", async () => {
     for (const reply of [
       { ok: false, status: 402, text: "no credit" },
       { ok: true, status: 200, text: '{"answers":{}}' },
@@ -213,7 +213,7 @@ describe("TLA grading", () => {
     }
   });
 
-  test("keeps low-confidence TLA judgments advisory", async () => {
+  it("keeps low-confidence TLA judgments advisory", async () => {
     const deps = tlaDeps();
     deps.grade.fetchText = (_url, init) =>
       Promise.resolve({
@@ -233,7 +233,7 @@ describe("TLA grading", () => {
     expect(row.checks.tla_invariant_strength?.critical).toBe(false);
   });
 
-  test("preserves mixed JSON, CSV, batch reporting and single-file exit conventions", async () => {
+  it("preserves mixed JSON, CSV, batch reporting and single-file exit conventions", async () => {
     const deps = tlaDeps(declaration(), {
       "src/shared/sample.ts": CLEAN_CODE,
       "verification/Sample.tla": MODEL_SOURCE,

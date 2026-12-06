@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { execute, queryAll, queryOne } from "#db/client.ts";
@@ -72,7 +72,7 @@ const storeHeldAnchor = async (
 
 describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
   describe("a prepared tagged anchor", () => {
-    test("stores one encrypted, indexed identity and stays idempotent", async () => {
+    it("stores one encrypted, indexed identity and stays idempotent", async () => {
       const attendeeId = await makeAttendee();
       const payment = taggedPaymentReference("pi_attendee_anchor", "sumup");
       const prepared = await prepareClaimedAttendeePaymentAnchor(payment);
@@ -107,7 +107,7 @@ describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
       ).toEqual(payment);
     });
 
-    test("cannot create an ownerless payment row", async () => {
+    it("cannot create an ownerless payment row", async () => {
       const payment = taggedPaymentReference("pi_missing_attendee");
       const prepared = await prepareClaimedAttendeePaymentAnchor(payment);
       const anchor = await prepared.forAttendee(999_999);
@@ -120,7 +120,7 @@ describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
       ).toEqual({ count: 0 });
     });
 
-    test("stores and retires the canonical claim with its mirror", async () => {
+    it("stores and retires the canonical claim with its mirror", async () => {
       const { anchor, attendeeId, held } =
         await storeHeldAnchor("pi_claimed_anchor");
       expect(held.protected_state).toBe("claim");
@@ -141,7 +141,7 @@ describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
       ]);
     });
 
-    test("born with returned money, the row holds claim and unrecorded work", async () => {
+    it("born with returned money, the row holds claim and unrecorded work", async () => {
       const returnedAt = "2026-08-16T09:00:00.000Z";
       const { anchor, attendeeId, held } = await storeHeldAnchor(
         "pi_born_unrecorded",
@@ -172,7 +172,7 @@ describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
       ]);
     });
 
-    test("cannot pair one anchor with another attendee's settlement", async () => {
+    it("cannot pair one anchor with another attendee's settlement", async () => {
       const attendeeId = await makeAttendee();
       const prepared = await prepareClaimedAttendeePaymentAnchor(
         taggedPaymentReference("pi_bound_anchor"),

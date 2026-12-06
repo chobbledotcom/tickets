@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -11,7 +11,7 @@ describeWithEnv(
     db: true,
   },
   () => {
-    test("an update links its activity log row to the listing it changed", async () => {
+    it("an update links its activity log row to the listing it changed", async () => {
       const listing = await createTestListing({ name: "Linked Camp" });
       await apiRequest(`/api/admin/listings/${listing.id}`, {
         body: { name: "Linked Camp Two" },

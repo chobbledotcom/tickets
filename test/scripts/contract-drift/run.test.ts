@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Contracts, DumpedMachine } from "#scripts/contract-drift/dump.ts";
 import {
   type DriftDeps,
@@ -104,7 +104,7 @@ const cleanWith = (stdout: string): CapturedOutput => ({
 });
 
 describe("contract drift runner", () => {
-  test("prints the clean sentence and exits 0", async () => {
+  it("prints the clean sentence and exits 0", async () => {
     const fake = fakeDeps({ base: baseDump, head: baseDump });
     const code = await runContractDrift("origin/main", fake.deps);
     expect(code).toBe(0);
@@ -126,7 +126,7 @@ describe("contract drift runner", () => {
     ]);
   });
 
-  test("prints the drift and still exits 0", async () => {
+  it("prints the drift and still exits 0", async () => {
     const fake = fakeDeps();
     const code = await runContractDrift("origin/main", fake.deps);
     expect(code).toBe(0);
@@ -135,7 +135,7 @@ describe("contract drift runner", () => {
     );
   });
 
-  test("exits 1 when the base worktree cannot be created", async () => {
+  it("exits 1 when the base worktree cannot be created", async () => {
     const fake = fakeDeps({ addResult: failedRun });
     const code = await runContractDrift("origin/main", fake.deps);
     expect(code).toBe(1);
@@ -147,7 +147,7 @@ describe("contract drift runner", () => {
     expect(fake.gitCalls).toHaveLength(1);
   });
 
-  test("exits 1 when the base dump does not run", async () => {
+  it("exits 1 when the base dump does not run", async () => {
     const fake = fakeDeps({ dumpResult: failedRun });
     const code = await runContractDrift("origin/main", fake.deps);
     expect(code).toBe(1);
@@ -158,7 +158,7 @@ describe("contract drift runner", () => {
     expect(fake.gitCalls).toHaveLength(2);
   });
 
-  test("exits 1 when the base dump prints no contracts", async () => {
+  it("exits 1 when the base dump prints no contracts", async () => {
     for (const stdout of ["not json", "{}"]) {
       const fake = fakeDeps({ dumpResult: cleanWith(stdout) });
       const code = await runContractDrift("origin/main", fake.deps);
@@ -170,7 +170,7 @@ describe("contract drift runner", () => {
     }
   });
 
-  test("exits 1 when the base worktree cannot be removed", async () => {
+  it("exits 1 when the base worktree cannot be removed", async () => {
     const fake = fakeDeps({ removeResult: failedRun });
     const code = await runContractDrift("origin/main", fake.deps);
     expect(code).toBe(1);

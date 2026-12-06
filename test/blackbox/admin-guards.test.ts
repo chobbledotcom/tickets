@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -87,12 +87,12 @@ const failing = async (
 };
 
 describeWithEnv("the admin guards", { db: true }, () => {
-  test("every admin page sends a visitor who is not logged in to the login page", async () => {
+  it("every admin page sends a visitor who is not logged in to the login page", async () => {
     const pages = declared.filter((one) => !JSON_READ_IDS.has(one.id));
     expect(await failing(pages, "GET", sendsToLogin)).toEqual([]);
   });
 
-  test("every scanner JSON read refuses a visitor who is not logged in", async () => {
+  it("every scanner JSON read refuses a visitor who is not logged in", async () => {
     const reads = declared.filter((one) => JSON_READ_IDS.has(one.id));
     expect(reads).toHaveLength(4);
     expect(
@@ -100,11 +100,11 @@ describeWithEnv("the admin guards", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("every admin form sends a visitor who is not logged in to the login page", async () => {
+  it("every admin form sends a visitor who is not logged in to the login page", async () => {
     expect(await failing(formWrites, "POST", sendsToLogin)).toEqual([]);
   });
 
-  test("a form sent without its origin is refused before the login check", async () => {
+  it("a form sent without its origin is refused before the login check", async () => {
     const wrong: string[] = [];
     for (const destination of formWrites) {
       const path = oneServedPath(destination.pattern);
@@ -119,7 +119,7 @@ describeWithEnv("the admin guards", { db: true }, () => {
     expect(wrong).toEqual([]);
   });
 
-  test("every admin form refuses the owner's form when it carries a wrong token", async () => {
+  it("every admin form refuses the owner's form when it carries a wrong token", async () => {
     // A path that takes no form answers 404, and the count of refusals pins
     // that the paths which take one still do.
     const app = createApp(inProcess);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   generateSlug,
@@ -23,19 +23,19 @@ const withRandomSequence = <T>(values: number[], body: () => T): T => {
 
 describe("slug", () => {
   describe("generateSlug", () => {
-    test("generates 5-character slugs", () => {
+    it("generates 5-character slugs", () => {
       const slug = generateSlug();
       expect(slug.length).toBe(5);
     });
 
-    test("generates slugs using only digits and lowercase letters a-h", () => {
+    it("generates slugs using only digits and lowercase letters a-h", () => {
       for (let i = 0; i < 50; i++) {
         const slug = generateSlug();
         expect(slug).toMatch(/^[0-9a-h]{5}$/);
       }
     });
 
-    test("generates slugs with at least 2 digits and 2 letters", () => {
+    it("generates slugs with at least 2 digits and 2 letters", () => {
       for (let i = 0; i < 50; i++) {
         const slug = generateSlug();
         const digitCount = slug.replace(/[^0-9]/g, "").length;
@@ -45,7 +45,7 @@ describe("slug", () => {
       }
     });
 
-    test("shuffles the guaranteed digits/letters via a real Fisher-Yates pass", () => {
+    it("shuffles the guaranteed digits/letters via a real Fisher-Yates pass", () => {
       // Pins every Math.random() call the function makes: the 5 guaranteed
       // characters (digit, digit, letter, letter, any), then the 4 shuffle
       // swaps. This exact sequence starts as "37cfa" and the shuffle moves
@@ -60,7 +60,7 @@ describe("slug", () => {
   });
 
   describe("generateUniqueSlug", () => {
-    test("throws after exhausting all retry attempts", async () => {
+    it("throws after exhausting all retry attempts", async () => {
       const alwaysTaken = () => Promise.resolve(true);
       const computeIndex = (s: string) => Promise.resolve(s);
       let error: Error | undefined;
@@ -74,7 +74,7 @@ describe("slug", () => {
       );
     });
 
-    test("retries exactly 10 times before giving up, not more or fewer", async () => {
+    it("retries exactly 10 times before giving up, not more or fewer", async () => {
       let calls = 0;
       const alwaysTaken = () => {
         calls++;
@@ -89,27 +89,27 @@ describe("slug", () => {
   });
 
   describe("normalizeSlug", () => {
-    test("trims whitespace", () => {
+    it("trims whitespace", () => {
       expect(normalizeSlug("  hello  ")).toBe("hello");
     });
 
-    test("converts to lowercase", () => {
+    it("converts to lowercase", () => {
       expect(normalizeSlug("Hello-World")).toBe("hello-world");
     });
 
-    test("replaces spaces with hyphens", () => {
+    it("replaces spaces with hyphens", () => {
       expect(normalizeSlug("my listing name")).toBe("my-listing-name");
     });
 
-    test("replaces multiple spaces with single hyphen", () => {
+    it("replaces multiple spaces with single hyphen", () => {
       expect(normalizeSlug("my   listing")).toBe("my-listing");
     });
 
-    test("handles combined transformations", () => {
+    it("handles combined transformations", () => {
       expect(normalizeSlug("  My Listing Name  ")).toBe("my-listing-name");
     });
 
-    test("is idempotent for representative user-entered names", () => {
+    it("is idempotent for representative user-entered names", () => {
       const examples = [
         "  Summer Gala  ",
         "Already-normal",
@@ -125,13 +125,13 @@ describe("slug", () => {
   });
 
   describe("slugify", () => {
-    test("lowercases and collapses runs of non-alphanumerics to one hyphen", () => {
+    it("lowercases and collapses runs of non-alphanumerics to one hyphen", () => {
       expect(slugify("Big Launch!")).toBe("big-launch");
       expect(slugify("Tom & Jerry <launch>")).toBe("tom-jerry-launch");
       expect(slugify("a___b   c")).toBe("a-b-c");
     });
 
-    test("trims leading and trailing hyphens; keeps digits and existing hyphens", () => {
+    it("trims leading and trailing hyphens; keeps digits and existing hyphens", () => {
       expect(slugify("  --Hello--  ")).toBe("hello");
       expect(slugify("2026-07-06-Big Launch")).toBe("2026-07-06-big-launch");
     });
@@ -141,7 +141,7 @@ describe("slug", () => {
     const computeIndex = (slug: string): Promise<string> =>
       Promise.resolve(`idx:${slug}`);
 
-    test("returns the base slug untouched when it is free", async () => {
+    it("returns the base slug untouched when it is free", async () => {
       const result = await uniqueSlugFromBase({
         base: "2026-07-06-update",
         computeIndex,
@@ -153,7 +153,7 @@ describe("slug", () => {
       });
     });
 
-    test("appends -2, -3, … until a free slug is found", async () => {
+    it("appends -2, -3, … until a free slug is found", async () => {
       const taken = new Set(["2026-07-06-update", "2026-07-06-update-2"]);
       const result = await uniqueSlugFromBase({
         base: "2026-07-06-update",
@@ -163,7 +163,7 @@ describe("slug", () => {
       expect(result.slug).toBe("2026-07-06-update-3");
     });
 
-    test("throws when no free slug is found within the bound", async () => {
+    it("throws when no free slug is found within the bound", async () => {
       await expect(
         uniqueSlugFromBase({
           base: "dupe",
@@ -178,51 +178,51 @@ describe("slug", () => {
     const INVALID_SLUG_MESSAGE =
       "Slug must be lowercase letters and numbers separated by single hyphens or underscores";
 
-    test("returns null for valid slug", () => {
+    it("returns null for valid slug", () => {
       expect(validateSlug("my-listing-123")).toBeNull();
     });
 
-    test("returns null for slug with only letters", () => {
+    it("returns null for slug with only letters", () => {
       expect(validateSlug("mylisting")).toBeNull();
     });
 
-    test("returns null for slug with only numbers", () => {
+    it("returns null for slug with only numbers", () => {
       expect(validateSlug("12345")).toBeNull();
     });
 
-    test("returns null for slug with hyphens", () => {
+    it("returns null for slug with hyphens", () => {
       expect(validateSlug("my-listing")).toBeNull();
     });
 
-    test("returns null for slug with underscores", () => {
+    it("returns null for slug with underscores", () => {
       expect(validateSlug("my_listing")).toBeNull();
     });
 
-    test("returns error for empty slug", () => {
+    it("returns error for empty slug", () => {
       expect(validateSlug("")).toBe("Slug is required");
     });
 
-    test("returns error for slug with uppercase letters", () => {
+    it("returns error for slug with uppercase letters", () => {
       expect(validateSlug("My-Listing")).toBe(INVALID_SLUG_MESSAGE);
     });
 
-    test("returns error for slug with spaces", () => {
+    it("returns error for slug with spaces", () => {
       expect(validateSlug("my listing")).toBe(INVALID_SLUG_MESSAGE);
     });
 
-    test("returns error for slug with special characters", () => {
+    it("returns error for slug with special characters", () => {
       expect(validateSlug("my-listing!")).toBe(INVALID_SLUG_MESSAGE);
     });
 
-    test("returns error for slug with a leading hyphen", () => {
+    it("returns error for slug with a leading hyphen", () => {
       expect(validateSlug("-my-listing")).toBe(INVALID_SLUG_MESSAGE);
     });
 
-    test("returns error for slug with a trailing hyphen", () => {
+    it("returns error for slug with a trailing hyphen", () => {
       expect(validateSlug("my-listing-")).toBe(INVALID_SLUG_MESSAGE);
     });
 
-    test("returns error for slug with consecutive separators", () => {
+    it("returns error for slug with consecutive separators", () => {
       expect(validateSlug("my--listing")).toBe(INVALID_SLUG_MESSAGE);
     });
   });

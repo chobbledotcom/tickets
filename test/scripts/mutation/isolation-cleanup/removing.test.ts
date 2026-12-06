@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   removeFinishedRuns,
@@ -22,7 +22,7 @@ import {
 } from "#test/scripts/mutation/isolation-helpers.ts";
 
 describe("deleting the runs that are finished with", () => {
-  test("keeps a run that came to life after its record was read", async () => {
+  it("keeps a run that came to life after its record was read", async () => {
     await withTempDir(async (root) => {
       // What a sweep read earlier: an old copying run. On disk now: the same
       // run, running under a fresh claim.
@@ -41,7 +41,7 @@ describe("deleting the runs that are finished with", () => {
     });
   });
 
-  test("waits at the takers' door, honouring a claim made meanwhile", async () => {
+  it("waits at the takers' door, honouring a claim made meanwhile", async () => {
     await withTempDir(async (root) => {
       // A brand-new run makes its folder a moment before its claim lands in
       // it. A sweep looking in that moment must wait for the taker, not read
@@ -66,7 +66,7 @@ describe("deleting the runs that are finished with", () => {
     });
   });
 
-  test("keeps a run whose child has gone while its supervisor holds on", async () => {
+  it("keeps a run whose child has gone while its supervisor holds on", async () => {
     await withTempDir(async (root) => {
       // The child's process id is dead and the record was written long ago —
       // the moment between a child ending and its supervisor settling the
@@ -85,7 +85,7 @@ describe("deleting the runs that are finished with", () => {
     });
   });
 
-  test("keeps a finished run until its supervisor lets the claim go", async () => {
+  it("keeps a finished run until its supervisor lets the claim go", async () => {
     await withTempDir(async (root) => {
       // A supervisor clearing its snapshot away holds the claim after its
       // child has gone, so the record can already read as finished.
@@ -107,7 +107,7 @@ describe("deleting the runs that are finished with", () => {
     });
   });
 
-  test("reports the snapshot it cannot remove", async () => {
+  it("reports the snapshot it cannot remove", async () => {
     await withTempDir(async (root) => {
       const record = newRunRecord(runIdNamed("busy"), [], root);
       await Deno.mkdir(record.workRoot, { recursive: true });

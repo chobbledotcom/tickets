@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TemplateData } from "#shared/email-renderer.ts";
 import { createBaseLiquidEngine } from "#shared/liquid-engine.ts";
 import {
@@ -99,7 +99,7 @@ const displayedPaths = (): Set<string> => {
 
 describeEmailRenderer(() => {
   describe("the displayed variable reference", () => {
-    test("shows a path for every field the runtime data holds", async () => {
+    it("shows a path for every field the runtime data holds", async () => {
       const data = await buildReferenceData();
       const displayed = displayedPaths();
       const missing = [...runtimePaths(data)].filter(
@@ -108,7 +108,7 @@ describeEmailRenderer(() => {
       expect(missing).toEqual([]);
     });
 
-    test("shows no path the runtime data does not hold", async () => {
+    it("shows no path the runtime data does not hold", async () => {
       const data = await buildReferenceData();
       const runtime = runtimePaths(data);
       const phantom = [...displayedPaths()].filter(
@@ -117,7 +117,7 @@ describeEmailRenderer(() => {
       expect(phantom).toEqual([]);
     });
 
-    test("renders every snippet the reference shows", async () => {
+    it("renders every snippet the reference shows", async () => {
       const data = await buildReferenceData();
       const engine = createBaseLiquidEngine();
       for (const [code] of TEMPLATE_VARIABLES) {
@@ -133,7 +133,7 @@ describeEmailRenderer(() => {
       }
     });
 
-    test("renders the reference's money and plural examples exactly", async () => {
+    it("renders the reference's money and plural examples exactly", async () => {
       const data = await buildReferenceData();
       const engine = createBaseLiquidEngine();
       expect(
@@ -154,7 +154,7 @@ describeEmailRenderer(() => {
       expect(await engine.parseAndRender("{{ currency }}", data)).toBe("GBP");
     });
 
-    test("the worked loop prints each booked listing's line", async () => {
+    it("the worked loop prints each booked listing's line", async () => {
       const data = await buildReferenceData();
       const engine = createBaseLiquidEngine();
       const loop = await engine.parseAndRender(LOOP_EXAMPLE, data);

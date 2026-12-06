@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createAndBook, describePublicApi } from "#test-utils/api/helpers.ts";
 
 describePublicApi(() => {
   describe("POST /api/listings/:slug/book — the listing minimum", () => {
-    test("requires the quantity field instead of booking one ticket", async () => {
+    it("requires the quantity field instead of booking one ticket", async () => {
       // The API no longer defaults an absent quantity to 1: every booking
       // must state how many places it books. `quantity: undefined` drops the
       // key from the helper's merged body.
@@ -20,7 +20,7 @@ describePublicApi(() => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("rejects a malformed quantity", async () => {
+    it("rejects a malformed quantity", async () => {
       const { response, body } = await createAndBook(
         { maxAttendees: 10 },
         { quantity: "abc" },
@@ -29,7 +29,7 @@ describePublicApi(() => {
       expect(body.error).toBe("Quantity must be a whole number of 1 or more");
     });
 
-    test("rejects a quantity below the listing's minimum", async () => {
+    it("rejects a quantity below the listing's minimum", async () => {
       const { listing, response, body } = await createAndBook(
         { maxAttendees: 10, maxQuantity: 10, minQuantity: 3 },
         { quantity: 2 },
@@ -42,7 +42,7 @@ describePublicApi(() => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("rejects a quantity above the listing's maximum instead of clamping it", async () => {
+    it("rejects a quantity above the listing's maximum instead of clamping it", async () => {
       // The form's select never offers a quantity above the maximum, so a
       // crafted POST is the only client that can send one. It must read a
       // refusal, not a booking for fewer places than it asked for.
@@ -58,7 +58,7 @@ describePublicApi(() => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("books the listing's minimum quantity", async () => {
+    it("books the listing's minimum quantity", async () => {
       const { response } = await createAndBook(
         { maxAttendees: 10, maxQuantity: 10, minQuantity: 3 },
         { quantity: 3 },

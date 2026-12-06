@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -16,7 +16,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("catalog group import", { db: true }, () => {
-  test("creates a group with its named member", async () => {
+  it("creates a group with its named member", async () => {
     const member = await createTestListing({ name: "Group import member" });
 
     const result = await importCatalog({
@@ -38,7 +38,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
     ).toEqual([member.id]);
   });
 
-  test("reports a missing group member", async () => {
+  it("reports a missing group member", async () => {
     const result = await importCatalog({
       group: { name: "Missing member group" },
       kind: "group",
@@ -53,7 +53,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
     });
   });
 
-  test("refuses a group name past the catalog length", async () => {
+  it("refuses a group name past the catalog length", async () => {
     const member = await createTestListing({ name: "Overlong import member" });
     const result = await importCatalog({
       group: { name: "G".repeat(251) },
@@ -68,7 +68,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
     });
   });
 
-  test("refuses package values when importing an ordinary group", async () => {
+  it("refuses package values when importing an ordinary group", async () => {
     const member = await createTestListing({
       canPayMore: true,
       name: "Ordinary group member",
@@ -100,7 +100,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
     }
   });
 
-  test("rejects a package day override the member cannot offer", async () => {
+  it("rejects a package day override the member cannot offer", async () => {
     const member = await createTestListing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -122,7 +122,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
 });
 
 describeWithEnv("in-tx member validation", { db: true }, () => {
-  test("rejects an import when a resolved member vanishes inside its transaction", async () => {
+  it("rejects an import when a resolved member vanishes inside its transaction", async () => {
     const member = await createTestListing({
       customisableDays: true,
       dayPrices: { 1: 1000 },
@@ -146,14 +146,14 @@ describeWithEnv("in-tx member validation", { db: true }, () => {
     ).toEqual({ error: t("catalog_transfer.member_missing"), ok: false });
   });
 
-  test("rejects a group import naming a built-site plan member", async () => {
+  it("rejects a group import naming a built-site plan member", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     const member = await createPlanListing("Plan Group Member");
 
     await expectPlanMemberImportRefused({ name: "Plan Member Group" }, member);
   });
 
-  test("rejects a group import when the member gains its plan inside the transaction", async () => {
+  it("rejects a group import when the member gains its plan inside the transaction", async () => {
     // The request-level read sees a plain listing; a write between that read
     // and the transaction flips it into a built-site plan, so only the
     // in-transaction member recheck can roll the whole import back.

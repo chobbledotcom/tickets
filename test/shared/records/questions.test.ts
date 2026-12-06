@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Question, QuestionDisplayType } from "#db/question-types.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -30,7 +30,7 @@ const keptDisplayType = (
 };
 
 describe("the question rule", () => {
-  test("refuses a text past the text area limit", async () => {
+  it("refuses a text past the text area limit", async () => {
     expect(
       await questionRecord.create({
         displayType: "radio",
@@ -42,7 +42,7 @@ describe("the question rule", () => {
     });
   });
 
-  test("accepts a new question at the text area limit", () => {
+  it("accepts a new question at the text area limit", () => {
     const input = { displayType: "radio" as const, text: "q".repeat(LIMIT) };
 
     expect(questionRule(input, null)).toEqual({
@@ -89,12 +89,12 @@ describe("the question rule", () => {
   ];
 
   for (const { input, kept, name, stored: from } of LEVEL_CASES) {
-    test(name, () => {
+    it(name, () => {
       expect(questionRule(input, from)).toEqual({ ok: true, value: kept });
     });
   }
 
-  test("refuses a new choice question that asks once for each listing", () => {
+  it("refuses a new choice question that asks once for each listing", () => {
     expect(
       questionRule({ ...LISTING, displayType: "radio" as const }, null),
     ).toEqual({
@@ -104,7 +104,7 @@ describe("the question rule", () => {
     });
   });
 
-  test("refuses an edit that changes the answer level", () => {
+  it("refuses an edit that changes the answer level", () => {
     expect(questionRule(LISTING, stored("free_text"))).toEqual({
       error:
         "You cannot change how often a question asks. Add a new question instead.",
@@ -112,14 +112,14 @@ describe("the question rule", () => {
     });
   });
 
-  test("lets a choice question switch between radio and select", () => {
+  it("lets a choice question switch between radio and select", () => {
     expect([
       keptDisplayType("radio", "select"),
       keptDisplayType("select", "radio"),
     ]).toEqual(["select", "radio"]);
   });
 
-  test("keeps a free-text question free-text and a choice question a choice", () => {
+  it("keeps a free-text question free-text and a choice question a choice", () => {
     expect([
       keptDisplayType("free_text", "radio"),
       keptDisplayType("radio", "free_text"),
@@ -127,7 +127,7 @@ describe("the question rule", () => {
     ]).toEqual(["free_text", "radio", "free_text"]);
   });
 
-  test("carries the rest of the input through an edit", () => {
+  it("carries the rest of the input through an edit", () => {
     expect(
       questionRule(
         { assignAll: true, displayType: "select", text: "Pick" },
@@ -146,7 +146,7 @@ describe("the question rule", () => {
 });
 
 describe("the question record's names", () => {
-  test("names a question by its text", () => {
+  it("names a question by its text", () => {
     expect([
       questionRecord.nameOf(stored("radio")),
       questionRecord.logName({ displayType: "radio", text: "Typed" }),
@@ -155,7 +155,7 @@ describe("the question record's names", () => {
 });
 
 describeRecord(questionRecord, "Question", "Question text", () => {
-  test("creates questions in order and logs each by its text", async () => {
+  it("creates questions in order and logs each by its text", async () => {
     await questionRecord.create({ displayType: "radio", text: "First?" });
     await questionRecord.create({
       displayType: "free_text",
@@ -171,7 +171,7 @@ describeRecord(questionRecord, "Question", "Question text", () => {
     ]);
   });
 
-  test("deletes a question with its answers and logs it", async () => {
+  it("deletes a question with its answers and logs it", async () => {
     const { questionId } = await createQuestionWithAnswer();
 
     await expectRecordDelete(questionRecord, questionId, [

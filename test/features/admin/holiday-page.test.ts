@@ -6,7 +6,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { holidayPage } from "#routes/admin/holiday-page.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -15,7 +15,7 @@ import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
 import { adminGet, getTestAuthSession } from "#test-utils/session.ts";
 
 describeWithEnv("the holiday page", { db: true }, () => {
-  test("opens on the edit form for the holiday named in the path", async () => {
+  it("opens on the edit form for the holiday named in the path", async () => {
     const holiday = await createTestHoliday({ name: "Bank Holiday" });
 
     const response = await adminGet(`/admin/holidays/${holiday.id}`);
@@ -28,7 +28,7 @@ describeWithEnv("the holiday page", { db: true }, () => {
     ]);
   });
 
-  test("marks the holidays list as the section it belongs to", async () => {
+  it("marks the holidays list as the section it belongs to", async () => {
     const holiday = await createTestHoliday();
 
     const html = await (await adminGet(`/admin/holidays/${holiday.id}`)).text();
@@ -36,7 +36,7 @@ describeWithEnv("the holiday page", { db: true }, () => {
     assertStringIncludes(html, `<a class="active" href="/admin/holidays">`);
   });
 
-  test("offers deleting the holiday on its actions tab", async () => {
+  it("offers deleting the holiday on its actions tab", async () => {
     const holiday = await createTestHoliday();
 
     const response = await adminGet(`/admin/holidays/${holiday.id}/actions`);
@@ -49,7 +49,7 @@ describeWithEnv("the holiday page", { db: true }, () => {
     ]);
   });
 
-  test("keeps a rejected save's dates and says why it was rejected", async () => {
+  it("keeps a rejected save's dates and says why it was rejected", async () => {
     const holiday = await createTestHoliday();
 
     const response = await holidayPage.renderEditError(

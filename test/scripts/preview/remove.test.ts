@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type RemoveWebhooks, removePreview } from "#scripts/preview/remove.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -151,7 +151,7 @@ const FAILURES: FailureCase[] = [
 
 describe("removePreview", () => {
   for (const scenario of SCENARIOS) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       const bunny = fakeBunny(scenario.options);
       scenario.seed(bunny);
 
@@ -163,7 +163,7 @@ describe("removePreview", () => {
 
   reportsEachFailure(FAILURES, (bunny) => remove(bunny), withPreview);
 
-  test("deletes the webhooks of both hosts of the site before it deletes anything", async () => {
+  it("deletes the webhooks of both hosts of the site before it deletes anything", async () => {
     const bunny = fakeBunny();
     withPreview(bunny);
     const hooks = webhooks(okResult(["Stripe webhook we_1"]));
@@ -184,7 +184,7 @@ describe("removePreview", () => {
     });
   });
 
-  test("keeps the whole preview when the webhooks cannot be deleted", async () => {
+  it("keeps the whole preview when the webhooks cannot be deleted", async () => {
     const bunny = fakeBunny();
     withPreview(bunny);
 
@@ -197,7 +197,7 @@ describe("removePreview", () => {
     expect([bunny.writes().length, ...sizes(bunny)]).toEqual([0, 1, 1, 1]);
   });
 
-  test("asks for no webhook removal when the script is already gone", async () => {
+  it("asks for no webhook removal when the script is already gone", async () => {
     const bunny = fakeBunny();
     const hooks = webhooks();
 

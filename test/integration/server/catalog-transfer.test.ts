@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -33,7 +33,7 @@ import {
 
 describeWithEnv("catalog-transfer", { db: true }, () => {
   describe("listing round-trip", () => {
-    test("re-creates a listing with its group membership and parent", async () => {
+    it("re-creates a listing with its group membership and parent", async () => {
       const group = await createTestGroup({ name: "Regular Group" });
       const parent = await createTestListing({
         name: "Parent Listing",
@@ -80,7 +80,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       ).toEqual([parent.id]);
     });
 
-    test("carries an ordinary listing and a plan while subscriptions are on", async () => {
+    it("carries an ordinary listing and a plan while subscriptions are on", async () => {
       await setupStripe();
       await withSetting(featureSetting("subscriptions"), async () => {
         const ordinary = await createTestListing({ name: "Ordinary" });
@@ -105,7 +105,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       });
     });
 
-    test("preserves a child's bookable-alone standalone page", async () => {
+    it("preserves a child's bookable-alone standalone page", async () => {
       const parent = await createTestListing({ name: "Alone Parent" });
       const child = await createTestListing({
         bookableAlone: true,
@@ -124,7 +124,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       expect(imported.bookableAlone).toBe(true);
     });
 
-    test("carries a listing's own stored cells, not resolved site defaults", async () => {
+    it("carries a listing's own stored cells, not resolved site defaults", async () => {
       // Export/import mirror database cells, never the read-time overlay. A site
       // default of hidden=true is in force, but the imported listing sets its OWN
       // cell to hidden=false with useDefaults=true — the operator's call, even
@@ -154,7 +154,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       expect(blob.listing.thankYouUrl).toBe("https://thanks.example.com");
     });
 
-    test("rejects stale listing image fields", async () => {
+    it("rejects stale listing image fields", async () => {
       const staleFields = [
         ["imageThumbUrl", "legacy-thumb.webp"],
         ["imageUrl", "legacy.webp"],
@@ -173,7 +173,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       }
     });
 
-    test("preserves closesAt and re-syncs the derived price rows", async () => {
+    it("preserves closesAt and re-syncs the derived price rows", async () => {
       const result = await importCatalog({
         kind: "listing",
         listing: {
@@ -198,7 +198,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       expect(priceRows.rows.map((r) => Number(r.unit_price))).toEqual([2500]);
     });
 
-    test("carries package overrides and day prices for a package member", async () => {
+    it("carries package overrides and day prices for a package member", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Bundle",
@@ -253,7 +253,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
   });
 
   describe("group round-trip", () => {
-    test("re-creates a package group with its members and overrides", async () => {
+    it("re-creates a package group with its members and overrides", async () => {
       const a = await createTestListing({
         maxQuantity: 2,
         name: "Pkg A",
@@ -309,7 +309,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
   });
 
   describe("import validation", () => {
-    test("rejects a listing whose name already exists", async () => {
+    it("rejects a listing whose name already exists", async () => {
       const listing = await createTestListing({ name: "Existing" });
       const blob = unwrapExport(await exportListing(listing.id));
       const result = await importCatalog(blob);
@@ -319,7 +319,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       );
     });
 
-    test("rejects a listing whose parent does not exist", async () => {
+    it("rejects a listing whose parent does not exist", async () => {
       const result = await importCatalog({
         kind: "listing",
         listing: { maxAttendees: 10, name: "Orphan" },
@@ -332,7 +332,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       );
     });
 
-    test("rejects a listing whose group does not exist", async () => {
+    it("rejects a listing whose group does not exist", async () => {
       const result = await importCatalog({
         groups: [{ group: "Ghost Group" }],
         kind: "listing",
@@ -345,7 +345,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       );
     });
 
-    test("rejects a package join whose pick count passes the listing's cap", async () => {
+    it("rejects a package join whose pick count passes the listing's cap", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Capped Pkg",
@@ -367,7 +367,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       );
     });
 
-    test("reports missing required fields with field names", async () => {
+    it("reports missing required fields with field names", async () => {
       const result = await importCatalog({
         kind: "listing",
         listing: {},
@@ -379,7 +379,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       ]);
     });
 
-    test("rejects an unsupported version", async () => {
+    it("rejects an unsupported version", async () => {
       const result = await importCatalog({
         kind: "listing",
         listing: { maxAttendees: 1, name: "V2" },
@@ -388,12 +388,12 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       assertStringIncludes(importRefusal(result), "Unsupported export version");
     });
 
-    test("rejects a blob with an unknown kind (nested field message)", async () => {
+    it("rejects a blob with an unknown kind (nested field message)", async () => {
       const result = await importCatalog({ kind: "widget" });
       expectIncludesAll(importRefusal(result), ["kind:", "listing"]);
     });
 
-    test("rejects a blob that is not an object (root type message)", async () => {
+    it("rejects a blob that is not an object (root type message)", async () => {
       const result = await importCatalog(42);
       expectIncludesAll(importRefusal(result), [
         "Invalid catalog file — Invalid type",
@@ -401,7 +401,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       ]);
     });
 
-    test("rejects a blob with an unknown relationship key", async () => {
+    it("rejects a blob with an unknown relationship key", async () => {
       // `parent` (singular) is not a known key. The format is versioned and
       // exact-version gated, so a misspelled relationship key must be a field
       // error, not silently imported as a standalone listing with no parents.
@@ -414,7 +414,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       assertStringIncludes(importRefusal(result), "parent");
     });
 
-    test("rejects a group whose member listing does not exist", async () => {
+    it("rejects a group whose member listing does not exist", async () => {
       const result = await importCatalog({
         group: { name: "New Bundle" },
         kind: "group",
@@ -427,7 +427,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       );
     });
 
-    test("rejects a listing whose parent edge is incompatible", async () => {
+    it("rejects a listing whose parent edge is incompatible", async () => {
       // A daily child cannot sit under a standard parent (the child inherits the
       // parent's date, which a standard listing has none of) — validateParentEdges
       // reuses the edge editor's rule and must reject the import.
@@ -441,7 +441,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       assertStringIncludes(importRefusal(result).toLowerCase(), "daily");
     });
 
-    test("rejects a group whose members are not the same type", async () => {
+    it("rejects a group whose members are not the same type", async () => {
       await createTestListing({ listingType: "standard", name: "Std" });
       await createTestListing({ listingType: "daily", name: "Daily" });
       const result = await importCatalog({
@@ -454,7 +454,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
   });
 
-  test("exporting a missing listing or group returns null", async () => {
+  it("exporting a missing listing or group returns null", async () => {
     expect(await exportListing(9999)).toBeNull();
     expect(await exportGroup(9999)).toBeNull();
   });

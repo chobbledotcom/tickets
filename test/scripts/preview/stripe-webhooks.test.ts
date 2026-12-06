@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { removeWebhooks } from "#scripts/preview/stripe-webhooks.ts";
 import { type FakeStripe, fakeStripe } from "./fake-stripe.ts";
 
@@ -84,7 +84,7 @@ const FAILURES: [string, Scenario["options"], string][] = [
 
 describe("removeWebhooks", () => {
   for (const scenario of SCENARIOS) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       const stripe = fakeStripe(scenario.urls, scenario.options);
 
       const result = await remove(stripe);
@@ -94,7 +94,7 @@ describe("removeWebhooks", () => {
   }
 
   for (const [step, options, error] of FAILURES) {
-    test(`stops and reports ${step}`, async () => {
+    it(`stops and reports ${step}`, async () => {
       expect(await remove(fakeStripe([MINE], options))).toEqual({
         error,
         ok: false,
@@ -102,7 +102,7 @@ describe("removeWebhooks", () => {
     });
   }
 
-  test("refuses an endpoint list that it cannot read", async () => {
+  it("refuses an endpoint list that it cannot read", async () => {
     const result = await removeWebhooks(
       {
         fetchText: () =>

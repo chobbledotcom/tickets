@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type DocumentFile,
   markdownFilesIn,
@@ -26,7 +26,7 @@ describe("reading the markdown the check covers", () => {
     await run.write("scripts/check-ste/records.json", "{}");
   };
 
-  test("markdownFilesIn lists only .md files in one folder, sorted", async () => {
+  it("markdownFilesIn lists only .md files in one folder, sorted", async () => {
     await makeDocs();
     expect(await markdownFilesIn(run.path)).toEqual([`${run.path}/AGENTS.md`]);
     expect(await markdownFilesIn(`${run.path}/docs`)).toEqual([
@@ -35,14 +35,14 @@ describe("reading the markdown the check covers", () => {
     ]);
   });
 
-  test("markdownFilesUnder walks a tree, minus hidden folders", async () => {
+  it("markdownFilesUnder walks a tree, minus hidden folders", async () => {
     await makeDocs();
     expect(await markdownFilesUnder(`${run.path}/scripts`)).toEqual([
       `${run.path}/scripts/README.md`,
     ]);
   });
 
-  test("readDocuments reads the root files plus every named tree, sorted", async () => {
+  it("readDocuments reads the root files plus every named tree, sorted", async () => {
     await makeDocs();
     const documents: DocumentFile[] = await readDocuments(run.path, [
       `${run.path}/docs`,
@@ -59,7 +59,7 @@ describe("reading the markdown the check covers", () => {
     expect(documents[0]?.content).toBe("Write it.\n");
   });
 
-  test("runSteCheckAt checks every Markdown tree against records.json", async () => {
+  it("runSteCheckAt checks every Markdown tree against records.json", async () => {
     await makeDocs();
     expect(await runSteCheckAt(run.path, run.output)).toBe(0);
     expect(run.logs).toEqual([
@@ -80,7 +80,7 @@ describe("check-ste runner", () => {
     path,
   });
 
-  test("reports every finding with path, line, column, rule, and fix", () => {
+  it("reports every finding with path, line, column, rule, and fix", () => {
     const code = runSteCheck(
       [file("a.md", "Write; one. It may fail.\n")],
       {},
@@ -99,7 +99,7 @@ describe("check-ste runner", () => {
     );
   });
 
-  test("reports findings in path order, whatever order the files arrive in", () => {
+  it("reports findings in path order, whatever order the files arrive in", () => {
     const files = [
       file("z.md", "Write z; one.\n"),
       file("a.md", "Write a; one.\n"),
@@ -111,19 +111,19 @@ describe("check-ste runner", () => {
     expect(run.errors[2]!.startsWith("z.md:")).toBe(true);
   });
 
-  test("skips a record document, however it reads", () => {
+  it("skips a record document, however it reads", () => {
     const files = [file("plan.md", "It's been; simply made, would you not.\n")];
     expect(runSteCheck(files, { "plan.md": "a record" }, run.output)).toBe(0);
   });
 
-  test("fails for a records entry that names no document", () => {
+  it("fails for a records entry that names no document", () => {
     const files = [file("a.md", "Write it.\n")];
     expect(runSteCheck(files, { "gone.md": "a record" }, run.output)).toBe(1);
     assertStringIncludes(run.errors[0] ?? "", "gone.md");
     assertStringIncludes(run.errors[0] ?? "", "records.json");
   });
 
-  test("logs the success line when every document is clean", () => {
+  it("logs the success line when every document is clean", () => {
     expect(runSteCheck([file("a.md", "Write it.\n")], {}, run.output)).toBe(0);
     expect(run.logs).toEqual([
       "Every policy document passes the simplified-technical-english checks.",

@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("bookingDateFields", () => {
-  test("standard non-customisable booking spans a single dateless day", () => {
+  it("standard non-customisable booking spans a single dateless day", () => {
     const listing = testListingWithCount({ listingType: "standard" });
     expect(bookingDateFields(listing, null, 3)).toEqual({
       date: null,
@@ -12,7 +12,7 @@ describe("bookingDateFields", () => {
     });
   });
 
-  test("daily non-customisable booking uses the listing's fixed duration", () => {
+  it("daily non-customisable booking uses the listing's fixed duration", () => {
     const listing = testListingWithCount({
       durationDays: 4,
       listingType: "daily",
@@ -23,7 +23,7 @@ describe("bookingDateFields", () => {
     });
   });
 
-  test("customisable daily booking spans the chosen day count", () => {
+  it("customisable daily booking spans the chosen day count", () => {
     const listing = testListingWithCount({
       customisableDays: true,
       dayPrices: { 1: 1000, 3: 2500 },
@@ -36,7 +36,7 @@ describe("bookingDateFields", () => {
     });
   });
 
-  test("customisable standard booking carries the day count but no date", () => {
+  it("customisable standard booking carries the day count but no date", () => {
     const listing = testListingWithCount({
       customisableDays: true,
       dayPrices: { 2: 1800 },
@@ -49,7 +49,7 @@ describe("bookingDateFields", () => {
     });
   });
 
-  test("a customisable listing with a missing day count spans one day", () => {
+  it("a customisable listing with a missing day count spans one day", () => {
     // A legacy signed session without day_count reaches the builder with no
     // day count; the default must mean one day (not the listing's maximum),
     // so a row never silently books the whole configurable span.
@@ -65,7 +65,7 @@ describe("bookingDateFields", () => {
     });
   });
 
-  test("clamps a zero day count back to one day", () => {
+  it("clamps a zero day count back to one day", () => {
     // The clamp's Math.max(1, …) turns 0 into the same one-day span the
     // default day count produces.
     const listing = testListingWithCount({
@@ -80,7 +80,7 @@ describe("bookingDateFields", () => {
     });
   });
 
-  test("rejects a non-finite day count", () => {
+  it("rejects a non-finite day count", () => {
     const listing = testListingWithCount({
       customisableDays: true,
       dayPrices: { 1: 1000 },

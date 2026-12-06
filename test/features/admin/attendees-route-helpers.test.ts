@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { handleRequest } from "#routes";
@@ -26,7 +26,7 @@ import { refundUrl } from "#test-utils/refund-routes.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("admin attendee action loaders", { db: true }, () => {
-  test("keeps a return address in attendee action URLs only when one exists", () => {
+  it("keeps a return address in attendee action URLs only when one exists", () => {
     expect(
       attendeeActionUrlWithReturn(7, "refund", "/admin/calendar#paid"),
     ).toBe("/admin/attendees/7/refund?return_url=%2Fadmin%2Fcalendar%23paid");
@@ -43,7 +43,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     ).toBe("/admin/calendar");
   });
 
-  test("returns 404 when the chosen listing disappears during the load", async () => {
+  it("returns 404 when the chosen listing disappears during the load", async () => {
     const ctx = await setupRefundTest("pi_listing_deleted_during_load");
     const realDb = getDb();
     let removed = false;
@@ -76,7 +76,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     expect(removed).toBe(true);
   });
 
-  test("renders a guarded attendee action as a bad request", async () => {
+  it("renders a guarded attendee action as a bad request", async () => {
     const ctx = await setupRefundTest("pi_moving_get");
     await claimCurrentAttendeeRows([ctx.attendee.id]);
 
@@ -91,7 +91,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     assert(!html.includes('name="confirmIdentifier"'));
   });
 
-  test("names the attendee field and preserves the return address on a refused confirmation", async () => {
+  it("names the attendee field and preserves the return address on a refused confirmation", async () => {
     const ctx = await setupRefundTest("pi_test_789");
     const returnUrl = "/admin/calendar#paid";
     const response = await handleRequest(
@@ -113,7 +113,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     )(response);
   });
 
-  test("loadAttendeeForListing reads the attendee's booking line for the listing", async () => {
+  it("loadAttendeeForListing reads the attendee's booking line for the listing", async () => {
     const ctx = await setupRefundTest("pi_loader_reads_single_line");
     await withTestSession(async () => {
       const loaded = await loadAttendeeForListing(
@@ -128,7 +128,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
   });
 });
 
-test("an attendee-scoped action stays reachable without a booking", () => {
+it("an attendee-scoped action stays reachable without a booking", () => {
   // A no-quantity attendee still needs payment review, so the attendee scope
   // alone must keep the action available.
   expect(attendeeActions["payment-review"].isAvailable(false)).toBe(true);
@@ -138,7 +138,7 @@ test("an attendee-scoped action stays reachable without a booking", () => {
 const noQuantityLine = (listingId: number): AttendeeFormLine =>
   attendeeFormLine({ listingId, noQuantity: true, quantity: 0 });
 
-test("anyNoQuantityLineMatches checks only the ticked quantity-0 lines", async () => {
+it("anyNoQuantityLineMatches checks only the ticked quantity-0 lines", async () => {
   // One ticked line: the check runs with that line's listing id and its
   // answer becomes the result.
   const seen: number[][] = [];
@@ -172,7 +172,7 @@ test("anyNoQuantityLineMatches checks only the ticked quantity-0 lines", async (
   expect(called).toBe(false);
 });
 
-test("emailPendingForAdminLines flags only a booked line collecting email", () => {
+it("emailPendingForAdminLines flags only a booked line collecting email", () => {
   const { admin, none } = PENDING_NOTIFICATION;
   // A booked line whose listing collects an email owes the admin send.
   expect(

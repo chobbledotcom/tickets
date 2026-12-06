@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -42,7 +42,7 @@ const hasStoredListing = async (name: string): Promise<boolean> =>
   (await getAllListings()).some((row) => row.name === name);
 
 describeWithEnv("catalog import policy", { db: true }, () => {
-  test("an editor import that sets protected listing settings is refused", async () => {
+  it("an editor import that sets protected listing settings is refused", async () => {
     settings.setForTest(featureSetting("logistics"));
     const result = await importPolicy("Editor policy", "editor");
 
@@ -52,7 +52,7 @@ describeWithEnv("catalog import policy", { db: true }, () => {
     ]);
   });
 
-  test("an owner keeps protected listing settings", async () => {
+  it("an owner keeps protected listing settings", async () => {
     settings.setForTest(featureSetting("logistics"));
     const listing = await importPolicyListing("Owner policy", "owner");
 
@@ -60,7 +60,7 @@ describeWithEnv("catalog import policy", { db: true }, () => {
     expect(listing.useDefaults).toBe(true);
   });
 
-  test("a logistics import is refused while the feature is off", async () => {
+  it("a logistics import is refused while the feature is off", async () => {
     expect([
       await importPolicy("No logistics", "owner"),
       await hasStoredListing("No logistics"),
@@ -70,14 +70,14 @@ describeWithEnv("catalog import policy", { db: true }, () => {
     ]);
   });
 
-  test("logistics remains required when the feature is enabled", async () => {
+  it("logistics remains required when the feature is enabled", async () => {
     settings.setForTest(featureSetting("logistics"));
     expect((await importPolicyListing("With logistics")).usesLogistics).toBe(
       true,
     );
   });
 
-  test("refuses a listing import that assigns a built site", async () => {
+  it("refuses a listing import that assigns a built site", async () => {
     const result = await importCatalog({
       kind: "listing",
       listing: {
@@ -98,7 +98,7 @@ describeWithEnv("catalog import policy", { db: true }, () => {
     expect(await hasStoredListing("Refused Plan")).toBe(false);
   });
 
-  test("refuses a built-site plan import even with the builder configured", async () => {
+  it("refuses a built-site plan import even with the builder configured", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
 
     expect(

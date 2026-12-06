@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import {
@@ -149,7 +149,7 @@ const packagedOrderIntent = async (
   );
 
 describeWithEnv("package pricing database revalidation", { db: true }, () => {
-  test("prices six packages in the same reads as one", async () => {
+  it("prices six packages in the same reads as one", async () => {
     const one = await packagedOrderIntent("Single", 1);
     const six = await packagedOrderIntent("Many", 6);
     // Three fixed reads: the package displays, the membership rows, the day
@@ -162,7 +162,7 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
     expect(await pricingCalls(six)).toBe(await pricingCalls(one));
   });
 
-  test("loads current prices and quantities only for active package groups", async () => {
+  it("loads current prices and quantities only for active package groups", async () => {
     const pkg = await createTestGroup({
       isPackage: true,
       name: "Live package",
@@ -207,7 +207,7 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
     );
   });
 
-  test("accepts an unchanged standalone listing tree", async () => {
+  it("accepts an unchanged standalone listing tree", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -215,7 +215,7 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
     expect(await edgeDrifted([{ e: listing.id, p: 500, q: 1 }])).toBe(false);
   });
 
-  test("detects a required child added after checkout", async () => {
+  it("detects a required child added after checkout", async () => {
     const { parent } = await listingPair(
       { unitPrice: 500 },
       { unitPrice: 100 },
@@ -223,7 +223,7 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
     expect(await edgeDrifted([{ e: parent.id, p: 500, q: 1 }])).toBe(true);
   });
 
-  test("fails loudly when linked listing facts are incomplete", async () => {
+  it("fails loudly when linked listing facts are incomplete", async () => {
     const parent = await createTestListing({ maxAttendees: 5, unitPrice: 500 });
     const item = { e: parent.id, p: 500, q: 1 };
     const validatedItem = await loadedItem(item);
@@ -241,29 +241,29 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
     ).toThrow("Missing map key 999");
   });
 
-  test("accepts a child allocation while its parent edge still exists", async () => {
+  it("accepts a child allocation while its parent edge still exists", async () => {
     expect(await allocatedChildEdgeDrifted(1)).toBe(false);
   });
 
-  test("keeps a standalone surplus child in the rebuilt tree", async () => {
+  it("keeps a standalone surplus child in the rebuilt tree", async () => {
     expect(await allocatedChildEdgeDrifted(2)).toBe(false);
   });
 
-  test("detects a removed parent-child edge", async () => {
+  it("detects a removed parent-child edge", async () => {
     expect(await allocatedChildEdgeDrifted(1, false)).toBe(true);
   });
 
-  test("keeps an unchanged package member on its signed package path", async () => {
+  it("keeps an unchanged package member on its signed package path", async () => {
     expect(await packagePathDrifted(true)).toBe(false);
   });
 
-  test("detects a signed line removed from its package", async () => {
+  it("detects a signed line removed from its package", async () => {
     expect(await packagePathDrifted(false)).toBe(true);
   });
 });
 
 describeWithEnv("stale standalone child detection", { db: true }, () => {
-  test("ignores listings that are not non-standalone children", async () => {
+  it("ignores listings that are not non-standalone children", async () => {
     const listing = await createTestListing({ maxAttendees: 5 });
 
     expect(
@@ -273,19 +273,19 @@ describeWithEnv("stale standalone child detection", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("rejects a non-standalone child bought without its parent", async () => {
+  it("rejects a non-standalone child bought without its parent", async () => {
     expect(await staleChildFor("absent")).toBe(true);
   });
 
-  test("accepts a child adopted by a parent in the same order", async () => {
+  it("accepts a child adopted by a parent in the same order", async () => {
     expect(await staleChildFor("adopted")).toBe(false);
   });
 
-  test("accepts an exactly allocated child", async () => {
+  it("accepts an exactly allocated child", async () => {
     expect(await staleChildFor("allocated")).toBe(false);
   });
 
-  test("rejects quantity left over after its named allocation", async () => {
+  it("rejects quantity left over after its named allocation", async () => {
     expect(await staleChildFor("allocated", 2)).toBe(true);
   });
 });

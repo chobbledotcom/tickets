@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
@@ -47,7 +47,7 @@ import {
 
 describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   describe("invite self-activation (handoff)", () => {
-    test("a routed invite carries a key handoff and no wrapped key yet", async () => {
+    it("a routed invite carries a key handoff and no wrapped key yet", async () => {
       await createTestInvite("handoff-pending");
       const invited = (await getUserByUsername("handoff-pending"))!;
       expect(invited.inviteWrappedDataKey).not.toBeNull();
@@ -55,7 +55,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
       expect(invited.kekVersion).toBe(1);
     });
 
-    test("joining self-activates the user at v2 with the shared DATA_KEY", async () => {
+    it("joining self-activates the user at v2 with the shared DATA_KEY", async () => {
       const { inviteCode } = await createTestInvite("handoff-join");
       await submitJoinForm(inviteCode, {
         password: "joinerpass123",
@@ -71,7 +71,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
       expect(await sharesOwnerDataKey(dataKey)).toBe(true);
     });
 
-    test("a self-activated user can log in without admin activation", async () => {
+    it("a self-activated user can log in without admin activation", async () => {
       const { inviteCode } = await createTestInvite("handoff-login");
       await submitJoinForm(inviteCode, {
         password: "joinerpass123",
@@ -90,7 +90,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
       expect(cookie).toContain(`${getSessionCookieName()}=`);
     });
 
-    test("acceptInvite is single-use: a replay cannot overwrite the account", async () => {
+    it("acceptInvite is single-use: a replay cannot overwrite the account", async () => {
       const { inviteCode } = await createTestInvite("single-use");
       const invited = (await getUserByUsername("single-use"))!;
       const handoff = invited.inviteWrappedDataKey!;
@@ -114,7 +114,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
       expect(await verifyUserPassword(after, "attacker9999")).toBeNull();
     });
 
-    test("the invite is rejected when the owner session has no data key", async () => {
+    it("the invite is rejected when the owner session has no data key", async () => {
       const owner = (await getUserByUsername(TEST_ADMIN_USERNAME))!;
       await createSession(
         "no-key-token",
@@ -146,7 +146,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   });
 
   describe("legacy invite (no key handoff)", () => {
-    test("a pre-handoff invite cannot self-activate and is rejected at /join", async () => {
+    it("a pre-handoff invite cannot self-activate and is rejected at /join", async () => {
       await createInvitedUser(
         "legacy-join",
         "manager",
@@ -166,7 +166,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   });
 
   describe("pruneExpiredInvites clears stale handoffs", () => {
-    test("deletes expired un-activated invites and keeps valid ones", async () => {
+    it("deletes expired un-activated invites and keeps valid ones", async () => {
       const dataKey = await ownerDataKey();
       await createInvitedUser(
         "expired-invitee",
@@ -190,7 +190,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
       expect(await getUserByUsername("valid-invitee")).not.toBeNull();
     });
 
-    test("never deletes a user that has a password set, even with an expired invite", async () => {
+    it("never deletes a user that has a password set, even with an expired invite", async () => {
       const dataKey = await ownerDataKey();
       // Worst case: no DATA_KEY wrap, but a password IS set, plus an already-
       // expired invite_expiry and a handoff. The password guard must keep it —
@@ -215,7 +215,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   });
 
   describe("login migrates a legacy v1 user to v2", () => {
-    test("migration won't overwrite a wrap a racing password change wrote", async () => {
+    it("migration won't overwrite a wrap a racing password change wrote", async () => {
       // A stale-cache login can reach the migration after the user's password
       // was already changed (to v2) in another isolate. The guard must leave the
       // new-password wrap intact — overwriting it with one derived from the old
@@ -254,7 +254,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   });
 
   describe("password change", () => {
-    test("changing a legacy v1 user's password re-wraps at v2", async () => {
+    it("changing a legacy v1 user's password re-wraps at v2", async () => {
       const user = await seedV1User("v1-pwchange", "v1pass12345");
       const oldHash = await verifyUserPassword(user, "v1pass12345");
 
@@ -275,7 +275,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   });
 
   describe("security property", () => {
-    test("a v2 wrap cannot be unwrapped with the DB-recoverable v1 KEK", async () => {
+    it("a v2 wrap cannot be unwrapped with the DB-recoverable v1 KEK", async () => {
       const owner = (await getUserByUsername(TEST_ADMIN_USERNAME))!;
       const hash = (await verifyUserPassword(owner, TEST_ADMIN_PASSWORD))!;
 

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { toMajorUnits } from "#shared/currency.ts";
@@ -94,7 +94,7 @@ describeWithEnv(
   },
   () => {
     describe("POST /admin/listing/:id/edit (attachment upload via edit form)", () => {
-      test("logs diagnostic when attachment field is not a File", async () => {
+      it("logs diagnostic when attachment field is not a File", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
 
         await withStorageMock(async () => {
@@ -122,7 +122,7 @@ describeWithEnv(
         "when storage is not configured",
         { env: { STORAGE_ZONE_KEY: undefined, STORAGE_ZONE_NAME: undefined } },
         () => {
-          test("ignores attachment", async () => {
+          it("ignores attachment", async () => {
             await withStorageDisabled(async () => {
               const { listing, cookie, csrfToken } =
                 await setupListingAndLogin();
@@ -140,7 +140,7 @@ describeWithEnv(
         },
       );
 
-      test("uploads attachment and updates listing", async () => {
+      it("uploads attachment and updates listing", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
 
         await withStorageMock(async () => {
@@ -160,7 +160,7 @@ describeWithEnv(
         });
       });
 
-      test("rejects oversized attachment", async () => {
+      it("rejects oversized attachment", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
 
         const oversized = new Uint8Array(25 * 1024 * 1024 + 1);
@@ -181,7 +181,7 @@ describeWithEnv(
         });
       });
 
-      test("deletes old attachment when uploading new one", async () => {
+      it("deletes old attachment when uploading new one", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await updateListing(listing.id, {
           attachmentName: "old.pdf",
@@ -204,11 +204,11 @@ describeWithEnv(
           const deleteCall = fetchCalls.find((url) =>
             url.includes("old-file.pdf"),
           );
-          expect(deleteCall).not.toBeUndefined();
+          expect(deleteCall).not.toBe(undefined);
         });
       });
 
-      test("reports error when attachment upload fails", async () => {
+      it("reports error when attachment upload fails", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
 
         await runWithStorageConfig(TEST_STORAGE_ZONE, () =>

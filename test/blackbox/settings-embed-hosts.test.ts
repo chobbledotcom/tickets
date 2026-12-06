@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
@@ -48,7 +48,7 @@ const policyOf = (page: Page): string => {
 };
 
 describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
-  test("the page shows the setting with an empty box", async () => {
+  it("the page shows the setting with an empty box", async () => {
     const page = await (await loggedIn()).get(EMBED_HOSTS.page);
     expect(page.status).toBe(200);
     expect(page.html).toContain(
@@ -57,7 +57,7 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
     expect(boxText(page.html, EMBED_HOSTS.field)).toBe("");
   });
 
-  test("a save says so beside its form, and stays in the box in lower case", async () => {
+  it("a save says so beside its form, and stays in the box in lower case", async () => {
     const app = await loggedIn();
     const sent = await send(app, EMBED_HOSTS, {
       embedHosts: "Example.COM, *.MySite.ORG",
@@ -70,7 +70,7 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
   });
 
   for (const cleared of ["", "   ", null]) {
-    test(`a box with ${JSON.stringify(cleared)} clears the saved hosts`, async () => {
+    it(`a box with ${JSON.stringify(cleared)} clears the saved hosts`, async () => {
       const app = await loggedIn();
       await save(app, "example.com");
       expect(await save(app, cleared)).toContain(REMOVED);
@@ -86,7 +86,7 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
   ];
 
   for (const [hosts, reason] of REFUSED) {
-    test(`refuses "${hosts}" beside its form and keeps the saved hosts`, async () => {
+    it(`refuses "${hosts}" beside its form and keeps the saved hosts`, async () => {
       const app = await loggedIn();
       await save(app, "example.com");
       const sent = await send(app, EMBED_HOSTS, { embedHosts: hosts });
@@ -101,13 +101,13 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
   testFormGuards(EMBED_HOSTS, "example.com", hostsNow, "");
 
   describe("the pages that another site can frame", () => {
-    test("with no hosts saved, the booking page names no framing sites", async () => {
+    it("with no hosts saved, the booking page names no framing sites", async () => {
       const page = await bookingPage(await loggedIn());
       expect(page.status).toBe(200);
       expect(policyOf(page)).not.toContain("frame-ancestors");
     });
 
-    test("with hosts saved, the booking page lets those sites frame it", async () => {
+    it("with hosts saved, the booking page lets those sites frame it", async () => {
       const app = await loggedIn();
       await save(app, "example.com, *.mysite.org");
       const page = await bookingPage(app);
@@ -117,7 +117,7 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
       expect(page.headers.get("x-frame-options")).toBeNull();
     });
 
-    test("with hosts saved, a page that is not a booking page still refuses every frame", async () => {
+    it("with hosts saved, a page that is not a booking page still refuses every frame", async () => {
       const app = await loggedIn();
       await save(app, "example.com");
       const policy = policyOf(await app.get("/"));

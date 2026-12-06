@@ -4,7 +4,7 @@
 // property with a fixed seed and run count, so every run generates the same
 // cases.
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import * as fc from "fast-check";
 import { base64ToBase64Url, fromBase64Url, toBase64 } from "#crypto/utils.ts";
@@ -54,7 +54,7 @@ describe("qr token properties", () => {
     setupTestEncryptionKey();
   });
 
-  test("verifies what it signed, for any payload and slug", async () => {
+  it("verifies what it signed, for any payload and slug", async () => {
     await withFrozenClock(() =>
       fc.assert(
         fc.asyncProperty(
@@ -71,7 +71,7 @@ describe("qr token properties", () => {
     );
   });
 
-  test("verify is total on arbitrary token strings", async () => {
+  it("verify is total on arbitrary token strings", async () => {
     await withFrozenClock(() =>
       fc.assert(
         fc.asyncProperty(
@@ -89,7 +89,7 @@ describe("qr token properties", () => {
     );
   });
 
-  test("a token signed for one slug never verifies against another", async () => {
+  it("a token signed for one slug never verifies against another", async () => {
     await withFrozenClock(() =>
       fc.assert(
         fc.asyncProperty(
@@ -107,7 +107,7 @@ describe("qr token properties", () => {
     );
   });
 
-  test("a flipped character anywhere in the token rejects it", async () => {
+  it("a flipped character anywhere in the token rejects it", async () => {
     await withFrozenClock(() =>
       fc.assert(
         fc.asyncProperty(
@@ -129,7 +129,7 @@ describe("qr token properties", () => {
     );
   });
 
-  test("a tampered payload field without a re-sign rejects the token", async () => {
+  it("a tampered payload field without a re-sign rejects the token", async () => {
     await withFrozenClock(() =>
       fc.assert(
         fc.asyncProperty(

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   driftedRowItems,
   type ExpectedActualItem,
@@ -16,7 +16,7 @@ const item = (over: Partial<ExpectedActualItem> = {}): ExpectedActualItem => ({
   ...over,
 });
 
-test("driftedRowItems keeps only the drifted rows, as expected/actual items", () => {
+it("driftedRowItems keeps only the drifted rows, as expected/actual items", () => {
   const items = driftedRowItems([
     { current: "4", label: "Total", recalculated: "3" },
     { current: "5", label: "Subtotal", recalculated: "5" },
@@ -30,19 +30,19 @@ test("driftedRowItems keeps only the drifted rows, as expected/actual items", ()
   ]);
 });
 
-test("driftedRowItems returns an empty list when every row matches", () => {
+it("driftedRowItems returns an empty list when every row matches", () => {
   expect(
     driftedRowItems([{ current: "2", label: "Total", recalculated: "2" }]),
   ).toEqual([]);
 });
 
-test("ExpectedActualNotice returns null when there are no items", () => {
+it("ExpectedActualNotice returns null when there are no items", () => {
   expect(ExpectedActualNotice({ explanation: "explanation", items: [] })).toBe(
     null,
   );
 });
 
-test("ExpectedActualNotice renders the wrapper, badge and first item", () => {
+it("ExpectedActualNotice renders the wrapper, badge and first item", () => {
   const html = ExpectedActualNotice({
     explanation: "The stored value does not match the expected value.",
     items: [item({ actual: "4", expected: "3", label: "Total" })],
@@ -61,7 +61,7 @@ test("ExpectedActualNotice renders the wrapper, badge and first item", () => {
   ]);
 });
 
-test("ExpectedActualNotice omits the extra summary text for a single item", () => {
+it("ExpectedActualNotice omits the extra summary text for a single item", () => {
   const html = ExpectedActualNotice({
     explanation: "explanation",
     items: [item()],
@@ -72,7 +72,7 @@ test("ExpectedActualNotice omits the extra summary text for a single item", () =
   expect(html.match(/<li>/g)?.length).toBe(1);
 });
 
-test("ExpectedActualNotice appends the pluralised extra count for many items", () => {
+it("ExpectedActualNotice appends the pluralised extra count for many items", () => {
   const html = ExpectedActualNotice({
     explanation: "explanation",
     items: [
@@ -101,7 +101,7 @@ test("ExpectedActualNotice appends the pluralised extra count for many items", (
   ]);
 });
 
-test("ExpectedActualNotice honours explicit badge and title overrides", () => {
+it("ExpectedActualNotice honours explicit badge and title overrides", () => {
   const html = ExpectedActualNotice({
     badgeLabel: "Custom badge",
     explanation: "explanation",
@@ -114,7 +114,7 @@ test("ExpectedActualNotice honours explicit badge and title overrides", () => {
   assert(!html.includes("Stored total mismatch"));
 });
 
-test("ExpectedActualNotice keeps empty-string overrides instead of the defaults", () => {
+it("ExpectedActualNotice keeps empty-string overrides instead of the defaults", () => {
   const html = ExpectedActualNotice({
     badgeLabel: "",
     explanation: "explanation",
@@ -132,7 +132,7 @@ test("ExpectedActualNotice keeps empty-string overrides instead of the defaults"
   assert(!html.includes("Stored total mismatch"));
 });
 
-test("ExpectedActualNotice renders the action link only when both parts are set", () => {
+it("ExpectedActualNotice renders the action link only when both parts are set", () => {
   const withLink = ExpectedActualNotice({
     actionHref: "/fix",
     actionLabel: "Fix it",
@@ -162,7 +162,7 @@ test("ExpectedActualNotice renders the action link only when both parts are set"
   assert(!neither.includes("<a href="));
 });
 
-test("ExpectedActualTableRow returns null when there are no mismatches", () => {
+it("ExpectedActualTableRow returns null when there are no mismatches", () => {
   expect(
     ExpectedActualTableRow({
       header: "Header",
@@ -171,7 +171,7 @@ test("ExpectedActualTableRow returns null when there are no mismatches", () => {
   ).toBe(null);
 });
 
-test("ExpectedActualTableRow wraps the notice in a table row when there are mismatches", () => {
+it("ExpectedActualTableRow wraps the notice in a table row when there are mismatches", () => {
   const html = ExpectedActualTableRow({
     header: "Order total",
     notice: { explanation: "explanation", items: [item()] },

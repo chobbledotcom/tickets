@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ASSET_DEFS, buildCdnAssets } from "#scripts/edge-cdn-assets.ts";
 
 const CDN_STATIC_FILENAMES = [
@@ -11,7 +11,7 @@ const CDN_STATIC_FILENAMES = [
   "contact.js",
 ] as const;
 
-test("ASSET_DEFS describes every embedded and published browser asset", () => {
+it("ASSET_DEFS describes every embedded and published browser asset", () => {
   const byFilename = Object.fromEntries(
     ASSET_DEFS.map(([filename, ...definition]) => [filename, definition]),
   );
@@ -80,7 +80,7 @@ test("ASSET_DEFS describes every embedded and published browser asset", () => {
   });
 });
 
-test("buildCdnAssets publishes the complete site-independent release", () => {
+it("buildCdnAssets publishes the complete site-independent release", () => {
   const assets = buildCdnAssets(
     Object.fromEntries(
       CDN_STATIC_FILENAMES.map((filename) => [filename, filename]),
@@ -110,7 +110,7 @@ test("buildCdnAssets publishes the complete site-independent release", () => {
   ).toEqual(Array(5).fill("application/wasm"));
 });
 
-test("buildCdnAssets fails when a publishable browser asset is missing", () => {
+it("buildCdnAssets fails when a publishable browser asset is missing", () => {
   expect(() => buildCdnAssets({})).toThrow(
     "Missing built static asset admin.js",
   );

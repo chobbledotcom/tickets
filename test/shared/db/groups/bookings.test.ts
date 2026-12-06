@@ -1,7 +1,7 @@
 /** Transaction-scoped package booking checks for groups.ts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, withTransaction } from "#db/client.ts";
 import { hasPackageBookingsTx } from "#db/groups/package-display.ts";
 import { sql } from "#db/sql.ts";
@@ -74,7 +74,7 @@ describeWithEnv("db > groups > hasPackageBookingsTx", { db: true }, () => {
       false,
     ],
   ] as const) {
-    test(name, async () => {
+    it(name, async () => {
       const groupId = await createPackage(options);
 
       await withTransaction(async (tx) => {

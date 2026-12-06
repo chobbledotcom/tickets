@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { handleRequest } from "#routes";
 import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
         return handleRequest(mockFormRequest(path, { ...data, csrfToken }));
       };
 
-      test("returns 404 when no valid listings", async () => {
+      it("returns 404 when no valid listings", async () => {
         const response = await handleRequest(
           mockFormRequest("/ticket/nonexistent1+nonexistent2", {
             email: "john@example.com",
@@ -42,7 +42,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("validates name is required", async () => {
+      it("validates name is required", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           name: "Post Multi 1",
@@ -63,7 +63,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("required"), false);
       });
 
-      test("requires at least one ticket selected", async () => {
+      it("requires at least one ticket selected", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           name: "Post Multi Empty 1",
@@ -89,7 +89,7 @@ describeWithEnv(
         );
       });
 
-      test("renders flashed 'select at least one ticket' error after redirect", async () => {
+      it("renders flashed 'select at least one ticket' error after redirect", async () => {
         const { FLASH_TEST_ID, flashCookieHeader } = await import(
           "#test-utils/assertions.ts"
         );
@@ -119,7 +119,7 @@ describeWithEnv(
         );
       });
 
-      test("creates attendees for selected free listings", async () => {
+      it("creates attendees for selected free listings", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -143,7 +143,7 @@ describeWithEnv(
         await expectBothReservedAtTwoAndOne(response, listing1, listing2);
       });
 
-      test("only registers for listings with quantity > 0", async () => {
+      it("only registers for listings with quantity > 0", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           name: "Post Multi Partial 1",
@@ -170,7 +170,7 @@ describeWithEnv(
         ]);
       });
 
-      test("refuses a quantity above max purchasable and books nothing", async () => {
+      it("refuses a quantity above max purchasable and books nothing", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 3,
           maxQuantity: 2,

@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   cameraFakes,
   drain,
@@ -83,7 +83,7 @@ describe("scanner offline store", {
     ["refuses a list stamped after the scan", -HOUR_MS, EXPIRED_WORDS],
   ];
   for (const [name, ageMs, words] of listAges) {
-    test(name, async () => {
+    it(name, async () => {
       using _fetch = refusingDoor();
       const h = await scanListStoredAgo(ageMs);
       await whenStatusShows(h.statusEl, words);
@@ -120,7 +120,7 @@ describe("scanner offline store", {
     ],
   ];
   for (const [what, answer] of badLists) {
-    test(`keeps no list from a door that ${what}`, async () => {
+    it(`keeps no list from a door that ${what}`, async () => {
       using fetchStub = stubFetch(answer);
       const h = fresh({ seed: (store) => store.setItem(MODE_KEY, "1") });
       await whenStatusShows(
@@ -137,7 +137,7 @@ describe("scanner offline store", {
     });
   }
 
-  test("drops a stored list in an older shape and says none is saved", async () => {
+  it("drops a stored list in an older shape and says none is saved", async () => {
     using _fetch = refusingDoor();
     const h = fresh({ onLine: false });
     using fakes = cameraFakes(h);
@@ -160,7 +160,7 @@ describe("scanner offline store", {
     expect(h.window.localStorage.getItem(LIST_KEY)).toBeNull();
   });
 
-  test("reads a queued check-in that admits nobody as unreadable", () => {
+  it("reads a queued check-in that admits nobody as unreadable", () => {
     using _fetch = refusingDoor();
     const h = fresh({
       seed: (store) =>
@@ -175,7 +175,7 @@ describe("scanner offline store", {
     );
   });
 
-  test("registers the scanner's own service worker", async () => {
+  it("registers the scanner's own service worker", async () => {
     using _fetch = refusingDoor();
     const registered: string[] = [];
     fresh({
@@ -190,7 +190,7 @@ describe("scanner offline store", {
     expect(registered).toEqual(["/admin/scanner-sw.js"]);
   });
 
-  test("settles each queued check-in on its own and empties the store", async () => {
+  it("settles each queued check-in on its own and empties the store", async () => {
     const seed = await queuedItems(["tok1", "tok2"]);
     const fetchStub = stubFetch(withEmptyCache(settledCheckIn));
     try {
@@ -210,7 +210,7 @@ describe("scanner offline store", {
     }
   });
 
-  test("sends a check-in inside the replay window and retires one past it", async () => {
+  it("sends a check-in inside the replay window and retires one past it", async () => {
     const inside = {
       ...queuedItem,
       operationId: "018f3c2e-1b7d-7f31-9d4a-2f5c8e6a9b01",

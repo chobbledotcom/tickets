@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { questionListings } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
@@ -38,7 +38,7 @@ describeWithEnv("the ticket page's image references", { db: true }, () => {
     );
   };
 
-  test("resolves a listing description's image reference on its own page", async () => {
+  it("resolves a listing description's image reference on its own page", async () => {
     const poster = await makeImage("Poster");
     const listing = await createTestListing({
       description: `![Poster](img#${poster.id})`,
@@ -48,7 +48,7 @@ describeWithEnv("the ticket page's image references", { db: true }, () => {
     expectResolved(html, poster, "Poster");
   });
 
-  test("resolves a group description's image reference on the group page", async () => {
+  it("resolves a group description's image reference on the group page", async () => {
     const poster = await makeImage("Poster");
     const group = await createTestGroup({
       description: `![Poster](img#${poster.id})`,
@@ -58,7 +58,7 @@ describeWithEnv("the ticket page's image references", { db: true }, () => {
     expectResolved(await ticketPageHtml(group.slug), poster, "Poster");
   });
 
-  test("resolves a package description's image reference on a cart page", async () => {
+  it("resolves a package description's image reference on a cart page", async () => {
     const kit = await makeImage("Kit");
     const { group } = await createFreePackage("Camp Kit", "Tent");
     await updateTestGroup(group.id, { description: `![Kit](img#${kit.id})` });
@@ -70,7 +70,7 @@ describeWithEnv("the ticket page's image references", { db: true }, () => {
     );
   });
 
-  test("resolves a question text's image reference", async () => {
+  it("resolves a question text's image reference", async () => {
     const poster = await makeImage("Poster");
     const listing = await createTestListing({ name: "Kayak Tour" });
     const question = await records.questions.insert({
@@ -81,21 +81,21 @@ describeWithEnv("the ticket page's image references", { db: true }, () => {
     expectResolved(await ticketPageHtml(listing.slug), poster, "Poster");
   });
 
-  test("resolves a global terms image reference on the booking page", async () => {
+  it("resolves a global terms image reference on the booking page", async () => {
     const poster = await makeImage("Poster");
     await settings.update.terms(`![Poster](img#${poster.id})`);
     const listing = await createTestListing({ name: "Kayak Tour" });
     expectResolved(await ticketPageHtml(listing.slug), poster, "Poster");
   });
 
-  test("resolves the site footer's image reference on the booking page", async () => {
+  it("resolves the site footer's image reference on the booking page", async () => {
     const poster = await makeImage("Poster");
     await settings.update.siteFooter(`![Poster](img#${poster.id})`);
     const listing = await createTestListing({ name: "Kayak Tour" });
     expectResolved(await ticketPageHtml(listing.slug), poster, "Poster");
   });
 
-  test("resolves the site footer's image reference on the ticket the customer takes home", async () => {
+  it("resolves the site footer's image reference on the ticket the customer takes home", async () => {
     const poster = await makeImage("Poster");
     await settings.update.siteFooter(`![Poster](img#${poster.id})`);
     const { token } = await createTestAttendeeWithToken("Ada", "ada@test.com");
@@ -104,7 +104,7 @@ describeWithEnv("the ticket page's image references", { db: true }, () => {
     expectResolved(await response.text(), poster, "Poster");
   });
 
-  test("renders an image reference no image answers as its alt text", async () => {
+  it("renders an image reference no image answers as its alt text", async () => {
     const listing = await createTestListing({
       description: "![Poster](img#999999)",
       name: "Kayak Tour",

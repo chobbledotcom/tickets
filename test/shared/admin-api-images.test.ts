@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   CreateImageBodySchema,
@@ -26,7 +26,7 @@ const LINK_REFUSAL =
   "Each link needs an item_type of listing, group, news, page, and a whole item_id";
 
 describe("ImageRowSchema", () => {
-  test("keeps an image row as it is, with the fields that the server adds", () => {
+  it("keeps an image row as it is, with the fields that the server adds", () => {
     expect(v.parse(ImageRowSchema, { ...ROW, extra: true })).toEqual({
       ...ROW,
       extra: true,
@@ -34,14 +34,14 @@ describe("ImageRowSchema", () => {
   });
 
   for (const field of ["alt_text", "name", "thumb_url", "url"] as const) {
-    test(`refuses a row with no ${field}`, () => {
+    it(`refuses a row with no ${field}`, () => {
       const { [field]: _left, ...row } = ROW;
 
       expect(v.safeParse(ImageRowSchema, row).success).toBe(false);
     });
   }
 
-  test("says one sentence for a link that has a bad type or a bad id value", () => {
+  it("says one sentence for a link that has a bad type or a bad id value", () => {
     for (const items of [
       [{ item_id: 3, item_type: "other" }],
       [{ item_id: "3", item_type: "listing" }],
@@ -61,7 +61,7 @@ describe("CreateImageBodySchema", () => {
     name: "cat.webp",
   };
 
-  test("keeps the four fields of a create", () => {
+  it("keeps the four fields of a create", () => {
     expect(v.parse(CreateImageBodySchema, BODY)).toEqual(BODY);
   });
 
@@ -70,14 +70,14 @@ describe("CreateImageBodySchema", () => {
     ["content_type", "content_type is required"],
     ["file", "file is required"],
   ] as const) {
-    test(`answers "${message}" when ${field} is empty`, () => {
+    it(`answers "${message}" when ${field} is empty`, () => {
       expect(refusals(CreateImageBodySchema, { ...BODY, [field]: "" })).toEqual(
         [message],
       );
     });
   }
 
-  test("names the field that is not text", () => {
+  it("names the field that is not text", () => {
     expect(refusals(CreateImageBodySchema, { ...BODY, name: 5 })).toEqual([
       "name must be a string",
     ]);
@@ -86,7 +86,7 @@ describe("CreateImageBodySchema", () => {
     ]);
   });
 
-  test("leaves alt text out when it is not sent", () => {
+  it("leaves alt text out when it is not sent", () => {
     const { alt_text: _alt, ...body } = BODY;
 
     expect(v.parse(CreateImageBodySchema, body)).toEqual(body);
@@ -94,7 +94,7 @@ describe("CreateImageBodySchema", () => {
 });
 
 describe("UpdateImageBodySchema", () => {
-  test("takes any one field alone, and no field at all", () => {
+  it("takes any one field alone, and no field at all", () => {
     expect(v.parse(UpdateImageBodySchema, {})).toEqual({});
     expect(v.parse(UpdateImageBodySchema, { alt_text: "New" })).toEqual({
       alt_text: "New",
@@ -104,7 +104,7 @@ describe("UpdateImageBodySchema", () => {
     });
   });
 
-  test("replaces the links with the items that it is sent", () => {
+  it("replaces the links with the items that it is sent", () => {
     expect(
       v.parse(UpdateImageBodySchema, {
         items: [{ item_id: 3, item_type: "page" }],
@@ -112,7 +112,7 @@ describe("UpdateImageBodySchema", () => {
     ).toEqual({ items: [{ item_id: 3, item_type: "page" }] });
   });
 
-  test("names the field that is not text", () => {
+  it("names the field that is not text", () => {
     expect(refusals(UpdateImageBodySchema, { name: 5 })).toEqual([
       "name must be a string",
     ]);
@@ -121,7 +121,7 @@ describe("UpdateImageBodySchema", () => {
     ]);
   });
 
-  test("answers that items must be an array", () => {
+  it("answers that items must be an array", () => {
     expect(refusals(UpdateImageBodySchema, { items: "listing" })).toEqual([
       "items must be an array",
     ]);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import {
   encodeInteger,
@@ -68,7 +68,7 @@ const sign = (
   signManifest(manifest, creds.signingCert, signingKey, creds.wwdrCert);
 
 describe("Apple Wallet signing", () => {
-  test("hashes exact bytes with standard SHA-1 output", async () => {
+  it("hashes exact bytes with standard SHA-1 output", async () => {
     expect(await sha1Hex(new Uint8Array())).toBe(
       "da39a3ee5e6b4b0d3255bfef95601890afd80709",
     );
@@ -80,7 +80,7 @@ describe("Apple Wallet signing", () => {
     );
   });
 
-  test("builds the exact compact manifest in file order", async () => {
+  it("builds the exact compact manifest in file order", async () => {
     expect(
       await createManifest({
         "icon.png": encoder.encode("bbb"),
@@ -91,13 +91,13 @@ describe("Apple Wallet signing", () => {
     );
   });
 
-  test("creates a detached CMS signature OpenSSL accepts", async () => {
+  it("creates a detached CMS signature OpenSSL accepts", async () => {
     const manifest = '{"pass.json":"abc123"}';
 
     expect(await opensslVerifies(manifest, await sign(manifest))).toBe(true);
   });
 
-  test("uses the required CMS versions and algorithm parameters", async () => {
+  it("uses the required CMS versions and algorithm parameters", async () => {
     const [_, signedDataWrapper] = readDerSequence(
       await sign("{}"),
       "CMS content info",
@@ -128,7 +128,7 @@ describe("Apple Wallet signing", () => {
     ).toEqual([0x06, 0x05]);
   });
 
-  test("imports both signing keys as non-extractable", async () => {
+  it("imports both signing keys as non-extractable", async () => {
     const importSpy = spy(crypto.subtle, "importKey");
     try {
       await sign("{}");
@@ -142,7 +142,7 @@ describe("Apple Wallet signing", () => {
     }
   });
 
-  test("signs with an unencrypted PKCS#8 RSA key", async () => {
+  it("signs with an unencrypted PKCS#8 RSA key", async () => {
     const manifest = '{"pass.json":"pkcs8"}';
     const key = generateGoogleTestCreds().serviceAccountKey;
 
@@ -151,7 +151,7 @@ describe("Apple Wallet signing", () => {
     );
   });
 
-  test("embeds a non-RSA WWDR intermediate", async () => {
+  it("embeds a non-RSA WWDR intermediate", async () => {
     const manifest = await createManifest({
       "pass.json": encoder.encode("pass"),
     });
@@ -180,7 +180,7 @@ describe("Apple Wallet signing", () => {
     ).toBe(true);
   });
 
-  test("binds the detached signature to the exact manifest bytes", async () => {
+  it("binds the detached signature to the exact manifest bytes", async () => {
     const manifest = '{"pass.json":"abc123"}';
 
     expect(await opensslVerifies(`${manifest} `, await sign(manifest))).toBe(
@@ -188,13 +188,13 @@ describe("Apple Wallet signing", () => {
     );
   });
 
-  test("rejects a private key that does not match the signing certificate", async () => {
+  it("rejects a private key that does not match the signing certificate", async () => {
     expect(
       (await rejectedError(sign("{}", getMismatchedAppleWalletKey()))).message,
     ).toBe("Apple Wallet signing key does not match its certificate");
   });
 
-  test("reports whether a signing certificate and key belong together", async () => {
+  it("reports whether a signing certificate and key belong together", async () => {
     expect(
       await isValidAppleSigningPair(creds.signingCert, creds.signingKey),
     ).toBe(true);
@@ -206,7 +206,7 @@ describe("Apple Wallet signing", () => {
     ).toBe(false);
   });
 
-  test("does not turn a signing failure into a credential mismatch", async () => {
+  it("does not turn a signing failure into a credential mismatch", async () => {
     const signStub = stub(crypto.subtle, "sign", () =>
       Promise.reject(new Error("crypto unavailable")),
     );

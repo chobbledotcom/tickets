@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deriveDoorCacheKey } from "#crypto/hashing.ts";
 import { generateTicketToken } from "#crypto/utils.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -61,7 +61,7 @@ const digestsAndCounts = (entries: { hash: string; quantity: number }[]) =>
   entries.map((entry) => [entry.hash, entry.quantity]);
 
 describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
-  test("serves an entry for every ticket the listing door can admit", async () => {
+  it("serves an entry for every ticket the listing door can admit", async () => {
     const { listing, token: kept } = await createTestAttendeeWithToken(
       "Ada Host",
       "ada@example.com",
@@ -88,7 +88,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     });
   });
 
-  test("saves the set in digest order, not booking order", async () => {
+  it("saves the set in digest order, not booking order", async () => {
     // Two doors whose tickets book on different days: one door's early day
     // holds the lesser digest, the other's the greater. The read meets one
     // pair already in digest order and one it must turn around, so the
@@ -152,7 +152,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     }
   });
 
-  test("carries the places each booking still owes the door", async () => {
+  it("carries the places each booking still owes the door", async () => {
     const { listing, token } = await createTestAttendeeWithToken(
       "Ada Host",
       "ada@example.com",
@@ -215,7 +215,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     };
   };
 
-  test("bounds a multi-listing booking at a one-listing-per-scan door to the first listing's places", async () => {
+  it("bounds a multi-listing booking at a one-listing-per-scan door to the first listing's places", async () => {
     // Each scan at this door checks in one listing at a time, so one scan
     // admits only the first listing's places. The saved list bounds the
     // door's ask at those places, so the delivery it names lands whole.
@@ -228,7 +228,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     expect(body.entries).toEqual([entryOf(digest, 2, "Gus Reed", details)]);
   });
 
-  test("keeps a multi-listing booking's whole total at a check-every-listing door", async () => {
+  it("keeps a multi-listing booking's whole total at a check-every-listing door", async () => {
     // One scan at this door checks in every listing the ticket holds, so
     // the saved list keeps the booking's whole total as the ask's bound.
     const { body, details, digest } = await twoListingDoorCache(
@@ -240,7 +240,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     expect(body.entries).toEqual([entryOf(digest, 5, "Hana Reed", details)]);
   });
 
-  test("names the first listing's places when an earlier line on it is fully checked in", async () => {
+  it("names the first listing's places when an earlier line on it is fully checked in", async () => {
     // One person holds two lines on the first listing and one line on the
     // second. The first listing's early line is fully checked in, and the
     // second listing's line starts between the first listing's two lines.
@@ -305,7 +305,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     ]);
   });
 
-  test("leaves a checked-in ticket out of the set", async () => {
+  it("leaves a checked-in ticket out of the set", async () => {
     const { listing, token: checked } = await createTestAttendeeWithToken(
       "Cara Vale",
       "cara@example.com",
@@ -341,7 +341,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     ]);
   });
 
-  test("leaves a refunded ticket out of the set", async () => {
+  it("leaves a refunded ticket out of the set", async () => {
     const { listing, token: kept } = await createTestAttendeeWithToken(
       "Kit Vale",
       "kit@example.com",
@@ -377,7 +377,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     });
   });
 
-  test("serves a group door's tokens across its member listings", async () => {
+  it("serves a group door's tokens across its member listings", async () => {
     const group = await createTestGroup({ name: "West Barn" });
     const west = await createTestListing({ groupId: group.id });
     const east = await createTestListing({ groupId: group.id });
@@ -405,7 +405,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     );
   });
 
-  test("never carries the door's cache key in the response", async () => {
+  it("never carries the door's cache key in the response", async () => {
     const { listing } = await createTestAttendeeWithToken(
       "Ada Host",
       "ada@example.com",
@@ -419,7 +419,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
     );
   });
 
-  test("carries the listing door's cache key on its scanner page", async () => {
+  it("carries the listing door's cache key on its scanner page", async () => {
     const { listing } = await createTestAttendeeWithToken(
       "Ada Host",
       "ada@example.com",
@@ -444,7 +444,7 @@ describeWithEnv("the scanner's ticket-hash cache", { db: true }, () => {
       authedGet("/admin/groups/999999/scan-cache"),
   });
 
-  test("answers 401 without a scanner session", async () => {
+  it("answers 401 without a scanner session", async () => {
     const { listing } = await createTestAttendeeWithToken(
       "Gail Moor",
       "gail@example.com",

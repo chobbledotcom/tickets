@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { STRIPE_MOCK_VERSION } from "#scripts/stripe-mock/install.ts";
 
 /** Every workflow that runs the test harness and caches `.bin`. */
@@ -9,7 +9,7 @@ const WORKFLOWS = [
 ];
 
 describe("workflow stripe-mock version", () => {
-  test("names the release the harness pins", async () => {
+  it("names the release the harness pins", async () => {
     // A workflow caches `.bin` under the version its env names. When the
     // harness pin moves and a workflow env lags, the cache restores the old
     // binary and the harness uses it as-is, so the suite quietly runs the

@@ -7,7 +7,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   defineEditEntityPage,
@@ -47,11 +47,11 @@ const editPage = defineEditEntityPage<Widget>({
 });
 
 describe("submittedValueProps", () => {
-  test("gives nothing back for a clean form", () => {
+  it("gives nothing back for a clean form", () => {
     expect(submittedValueProps()).toEqual({});
   });
 
-  test("carries the error and the typed values of a rejected one", () => {
+  it("carries the error and the typed values of a rejected one", () => {
     const rejected = {
       error: "Name is taken",
       form: new FormParams({ name: "Typed" }),
@@ -67,7 +67,7 @@ describe("submittedValueProps", () => {
 describe("the tab kinds", () => {
   const load = () => Promise.resolve(Raw({ html: "<p>x</p>" }));
 
-  test("marks a write-form tab as one, and a panel tab as neither", () => {
+  it("marks a write-form tab as one, and a panel tab as neither", () => {
     // Read-only mode hides a tab by its intent, so only the writing one
     // carries it.
     expect(writeFormTab("edit", "entity.tab.edit", load).intent).toBe(
@@ -78,7 +78,7 @@ describe("the tab kinds", () => {
     );
   });
 
-  test("keeps the slug and label it was given", () => {
+  it("keeps the slug and label it was given", () => {
     const tab = writeFormTab("edit", "entity.tab.edit", load);
 
     expect(tab.slug).toBe("edit");
@@ -86,7 +86,7 @@ describe("the tab kinds", () => {
     expect(tab.sections).toHaveLength(1);
   });
 
-  test("takes a visibility rule only when one is given", () => {
+  it("takes a visibility rule only when one is given", () => {
     const gated = panelTab<Widget>(
       "notes",
       "entity.tab.activity",
@@ -102,7 +102,7 @@ describe("the tab kinds", () => {
 });
 
 describeWithEnv("an edit entity page", { db: true }, () => {
-  test("opens on the edit tab, then the extras, then actions", async () => {
+  it("opens on the edit tab, then the extras, then actions", async () => {
     setupTestEncryptionKey();
     const session = await getTestAuthSession();
 
@@ -116,7 +116,7 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     ]);
   });
 
-  test("offers deleting the record on the actions tab", async () => {
+  it("offers deleting the record on the actions tab", async () => {
     const session = await getTestAuthSession();
 
     const html = await (
@@ -126,7 +126,7 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     assertStringIncludes(html, 'href="/admin/holidays/7/delete"');
   });
 
-  test("re-renders the edit tab at 400 with what was typed", async () => {
+  it("re-renders the edit tab at 400 with what was typed", async () => {
     const session = await getTestAuthSession();
 
     const response = await editPage.renderEditError(
@@ -140,7 +140,7 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     assertStringIncludes(await response.text(), "<p>Widget|Half typed</p>");
   });
 
-  test("hides the writing tabs in read-only mode", async () => {
+  it("hides the writing tabs in read-only mode", async () => {
     // Edit and Actions both write, so with writing switched off the page
     // opens on the reading tab that is left.
     const session = await getTestAuthSession();
@@ -155,7 +155,7 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     assert(!html.includes("<p>Widget|clean</p>"));
   });
 
-  test("answers 404 for a record that is not there", async () => {
+  it("answers 404 for a record that is not there", async () => {
     const session = await getTestAuthSession();
 
     expect((await editPage.renderPage(session, 404, "")).status).toBe(404);

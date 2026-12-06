@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import {
   expectFlash,
@@ -92,7 +92,7 @@ describeWithEnv(
       ];
 
       for (const { edit, expected, name } of rejectedNames) {
-        test(name, async () => {
+        it(name, async () => {
           const { attendee } = await setupListingAndAttendee();
           const response = await submitAttendeeEdit(attendee.id, edit);
           // Validation failure re-renders the form (200) with the error inline.
@@ -100,7 +100,7 @@ describeWithEnv(
         });
       }
 
-      test("updates attendee with new data", async () => {
+      it("updates attendee with new data", async () => {
         const { attendee } = await setupListingAndAttendee();
         await expectEditSaved(
           attendee.id,
@@ -129,7 +129,7 @@ describeWithEnv(
         ]);
       });
 
-      test("editing an unrelated field keeps every path of a dual-path booking", async () => {
+      it("editing an unrelated field keeps every path of a dual-path booking", async () => {
         // The attendee books the listing through a package AND its own row.
         // The editor renders one line per ROW, so a rename must round-trip
         // both lines and keep each path's quantity untouched.
@@ -162,7 +162,7 @@ describeWithEnv(
         ]);
       });
 
-      test("returns to the edit form after edit, preserving return_url", async () => {
+      it("returns to the edit form after edit, preserving return_url", async () => {
         const { attendee } = await setupListingAndAttendee();
         const returnUrl = "/admin/calendar?date=2026-03-15#attendees";
 
@@ -182,7 +182,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("John Doe"));
       });
 
-      test("updates attendee PII via edit form", async () => {
+      it("updates attendee PII via edit form", async () => {
         const { attendee } = await setupListingAndAttendee({
           listing: { maxAttendees: 100, name: "Listing 1" },
         });
@@ -193,7 +193,7 @@ describeWithEnv(
         );
       });
 
-      test("preserves quantity when editing contact info without quantity field", async () => {
+      it("preserves quantity when editing contact info without quantity field", async () => {
         const listing = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -215,7 +215,7 @@ describeWithEnv(
         expect(updated!.quantity).toBe(3);
       });
 
-      test("listing page shows edit success message", async () => {
+      it("listing page shows edit success message", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -226,7 +226,7 @@ describeWithEnv(
         );
       });
 
-      test("attendee table shows edit link", async () => {
+      it("attendee table shows edit link", async () => {
         const { listing, attendee } = await setupListingAndAttendee();
         const response = await adminGet(
           `/admin/listing/${listing.id}/attendees`,
@@ -239,7 +239,7 @@ describeWithEnv(
         );
       });
 
-      test("shows current listing in registrations and active listings in add-to-listing", async () => {
+      it("shows current listing in registrations and active listings in add-to-listing", async () => {
         const { attendee } = await bookIntoNewListing(
           { email: "john@example.com", name: "John Doe", quantity: 1 },
           { active: true, name: "Listing 1" },
@@ -254,7 +254,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, "Listing 1", "Listing 2");
       });
 
-      test("shows edit form with empty email field", async () => {
+      it("shows edit form with empty email field", async () => {
         const { attendee } = await bookIntoNewListing({
           email: "",
           name: "John Doe",
@@ -265,7 +265,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, 'type="email"', 'name="email"');
       });
 
-      test("shows inactive listing in registrations table", async () => {
+      it("shows inactive listing in registrations table", async () => {
         const { attendee, listing } = await bookIntoNewListing(
           { email: "john@example.com", name: "John Doe", quantity: 1 },
           { name: "Inactive Listing" },
@@ -317,13 +317,13 @@ describeWithEnv(
       ];
 
       for (const { booking, edit, name, newName } of acceptedEdits) {
-        test(name, async () => {
+        it(name, async () => {
           const { attendee } = await bookIntoNewListing(booking);
           await expectEditSaved(attendee.id, edit, newName);
         });
       }
 
-      test("shows quantity field on edit form", async () => {
+      it("shows quantity field on edit form", async () => {
         const { attendee } = await setupListingAndAttendee({
           listing: { maxAttendees: 100, maxQuantity: 5 },
         });
@@ -331,7 +331,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, 'name="qty');
       });
 
-      test("firstAttendee throws on a failed booking result, surfacing the reason", () => {
+      it("firstAttendee throws on a failed booking result, surfacing the reason", () => {
         expect(() =>
           firstAttendee({ reason: "capacity_exceeded", success: false }),
         ).toThrow("Failed to create attendee: capacity_exceeded");

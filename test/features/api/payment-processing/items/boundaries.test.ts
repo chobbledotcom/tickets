@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import * as itemsValidator from "#routes/api/payment-processing/items.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
@@ -88,7 +88,7 @@ const withoutPackageDisplay = async (
 };
 
 describeWithEnv("paid item validation boundaries", { db: true }, () => {
-  test("names a closed standalone listing", async () => {
+  it("names a closed standalone listing", async () => {
     await setupStripe();
     const listing = await createTestListing({
       closesAt: pastCloseTime(),
@@ -113,7 +113,7 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("names a closed member in a visible package", async () => {
+  it("names a closed member in a visible package", async () => {
     await setupStripe();
     const { intent } = await closedPackage("Visible", "Closed member");
     using refund = stubRefundPayment("re_items_visible_closed", 800);
@@ -132,7 +132,7 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("keeps a member name private when its package facts are missing", async () => {
+  it("keeps a member name private when its package facts are missing", async () => {
     await setupStripe();
     const { groupId, intent } = await closedPackage(
       "Removed",
@@ -151,7 +151,7 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("keeps an inactive member name private when package facts are missing", async () => {
+  it("keeps an inactive member name private when package facts are missing", async () => {
     await setupStripe();
     const { groupId, intent } = await closedPackage(
       "Removed inactive",
@@ -175,7 +175,7 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     expect(refund.calls).toHaveLength(1);
   });
 
-  test("keeps a standalone listing that joined a concealing package", async () => {
+  it("keeps a standalone listing that joined a concealing package", async () => {
     const group = await createHiddenPackageGroup("Hidden after checkout");
     const member = await createTestListing({
       groupId: group.id,
@@ -190,14 +190,14 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     expect(await pricesFor("cs_items_one_hidden", 500, intent)).toEqual([500]);
   });
 
-  test("fails one child that can no longer be booked by itself", async () => {
+  it("fails one child that can no longer be booked by itself", async () => {
     const { child } = await nonStandalonePair({}, { unitPrice: 200 });
     const intent = bookingIntent([{ e: child.id, p: 200, q: 1 }]);
 
     expect(await pricesFor("cs_items_one_child", 200, intent)).toEqual([null]);
   });
 
-  test("checks an allocated child surplus even with no standalone line id", async () => {
+  it("checks an allocated child surplus even with no standalone line id", async () => {
     const { intent } = await packageParentOrder(2);
 
     expect(await pricesFor("cs_items_allocated_surplus", 1000, intent)).toEqual(

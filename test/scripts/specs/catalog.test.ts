@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   collectFeaturePaths,
   parseSpecOwners,
@@ -121,19 +121,19 @@ const EVERY_STORY_ID = [
 /* jscpd:ignore-end */
 
 describe("Cucumber story catalog", () => {
-  test("reads every story from the repository catalog", async () => {
+  it("reads every story from the repository catalog", async () => {
     expect((await readSpecCatalog()).stories.map(({ id }) => id)).toEqual(
       EVERY_STORY_ID,
     );
   });
 
-  test("reads one exact Feature", async () => {
+  it("reads one exact Feature", async () => {
     expect(
       (await readSpecCatalog([FEATURE_PATH])).stories.map(({ id }) => id),
     ).toEqual(["payments.capacity-after-payment"]);
   });
 
-  test("sorts and removes duplicate Feature paths", async () => {
+  it("sorts and removes duplicate Feature paths", async () => {
     const paths = await collectFeaturePaths([FEATURE_PATH, FEATURE_PATH]);
     expect(paths).toHaveLength(1);
     const path = paths[0];
@@ -141,14 +141,14 @@ describe("Cucumber story catalog", () => {
     expect(path.endsWith(FEATURE_PATH)).toBe(true);
   });
 
-  test("rejects a requested path with no Features", async () => {
+  it("rejects a requested path with no Features", async () => {
     expect(await collectFeaturePaths(["specs/owners.json"])).toEqual([]);
     await expect(readSpecCatalog(["specs/owners.json"])).rejects.toThrow(
       "No Cucumber Feature files found",
     );
   });
 
-  test("validates the owner registry at its JSON boundary", () => {
+  it("validates the owner registry at its JSON boundary", () => {
     expect(parseSpecOwners({ owners: ["payments"] })).toEqual(["payments"]);
     for (const invalid of [
       {},

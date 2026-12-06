@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -89,7 +89,7 @@ const mergeWithPins = async (setup: {
 };
 
 describeWithEnv("attendee merge — pinned location", { db: true }, () => {
-  test("an identical address keeps the source's only pin", async () => {
+  it("an identical address keeps the source's only pin", async () => {
     const merged = await mergeWithPins({
       sourceAddress: "1 Shared Street",
       sourcePin: ["51.5", "-0.1"],
@@ -100,7 +100,7 @@ describeWithEnv("attendee merge — pinned location", { db: true }, () => {
     expect(merged.lng).toBe("-0.1");
   });
 
-  test("the kept side's own pin always wins", async () => {
+  it("the kept side's own pin always wins", async () => {
     const merged = await mergeWithPins({
       sourceAddress: "1 Shared Street",
       sourcePin: ["53.0", "-2.0"],
@@ -111,7 +111,7 @@ describeWithEnv("attendee merge — pinned location", { db: true }, () => {
     expect(merged.lng).toBe("-0.1");
   });
 
-  test("keeping an unpinned address over a DIFFERENT pinned one stays unpinned", async () => {
+  it("keeping an unpinned address over a DIFFERENT pinned one stays unpinned", async () => {
     // The source's pin belongs to the source's address; keeping the target's
     // (different) address must not borrow it.
     const merged = await mergeWithPins({
@@ -125,7 +125,7 @@ describeWithEnv("attendee merge — pinned location", { db: true }, () => {
     expect(merged.lng).toBe("");
   });
 
-  test("choosing the source's address brings the source's pin", async () => {
+  it("choosing the source's address brings the source's pin", async () => {
     const merged = await mergeWithPins({
       decision: { piiAddress: "source" },
       sourceAddress: "9 Other Road",

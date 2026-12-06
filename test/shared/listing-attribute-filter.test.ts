@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type {
   AttributeOption,
   AttributeWithOptions,
@@ -50,11 +50,11 @@ const listingAttributes = (): ListingAttributesById => {
 };
 
 describe("listing attribute filters", () => {
-  test("uses a stable query parameter name per attribute", () => {
+  it("uses a stable query parameter name per attribute", () => {
     expect(attributeFilterParam(42)).toBe("attribute_42");
   });
 
-  test("builds filter groups from the listings currently being shown", () => {
+  it("builds filter groups from the listings currently being shown", () => {
     const filters = attributeFilterGroupsForListings(
       [102, 101],
       listingAttributes(),
@@ -70,7 +70,7 @@ describe("listing attribute filters", () => {
     ]);
   });
 
-  test("uses ids to break attribute and option sort ties", () => {
+  it("uses ids to break attribute and option sort ties", () => {
     const filters = attributeFilterGroupsForListings(
       [101],
       new Map([
@@ -94,7 +94,7 @@ describe("listing attribute filters", () => {
     expect(filters[0]!.options.map((item) => item.id)).toEqual([11, 12]);
   });
 
-  test("reads only valid selected options from the request", () => {
+  it("reads only valid selected options from the request", () => {
     const filters = attributeFilterGroupsForListings(
       [101],
       listingAttributes(),
@@ -108,7 +108,7 @@ describe("listing attribute filters", () => {
     ]);
   });
 
-  test("ignores missing and non-numeric selected option values", () => {
+  it("ignores missing and non-numeric selected option values", () => {
     const filters = attributeFilterGroupsForListings(
       [101],
       listingAttributes(),
@@ -118,7 +118,7 @@ describe("listing attribute filters", () => {
     expect(selectedAttributeFiltersFromRequest(request, filters).size).toBe(0);
   });
 
-  test("keeps listings matching every selected attribute option", () => {
+  it("keeps listings matching every selected attribute option", () => {
     const a = testListingWithCount({ id: 101, name: "A" });
     const b = testListingWithCount({ id: 102, name: "B" });
     const c = testListingWithCount({ id: 103, name: "C" });
@@ -134,7 +134,7 @@ describe("listing attribute filters", () => {
     expect(result).toEqual([a]);
   });
 
-  test("passes listings through when no attribute filters are selected", () => {
+  it("passes listings through when no attribute filters are selected", () => {
     const listings = [testListingWithCount({ id: 101 })];
 
     expect(

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   type AnswerLinks,
   AnswerLinksForm,
@@ -15,7 +15,7 @@ import { testModifier } from "#test-utils/factories.ts";
 const MODIFIER = testModifier({ id: 1 });
 
 describe("SCOPE_LINK_KINDS", () => {
-  test("maps each kind to its form field and plural type term", () => {
+  it("maps each kind to its form field and plural type term", () => {
     expect(SCOPE_LINK_KINDS.listings).toEqual({
       field: "listingIds",
       term: "terms.listings",
@@ -33,7 +33,7 @@ describe("ScopeLinksForm", () => {
   const render = (links: ScopeLinks): string =>
     String(ScopeLinksForm({ links, modifier: MODIFIER }));
 
-  test("posts to the links action and renders a save button", () => {
+  it("posts to the links action and renders a save button", () => {
     const html = render({
       kind: "listings",
       options: [{ active: true, id: 7, name: "VIP Pass" }],
@@ -46,7 +46,7 @@ describe("ScopeLinksForm", () => {
     ]);
   });
 
-  test("renders listing checkboxes under the listings field, current links checked", () => {
+  it("renders listing checkboxes under the listings field, current links checked", () => {
     const html = render({
       kind: "listings",
       options: [
@@ -63,7 +63,7 @@ describe("ScopeLinksForm", () => {
     ]);
   });
 
-  test("renders group checkboxes under the groups field", () => {
+  it("renders group checkboxes under the groups field", () => {
     const html = render({
       kind: "groups",
       options: [{ active: true, id: 3, name: "Weekend" }],
@@ -77,7 +77,7 @@ describe("ScopeLinksForm", () => {
     assert(!html.includes('name="listingIds"'));
   });
 
-  test("sorts a deactivated listing last and renders it muted", () => {
+  it("sorts a deactivated listing last and renders it muted", () => {
     const html = render({
       kind: "listings",
       options: [
@@ -94,7 +94,7 @@ describe("ScopeLinksForm", () => {
     expect(retired).toBeGreaterThan(live);
   });
 
-  test("shows the empty note (and no checkboxes) when nothing is linkable", () => {
+  it("shows the empty note (and no checkboxes) when nothing is linkable", () => {
     const html = render({ kind: "listings", options: [], selected: [] });
     assertStringIncludes(html, "Nothing available to link yet");
     assert(!html.includes('type="checkbox"'));
@@ -108,7 +108,7 @@ describe("AnswerLinksForm", () => {
   const render = (answerLinks: AnswerLinks): string =>
     String(AnswerLinksForm({ answerLinks, modifier: MODIFIER }));
 
-  test("posts to the answers action with the hint and a save button", () => {
+  it("posts to the answers action with the hint and a save button", () => {
     const html = render({
       options: [{ id: 10, name: "Size — Large" }],
       selected: [10],
@@ -121,7 +121,7 @@ describe("AnswerLinksForm", () => {
     ]);
   });
 
-  test("checks linked answers and leaves unlinked ones unchecked", () => {
+  it("checks linked answers and leaves unlinked ones unchecked", () => {
     const html = render({
       options: [
         { id: 10, name: "Size — Large" },
@@ -136,7 +136,7 @@ describe("AnswerLinksForm", () => {
     ]);
   });
 
-  test("renders answers active (never muted), since answers have no deactivated state", () => {
+  it("renders answers active (never muted), since answers have no deactivated state", () => {
     const html = render({
       options: [{ id: 10, name: "Size — Large" }],
       selected: [],
@@ -144,7 +144,7 @@ describe("AnswerLinksForm", () => {
     assert(!html.includes('<label class="muted"><input name="answerIds"'));
   });
 
-  test("shows the empty note when there are no answers to link", () => {
+  it("shows the empty note when there are no answers to link", () => {
     const html = render({ options: [], selected: [] });
     assertStringIncludes(html, "No question answers to link yet");
     assert(!html.includes('type="checkbox"'));

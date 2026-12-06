@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { createInvoice, nextInvoiceNumber } from "#db/invoices.ts";
 import { settings } from "#db/settings.ts";
@@ -74,12 +74,12 @@ const createInvoiceAndLand = async (
 };
 
 describeWithEnv("server (admin invoices)", { db: true }, () => {
-  test("GET /admin/invoices starts empty", async () => {
+  it("GET /admin/invoices starts empty", async () => {
     const html = await pageText(await adminGet("/admin/invoices"));
     expectIncludesAll(html, ["No invoices yet.", "Create invoice"]);
   });
 
-  test("the create form prefills the next number and the attendee", async () => {
+  it("the create form prefills the next number and the attendee", async () => {
     const html = await pageText(
       await adminGet("/admin/invoices/new?attendee=42"),
     );
@@ -93,7 +93,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     ]);
   });
 
-  test("a create stores the invoice and shows its frozen body", async () => {
+  it("a create stores the invoice and shows its frozen body", async () => {
     const attendeeId = await createOwing(1500);
     const path = await createInvoiceAndLand(
       attendeeId,
@@ -115,7 +115,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expectIncludesAll(list, ["Guest", "New", 'href="/admin/invoices/1"']);
   });
 
-  test("stores the invoice text the operator edited", async () => {
+  it("stores the invoice text the operator edited", async () => {
     const attendeeId = await createOwing(1500);
     expectRedirect(
       await createInvoicePost(attendeeId, 1, "# Thanks for booking\n\nPay us."),
@@ -126,7 +126,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expectIncludesAll(html, ["<h1>Thanks for booking</h1>", "Pay us."]);
   });
 
-  test("an empty text creates the invoice from the built-in text", async () => {
+  it("an empty text creates the invoice from the built-in text", async () => {
     await settings.update.invoiceBodyTemplate("# Kept\n\n{{ customer.name }}");
     const attendeeId = await createOwing(1500);
     expectRedirect(
@@ -140,7 +140,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expect(settings.invoiceBodyTemplate).toBe("");
   });
 
-  test("keeps a changed text for the next invoice", async () => {
+  it("keeps a changed text for the next invoice", async () => {
     const template =
       "# Thanks\n\n{{ customer.name }} owes {{ totals.due | currency }}.";
     const attendeeId = await createOwing(1500);
@@ -160,7 +160,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     ]);
   });
 
-  test("does not keep the built-in text", async () => {
+  it("does not keep the built-in text", async () => {
     const attendeeId = await createOwing(1500);
     const preview = await previewInvoice(attendeeId, 1);
     expectRedirect(
@@ -176,7 +176,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expect(settings.invoiceBodyTemplate).toBe("");
   });
 
-  test("refuses invoice text that is too long", async () => {
+  it("refuses invoice text that is too long", async () => {
     const attendeeId = await createOwing(1500);
     const response = await createInvoicePost(
       attendeeId,
@@ -190,7 +190,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     )(response);
   });
 
-  test("refuses a second new invoice until the first is cancelled", async () => {
+  it("refuses a second new invoice until the first is cancelled", async () => {
     const attendeeId = await createOwing(1500);
     expectRedirect(
       await createInvoicePost(attendeeId, 1, "Invoice one."),
@@ -215,7 +215,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expectRedirect(created, /^\/admin\/invoices\/2(\?|$)/);
   });
 
-  test("previews a booking that owes the smallest amount", async () => {
+  it("previews a booking that owes the smallest amount", async () => {
     const attendeeId = await createOwing(1);
 
     const response = await previewInvoice(attendeeId, 1);
@@ -227,7 +227,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     );
   });
 
-  test("refuses to preview for an unknown attendee", async () => {
+  it("refuses to preview for an unknown attendee", async () => {
     await expectFlashRedirect(
       "/admin/invoices/new",
       "That customer does not exist.",
@@ -235,7 +235,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     )(await previewInvoice(999_999, 1));
   });
 
-  test("refuses to preview once the balance is paid", async () => {
+  it("refuses to preview once the balance is paid", async () => {
     const attendeeId = await createOwing(1500);
     await settleAttendeeBalance(attendeeId, 1500, {
       id: "invoice-paid-in-full",
@@ -249,7 +249,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     )(await previewInvoice(attendeeId, 1));
   });
 
-  test("a blank text field previews the built-in text", async () => {
+  it("a blank text field previews the built-in text", async () => {
     const attendeeId = await createOwing(1500);
 
     const html = await pageText(await previewInvoice(attendeeId, 1, ""));
@@ -257,7 +257,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expect(previewedBody(html)).toBe(INVOICE_BODY_TEMPLATE);
   });
 
-  test("the preview says the site will not email without a provider", async () => {
+  it("the preview says the site will not email without a provider", async () => {
     const attendeeId = await createOwing(1500);
 
     assertStringIncludes(
@@ -266,7 +266,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     );
   });
 
-  test("refuses an invoice number that is taken", async () => {
+  it("refuses an invoice number that is taken", async () => {
     const first = await createOwing(1500);
     const second = await createOwing(1500);
     expectRedirect(
@@ -282,7 +282,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     )(response);
   });
 
-  test("cancelling shows the cancelled status and refuses a second cancel", async () => {
+  it("cancelling shows the cancelled status and refuses a second cancel", async () => {
     const attendeeId = await createOwing(1500);
     expectRedirect(
       await createInvoicePost(attendeeId, 1, "Invoice one."),
@@ -302,7 +302,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     )(again.response);
   });
 
-  test("deleting an invoice returns to an empty list", async () => {
+  it("deleting an invoice returns to an empty list", async () => {
     const attendeeId = await createOwing(1500);
     expectRedirect(
       await createInvoicePost(attendeeId, 1, "Invoice one."),
@@ -321,7 +321,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     );
   });
 
-  test("a manager can preview, create, and view an invoice", async () => {
+  it("a manager can preview, create, and view an invoice", async () => {
     const cookie = await createTestManagerSession();
     const attendeeId = await createOwing(1500);
     const preview = await postFormAs("/admin/invoices/preview", cookie, {
@@ -341,7 +341,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     await assertAdminHtmlWithCookie("/admin/invoices/1", cookie, "Invoice 1");
   });
 
-  test("an unknown invoice is not found for view, cancel, or delete", async () => {
+  it("an unknown invoice is not found for view, cancel, or delete", async () => {
     expect((await adminGet("/admin/invoices/999")).status).toBe(404);
     expect(
       (await adminFormPost("/admin/invoices/999/cancel", {})).response.status,
@@ -351,7 +351,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     ).toBe(404);
   });
 
-  test("an invoice whose attendee is gone is not found", async () => {
+  it("an invoice whose attendee is gone is not found", async () => {
     const { invoice } = await createInvoice({
       attendeeId: 999_999,
       bodyHtml: "<p>Orphan</p>",
@@ -373,7 +373,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
       sandbox.teardown();
     });
 
-    test("the preview says the invoice will be emailed", async () => {
+    it("the preview says the invoice will be emailed", async () => {
       await configureTestEmail();
       const attendeeId = await createOwing(1500);
 
@@ -385,7 +385,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
       );
     });
 
-    test("sends the invoice to the buyer with its share link", async () => {
+    it("sends the invoice to the buyer with its share link", async () => {
       await configureTestEmail();
       const captured = sandbox.captureFetchCall();
       const attendeeId = await createOwing(1500);
@@ -409,7 +409,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
       assertStringIncludes(body.text, "Invoice 1 is ready.");
     });
 
-    test("says the email did not send when the provider refuses it", async () => {
+    it("says the email did not send when the provider refuses it", async () => {
       await configureTestEmail();
       sandbox.stubFetch(() =>
         Promise.resolve(new Response(null, { status: 500 })),

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   type DenoEnvVarUpdate,
@@ -38,21 +38,21 @@ const appEnvVars = (records: DenoEnvVar[]) =>
   );
 
 describe("site support message on Deno Deploy", () => {
-  test("reads a Deno app's plain variable and masks its secrets", async () => {
+  it("reads a Deno app's plain variable and masks its secrets", async () => {
     using _appEnvVars = appEnvVars([record("env-1", "all", "old")]);
     expect(await supportMessageApi.readSupportMessage("deno", "app-1")).toEqual(
       { ok: true, value: "old" },
     );
   });
 
-  test("reads null from a Deno app whose entry is a secret", async () => {
+  it("reads null from a Deno app whose entry is a secret", async () => {
     using _appEnvVars = appEnvVars([record("env-2", "all", undefined)]);
     expect(await supportMessageApi.readSupportMessage("deno", "app-1")).toEqual(
       { ok: true, value: null },
     );
   });
 
-  test("reads the serving record, not a record for another context", async () => {
+  it("reads the serving record, not a record for another context", async () => {
     // Deno's documented contexts can hold the same key in several records.
     // A production-specific record overrides the all-context fallback on the
     // site, so the editor reads and updates the production one even when the
@@ -66,7 +66,7 @@ describe("site support message on Deno Deploy", () => {
     );
   });
 
-  test("reports a failed Deno env-var read as an error result", async () => {
+  it("reports a failed Deno env-var read as an error result", async () => {
     using _appEnvVars = stub(denoDeployApi, "getAppEnvVars", () =>
       Promise.resolve({
         error: "Get app failed (404): no app",
@@ -79,7 +79,7 @@ describe("site support message on Deno Deploy", () => {
     );
   });
 
-  test("reports a failed Deno env-var write as an error result", async () => {
+  it("reports a failed Deno env-var write as an error result", async () => {
     using _appEnvVars = appEnvVars([]);
     using _setEnvVar = stub(denoDeployApi, "setEnvVar", () =>
       Promise.resolve({
@@ -93,7 +93,7 @@ describe("site support message on Deno Deploy", () => {
     );
   });
 
-  test("reports a failed read before the Deno write starts", async () => {
+  it("reports a failed read before the Deno write starts", async () => {
     using _appEnvVars = stub(denoDeployApi, "getAppEnvVars", () =>
       Promise.resolve({
         error: "Get app failed (404): no app",
@@ -111,7 +111,7 @@ describe("site support message on Deno Deploy", () => {
     expect(_setEnvVar.calls).toHaveLength(0);
   });
 
-  test("updates the serving record's id and creates one when absent", async () => {
+  it("updates the serving record's id and creates one when absent", async () => {
     // An existing record keeps its id, so a dashboard-created all-contexts
     // record is edited in place instead of shadowed by a second production
     // entry the tab would never read again. When a production-specific
@@ -169,7 +169,7 @@ describe("site support message on Deno Deploy", () => {
     "site support message on Deno Deploy without the provider keys",
     { env: { BUNNY_API_KEY: undefined, DENO_DEPLOY_TOKEN: undefined } },
     () => {
-      test("refuses to read a Deno-hosted site without its token", async () => {
+      it("refuses to read a Deno-hosted site without its token", async () => {
         expectErrorResult(
           await loadSiteSupportMessage(
             bunnySite({ hostingId: "app-1", hostingProvider: "deno" }),

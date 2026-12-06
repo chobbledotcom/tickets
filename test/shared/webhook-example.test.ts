@@ -7,7 +7,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   resetEffectiveDomain,
@@ -100,7 +100,7 @@ describe("webhook example", () => {
     },
   });
 
-  test("buildWebhookPayload output matches the documented example", async () => {
+  it("buildWebhookPayload output matches the documented example", async () => {
     const payload = await buildWebhookPayload(
       [exampleEntry()],
       EXAMPLE_CURRENCY,
@@ -110,13 +110,13 @@ describe("webhook example", () => {
     expect(payload).toEqual(WEBHOOK_EXAMPLE_PAYLOAD);
   });
 
-  test("WEBHOOK_EXAMPLE_JSON is the pretty-printed payload", () => {
+  it("WEBHOOK_EXAMPLE_JSON is the pretty-printed payload", () => {
     const formatted = JSON.stringify(WEBHOOK_EXAMPLE_PAYLOAD, null, 2);
 
     expect(WEBHOOK_EXAMPLE_JSON).toBe(formatted);
   });
 
-  test("example payload has all WebhookPayload keys", async () => {
+  it("example payload has all WebhookPayload keys", async () => {
     const payload = await buildWebhookPayload(
       [exampleEntry()],
       EXAMPLE_CURRENCY,
@@ -129,7 +129,7 @@ describe("webhook example", () => {
     expect(exampleKeys).toEqual(payloadKeys);
   });
 
-  test("example ticket has all WebhookTicket keys", async () => {
+  it("example ticket has all WebhookTicket keys", async () => {
     const payload = await buildWebhookPayload(
       [exampleEntry()],
       EXAMPLE_CURRENCY,
@@ -144,7 +144,7 @@ describe("webhook example", () => {
     expect(exampleTicketKeys).toEqual(ticketKeys);
   });
 
-  test("README.md contains the example JSON", async () => {
+  it("README.md contains the example JSON", async () => {
     const readme = await Deno.readTextFile("README.md");
 
     assertStringIncludes(readme, WEBHOOK_EXAMPLE_JSON);

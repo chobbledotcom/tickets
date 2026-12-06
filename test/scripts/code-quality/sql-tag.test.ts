@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   findSqlTagViolations,
   findSqlTagViolationsIn,
@@ -20,7 +20,7 @@ const casesOwing = (
   cases: readonly (readonly [name: string, source: string])[],
 ): void => {
   for (const [name, source] of cases) {
-    test(name, () => {
+    it(name, () => {
       expect(found(source)).toEqual(expected);
     });
   }
@@ -39,7 +39,7 @@ describe("SQL in a plain string", () => {
     "ALTER TABLE t ADD COLUMN c",
     "PRAGMA foreign_keys",
   ]) {
-    test(`fires on a quoted ${statement.split(" ")[0]} statement: ${statement}`, () => {
+    it(`fires on a quoted ${statement.split(" ")[0]} statement: ${statement}`, () => {
       expect(found(`const text = "${statement}";`)).toEqual([PLAIN_SQL]);
     });
   }
@@ -62,7 +62,7 @@ describe("SQL in a plain string", () => {
     ],
   );
 
-  test("reports the line the string starts on", () => {
+  it("reports the line the string starts on", () => {
     expect(
       found('const a = 1;\n\nconst text = "DELETE FROM sessions";'),
     ).toEqual([
@@ -76,18 +76,18 @@ describe("SQL in a plain string", () => {
     "The DELETE FROM statement removes rows",
     "selected",
   ]) {
-    test(`stays quiet on prose: ${prose}`, () => {
+    it(`stays quiet on prose: ${prose}`, () => {
       expect(found(`const text = "${prose}";`)).toEqual([]);
     });
   }
 
-  test("stays quiet on SQL in a comment", () => {
+  it("stays quiet on SQL in a comment", () => {
     expect(
       found("// SELECT id FROM listings WHERE id = ?\nconst a = 1;"),
     ).toEqual([]);
   });
 
-  test("stays quiet on a file that writes SQL text for another reader", () => {
+  it("stays quiet on a file that writes SQL text for another reader", () => {
     expect(
       findSqlTagViolations(PATH, 'const text = "DELETE FROM sessions";', true),
     ).toEqual([]);
@@ -103,7 +103,7 @@ describe("a placeholder in a plain string", () => {
     "LIMIT ?",
     "VALUES (?2)",
   ]) {
-    test(`fires on ${fragment}`, () => {
+    it(`fires on ${fragment}`, () => {
       expect(found(`const where = "${fragment}";`)).toEqual([
         PLAIN_PLACEHOLDER,
       ]);
@@ -116,12 +116,12 @@ describe("a placeholder in a plain string", () => {
     "/admin/listings?page=2",
     "name GLOB 'enc:1:?*'",
   ]) {
-    test(`stays quiet on ${text}`, () => {
+    it(`stays quiet on ${text}`, () => {
       expect(found(`const text = "${text}";`)).toEqual([]);
     });
   }
 
-  test("stays quiet on optional chaining and a ternary in a slot", () => {
+  it("stays quiet on optional chaining and a ternary in a slot", () => {
     expect(found("const text = `${a?.b} and ${flag ? one : two}`;")).toEqual(
       [],
     );
@@ -143,7 +143,7 @@ describe("a placeholder in a sql template", () => {
     ],
   );
 
-  test("fires on a placeholder in a nested sql template", () => {
+  it("fires on a placeholder in a nested sql template", () => {
     expect(
       found("const s = sql`SELECT id FROM t WHERE ${sql`id = ?`}`;"),
     ).toEqual([TAGGED_PLACEHOLDER]);
@@ -167,13 +167,13 @@ describe("a placeholder in a sql template", () => {
     ],
   );
 
-  test("an escaped slot opener stays SQL text", () => {
+  it("an escaped slot opener stays SQL text", () => {
     expect(found("const s = sql`SELECT '\\${a}' WHERE id = ?`;")).toEqual([
       TAGGED_PLACEHOLDER,
     ]);
   });
 
-  test("a template of another tag is a plain string", () => {
+  it("a template of another tag is a plain string", () => {
     expect(found("const s = notsql`id = ?`;")).toEqual([PLAIN_PLACEHOLDER]);
     expect(found("const s = other.sql`id = ?`;")).toEqual([PLAIN_PLACEHOLDER]);
   });
@@ -208,7 +208,7 @@ describe("ways around the tag", () => {
     ],
   );
 
-  test("lets backup restore name the dump boundary", () => {
+  it("lets backup restore name the dump boundary", () => {
     expect(
       findSqlTagViolations(
         "shared/db/backup.ts",
@@ -217,11 +217,11 @@ describe("ways around the tag", () => {
     ).toEqual([]);
   });
 
-  test("fires on the dump boundary outside backup restore", () => {
+  it("fires on the dump boundary outside backup restore", () => {
     expect(found("const s = sqlFromDump(text);")).toEqual([DUMP]);
   });
 
-  test("judges nothing in the module that makes statements", () => {
+  it("judges nothing in the module that makes statements", () => {
     expect(
       findSqlTagViolations(
         "shared/db/sql.ts",
@@ -239,7 +239,7 @@ describe("findSqlTagViolationsIn", () => {
   ]);
   const toRelative = (file: string): string => file.replace("/root/", "");
 
-  test("reports each file by its relative path", () => {
+  it("reports each file by its relative path", () => {
     expect(
       findSqlTagViolationsIn([...contents.keys()], contents, toRelative, []),
     ).toEqual([
@@ -248,7 +248,7 @@ describe("findSqlTagViolationsIn", () => {
     ]);
   });
 
-  test("leaves out a file that can hold plain SQL text", () => {
+  it("leaves out a file that can hold plain SQL text", () => {
     expect(
       findSqlTagViolationsIn([...contents.keys()], contents, toRelative, [
         "a.ts",
@@ -258,7 +258,7 @@ describe("findSqlTagViolationsIn", () => {
     ]);
   });
 
-  test("throws when a file has no loaded text", () => {
+  it("throws when a file has no loaded text", () => {
     expect(() =>
       findSqlTagViolationsIn(["/root/missing.ts"], contents, toRelative, []),
     ).toThrow("Missing map key /root/missing.ts");

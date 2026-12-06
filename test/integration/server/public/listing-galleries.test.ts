@@ -9,7 +9,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { appendImageToItem, insertImageRecord } from "#db/images.ts";
 import { handleRequest } from "#routes";
 import { nonEmptyString } from "#shared/validation/string.ts";
@@ -49,7 +49,7 @@ describeWithEnv(
   "server public > picture galleries",
   { db: true, triggers: true },
   () => {
-    test("a listing's own page carries the shared gallery", async () => {
+    it("a listing's own page carries the shared gallery", async () => {
       const listing = await createTestListing({ name: "Illustrated" });
       await twoPictures("listing", listing.id);
 
@@ -68,7 +68,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a group's own page carries the group's pictures", async () => {
+    it("a group's own page carries the group's pictures", async () => {
       const group = await createTestGroup({ name: "Bundle", slug: "bundle" });
       await createTestListing({
         groupId: group.id,

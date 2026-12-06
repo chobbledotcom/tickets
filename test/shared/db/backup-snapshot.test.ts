@@ -6,7 +6,7 @@ import {
 } from "@libsql/client";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   backupDumpDatabaseCalls,
   countSchemaTableRows,
@@ -35,27 +35,27 @@ describeWithEnv("backup snapshot", { db: true }, () => {
     );
 
   describe("exportTable", () => {
-    test("returns empty sql and zero rowCount for empty table", async () => {
+    it("returns empty sql and zero rowCount for empty table", async () => {
       expect(await exportFromSnapshot("listings")).toEqual({
         rowCount: 0,
         sql: "",
       });
     });
 
-    test("exports INSERT statements for table with data", async () => {
+    it("exports INSERT statements for table with data", async () => {
       await createTestListing({ name: "Test Listing" });
       const { sql, rowCount } = await exportFromSnapshot("listings");
       assertStringIncludes(sql, 'INSERT INTO "listings"');
       expect(rowCount).toBe(1);
     });
 
-    test("quotes column names in INSERT statements", async () => {
+    it("quotes column names in INSERT statements", async () => {
       await createTestListing({ name: "Quote Test" });
       const { sql } = await exportFromSnapshot("listings");
       expect(sql).toMatch(/INSERT INTO "listings" \("id", "created"/);
     });
 
-    test("batches multiple rows into a single multi-row INSERT", async () => {
+    it("batches multiple rows into a single multi-row INSERT", async () => {
       await createTestListing({ name: "Row One" });
       await createTestListing({ name: "Row Two" });
       const { sql, rowCount } = await exportFromSnapshot("listings");
@@ -65,13 +65,13 @@ describeWithEnv("backup snapshot", { db: true }, () => {
       assertStringIncludes(sql, "), (");
     });
 
-    test("handles NULL values", async () => {
+    it("handles NULL values", async () => {
       await createTestListing({ name: "Null Test" });
       const { sql } = await exportFromSnapshot("listings");
       assertStringIncludes(sql, "NULL");
     });
 
-    test("escapes single quotes by doubling them", async () => {
+    it("escapes single quotes by doubling them", async () => {
       // Seeded at the storage layer with bound args, so nothing escapes the
       // quote on the way in — only the dump's own escaping can double it.
       await getDb().execute(
@@ -81,7 +81,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
       assertStringIncludes(dump, "'O''Brien''s Gala'");
     });
 
-    test("keyset-paginates across multiple pages without losing rows", async () => {
+    it("keyset-paginates across multiple pages without losing rows", async () => {
       const [pageOne, pageTwo, pageThree] = await createNamedListings(
         "Page One",
         "Page Two",
@@ -104,7 +104,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
       assertStringIncludes(sql, ';\nINSERT INTO "listings"');
     });
 
-    test("the keyset cursor tracks the last row id, not a running sum", async () => {
+    it("the keyset cursor tracks the last row id, not a running sum", async () => {
       // Three pages: a summed cursor would agree on page two (0 + last id)
       // and only overshoot from page three on, silently dropping rows.
       const ids: number[] = [];
@@ -121,7 +121,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
   // client tests: test/shared/db/client/snapshot.test.ts.
 
   describe("one snapshot per dump", () => {
-    test("every page of a dump reads one database state", async () => {
+    it("every page of a dump reads one database state", async () => {
       const before = await createTestListing({ name: "Before" });
       // WAL gives the reader/writer independence a remote libsql database has;
       // the suite's other clients carry a speed pragma that cannot hold a WAL
@@ -177,15 +177,15 @@ describeWithEnv("backup snapshot", { db: true }, () => {
   });
 
   describe("backupDumpDatabaseCalls", () => {
-    test("charges three calls for an empty database", () => {
+    it("charges three calls for an empty database", () => {
       expect(backupDumpDatabaseCalls([], 500)).toBe(3);
     });
 
-    test("tables that fit their first page ride the shared batch", () => {
+    it("tables that fit their first page ride the shared batch", () => {
       expect(backupDumpDatabaseCalls([499, 1, 250], 500)).toBe(3);
     });
 
-    test("each full page costs one extra read", () => {
+    it("each full page costs one extra read", () => {
       const cases: [rows: number, pageSize: number, calls: number][] = [
         [500, 500, 4],
         [501, 500, 4],
@@ -198,11 +198,11 @@ describeWithEnv("backup snapshot", { db: true }, () => {
       }
     });
 
-    test("sums extra pages across tables", () => {
+    it("sums extra pages across tables", () => {
       expect(backupDumpDatabaseCalls([500, 1000, 499], 500)).toBe(6);
     });
 
-    test("reads the page size from BACKUP_PAGE_SIZE by default", () => {
+    it("reads the page size from BACKUP_PAGE_SIZE by default", () => {
       using _env = withEnv({ BACKUP_PAGE_SIZE: "1" });
       // Three one-row pages past the shared first-page batch: 3 + 3.
       expect(backupDumpDatabaseCalls([3])).toBe(6);
@@ -210,7 +210,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
   });
 
   describe("countSchemaTableRows", () => {
-    test("counts every schema table in order", async () => {
+    it("counts every schema table in order", async () => {
       await createTestListing({ name: "Counted" });
       const counts = await countSchemaTableRows();
       expect(counts).toHaveLength(SCHEMA_TABLE_NAMES.length);
@@ -220,12 +220,12 @@ describeWithEnv("backup snapshot", { db: true }, () => {
   });
 
   describe("createBackup", () => {
-    test("returns tables in SCHEMA order", async () => {
+    it("returns tables in SCHEMA order", async () => {
       const backups = await createBackup();
       expect(backups.map((b) => b.table)).toEqual(SCHEMA_TABLE_NAMES);
     });
 
-    test("includes each table's first row", async () => {
+    it("includes each table's first row", async () => {
       // The batched first pages start their keyset cursor below every real
       // rowid; a cursor of 1 would silently drop each table's first row.
       const listing = await createTestListing({ name: "First Row" });
@@ -235,7 +235,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
       assertStringIncludes(listings?.sql ?? "", `(${listing.id},`);
     });
 
-    test("skips tables that do not exist", async () => {
+    it("skips tables that do not exist", async () => {
       await getDb().execute(sql`DROP TABLE IF EXISTS holidays`);
       try {
         const backups = await createBackup();

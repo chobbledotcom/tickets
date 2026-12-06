@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   formatRunList,
   markFinished,
@@ -12,7 +12,7 @@ import {
 } from "#scripts/mutation/isolation-state.ts";
 
 describe("mutation isolation command parsing and listing", () => {
-  test("parses management commands and passes mutation args through", () => {
+  it("parses management commands and passes mutation args through", () => {
     expect(parseIsolationCommand([])).toEqual({
       kind: "invalid",
       message: "Mutation source and test globs are required.",
@@ -48,7 +48,7 @@ describe("mutation isolation command parsing and listing", () => {
     });
   });
 
-  test("selects records by target", () => {
+  it("selects records by target", () => {
     const running = markRunning(
       newRunRecord("mutation-running", ["src/a.ts"], "/repo"),
       { pid: 10, supervisorPid: 10 },
@@ -91,7 +91,7 @@ describe("mutation isolation command parsing and listing", () => {
     expect(selectedRuns(records, "missing")).toEqual([]);
   });
 
-  test("formats list output", () => {
+  it("formats list output", () => {
     const running = markRunning(
       newRunRecord("mutation-running", ["src/a.ts"], "/repo"),
       { pid: 10, supervisorPid: 10 },

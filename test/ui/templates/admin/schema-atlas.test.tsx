@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
@@ -19,12 +19,12 @@ describe("the system map page", () => {
     await ensureMessageGroups(MESSAGE_GROUPS);
   });
 
-  test("renders under the settings nav with its own title", () => {
+  it("renders under the settings nav with its own title", () => {
     assertStringIncludes(html(), "<h1>System map</h1>");
     assertStringIncludes(html(), 'href="/admin/schema"');
   });
 
-  test("the legend names each actor with its own colour class", () => {
+  it("the legend names each actor with its own colour class", () => {
     const page = html();
     expect(page).toMatch(/<div class="prose">\s*<p class="schema-legend">/);
     assertStringIncludes(page, "</strong> <span");
@@ -38,7 +38,7 @@ describe("the system map page", () => {
     expect(page.match(/<\/span>, <span/g)).toHaveLength(2);
   });
 
-  test("every atlas label resolves to catalog copy, not to a raw key", () => {
+  it("every atlas label resolves to catalog copy, not to a raw key", () => {
     const page = html();
     for (const machine of SCHEMA_ATLAS_MACHINES) {
       assert(!page.includes(machine.titleKey));
@@ -53,7 +53,7 @@ describe("the system map page", () => {
     }
   });
 
-  test("the static list answers the map question for a partial return", () => {
+  it("the static list answers the map question for a partial return", () => {
     const page = html();
     // The one-exit owner decision, in plain words, with its way forward.
     expectIncludesAll(page, [
@@ -65,7 +65,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("marks the start states and carries each machine's section", () => {
+  it("marks the start states and carries each machine's section", () => {
     const page = html();
     expectIncludesAll(page, [
       "Ready to send · where every record starts",
@@ -78,7 +78,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("keeps every static and interactive schema hook", () => {
+  it("keeps every static and interactive schema hook", () => {
     const page = html();
     const states = SCHEMA_ATLAS_MACHINES.flatMap((machine) => machine.states);
     expect(page.match(/class="schema-state"/g)).toHaveLength(states.length);
@@ -96,7 +96,7 @@ describe("the system map page", () => {
     );
   });
 
-  test("the live check answers clean when the scan found nothing", () => {
+  it("the live check answers clean when the scan found nothing", () => {
     const page = html();
     expectIncludesAll(page, [
       'id="schema-check"',
@@ -104,7 +104,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("the live check names an unknown SumUp state", () => {
+  it("the live check names an unknown SumUp state", () => {
     const page = adminSchemaAtlasPage(
       { adminLevel: "owner" },
       "light",
@@ -123,7 +123,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("the live check names a SumUp checkout id mismatch", () => {
+  it("the live check names a SumUp checkout id mismatch", () => {
     const page = adminSchemaAtlasPage(
       { adminLevel: "owner" },
       "light",
@@ -142,7 +142,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("the live check names a SumUp check time mismatch", () => {
+  it("the live check names a SumUp check time mismatch", () => {
     const page = adminSchemaAtlasPage(
       { adminLevel: "owner" },
       "light",
@@ -161,7 +161,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("the unanswered section answers clean when nothing is waiting", () => {
+  it("the unanswered section answers clean when nothing is waiting", () => {
     const page = html();
     expectIncludesAll(page, [
       'id="schema-unanswered"',
@@ -170,7 +170,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("the unanswered section counts and lists the oldest rows", () => {
+  it("the unanswered section counts and lists the oldest rows", () => {
     const page = adminSchemaAtlasPage({ adminLevel: "owner" }, "light", [], {
       rows: [
         {
@@ -190,7 +190,7 @@ describe("the system map page", () => {
     assert(!page.includes("No SumUp checkout needs your attention."));
   });
 
-  test("the unanswered section falls back to the stored time on clock skew", () => {
+  it("the unanswered section falls back to the stored time on clock skew", () => {
     // A writer's clock slightly ahead of the renderer's makes a fresh row
     // read as future, where an age label would be a lie — the raw stored
     // time is shown instead.
@@ -213,7 +213,7 @@ describe("the system map page", () => {
     );
   });
 
-  test("the unanswered section says nothing about truncation when whole", () => {
+  it("the unanswered section says nothing about truncation when whole", () => {
     const page = adminSchemaAtlasPage({ adminLevel: "owner" }, "light", [], {
       rows: [
         {
@@ -232,7 +232,7 @@ describe("the system map page", () => {
     ]);
   });
 
-  test("embeds the resolved diagram data as safe JSON", () => {
+  it("embeds the resolved diagram data as safe JSON", () => {
     const page = html();
     const start = page.indexOf('<script id="schema-atlas-data"');
     const end = page.indexOf("</script>", start);

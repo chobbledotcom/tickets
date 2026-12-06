@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { findBuiltSiteById } from "#db/built-sites.ts";
 import {
   expectFlash,
@@ -29,7 +29,7 @@ import { builtSitesTestEnv } from "./env.ts";
 
 describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   describe("GET /admin/built-sites/:id/:tab", () => {
-    test("shows edit form with pre-filled values", async () => {
+    it("shows edit form with pre-filled values", async () => {
       const site = await createTestBuiltSite({
         hostingId: "54321",
         name: "Edit Me",
@@ -45,7 +45,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
     });
 
-    test("renders tab links but only loads the active edit panel", async () => {
+    it("renders tab links but only loads the active edit panel", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8000",
         name: "Sections",
@@ -60,7 +60,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       assert(!html.includes(`/admin/built-sites/${site.id}/delete`));
     });
 
-    test("loads renewal controls only on the renewal tab", async () => {
+    it("loads renewal controls only on the renewal tab", async () => {
       const site = await createTestBuiltSite({ name: "Renewal Tab" });
       const response = await adminGet(`/admin/built-sites/${site.id}/renewal`);
       const html = await expectHtmlResponse(response, 200, "Current deadline");
@@ -68,7 +68,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       assert(!html.includes('name="site_url"'));
     });
 
-    test("loads delete only on the actions tab", async () => {
+    it("loads delete only on the actions tab", async () => {
       const site = await createTestBuiltSite({ name: "Actions Tab" });
       const response = await adminGet(`/admin/built-sites/${site.id}/actions`);
       const html = await expectHtmlResponse(response, 200, "Delete this site");
@@ -76,18 +76,18 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       assert(!html.includes('name="site_url"'));
     });
 
-    test("returns 404 for non-existent built site", async () => {
+    it("returns 404 for non-existent built site", async () => {
       const response = await adminGet("/admin/built-sites/999");
       expectStatus(404)(response);
     });
 
-    test("returns 404 for an unknown tab", async () => {
+    it("returns 404 for an unknown tab", async () => {
       const site = await createTestBuiltSite({ name: "Known Tabs" });
       const response = await adminGet(`/admin/built-sites/${site.id}/unknown`);
       expectStatus(404)(response);
     });
 
-    test("forbids managers from every built-site tab", async () => {
+    it("forbids managers from every built-site tab", async () => {
       const site = await createTestBuiltSite({ name: "Owner only" });
       const cookie = await createTestManagerSession();
       const response = await awaitTestRequest(
@@ -97,14 +97,14 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expectStatus(403)(response);
     });
 
-    test("loads recoverable secrets failures only on the secrets tab", async () => {
+    it("loads recoverable secrets failures only on the secrets tab", async () => {
       const site = await createTestBuiltSite({ name: "Secrets status" });
       const response = await adminGet(`/admin/built-sites/${site.id}/secrets`);
       const html = await expectHtmlResponse(response, 200, "no hosting ID");
       assert(!html.includes("Unknown — no read-only database credentials"));
     });
 
-    test("loads update status only on the update tab", async () => {
+    it("loads update status only on the update tab", async () => {
       const site = await createTestBuiltSite({ name: "Update status" });
       const response = await adminGet(`/admin/built-sites/${site.id}/update`);
       const html = await expectHtmlResponse(
@@ -119,7 +119,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
     });
 
-    test("shows flashed success and error messages", async () => {
+    it("shows flashed success and error messages", async () => {
       const site = await createTestBuiltSite({ name: "Flash Site" });
       const cookie = await testCookie();
 
@@ -143,7 +143,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("POST /admin/built-sites/:id/edit", () => {
-    test("updates built site", async () => {
+    it("updates built site", async () => {
       const site = await createTestBuiltSite({ name: "Original" });
       const updated = await updateTestBuiltSite(site.id, {
         name: "Updated",
@@ -151,7 +151,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expect(updated.name).toBe("Updated");
     });
 
-    test("updates bunny script id", async () => {
+    it("updates bunny script id", async () => {
       const site = await createTestBuiltSite({
         hostingId: "111",
         name: "ScriptIdSite",
@@ -162,7 +162,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expect(updated.hostingId).toBe("999");
     });
 
-    test("returns 404 for non-existent built site", async () => {
+    it("returns 404 for non-existent built site", async () => {
       const { response } = await adminFormPost("/admin/built-sites/999/edit", {
         name: "Test",
         site_url: "https://test.b-cdn.net",
@@ -170,7 +170,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expectStatus(404)(response);
     });
 
-    test("rejects invalid form data on edit", async () => {
+    it("rejects invalid form data on edit", async () => {
       const site = await createTestBuiltSite();
       const { response } = await adminFormPost(
         `/admin/built-sites/${site.id}/edit`,
@@ -192,7 +192,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       assert(!html.includes("Secrets status is unavailable"));
     });
 
-    test("shows read-only status without edit or action controls", async () => {
+    it("shows read-only status without edit or action controls", async () => {
       const site = await createTestBuiltSite({ name: "Read-only site" });
       using _readOnly = withEnv({
         READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
@@ -207,7 +207,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("GET /admin/built-sites/:id/delete", () => {
-    test("shows delete confirmation page", async () => {
+    it("shows delete confirmation page", async () => {
       const site = await createTestBuiltSite({ name: "Delete Me" });
       const response = await adminGet(`/admin/built-sites/${site.id}/delete`);
       await expectHtmlResponse(
@@ -219,21 +219,21 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
     });
 
-    test("returns 404 for non-existent built site", async () => {
+    it("returns 404 for non-existent built site", async () => {
       const response = await adminGet("/admin/built-sites/999/delete");
       expectStatus(404)(response);
     });
   });
 
   describe("POST /admin/built-sites/:id/delete", () => {
-    test("deletes built site with correct name confirmation", async () => {
+    it("deletes built site with correct name confirmation", async () => {
       const site = await createTestBuiltSite({ name: "To Delete" });
       await deleteTestBuiltSite(site.id);
 
       expect(await findBuiltSiteById(site.id)).toBeNull();
     });
 
-    test("rejects deletion with wrong name", async () => {
+    it("rejects deletion with wrong name", async () => {
       const site = await createTestBuiltSite({ name: "Keep Me" });
       const { response } = await adminFormPost(
         `/admin/built-sites/${site.id}/delete`,
@@ -254,7 +254,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       });
     });
 
-    test("name confirmation is case-insensitive", async () => {
+    it("name confirmation is case-insensitive", async () => {
       const site = await createTestBuiltSite({ name: "Case Test" });
       const { response } = await adminFormPost(
         `/admin/built-sites/${site.id}/delete`,
@@ -268,7 +268,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       )(response);
     });
 
-    test("returns 404 for non-existent built site", async () => {
+    it("returns 404 for non-existent built site", async () => {
       const { response } = await adminFormPost(
         "/admin/built-sites/999/delete",
         {

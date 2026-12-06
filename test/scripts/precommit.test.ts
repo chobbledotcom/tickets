@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runCommand, runInteractiveCommand } from "#scripts/precommit/git.ts";
 import {
   getMergeConflictWarning,
@@ -66,7 +66,7 @@ const runRecording = (
 };
 
 describe("precommit merge conflict warning", () => {
-  test("parses conflicted paths from git merge-tree output", () => {
+  it("parses conflicted paths from git merge-tree output", () => {
     const paths = parseMergeTreeConflictedPaths(
       [
         "5e89402821f6b187f36361df2f18c6db18d384a3",
@@ -81,7 +81,7 @@ describe("precommit merge conflict warning", () => {
     expect(paths).toEqual(["src/a.ts", "src/b.ts"]);
   });
 
-  test("returns a warning when origin main has merge conflicts", async () => {
+  it("returns a warning when origin main has merge conflicts", async () => {
     const { calls, run } = runRecording([
       ...gitMeta(),
       mergeTreeConflict("src/a.ts", "src/b.ts"),
@@ -104,7 +104,7 @@ describe("precommit merge conflict warning", () => {
     ]);
   });
 
-  test("uses the requested warning wording for one conflicted path", async () => {
+  it("uses the requested warning wording for one conflicted path", async () => {
     const responses = [
       ...gitMeta("https://github.com/chobbledotcom/tickets.git"),
       mergeTreeConflict("src/a.ts"),
@@ -115,20 +115,20 @@ describe("precommit merge conflict warning", () => {
     );
   });
 
-  test("does not warn when origin main merges cleanly", async () => {
+  it("does not warn when origin main merges cleanly", async () => {
     const run = runFrom([...gitMeta(), sha("e")]);
-    await expect(getMergeConflictWarning(run)).resolves.toBeUndefined();
+    await expect(getMergeConflictWarning(run)).resolves.toBe(undefined);
   });
 
-  test("does not warn when required git metadata commands fail", async () => {
+  it("does not warn when required git metadata commands fail", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       fail(128, "", "fatal: no such remote 'origin'\n"),
     ]);
-    await expect(getMergeConflictWarning(run)).resolves.toBeUndefined();
+    await expect(getMergeConflictWarning(run)).resolves.toBe(undefined);
   });
 
-  test("does not warn when required git metadata is blank", async () => {
+  it("does not warn when required git metadata is blank", async () => {
     const run = runFrom([
       capturedOk("true\n"),
       capturedOk("\n"),
@@ -137,28 +137,28 @@ describe("precommit merge conflict warning", () => {
       sha("c"),
       sha("d"),
     ]);
-    await expect(getMergeConflictWarning(run)).resolves.toBeUndefined();
+    await expect(getMergeConflictWarning(run)).resolves.toBe(undefined);
   });
 
-  test("does not warn when merge-tree cannot complete the check", async () => {
+  it("does not warn when merge-tree cannot complete the check", async () => {
     const run = runFrom([
       ...gitMeta(),
       fail(128, "", "fatal: failure to merge\n"),
     ]);
-    await expect(getMergeConflictWarning(run)).resolves.toBeUndefined();
+    await expect(getMergeConflictWarning(run)).resolves.toBe(undefined);
   });
 
-  test("does not warn when merge-tree reports no conflicted paths", async () => {
+  it("does not warn when merge-tree reports no conflicted paths", async () => {
     const run = runFrom([...gitMeta(), fail(1, `${"e".repeat(40)}\n\n`)]);
-    await expect(getMergeConflictWarning(run)).resolves.toBeUndefined();
+    await expect(getMergeConflictWarning(run)).resolves.toBe(undefined);
   });
 
-  test("does not warn outside a git work tree", async () => {
+  it("does not warn outside a git work tree", async () => {
     const run = runFrom([fail(128, "", "fatal: not a git repository\n")]);
-    await expect(getMergeConflictWarning(run)).resolves.toBeUndefined();
+    await expect(getMergeConflictWarning(run)).resolves.toBe(undefined);
   });
 
-  test("runs commands and captures output", async () => {
+  it("runs commands and captures output", async () => {
     await expect(
       runCommand([Deno.execPath(), "eval", "console.log('merge-warning')"]),
     ).resolves.toEqual({
@@ -169,11 +169,11 @@ describe("precommit merge conflict warning", () => {
     });
   });
 
-  test("rejects an empty command", async () => {
+  it("rejects an empty command", async () => {
     await expect(runCommand([])).rejects.toThrow("No command configured");
   });
 
-  test("runs interactive commands", async () => {
+  it("runs interactive commands", async () => {
     await expect(
       runInteractiveCommand([Deno.execPath(), "eval", ""]),
     ).resolves.toEqual({
@@ -184,7 +184,7 @@ describe("precommit merge conflict warning", () => {
     });
   });
 
-  test("rejects an empty interactive command", async () => {
+  it("rejects an empty interactive command", async () => {
     await expect(runInteractiveCommand([])).rejects.toThrow(
       "No command configured",
     );
@@ -192,21 +192,21 @@ describe("precommit merge conflict warning", () => {
 });
 
 describe("precommit terminal behavior", () => {
-  test("shows progress in git hooks where stdout is a terminal but stdin is not", () => {
+  it("shows progress in git hooks where stdout is a terminal but stdin is not", () => {
     const hookTerminalState = { ci: false, stdin: false, stdout: true };
 
     expect(canShowProgress(hookTerminalState)).toBe(true);
     expect(canPrompt(hookTerminalState)).toBe(false);
   });
 
-  test("does not show progress or prompt in CI", () => {
+  it("does not show progress or prompt in CI", () => {
     const ciTerminalState = { ci: true, stdin: true, stdout: true };
 
     expect(canShowProgress(ciTerminalState)).toBe(false);
     expect(canPrompt(ciTerminalState)).toBe(false);
   });
 
-  test("reads the current terminal state", () => {
+  it("reads the current terminal state", () => {
     const state = currentTerminalState();
 
     expect(typeof state.ci).toBe("boolean");

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { twoListingsAttendees } from "#test/integration/server/attendee-read-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -18,7 +18,7 @@ describeWithEnv(
   "server webhooks > can_pay_more (multi-ticket)",
   { db: true },
   () => {
-    test("multi-ticket can_pay_more uses per-item prices from metadata", async () => {
+    it("multi-ticket can_pay_more uses per-item prices from metadata", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({
@@ -68,7 +68,7 @@ describeWithEnv(
       expect(attendees2[0]?.price_paid).toBe(1000);
     });
 
-    test("multi-ticket keeps and refunds amount above listing price when can_pay_more is disabled", async () => {
+    it("multi-ticket keeps and refunds amount above listing price when can_pay_more is disabled", async () => {
       await setupStripe();
 
       // Both listings hold a price the buyer may exceed only with
@@ -86,7 +86,7 @@ describeWithEnv(
       await expectRefundedWithNote(attendee.id, mockRefund);
     });
 
-    test("multi-ticket can_pay_more accepts total at max_price × quantity boundary", async () => {
+    it("multi-ticket can_pay_more accepts total at max_price × quantity boundary", async () => {
       await setupStripe();
 
       // unitPrice=1000, maxPrice=10000 (default), quantity=2
@@ -125,7 +125,7 @@ describeWithEnv(
       expect(attendees[0]!.quantity).toBe(2);
     });
 
-    test("multi-ticket can_pay_more keeps and refunds total above max_price × quantity", async () => {
+    it("multi-ticket can_pay_more keeps and refunds total above max_price × quantity", async () => {
       await setupStripe();
 
       // unitPrice=1000, maxPrice=10000 (default), quantity=2

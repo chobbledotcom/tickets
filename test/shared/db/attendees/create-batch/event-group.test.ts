@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createBookingAtomic } from "#db/attendees/create.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -11,7 +11,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > batch event group", { db: true }, () => {
-  test("stamps the only ledger leg's event group", async () => {
+  it("stamps the only ledger leg's event group", async () => {
     const listing = await createTestListing({
       maxAttendees: 1,
       unitPrice: 500,

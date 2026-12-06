@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   downloadStripeMock,
@@ -74,7 +74,7 @@ const touchesAround = async (touchMs: number): Promise<Touches> => {
 };
 
 describe("keeping hold of the install lock", () => {
-  test("keeps saying the lock is in use while the install runs", async () => {
+  it("keeps saying the lock is in use while the install runs", async () => {
     const touches = await touchesAround(TOUCH_EVERY_MS);
 
     // Written once to claim it, then again every so often. Without the
@@ -82,7 +82,7 @@ describe("keeping hold of the install lock", () => {
     expect(touches.whileInstalling).toBeGreaterThan(REFRESHES_WANTED);
   });
 
-  test("stops saying so once the install is done", async () => {
+  it("stops saying so once the install is done", async () => {
     const touches = await touchesAround(TOUCH_EVERY_MS);
 
     expect(touches.afterFinishing).toBe(0);

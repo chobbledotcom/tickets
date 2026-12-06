@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkFailedLine,
   cleanupFailedLine,
@@ -19,7 +19,7 @@ import {
 } from "#scripts/check-merged-tree/plan.ts";
 
 describe("merged-tree check command plan", () => {
-  test("fetches a pull request head and the base in one call", () => {
+  it("fetches a pull request head and the base in one call", () => {
     expect(fetchArgs({ kind: "pr", number: 2583 }, "main")).toEqual([
       "fetch",
       "origin",
@@ -28,7 +28,7 @@ describe("merged-tree check command plan", () => {
     ]);
   });
 
-  test("fetches the origin head and the base for a branch head", () => {
+  it("fetches the origin head and the base for a branch head", () => {
     expect(fetchArgs({ kind: "ref", name: "feature" }, "main")).toEqual([
       "fetch",
       "origin",
@@ -37,12 +37,12 @@ describe("merged-tree check command plan", () => {
     ]);
   });
 
-  test("resolves the fetched head for either form", () => {
+  it("resolves the fetched head for either form", () => {
     expect(resolveHeadArgs()).toEqual(["rev-parse", "FETCH_HEAD"]);
     expect(resolveBaseArgs("main")).toEqual(["rev-parse", "origin/main"]);
   });
 
-  test("detaches the worktree at the base commit", () => {
+  it("detaches the worktree at the base commit", () => {
     expect(worktreeArgs("/tmp/wt", "abc123")).toEqual([
       "worktree",
       "add",
@@ -52,7 +52,7 @@ describe("merged-tree check command plan", () => {
     ]);
   });
 
-  test("merges without a commit or fast-forward", () => {
+  it("merges without a commit or fast-forward", () => {
     expect(mergeArgs("abc123")).toEqual([
       "merge",
       "--no-commit",
@@ -61,7 +61,7 @@ describe("merged-tree check command plan", () => {
     ]);
   });
 
-  test("lists conflicted paths and removes the worktree forcefully", () => {
+  it("lists conflicted paths and removes the worktree forcefully", () => {
     expect(unmergedArgs()).toEqual(["diff", "--name-only", "--diff-filter=U"]);
     expect(worktreeRemoveArgs("/tmp/wt")).toEqual([
       "worktree",
@@ -71,12 +71,12 @@ describe("merged-tree check command plan", () => {
     ]);
   });
 
-  test("labels a pull request and a branch differently", () => {
+  it("labels a pull request and a branch differently", () => {
     expect(labelFor({ kind: "pr", number: 2583 })).toBe("PR #2583");
     expect(labelFor({ kind: "ref", name: "feature" })).toBe("feature");
   });
 
-  test("prints the verdict lines", () => {
+  it("prints the verdict lines", () => {
     expect(successLine("PR #2583", "main")).toBe(
       "MERGED-TREE CHECK PASSED: PR #2583 merges into main",
     );

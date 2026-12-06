@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   barePaths,
   type InfoJson,
@@ -124,7 +124,7 @@ const valibotSubpathGraph: InfoJson = {
 };
 
 describe("paths from deno info", () => {
-  test("maps a bare npm specifier to its cached package folder", () => {
+  it("maps a bare npm specifier to its cached package folder", () => {
     expect(
       pathsFromAFilledCache(valibotGraph, "/home/me/.cache/deno/npm"),
     ).toEqual({
@@ -132,7 +132,7 @@ describe("paths from deno info", () => {
     });
   });
 
-  test("maps a type-only dependency the same way", () => {
+  it("maps a type-only dependency the same way", () => {
     const graph: InfoJson = {
       ...valibotGraph,
       modules: [
@@ -151,13 +151,13 @@ describe("paths from deno info", () => {
     });
   });
 
-  test("leaves a bare jsr specifier unmapped", () => {
+  it("leaves a bare jsr specifier unmapped", () => {
     expect(
       pathsFromInfo(stdPathGraph, "/home/me/.cache/deno/npm", noExportMaps),
     ).toEqual({});
   });
 
-  test("answers nothing when the graph names no file for the module", () => {
+  it("answers nothing when the graph names no file for the module", () => {
     expect(
       pathsFromInfo(
         vendorGraph(null),
@@ -167,7 +167,7 @@ describe("paths from deno info", () => {
     ).toEqual({});
   });
 
-  test("maps a bare specifier to a repository file", () => {
+  it("maps a bare specifier to a repository file", () => {
     expect(
       pathsFromInfo(
         vendorGraph("/repo/src/vendor.ts"),
@@ -177,7 +177,7 @@ describe("paths from deno info", () => {
     ).toEqual({ vendor: ["/repo/src/vendor.ts"] });
   });
 
-  test("keeps the specifiers the compiler already resolves out", () => {
+  it("keeps the specifiers the compiler already resolves out", () => {
     const graph: InfoJson = {
       modules: [
         {
@@ -221,7 +221,7 @@ describe("paths from deno info", () => {
     expect(pathsFromInfo(graph, "/cache/npm", noExportMaps)).toEqual({});
   });
 
-  test("keeps the first answer for a specifier the graph resolves twice", () => {
+  it("keeps the first answer for a specifier the graph resolves twice", () => {
     const graph: InfoJson = {
       modules: [
         valibotModule,
@@ -267,7 +267,7 @@ describe("paths from deno info", () => {
     });
   });
 
-  test("answers nothing for a dependency with no code and no type", () => {
+  it("answers nothing for a dependency with no code and no type", () => {
     const graph: InfoJson = {
       ...valibotGraph,
       modules: [
@@ -284,7 +284,7 @@ describe("paths from deno info", () => {
     ).toEqual({});
   });
 
-  test("answers nothing for a dependency written with no specifier", () => {
+  it("answers nothing for a dependency written with no specifier", () => {
     const graph: InfoJson = {
       ...valibotGraph,
       modules: [
@@ -301,7 +301,7 @@ describe("paths from deno info", () => {
     ).toEqual({});
   });
 
-  test("answers nothing when the graph names no npm package entry", () => {
+  it("answers nothing when the graph names no npm package entry", () => {
     expect(
       pathsFromInfo(
         { ...valibotGraph, npmPackages: {} },
@@ -311,7 +311,7 @@ describe("paths from deno info", () => {
     ).toEqual({});
   });
 
-  test("answers an empty mapping when the graph holds no dependencies", () => {
+  it("answers an empty mapping when the graph holds no dependencies", () => {
     expect(pathsFromInfo({}, "/home/me/.cache/deno/npm", noExportMaps)).toEqual(
       {},
     );
@@ -324,7 +324,7 @@ describe("paths from deno info", () => {
     ).toEqual({});
   });
 
-  test("keeps the package folder for a peer variant the graph names by version", () => {
+  it("keeps the package folder for a peer variant the graph names by version", () => {
     const graph: InfoJson = {
       ...valibotGraph,
       modules: [
@@ -348,7 +348,7 @@ describe("paths from deno info", () => {
     });
   });
 
-  test("raises when the graph module does not sit under its package", () => {
+  it("raises when the graph module does not sit under its package", () => {
     const graph: InfoJson = {
       ...valibotGraph,
       modules: [
@@ -381,7 +381,7 @@ describe("paths from deno info", () => {
     ).toThrow("npm:/other@2.0.0 does not sit under npm:/valibot@1.4.1");
   });
 
-  test("says so when the cache holds no package folder", () => {
+  it("says so when the cache holds no package folder", () => {
     expect(() =>
       pathsFromInfo(
         valibotGraph,
@@ -396,7 +396,7 @@ describe("paths from deno info", () => {
     );
   });
 
-  test("accepts a directory subpath of a package that names no export map", () => {
+  it("accepts a directory subpath of a package that names no export map", () => {
     expect(
       pathsFromInfo(
         valibotSubpathGraph,
@@ -412,7 +412,7 @@ describe("paths from deno info", () => {
     });
   });
 
-  test("says so when an unmapped subpath names no file and no folder", () => {
+  it("says so when an unmapped subpath names no file and no folder", () => {
     expect(() =>
       pathsFromInfo(
         valibotSubpathGraph,
@@ -430,7 +430,7 @@ describe("paths from deno info", () => {
 });
 
 describe("bare paths of a repository", () => {
-  test("answers no mapping when the repository has no entry", async () => {
+  it("answers no mapping when the repository has no entry", async () => {
     const root = await Deno.makeTempDir({ prefix: "unread-fields-bare-" });
     try {
       await Deno.writeTextFile(`${root}/deno.json`, JSON.stringify({}));
@@ -440,7 +440,7 @@ describe("bare paths of a repository", () => {
     }
   });
 
-  test("raises when the entry's graph cannot resolve", async () => {
+  it("raises when the entry's graph cannot resolve", async () => {
     const root = await Deno.makeTempDir({ prefix: "unread-fields-broken-" });
     try {
       await Deno.mkdir(`${root}/src`);

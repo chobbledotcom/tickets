@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { defineMaintenanceTasks } from "#shared/maintenance/definition.ts";
@@ -15,7 +15,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 import { declaration } from "./fixtures.ts";
 
 describeWithEnv("maintenance runner error reports", { db: true }, () => {
-  test("keeps an error report out of the allowance of its task", async () => {
+  it("keeps an error report out of the allowance of its task", async () => {
     using _env = withEnv({ NTFY_URL: "https://ntfy.test/alerts" });
     using _console = stub(console, "error", () => {});
     using alerts = stubFetch(new Response());

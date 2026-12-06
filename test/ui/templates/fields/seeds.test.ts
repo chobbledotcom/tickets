@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_SEED_LISTINGS, SEED_MAX_ATTENDEES } from "#shared/seeds.ts";
 import { seedsForm } from "#templates/fields/seeds.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 
 describe("seeds form", () => {
-  test("offers the two number boxes between their bounds", () => {
+  it("offers the two number boxes between their bounds", () => {
     const [listings, attendees] = seedsForm.fields;
     expect(listings!.name).toBe("listingCount");
     expect(listings!.max).toBe(MAX_SEED_LISTINGS);
@@ -15,12 +15,12 @@ describe("seeds form", () => {
     expect(MAX_SEED_LISTINGS).toBe(30);
   });
 
-  test("starts each box at its suggested count", () => {
+  it("starts each box at its suggested count", () => {
     expect(seedsForm.fields[0]!.defaultValue).toBe("5");
     expect(seedsForm.fields[1]!.defaultValue).toBe("10");
   });
 
-  test("renders both boxes required with their bounds and ids", () => {
+  it("renders both boxes required with their bounds and ids", () => {
     const [listings, attendees] = seedsForm.fields;
     expect(listings!.id).toBe("listing_count");
     expect(attendees!.id).toBe("attendees_per_listing");

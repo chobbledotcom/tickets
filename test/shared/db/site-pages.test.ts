@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { queryAll } from "#db/client.ts";
 import { isGroupSlugTaken } from "#db/groups.ts";
@@ -35,7 +35,7 @@ const makePage = async (
 
 describeWithEnv("db > site-pages", { db: true }, () => {
   describe("site_pages encryption + reads", () => {
-    test("stores free text encrypted and decrypts on read", async () => {
+    it("stores free text encrypted and decrypts on read", async () => {
       const created = await makePage("about", {
         content: "Hello **world**",
         metaTitle: "About us",
@@ -58,11 +58,11 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       expect(back?.metaTitle).toBe("About us");
     });
 
-    test("records.site_pages.find returns null for a missing id", async () => {
+    it("records.site_pages.find returns null for a missing id", async () => {
       expect(await records.site_pages.find(9999)).toBeNull();
     });
 
-    test("nav rows are decrypted, ordered, and carry no content", async () => {
+    it("nav rows are decrypted, ordered, and carry no content", async () => {
       await makePage("b", { sortOrder: 5 });
       await makePage("a", { sortOrder: 1 });
       sitePages.invalidate();
@@ -71,14 +71,14 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       expect(rows[0]).not.toHaveProperty("content");
     });
 
-    test("getSitePageBySlugIndex finds a page by its blind index", async () => {
+    it("getSitePageBySlugIndex finds a page by its blind index", async () => {
       await makePage("terms-of-use");
       const idx = await hmacHash("terms-of-use");
       const found = await getSitePageBySlugIndex(idx);
       expect(found?.slug).toBe("terms-of-use");
     });
 
-    test("createSitePage assigns distinct, increasing trailing orders", async () => {
+    it("createSitePage assigns distinct, increasing trailing orders", async () => {
       const make = async (slug: string): Promise<number> =>
         (
           await createTestSitePage(slug, {
@@ -96,7 +96,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       expect(orders[1]).toBeLessThan(orders[2]!);
     });
 
-    test("createSitePage clears the nav cache so the new page shows", async () =>
+    it("createSitePage clears the nav cache so the new page shows", async () =>
       // The nav projection is request-scoped, so hold one request open across
       // the populate → create → re-read: the raw transactional insert must
       // invalidate the cache, or this second read returns the stale projection
@@ -117,7 +117,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
         expect(await records.site_pages.find(created.id)).toEqual(created);
       }));
 
-    test("updateSitePage rewrites the fields and moves the blind index with the slug", async () => {
+    it("updateSitePage rewrites the fields and moves the blind index with the slug", async () => {
       const created = await createTestSitePage("before-move", {
         content: "old",
         metaDescription: "old",
@@ -144,7 +144,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       ).toBeNull();
     });
 
-    test("updateSitePage reports a missing id", async () => {
+    it("updateSitePage reports a missing id", async () => {
       expect(
         await updateSitePage(99_999, {
           content: "",
@@ -157,7 +157,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       ).toEqual({ error: "notFound", ok: false });
     });
 
-    test("loads listing names without loading full listing rows", async () => {
+    it("loads listing names without loading full listing rows", async () => {
       const listing = await createTestListing({ name: "L" });
       // The id-keyed name lookup short-circuits on empty ids (no query) and
       // decrypts names for real ids — the projection page labels lean on.
@@ -165,7 +165,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       expect((await listingNamesByIds([listing.id])).get(listing.id)).toBe("L");
     });
 
-    test("a page slug blocks a new listing and group (bidirectional)", async () => {
+    it("a page slug blocks a new listing and group (bidirectional)", async () => {
       await makePage("bidi");
       expect(await isSlugTaken("bidi")).toBe(true); // listings validator
       expect(await isGroupSlugTaken("bidi")).toBe(true); // groups validator
@@ -173,7 +173,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
   });
 
   describe("root reorder", () => {
-    test("ordered rows take the order they are arranged in", async () => {
+    it("ordered rows take the order they are arranged in", async () => {
       const a = await makePage("first", { sortOrder: 0 });
       const b = await makePage("second", { sortOrder: 1 });
       await sitePageOrder.arrange({ keys: [b.id, a.id] });
@@ -184,7 +184,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       ]);
     });
 
-    test("an arrange naming a deleted page still orders the rest", async () => {
+    it("an arrange naming a deleted page still orders the rest", async () => {
       // A stale reorder racing a delete must not fail: the gone page simply
       // matches no row.
       const a = await makePage("survivor", { sortOrder: 4 });
@@ -194,7 +194,7 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       expect(row?.sortOrder).toBe(1);
     });
 
-    test("cache stats identify the site pages cache by name", () => {
+    it("cache stats identify the site pages cache by name", () => {
       assertArrayIncludes(
         getAllCacheStats().map((stat) => stat.name),
         ["site_pages"],

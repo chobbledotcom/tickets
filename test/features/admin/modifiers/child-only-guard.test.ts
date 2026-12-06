@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { records } from "#db/record-table.ts";
@@ -62,7 +62,7 @@ describeWithEnv(
       expect(await modifierListings.getIds(modifierId)).toEqual([childId]);
     };
 
-    test("allows creating a whole-order opt-in add-on (reachable everywhere)", async () => {
+    it("allows creating a whole-order opt-in add-on (reachable everywhere)", async () => {
       // A whole-order (scope "all") add-on loads on every page, so it can never
       // be a child-only dead end — creating one with the flag on is allowed.
       const { response } = await adminFormPost(
@@ -83,7 +83,7 @@ describeWithEnv(
       expect((await lastModifier()).trigger).toBe("optional");
     });
 
-    test("blocks scoping an opt-in add-on to only a child via the links form", async () => {
+    it("blocks scoping an opt-in add-on to only a child via the links form", async () => {
       const { child } = await makeParent();
       const modifier = await optInAddOn("Child-only extra");
       const { response } = await adminFormPost(
@@ -98,7 +98,7 @@ describeWithEnv(
       expect(await modifierListings.getIds(modifier.id)).toEqual([]);
     });
 
-    test("ALLOWS scoping an opt-in add-on to only a bookable_alone child", async () => {
+    it("ALLOWS scoping an opt-in add-on to only a bookable_alone child", async () => {
       // A `bookableAlone` child serves its own booking page, so an add-on
       // scoped to it alone is reachable (not a dead end) — the two-sided
       // reachability counts the flagged child as a live page.
@@ -107,7 +107,7 @@ describeWithEnv(
       expect(await modifierListings.getIds(modifier.id)).toEqual([child.id]);
     });
 
-    test("clearing bookable_alone re-blocks when it orphans the child's add-on", async () => {
+    it("clearing bookable_alone re-blocks when it orphans the child's add-on", async () => {
       // The child's own page is the ONLY thing rescuing the add-on. Clearing the
       // flag would strip that page and dead-end the add-on, so the listing save
       // is rejected (the false-transition guard) and the flag stays true.
@@ -120,7 +120,7 @@ describeWithEnv(
       expect((await getListingWithCount(child.id))!.bookableAlone).toBe(true);
     });
 
-    test("blocks flipping a child-scoped modifier to an opt-in add-on on edit", async () => {
+    it("blocks flipping a child-scoped modifier to an opt-in add-on on edit", async () => {
       const { child } = await makeParent();
       const modifier = await insertModifier({ name: "Becomes add-on" });
       await patchModifier(modifier.id, { scope: "listings" });
@@ -148,7 +148,7 @@ describeWithEnv(
       );
     });
 
-    test("allows editing an active NON-opt-in child-scoped modifier (not an add-on)", async () => {
+    it("allows editing an active NON-opt-in child-scoped modifier (not an add-on)", async () => {
       // The child-only-dead-end check applies only to opt-in add-ons: an active
       // automatic modifier scoped solely to a child is never offered on a page,
       // so a plain resource edit (here, a name change) must NOT be blocked even
@@ -179,7 +179,7 @@ describeWithEnv(
       );
     });
 
-    test("allows flipping a {child, parent}-scoped modifier to an opt-in add-on", async () => {
+    it("allows flipping a {child, parent}-scoped modifier to an opt-in add-on", async () => {
       const { parent, child } = await makeParent();
       const modifier = await insertModifier({ name: "Shared add-on" });
       await patchModifier(modifier.id, { scope: "listings" });
@@ -208,7 +208,7 @@ describeWithEnv(
       );
     });
 
-    test("blocks scoping an opt-in add-on to a group of only children", async () => {
+    it("blocks scoping an opt-in add-on to a group of only children", async () => {
       const group = await createGroupOfOneChild({
         child: "Add-on",
         group: "Add-ons",
@@ -232,7 +232,7 @@ describeWithEnv(
       expect(await modifierGroups.getIds(modifier.id)).toEqual([]);
     });
 
-    test("allows scoping a non-opt-in modifier to only a child (not an add-on)", async () => {
+    it("allows scoping a non-opt-in modifier to only a child (not an add-on)", async () => {
       const { child } = await makeParent();
       // An automatic surcharge is never offered as an opt-in add-on, so it can
       // be scoped to a child without dead-ending.
@@ -241,7 +241,7 @@ describeWithEnv(
       await expectChildLinkSaved(modifier.id, child.id);
     });
 
-    test("allows an inactive child-scoped opt-in add-on (never loads on a page)", async () => {
+    it("allows an inactive child-scoped opt-in add-on (never loads on a page)", async () => {
       const { child } = await makeParent();
       const modifier = await insertModifier({ name: "Inactive extra" });
       // An inactive *opt-in* add-on: the trigger would dead-end if it were
@@ -277,7 +277,7 @@ describeWithEnv(
       );
     };
 
-    test("blocks scoping an opt-in add-on to {child, inactive non-child}", async () => {
+    it("blocks scoping an opt-in add-on to {child, inactive non-child}", async () => {
       // The non-child listing is INACTIVE, so it serves no public booking page
       // and can't load the add-on. The add-on is therefore reachable only via
       // the suppressed child — still a dead end, so the save is blocked.
@@ -299,7 +299,7 @@ describeWithEnv(
       expect(await modifierListings.getIds(modifier.id)).toEqual([]);
     });
 
-    test("allows scoping an opt-in add-on to {child, active non-child}", async () => {
+    it("allows scoping an opt-in add-on to {child, active non-child}", async () => {
       // The non-child listing is ACTIVE, so its booking page loads the add-on:
       // not a dead end, so the save is allowed.
       const parent = await createTestListing({ name: "Base unit" });

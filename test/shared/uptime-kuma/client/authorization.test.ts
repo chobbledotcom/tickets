@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createUptimeKumaClient } from "#shared/uptime-kuma/client.ts";
 import { safeMonitorFields } from "#test/shared/uptime-kuma/support.ts";
 import { FakeSocket } from "./support.test.ts";
@@ -125,7 +125,7 @@ describe("Uptime Kuma monitor authorization", () => {
     expected: string | null;
     name: string;
   }>) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       expect(await readAuthorization(scenario.authentication)).toBe(
         scenario.expected,
       );

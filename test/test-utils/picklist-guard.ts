@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 
 /** Test that the guard says yes to every member and no to every non-member. */
 export const checkBothArms = <T extends string>(
@@ -19,12 +19,12 @@ export const checkBothArms = <T extends string>(
   nonMembers: readonly string[],
 ): void => {
   for (const member of members) {
-    test(`accepts ${JSON.stringify(member)}`, () => {
+    it(`accepts ${JSON.stringify(member)}`, () => {
       expect(guard(member)).toBe(true);
     });
   }
   for (const other of nonMembers) {
-    test(`rejects ${JSON.stringify(other)}`, () => {
+    it(`rejects ${JSON.stringify(other)}`, () => {
       expect(guard(other)).toBe(false);
     });
   }

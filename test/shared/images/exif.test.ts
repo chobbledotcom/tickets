@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   applyExifOrientation,
   readJpegOrientation,
@@ -105,13 +105,13 @@ const jpegWithOrientation = (orientation: number, count = 1): Uint8Array =>
   jpegWithEntry({ count, tag: 0x0112, type: 3, value: orientation });
 
 describe("readJpegOrientation", () => {
-  test("reads the orientation tag from a little-endian TIFF", () => {
+  it("reads the orientation tag from a little-endian TIFF", () => {
     expect(readJpegOrientation(jpegWithOrientation(6))).toBe(6);
     expect(readJpegOrientation(jpegWithOrientation(1))).toBe(1);
     expect(readJpegOrientation(jpegWithOrientation(8))).toBe(8);
   });
 
-  test("reads a big-endian TIFF", () => {
+  it("reads a big-endian TIFF", () => {
     const jpeg = jpegWithOrientation(6);
     const app1 = jpeg.indexOf(0x45); // "Exif"
     const tiff = app1 + 6;
@@ -129,14 +129,14 @@ describe("readJpegOrientation", () => {
     expect(readJpegOrientation(jpeg)).toBe(6);
   });
 
-  test("returns 1 for a JPEG without an Exif segment", () => {
+  it("returns 1 for a JPEG without an Exif segment", () => {
     const plain = Uint8Array.from([
       0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9,
     ]);
     expect(readJpegOrientation(plain)).toBe(1);
   });
 
-  test("returns 1 for a truncated or malformed Exif payload", () => {
+  it("returns 1 for a truncated or malformed Exif payload", () => {
     const truncated = Uint8Array.from([
       0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
       0x49, 0x49, 0xff, 0xd9,
@@ -146,7 +146,7 @@ describe("readJpegOrientation", () => {
     expect(readJpegOrientation(jpegWithOrientation(9))).toBe(1);
   });
 
-  test("returns 1 for an orientation entry whose count is not 1", () => {
+  it("returns 1 for an orientation entry whose count is not 1", () => {
     // TIFF defines the orientation entry as SHORT with count 1. With any
     // other count the inline field carries no usable value, even when a
     // plausible orientation sits in it.
@@ -154,7 +154,7 @@ describe("readJpegOrientation", () => {
     expect(readJpegOrientation(jpegWithOrientation(6, 2))).toBe(1);
   });
 
-  test("skips a standalone marker while scanning for Exif", () => {
+  it("skips a standalone marker while scanning for Exif", () => {
     // A marker with no length field carries no payload; the scan steps over
     // it and reads the Exif segment behind it.
     const withStandalone = Uint8Array.from([
@@ -167,7 +167,7 @@ describe("readJpegOrientation", () => {
     expect(readJpegOrientation(withStandalone)).toBe(6);
   });
 
-  test("returns 1 when the segment chain ends without Exif", () => {
+  it("returns 1 when the segment chain ends without Exif", () => {
     // The last APPn segment fills the rest of the file exactly, so the scan
     // runs out of segments without meeting an Exif payload.
     const app0Only = Uint8Array.from([
@@ -176,7 +176,7 @@ describe("readJpegOrientation", () => {
     expect(readJpegOrientation(app0Only)).toBe(1);
   });
 
-  test("returns 1 when the table holds no orientation entry", () => {
+  it("returns 1 when the table holds no orientation entry", () => {
     // The first entry names a different tag, so the scan reads on past it
     // and finds nothing.
     expect(
@@ -186,7 +186,7 @@ describe("readJpegOrientation", () => {
     ).toBe(1);
   });
 
-  test("returns 1 when the entry table is truncated", () => {
+  it("returns 1 when the entry table is truncated", () => {
     // The header declares two entries; the table holds one non-matching one,
     // so the second entry would run past the segment's end.
     expect(
@@ -202,7 +202,7 @@ describe("readJpegOrientation", () => {
     ).toBe(1);
   });
 
-  test("returns 1 for an orientation entry whose type is not SHORT", () => {
+  it("returns 1 for an orientation entry whose type is not SHORT", () => {
     // TIFF defines the orientation entry as SHORT; a LONG entry's inline
     // field means something else, so the tag reads as unusable.
     expect(
@@ -212,7 +212,7 @@ describe("readJpegOrientation", () => {
     ).toBe(1);
   });
 
-  test("returns 1 once the scan starts, with no Exif ahead of it", () => {
+  it("returns 1 once the scan starts, with no Exif ahead of it", () => {
     const scanFirst = Uint8Array.from([
       0xff, 0xd8, 0xff, 0xda, 0x00, 0x04, 0x01, 0x02, 0x03, 0x00, 0xff, 0xe1,
       0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x49, 0x49,
@@ -222,37 +222,37 @@ describe("readJpegOrientation", () => {
 });
 
 describe("applyExifOrientation", () => {
-  test("returns the input unchanged for orientation 1", () => {
+  it("returns the input unchanged for orientation 1", () => {
     const image = wideImage();
     expect(applyExifOrientation(image, 1)).toBe(image);
   });
 
-  test("mirrors left-right for orientation 2", () => {
+  it("mirrors left-right for orientation 2", () => {
     expect(reds(applyExifOrientation(wideImage(), 2))).toEqual([
       2, 1, 0, 12, 11, 10,
     ]);
   });
 
-  test("rotates 180° for orientation 3", () => {
+  it("rotates 180° for orientation 3", () => {
     expect(reds(applyExifOrientation(wideImage(), 3))).toEqual([
       12, 11, 10, 2, 1, 0,
     ]);
   });
 
-  test("mirrors top-bottom for orientation 4", () => {
+  it("mirrors top-bottom for orientation 4", () => {
     expect(reds(applyExifOrientation(wideImage(), 4))).toEqual([
       10, 11, 12, 0, 1, 2,
     ]);
   });
 
-  test("transposes across the main diagonal for orientation 5", () => {
+  it("transposes across the main diagonal for orientation 5", () => {
     const out = applyExifOrientation(wideImage(), 5);
     expect(out.width).toBe(2);
     expect(out.height).toBe(3);
     expect(reds(out)).toEqual([0, 10, 1, 11, 2, 12]);
   });
 
-  test("rotates 90° clockwise for orientation 6", () => {
+  it("rotates 90° clockwise for orientation 6", () => {
     const out = applyExifOrientation(wideImage(), 6);
     expect(out.width).toBe(2);
     expect(out.height).toBe(3);
@@ -261,14 +261,14 @@ describe("applyExifOrientation", () => {
     expect(reds(out)).toEqual([10, 0, 11, 1, 12, 2]);
   });
 
-  test("mirrors across the anti-diagonal for orientation 7", () => {
+  it("mirrors across the anti-diagonal for orientation 7", () => {
     const out = applyExifOrientation(wideImage(), 7);
     expect(out.width).toBe(2);
     expect(out.height).toBe(3);
     expect(reds(out)).toEqual([12, 2, 11, 1, 10, 0]);
   });
 
-  test("rotates 90° counter-clockwise for orientation 8", () => {
+  it("rotates 90° counter-clockwise for orientation 8", () => {
     const out = applyExifOrientation(wideImage(), 8);
     expect(out.width).toBe(2);
     expect(out.height).toBe(3);

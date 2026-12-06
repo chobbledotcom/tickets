@@ -1,6 +1,6 @@
 import { type Client, LibsqlError, type ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   execute,
@@ -110,17 +110,17 @@ describe("db > client transient upstream retry", () => {
   });
 
   for (const status of [421, 502, 503, 504]) {
-    test(`a fleeting upstream ${status} retries and succeeds`, () =>
+    it(`a fleeting upstream ${status} retries and succeeds`, () =>
       expectReadRetry(status, sql`SELECT 1`));
   }
 
-  test("a fleeting upstream 421 on a write is not retried", () =>
+  it("a fleeting upstream 421 on a write is not retried", () =>
     expectExecuteAttemptOnce(
       upstreamError(421),
       sql`INSERT INTO t (x) VALUES (1)`,
     ));
 
-  test("initDb retries a fleeting 421 on its initial schema probe", async () => {
+  it("initDb retries a fleeting 421 on its initial schema probe", async () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
@@ -164,28 +164,28 @@ describe("db > client transient upstream retry", () => {
     });
   };
 
-  test("a remote database exhausts its retries and rethrows the original error", () =>
+  it("a remote database exhausts its retries and rethrows the original error", () =>
     expectExhaustedRetries(
       "libsql://upstream-ladder.example.turso.io",
       [50, 150, 350],
     ));
 
-  test("a file database exhausts its longer ladder and rethrows the original error", () =>
+  it("a file database exhausts its longer ladder and rethrows the original error", () =>
     expectExhaustedRetries(
       "file:/tmp/upstream-ladder.db",
       [50, 150, 350, 700, 1400],
     ));
 
-  test("a non-transient upstream status is not retried", () =>
+  it("a non-transient upstream status is not retried", () =>
     expectExecuteAttemptOnce(upstreamError(500), sql`SELECT 1`));
 
-  test("a SERVER_ERROR-shaped message on a plain Error is not retried", () =>
+  it("a SERVER_ERROR-shaped message on a plain Error is not retried", () =>
     expectExecuteAttemptOnce(
       new Error("SERVER_ERROR: Server returned HTTP status 504"),
       sql`SELECT 1`,
     ));
 
-  test("a non-SERVER_ERROR libsql failure is not retried", () =>
+  it("a non-SERVER_ERROR libsql failure is not retried", () =>
     expectExecuteAttemptOnce(
       new LibsqlError("bad pipeline", "HRANA_PROTO_ERROR"),
       sql`SELECT 1`,
@@ -214,11 +214,11 @@ describe("db > client transient upstream retry", () => {
     // write — INSERT, UPDATE, DELETE, or REPLACE — is a write: the CTE prefix
     // must not trip the read-only retry gate. DDL and PRAGMA statements are no
     // more reads than writes are, so they fail closed the same way.
-    test(`a fleeting upstream 504 on ${label} is not retried`, () =>
+    it(`a fleeting upstream 504 on ${label} is not retried`, () =>
       expectExecuteAttemptOnce(upstreamError(504), statement));
   }
 
-  test("a fleeting upstream 504 on a CTE-led SELECT retries and succeeds", () =>
+  it("a fleeting upstream 504 on a CTE-led SELECT retries and succeeds", () =>
     // The CTE prefix must not hide a read either: a WITH ... SELECT is a
     // side-effect-free read, so it takes the upstream retry like a bare one.
     expectReadRetry(504, sql`WITH x AS (SELECT 1) SELECT * FROM x`));
@@ -230,13 +230,13 @@ describe("db > client transient upstream retry", () => {
       [sql`SELECT 1`, sql`INSERT INTO t (x) VALUES (1)`],
     ],
   ] as [string, SqlStatement[]][]) {
-    test(`a fleeting upstream 504 on ${label} is not retried`, () =>
+    it(`a fleeting upstream 504 on ${label} is not retried`, () =>
       expectBatchAttemptOnce(upstreamError(504), () =>
         executeBatch(statements),
       ));
   }
 
-  test("a write batch without cache invalidation is not retried on a 504", () =>
+  it("a write batch without cache invalidation is not retried on a 504", () =>
     expectBatchAttemptOnce(upstreamError(504), () =>
       executeBatchWithoutCacheInvalidation([
         sql`INSERT INTO settings (key) VALUES ('marker')`,
@@ -247,7 +247,7 @@ describe("db > client transient upstream retry", () => {
     ["queryBatch", queryBatch],
     ["queryBatchPrimary", queryBatchPrimary],
   ] as const) {
-    test(`a ${label} read batch retries on a 504 and succeeds`, async () => {
+    it(`a ${label} read batch retries on a 504 and succeeds`, async () => {
       using time = new FakeTime();
       let attempts = 0;
       setDb(
@@ -265,7 +265,7 @@ describe("db > client transient upstream retry", () => {
       expect(attempts).toBe(2);
     });
 
-    test(`a ${label} batch holding a write is rejected before it runs`, async () => {
+    it(`a ${label} batch holding a write is rejected before it runs`, async () => {
       // The read executors retry a 5xx on the strength of every statement
       // being a side-effect-free SELECT, so a write fails loudly instead of
       // running — the rejection must come before any round trip, not after

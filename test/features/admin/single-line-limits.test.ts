@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   contentSlugField,
   defineContentForms,
@@ -30,7 +30,7 @@ describe("single-line form limits", () => {
     ["Edit content", content.editForm, contentCaps],
   ] as const) {
     for (const [field, cap] of Object.entries(caps)) {
-      test(`${label} accepts ${field} at its declared cap`, () => {
+      it(`${label} accepts ${field} at its declared cap`, () => {
         const values = {
           name: "Name",
           slug: "page",
@@ -43,7 +43,7 @@ describe("single-line form limits", () => {
         });
       });
 
-      test(`${label} rejects ${field} above its declared cap`, () => {
+      it(`${label} rejects ${field} above its declared cap`, () => {
         const result = form.validate(
           new FormParams({
             name: "Name",
@@ -54,7 +54,7 @@ describe("single-line form limits", () => {
         expect(result).toMatchObject({ valid: false });
       });
 
-      test(`${label} renders the declared cap for ${field}`, () => {
+      it(`${label} renders the declared cap for ${field}`, () => {
         assertStringIncludes(
           inputNamed(form.render(), field),
           `maxlength="${cap}"`,

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   annotationLines,
   findingKey,
@@ -21,13 +21,13 @@ const PRESENCE =
   "presence-only assertion; prefer checking the value, shape, or invariant";
 
 describe("findingKey", () => {
-  test("identifies a finding by path and message", () => {
+  it("identifies a finding by path and message", () => {
     expect(findingKey(finding("test/a.test.ts", PRESENCE))).toBe(
       `test/a.test.ts\u0000${PRESENCE}`,
     );
   });
 
-  test("ignores the line so a moved finding stays the same finding", () => {
+  it("ignores the line so a moved finding stays the same finding", () => {
     expect(findingKey(finding("test/a.test.ts", PRESENCE, 5))).toBe(
       findingKey(finding("test/a.test.ts", PRESENCE, 12)),
     );
@@ -35,7 +35,7 @@ describe("findingKey", () => {
 });
 
 describe("findingKeySet", () => {
-  test("deduplicates the identities a list holds", () => {
+  it("deduplicates the identities a list holds", () => {
     const set = findingKeySet([
       finding("test/a.test.ts", PRESENCE),
       finding("test/a.test.ts", PRESENCE, 9),
@@ -49,7 +49,7 @@ describe("findingKeySet", () => {
 });
 
 describe("partitionFindings", () => {
-  test("reports nothing added when head and base hold the same findings", () => {
+  it("reports nothing added when head and base hold the same findings", () => {
     const head = [finding("test/a.test.ts", PRESENCE)];
     expect(partitionFindings(head, head)).toEqual({
       added: [],
@@ -57,7 +57,7 @@ describe("partitionFindings", () => {
     });
   });
 
-  test("treats a moved finding as existing, not added", () => {
+  it("treats a moved finding as existing, not added", () => {
     expect(
       partitionFindings(
         [finding("test/a.test.ts", PRESENCE, 20)],
@@ -69,7 +69,7 @@ describe("partitionFindings", () => {
     });
   });
 
-  test("splits added from existing findings", () => {
+  it("splits added from existing findings", () => {
     const added = finding(
       "test/a.test.ts",
       "truthiness assertion; prefer an exact value or contract-specific matcher",
@@ -85,7 +85,7 @@ describe("partitionFindings", () => {
     });
   });
 
-  test("treats every finding as added when the base holds none", () => {
+  it("treats every finding as added when the base holds none", () => {
     expect(
       partitionFindings([finding("test/a.test.ts", PRESENCE)], []),
     ).toEqual({
@@ -94,7 +94,7 @@ describe("partitionFindings", () => {
     });
   });
 
-  test("keeps one path's findings independent of another path's", () => {
+  it("keeps one path's findings independent of another path's", () => {
     expect(
       partitionFindings(
         [finding("test/a.test.ts", PRESENCE)],
@@ -108,7 +108,7 @@ describe("partitionFindings", () => {
 });
 
 describe("formatGateFinding", () => {
-  test("names the file, line, column, and message", () => {
+  it("names the file, line, column, and message", () => {
     expect(formatGateFinding(finding("test/a.test.ts", PRESENCE, 4, 9))).toBe(
       `test/a.test.ts:4:9 ${PRESENCE}`,
     );
@@ -116,13 +116,13 @@ describe("formatGateFinding", () => {
 });
 
 describe("annotationLines", () => {
-  test("emits nothing outside CI", () => {
+  it("emits nothing outside CI", () => {
     expect(
       annotationLines([finding("test/a.test.ts", PRESENCE)], [], false),
     ).toEqual([]);
   });
 
-  test("marks every finding the gate reports as an error", () => {
+  it("marks every finding the gate reports as an error", () => {
     const added = finding(
       "test/a.test.ts",
       "truthiness assertion; prefer an exact value or contract-specific matcher",
@@ -135,7 +135,7 @@ describe("annotationLines", () => {
     ]);
   });
 
-  test("escapes annotation values", () => {
+  it("escapes annotation values", () => {
     const lines = annotationLines(
       [finding("test/a.test.ts", "message\nwith % and \r", 1)],
       [],
@@ -144,7 +144,7 @@ describe("annotationLines", () => {
     expect(lines[0]).toContain("::message%0Awith %25 and %0D");
   });
 
-  test("caps the annotations and names the omitted count", () => {
+  it("caps the annotations and names the omitted count", () => {
     const many = Array.from({ length: 105 }, (_, index) =>
       finding("test/a.test.ts", PRESENCE, index + 1),
     );

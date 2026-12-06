@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -19,7 +19,7 @@ describeWithEnv("Admin API - External link search", { db: true }, () => {
   useSetting(featureSetting("externalSources"));
 
   describe("GET /api/admin/external-sources/links", () => {
-    test("lists one record's links from every source", async () => {
+    it("lists one record's links from every source", async () => {
       const first = await createSource();
       const second = await createSource({
         name: "Imports",
@@ -59,7 +59,7 @@ describeWithEnv("Admin API - External link search", { db: true }, () => {
       );
     });
 
-    test("refuses a search without a record", async () => {
+    it("refuses a search without a record", async () => {
       await expectApiError(
         apiRequest("/api/admin/external-sources/links?link_type=listing"),
         400,
@@ -69,7 +69,7 @@ describeWithEnv("Admin API - External link search", { db: true }, () => {
   });
 
   describe("GET /api/admin/external-sources/lookup", () => {
-    test("finds the record an external id names in every source", async () => {
+    it("finds the record an external id names in every source", async () => {
       const first = await createSource();
       const second = await createSource({
         name: "Imports",
@@ -123,7 +123,7 @@ describeWithEnv("Admin API - External link search", { db: true }, () => {
     ];
 
     for (const { name, query, withSource } of emptyLookups) {
-      test(name, async () => {
+      it(name, async () => {
         if (withSource) await createSource();
 
         await assertJson(
@@ -136,7 +136,7 @@ describeWithEnv("Admin API - External link search", { db: true }, () => {
       });
     }
 
-    test("refuses a lookup without an external id", async () => {
+    it("refuses a lookup without an external id", async () => {
       await expectApiError(
         apiRequest("/api/admin/external-sources/lookup"),
         400,

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { AREAS_A_L } from "#shared/admin-surface/areas-a-l.ts";
 import { CONTENT_ADMIN_LEVELS, STAFF_ADMIN_LEVELS } from "#types";
 
@@ -39,7 +39,7 @@ const staffRoute = (pattern: string) => ({
 });
 
 describe("the A-L admin areas", () => {
-  test("declare every route as a real path under /admin/", () => {
+  it("declare every route as a real path under /admin/", () => {
     const stray = areas.flatMap(([name, area]) =>
       patternsOf(area)
         .filter((pattern) => !/^\/admin\/\S*$/.test(pattern))
@@ -48,7 +48,7 @@ describe("the A-L admin areas", () => {
     expect(stray).toEqual([]);
   });
 
-  test("name every extra URL segment", () => {
+  it("name every extra URL segment", () => {
     const blank = areas.flatMap(([name, area]) =>
       ("segments" in area ? area.segments : [])
         .filter((segment: string) => segment === "")
@@ -57,7 +57,7 @@ describe("the A-L admin areas", () => {
     expect(blank).toEqual([]);
   });
 
-  test("declare the per-line check-in page with the attendees, for staff", () => {
+  it("declare the per-line check-in page with the attendees, for staff", () => {
     // The quantity page a roster's Check in link opens: a staff page, so a
     // door-only scanner login is never offered it.
     expect(AREAS_A_L.attendees.view.attendeeCheckin).toBe(
@@ -70,7 +70,7 @@ describe("the A-L admin areas", () => {
 });
 
 describe("the A-L record areas", () => {
-  test("close the refresh-payment and check-in writes in update mode", () => {
+  it("close the refresh-payment and check-in writes in update mode", () => {
     expect(AREAS_A_L.attendees.write.attendeeRefreshPayment.readOnlyWrite).toBe(
       "read-only",
     );
@@ -79,7 +79,7 @@ describe("the A-L record areas", () => {
     );
   });
 
-  test("declare attributes with moves and options, and no new page", () => {
+  it("declare attributes with moves and options, and no new page", () => {
     expect(AREAS_A_L.attributes).toStrictEqual({
       audience: ["owner"],
       record: recordOf("attribute", "attributes", "attributeDelete"),
@@ -104,7 +104,7 @@ describe("the A-L record areas", () => {
     });
   });
 
-  test("land a built site save on the built site", () => {
+  it("land a built site save on the built site", () => {
     expect(AREAS_A_L.builtSites.view.builtSites).toStrictEqual(
       savesTo("builtSite", "/admin/built-sites"),
     );
@@ -113,7 +113,7 @@ describe("the A-L record areas", () => {
     );
   });
 
-  test("declare groups with images, notes, and a staff delete", () => {
+  it("declare groups with images, notes, and a staff delete", () => {
     expect(AREAS_A_L.groups).toStrictEqual({
       audience: CONTENT_ADMIN_LEVELS,
       record: recordOf("group", "groups", "groupDelete"),
@@ -138,7 +138,7 @@ describe("the A-L record areas", () => {
     });
   });
 
-  test("declare holidays that save to the holiday", () => {
+  it("declare holidays that save to the holiday", () => {
     expect(AREAS_A_L.holidays).toStrictEqual({
       audience: ["owner"],
       record: recordOf("holiday", "holidays", "holidayDelete"),
@@ -154,7 +154,7 @@ describe("the A-L record areas", () => {
     });
   });
 
-  test("declare images with no page of their own", () => {
+  it("declare images with no page of their own", () => {
     expect(AREAS_A_L.images).toStrictEqual({
       audience: CONTENT_ADMIN_LEVELS,
       view: {
@@ -169,7 +169,7 @@ describe("the A-L record areas", () => {
     });
   });
 
-  test("declare invoices with no edit form", () => {
+  it("declare invoices with no edit form", () => {
     expect(AREAS_A_L.invoices).toStrictEqual({
       audience: STAFF_ADMIN_LEVELS,
       record: recordOf("invoice", "invoices", "invoiceDelete"),

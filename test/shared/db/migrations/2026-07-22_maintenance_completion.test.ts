@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
 import { getDb } from "#db/client.ts";
 import maintenanceCompletionMigration from "#db/migrations/2026-07-22_maintenance_completion.ts";
@@ -27,7 +27,7 @@ describeMigrationSuite(
     requires: { columns: { maintenance_tasks: ["completed_at"] } },
   },
   (run) => {
-    test("marks an existing completed activity backfill as dormant", async () => {
+    it("marks an existing completed activity backfill as dormant", async () => {
       await replaceActivityTask(ACTIVITY_LOG_BACKFILL_COMPLETE);
 
       await run();
@@ -37,7 +37,7 @@ describeMigrationSuite(
       expect(Number(row?.completed_at)).toBeGreaterThan(0);
     });
 
-    test("keeps an unfinished activity backfill active", async () => {
+    it("keeps an unfinished activity backfill active", async () => {
       await replaceActivityTask(null);
 
       await run();

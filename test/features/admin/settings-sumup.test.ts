@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
@@ -24,7 +24,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/sumup", () => {
-    test("rejects a missing merchant code", async () => {
+    it("rejects a missing merchant code", async () => {
       const { response } = await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: "sk_test_1",
         sumupMerchantCode: "",
@@ -33,7 +33,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("Merchant code"), false);
     });
 
-    test("rejects a missing API key when none is stored", async () => {
+    it("rejects a missing API key when none is stored", async () => {
       const { response } = await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: "",
         sumupMerchantCode: "MC1",
@@ -42,7 +42,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("required"), false);
     });
 
-    test("rejects configuration when the site currency is unsupported", async () => {
+    it("rejects configuration when the site currency is unsupported", async () => {
       settings.setForTest({ currency: "AUD" });
       try {
         const { response } = await adminFormPost("/admin/settings/sumup", {
@@ -60,7 +60,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("refuses configuration in demo mode", async () => {
+    it("refuses configuration in demo mode", async () => {
       setDemoModeForTest(true);
       const { response } = await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: "sk_test_1",
@@ -70,7 +70,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("demo mode"), false);
     });
 
-    test("stores new credentials and selects SumUp as the provider", async () => {
+    it("stores new credentials and selects SumUp as the provider", async () => {
       const { response } = await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: "sk_live_new",
         sumupMerchantCode: "MC_new",
@@ -83,7 +83,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.sumup.merchantCode).toBe("MC_new");
     });
 
-    test("keeps the stored key when the field is left masked", async () => {
+    it("keeps the stored key when the field is left masked", async () => {
       await settings.update.sumup.apiKey("sk_test_keep");
       const { response } = await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: MASK_SENTINEL,
@@ -96,7 +96,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("settings page (SumUp form)", () => {
-    test("shows the not-configured message and hides the test button", async () => {
+    it("shows the not-configured message and hides the test button", async () => {
       await settings.update.paymentProvider("sumup");
       const response = await adminGet("/admin/settings");
       const html = await response.text();
@@ -104,7 +104,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assert(!html.includes("sumup-test-btn"));
     });
 
-    test("disables browser autocomplete on the SumUp credential fields", async () => {
+    it("disables browser autocomplete on the SumUp credential fields", async () => {
       await settings.update.paymentProvider("sumup");
       const response = await adminGet("/admin/settings");
       const html = await response.text();
@@ -118,7 +118,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("shows the configured message and the test button", async () => {
+    it("shows the configured message and the test button", async () => {
       await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: "sk_test_configured",
         sumupMerchantCode: "MC_configured",
@@ -133,7 +133,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/sumup/test", () => {
-    test("returns the connection test result as rendered lines", async () => {
+    it("returns the connection test result as rendered lines", async () => {
       await withMocks(
         () =>
           stub(sumupApi, "testSumupConnection", () =>
@@ -161,7 +161,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     });
   });
 
-  test("logs activity when SumUp credentials are configured", async () => {
+  it("logs activity when SumUp credentials are configured", async () => {
     await adminFormPost("/admin/settings/sumup", {
       sumupApiKey: "sk_test_log",
       sumupMerchantCode: "MC_log",

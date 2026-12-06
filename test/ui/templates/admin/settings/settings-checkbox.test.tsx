@@ -2,12 +2,12 @@
  *  and the data attributes that declare an either/or pair. */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("SettingsCheckbox", () => {
-  test("posts true when ticked, with its label text beside it", () => {
+  it("posts true when ticked, with its label text beside it", () => {
     const html = String(
       SettingsCheckbox({ checked: true, label: "Enabled", name: "enabled" }),
     );
@@ -19,7 +19,7 @@ describe("SettingsCheckbox", () => {
     ]);
   });
 
-  test("keeps the label unstyled when no class is asked for", () => {
+  it("keeps the label unstyled when no class is asked for", () => {
     const html = String(
       SettingsCheckbox({
         checked: false,
@@ -30,7 +30,7 @@ describe("SettingsCheckbox", () => {
     assert(!html.includes("class="));
   });
 
-  test("styles the label when a class is asked for", () => {
+  it("styles the label when a class is asked for", () => {
     const html = String(
       SettingsCheckbox({
         checked: false,
@@ -42,7 +42,7 @@ describe("SettingsCheckbox", () => {
     assertStringIncludes(html, '<label class="toggle">');
   });
 
-  test("declares an either/or pair as data attributes", () => {
+  it("declares an either/or pair as data attributes", () => {
     const html = String(
       SettingsCheckbox({
         checked: false,
@@ -60,7 +60,7 @@ describe("SettingsCheckbox", () => {
     ]);
   });
 
-  test("renders no data attributes when no pair is declared", () => {
+  it("renders no data attributes when no pair is declared", () => {
     const html = String(
       SettingsCheckbox({
         checked: false,

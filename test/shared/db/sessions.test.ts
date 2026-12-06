@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { hashSessionToken } from "#crypto/hashing.ts";
@@ -46,7 +46,7 @@ const withFrozenSession = async (
 };
 
 describeWithEnv("db > sessions", { db: true }, () => {
-  test("createSession and getSession work together", async () => {
+  it("createSession and getSession work together", async () => {
     const expires = Date.now() + 1000;
     await createSession("test-token", "test-csrf-token", expires, null, 1);
 
@@ -56,12 +56,12 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(session?.expires).toBe(expires);
   });
 
-  test("getSession returns null for missing session", async () => {
+  it("getSession returns null for missing session", async () => {
     const session = await getSession("nonexistent");
     expect(session).toBeNull();
   });
 
-  test("deleteSession removes session", async () => {
+  it("deleteSession removes session", async () => {
     await createSession("delete-me", "csrf-delete", Date.now() + 1000, null, 1);
     await deleteSession("delete-me");
 
@@ -69,7 +69,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(session).toBeNull();
   });
 
-  test("deleteAllSessions removes all sessions", async () => {
+  it("deleteAllSessions removes all sessions", async () => {
     await createSession("session1", "csrf1", Date.now() + 10000, null, 1);
     await createSession("session2", "csrf2", Date.now() + 10000, null, 1);
     await createSession("session3", "csrf3", Date.now() + 10000, null, 1);
@@ -85,7 +85,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(session3).toBeNull();
   });
 
-  test("getAllSessions returns all sessions ordered by expiration descending", async () => {
+  it("getAllSessions returns all sessions ordered by expiration descending", async () => {
     const now = Date.now();
     await createSession("session1", "csrf1", now + 1000, null, 1);
     await createSession("session2", "csrf2", now + 3000, null, 1);
@@ -99,12 +99,12 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(sessions[2]?.csrfToken).toBe("csrf1");
   });
 
-  test("getAllSessions returns empty array when no sessions", async () => {
+  it("getAllSessions returns empty array when no sessions", async () => {
     const sessions = await getAllSessions();
     expect(sessions).toEqual([]);
   });
 
-  test("getSessionWithUser reads the session and its user in one call", async () => {
+  it("getSessionWithUser reads the session and its user in one call", async () => {
     const user = await createUser("joined-user", "", null, "manager");
     const expires = Date.now() + 1000;
     await createSession("joined", "csrf-joined", expires, null, user.id);
@@ -127,7 +127,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     });
   });
 
-  test("getSessionWithUser keeps a session whose user was deleted", async () => {
+  it("getSessionWithUser keeps a session whose user was deleted", async () => {
     const user = await createUser("gone-user", "", null, "manager");
     await createSession(
       "orphan",
@@ -148,11 +148,11 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(found?.user).toBeNull();
   });
 
-  test("getSessionWithUser returns null for a token nobody has", async () => {
+  it("getSessionWithUser returns null for a token nobody has", async () => {
     expect(await getSessionWithUser("never-issued")).toBeNull();
   });
 
-  test("deleteOtherSessions removes all sessions except current", async () => {
+  it("deleteOtherSessions removes all sessions except current", async () => {
     await createSession("current", "csrf-current", Date.now() + 10000, null, 1);
     await createSession("other1", "csrf-other1", Date.now() + 10000, null, 1);
     await createSession("other2", "csrf-other2", Date.now() + 10000, null, 1);
@@ -168,7 +168,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(other2).toBeNull();
   });
 
-  test("deleteOtherSessions with no other sessions keeps current", async () => {
+  it("deleteOtherSessions with no other sessions keeps current", async () => {
     await createSession("only-session", "csrf", Date.now() + 10000, null, 1);
 
     await deleteOtherSessions("only-session");
@@ -177,7 +177,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(session).not.toBeNull();
   });
 
-  test("getSession expires cached entry after TTL", async () => {
+  it("getSession expires cached entry after TTL", async () => {
     await withFrozenSession(
       "ttl-test",
       "csrf-ttl",
@@ -196,7 +196,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     );
   });
 
-  test("getSession does not serve an expired cached session", async () => {
+  it("getSession does not serve an expired cached session", async () => {
     await withFrozenSession(
       "expired-cache",
       "csrf-expired",
@@ -214,13 +214,13 @@ describeWithEnv("db > sessions", { db: true }, () => {
   // behind the cache's back: a cached read returns the stale in-memory value,
   // while a cache miss reflects the changed DB.
 
-  test("createSession pre-caches so a later read skips the DB", async () => {
+  it("createSession pre-caches so a later read skips the DB", async () => {
     await createSession("precache", "csrf-pre", Date.now() + 60000, null, 1);
     // With the row gone from the DB, only the cache can answer.
     await expectCachedAfterRowRemoval("precache", "csrf-pre");
   });
 
-  test("getSession caches the DB result so a second read skips the DB", async () => {
+  it("getSession caches the DB result so a second read skips the DB", async () => {
     await createSession("dbcache", "csrf-db", Date.now() + 60000, null, 1);
     invalidateCachesForWrite("sessions", { updatedColumns: null }); // drop the pre-cache; the DB row remains
 
@@ -229,7 +229,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     await expectCachedAfterRowRemoval("dbcache", "csrf-db");
   });
 
-  test("getSession re-queries the DB once the cache TTL expires", async () => {
+  it("getSession re-queries the DB once the cache TTL expires", async () => {
     await withFrozenSession(
       "ttl-requery",
       "csrf-old",
@@ -253,13 +253,13 @@ describeWithEnv("db > sessions", { db: true }, () => {
     );
   });
 
-  test("repeated reads of a missing session stay null (cached null is safe)", async () => {
+  it("repeated reads of a missing session stay null (cached null is safe)", async () => {
     expect(await getSession("ghost")).toBeNull();
     // Second read hits the cached null entry; must not throw or resurrect a row.
     expect(await getSession("ghost")).toBeNull();
   });
 
-  test("session table invalidation clears cached sessions", async () => {
+  it("session table invalidation clears cached sessions", async () => {
     await createSession("reset-me", "csrf-reset", Date.now() + 60000, null, 1);
     await executeWithoutCacheInvalidation(sql`DELETE FROM sessions`); // DB empty; cache still holds it
 
@@ -269,7 +269,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(await getSession("reset-me")).toBeNull();
   });
 
-  test("full resets do not refill the session cache from a stale replica", async () => {
+  it("full resets do not refill the session cache from a stale replica", async () => {
     await createSession(
       "reset-stale",
       "csrf-stale",
@@ -294,7 +294,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     }
   });
 
-  test("deleteOtherSessions keeps the current session cached", async () => {
+  it("deleteOtherSessions keeps the current session cached", async () => {
     const expires = Date.now() + 60000;
     await createSession("keep", "csrf-keep", expires, null, 1);
     await createSession("drop", "csrf-drop", expires, null, 1);
@@ -306,7 +306,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     await expectCachedAfterRowRemoval("keep", "csrf-keep");
   });
 
-  test("unique invalid tokens cannot grow the session cache without bound", async () => {
+  it("unique invalid tokens cannot grow the session cache without bound", async () => {
     invalidateCachesForWrite("sessions", { updatedColumns: null });
 
     // The bound this test pins is the session cache's documented contract:
@@ -323,7 +323,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     expect(stat?.entries).toBe(cap);
   });
 
-  test("registers a 'sessions' cache stat reflecting cached entries", async () => {
+  it("registers a 'sessions' cache stat reflecting cached entries", async () => {
     invalidateCachesForWrite("sessions", { updatedColumns: null });
     const before = getAllCacheStats().find((s) => s.name === "sessions");
     expect(before?.entries).toBe(0);

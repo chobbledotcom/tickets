@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withGeneratedOutputRollback } from "#scripts/static-assets/output-rollback.ts";
 import {
   type BuiltStaticBundle,
@@ -99,7 +99,7 @@ const fixture = (
 };
 
 describe("static asset build session", () => {
-  test("finds every bundle affected by a source file", async () => {
+  it("finds every bundle affected by a source file", async () => {
     const { admin, scanner, session } = fixture();
 
     expect(await session.affected("client/shared.ts")).toEqual([
@@ -110,7 +110,7 @@ describe("static asset build session", () => {
     expect(await session.affected("client/other.ts")).toEqual([]);
   });
 
-  test("rebuilds only the selected bundles", async () => {
+  it("rebuilds only the selected bundles", async () => {
     const { adminContext, scanner, scannerContext, session } = fixture();
 
     expect(await session.rebuild([scanner])).toBe(true);
@@ -118,14 +118,14 @@ describe("static asset build session", () => {
     expect(scannerContext.rebuildCalls).toBe(1);
   });
 
-  test("reports an incremental rebuild failure", async () => {
+  it("reports an incremental rebuild failure", async () => {
     const { scanner, scannerContext, session } = fixture(true);
 
     expect(await session.rebuild([scanner])).toBe(false);
     expect(scannerContext.rebuildCalls).toBe(1);
   });
 
-  test("waits for every selected rebuild after one fails", async () => {
+  it("waits for every selected rebuild after one fails", async () => {
     const { admin, adminContext, scanner, scannerContext, session } = fixture();
     const scannerBuild = Promise.withResolvers<void>();
     adminContext.value.rebuild = () => {
@@ -152,7 +152,7 @@ describe("static asset build session", () => {
     expect(scannerContext.rebuildCalls).toBe(1);
   });
 
-  test("rejects a bundle that was not built in the session", () => {
+  it("rejects a bundle that was not built in the session", () => {
     const { session } = fixture();
 
     expect(() => session.restore([bundle("Other", "static/other.js")])).toThrow(
@@ -160,7 +160,7 @@ describe("static asset build session", () => {
     );
   });
 
-  test("restores the exact baseline files for selected bundles", async () => {
+  it("restores the exact baseline files for selected bundles", async () => {
     const { admin, session, writes } = fixture();
 
     await session.restore([admin]);
@@ -173,7 +173,7 @@ describe("static asset build session", () => {
     ]);
   });
 
-  test("waits for every selected restore write after one fails", async () => {
+  it("waits for every selected restore write after one fails", async () => {
     const scannerWrite = Promise.withResolvers<void>();
     const { admin, scanner, session, writes } = fixture(false, (file) =>
       file === "static/admin.js"
@@ -200,7 +200,7 @@ describe("static asset build session", () => {
     ]);
   });
 
-  test("disposes every bundle context", async () => {
+  it("disposes every bundle context", async () => {
     const { adminContext, scannerContext, session, stopCalls } = fixture();
 
     await session.dispose();
@@ -210,7 +210,7 @@ describe("static asset build session", () => {
     expect(stopCalls.count).toBe(1);
   });
 
-  test("waits for every bundle disposal when one fails", async () => {
+  it("waits for every bundle disposal when one fails", async () => {
     const { adminContext, scannerContext, session, stopCalls } = fixture();
     adminContext.value.dispose = () => {
       adminContext.disposeCalls += 1;
@@ -226,7 +226,7 @@ describe("static asset build session", () => {
 });
 
 describe("static asset output rollback", () => {
-  test("removes partial new output when a build fails", async () => {
+  it("removes partial new output when a build fails", async () => {
     const dir = await Deno.makeTempDir();
     const existing = join(dir, "existing.js");
     const generated = join(dir, "generated.js");
@@ -250,7 +250,7 @@ describe("static asset output rollback", () => {
     }
   });
 
-  test("keeps generated output after a successful build", async () => {
+  it("keeps generated output after a successful build", async () => {
     const dir = await Deno.makeTempDir();
     const generated = join(dir, "generated.js");
     try {
@@ -279,7 +279,7 @@ describe("buildOrReuseStaticAssets", () => {
     restore: () => Promise.resolve(),
   });
 
-  test("builds straight away when the assets are out of date", async () => {
+  it("builds straight away when the assets are out of date", async () => {
     const built = { count: 0 };
     const ready = session();
 
@@ -292,7 +292,7 @@ describe("buildOrReuseStaticAssets", () => {
     expect(result).toBe(ready);
   });
 
-  test("waits, and builds nothing, when the assets are current", async () => {
+  it("waits, and builds nothing, when the assets are current", async () => {
     const built = { count: 0 };
 
     const result = await buildOrReuseStaticAssets(true, () => {
@@ -341,7 +341,7 @@ describe("deferStaticAssetBuild", () => {
     };
   };
 
-  test("does not build when nobody asks for a rebuild", async () => {
+  it("does not build when nobody asks for a rebuild", async () => {
     const { calls, deferred } = fakeBuild();
 
     await deferred.dispose();
@@ -350,7 +350,7 @@ describe("deferStaticAssetBuild", () => {
     expect(calls.dispose).toBe(0);
   });
 
-  test("builds once, on the first question about the bundles", async () => {
+  it("builds once, on the first question about the bundles", async () => {
     const { calls, deferred } = fakeBuild();
 
     expect(await deferred.affected("src/ui/client/admin.ts")).toEqual([bundle]);
@@ -361,7 +361,7 @@ describe("deferStaticAssetBuild", () => {
     expect(calls.rebuild).toBe(1);
   });
 
-  test("passes a restore through to the real build", async () => {
+  it("passes a restore through to the real build", async () => {
     const { calls, deferred } = fakeBuild();
 
     await deferred.restore([bundle]);
@@ -369,7 +369,7 @@ describe("deferStaticAssetBuild", () => {
     expect(calls.build).toBe(1);
   });
 
-  test("disposes the real build once it has happened", async () => {
+  it("disposes the real build once it has happened", async () => {
     const { calls, deferred } = fakeBuild();
 
     await deferred.rebuild([bundle]);

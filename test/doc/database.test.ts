@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getListingRemainingForRange,
   type ListingCapacityRow,
@@ -11,6 +11,6 @@ const documentedCapacityLookup = getListingRemainingForRange satisfies (
   durationDays?: number,
 ) => Promise<Map<number, number>>;
 
-test("exports the documented capacity range lookup", () => {
+it("exports the documented capacity range lookup", () => {
   expect(documentedCapacityLookup).toBe(getListingRemainingForRange);
 });

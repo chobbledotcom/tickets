@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { validateTicketFields } from "#routes/public/ticket-submit/parse.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -13,7 +13,7 @@ import { quantityForm, ticketContext } from "#test-utils/ticket-ctx.ts";
 
 describeWithEnv("ticket-submit parse", { db: true }, () => {
   describe("validateTicketFields", () => {
-    test("answers a paid order missing its email with the error redirect", async () => {
+    it("answers a paid order missing its email with the error redirect", async () => {
       const listing = await createTestListing({ fields: "email" });
       const ctx = await ticketContext([listing.id]);
 
@@ -25,7 +25,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(result).toBeInstanceOf(Response);
     });
 
-    test("keeps the contact values the form carries", async () => {
+    it("keeps the contact values the form carries", async () => {
       const listing = await createTestListing({ fields: "email" });
       const ctx = await ticketContext([listing.id]);
       const form = quantityForm({ [listing.id]: 1 });

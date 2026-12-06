@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { StripeClient } from "#shared/stripe/client.ts";
 import { cleanupOldWebhookEndpoints } from "#shared/stripe/endpoints.ts";
@@ -57,7 +57,7 @@ const cleanupWithPagedApi = (
 
 describeStripe("Stripe webhook cleanup", () => {
   describe("endpoint cleanup", () => {
-    test("deletes old same-URL endpoints, keeping the new one", async () => {
+    it("deletes old same-URL endpoints, keeping the new one", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -66,7 +66,7 @@ describeStripe("Stripe webhook cleanup", () => {
       expect(calls.deleted.toSorted()).toEqual(["we_stray"]);
     });
 
-    test("deletes the recorded endpoint when it appears in listing", async () => {
+    it("deletes the recorded endpoint when it appears in listing", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -77,7 +77,7 @@ describeStripe("Stripe webhook cleanup", () => {
       expect(calls.deleted.toSorted()).toEqual(["we_recorded", "we_stray"]);
     });
 
-    test("surfaces endpoint listing failures", async () => {
+    it("surfaces endpoint listing failures", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -90,7 +90,7 @@ describeStripe("Stripe webhook cleanup", () => {
       expect(calls.deleted).toEqual([]);
     });
 
-    test("surfaces endpoint deletion failures", async () => {
+    it("surfaces endpoint deletion failures", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -102,7 +102,7 @@ describeStripe("Stripe webhook cleanup", () => {
       expect(calls.liveEndpointIds.has("we_stray")).toBe(true);
     });
 
-    test("surfaces network errors from endpoint listing", async () => {
+    it("surfaces network errors from endpoint listing", async () => {
       await expect(
         withFetchMock(async () => {
           globalThis.fetch = () => {
@@ -117,7 +117,7 @@ describeStripe("Stripe webhook cleanup", () => {
       ).rejects.toThrow();
     });
 
-    test("follows the listing cursor to delete strays beyond the first page", async () => {
+    it("follows the listing cursor to delete strays beyond the first page", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const deleted: string[] = [];
       // Three endpoints on page one so the cursor must be the LAST id, not
@@ -151,7 +151,7 @@ describeStripe("Stripe webhook cleanup", () => {
       ]);
     });
 
-    test("fails loudly when Stripe reports more endpoints but sends an empty page", async () => {
+    it("fails loudly when Stripe reports more endpoints but sends an empty page", async () => {
       const deleted: string[] = [];
       const pages = new Map<string | null, EndpointListPage>([
         [null, { data: [], has_more: true }],
@@ -163,7 +163,7 @@ describeStripe("Stripe webhook cleanup", () => {
       expect(deleted).toEqual([]);
     });
 
-    test("also deletes explicit IDs for domain-move cleanup", async () => {
+    it("also deletes explicit IDs for domain-move cleanup", async () => {
       // After a domain change, the old recorded endpoint is at a different URL
       // and won't appear in the same-URL listing. Pass it explicitly so it
       // gets deleted and frees quota.
@@ -211,7 +211,7 @@ describeStripe("Stripe webhook cleanup", () => {
       expect(calls.deleted.toSorted()).toEqual(["we_old_recorded", "we_stray"]);
     });
 
-    test("never deletes the kept endpoint and deletes duplicate IDs once", async () => {
+    it("never deletes the kept endpoint and deletes duplicate IDs once", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const deleted: string[] = [];
       const client = {
@@ -254,7 +254,7 @@ describeStripe("Stripe webhook cleanup", () => {
       ]);
     });
 
-    test("deletes explicit IDs without listing an old account", async () => {
+    it("deletes explicit IDs without listing an old account", async () => {
       const deleted: string[] = [];
       let listCalls = 0;
       const client = {

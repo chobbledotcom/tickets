@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Stub } from "@std/testing/mock";
 import type { UpdateTier } from "#db/built-sites/types.ts";
 import { insertBuiltSite } from "#db/built-sites.ts";
@@ -76,27 +76,27 @@ const withTieredFleet = async (fn: () => Promise<void>): Promise<void> => {
 const auth = { authorization: `Bearer ${KEY}` };
 
 describeWithEnv("server (instance site-credentials)", { db: true }, () => {
-  test("returns 404 when MAIN_INSTANCE_KEY is not configured", async () => {
+  it("returns 404 when MAIN_INSTANCE_KEY is not configured", async () => {
     const response = await post({ authorization: `Bearer ${KEY}` });
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not_found" });
   });
 
-  test("returns 401 when the bearer key is missing", async () => {
+  it("returns 401 when the bearer key is missing", async () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: KEY });
     const response = await post();
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "unauthorized" });
   });
 
-  test("returns 401 when the bearer key is wrong", async () => {
+  it("returns 401 when the bearer key is wrong", async () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: KEY });
     const response = await post({ authorization: "Bearer not-the-key" });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "unauthorized" });
   });
 
-  test("rejects a key without the exact bearer scheme", async () => {
+  it("rejects a key without the exact bearer scheme", async () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: KEY });
     for (const authorization of [KEY, `bearer ${KEY}`, `Token ${KEY}`]) {
       const response = await post({ authorization });
@@ -105,7 +105,7 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
     }
   });
 
-  test("returns read-only credentials for sites that have them", async () => {
+  it("returns read-only credentials for sites that have them", async () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: KEY });
     const acme = await insertBuiltSite(
       "Acme",
@@ -156,21 +156,21 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
   });
 
   describe("tier filtering", () => {
-    test("an alpha deploy returns only alpha sites", () =>
+    it("an alpha deploy returns only alpha sites", () =>
       withTieredFleet(async () => {
         const response = await post(auth, "alpha");
         expect(response.status).toBe(200);
         expect(await siteNames(response)).toEqual(["AlphaSite"]);
       }));
 
-    test("a beta deploy returns beta and alpha sites", () =>
+    it("a beta deploy returns beta and alpha sites", () =>
       withTieredFleet(async () => {
         const response = await post(auth, "beta");
         expect(response.status).toBe(200);
         expect(await siteNames(response)).toEqual(["AlphaSite", "BetaSite"]);
       }));
 
-    test("a release deploy returns the whole fleet", () =>
+    it("a release deploy returns the whole fleet", () =>
       withTieredFleet(async () => {
         const response = await post(auth, "release");
         expect(response.status).toBe(200);
@@ -181,7 +181,7 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
         ]);
       }));
 
-    test("omitting the tier defaults to release (the whole fleet)", () =>
+    it("omitting the tier defaults to release (the whole fleet)", () =>
       withTieredFleet(async () => {
         const response = await post(auth);
         expect(response.status).toBe(200);
@@ -192,7 +192,7 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
         ]);
       }));
 
-    test("an empty tier param defaults to release", () =>
+    it("an empty tier param defaults to release", () =>
       withTieredFleet(async () => {
         const response = await post(auth, "");
         expect(response.status).toBe(200);
@@ -203,14 +203,14 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
         ]);
       }));
 
-    test("an unrecognised tier is rejected with 400", () =>
+    it("an unrecognised tier is rejected with 400", () =>
       withTieredFleet(async () => {
         const response = await post(auth, "stable");
         expect(response.status).toBe(400);
         expect(await response.json()).toEqual({ error: "invalid_tier" });
       }));
 
-    test("echoes the applied tier so the caller can confirm filtering", () =>
+    it("echoes the applied tier so the caller can confirm filtering", () =>
       withTieredFleet(async () => {
         const beta = (await (await post(auth, "beta")).json()) as {
           tier: string;
@@ -436,7 +436,7 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
     };
 
     for (const callCase of CALL_CASES) {
-      test(callCase.name, async () => {
+      it(callCase.name, async () => {
         const outcome = await observeCall(callCase);
 
         expect(outcome.status).toBe(callCase.answer.status);
@@ -456,7 +456,7 @@ describeWithEnv("server (instance site-credentials)", { db: true }, () => {
       });
     }
 
-    test("keeps the answer when the notification cannot be sent", async () => {
+    it("keeps the answer when the notification cannot be sent", async () => {
       using _env = withEnv({ MAIN_INSTANCE_KEY: KEY, NTFY_URL });
       using fetchStub = stubFetch(new Error("notification delivery failed"));
 

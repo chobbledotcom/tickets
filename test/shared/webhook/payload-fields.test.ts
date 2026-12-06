@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import {
@@ -48,7 +48,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     s.invalidateCache();
   });
 
-  test("builds payload for a single free listing", async () => {
+  it("builds payload for a single free listing", async () => {
     const payload = await buildWebhookPayload(
       defaultEntries(),
       "GBP",
@@ -79,7 +79,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/u);
   });
 
-  test("builds payload for a single paid listing with price_paid on attendee", async () => {
+  it("builds payload for a single paid listing with price_paid on attendee", async () => {
     const entries = [
       makeTestEntry(
         { unitPrice: 500 },
@@ -98,7 +98,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.amount_owed).toBe(0);
   });
 
-  test("reports the package override as unit_price, not the amount paid now", async () => {
+  it("reports the package override as unit_price, not the amount paid now", async () => {
     // A package member's base listing is free (unit_price 0); its real worth is
     // the package override. Even when the buyer paid less now (a deposit /
     // discount / provider-less order), the webhook reports the full override
@@ -133,7 +133,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
       new Map([[7, packagePricing()]]),
     );
 
-  test("falls back to the base price for a package member with no override", async () => {
+  it("falls back to the base price for a package member with no override", async () => {
     const entries = [
       makeTestEntry(
         { id: 43, unitPrice: 1200 },
@@ -160,7 +160,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     }),
   ];
 
-  test("reports a customisable member's per-day package override for the booked span", async () => {
+  it("reports a customisable member's per-day package override for the booked span", async () => {
     // A 2-night booking of a customisable package member priced only by its
     // per-day override: the payload's unit_price is that override, derived
     // from the stored [start, end) range — never the base listing price.
@@ -179,7 +179,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.tickets[0]!.unit_price).toBe(1500);
   });
 
-  test("reports a customisable member's OWN day price when the package has no override", async () => {
+  it("reports a customisable member's OWN day price when the package has no override", async () => {
     // Regression: the member is priced by its own entered day prices (no flat
     // or per-day package override exists), so the payload must report the
     // 2-day price the checkout actually charged — never the base unit_price.
@@ -197,7 +197,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.tickets[0]!.unit_price).toBe(3000);
   });
 
-  test("reports a standalone customisable booking's day price for the booked span", async () => {
+  it("reports a standalone customisable booking's day price for the booked span", async () => {
     // A non-package customisable line is charged its entered day price, so the
     // payload reports that span price — the same evaluation checkout used —
     // rather than the flat unit_price.
@@ -222,7 +222,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.tickets[0]!.unit_price).toBe(1500);
   });
 
-  test("reports the order's outstanding balance as amount_owed", async () => {
+  it("reports the order's outstanding balance as amount_owed", async () => {
     // A provider-less paid booking: nothing collected (price_paid 0), the full
     // value owed. remaining_balance is order-level, so a multi-listing order
     // reports it once — not summed across the booking lines.
@@ -243,7 +243,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.amount_owed).toBe(3000);
   });
 
-  test("builds payload for multi-listing entries", async () => {
+  it("builds payload for multi-listing entries", async () => {
     const entries = [
       makeTestEntry(
         { id: 1, name: "Listing A", slug: "listing-a", unitPrice: 300 },
@@ -286,7 +286,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     });
   });
 
-  test("includes price_paid for free can_pay_more listing where attendee paid", async () => {
+  it("includes price_paid for free can_pay_more listing where attendee paid", async () => {
     const entries: RegistrationEntry[] = [
       {
         attendee: makeTestAttendee({
@@ -303,7 +303,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.payment_id).toBe("pi_donate");
   });
 
-  test("includes date in ticket when attendee has a date", async () => {
+  it("includes date in ticket when attendee has a date", async () => {
     const payload = await buildWebhookPayload(
       [makeTestEntry({}, { date: "2025-07-15" })],
       "GBP",
@@ -313,7 +313,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.tickets[0]!.date).toBe("2025-07-15");
   });
 
-  test("includes mixed dates for multi-listing with daily and standard listings", async () => {
+  it("includes mixed dates for multi-listing with daily and standard listings", async () => {
     const entries = [
       makeTestEntry(
         { id: 1, name: "Daily Listing", slug: "daily-listing" },
@@ -331,7 +331,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.tickets[1]!.date).toBeNull();
   });
 
-  test("returns 0 price_paid when attendee has no price_paid on paid listing", async () => {
+  it("returns 0 price_paid when attendee has no price_paid on paid listing", async () => {
     const payload = await buildWebhookPayload(
       [makeTestEntry({ unitPrice: 500 }, { quantity: 3 })],
       "GBP",
@@ -341,7 +341,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.price_paid).toBe(0);
   });
 
-  test("includes business_email when set", async () => {
+  it("includes business_email when set", async () => {
     const { updateBusinessEmail } = await import(
       "#db/settings/business-email.ts"
     );
@@ -356,7 +356,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     expect(payload.business_email).toBe("contact@example.com");
   });
 
-  test("includes empty business_email when not set", async () => {
+  it("includes empty business_email when not set", async () => {
     const payload = await buildWebhookPayload(
       defaultEntries(),
       "GBP",

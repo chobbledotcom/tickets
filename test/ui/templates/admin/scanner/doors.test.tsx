@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { adminScannerDoorsPage } from "#templates/admin/scanner.tsx";
 import {
@@ -11,7 +11,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 describe("the scanner doors page template", () => {
   beforeAll(setupAdminPageTest);
 
-  test("lists the group and listing doors a scanner can open", () => {
+  it("lists the group and listing doors a scanner can open", () => {
     const html = adminScannerDoorsPage(OWNER_SESSION, {
       groupDoors: [{ name: "Camping", path: "/admin/groups/5/scanner" }],
       listingDoors: [{ name: "Main Gate", path: "/admin/listing/3/scanner" }],
@@ -32,7 +32,7 @@ describe("the scanner doors page template", () => {
     assert(!html.includes(t("admin.scanner.doors_empty")));
   });
 
-  test("lists a lone listing door when no group door exists", () => {
+  it("lists a lone listing door when no group door exists", () => {
     // Only one kind of door exists, so the empty check must not mistake a
     // present door of the other kind for an empty page.
     const html = adminScannerDoorsPage(OWNER_SESSION, {
@@ -44,7 +44,7 @@ describe("the scanner doors page template", () => {
     assert(!html.includes(t("admin.scanner.doors_empty")));
   });
 
-  test("says there is no door to scan when every door is closed", () => {
+  it("says there is no door to scan when every door is closed", () => {
     const html = adminScannerDoorsPage(OWNER_SESSION, {
       groupDoors: [],
       listingDoors: [],

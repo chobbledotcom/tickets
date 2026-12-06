@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -70,7 +70,7 @@ const setThenClear = async (
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("PUT /api/admin/listings/:listingId", () => {
-    test("updates listing name", async () => {
+    it("updates listing name", async () => {
       const listing = await createTestListing({ name: "Original" });
 
       await expectListing(
@@ -83,7 +83,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("updates listing with partial fields", async () => {
+    it("updates listing with partial fields", async () => {
       await expectListingChange(
         { maxAttendees: 50, name: "Partial Update" },
         { description: "Updated desc", max_attendees: 100 },
@@ -95,7 +95,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 404 when the listing vanishes during update", async () => {
+    it("returns 404 when the listing vanishes during update", async () => {
       const listing = await createTestListing({ name: "Vanishing listing" });
       await getDb().execute(
         sql`CREATE TRIGGER delete_listing_during_update
@@ -113,12 +113,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("returns 400 when name is empty string", async () => {
+    it("returns 400 when name is empty string", async () => {
       const listing = await createTestListing({ name: "Will Empty" });
       await expectRejectsEmptyName(listingPath(listing.id));
     });
 
-    test("returns 400 when a bookable day is not text", async () => {
+    it("returns 400 when a bookable day is not text", async () => {
       await expectChangeRefused(
         "Named Days",
         { bookable_days: ["Monday", 2] },
@@ -126,7 +126,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 400 when a linked id list is malformed", async () => {
+    it("returns 400 when a linked id list is malformed", async () => {
       const listing = await createTestListing({ name: "Bad Id Lists" });
       const cases = [
         {
@@ -151,7 +151,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("returns 400 without saving an unsafe day price", async () => {
+    it("returns 400 without saving an unsafe day price", async () => {
       const listing = await createTestListing({
         customisableDays: true,
         dayPrices: { 1: 500 },
@@ -170,7 +170,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       });
     });
 
-    test("rejects duplicate slug", async () => {
+    it("rejects duplicate slug", async () => {
       const listing1 = await createTestListing({ name: "Listing One" });
 
       // Use listing1's slug for listing2
@@ -181,7 +181,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("allows keeping the same slug", async () => {
+    it("allows keeping the same slug", async () => {
       const listing = await createTestListing({ name: "Keep Slug" });
 
       await expectListing(
@@ -194,7 +194,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("links an update to the listing activity page", async () => {
+    it("links an update to the listing activity page", async () => {
       const listing = await expectListingChange(
         { name: "Activity before" },
         { name: "Activity after" },
@@ -208,7 +208,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("PUT /api/admin/listings/:listingId - comprehensive field updates", () => {
-    test("updates all fields on an listing", async () => {
+    it("updates all fields on an listing", async () => {
       await expectListingChange(
         { name: "Full Update" },
         {
@@ -253,7 +253,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("updates customisable_days and day_prices", async () => {
+    it("updates customisable_days and day_prices", async () => {
       await expectListingChange(
         { durationDays: 2, name: "To Flex" },
         {
@@ -268,7 +268,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("a PUT that omits day_prices leaves the existing day_count rows intact", async () => {
+    it("a PUT that omits day_prices leaves the existing day_count rows intact", async () => {
       // A partial update touching only the name must not wipe the day prices —
       // the JSON API defaults day_prices to the existing value and re-writes it.
       await expectListingChange(
@@ -286,7 +286,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("clears date by setting it to null", async () => {
+    it("clears date by setting it to null", async () => {
       const row = await setThenClear(
         "Clear Date",
         "date",
@@ -295,7 +295,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(row.date).toBe("");
     });
 
-    test("clears closes_at by setting it to null", async () => {
+    it("clears closes_at by setting it to null", async () => {
       const row = await setThenClear(
         "Clear Closes",
         "closes_at",
@@ -304,7 +304,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(row.closes_at).toBeNull();
     });
 
-    test("returns 400 for max_attendees less than 1", async () => {
+    it("returns 400 for max_attendees less than 1", async () => {
       await expectChangeRefused(
         "Bad Max",
         { max_attendees: 0 },
@@ -312,7 +312,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 400 for a fractional max_attendees", async () => {
+    it("returns 400 for a fractional max_attendees", async () => {
       // A stored 2.5 would flow into maxPurchasable as a fractional ceiling,
       // and the combined-capacity search answers in whole places.
       await expectChangeRefused(
@@ -322,7 +322,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("validates can_pay_more max_price on update", async () => {
+    it("validates can_pay_more max_price on update", async () => {
       const listing = await createTestListing({ name: "Pay More Update" });
 
       await expectApiErrorIncludes(
@@ -338,7 +338,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("PUT /api/admin/listings/:listingId - validation errors", () => {
-    test("rejects update with invalid group", async () => {
+    it("rejects update with invalid group", async () => {
       await expectChangeRefused(
         "Update Group",
         { group_ids: [99999] },
@@ -346,7 +346,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("rejects update with mismatched group listing type", async () => {
+    it("rejects update with mismatched group listing type", async () => {
       const group = await createTestGroup({ name: "Update Type Group" });
 
       // Create a standard listing in the group

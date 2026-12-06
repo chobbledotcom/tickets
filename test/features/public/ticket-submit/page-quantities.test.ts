@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { packageQuantityFieldName } from "#booking/tree.ts";
 import { resolvePageQuantities } from "#routes/public/ticket-submit/parse.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -30,7 +30,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       return resolvePageQuantities(form, ctx, pageBookingTree(ctx));
     };
 
-    test("reads each standalone listing's chosen quantity", async () => {
+    it("reads each standalone listing's chosen quantity", async () => {
       const listing = await createTestListing({ maxQuantity: 5 });
 
       const { quantities } = await resolvedQuantities(
@@ -55,7 +55,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       };
     };
 
-    test("multiplies one package count across the package's member", async () => {
+    it("multiplies one package count across the package's member", async () => {
       const box = await mysteryBoxMember();
 
       const { quantities } = await resolvedQuantities(
@@ -66,7 +66,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(quantities.get(box.member.id)).toBe(2);
     });
 
-    test("books nothing when the package count carries no number", async () => {
+    it("books nothing when the package count carries no number", async () => {
       const box = await mysteryBoxMember();
 
       const { quantities } = await resolvedQuantities(

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -18,7 +18,7 @@ import {
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("GET /api/admin/listings/:listingId", () => {
-    test("returns single listing by ID", async () => {
+    it("returns single listing by ID", async () => {
       const listing = await createTestListing({ name: "Detail Listing" });
       const apiKey = await createTestApiKeyToken();
 
@@ -33,13 +33,13 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       await assertJson(apiRequest("/api/admin/listings/99999"), 404, (body) => {
         expect(body.error).toBe("Listing not found");
       });
     });
 
-    test("returns 401 without auth", async () => {
+    it("returns 401 without auth", async () => {
       const response = await handleRequest(
         mockRequest("/api/admin/listings/1"),
       );
@@ -47,7 +47,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(response.status).toBe(401);
     });
 
-    test("works with cookie+CSRF auth", async () => {
+    it("works with cookie+CSRF auth", async () => {
       const listing = await createTestListing({ name: "Cookie Detail" });
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
@@ -68,7 +68,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("listing child IDs", () => {
-    test("rejects child_listing_ids when it is not an array", async () => {
+    it("rejects child_listing_ids when it is not an array", async () => {
       const listing = await createTestListing({ name: "Array required" });
 
       await assertJson(
@@ -85,14 +85,14 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("accepts a stored listing id as a child", async () => {
+    it("accepts a stored listing id as a child", async () => {
       const listing = await createTestListing({ name: "Positive IDs" });
       const child = await createTestListing({ name: "Positive Child" });
 
       await assertJson(putListingChildren(listing.id, [child.id]), 200);
     });
 
-    test("rejects a fractional child listing ID", async () => {
+    it("rejects a fractional child listing ID", async () => {
       const listing = await createTestListing({ name: "Integer IDs" });
 
       await assertJson(
@@ -109,7 +109,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("creates a parent with the first listing as its child", async () => {
+    it("creates a parent with the first listing as its child", async () => {
       const child = await createTestListing({ name: "First child" });
       let parentSlug = "";
 

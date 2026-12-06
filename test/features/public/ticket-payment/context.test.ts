@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
@@ -121,7 +121,7 @@ const termsShownFor = async (termsCase: TermsCase): Promise<string> => {
 };
 
 describeWithEnv("ticket context branches", { db: true }, () => {
-  test("loads holidays only for a selected parent that has children", async () => {
+  it("loads holidays only for a selected parent that has children", async () => {
     const plain = await createTestListing();
     const { parent, child } = await makeParent();
     const plainCtx = await ticketContext(plain.id);
@@ -156,14 +156,14 @@ describeWithEnv("ticket context branches", { db: true }, () => {
     expect(holidayRows.calls).toHaveLength(1);
   });
 
-  test("reports whether a listing requires a child", async () => {
+  it("reports whether a listing requires a child", async () => {
     const plain = await createTestListing();
     const { parent } = await makeParent();
     expect(await parentRequiresChild(parent.id)).toBe(true);
     expect(await parentRequiresChild(plain.id)).toBe(false);
   });
 
-  test("loads holidays while building context for a parent with children", async () => {
+  it("loads holidays while building context for a parent with children", async () => {
     const { parent } = await makeParent();
     const listing = await ticketListing(parent.id);
     using holidayRows = stub(holidays, "getAll", () => Promise.resolve([]));
@@ -173,7 +173,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
     expect(holidayRows.calls).toHaveLength(1);
   });
 
-  test("handles a concealing package member on its own page", async () => {
+  it("handles a concealing package member on its own page", async () => {
     const group = await createHiddenPackageGroup("Hidden package");
     const member = await createTestListing({ groupId: group.id });
     await setGroupPackageMembers(group.id, [
@@ -190,7 +190,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
     expect(handled).toBe(true);
   });
 
-  test("a visible group page stays visible when its listing is hidden", async () => {
+  it("a visible group page stays visible when its listing is hidden", async () => {
     const group = await createTestGroup({ name: "Visible group" });
     const listing = await createTestListing({
       groupId: group.id,
@@ -206,7 +206,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
     expect(ctx.pageHidden).toBe(false);
   });
 
-  test("a daily package parent keeps only dates its daily child can serve", async () => {
+  it("a daily package parent keeps only dates its daily child can serve", async () => {
     const group = await createTestGroup({ isPackage: true });
     const parent = await createTestListing({
       bookableDays: allDays,
@@ -242,7 +242,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
   });
 
   for (const termsCase of TERMS_CASES) {
-    test(`shows ${termsCase.shows}`, async () => {
+    it(`shows ${termsCase.shows}`, async () => {
       expect(await termsShownFor(termsCase)).toBe(termsCase.expected);
     });
   }

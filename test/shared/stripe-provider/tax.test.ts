@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
@@ -20,7 +20,7 @@ describeStripe("Stripe VAT charges", () => {
     ["add_to_total", "10%", 240],
     ["add_to_total", "1", 100],
   ] as const) {
-    test(`${mode} ${reservationAmount ?? "full payment"} sends exact charged lines and frozen policy`, async () => {
+    it(`${mode} ${reservationAmount ?? "full payment"} sends exact charged lines and frozen policy`, async () => {
       await withSetting({ booking_fee: "0", currency: "GBP" }, async () => {
         const client = await stripeClient();
         const create = stub(client.checkout.sessions, "create", () =>

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   loadContext,
   testInternalsRatchet,
@@ -17,7 +17,7 @@ const source = {
 };
 
 describe("loadContext", () => {
-  test("reads the aliases, the pure modules, and the seam", async () => {
+  it("reads the aliases, the pure modules, and the seam", async () => {
     const context = await loadContext(source);
     expect([...context.pure]).toEqual([`${F}/src/pure/dates.ts`]);
     expect([...context.seam]).toEqual([`${F}/src/app/request.ts`]);
@@ -27,7 +27,7 @@ describe("loadContext", () => {
     expect(context.aliases).toEqual([{ name: "#test/", target: "./test/" }]);
   });
 
-  test("stops when the alias file cannot be read", async () => {
+  it("stops when the alias file cannot be read", async () => {
     await expect(
       loadContext({ ...source, configPath: `${F}/missing.json` }),
     ).rejects.toThrow(`Cannot read the import aliases in ${F}/missing.json.`);
@@ -35,7 +35,7 @@ describe("loadContext", () => {
 });
 
 describe("the counts an update records", () => {
-  test("counts each file's internals, and leaves out clean and skipped files", async () => {
+  it("counts each file's internals, and leaves out clean and skipped files", async () => {
     const ratchet = await testInternalsRatchet([`${F}/tests`], source);
     expect(await ratchet.fresh()).toEqual({
       [`${F}/tests/blackbox/leaky.ts`]: 1,
@@ -47,7 +47,7 @@ describe("the counts an update records", () => {
 describe("the test-internals check", () => {
   const output = capturedCheckOutput();
 
-  test("reports the black-box import even when the registry covers the other file", async () => {
+  it("reports the black-box import even when the registry covers the other file", async () => {
     output.lines.length = 0;
     const ratchet = await testInternalsRatchet([`${F}/tests`], source);
     const code = await ratchet.run({ [`${F}/tests/orders.ts`]: 1 }, output);
@@ -57,7 +57,7 @@ describe("the test-internals check", () => {
     expect(code).toBe(1);
   });
 
-  test("reports a stale entry, a risen count, and the black-box import", async () => {
+  it("reports a stale entry, a risen count, and the black-box import", async () => {
     output.lines.length = 0;
     const ratchet = await testInternalsRatchet([`${F}/tests`], source);
     const code = await ratchet.run({ [`${F}/tests/gone.ts`]: 1 }, output);
@@ -70,7 +70,7 @@ describe("the test-internals check", () => {
     ]);
   });
 
-  test("passes and says so when every file holds its recorded count", async () => {
+  it("passes and says so when every file holds its recorded count", async () => {
     output.lines.length = 0;
     const quiet = await testInternalsRatchet([`${F}/tests`], {
       ...source,

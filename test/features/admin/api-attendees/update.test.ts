@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { records } from "#db/record-table.ts";
@@ -83,7 +83,7 @@ describeWithEnv(
   "Admin API - PUT /api/admin/attendees",
   { db: true, triggers: true },
   () => {
-    test("updates the fields a body names and keeps the rest", async () => {
+    it("updates the fields a body names and keeps the rest", async () => {
       const { attendeeId, listing } = await bookOne();
       const vip = await records.attendee_statuses.insert({ name: "VIP" });
       const steps: Step<Record<string, unknown>>[] = [
@@ -99,7 +99,7 @@ describeWithEnv(
       await expectListingActivityLogContains(listing.id, "updated via API");
     });
 
-    test("receipts post once, replay as no-ops, and never change", async () => {
+    it("receipts post once, replay as no-ops, and never change", async () => {
       const delivery = { amount: 250, description: "Delivery" };
       const { attendeeId } = await bookOne({
         adjustments: [delivery],
@@ -130,7 +130,7 @@ describeWithEnv(
       expect(await balanceOf(attendeeId)).toBe(-350);
     });
 
-    test("refuses a taxable adjustment and posts nothing", async () => {
+    it("refuses a taxable adjustment and posts nothing", async () => {
       const { attendeeId } = await bookOne();
       await expectApiError(
         updateBooking(attendeeId, {
@@ -144,7 +144,7 @@ describeWithEnv(
       expect(await balanceOf(attendeeId)).toBe(-500);
     });
 
-    test("lines change rows, add a listing, and drop an unnamed one", async () => {
+    it("lines change rows, add a listing, and drop an unnamed one", async () => {
       const { attendeeId, listing } = await bookOne();
       const other = await createTestListing({
         maxAttendees: 10,
@@ -170,7 +170,7 @@ describeWithEnv(
       expect(await balanceOf(attendeeId)).toBe(-500);
     });
 
-    test("a daily booking keeps its dates, then moves its row in place", async () => {
+    it("a daily booking keeps its dates, then moves its row in place", async () => {
       const daily = await createTestListing({
         listingType: "daily",
         maxAttendees: 10,
@@ -197,7 +197,7 @@ describeWithEnv(
       expect(rows.filter((id) => id === attendeeId)).toHaveLength(1);
     });
 
-    test("refuses a body field it cannot accept", async () => {
+    it("refuses a body field it cannot accept", async () => {
       const { attendeeId } = await bookOne();
       const refusals: Step<string>[] = [
         [{ status: "No such status" }, "Unknown status 'No such status'"],
@@ -220,7 +220,7 @@ describeWithEnv(
       }
     });
 
-    test("refuses an update the save cannot make", async () => {
+    it("refuses an update the save cannot make", async () => {
       const booking = await subscribe("Ada", MONTHLY);
       const elsewhere = await createTestListing({
         maxAttendees: 10,
@@ -250,7 +250,7 @@ describeWithEnv(
       );
     });
 
-    test("stores the answers a body names and refuses a question it does not ask", async () => {
+    it("stores the answers a body names and refuses a question it does not ask", async () => {
       const { attendeeId, listing } = await bookOne();
       const asked = await assignQuestion(listing.id, "Meal?", "Veggie");
       const answers = [

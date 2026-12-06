@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type CopyEntry,
   findIssues,
@@ -14,7 +14,7 @@ const entry = (value: string): CopyEntry => ({
 });
 
 describe("check-copy rules", () => {
-  test("flags two or more spaces in a row", () => {
+  it("flags two or more spaces in a row", () => {
     const issues = findIssues([entry("Save  changes")]);
     expect(issues).toEqual([
       {
@@ -27,21 +27,21 @@ describe("check-copy rules", () => {
     ]);
   });
 
-  test("does not flag single spaces", () => {
+  it("does not flag single spaces", () => {
     expect(findIssues([entry("Save your changes now")])).toEqual([]);
   });
 
-  test("ignores spacing inside <code> and <pre> examples", () => {
+  it("ignores spacing inside <code> and <pre> examples", () => {
     const html = "Run <code>a    b</code> then <pre>x    y</pre> and stop";
     expect(findIssues([entry(html)])).toEqual([]);
   });
 
-  test("does not read inline markup as a double space", () => {
+  it("does not read inline markup as a double space", () => {
     const html = "Hello <strong>world</strong> and <em>friends</em>";
     expect(findIssues([entry(html)])).toEqual([]);
   });
 
-  test("still flags a genuine double space around inline markup", () => {
+  it("still flags a genuine double space around inline markup", () => {
     expect(findIssues([entry("Hello  <strong>world</strong>")])).toEqual([
       {
         file: "test.json",
@@ -53,7 +53,7 @@ describe("check-copy rules", () => {
     ]);
   });
 
-  test("flags vague link text and names the destination", () => {
+  it("flags vague link text and names the destination", () => {
     const issues = findIssues([entry("Click here to view your ticket")]);
     expect(issues).toEqual([
       {
@@ -66,22 +66,22 @@ describe("check-copy rules", () => {
     ]);
   });
 
-  test("flags 'tap below' as well as 'click here'", () => {
+  it("flags 'tap below' as well as 'click here'", () => {
     const issues = findIssues([entry("Tap below to pay")]);
     expect(issues.map((i) => i.rule)).toEqual(["descriptive-links"]);
     expect(issues[0]!.problem).toBe('vague link text "Tap below"');
   });
 
-  test("reports one vague-link finding even when it repeats", () => {
+  it("reports one vague-link finding even when it repeats", () => {
     const issues = findIssues([entry("Click here, or Click here again")]);
     expect(issues).toHaveLength(1);
   });
 
-  test("does not flag descriptive link text", () => {
+  it("does not flag descriptive link text", () => {
     expect(findIssues([entry("View your ticket")])).toEqual([]);
   });
 
-  test("collects issues across many entries and rules", () => {
+  it("collects issues across many entries and rules", () => {
     const issues = findIssues([
       { file: "a.json", key: "a.one", value: "Click here" },
       { file: "a.json", key: "a.two", value: "All good" },
@@ -93,18 +93,18 @@ describe("check-copy rules", () => {
     ]);
   });
 
-  test("does not match a vague-link phrase split by a code example", () => {
+  it("does not match a vague-link phrase split by a code example", () => {
     expect(findIssues([entry("Click <code>x</code> here")])).toEqual([]);
   });
 
-  test("flags a vague link whose words are split by a formatting tag", () => {
+  it("flags a vague link whose words are split by a formatting tag", () => {
     const issues = findIssues([entry("Click<em>here</em> to start")]);
     expect(issues.map((i) => `${i.rule}:${i.problem}`)).toEqual([
       'descriptive-links:vague link text "Click here"',
     ]);
   });
 
-  test("still flags a vague link in a segment beside a code example", () => {
+  it("still flags a vague link in a segment beside a code example", () => {
     const issues = findIssues([
       entry("Click here after <code>setup</code> to begin"),
     ]);
@@ -113,14 +113,14 @@ describe("check-copy rules", () => {
     ]);
   });
 
-  test("exposes exactly the two rules", () => {
+  it("exposes exactly the two rules", () => {
     expect(RULES.map((r) => r.name)).toEqual([
       "double-space",
       "descriptive-links",
     ]);
   });
 
-  test("formats an issue as a readable line", () => {
+  it("formats an issue as a readable line", () => {
     expect(
       formatIssue({
         file: "errors.json",

@@ -4,7 +4,7 @@
 // sanitizer. Solo, it dies with the isolate.
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   addLink,
   cartButton,
@@ -54,14 +54,14 @@ describe("order widget structure", {
     return count.textContent;
   };
 
-  test("mounts the widget host as a div", () => {
+  it("mounts the widget host as a div", () => {
     setBody(h, addLink("open"));
     h.run(singleCatalog());
 
     expect(hostTag()).toBe("DIV");
   });
 
-  test("renders the cart dialog's exact structure", () => {
+  it("renders the cart dialog's exact structure", () => {
     setBody(h, addLink("fixed") + addLink("small"));
     h.run(
       makeCatalog(
@@ -115,7 +115,7 @@ describe("order widget structure", {
     expect(one(button, ".count").className).toBe("count");
   });
 
-  test("renders a dropped-items notice once, with its own class", () => {
+  it("renders a dropped-items notice once, with its own class", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([{ quantity: 1, slug: "gone" }]),
@@ -131,7 +131,7 @@ describe("order widget structure", {
     );
   });
 
-  test("rejects stored lines with a non-positive quantity outright", () => {
+  it("rejects stored lines with a non-positive quantity outright", () => {
     h.window.sessionStorage.setItem(
       `tickets:external-order:v1:${ORIGIN}`,
       JSON.stringify([{ quantity: 0, slug: "open" }]),
@@ -144,7 +144,7 @@ describe("order widget structure", {
     expect(countText()).toBe("0");
   });
 
-  test("never enhances a link whose slug collides with an Object key", () => {
+  it("never enhances a link whose slug collides with an Object key", () => {
     setBody(h, addLink("constructor"));
     h.run(singleCatalog());
 

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { countRows, execute } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingParents } from "#db/listing-parents.ts";
@@ -43,7 +43,7 @@ describeWithEnv(
   "catalog-transfer child add-on reachability",
   { db: true },
   () => {
-    test("rejects a child import that orphans a group-scoped add-on", async () => {
+    it("rejects a child import that orphans a group-scoped add-on", async () => {
       // The add-on is scoped to a group whose only would-be member is the imported
       // child. A child has no standalone page, and its parent isn't in the group,
       // so the add-on would be reachable only through the suppressed child — the
@@ -71,7 +71,7 @@ describeWithEnv(
       ]);
     });
 
-    test("accepts a bookable-alone child even when only it reaches the add-on", async () => {
+    it("accepts a bookable-alone child even when only it reaches the add-on", async () => {
       // Same orphaning shape as above, but the child keeps its own /ticket page
       // (bookable_alone), so the group-scoped add-on is still reachable there —
       // the edge editor exempts a bookable_alone child, and so must the import.
@@ -97,7 +97,7 @@ describeWithEnv(
       expect(await listingParents.getIds(imported.id)).toEqual([parent.id]);
     });
 
-    test("accepts a child import when the parent's page also reaches the add-on", async () => {
+    it("accepts a child import when the parent's page also reaches the add-on", async () => {
       // The parent is in the same group, so the group-scoped add-on reaches the
       // parent's own booking page — not a dead end.
       const { parent } = await groupWithAddOn(
@@ -121,7 +121,7 @@ describeWithEnv(
       expect(await listingParents.getIds(imported.id)).toEqual([parent.id]);
     });
 
-    test("rolls back when an add-on activates during import", async () => {
+    it("rolls back when an add-on activates during import", async () => {
       await createTestListing({ name: "Race import parent" });
       const modifier = await insertModifier({
         active: false,

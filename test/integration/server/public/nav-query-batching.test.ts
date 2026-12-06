@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { assertPublicHtml } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
@@ -31,7 +31,7 @@ describeWithEnv(
   "server public > nav read batching",
   { db: true, triggers: true },
   () => {
-    test("reads news, pages, and page items once each for the home page", async () => {
+    it("reads news, pages, and page items once each for the home page", async () => {
       const seen = await recordPublicPage("/");
 
       // Each still runs exactly once — the batch replaces three round trips
@@ -39,7 +39,7 @@ describeWithEnv(
       expect(navReadsFor(seen).map((reads) => reads.length)).toEqual([1, 1, 1]);
     });
 
-    test("shares the batched reads with the rest of the listings page", async () => {
+    it("shares the batched reads with the rest of the listings page", async () => {
       const seen = await recordPublicPage("/listings");
 
       expect(navReadsFor(seen).map((reads) => reads.length)).toEqual([1, 1, 1]);

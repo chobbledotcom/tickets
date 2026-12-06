@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
@@ -17,7 +17,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("POST /checkin/:tokens", () => {
-      test("records each changed row in the activity log", async () => {
+      it("records each changed row in the activity log", async () => {
         const { listing, session, token } = await setupCheckinTest(
           "Logged",
           "logged@test.com",
@@ -46,7 +46,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a partly checked token logs only the rows the action moves", async () => {
+      it("a partly checked token logs only the rows the action moves", async () => {
         const { attendee, first, second } = await createTwoListingBooking(
           "Logged Partly",
           "logged-partly@test.com",
@@ -92,7 +92,7 @@ describeWithEnv(
         expect(await doorEntries()).toEqual(afterCheckout);
       });
 
-      test("a refunded checked row never turns the bulk action to checkout", async () => {
+      it("a refunded checked row never turns the bulk action to checkout", async () => {
         const { attendee, first } = await createTwoListingBooking(
           "Route Mixed",
           "route-mixed@test.com",

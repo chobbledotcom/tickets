@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import {
@@ -19,19 +19,19 @@ const stripeError = (overrides: Partial<CheckoutIntent>): string | null =>
   subscriptionCheckoutError("stripe", checkoutIntent(overrides));
 
 describe("subscription checkout rules", () => {
-  test("finds the subscription line of an order", () => {
+  it("finds the subscription line of an order", () => {
     expect(
       subscriptionItemOrNull(checkoutIntent({ items: [ordinary, monthly] })),
     ).toBe(monthly);
   });
 
-  test("finds no subscription line in an ordinary order", () => {
+  it("finds no subscription line in an ordinary order", () => {
     expect(
       subscriptionItemOrNull(checkoutIntent({ items: [ordinary] })),
     ).toBeNull();
   });
 
-  test("lets an ordinary order through on any provider", () => {
+  it("lets an ordinary order through on any provider", () => {
     expect(
       subscriptionCheckoutError(
         "square",
@@ -40,7 +40,7 @@ describe("subscription checkout rules", () => {
     ).toBeNull();
   });
 
-  test("lets one subscription line through on Stripe, beside other tickets", () => {
+  it("lets one subscription line through on Stripe, beside other tickets", () => {
     expect(stripeError({ items: [ordinary, monthly] })).toBeNull();
     expect(
       stripeError({
@@ -50,7 +50,7 @@ describe("subscription checkout rules", () => {
     ).toBeNull();
   });
 
-  test("refuses a subscription on any provider but Stripe", () => {
+  it("refuses a subscription on any provider but Stripe", () => {
     for (const provider of ["square", "sumup"] as const) {
       expect(
         subscriptionCheckoutError(
@@ -61,7 +61,7 @@ describe("subscription checkout rules", () => {
     }
   });
 
-  test("refuses a subscription that is not booked on its own", () => {
+  it("refuses a subscription that is not booked on its own", () => {
     const onItsOwn = t("payment.error.subscription_on_its_own");
     const yearly = checkoutItem({
       listingId: 8,
@@ -79,13 +79,13 @@ describe("subscription checkout rules", () => {
     ).toBe(onItsOwn);
   });
 
-  test("lets a deposit pay the first payment of a subscription", () => {
+  it("lets a deposit pay the first payment of a subscription", () => {
     expect(stripeError({ items: [monthly], reservationAmount: "100" })).toBe(
       null,
     );
   });
 
-  test("refuses a subscription on a site that takes no payment", () => {
+  it("refuses a subscription on a site that takes no payment", () => {
     expect(
       subscriptionCheckoutError(null, checkoutIntent({ items: [monthly] })),
     ).toBe(t("payment.error.subscription_needs_stripe"));
@@ -96,22 +96,22 @@ describe("subscription order rules", () => {
   const orderError = (items: CheckoutIntent["items"], total: number) =>
     subscriptionOrderError("stripe", checkoutIntent({ items }), total);
 
-  test("lets an ordinary order book free or paid", () => {
+  it("lets an ordinary order book free or paid", () => {
     expect([orderError([ordinary], 0), orderError([ordinary], 100)]).toEqual([
       null,
       null,
     ]);
   });
 
-  test("lets a subscription order book through a checkout with money to take", () => {
+  it("lets a subscription order book through a checkout with money to take", () => {
     expect(orderError([monthly], 1000)).toBeNull();
   });
 
-  test("refuses a subscription order with nothing to pay today", () => {
+  it("refuses a subscription order with nothing to pay today", () => {
     expect(orderError([monthly], 0)).toBe(t("payment.error.subscription_free"));
   });
 
-  test("gives the checkout refusal before the free one", () => {
+  it("gives the checkout refusal before the free one", () => {
     expect(
       subscriptionOrderError(null, checkoutIntent({ items: [monthly] }), 0),
     ).toBe(t("payment.error.subscription_needs_stripe"));

@@ -6,14 +6,14 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { requireElement } from "#test-utils/happy-dom.ts";
 import { cleanup, installDom } from "#test-utils/markdown-editor-dom.ts";
 
 afterEach(cleanup);
 
 describe("markdown editor bundle bootstrap", () => {
-  test("mounts the rich editor on the marked textarea alone", async () => {
+  it("mounts the rich editor on the marked textarea alone", async () => {
     const window = installDom(
       "<textarea data-markdown-preview># Title</textarea>" +
         "<textarea># Plain</textarea>",

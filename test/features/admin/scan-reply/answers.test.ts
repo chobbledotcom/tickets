@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { claimScanOperation } from "#db/processed-scan-operations.ts";
 import type { ScanDecision } from "#routes/admin/scan-decision.ts";
@@ -63,7 +63,7 @@ const admitOf = (
 });
 
 describeWithEnv("the answer for one admission's write", { db: true }, () => {
-  test("a write that took nothing answers already checked in over the planned rows", async () => {
+  it("a write that took nothing answers already checked in over the planned rows", async () => {
     // Another door took every ticket between the decision and the write.
     const answer = await admissionAnswer(
       {
@@ -84,7 +84,7 @@ describeWithEnv("the answer for one admission's write", { db: true }, () => {
     });
   });
 
-  test("a drained delivery answers the tier and quantity its own claim stored", async () => {
+  it("a drained delivery answers the tier and quantity its own claim stored", async () => {
     // The delivery claimed its tier inside the write that moved nothing.
     // The answer reads that claim, so the device reads the tier and the
     // quantity the first send put in — never a fresh decision's pick — and
@@ -120,7 +120,7 @@ describeWithEnv("the answer for one admission's write", { db: true }, () => {
     });
   });
 
-  test("a delivery that named more than its landing admitted still alerts", async () => {
+  it("a delivery that named more than its landing admitted still alerts", async () => {
     // The delivery named five people, the booking held three, and the write
     // moved none because another door took them first. The claim stands at
     // the three the delivery planned, so the answer reads that landing, and
@@ -159,7 +159,7 @@ describeWithEnv("the answer for one admission's write", { db: true }, () => {
     });
   });
 
-  test("a drained delivery whose ledger row is gone fails loudly", async () => {
+  it("a drained delivery whose ledger row is gone fails loudly", async () => {
     // The admission stores the pair before any drained answer reads it, so
     // a missing row is a broken invariant, not an answer.
     await expect(
@@ -180,7 +180,7 @@ describeWithEnv("the answer for one admission's write", { db: true }, () => {
     );
   });
 
-  test("a write that took tickets answers checked in with what remains", async () => {
+  it("a write that took tickets answers checked in with what remains", async () => {
     const answer = await admissionAnswer(
       {
         allEntries: [standardRow(3)],
@@ -205,7 +205,7 @@ describeWithEnv("the answer for one admission's write", { db: true }, () => {
     [1, { overAdmission: { admitted: 1, bought: 3, named: 2 } }],
     [2, {}],
   ] as const) {
-    test(`a delivery that named 2 and landed ${admitted} answers ${admitted < 2 ? "with" : "without"} the over-admission numbers`, async () => {
+    it(`a delivery that named 2 and landed ${admitted} answers ${admitted < 2 ? "with" : "without"} the over-admission numbers`, async () => {
       const answer = await admissionAnswer(
         {
           allEntries: [standardRow(3)],
@@ -234,7 +234,7 @@ describeWithEnv("the answer for one admission's write", { db: true }, () => {
 });
 
 describe("the answers that need no write", () => {
-  test("names each listing once, in the order the rows first name it", () => {
+  it("names each listing once, in the order the rows first name it", () => {
     expect(listingNamesOf([standardRow(1), societyRow(), standardRow(2)])).toBe(
       "Standard, Society",
     );
@@ -245,7 +245,7 @@ describe("the answers that need no write", () => {
     [[standardRow(1)], "Standard"],
     [[], "Unknown listing"],
   ] as const) {
-    test(`a wrong-listing answer names "${listingName}"`, async () => {
+    it(`a wrong-listing answer names "${listingName}"`, async () => {
       const answer = wrongListingResponse([...rows], "Cara");
 
       expect(await answer.json()).toEqual({
@@ -256,7 +256,7 @@ describe("the answers that need no write", () => {
     });
   }
 
-  test("the over-admission note says how many of the people named got in", () => {
+  it("the over-admission note says how many of the people named got in", () => {
     expect(overAdmissionNoteText(5, 0, 3)).toBe(
       "An offline door check-in named 5 people, and none could be checked in. The booking holds 3 places.",
     );

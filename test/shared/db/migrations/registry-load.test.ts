@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { entry } from "#db/migrations/registry-load.ts";
 
 describe("db > migrations > registry load", () => {
-  test("an entry carries its id and loads its builder", async () => {
+  it("an entry carries its id and loads its builder", async () => {
     const builder = () => ({
       description: "hand-built for the test",
       id: "fixture-id",

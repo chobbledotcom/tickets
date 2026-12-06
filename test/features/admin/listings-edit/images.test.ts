@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getImagesForItem } from "#db/images.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -69,7 +69,7 @@ describeWithEnv(
   "a physical product create's pictures",
   { db: true, storage: "cdn" },
   () => {
-    test("attaches the chosen pictures in order on both forms", async () => {
+    it("attaches the chosen pictures in order on both forms", async () => {
       for (const templateId of ["physical-product", "custom"] as const) {
         const first = await storedImage(`First ${templateId}`);
         const second = await storedImage(`Second ${templateId}`);
@@ -93,7 +93,7 @@ describeWithEnv(
       }
     });
 
-    test("refuses an id the library does not hold", async () => {
+    it("refuses an id the library does not hold", async () => {
       const image = await storedImage("Kept");
 
       const { response } = await adminMultipartPost(
@@ -107,7 +107,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses picture ids from a form that does not show the field", async () => {
+    it("refuses picture ids from a form that does not show the field", async () => {
       const image = await storedImage("Refused");
 
       const { response } = await adminMultipartPost("/admin/listing", {
@@ -119,7 +119,7 @@ describeWithEnv(
       await expectRefusedCreate(response);
     });
 
-    test("refuses picture ids while image storage is off", async () => {
+    it("refuses picture ids while image storage is off", async () => {
       const image = await storedImage("No Storage");
 
       await withStorageDisabled(async () => {
@@ -131,7 +131,7 @@ describeWithEnv(
       });
     });
 
-    test("re-renders the chosen pictures when the create is refused", async () => {
+    it("re-renders the chosen pictures when the create is refused", async () => {
       const first = await storedImage("First Preview");
       const second = await storedImage("Second Preview");
 
@@ -153,7 +153,7 @@ describeWithEnv(
       );
     });
 
-    test("re-renders an empty picture selection when none was chosen", async () => {
+    it("re-renders an empty picture selection when none was chosen", async () => {
       const { response } = await adminMultipartPost(
         "/admin/listing",
         createWithImages("", []),
@@ -171,7 +171,7 @@ describeWithEnv(
   "the Images tab on a saved listing",
   { db: true, storage: "cdn" },
   () => {
-    test("renders the saved pictures in the shared picker field", async () => {
+    it("renders the saved pictures in the shared picker field", async () => {
       const {
         listing,
         first: second,
@@ -198,7 +198,7 @@ describeWithEnv(
       assert(!html.includes(`/admin/listing/${listing.id}/images/upload`));
     });
 
-    test("writes the order the picker posts", async () => {
+    it("writes the order the picker posts", async () => {
       const { listing, first, second } = await listingWithTwoPictures(
         "Reordered",
         "Order first",
@@ -221,7 +221,7 @@ describeWithEnv(
       ).toEqual([second.id, first.id]);
     });
 
-    test("clears every link when the picker sends no pictures", async () => {
+    it("clears every link when the picker sends no pictures", async () => {
       const { listing } = await listingWithImages("Cleared", ["Remove me"]);
 
       await adminFormPost(`/admin/listing/${listing.id}/images`, {});
@@ -241,7 +241,7 @@ describeWithEnv(
       return await response.text();
     };
 
-    test("shows for the physical product and custom templates", async () => {
+    it("shows for the physical product and custom templates", async () => {
       for (const template of ["physical-product", "custom"]) {
         const html = await pageAt(`/admin/listing/new?template=${template}`);
         assertStringIncludes(html, "data-listing-images");
@@ -253,7 +253,7 @@ describeWithEnv(
       assert(!digital.includes("data-listing-images"));
     });
 
-    test("is absent while image storage is off", async () => {
+    it("is absent while image storage is off", async () => {
       await withStorageDisabled(async () => {
         for (const template of ["physical-product", "custom"]) {
           const html = await pageAt(`/admin/listing/new?template=${template}`);

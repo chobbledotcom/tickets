@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   fetchEtsyImage,
   imageName,
@@ -103,7 +103,7 @@ const failedImage = async (
 };
 
 describe("Etsy image mirroring", () => {
-  test("skips an image already linked to the listing", async () => {
+  it("skips an image already linked to the listing", async () => {
     const { calls, errors, report } = await runMirror([
       imageOf([{ item_id: 9, item_type: "listing" }]),
     ]);
@@ -117,7 +117,7 @@ describe("Etsy image mirroring", () => {
     expect(calls).toEqual([]);
   });
 
-  test("links an image and keeps its other links", async () => {
+  it("links an image and keeps its other links", async () => {
     const { calls, report } = await runMirror([
       imageOf([{ item_id: 8, item_type: "group" }]),
     ]);
@@ -130,7 +130,7 @@ describe("Etsy image mirroring", () => {
     });
   });
 
-  test("creates and links a new image", async () => {
+  it("creates and links a new image", async () => {
     const { calls, report } = await runMirror([], {
       request: fetcher(() => Promise.resolve(imageResponse())),
     });
@@ -146,7 +146,7 @@ describe("Etsy image mirroring", () => {
     });
   });
 
-  test("reports a failed image download, create, or link", async () => {
+  it("reports a failed image download, create, or link", async () => {
     const download = await runMirror([], {
       request: fetcher(() => Promise.reject(new Error("download failed"))),
     });
@@ -164,7 +164,7 @@ describe("Etsy image mirroring", () => {
     }
   });
 
-  test("does nothing with no images or a zero limit", async () => {
+  it("does nothing with no images or a zero limit", async () => {
     const empty = await runMirror([], { row: rowOf([]) });
     const limited = await runMirror([], { limit: 0 });
     expect(empty.report).toEqual({
@@ -191,11 +191,11 @@ const refusal = async (url: string, response: Response): Promise<string> => {
 };
 
 describe("Etsy image download", () => {
-  test("names an image by listing and position", () => {
+  it("names an image by listing and position", () => {
     expect(imageName("123", 2)).toBe("etsy-123-2");
   });
 
-  test("accepts only HTTPS Etsy image hosts", () => {
+  it("accepts only HTTPS Etsy image hosts", () => {
     expect(
       [
         "https://i.etsystatic.com/1.jpg",
@@ -207,7 +207,7 @@ describe("Etsy image download", () => {
     ).toEqual([true, true, false, false, false]);
   });
 
-  test("returns image bytes as base64", async () => {
+  it("returns image bytes as base64", async () => {
     const image = await fetchEtsyImage(
       URL_ONE,
       fetcher(() => Promise.resolve(imageResponse())),
@@ -215,7 +215,7 @@ describe("Etsy image download", () => {
     expect(image).toEqual({ base64: "AQID", contentType: "image/jpeg" });
   });
 
-  test("refuses a non-Etsy address, a failed answer, and non-image text", async () => {
+  it("refuses a non-Etsy address, a failed answer, and non-image text", async () => {
     expect(
       await refusal("https://example.com/1.jpg", new Response()),
     ).toContain("not an HTTPS Etsy image");

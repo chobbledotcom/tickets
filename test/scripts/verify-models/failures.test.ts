@@ -1,10 +1,10 @@
 import { createClient } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeeCapacityModelData } from "#scripts/verify-models/attendee-capacity.ts";
 
-test("capacity proof extraction propagates an unexpected batch error", async () => {
+it("capacity proof extraction propagates an unexpected batch error", async () => {
   const client = createClient({ url: ":memory:" });
   const prototype = Object.getPrototypeOf(client);
   client.close();

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { UptimeKumaError } from "#shared/uptime-kuma/error.ts";
 import {
@@ -18,7 +18,7 @@ const pendingCallClosures: readonly [string, (setup: SocketSetup) => void][] = [
 ];
 
 describe("Uptime Kuma Socket.IO disconnection", () => {
-  test("times out an incomplete connection", async () => {
+  it("times out an incomplete connection", async () => {
     using time = new FakeTime();
     using setup = socketSetup(100);
     const errors: unknown[] = [];
@@ -32,7 +32,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
     expect(setup.raw.closed).toBe(true);
   });
 
-  test("rejects a call while the handshake is incomplete", async () => {
+  it("rejects a call while the handshake is incomplete", async () => {
     using time = new FakeTime();
     using setup = socketSetup();
     setup.socket.connect();
@@ -62,7 +62,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
       new UptimeKumaError("connection_closed"),
     ],
   ] as const) {
-    test(`reports a ${name}`, () => {
+    it(`reports a ${name}`, () => {
       using setup = socketSetup();
 
       expect(connectionErrors(setup, fail)).toEqual([error]);
@@ -70,7 +70,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
   }
 
   for (const [name, close] of pendingCallClosures) {
-    test(`rejects pending calls when ${name}`, async () => {
+    it(`rejects pending calls when ${name}`, async () => {
       using setup = socketSetup();
       connect(setup);
       const acknowledgement = expect(
@@ -87,7 +87,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
     ["WebSocket closes", (raw: FakeWebSocket) => raw.closeFromServer()],
     ["protocol fails", (raw: FakeWebSocket) => raw.message("9")],
   ] as const) {
-    test(`rejects a new call after the ${name}`, async () => {
+    it(`rejects a new call after the ${name}`, async () => {
       using time = new FakeTime();
       using setup = socketSetup();
       connect(setup);
@@ -102,7 +102,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
     });
   }
 
-  test("does not report a connection error after connecting", () => {
+  it("does not report a connection error after connecting", () => {
     using setup = socketSetup();
     connect(setup);
     const errors: unknown[] = [];
@@ -114,7 +114,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
     expect(errors).toEqual([]);
   });
 
-  test("disconnects the namespace and WebSocket", () => {
+  it("disconnects the namespace and WebSocket", () => {
     using setup = socketSetup();
     connect(setup);
 
@@ -124,7 +124,7 @@ describe("Uptime Kuma Socket.IO disconnection", () => {
     expect(setup.raw.closed).toBe(true);
   });
 
-  test("does not report a close after disconnecting before connect", () => {
+  it("does not report a close after disconnecting before connect", () => {
     using setup = socketSetup();
     const errors: unknown[] = [];
     setup.socket.once("connect_error", (error) => errors.push(error));

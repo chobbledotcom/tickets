@@ -2,7 +2,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type Stub, spy, stub } from "@std/testing/mock";
 import { config } from "#e2e/config.ts";
 import { failRun, runHarness, sandboxAlerts } from "#e2e/entry.ts";
@@ -25,7 +25,7 @@ const loggedErrors = (errors: Stub): string =>
   errors.calls.map((call) => String(call.args[0])).join("\n");
 
 describe("failRun", () => {
-  test("reports the message and sets the failure status", async () => {
+  it("reports the message and sets the failure status", async () => {
     using errors = stub(console, "error");
     const code = await withExitCode(() =>
       failRun("FAIL — resend: the provider said no"),
@@ -37,7 +37,7 @@ describe("failRun", () => {
     );
   });
 
-  test("invokes the failure alert callback and still sets exit status if it rejects", async () => {
+  it("invokes the failure alert callback and still sets exit status if it rejects", async () => {
     using _errors = stub(console, "error");
     const onFail = spy(() => Promise.resolve());
     const okCode = await withExitCode(() => failRun("FAIL — stripe", onFail));
@@ -52,7 +52,7 @@ describe("failRun", () => {
 });
 
 describe("runHarness", () => {
-  test("leaves a passing main alone", async () => {
+  it("leaves a passing main alone", async () => {
     using errors = stub(console, "error");
     const crashes: unknown[] = [];
     const code = await withExitCode(() =>
@@ -68,7 +68,7 @@ describe("runHarness", () => {
     expect(errors.calls).toHaveLength(0);
   });
 
-  test("reports a crash, with the exception itself, and fails the run", async () => {
+  it("reports a crash, with the exception itself, and fails the run", async () => {
     using errors = stub(console, "error");
     const crashes: unknown[] = [];
     const crash = new Error("the tunnel never came up");
@@ -87,7 +87,7 @@ describe("runHarness", () => {
     assertStringIncludes(loggedErrors(errors), "entry.test.ts");
   });
 
-  test("still fails the run when the crash report itself rejects", async () => {
+  it("still fails the run when the crash report itself rejects", async () => {
     using _errors = stub(console, "error");
     const code = await withExitCode(() =>
       runHarness(
@@ -98,7 +98,7 @@ describe("runHarness", () => {
     expect(code).toBe(1);
   });
 
-  test("falls back to the message when the error carries no stack", async () => {
+  it("falls back to the message when the error carries no stack", async () => {
     using errors = stub(console, "error");
     const bare = new Error("bare message");
     delete bare.stack;
@@ -113,7 +113,7 @@ describe("runHarness", () => {
     assert(!loggedErrors(errors).includes("entry.test.ts"));
   });
 
-  test("stringifies a crash that is not an Error", async () => {
+  it("stringifies a crash that is not an Error", async () => {
     using errors = stub(console, "error");
     const code = await withExitCode(() =>
       runHarness(
@@ -127,7 +127,7 @@ describe("runHarness", () => {
 });
 
 describe("sandboxAlerts", () => {
-  test("notifies both Sentry and ntfy on planned failures and once on crashes", async () => {
+  it("notifies both Sentry and ntfy on planned failures and once on crashes", async () => {
     const prevNtfy = config.ntfyUrl;
     const prevSentry = config.sentryUrl;
     // single-assignment-ignore: overrides shared config snapshot for test scope

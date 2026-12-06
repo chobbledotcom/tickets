@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -19,7 +19,7 @@ import {
 
 describeWithEnv("Admin API - Groups", { db: true }, () => {
   describe("DELETE /api/admin/groups/:groupId", () => {
-    test("deletes group with correct confirmation", async () => {
+    it("deletes group with correct confirmation", async () => {
       const group = await createTestGroup({ name: "To Delete" });
 
       await assertApiDeleteOk(`/api/admin/groups/${group.id}`, "To Delete");
@@ -28,7 +28,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect(all.map((g) => g.id)).not.toContain(group.id);
     });
 
-    test("resets listings to ungrouped on delete", async () => {
+    it("resets listings to ungrouped on delete", async () => {
       const group = await createTestGroup({ name: "Listing Group" });
       const listing = await createTestListing({
         groupId: group.id,
@@ -72,7 +72,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
         ),
       );
 
-    test("refuses a role below staff with 403 and keeps the group", async () => {
+    it("refuses a role below staff with 403 and keeps the group", async () => {
       const refusals = [
         { make: createTestAgentSession, name: "Agent Proof" },
         { make: createTestEditorSession, name: "Editor Proof" },
@@ -95,7 +95,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       }
     });
 
-    test("admits a manager cookie session", async () => {
+    it("admits a manager cookie session", async () => {
       const group = await createTestGroup({ name: "Manager Proof" });
 
       const response = await deleteAs(

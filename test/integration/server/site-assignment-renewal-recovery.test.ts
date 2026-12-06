@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
@@ -79,7 +79,7 @@ describeWithEnv(
       }
     };
 
-    test("the failing push stub lets every other secret through", async () => {
+    it("the failing push stub lets every other secret through", async () => {
       suite.secretStub.restore();
       using failStub = failingRenewalUrlPush();
       const result = await bunnyCdnApi.setEdgeScriptSecret(
@@ -92,7 +92,7 @@ describeWithEnv(
     });
 
     describe("renewal at site assignment", () => {
-      test("a reversed resend still completes an unprovisioned renewal", async () => {
+      it("a reversed resend still completes an unprovisioned renewal", async () => {
         await createTierListing();
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");
@@ -133,7 +133,7 @@ describeWithEnv(
         expect(afterResend.readOnlyFrom).not.toBe("");
       });
 
-      test("a recovery finishes the provisioning with the term the plan states today", async () => {
+      it("a recovery finishes the provisioning with the term the plan states today", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");
         await createTierListing();
 
@@ -173,7 +173,7 @@ describeWithEnv(
         }
       });
 
-      test("two concurrent recovery resends push one reserved token", async () => {
+      it("two concurrent recovery resends push one reserved token", async () => {
         await createTierListing();
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");
@@ -207,7 +207,7 @@ describeWithEnv(
         }
       });
 
-      test("a resend completes a renewal the first push failed to provision", async () => {
+      it("a resend completes a renewal the first push failed to provision", async () => {
         await createTierListing();
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");

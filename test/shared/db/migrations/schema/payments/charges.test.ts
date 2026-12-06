@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentChargeTable } from "#db/migrations/schema/payments/charges.ts";
 import { sql } from "#db/sql.ts";
 import { refundAuthorityWorkCondition } from "#payment/refund-authority-lifecycle.ts";
@@ -55,7 +55,7 @@ const OPEN_PROVIDER_REFERENCES = [
   ["behind the database owner's symmetric key", "enc:1:a:b"],
 ] as const;
 
-test("is what the money actually taken is made of", () => {
+it("is what the money actually taken is made of", () => {
   const [, table] = paymentChargeTable;
 
   expectSchemaColumns(paymentChargeTable, "payment_charges", [
@@ -86,16 +86,16 @@ test("is what the money actually taken is made of", () => {
 
 describeWithEnv("db > payment charge rules", { db: true }, () => {
   for (const [name, reference] of OPEN_PROVIDER_REFERENCES) {
-    test(`refuses money whose provider name is held ${name}`, async () => {
+    it(`refuses money whose provider name is held ${name}`, async () => {
       await expectRefused(aCharge("plain-index", reference));
     });
   }
 
-  test("accepts a provider name hidden for the owner", async () => {
+  it("accepts a provider name hidden for the owner", async () => {
     await expectAccepted(aCharge("owner-index"));
   });
 
-  test("refuses a provider outside the exhaustive provider set", async () => {
+  it("refuses a provider outside the exhaustive provider set", async () => {
     await expectRefused(
       aCharge("unknown-provider-index", undefined, undefined, {
         provider: "paypal",
@@ -103,24 +103,24 @@ describeWithEnv("db > payment charge rules", { db: true }, () => {
     );
   });
 
-  test("refuses a second authority for the same provider money anywhere", async () => {
+  it("refuses a second authority for the same provider money anywhere", async () => {
     await expectAccepted(aCharge("same-money-index"));
     await expectRefusedAsRepeat(aCharge("same-money-index"));
   });
 
-  test("refuses a second authority for the same callback replay", async () => {
+  it("refuses a second authority for the same callback replay", async () => {
     await expectAccepted(aCharge("first-index", undefined, "replay"));
     await expectRefusedAsRepeat(
       aCharge("second-index", "hyb:1:d:e:f", "replay"),
     );
   });
 
-  test("allows admin commands with no callback replay identity", async () => {
+  it("allows admin commands with no callback replay identity", async () => {
     await expectAccepted(aCharge("first-admin-index"));
     await expectAccepted(aCharge("second-admin-index", "hyb:1:d:e:f"));
   });
 
-  test("refuses invalid or dishonest state mirrors", async () => {
+  it("refuses invalid or dishonest state mirrors", async () => {
     // Each row bends one mirror away from the state the charge claims.
     for (const [index, changed] of [
       ["bad-json-index", { nextActionAt: null, state: "{}" }],

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminSettingsPage } from "#templates/admin/settings.tsx";
 import {
   OWNER_SESSION,
@@ -13,7 +13,7 @@ import { defaultSettingsState } from "./settings-state.ts";
 describe("adminSettingsPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the underline-links checkbox, unchecked by default", () => {
+  it("renders the underline-links checkbox, unchecked by default", () => {
     const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
     assertStringIncludes(html, "Underline links");
     const checkbox =
@@ -22,7 +22,7 @@ describe("adminSettingsPage", () => {
     assert(!checkbox.includes("checked"));
   });
 
-  test("checks the underline-links checkbox when enabled", () => {
+  it("checks the underline-links checkbox when enabled", () => {
     const html = adminSettingsPage(OWNER_SESSION, {
       ...defaultSettingsState(),
       underlineLinks: true,
@@ -31,7 +31,7 @@ describe("adminSettingsPage", () => {
     assertStringIncludes(checkbox?.[0] ?? "", "checked");
   });
 
-  test("shows settings sub-navigation", () => {
+  it("shows settings sub-navigation", () => {
     const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
     expectIncludesAll(html, [
       'href="/admin/settings-advanced"',
@@ -40,7 +40,7 @@ describe("adminSettingsPage", () => {
     ]);
   });
 
-  test("renders the calendar feeds form as markup, not escaped HTML", () => {
+  it("renders the calendar feeds form as markup, not escaped HTML", () => {
     const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
     expectIncludesAll(html, [
       'action="/admin/settings/calendar-feeds"',
@@ -50,7 +50,7 @@ describe("adminSettingsPage", () => {
     assert(!html.includes("&lt;form"));
   });
 
-  test("checks the calendar feeds toggle when enabled", () => {
+  it("checks the calendar feeds toggle when enabled", () => {
     const html = adminSettingsPage(OWNER_SESSION, {
       ...defaultSettingsState(),
       calendarFeedsEnabled: true,
@@ -58,12 +58,12 @@ describe("adminSettingsPage", () => {
     expect(hasCheckedInput(html, "calendarFeedsEnabled", "true")).toBe(true);
   });
 
-  test("hides the booking fee form until a payment provider is chosen", () => {
+  it("hides the booking fee form until a payment provider is chosen", () => {
     const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
     assert(!html.includes('action="/admin/settings/booking-fee"'));
   });
 
-  test("asks for a booking fee percentage between 0 and 10", () => {
+  it("asks for a booking fee percentage between 0 and 10", () => {
     const html = adminSettingsPage(OWNER_SESSION, {
       ...defaultSettingsState(),
       bookingFee: "2.5",

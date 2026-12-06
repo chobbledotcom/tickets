@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   initFormSubmitDisable,
   initNavigationLoading,
@@ -44,7 +44,7 @@ describe("form submit protection", () => {
   });
 
   for (const added of ["before", "after"] as const) {
-    test(`locks a form added ${added} initialisation after its native submit`, () => {
+    it(`locks a form added ${added} initialisation after its native submit`, () => {
       const { flush, window } = page(added === "before" ? FORM : "");
       initFormSubmitDisable();
       if (added === "after") document.body.innerHTML = FORM;
@@ -68,7 +68,7 @@ describe("form submit protection", () => {
   for (const html of [
     '<form method="GET"><input><button type="submit">Search</button></form>',
   ]) {
-    test(`leaves the form's own behaviour intact for ${html}`, () => {
+    it(`leaves the form's own behaviour intact for ${html}`, () => {
       const { flush, window } = page(html);
       initFormSubmitDisable();
       const submit = new window.Event("submit", {
@@ -83,7 +83,7 @@ describe("form submit protection", () => {
   }
 
   for (const cancelledAt of ["form", "document"] as const) {
-    test(`keeps controls usable when the submit is cancelled at the ${cancelledAt}`, () => {
+    it(`keeps controls usable when the submit is cancelled at the ${cancelledAt}`, () => {
       const { flush, window } = page();
       initFormSubmitDisable();
       const form = requireElement<HTMLFormElement>(document, "form");
@@ -100,7 +100,7 @@ describe("form submit protection", () => {
     });
   }
 
-  test("leaves controls usable when a non-form emits a submit event", () => {
+  it("leaves controls usable when a non-form emits a submit event", () => {
     const { flush, window } = page();
     initFormSubmitDisable();
     const submit = new window.Event("submit", {
@@ -113,7 +113,7 @@ describe("form submit protection", () => {
     expect(controls()).toEqual({ name: false, save: false });
   });
 
-  test("unlocks POST controls only after a back or forward restore", () => {
+  it("unlocks POST controls only after a back or forward restore", () => {
     const { flush, window } = page(
       `${FORM}<form method="GET"><input disabled></form>`,
     );
@@ -139,7 +139,7 @@ describe("form submit protection", () => {
     ).toBe(true);
   });
 
-  test("marks the clicked submitter and form aria-busy on POST, and clears both on bfcache restore", () => {
+  it("marks the clicked submitter and form aria-busy on POST, and clears both on bfcache restore", () => {
     const html =
       '<form method="POST"><button id="save" type="submit">Save</button><button id="save-new" type="submit">Save and add</button></form>';
     const { flush, window } = page(html);
@@ -168,7 +168,7 @@ describe("form submit protection", () => {
     expect(saveNew.getAttribute("aria-busy")).toBeNull();
   });
 
-  test("falls back to the first enabled submit button when submitter is absent", () => {
+  it("falls back to the first enabled submit button when submitter is absent", () => {
     const html =
       '<form method="POST"><button id="plain" type="button">Cancel</button><button id="off" type="submit" disabled>Off</button><button id="primary">Save</button></form>';
     const { flush, window } = page(html);
@@ -192,7 +192,7 @@ describe("form submit protection", () => {
     );
   });
 
-  test("still marks a POST form busy when it holds no submit button", () => {
+  it("still marks a POST form busy when it holds no submit button", () => {
     const { flush, window } = page(
       '<form method="POST"><input name="x"></form>',
     );
@@ -208,7 +208,7 @@ describe("form submit protection", () => {
     expect(form.getAttribute("aria-busy")).toBe("true");
   });
 
-  test("leaves aria-busy unset when submit is cancelled or on a GET form", () => {
+  it("leaves aria-busy unset when submit is cancelled or on a GET form", () => {
     const { flush, window } = page(
       '<form method="GET"><button type="submit">Filter</button></form>',
     );
@@ -273,7 +273,7 @@ describe("delayed page navigation loading indicator", () => {
     return { click, flush, runTimers, scheduled, window };
   };
 
-  test("waits for the delay before showing the top bar on a navigating link click", () => {
+  it("waits for the delay before showing the top bar on a navigating link click", () => {
     const { click, flush, runTimers, scheduled } = navPage(
       '<a href="/admin/attendees"><span>Attendees</span></a>',
     );
@@ -295,7 +295,7 @@ describe("delayed page navigation loading indicator", () => {
     );
   });
 
-  test("triggers the delayed top bar on a navigating GET form submit", () => {
+  it("triggers the delayed top bar on a navigating GET form submit", () => {
     const { flush, runTimers, window } = navPage(
       '<form><button type="submit">Search</button></form>',
     );
@@ -312,7 +312,7 @@ describe("delayed page navigation loading indicator", () => {
     );
   });
 
-  test("ignores non-navigating submits and non-element targets", () => {
+  it("ignores non-navigating submits and non-element targets", () => {
     const { flush, runTimers, scheduled, window } = navPage(
       '<form id="post" method="POST"><button type="submit">Go</button></form>' +
         '<form id="blank-get" method="GET" target="_blank"><button type="submit">Pop</button></form>' +
@@ -347,7 +347,7 @@ describe("delayed page navigation loading indicator", () => {
   });
 
   for (const clearEvent of ["pagehide", "pageshow", "escape"] as const) {
-    test(`clears pending and active loading state on ${clearEvent}`, () => {
+    it(`clears pending and active loading state on ${clearEvent}`, () => {
       const { click, flush, runTimers, scheduled, window } = navPage(
         '<a href="/admin/attendees">Attendees</a>',
       );
@@ -386,7 +386,7 @@ describe("delayed page navigation loading indicator", () => {
     });
   }
 
-  test("replaces an earlier pending timer when a second navigating link is clicked", () => {
+  it("replaces an earlier pending timer when a second navigating link is clicked", () => {
     const { click, flush, scheduled } = navPage(
       '<a id="a" href="/admin/a">A</a><a id="b" href="/admin/b">B</a>',
     );
@@ -398,7 +398,7 @@ describe("delayed page navigation loading indicator", () => {
     expect(scheduled.size).toBe(1);
   });
 
-  test("ignores prevented clicks, modified clicks, downloads, anchors, and non-Escape keys", () => {
+  it("ignores prevented clicks, modified clicks, downloads, anchors, and non-Escape keys", () => {
     const { click, flush, runTimers, scheduled, window } = navPage(
       '<a id="prevented" href="/admin/x">X</a>' +
         '<a id="csv" href="/admin/listings/csv">CSV</a>' +

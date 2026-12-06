@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 
 /** One table row: the test name, the inputs the subject reads, and the one
  *  result each of them must give. */
@@ -19,7 +19,7 @@ export const testCases = <Input, Output>(
   subject: (input: Input) => Output,
 ): void => {
   for (const [name, inputs, expected] of cases) {
-    test(name, () => {
+    it(name, () => {
       for (const input of inputs) {
         expect(subject(input)).toEqual(expected);
       }

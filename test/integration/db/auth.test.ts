@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { importPrivateKey } from "#crypto/hybrid.ts";
@@ -70,13 +70,13 @@ describeWithEnv("db > auth", { db: true }, () => {
   };
 
   describe("admin password", () => {
-    test("verifyUserPassword returns hash for correct password", () =>
+    it("verifyUserPassword returns hash for correct password", () =>
       assertAdminPasswordVerifies());
 
-    test("verifyUserPassword returns null for wrong password", () =>
+    it("verifyUserPassword returns null for wrong password", () =>
       assertAdminPasswordRejects());
 
-    test("updateUserPassword re-wraps DATA_KEY with new KEK", async () => {
+    it("updateUserPassword re-wraps DATA_KEY with new KEK", async () => {
       const { after, before } = await changeAdminPassword("newpassword456");
 
       expect(after.wrappedDataKey).not.toBe(before.wrappedDataKey);
@@ -90,7 +90,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       );
     });
 
-    test("updateUserPassword fails with wrong old password", async () => {
+    it("updateUserPassword fails with wrong old password", async () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(user).not.toBeNull();
 
@@ -113,7 +113,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       );
     });
 
-    test("password change allows decryption of both old and new attendee records", async () => {
+    it("password change allows decryption of both old and new attendee records", async () => {
       const newPassword = "newpassword456";
 
       const listing = await createTestListing({
@@ -192,7 +192,7 @@ describeWithEnv("db > auth", { db: true }, () => {
   });
 
   describe("updateUserPassword invalidates sessions", () => {
-    test("updates password and invalidates all sessions", async () => {
+    it("updates password and invalidates all sessions", async () => {
       await createLiveSessions(["session1", "session2"]);
 
       const { after: updatedUser } =
@@ -214,12 +214,12 @@ describeWithEnv("db > auth", { db: true }, () => {
   });
 
   describe("rate limiting", () => {
-    test("login limiter returns false for new IP", async () => {
+    it("login limiter returns false for new IP", async () => {
       const limited = await loginLimiter.isLimited("192.168.1.1");
       expect(limited).toBe(false);
     });
 
-    test("login limiter records attempts", async () => {
+    it("login limiter records attempts", async () => {
       const locked1 = await loginLimiter.record("192.168.1.2");
       expect(locked1).toBe(false);
 
@@ -227,7 +227,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       expect(locked2).toBe(false);
     });
 
-    test("stores login attempts under the unprefixed IP hash", async () => {
+    it("stores login attempts under the unprefixed IP hash", async () => {
       const ip = "192.168.1.8";
       await loginLimiter.record(ip);
 
@@ -237,7 +237,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       expect(row.rows).toEqual([{ attempts: 1 }]);
     });
 
-    test("login limiter locks at the configured attempt limit", async () => {
+    it("login limiter locks at the configured attempt limit", async () => {
       for (let i = 0; i < MAX_LOGIN_ATTEMPTS - 1; i++) {
         const locked = await loginLimiter.record("192.168.1.3");
         expect(locked).toBe(false);
@@ -247,11 +247,11 @@ describeWithEnv("db > auth", { db: true }, () => {
       expect(locked).toBe(true);
     });
 
-    test("login limiter returns true when locked", async () => {
+    it("login limiter returns true when locked", async () => {
       expect(await lockOut("192.168.1.4")).toBe(true);
     });
 
-    test("clearLoginAttempts clears attempts", async () => {
+    it("clearLoginAttempts clears attempts", async () => {
       const ip = "192.168.1.5";
       expect(await lockOut(ip)).toBe(true);
 
@@ -260,7 +260,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       expect(await loginLimiter.isLimited(ip)).toBe(false);
     });
 
-    test("login limiter clears expired lockout", async () => {
+    it("login limiter clears expired lockout", async () => {
       const ip = "192.168.1.6";
       const ipHash = await hmacHash(ip);
       await getDb().execute(
@@ -278,7 +278,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       expect(row.rows).toEqual([]);
     });
 
-    test("login limiter returns false for attempts below max without lockout", async () => {
+    it("login limiter returns false for attempts below max without lockout", async () => {
       const ip = "192.168.1.7";
       await getDb().execute(
         insertInto(tables.login_attempts, {
@@ -292,7 +292,7 @@ describeWithEnv("db > auth", { db: true }, () => {
       expect(await loginLimiter.record(ip)).toBe(true);
     });
 
-    test("login limiter resets expired lockout and returns false", async () => {
+    it("login limiter resets expired lockout and returns false", async () => {
       const ip = "192.168.99.1";
 
       expect(await lockOut(ip)).toBe(true);

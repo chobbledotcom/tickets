@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   childAddOnError,
@@ -30,7 +30,7 @@ const cabin = (over: Partial<EdgeListing> = {}): EdgeListing =>
   });
 
 describe("childAddOnError", () => {
-  test("resolves to real copy naming the add-on and the child, not a raw key", () => {
+  it("resolves to real copy naming the add-on and the child, not a raw key", () => {
     const message = childAddOnError("Face Paint", "Bouncy Castle");
     expectIncludesAll(message, ["Face Paint", "Bouncy Castle"]);
     assert(!message.includes("children_err"));
@@ -38,41 +38,41 @@ describe("childAddOnError", () => {
 });
 
 describe("scopeReachesPage", () => {
-  test("a whole-order scope reaches every page", () => {
+  it("a whole-order scope reaches every page", () => {
     expect(scopeReachesPage(null, new Set())).toBe(true);
   });
 
-  test("a listing scope reaches a page that shares one of its ids", () => {
+  it("a listing scope reaches a page that shares one of its ids", () => {
     expect(scopeReachesPage([7, 8], new Set([8, 9]))).toBe(true);
     expect(scopeReachesPage([7], new Set([8, 9]))).toBe(false);
   });
 });
 
 describe("scopeIsChildDeadEnd", () => {
-  test("a whole-order add-on is never a dead end", () => {
+  it("a whole-order add-on is never a dead end", () => {
     // A null scope means the add-on loads on every page, so no listing choice
     // takes it away.
     expect(scopeIsChildDeadEnd(null, new Set([5]), new Set())).toBe(false);
   });
 
-  test("a scope that names no hidden child is never a dead end", () => {
+  it("a scope that names no hidden child is never a dead end", () => {
     // Listing 5 keeps its own page. The add-on stays reachable there, whatever
     // the parent pages hold.
     expect(scopeIsChildDeadEnd([5], new Set([9]), new Set())).toBe(false);
   });
 
-  test("a scope of one hidden child with no page left is a dead end", () => {
+  it("a scope of one hidden child with no page left is a dead end", () => {
     expect(scopeIsChildDeadEnd([5], new Set([5]), new Set())).toBe(true);
   });
 
-  test("one live page in the scope rescues the hidden child", () => {
+  it("one live page in the scope rescues the hidden child", () => {
     expect(scopeIsChildDeadEnd([5, 6], new Set([5]), new Set([6]))).toBe(false);
   });
 });
 
 describe("durationsCompatible", () => {
   describe("both customisable", () => {
-    test("compatible when their day-count ranges overlap", () => {
+    it("compatible when their day-count ranges overlap", () => {
       const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
@@ -86,7 +86,7 @@ describe("durationsCompatible", () => {
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
-    test("incompatible when their day-count ranges don't overlap", () => {
+    it("incompatible when their day-count ranges don't overlap", () => {
       const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
@@ -102,7 +102,7 @@ describe("durationsCompatible", () => {
   });
 
   describe("customisable child, fixed (non-daily) parent", () => {
-    test("compatible when the child prices the parent's fixed 1-day span", () => {
+    it("compatible when the child prices the parent's fixed 1-day span", () => {
       const parent = edgeListing({ listingType: "standard" });
       const child = edgeListing({
         customisableDays: true,
@@ -112,7 +112,7 @@ describe("durationsCompatible", () => {
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
-    test("incompatible when the child has no price for that span", () => {
+    it("incompatible when the child has no price for that span", () => {
       const parent = edgeListing({ listingType: "standard" });
       const child = edgeListing({
         customisableDays: true,
@@ -124,7 +124,7 @@ describe("durationsCompatible", () => {
   });
 
   describe("customisable child, fixed daily parent", () => {
-    test("compatible when the child prices the parent's own duration", () => {
+    it("compatible when the child prices the parent's own duration", () => {
       const parent = edgeListing({
         durationDays: 4,
         listingType: "daily",
@@ -137,7 +137,7 @@ describe("durationsCompatible", () => {
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
-    test("incompatible when the child has no price for the parent's duration", () => {
+    it("incompatible when the child has no price for the parent's duration", () => {
       const parent = edgeListing({
         durationDays: 4,
         listingType: "daily",
@@ -151,7 +151,7 @@ describe("durationsCompatible", () => {
     });
   });
 
-  test("a plain standard (non-daily, non-customisable) child fits under any parent", () => {
+  it("a plain standard (non-daily, non-customisable) child fits under any parent", () => {
     const child = edgeListing({
       customisableDays: false,
       listingType: "standard",
@@ -167,7 +167,7 @@ describe("durationsCompatible", () => {
   });
 
   describe("fixed daily child, customisable parent", () => {
-    test("compatible when the parent's range includes the child's duration", () => {
+    it("compatible when the parent's range includes the child's duration", () => {
       const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
@@ -177,7 +177,7 @@ describe("durationsCompatible", () => {
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
-    test("incompatible when the parent's range excludes the child's duration", () => {
+    it("incompatible when the parent's range excludes the child's duration", () => {
       const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
@@ -189,19 +189,19 @@ describe("durationsCompatible", () => {
   });
 
   describe("fixed daily child, fixed parent", () => {
-    test("compatible when the durations match exactly", () => {
+    it("compatible when the durations match exactly", () => {
       const parent = edgeListing({ durationDays: 3, listingType: "daily" });
       const child = edgeListing({ durationDays: 3, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
-    test("incompatible when the durations differ", () => {
+    it("incompatible when the durations differ", () => {
       const parent = edgeListing({ durationDays: 3, listingType: "daily" });
       const child = edgeListing({ durationDays: 4, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(false);
     });
 
-    test("a non-daily parent's fixed duration is always 1, regardless of its own duration_days", () => {
+    it("a non-daily parent's fixed duration is always 1, regardless of its own duration_days", () => {
       const parent = edgeListing({ durationDays: 10, listingType: "standard" });
       const child = edgeListing({ durationDays: 1, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(true);
@@ -213,7 +213,7 @@ describe("durationsCompatible", () => {
 });
 
 describe("edgeFieldError", () => {
-  test("null when the edge is fully compatible", () => {
+  it("null when the edge is fully compatible", () => {
     const parent = edgeListing({ name: "Parent" });
     const child = edgeListing({ name: "Child" });
     expect(edgeFieldError(parent, child)).toBeNull();
@@ -252,14 +252,14 @@ describe("edgeFieldError", () => {
   ];
 
   for (const [rule, parent, child, blamed] of blamedNameCases) {
-    test(`the ${rule} error resolves to real copy naming '${blamed}', not a raw i18n key`, () => {
+    it(`the ${rule} error resolves to real copy naming '${blamed}', not a raw i18n key`, () => {
       const message = edgeFieldError(parent, child);
       assertStringIncludes(message ?? "", `'${blamed}'`);
       assert(!(message ?? "").includes("children_err"));
     });
   }
 
-  test("the parent-renewal error when the parent is a renewal tier", () => {
+  it("the parent-renewal error when the parent is a renewal tier", () => {
     const parent = edgeListing({ monthsPerUnit: 1, name: "Membership" });
     const child = edgeListing({ name: "Child" });
     expect(edgeFieldError(parent, child)).toBe(
@@ -267,7 +267,7 @@ describe("edgeFieldError", () => {
     );
   });
 
-  test("the child-renewal error when the child is a renewal tier", () => {
+  it("the child-renewal error when the child is a renewal tier", () => {
     const parent = edgeListing({ name: "Parent" });
     const child = edgeListing({ monthsPerUnit: 1, name: "Membership" });
     expect(edgeFieldError(parent, child)).toBe(
@@ -275,7 +275,7 @@ describe("edgeFieldError", () => {
     );
   });
 
-  test("the daily error when a daily child sits under a non-daily parent", () => {
+  it("the daily error when a daily child sits under a non-daily parent", () => {
     const parent = edgeListing({ listingType: "standard", name: "Parent" });
     const child = edgeListing({ listingType: "daily", name: "Cabin" });
     expect(edgeFieldError(parent, child)).toBe(
@@ -283,7 +283,7 @@ describe("edgeFieldError", () => {
     );
   });
 
-  test("a daily child under a daily parent passes the daily check", () => {
+  it("a daily child under a daily parent passes the daily check", () => {
     const parent = edgeListing({
       durationDays: 3,
       listingType: "daily",
@@ -377,7 +377,7 @@ describe("edgeFieldError", () => {
   ];
 
   for (const [scenario, parent, child, offered, priced] of durationErrorCases) {
-    test(`the duration error, ${scenario}`, () => {
+    it(`the duration error, ${scenario}`, () => {
       expect(edgeFieldError(parent, child)).toBe(
         t("listings_table.children_err_child_duration", {
           name: "Cabin",
@@ -388,7 +388,7 @@ describe("edgeFieldError", () => {
     });
   }
 
-  test("the parent-renewal check wins over every other violation", () => {
+  it("the parent-renewal check wins over every other violation", () => {
     const parent = edgeListing({ monthsPerUnit: 1, name: "Parent" });
     const child = edgeListing({
       listingType: "daily",
@@ -400,7 +400,7 @@ describe("edgeFieldError", () => {
     );
   });
 
-  test("the child-renewal check wins over the daily and duration checks", () => {
+  it("the child-renewal check wins over the daily and duration checks", () => {
     const parent = edgeListing({ listingType: "standard", name: "Parent" });
     const child = edgeListing({
       listingType: "daily",
@@ -412,7 +412,7 @@ describe("edgeFieldError", () => {
     );
   });
 
-  test("the daily check wins over the duration check", () => {
+  it("the daily check wins over the duration check", () => {
     // Also incompatible on duration (5 vs the non-daily parent's fixed 1),
     // but the daily mismatch is checked first.
     const parent = edgeListing({ listingType: "standard", name: "Parent" });
@@ -465,7 +465,7 @@ describe("edgeFieldError", () => {
       "",
     ],
   ] as const) {
-    test(description, () => {
+    it(description, () => {
       expect(edgeFieldError(parent, underpricingParent)).toBe(
         durationRefusal(underpricingParent, offered),
       );

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -33,7 +33,7 @@ const stageDue = async (id: string, when?: string): Promise<void> => {
 describeWithEnv("sumup recovery run", { db: true }, () => {
   const errors = setupErrorSpy();
   const debug = useDebugLogSpy();
-  test("asks about nothing when nothing is due", async () => {
+  it("asks about nothing when nothing is due", async () => {
     const read = withUnreachableSumup();
     try {
       expect(await runSumupRecovery()).toBe(false);
@@ -43,7 +43,7 @@ describeWithEnv("sumup recovery run", { db: true }, () => {
     }
   });
 
-  test("does not ask to run again after a part-filled batch", async () => {
+  it("does not ask to run again after a part-filled batch", async () => {
     // Only a full batch means there may be more waiting behind it.
     await stageDue("co_one");
     const read = withUnreachableSumup();
@@ -55,7 +55,7 @@ describeWithEnv("sumup recovery run", { db: true }, () => {
     }
   });
 
-  test("asks to run again after a full batch", async () => {
+  it("asks to run again after a full batch", async () => {
     for (let index = 0; index < SUMUP_RECOVERY_BATCH; index++) {
       await stageDue(`co_full_${index}`);
     }
@@ -68,7 +68,7 @@ describeWithEnv("sumup recovery run", { db: true }, () => {
     }
   });
 
-  test("moves every checkout it took, not just the first", async () => {
+  it("moves every checkout it took, not just the first", async () => {
     await stageDue("co_a");
     await stageDue("co_b");
     const read = withUnreachableSumup();
@@ -87,7 +87,7 @@ describeWithEnv("sumup recovery run", { db: true }, () => {
     }
   });
 
-  test("keeps asking about the rows behind one that keeps failing", async () => {
+  it("keeps asking about the rows behind one that keeps failing", async () => {
     // The oldest row blows up on every read: without a catch it stays first
     // in line forever and nothing behind it is ever asked about.
     await stageDue("co_poison", "1999-01-01T00:00:00.000Z");
@@ -115,7 +115,7 @@ describeWithEnv("sumup recovery run", { db: true }, () => {
     }
   });
 
-  test("lets another runner's answer stand when it wins the row", async () => {
+  it("lets another runner's answer stand when it wins the row", async () => {
     await stageDue("co_race");
     const read = stub(sumupApi, "readCheckoutById", async () => {
       // Another runner answers the row while this one is out asking.

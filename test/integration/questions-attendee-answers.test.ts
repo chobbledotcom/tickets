@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import {
@@ -58,7 +58,7 @@ const textAnswersOf = async (attendeeId: number) =>
 
 describeWithEnv("custom questions", { db: true }, () => {
   describe("createAttendee helper", () => {
-    test("throws when the listing has no capacity", async () => {
+    it("throws when the listing has no capacity", async () => {
       const listing = await createTestListing({ maxAttendees: 0 });
       await expect(createAttendee(listing.id)).rejects.toThrow(
         "Failed to create attendee",
@@ -76,7 +76,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       return { attendee, q };
     };
 
-    test("saves and retrieves attendee answers", async () => {
+    it("saves and retrieves attendee answers", async () => {
       const q = await createQuestion("Size?");
       const a1 = await addAnswer(q.id, 0, "Small");
       await addAnswer(q.id, 1, "Large");
@@ -92,7 +92,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(batch.get(attendee.id)).toEqual([a1.id]);
     });
 
-    test("batch retrieval for multiple attendees", async () => {
+    it("batch retrieval for multiple attendees", async () => {
       const { a1, a2 } = await createQuestionWithAnswerPair("Size?", [
         "Small",
         "Large",
@@ -112,12 +112,12 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(batch.get(att2.id)).toEqual([a2.id]);
     });
 
-    test("empty batch for no attendees", async () => {
+    it("empty batch for no attendees", async () => {
       const batch = await getAttendeeAnswersBatch([], { texts: false });
       expect(batch.size).toBe(0);
     });
 
-    test("getListingChoiceAnswerMap scopes answers to one listing's attendees", async () => {
+    it("getListingChoiceAnswerMap scopes answers to one listing's attendees", async () => {
       const q = await createQuestion("Size?");
       const a1 = await addAnswer(q.id, 0, "Small");
       const listing = await createTestListing();
@@ -132,25 +132,25 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(map.get(mine.id)).toEqual([a1.id]);
     });
 
-    test("getListingChoiceAnswerMap is empty for a listing with no answers", async () => {
+    it("getListingChoiceAnswerMap is empty for a listing with no answers", async () => {
       const listing = await createTestListing();
       await createAttendee(listing.id);
       const map = await getListingChoiceAnswerMap(listing.id);
       expect(map.size).toBe(0);
     });
 
-    test("saveAttendeeAnswers does nothing for an empty map", async () => {
+    it("saveAttendeeAnswers does nothing for an empty map", async () => {
       // No error thrown, no batch executed
       await expect(saveAttendeeAnswers(new Map())).resolves.toBe(undefined);
     });
 
-    test("saveAttendeeAnswers skips inserts for an answerless attendee", async () => {
+    it("saveAttendeeAnswers skips inserts for an answerless attendee", async () => {
       await saveAttendeeAnswers(new Map([[1, []]]));
       const after = await getAttendeeAnswersBatch([1], { texts: false });
       expect(after.has(1)).toBe(false);
     });
 
-    test("saveAttendeeAnswers skips answer ids whose answer was deleted", async () => {
+    it("saveAttendeeAnswers skips answer ids whose answer was deleted", async () => {
       // An answer (and its question) can be removed between checkout and
       // finalize. A dangling answer id is dropped rather than throwing, so an
       // already-captured payment's finalize still completes instead of failing
@@ -162,7 +162,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(after.has(att.id)).toBe(false);
     });
 
-    test("saveAttendeeAnswers replaces existing answers atomically", async () => {
+    it("saveAttendeeAnswers replaces existing answers atomically", async () => {
       const { a2, att } = await seedAttendeeHoldingRed();
 
       await saveAttendeeAnswers(new Map([[att.id, [a2.id]]]));
@@ -170,7 +170,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await choiceAnswersFor(att)).toEqual([a2.id]);
     });
 
-    test("saveAttendeeAnswers rolls back the DELETE when the INSERT fails", async () => {
+    it("saveAttendeeAnswers rolls back the DELETE when the INSERT fails", async () => {
       // Regression for the CodeRabbit gap on PR #1678: the delete and insert
       // used to be two committed batches, so an INSERT failure after the DELETE
       // committed left the attendee with no answers at all. Now the whole save
@@ -192,7 +192,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await choiceAnswersFor(att)).toEqual([a1.id]);
     });
 
-    test("saveAttendeeAnswers rollback preserves a FREE-TEXT answer, not just choice ids", async () => {
+    it("saveAttendeeAnswers rollback preserves a FREE-TEXT answer, not just choice ids", async () => {
       // The choice-only rollback test above can't catch free-text loss: a
       // free-text answer is interned into the strings table and referenced by
       // string_id, so a non-atomic delete-then-insert that drops the text row
@@ -225,7 +225,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       );
     });
 
-    test("saves text-only answers and decrypts them for editing", async () => {
+    it("saves text-only answers and decrypts them for editing", async () => {
       const { attendee, q } = await seedFreeTextQuestion();
 
       await saveTextAnswers(attendee.id, [
@@ -242,7 +242,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(Number.isNaN(Date.parse(strings[0]!.created))).toBe(false);
     });
 
-    test("deduplicates repeated text answers by question before saving", async () => {
+    it("deduplicates repeated text answers by question before saving", async () => {
       const { attendee, q } = await seedFreeTextQuestion();
 
       await saveTextAnswers(attendee.id, [
@@ -256,7 +256,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await stringUsedCounts()).toEqual([1]);
     });
 
-    test("re-saving an unchanged sole-user text answer keeps it readable", async () => {
+    it("re-saving an unchanged sole-user text answer keeps it readable", async () => {
       // Regression: strings used to be resolved before the per-attendee delete,
       // so a sole user re-saving the same text had its string dropped by the
       // delete trigger and the re-insert pointed at a now-missing row.
@@ -270,7 +270,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(textAnswers.get(q.id)).toBe("Keep me");
     });
 
-    test("deduplicates identical text answers and leaves freed rows for the pruner", async () => {
+    it("deduplicates identical text answers and leaves freed rows for the pruner", async () => {
       const q = await createQuestion("Dietary needs?", {
         displayType: "free_text",
       });
@@ -308,7 +308,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await queryAll(sql`SELECT id FROM strings`)).toEqual([]);
     });
 
-    test("skips a text answer whose question was deleted at finalize", async () => {
+    it("skips a text answer whose question was deleted at finalize", async () => {
       // A free-text question can be deleted between checkout and finalize; the
       // signed metadata still references it, but inserting would create an
       // orphan row whose plaintext the admin UI can never surface, so it is
@@ -323,7 +323,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(texts.size).toBe(0);
     });
 
-    test("reads only the answers for the whole booking, and none of the answers for each listing", async () => {
+    it("reads only the answers for the whole booking, and none of the answers for each listing", async () => {
       const listing = await createTestListing({ name: "Disco A" });
       const att = await createAttendee(listing.id);
       const note = await createQuestion("Note", { displayType: "free_text" });
@@ -346,7 +346,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       ).toEqual(new Map([[note.id, "Nut allergy"]]));
     });
 
-    test("saveAttendeeAnswers with empty answerIds clears answers", async () => {
+    it("saveAttendeeAnswers with empty answerIds clears answers", async () => {
       const q = await createQuestion("Colour?");
       const a1 = await addAnswer(q.id, 0, "Red");
 

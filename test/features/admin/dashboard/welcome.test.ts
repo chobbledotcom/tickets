@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -55,7 +55,7 @@ const bannerHtml = (html: string): string =>
   );
 
 describeWithEnv("admin dashboard welcome", { db: true }, () => {
-  test("hides the banner while the settings store holds no welcome key", async () => {
+  it("hides the banner while the settings store holds no welcome key", async () => {
     await forgetWelcomeKey();
     expect(await storedWelcome()).toBeNull();
     const html = await (await adminGet("/admin/")).text();
@@ -63,14 +63,14 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     assertStringIncludes(html, "Add Listing");
   });
 
-  test("keeps the welcome message hidden once the site stores it as off", async () => {
+  it("keeps the welcome message hidden once the site stores it as off", async () => {
     await settings.setRaw(CONFIG_KEYS.WELCOME_ENABLED, "false");
     const html = await (await adminGet("/admin/")).text();
     assert(!html.includes(BANNER_MARK));
     assertStringIncludes(html, "Add Listing");
   });
 
-  test("shows the owner the welcome steps and the Got it button", async () => {
+  it("shows the owner the welcome steps and the Got it button", async () => {
     // The test store is one the setup ceremony just ran, so the message is on.
     const banner = bannerHtml(await (await adminGet("/admin/")).text());
     expectIncludesAll(banner, [
@@ -86,7 +86,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     expectIncludesAll(banner, ["Got it", 'action="/admin/welcome/dismiss"']);
   });
 
-  test("keeps the whole banner inside the dismiss form and the steps in one prose block", async () => {
+  it("keeps the whole banner inside the dismiss form and the steps in one prose block", async () => {
     const banner = bannerHtml(await (await adminGet("/admin/")).text());
     const formStart = banner.indexOf('action="/admin/welcome/dismiss"');
     const proseStart = banner.indexOf('<div class="prose">');
@@ -103,7 +103,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     expect(banner.indexOf("Got it")).toBeGreaterThan(proseEnd);
   });
 
-  test("shows a manager the dashboard without the welcome message", async () => {
+  it("shows a manager the dashboard without the welcome message", async () => {
     const cookie = await createTestManagerSession();
     const html = await (await awaitTestRequest("/admin/", { cookie })).text();
     assertStringIncludes(html, "Add Listing");
@@ -111,7 +111,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     assert(!html.includes("Got it"));
   });
 
-  test("sends an editor to the listings page without the welcome message", async () => {
+  it("sends an editor to the listings page without the welcome message", async () => {
     const { cookie } = await createTestEditorSession();
     const landing = await awaitTestRequest("/admin/", { cookie });
     expect(landing.status).toBe(302);
@@ -123,7 +123,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     assert(!html.includes("Got it"));
   });
 
-  test("stores the dismissal for later logins", async () => {
+  it("stores the dismissal for later logins", async () => {
     assertStringIncludes(await (await adminGet("/admin/")).text(), BANNER_MARK);
 
     const response = await postDismiss(
@@ -142,14 +142,14 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     assert(!htmlAfter.includes(BANNER_MARK));
   });
 
-  test("refuses the dismissal without a valid CSRF token", async () => {
+  it("refuses the dismissal without a valid CSRF token", async () => {
     const storedBefore = await storedWelcome();
     const response = await postDismiss(await testCookie(), "not-a-token");
     expect(response.status).toBe(403);
     expect(await storedWelcome()).toBe(storedBefore);
   });
 
-  test("refuses the dismissal to a role the route does not declare", async () => {
+  it("refuses the dismissal to a role the route does not declare", async () => {
     const storedBefore = await storedWelcome();
     const cookie = await createTestManagerSession();
     const response = await postDismiss(cookie, await signCsrfToken());
@@ -157,7 +157,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     expect(await storedWelcome()).toBe(storedBefore);
   });
 
-  test("shows the test booking step as plain text while the site is unpublished", async () => {
+  it("shows the test booking step as plain text while the site is unpublished", async () => {
     const html = await (await adminGet("/admin/")).text();
     assertStringIncludes(
       html,
@@ -166,14 +166,14 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     assert(!html.includes('href="/listings"'));
   });
 
-  test("hides the welcome banner in read-only mode", async () => {
+  it("hides the welcome banner in read-only mode", async () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = await (await adminGet("/admin/")).text();
     assert(!html.includes(BANNER_MARK));
     assert(!html.includes("Got it"));
   });
 
-  test("points every welcome step at a page the site serves", async () => {
+  it("points every welcome step at a page the site serves", async () => {
     await enablePublicSite();
     for (const { href } of WELCOME_STEPS) {
       const response = await adminGet(href);

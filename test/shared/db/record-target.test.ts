@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { defineRecordTarget, ITEM_TARGET_COLUMNS } from "#db/record-target.ts";
 import { and, matchesNothing, whereTail } from "#db/select/expression.ts";
 import { sql } from "#db/sql.ts";
@@ -18,30 +18,30 @@ const tablelessTargets = defineRecordTarget({
 });
 
 describe("a record named by its kind and its id", () => {
-  test("names a record of one kind", () => {
+  it("names a record of one kind", () => {
     expect(targets.of("attendee")(7)).toEqual({ id: 7, kind: "attendee" });
   });
 
-  test("gives a record a stable name, and reads it back", () => {
+  it("gives a record a stable name, and reads it back", () => {
     const key = targets.key({ id: 42, kind: "listing" });
 
     expect(key).toBe("listing:42");
     expect(targets.fromKey(key)).toEqual({ id: 42, kind: "listing" });
   });
 
-  test("refuses a name of a kind this domain does not have", () => {
+  it("refuses a name of a kind this domain does not have", () => {
     expect(() => targets.fromKey("group:9" as never)).toThrow(
       "Not the name of a record here: group:9",
     );
   });
 
-  test("refuses a name whose id is not a whole number", () => {
+  it("refuses a name whose id is not a whole number", () => {
     expect(() => targets.fromKey("listing:seven" as never)).toThrow(
       "Not the name of a record here: listing:seven",
     );
   });
 
-  test("drops repeats, keeping the first of each record", () => {
+  it("drops repeats, keeping the first of each record", () => {
     const kept = targets.unique([
       { id: 1, kind: "listing" },
       { id: 1, kind: "attendee" },
@@ -75,13 +75,13 @@ describe("asking for a record's rows", () => {
   ];
 
   for (const { clause, expectedArgs, expectedSql, name } of singleRecordAsks) {
-    test(name, () => {
+    it(name, () => {
       expect(whereTail(clause()).sql).toBe(expectedSql);
       expect(whereTail(clause()).args).toEqual(expectedArgs);
     });
   }
 
-  test("names the table when the read joins", () => {
+  it("names the table when the read joins", () => {
     const where = targets.where({ id: 4, kind: "attendee" }, "note");
 
     expect(whereTail(where).sql).toBe(
@@ -89,7 +89,7 @@ describe("asking for a record's rows", () => {
     );
   });
 
-  test("asks for several records of one kind in one go", () => {
+  it("asks for several records of one kind in one go", () => {
     const where = targets.whereMany("attendee", [4, 5]);
 
     expect(whereTail(where).sql).toBe(
@@ -98,13 +98,13 @@ describe("asking for a record's rows", () => {
     expect(whereTail(where).args).toEqual(["attendee", 4, 5]);
   });
 
-  test("names the table for several records too", () => {
+  it("names the table for several records too", () => {
     expect(whereTail(targets.whereMany("attendee", [4], "note")).sql).toBe(
       " WHERE note.entity_type = ?1 AND note.entity_id IN (?2)",
     );
   });
 
-  test("asking about no records is a question no row can answer", () => {
+  it("asking about no records is a question no row can answer", () => {
     // A reader sees this and skips the round trip. The text stays valid SQL,
     // not `IN ()`, which no database accepts.
     const where = targets.whereMany("attendee", []);
@@ -115,7 +115,7 @@ describe("asking for a record's rows", () => {
     );
   });
 
-  test("keeps another query's own arguments after the kind", () => {
+  it("keeps another query's own arguments after the kind", () => {
     const where = targets.whereChosenBy(
       "attendee",
       sql`SELECT attendee_id FROM listing_attendees WHERE listing_id = ${12}`,
@@ -130,13 +130,13 @@ describe("asking for a record's rows", () => {
 });
 
 describe("checking a record is really there", () => {
-  test("asks the table that kind of record lives in", () => {
+  it("asks the table that kind of record lives in", () => {
     const statement = targets.existsSql("listing", 4);
     expect(statement.sql).toBe("EXISTS (SELECT 1 FROM listings WHERE id = ?1)");
     expect(statement.args).toEqual([4]);
   });
 
-  test("says so loudly when the domain listed no tables", () => {
+  it("says so loudly when the domain listed no tables", () => {
     expect(() => tablelessTargets.existsSql("listing", 1)).toThrow(
       "No table listed for listing records",
     );

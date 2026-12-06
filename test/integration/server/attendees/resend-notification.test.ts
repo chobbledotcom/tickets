@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AttendeeInput } from "#db/attendee-types.ts";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { handleRequest } from "#routes";
@@ -95,7 +95,7 @@ describeWithEnv(
         return body.tickets;
       };
 
-      test("returns 404 for non-existent listing", async () => {
+      it("returns 404 for non-existent listing", async () => {
         const { response } = await adminFormPost(
           "/admin/attendees/1/resend-notification",
           { confirmIdentifier: "John Doe" },
@@ -103,7 +103,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("rejects mismatched attendee name", async () => {
+      it("rejects mismatched attendee name", async () => {
         const { response } = await resendNotificationAction({
           confirmIdentifier: "Wrong Name",
         })();
@@ -111,7 +111,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("does not match"), false);
       });
 
-      test("shows the mismatch error on the page after following the redirect", async () => {
+      it("shows the mismatch error on the page after following the redirect", async () => {
         const { attendee, cookie, csrfToken } = await setupAdminTest();
         const postResponse = await handleRequest(
           mockFormRequest(
@@ -148,7 +148,7 @@ describeWithEnv(
         );
       };
 
-      test("re-sends notification with matching name", async () => {
+      it("re-sends notification with matching name", async () => {
         using webhookFetch = stubFetch(new Response());
         const ctx = await setupAdminTest({
           webhookUrl: "https://example.com/webhook",
@@ -164,7 +164,7 @@ describeWithEnv(
         expect(webhookFetch.calls.length).toBeGreaterThan(0);
       });
 
-      test("logs activity when notification is re-sent", async () => {
+      it("logs activity when notification is re-sent", async () => {
         using _fetch = stubFetch(new Response());
         const ctx = await setupAdminTest({
           webhookUrl: "https://example.com/webhook",
@@ -186,7 +186,7 @@ describeWithEnv(
         );
       });
 
-      test("a package member's resend rehydrates every line of the package", async () => {
+      it("a package member's resend rehydrates every line of the package", async () => {
         // The resend selects ONE member row, but the notification must carry
         // the attendee's whole package — otherwise a hidden package's
         // confirmation collapses to that single row's quantity/price.
@@ -223,7 +223,7 @@ describeWithEnv(
         expect(byName.get("Duo B")).toBe(2);
       });
 
-      test("a standalone multi-booking resend rehydrates every booked line", async () => {
+      it("a standalone multi-booking resend rehydrates every booked line", async () => {
         // A standalone attendee with several bookings is not one line: the
         // resend must carry every line, or the site assignment reads one
         // plan's months against another line's quantity — or misses a plan
@@ -249,7 +249,7 @@ describeWithEnv(
         expect(byName.get("Solo B")).toBe(2);
       });
 
-      test("a package member's resend carries every booking the attendee holds", async () => {
+      it("a package member's resend carries every booking the attendee holds", async () => {
         // One attendee can hold several purchases. A resend that carried only
         // the selected package would never deliver the attendee's other
         // purchases' tickets and never settle their flags, so the resend
@@ -293,7 +293,7 @@ describeWithEnv(
         expect(names).toEqual(["Duo A", "Duo B", "Solo S", "Trio C"]);
       });
 
-      test("a standalone resend carries every booking the attendee holds", async () => {
+      it("a standalone resend carries every booking the attendee holds", async () => {
         // The mirror half: a standalone line's resend also carries the
         // attendee's packages, so no purchase is left unsent and its flags
         // stay owed forever.
@@ -332,7 +332,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a resend assigns the site a later plan line bought", async () => {
+      it("a resend assigns the site a later plan line bought", async () => {
         // The out-of-stock repair tells the operator to resend from the
         // attendee page. The attendee page loads the FIRST booking, which
         // here is a non-plan line — the resend must still reach the plan

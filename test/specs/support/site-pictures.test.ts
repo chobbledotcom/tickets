@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectFooterPicture,
   expectProsePicture,
@@ -22,25 +22,25 @@ describe("the site picture helpers", () => {
       siteImage: { alt: "A sunny field", filename: "field.png", id: 3 },
     }) as TicketsWorld;
 
-  test("shows the picture at its own address, with the owner's words", () => {
+  it("shows the picture at its own address, with the owner's words", () => {
     expect(sitePictureTag(worldWithPicture())).toBe(
       '<img src="/image/field.png" alt="A sunny field">',
     );
   });
 
-  test("places the picture in the owner's text", () => {
+  it("places the picture in the owner's text", () => {
     expect(textWithSitePicture(worldWithPicture())).toBe(
       "Have a look. ![A sunny field](img#3)",
     );
   });
 
-  test("places the story's picture after the owner's words", () => {
+  it("places the story's picture after the owner's words", () => {
     expect(wordsWithSitePicture(worldWithPicture(), "Doors open Friday.")).toBe(
       "Doors open Friday.\n\n![A sunny field](img#3)",
     );
   });
 
-  test("slices out the page's footer region", () => {
+  it("slices out the page's footer region", () => {
     expect(
       footerHtml(
         '<main>words</main><footer class="site-footer"><p>footer words</p></footer>',
@@ -48,13 +48,13 @@ describe("the site picture helpers", () => {
     ).toBe('<footer class="site-footer"><p>footer words</p>');
   });
 
-  test("fails loudly when the page shows no footer", () => {
+  it("fails loudly when the page shows no footer", () => {
     expect(() => footerHtml("<main>words</main>")).toThrow(
       "the page renders no site footer",
     );
   });
 
-  test("slices out the page's own words, never the footer's", () => {
+  it("slices out the page's own words, never the footer's", () => {
     expect(
       proseHtml(
         '<main><div class="prose"><p>page words</p></div></main>' +
@@ -63,25 +63,25 @@ describe("the site picture helpers", () => {
     ).toBe('<div class="prose"><p>page words</p></div>');
   });
 
-  test("fails loudly when the page shows no words of its own", () => {
+  it("fails loudly when the page shows no words of its own", () => {
     expect(() =>
       proseHtml('<footer class="site-footer"><p>footer words</p></footer>'),
     ).toThrow("the page renders no words of its own");
   });
 
-  test("fails loudly when the page's own words never close", () => {
+  it("fails loudly when the page's own words never close", () => {
     expect(() =>
       proseHtml('<main><div class="prose"><p>page words</p>'),
     ).toThrow("the page renders no words of its own");
   });
 
-  test("fails loudly when the footer never closes", () => {
+  it("fails loudly when the footer never closes", () => {
     expect(() =>
       footerHtml('<main>words</main><footer class="site-footer"><p>footer'),
     ).toThrow("the page renders no site footer");
   });
 
-  test("reads the story's picture inside the page's footer region", () => {
+  it("reads the story's picture inside the page's footer region", () => {
     expect(() =>
       expectFooterPicture(
         worldWithPicture(),
@@ -91,7 +91,7 @@ describe("the site picture helpers", () => {
     ).not.toThrow();
   });
 
-  test("says so when the footer shows no picture", () => {
+  it("says so when the footer shows no picture", () => {
     expect(() =>
       expectFooterPicture(
         worldWithPicture(),
@@ -100,7 +100,7 @@ describe("the site picture helpers", () => {
     ).toThrow();
   });
 
-  test("says so when a reference is left unresolved anywhere on the page", () => {
+  it("says so when a reference is left unresolved anywhere on the page", () => {
     expect(() =>
       expectFooterPicture(
         worldWithPicture(),
@@ -110,7 +110,7 @@ describe("the site picture helpers", () => {
     ).toThrow();
   });
 
-  test("reads the story's picture in the page's own words", () => {
+  it("reads the story's picture in the page's own words", () => {
     expect(() =>
       expectProsePicture(
         worldWithPicture(),
@@ -121,7 +121,7 @@ describe("the site picture helpers", () => {
     ).not.toThrow();
   });
 
-  test("says so when the picture shows only in the footer", () => {
+  it("says so when the picture shows only in the footer", () => {
     expect(() =>
       expectProsePicture(
         worldWithPicture(),
@@ -132,7 +132,7 @@ describe("the site picture helpers", () => {
     ).toThrow();
   });
 
-  test("says so when a reference is left unresolved in the page's own words", () => {
+  it("says so when a reference is left unresolved in the page's own words", () => {
     expect(() =>
       expectProsePicture(
         worldWithPicture(),
@@ -160,7 +160,7 @@ describe("the site picture helpers", () => {
     ).toThrow();
   };
 
-  test("passes for a page the site answered with the status the story expects", () => {
+  it("passes for a page the site answered with the status the story expects", () => {
     expect(() =>
       footerShowsPicture(
         worldWithPicture(),
@@ -174,7 +174,7 @@ describe("the site picture helpers", () => {
     ).not.toThrow();
   });
 
-  test("says so when the site answered with another status", () => {
+  it("says so when the site answered with another status", () => {
     expectReadToThrow(
       answeredBrowser(
         500,
@@ -183,7 +183,7 @@ describe("the site picture helpers", () => {
     );
   });
 
-  test("says so when the answered page's footer shows no picture", () => {
+  it("says so when the answered page's footer shows no picture", () => {
     expectReadToThrow(
       answeredBrowser(
         200,
@@ -202,7 +202,7 @@ describe("the site picture helpers", () => {
     expect(() => read(worldWithPicture(), browser, words)).toThrow();
   };
 
-  test("reads the story's words and picture in the page's own words", () => {
+  it("reads the story's words and picture in the page's own words", () => {
     expect(() =>
       readShowsProsePicture(
         worldWithPicture(),
@@ -216,7 +216,7 @@ describe("the site picture helpers", () => {
     ).not.toThrow();
   });
 
-  test("says so when the story's read gets another status", () => {
+  it("says so when the story's read gets another status", () => {
     expectReaderToThrow(
       readShowsFooterPicture,
       answeredBrowser(
@@ -228,7 +228,7 @@ describe("the site picture helpers", () => {
     );
   });
 
-  test("says so when the words are not the page's own", () => {
+  it("says so when the words are not the page's own", () => {
     expectReaderToThrow(
       readShowsProsePicture,
       answeredBrowser(

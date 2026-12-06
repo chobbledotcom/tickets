@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > getAttendeeRawByToken", { db: true }, () => {
-  test("returns the raw row a stored token indexes, and null for an unknown one", async () => {
+  it("returns the raw row a stored token indexes, and null for an unknown one", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const made = await attendeesApi.createAttendeeAtomic({
       bookings: [{ listingId: listing.id, quantity: 1 }],

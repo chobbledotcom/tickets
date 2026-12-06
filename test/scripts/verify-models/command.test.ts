@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { prepareArgs } from "#scripts/verify-models/jobs.ts";
 import { COMMAND_TIMEOUT_MS, outputOf } from "#scripts/verify-models/run.ts";
@@ -53,7 +53,7 @@ const stalledCommand = (ignoreTerm: boolean) => {
 };
 
 describe("model child commands", () => {
-  test("exposes garbage collection in each producer child", () => {
+  it("exposes garbage collection in each producer child", () => {
     expect(prepareArgs("Payments", "/work")).toEqual([
       "run",
       "--v8-flags=--expose-gc",
@@ -66,7 +66,7 @@ describe("model child commands", () => {
   });
 
   for (const [kind, timeoutMs] of Object.entries(COMMAND_TIMEOUT_MS)) {
-    test(`stops a stalled ${kind} at its deadline and keeps its output`, async () => {
+    it(`stops a stalled ${kind} at its deadline and keeps its output`, async () => {
       using time = new FakeTime();
       const command = stalledCommand(false);
       using _command = stubDenoCommand(command.Command);
@@ -82,7 +82,7 @@ describe("model child commands", () => {
     });
   }
 
-  test("force-stops a child that ignores the first signal", async () => {
+  it("force-stops a child that ignores the first signal", async () => {
     using time = new FakeTime();
     const command = stalledCommand(true);
     using _command = stubDenoCommand(command.Command);
@@ -96,7 +96,7 @@ describe("model child commands", () => {
     expect(command.signals).toEqual([undefined, "SIGKILL"]);
   });
 
-  test("fails if a child does not exit after the forced stop", async () => {
+  it("fails if a child does not exit after the forced stop", async () => {
     using time = new FakeTime();
     const { child, signals } = stalledChild(() => {});
     using _command = stubDenoCommand(() => ({ spawn: () => child }));
@@ -111,7 +111,7 @@ describe("model child commands", () => {
   });
 
   for (const success of [true, false]) {
-    test(`keeps an ordinary ${success ? "pass" : "failure"} and clears its deadline`, async () => {
+    it(`keeps an ordinary ${success ? "pass" : "failure"} and clears its deadline`, async () => {
       using time = new FakeTime();
       const signals: (Deno.Signal | undefined)[] = [];
       const child = stubChildProcess({
@@ -131,7 +131,7 @@ describe("model child commands", () => {
     });
   }
 
-  test("propagates a failure to start the child", async () => {
+  it("propagates a failure to start the child", async () => {
     const error = new Error("cannot start checker");
     using _command = stubDenoCommand(() => ({
       spawn: () => {

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
@@ -155,7 +155,7 @@ const expectIncompleteReservationHistoryRefused = async (
 
 describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
   describe("single attendee refund", () => {
-    test("refunds a balance-paid attendee whose original row has no payment id", async () => {
+    it("refunds a balance-paid attendee whose original row has no payment id", async () => {
       const ctx = await setupBalancePaidRefundTest();
 
       await expectSingleRefundIssued(ctx, (mockRefund) => {
@@ -165,7 +165,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
       });
     });
 
-    test("refunds a deposit and its settled balance in one go", async () => {
+    it("refunds a deposit and its settled balance in one go", async () => {
       const ctx = await setupSettledReservationRefundTest();
 
       await expectSingleRefundIssued(ctx, (mockRefund) => {
@@ -175,7 +175,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
       });
     });
 
-    test("does not refund an indexed balance while an old deposit is unindexed", async () => {
+    it("does not refund an indexed balance while an old deposit is unindexed", async () => {
       await expectIncompleteReservationHistoryRefused(async () => {
         await execute(
           sql`UPDATE processed_payments
@@ -185,7 +185,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
       });
     });
 
-    test("does not refund an indexed balance while its PII-only deposit is unindexed", async () => {
+    it("does not refund an indexed balance while its PII-only deposit is unindexed", async () => {
       await expectIncompleteReservationHistoryRefused(async (ctx) => {
         await updateAttendeePII(ctx.attendee.id, {
           ...attendeePiiOf(ctx.attendee),
@@ -199,7 +199,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
   });
 
   describe("bulk refund and actions", () => {
-    test("bulk refund includes a balance-paid attendee with no legacy payment id", async () => {
+    it("bulk refund includes a balance-paid attendee with no legacy payment id", async () => {
       const ctx = await setupBalancePaidRefundTest();
 
       await withRefundMock(refundCompletes, async (mockRefund) => {
@@ -214,7 +214,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
       });
     });
 
-    test("shows the Refund action for a balance-paid attendee with no legacy payment id", async () => {
+    it("shows the Refund action for a balance-paid attendee with no legacy payment id", async () => {
       const ctx = await setupBalancePaidRefundTest();
       const response = await adminGet(
         `/admin/attendees/${ctx.attendee.id}/actions`,
@@ -223,7 +223,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
       assertStringIncludes(html, `/admin/attendees/${ctx.attendee.id}/refund`);
     });
 
-    test("keeps refresh reachable when a balance-only refund needs Money", async () => {
+    it("keeps refresh reachable when a balance-only refund needs Money", async () => {
       const ctx = await setupBalancePaidRefundTest();
       expect(ctx.attendee.payment_id).toBe("");
       await putRowState(

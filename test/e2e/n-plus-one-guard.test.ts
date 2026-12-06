@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { N_PLUS_ONE_THRESHOLD } from "#db/query-log.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
@@ -175,7 +175,7 @@ const expectProtectedPage = async (
 };
 
 describeWithEnv("e2e: N+1 guard protection", { db: true }, () => {
-  test("protects relation-heavy routed pages from repeated per-row reads", async () => {
+  it("protects relation-heavy routed pages from repeated per-row reads", async () => {
     const fixture = await createProtectedFixture();
     const { cookie } = await getTestSession();
     const [listingId] = fixture.listingIds;

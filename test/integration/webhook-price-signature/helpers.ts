@@ -229,7 +229,7 @@ export const expectStoredRefund = async (listingId: number): Promise<void> => {
 export const expectAcknowledgedIgnore = () =>
   assertJson(webhookRequest(), 200, (json) => {
     expect(json.received).toBe(true);
-    expect(json.processed).toBeUndefined();
+    expect(json.processed).toBe(undefined);
   });
 
 /** Assert no attendee rows were created for the listing. */

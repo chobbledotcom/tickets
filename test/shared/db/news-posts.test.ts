@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { queryAll } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
@@ -26,7 +26,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 describeWithEnv("db > news-posts", { db: true }, () => {
   const errors = setupErrorSpy();
   describe("encryption + single reads", () => {
-    test("stores every free-text column encrypted and decrypts on read", async () => {
+    it("stores every free-text column encrypted and decrypts on read", async () => {
       const created = await createTestNewsPost("Launch day", {
         content: "We are **live**",
         metaDescription: "Launch description",
@@ -64,11 +64,11 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       expect(back?.created).toBe(created.created);
     });
 
-    test("records.news_posts.find returns null for a missing id", async () => {
+    it("records.news_posts.find returns null for a missing id", async () => {
       expect(await records.news_posts.find(9999)).toBeNull();
     });
 
-    test("empty optional fields stay empty strings, never ciphertext", async () => {
+    it("empty optional fields stay empty strings, never ciphertext", async () => {
       const created = await createTestNewsPost("Bare post");
       const raw = await queryAll<{ snippet: string; content: string }>(
         sql`SELECT snippet, content FROM news_posts WHERE id = ${created.id}`,
@@ -82,7 +82,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   describe("updateNewsPost", () => {
-    test("rewrites every editable field (slug included) but never created", async () => {
+    it("rewrites every editable field (slug included) but never created", async () => {
       const created = await createTestNewsPost("Before", {
         snippet: "old snippet",
       });
@@ -111,7 +111,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   describe("getNewsPostCards", () => {
-    test("lists newest first with slug and the first linked image decrypted", async () => {
+    it("lists newest first with slug and the first linked image decrypted", async () => {
       await createTestNewsPost("Older", {
         created: "2026-07-01T10:00:00.000Z",
         snippet: "old news",
@@ -138,7 +138,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       expect(cards[1]?.imageAltText).toBe("");
     });
 
-    test("projects the broken-image marker for a broken linked image", async () => {
+    it("projects the broken-image marker for a broken linked image", async () => {
       const post = await createTestNewsPost("Broken picture post");
       await appendImageToItem(await insertBrokenImage(), {
         id: post.id,
@@ -160,7 +160,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("same-day posts tie-break by id, newest insert first", async () => {
+    it("same-day posts tie-break by id, newest insert first", async () => {
       const sameCreated = "2026-07-03T09:00:00.000Z";
       await createTestNewsPost("First insert", { created: sameCreated });
       await createTestNewsPost("Second insert", { created: sameCreated });
@@ -173,14 +173,14 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   describe("slug permalink", () => {
-    test("generates yyyy-MM-dd-name from the created date and name", async () => {
+    it("generates yyyy-MM-dd-name from the created date and name", async () => {
       const post = await createTestNewsPost("Big Launch!", {
         created: "2026-07-06T12:00:00.000Z",
       });
       expect(post.slug).toBe("2026-07-06-big-launch");
     });
 
-    test("disambiguates a same-day, same-name collision with a suffix", async () => {
+    it("disambiguates a same-day, same-name collision with a suffix", async () => {
       const created = "2026-07-06T12:00:00.000Z";
       const first = await createTestNewsPost("Update", { created });
       const second = await createTestNewsPost("Update", { created });
@@ -190,7 +190,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       expect(third.slug).toBe("2026-07-06-update-3");
     });
 
-    test("stores the slug encrypted with a plaintext blind index", async () => {
+    it("stores the slug encrypted with a plaintext blind index", async () => {
       const post = await createTestNewsPost("Indexed", {
         created: "2026-07-06T12:00:00.000Z",
       });
@@ -203,7 +203,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       assert(!raw[0]?.slug_index.includes("2026-07-06-indexed"));
     });
 
-    test("getNewsPostBySlugIndex round-trips the post; null for an unknown slug", async () => {
+    it("getNewsPostBySlugIndex round-trips the post; null for an unknown slug", async () => {
       const post = await createTestNewsPost("Findable", {
         created: "2026-07-06T12:00:00.000Z",
       });
@@ -213,7 +213,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       expect(await getNewsPostBySlugIndex(await hmacHash("nope"))).toBeNull();
     });
 
-    test("update can keep the existing slug while the name changes", async () => {
+    it("update can keep the existing slug while the name changes", async () => {
       const post = await createTestNewsPost("Original name", {
         created: "2026-07-06T12:00:00.000Z",
       });
@@ -236,7 +236,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   describe("createNewsPost", () => {
     // The /news permalink is built from this date and is never rebuilt, so a
     // date that isn't a real moment has to fail before the post is written.
-    test("rejects a pinned created date that is not a real timestamp", async () => {
+    it("rejects a pinned created date that is not a real timestamp", async () => {
       for (const created of ["", "not a date", "2026-02-30T10:00:00.000Z"]) {
         await expect(
           createTestNewsPost("Bad date", { created }),
@@ -249,7 +249,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   describe("getNewsPostSummaries", () => {
     // The news feed and the admin news page both show these summaries in the
     // order they come back, so newest-first is part of what this returns.
-    test("lists newest first, most recently created of a shared day first", async () => {
+    it("lists newest first, most recently created of a shared day first", async () => {
       await createTestNewsPost("Oldest", {
         created: "2026-07-01T10:00:00.000Z",
       });
@@ -271,7 +271,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   describe("getNewsPostNames", () => {
-    test("maps id to decrypted name", async () => {
+    it("maps id to decrypted name", async () => {
       const post = await createTestNewsPost("Named post");
       const names = await getNewsPostNames();
       expect(names.get(post.id)).toBe("Named post");
@@ -279,7 +279,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   describe("hasNewsPosts", () => {
-    test("false when empty, true once a post exists, false after delete", async () => {
+    it("false when empty, true once a post exists, false after delete", async () => {
       expect(await hasNewsPosts()).toBe(false);
       const post = await createTestNewsPost("Existence");
       expect(await hasNewsPosts()).toBe(true);
@@ -287,7 +287,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       expect(await hasNewsPosts()).toBe(false);
     });
 
-    test("request cache is invalidated by a write inside the same request", async () =>
+    it("request cache is invalidated by a write inside the same request", async () =>
       await withRequestContext(async () => {
         expect(await hasNewsPosts()).toBe(false);
         await createTestNewsPost("Mid-request");
@@ -296,7 +296,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   describe("deleteNewsPostWithImages", () => {
-    test("removes the post and prunes its image uses, keeping the images", async () => {
+    it("removes the post and prunes its image uses, keeping the images", async () => {
       const post = await createTestNewsPost("Doomed");
       const image = await makeImage("Kept Image");
       await appendImageToItem(image.id, { id: post.id, kind: "news" });

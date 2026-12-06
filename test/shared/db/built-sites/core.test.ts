@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { parseSiteDataBlob, type SiteDataBlob } from "#db/built-sites/blob.ts";
 import type { BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import {
@@ -73,7 +73,7 @@ const siteDataCases: {
 
 describeWithEnv("built-site storage", { db: true }, () => {
   for (const siteCase of siteDataCases) {
-    test(siteCase.title, async () => {
+    it(siteCase.title, async () => {
       const parsed = await formBlob(siteCase.input);
       if (siteCase.present !== undefined) {
         expect(parsed).toMatchObject(siteCase.present);
@@ -84,7 +84,7 @@ describeWithEnv("built-site storage", { db: true }, () => {
     });
   }
 
-  test("parseSiteDataBlob handles legacy blobs without optional keys", () => {
+  it("parseSiteDataBlob handles legacy blobs without optional keys", () => {
     const parsed = parseSiteDataBlob(
       JSON.stringify({ n: "Old Site", u: "old.b-cdn.net", v: 1 }),
     );
@@ -93,13 +93,13 @@ describeWithEnv("built-site storage", { db: true }, () => {
     expect(Object.hasOwn(parsed, "s")).toBe(false);
   });
 
-  test("insertBuiltSite creates a row with encrypted site data", async () => {
+  it("insertBuiltSite creates a row with encrypted site data", async () => {
     const row = await insertBuiltSite("Alpha Site", "alpha.b-cdn.net");
     expect(row.id).toBe(1);
     expect(row.created).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
-  test("insertBuiltSite stores credentials and hosting id", async () => {
+  it("insertBuiltSite stores credentials and hosting id", async () => {
     await insertBuiltSite(
       "Configured Site",
       "configured.b-cdn.net",
@@ -116,13 +116,13 @@ describeWithEnv("built-site storage", { db: true }, () => {
     });
   });
 
-  test("insertBuiltSite defaults optional strings", async () => {
+  it("insertBuiltSite defaults optional strings", async () => {
     await insertBuiltSite("Default Site", "default.b-cdn.net");
     const site = (await builtSites.getAll())[0]!;
     expect(site).toMatchObject({ dbToken: "", dbUrl: "", hostingId: "" });
   });
 
-  test("getAll returns decrypted sites sorted by name", async () => {
+  it("getAll returns decrypted sites sorted by name", async () => {
     const alpha = await insertBuiltSite("Alpha", "alpha.b-cdn.net");
     const zulu = await insertBuiltSite("Zulu", "zulu.b-cdn.net");
     await execute(
@@ -137,17 +137,17 @@ describeWithEnv("built-site storage", { db: true }, () => {
     ]);
   });
 
-  test("getAll returns an empty array when no sites exist", async () => {
+  it("getAll returns an empty array when no sites exist", async () => {
     expect(await builtSites.getAll()).toEqual([]);
   });
 
-  test("cache stats identify the built-site cache", () => {
+  it("cache stats identify the built-site cache", () => {
     expect(
       getAllCacheStats().filter(({ name }) => name === "built_sites"),
     ).toHaveLength(1);
   });
 
-  test("the scheduler key round-trips through encrypted site data", async () => {
+  it("the scheduler key round-trips through encrypted site data", async () => {
     const row = await insertBuiltSite(
       "Scheduled Site",
       "scheduled.example.test",
@@ -164,7 +164,7 @@ describeWithEnv("built-site storage", { db: true }, () => {
     expect(site?.scheduledTaskKey).toBe(TEST_SCHEDULED_KEY);
   });
 
-  test("rejects an invalid scheduler key before inserting the site", async () => {
+  it("rejects an invalid scheduler key before inserting the site", async () => {
     await expect(
       insertBuiltSite(
         "Invalid scheduled key",
@@ -182,7 +182,7 @@ describeWithEnv("built-site storage", { db: true }, () => {
     expect(await builtSites.getAll()).toEqual([]);
   });
 
-  test("legacy empty renewal tokens remain empty strings", async () => {
+  it("legacy empty renewal tokens remain empty strings", async () => {
     const row = await records.built_sites.insert({
       created: "2026-01-01T00:00:00Z",
       siteData: JSON.stringify({

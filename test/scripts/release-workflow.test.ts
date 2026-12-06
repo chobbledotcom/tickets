@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { walkSourceFiles } from "#test-utils/walk-src.ts";
 
 const imagePath = ".github/workflows/publish-image.yml";
@@ -53,7 +53,7 @@ const publishImage = async (response: string, status = 0, failCommand = "") => {
 };
 
 describe("Release image publication", () => {
-  test("accepts only a reusable workflow call", () => {
+  it("accepts only a reusable workflow call", () => {
     const triggers = readImage().match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1];
     expect(triggers?.trim()).toBe(
       [
@@ -66,7 +66,7 @@ describe("Release image publication", () => {
     );
   });
 
-  test("publishes only after the release job succeeds", () => {
+  it("publishes only after the release job succeeds", () => {
     const workflow = Deno.readTextFileSync(releasePath);
     assertStringIncludes(
       workflow,
@@ -93,7 +93,7 @@ describe("Release image publication", () => {
     ).toBeGreaterThan(workflow.indexOf('gh release create "$TAG"'));
   });
 
-  test("grants registry writes only to the image job", () => {
+  it("grants registry writes only to the image job", () => {
     const workflow = Deno.readTextFileSync(releasePath);
     assertStringIncludes(workflow, "\npermissions:\n  contents: read\n");
     // The release job may name prerequisites before its permissions.
@@ -103,7 +103,7 @@ describe("Release image publication", () => {
     expect(workflow.match(/packages: write/g)).toHaveLength(1);
   });
 
-  test("has no caller outside Create Release", () => {
+  it("has no caller outside Create Release", () => {
     const callers = walkSourceFiles(".github/workflows", [
       ".yml",
       ".yaml",
@@ -113,14 +113,14 @@ describe("Release image publication", () => {
     expect(callers).toEqual([releasePath]);
   });
 
-  test("retains the repository and main branch restrictions", () => {
+  it("retains the repository and main branch restrictions", () => {
     assertStringIncludes(
       readImage(),
       "if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'",
     );
   });
 
-  test("builds the release commit before a serialised publication", () => {
+  it("builds the release commit before a serialised publication", () => {
     const workflow = readImage();
     expect(workflow).toMatch(/ref: \$\{\{ github\.sha }}/);
     expect(workflow).toMatch(/RELEASE_TAG: \$\{\{ inputs\.release_tag }}/);
@@ -139,14 +139,14 @@ describe("Release image publication", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
-  test("queues release images without replacement by older retries", () => {
+  it("queues release images without replacement by older retries", () => {
     assertStringIncludes(
       readImage(),
       "group: publish-image\n  cancel-in-progress: false\n  queue: max",
     );
   });
 
-  test("promotes the latest release even if main advances", async () => {
+  it("promotes the latest release even if main advances", async () => {
     const result = await publishImage(
       '{"tag_name":"release-tag","sha":"new-main-commit"}',
     );
@@ -163,7 +163,7 @@ describe("Release image publication", () => {
     ]);
   });
 
-  test("keeps an older release retry away from latest", async () => {
+  it("keeps an older release retry away from latest", async () => {
     const result = await publishImage('{"tag_name":"new-release"}');
     expect(result.code).toBe(0);
     assertStringIncludes(
@@ -184,7 +184,7 @@ describe("Release image publication", () => {
     ["empty tag", '{"tag_name":""}', 0],
     ["non-string tag", '{"tag_name":42}', 0],
   ] as const) {
-    test(`refuses latest on ${label}`, async () => {
+    it(`refuses latest on ${label}`, async () => {
       const result = await publishImage(response, status);
       expect(result.code).not.toBe(0);
       assert(
@@ -195,7 +195,7 @@ describe("Release image publication", () => {
     });
   }
 
-  test("stops publication when the commit image push fails", async () => {
+  it("stops publication when the commit image push fails", async () => {
     const result = await publishImage(
       '{"tag_name":"release-tag"}',
       0,
@@ -210,7 +210,7 @@ describe("Release image publication", () => {
     );
   });
 
-  test("reports a failed latest push instead of success", async () => {
+  it("reports a failed latest push instead of success", async () => {
     const result = await publishImage(
       '{"tag_name":"release-tag"}',
       0,

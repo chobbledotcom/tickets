@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { adminRedirect, infoRedirect, redirect } from "#routes/response.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { takeForm } from "#shared/form-stash.ts";
@@ -29,7 +29,7 @@ describe("redirect form re-fill stash", () => {
     return takeForm(formToken);
   };
 
-  test("keeps the submitted return URL, error flash, form anchor and cookie", () =>
+  it("keeps the submitted return URL, error flash, form anchor and cookie", () =>
     withRequestContext(() => {
       const response = adminRedirect("settings", {}, "Fix fields", false, {
         cookie: "session=abc; Path=/",
@@ -52,7 +52,7 @@ describe("redirect form re-fill stash", () => {
       );
     }));
 
-  test("stashes captured values without the CSRF token after an error", async () => {
+  it("stashes captured values without the CSRF token after an error", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams("name=Alice&csrfToken=secret"));
       const response = redirect(
@@ -64,7 +64,7 @@ describe("redirect form re-fill stash", () => {
     });
   });
 
-  test("does not stash on success", async () => {
+  it("does not stash on success", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams("name=Bob"));
       const response = redirect("/admin/groups", "Group created", true);
@@ -72,14 +72,14 @@ describe("redirect form re-fill stash", () => {
     });
   });
 
-  test("does not stash when nothing was captured", () => {
+  it("does not stash when nothing was captured", () => {
     const response = redirect("/admin", "Something went wrong", false);
     expect(parseFlashCookie(response)).toEqual({
       error: "Something went wrong",
     });
   });
 
-  test("does not stash a submission that is only a CSRF token", async () => {
+  it("does not stash a submission that is only a CSRF token", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams("csrfToken=secret"));
       const response = redirect(
@@ -93,7 +93,7 @@ describe("redirect form re-fill stash", () => {
     });
   });
 
-  test("removes secret fields without changing safe repeated values", async () => {
+  it("removes secret fields without changing safe repeated values", async () => {
     await withRequestContext(() => {
       setSavedFormData(
         new FormParams(
@@ -107,7 +107,7 @@ describe("redirect form re-fill stash", () => {
     });
   });
 
-  test("skips a submission larger than the size cap", async () => {
+  it("skips a submission larger than the size cap", async () => {
     await withRequestContext(() => {
       setSavedFormData(
         new FormParams(`bio=${"x".repeat(FORM_STASH_MAX_BYTES)}`),
@@ -117,7 +117,7 @@ describe("redirect form re-fill stash", () => {
     });
   });
 
-  test("prefers an explicitly supplied form over the capture", async () => {
+  it("prefers an explicitly supplied form over the capture", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams("name=captured"));
       const form = new URLSearchParams("name=explicit&csrfToken=secret");
@@ -127,13 +127,13 @@ describe("redirect form re-fill stash", () => {
     });
   });
 
-  test("rejects invalid targets before adding flash data", () => {
+  it("rejects invalid targets before adding flash data", () => {
     expect(() => redirect("http://[::1", "bad", false)).toThrow(
       new TypeError("Invalid redirect URL"),
     );
   });
 
-  test("uses the submitted return URL instead of the default", () => {
+  it("uses the submitted return URL instead of the default", () => {
     const form = new URLSearchParams({
       returnUrl: "/admin/groups?tab=list#group",
     });
@@ -141,7 +141,7 @@ describe("redirect form re-fill stash", () => {
     expectRedirectWithFlash("/admin/groups?tab=list#group", "Saved")(response);
   });
 
-  test("uses the default when the submitted return URL is empty", () => {
+  it("uses the default when the submitted return URL is empty", () => {
     const form = new URLSearchParams({ returnUrl: "" });
     expectRedirectWithFlash(
       "/admin",
@@ -149,7 +149,7 @@ describe("redirect form re-fill stash", () => {
     )(redirect("/admin", "Saved", true, { form }));
   });
 
-  test("does not carry submitted values into an informational redirect", () => {
+  it("does not carry submitted values into an informational redirect", () => {
     setSavedFormData(new FormParams("name=Bob"));
     const response = infoRedirect("/admin", "No change needed");
     expect(parseFlashCookie(response)).toEqual({ info: "No change needed" });

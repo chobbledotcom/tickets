@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -64,7 +64,7 @@ describeWithEnv(
   "e2e > standalone and package-member child purchases",
   { db: true, triggers: true },
   () => {
-    test("buying a can-book-itself child on its own page books it standalone", async () => {
+    it("buying a can-book-itself child on its own page books it standalone", async () => {
       // A "pick a widget" parent offers a widget that is ALSO sold on its own.
       // The buyer books the widget directly on its own page — it books as a
       // standalone attendee, not folded under the picker.
@@ -86,7 +86,7 @@ describeWithEnv(
       expect(Number(rows[0]!.parent_listing_id)).toBe(0);
     });
 
-    test("buying the child on its own row AND under its parent books one row per path", async () => {
+    it("buying the child on its own row AND under its parent books one row per path", async () => {
       // One order, two paths for the widget: auto-folded under the picker
       // (sole bookable child fills to the parent quantity) plus its own
       // standalone row. The split must persist one parented row and one
@@ -117,7 +117,7 @@ describeWithEnv(
       expect(await bookingRowsFor(parent.id)).toHaveLength(1);
     });
 
-    test("buying a package folds the parent member's chosen child under it", async () => {
+    it("buying a package folds the parent member's chosen child under it", async () => {
       // A package whose member is a "pick a widget" parent. Buying the package
       // and choosing a widget books the widget folded under its member parent,
       // sharing the order's package group.
@@ -171,7 +171,7 @@ describeWithEnv(
       expect(await bookingRowsFor(base.id)).toHaveLength(1);
     });
 
-    test("a bookable_alone child's standalone row reserves its parent's folded demand", async () => {
+    it("a bookable_alone child's standalone row reserves its parent's folded demand", async () => {
       // Parent (max 2) and its can-book-itself child (capacity 3) both render on
       // /ticket/<parent>+<child>. The child's own row must hold back the 2 units
       // the parent could fold, offering only 1 — so the standalone row plus the

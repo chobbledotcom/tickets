@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import { aggregateRepairs } from "#db/common-schema.ts";
 import { tables } from "#db/select/tables.ts";
@@ -32,14 +32,14 @@ describeWithEnv("aggregateRepairs", { db: true }, () => {
     };
   };
 
-  test("update writes the values, and only on the named row", async () => {
+  it("update writes the values, and only on the named row", async () => {
     const { first, second } = await twoAnswers();
     await answerRepairs.update(first.id, { timesSelected: 12 });
     expect(await storedTotal(first.id)).toBe(12);
     expect(await storedTotal(second.id)).toBe(0);
   });
 
-  test("reset runs the caller's SQL against the named row", async () => {
+  it("reset runs the caller's SQL against the named row", async () => {
     const { first, second } = await twoAnswers();
     await answerRepairs.update(first.id, { timesSelected: 12 });
     await answerRepairs.reset(first.id, ["timesSelected"]);
@@ -47,7 +47,7 @@ describeWithEnv("aggregateRepairs", { db: true }, () => {
     expect(await storedTotal(second.id)).toBe(0);
   });
 
-  test("reset with no column named writes nothing", async () => {
+  it("reset with no column named writes nothing", async () => {
     const { first } = await twoAnswers();
     await answerRepairs.update(first.id, { timesSelected: 12 });
     await answerRepairs.reset(first.id, []);

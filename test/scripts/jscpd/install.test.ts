@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   defaultJscpdPaths,
@@ -94,7 +94,7 @@ const tarWithJscpd = async (): Promise<Uint8Array> =>
   tarWith([{ content: knownBytes, path: "package/bin/jscpd", type: "file" }]);
 
 describe("defaultJscpdPaths", () => {
-  test("keeps the binary at .bin/jscpd under the project root", () => {
+  it("keeps the binary at .bin/jscpd under the project root", () => {
     const paths = defaultJscpdPaths;
     expect(paths.binDir.endsWith("/.bin")).toBe(true);
     expect(paths.binaryPath.endsWith("bin/jscpd")).toBe(true);
@@ -102,7 +102,7 @@ describe("defaultJscpdPaths", () => {
 });
 
 describe("ensureJscpd", () => {
-  test("downloads, verifies, and installs a binary that matches the checksum", async () => {
+  it("downloads, verifies, and installs a binary that matches the checksum", async () => {
     const paths = await tempPaths();
     try {
       const expectedSha256 = await sha256Hex(knownBytes);
@@ -120,7 +120,7 @@ describe("ensureJscpd", () => {
     }
   });
 
-  test("uses the real fetch path (gzip body) when no download is given", async () => {
+  it("uses the real fetch path (gzip body) when no download is given", async () => {
     const paths = await tempPaths();
     try {
       const expectedSha256 = await sha256Hex(knownBytes);
@@ -136,7 +136,7 @@ describe("ensureJscpd", () => {
     }
   });
 
-  test("fails loudly when the fetch answers with a bad status", async () => {
+  it("fails loudly when the fetch answers with a bad status", async () => {
     const paths = await tempPaths();
     try {
       using _fetch = stub(
@@ -152,7 +152,7 @@ describe("ensureJscpd", () => {
     }
   });
 
-  test("fails loudly when the fetch body is missing", async () => {
+  it("fails loudly when the fetch body is missing", async () => {
     const paths = await tempPaths();
     try {
       using _fetch = stub(globalThis, "fetch", async () => new Response(null));
@@ -164,7 +164,7 @@ describe("ensureJscpd", () => {
     }
   });
 
-  test("rejects a downloaded binary whose checksum does not match", async () => {
+  it("rejects a downloaded binary whose checksum does not match", async () => {
     const paths = await tempPaths();
     try {
       await expect(
@@ -179,7 +179,7 @@ describe("ensureJscpd", () => {
     }
   });
 
-  test("rejects a tarball with no package/bin/jscpd entry", async () => {
+  it("rejects a tarball with no package/bin/jscpd entry", async () => {
     const paths = await tempPaths();
     try {
       const tar = tarWith([
@@ -197,7 +197,7 @@ describe("ensureJscpd", () => {
     }
   });
 
-  test("rejects a directory where the binary should sit", async () => {
+  it("rejects a directory where the binary should sit", async () => {
     const paths = await tempPaths();
     try {
       const tar = tarWith([{ path: "package/bin/jscpd", type: "directory" }]);
@@ -234,7 +234,7 @@ describe("ensureJscpd", () => {
     }
   };
 
-  test("keeps a cached binary that matches the checksum", async () => {
+  it("keeps a cached binary that matches the checksum", async () => {
     expect(
       await reconcileCachedBinary(knownBytes, () => {
         throw new Error("must not download");
@@ -242,14 +242,14 @@ describe("ensureJscpd", () => {
     ).toEqual(knownBytes);
   });
 
-  test("replaces a cached binary whose checksum does not match", async () => {
+  it("replaces a cached binary whose checksum does not match", async () => {
     const stale = new TextEncoder().encode("truncated stale bytes");
     expect(
       await reconcileCachedBinary(stale, async () => await tarWithJscpd()),
     ).toEqual(knownBytes);
   });
 
-  test("lets a failed download propagate", async () => {
+  it("lets a failed download propagate", async () => {
     const paths = await tempPaths();
     try {
       await expect(

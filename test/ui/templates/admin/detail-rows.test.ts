@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildSharedDetailRows,
   buildStatDetailRows,
@@ -39,20 +39,20 @@ describe("detail-rows", () => {
     }).slice(1);
 
   describe("DetailTable", () => {
-    test("renders no rows when none are passed", () => {
+    it("renders no rows when none are passed", () => {
       expect(String(DetailTable({}))).toBe(
         '<div class="table-scroll"><table class="listing-details-table"><tbody></tbody></table></div>',
       );
     });
 
-    test("renders a single row", () => {
+    it("renders a single row", () => {
       const rows: DetailRow[] = [{ key: "Name", value: "Alice" }];
       expect(String(DetailTable({ rows }))).toBe(
         '<div class="table-scroll"><table class="listing-details-table"><tbody><tr><th>Name</th><td>Alice</td></tr></tbody></table></div>',
       );
     });
 
-    test("renders multiple rows", () => {
+    it("renders multiple rows", () => {
       const rows: DetailRow[] = [
         { key: "A", value: "1" },
         { key: "B", value: "2" },
@@ -62,7 +62,7 @@ describe("detail-rows", () => {
       );
     });
 
-    test("renders custom children before mapped rows", () => {
+    it("renders custom children before mapped rows", () => {
       const rows: DetailRow[] = [{ key: "Shared", value: "Second" }];
       const children = LabelledRow({
         children: "First",
@@ -76,11 +76,11 @@ describe("detail-rows", () => {
   });
 
   describe("countCheckedIn", () => {
-    test("returns 0 for empty list", () => {
+    it("returns 0 for empty list", () => {
       expect(countCheckedIn([])).toBe(0);
     });
 
-    test("sums each line's admitted count", () => {
+    it("sums each line's admitted count", () => {
       const attendees = [
         testAttendee({ checked_in: 2, id: 1, quantity: 2 }),
         testAttendee({ checked_in: 0, id: 2, quantity: 3 }),
@@ -89,18 +89,18 @@ describe("detail-rows", () => {
       expect(countCheckedIn(attendees)).toBe(3);
     });
 
-    test("counts only the tickets a part line admitted", () => {
+    it("counts only the tickets a part line admitted", () => {
       const attendees = [testAttendee({ checked_in: 2, quantity: 3 })];
       expect(countCheckedIn(attendees)).toBe(2);
     });
   });
 
   describe("countCheckedInRows", () => {
-    test("returns 0 for empty list", () => {
+    it("returns 0 for empty list", () => {
       expect(countCheckedInRows([])).toBe(0);
     });
 
-    test("counts only fully admitted lines", () => {
+    it("counts only fully admitted lines", () => {
       const attendees = [
         testAttendee({ checked_in: 5, id: 1, quantity: 5 }),
         testAttendee({ checked_in: 0, id: 2, quantity: 1 }),
@@ -111,11 +111,11 @@ describe("detail-rows", () => {
   });
 
   describe("sumQuantity", () => {
-    test("returns 0 for empty list", () => {
+    it("returns 0 for empty list", () => {
       expect(sumQuantity([])).toBe(0);
     });
 
-    test("sums quantity across attendees", () => {
+    it("sums quantity across attendees", () => {
       const attendees = [
         testAttendee({ id: 1, quantity: 2 }),
         testAttendee({ id: 2, quantity: 3 }),
@@ -125,11 +125,11 @@ describe("detail-rows", () => {
   });
 
   describe("calculateTotalRevenue", () => {
-    test("returns 0 for empty list", () => {
+    it("returns 0 for empty list", () => {
       expect(calculateTotalRevenue([])).toBe(0);
     });
 
-    test("sums price_paid across attendees", () => {
+    it("sums price_paid across attendees", () => {
       const attendees = [
         testAttendee({ id: 1, price_paid: "1000" }),
         testAttendee({ id: 2, price_paid: "2500" }),
@@ -137,7 +137,7 @@ describe("detail-rows", () => {
       expect(calculateTotalRevenue(attendees)).toBe(3500);
     });
 
-    test("reads stored revenue as base-10", () => {
+    it("reads stored revenue as base-10", () => {
       expect(
         calculateTotalRevenue([testAttendee({ price_paid: "0x10" })]),
       ).toBe(0);
@@ -145,11 +145,11 @@ describe("detail-rows", () => {
   });
 
   describe("answer summary rows", () => {
-    test("returns empty array when questionData is undefined", () => {
+    it("returns empty array when questionData is undefined", () => {
       expect(answerSummaryRows(undefined)).toEqual([]);
     });
 
-    test("returns empty array when no questions", () => {
+    it("returns empty array when no questions", () => {
       expect(
         answerSummaryRows({
           attendeeAnswerMap: new Map(),
@@ -158,17 +158,17 @@ describe("detail-rows", () => {
       ).toEqual([]);
     });
 
-    test("returns DetailRows with answer counts", () => {
+    it("returns DetailRows with answer counts", () => {
       const rows = answerSummaryRows(sizeQuestionAnswerData());
       expect(rows).toEqual([{ key: "Size?", value: "Small (2), Large (1)" }]);
     });
 
-    test("shows zero for answers with no selections", () => {
+    it("shows zero for answers with no selections", () => {
       const rows = answerSummaryRows(unselectedAnswerQuestionData());
       expect(rows).toEqual([{ key: "Q?", value: "A (0)" }]);
     });
 
-    test("escapes operator-authored question and answer HTML", () => {
+    it("escapes operator-authored question and answer HTML", () => {
       const rows = answerSummaryRows({
         attendeeAnswerMap: new Map([[1, [10]]]),
         questions: [
@@ -202,34 +202,34 @@ describe("detail-rows", () => {
         }).find((r) => r.key === "Customers")!.value,
       );
 
-    test("includes attendees row with count only when no capacity", () => {
+    it("includes attendees row with count only when no capacity", () => {
       expect(attendeesRowValue(5, 0)).toBe("5");
     });
 
-    test("includes attendees row with count, capacity, and remain", () => {
+    it("includes attendees row with count, capacity, and remain", () => {
       const value = attendeesRowValue(5, 20);
       expectIncludesAll(value, ["5 / 20", "15 remain"]);
     });
 
-    test("uses a capacity of one", () => {
+    it("uses a capacity of one", () => {
       expect(attendeesRowValue(0, 1)).toBe(
         '<span class="">0 / 1 — 1 remain</span>',
       );
     });
 
-    test("shows danger-text when near capacity", () => {
+    it("shows danger-text when near capacity", () => {
       assertStringIncludes(attendeesRowValue(19, 20), "danger-text");
     });
 
-    test("does not show danger-text when well below capacity", () => {
+    it("does not show danger-text when well below capacity", () => {
       assert(!attendeesRowValue(5, 20).includes("danger-text"));
     });
 
-    test("does not show danger-text when no capacity set", () => {
+    it("does not show danger-text when no capacity set", () => {
       assert(!attendeesRowValue(100, 0).includes("danger-text"));
     });
 
-    test("shows single checked-in row when no multi-quantity", () => {
+    it("shows single checked-in row when no multi-quantity", () => {
       const attendees = [
         testAttendee({ checked_in: 1, id: 1, quantity: 1 }),
         testAttendee({ checked_in: 0, id: 2, quantity: 1 }),
@@ -247,7 +247,7 @@ describe("detail-rows", () => {
       expectIncludesAll(checkedInValue, ["1 / 2", "1 remain"]);
     });
 
-    test("excludes no-quantity rows from the check-in stats", () => {
+    it("excludes no-quantity rows from the check-in stats", () => {
       // One real (checked-in) line + one no-quantity sentinel. The ghost must
       // not inflate the row total or force a spurious multi-quantity split.
       const attendees = [
@@ -268,7 +268,7 @@ describe("detail-rows", () => {
       expect(rows.map((r) => r.key)).not.toContain("Tickets Checked In");
     });
 
-    test("shows split checked-in rows for multi-quantity", () => {
+    it("shows split checked-in rows for multi-quantity", () => {
       const attendees = [
         testAttendee({ checked_in: 3, id: 1, quantity: 3 }),
         testAttendee({ checked_in: 0, id: 2, quantity: 2 }),
@@ -286,7 +286,7 @@ describe("detail-rows", () => {
       expect(keys).not.toContain("Checked In");
     });
 
-    test("a part line counts its people but not as a checked-in line", () => {
+    it("a part line counts its people but not as a checked-in line", () => {
       // 2 of 3 admitted: the people row counts 2, the line row still owes.
       const attendees = [testAttendee({ checked_in: 2, quantity: 3 })];
       const rows = buildSharedDetailRows({
@@ -305,7 +305,7 @@ describe("detail-rows", () => {
       assertStringIncludes(linesValue, "0 / 1");
     });
 
-    test("includes revenue row when hasPaidListing is true", () => {
+    it("includes revenue row when hasPaidListing is true", () => {
       const attendees = [testAttendee({ price_paid: "1000" })];
       const rows = buildSharedDetailRows({
         attendeeCount: 1,
@@ -317,7 +317,7 @@ describe("detail-rows", () => {
       expect(revenue?.value).toBe("£10");
     });
 
-    test("uses an authoritative zero revenue total", () => {
+    it("uses an authoritative zero revenue total", () => {
       const rows = buildSharedDetailRows({
         attendeeCount: 1,
         attendees: [testAttendee({ price_paid: "1000" })],
@@ -328,7 +328,7 @@ describe("detail-rows", () => {
       expect(rows.find((r) => r.key === "Total Revenue")?.value).toBe("£0");
     });
 
-    test("keeps authoritative revenue for an unpaid listing", () => {
+    it("keeps authoritative revenue for an unpaid listing", () => {
       const rows = buildSharedDetailRows({
         attendeeCount: 1,
         attendees: [testAttendee({ price_paid: "1000" })],
@@ -339,7 +339,7 @@ describe("detail-rows", () => {
       expect(rows.find((r) => r.key === "Total Revenue")?.value).toBe("£25");
     });
 
-    test("excludes revenue row when hasPaidListing is false", () => {
+    it("excludes revenue row when hasPaidListing is false", () => {
       const rows = buildSharedDetailRows({
         attendeeCount: 1,
         attendees: [testAttendee()],
@@ -349,7 +349,7 @@ describe("detail-rows", () => {
       expect(rows.map((r) => r.key)).not.toContain("Total Revenue");
     });
 
-    test("does not read attendee revenue for an unpaid listing", () => {
+    it("does not read attendee revenue for an unpaid listing", () => {
       const attendee = testAttendee();
       Object.defineProperty(attendee, "price_paid", {
         get: () => {
@@ -367,7 +367,7 @@ describe("detail-rows", () => {
       ).not.toContain("Total Revenue");
     });
 
-    test("includes question summary rows", () => {
+    it("includes question summary rows", () => {
       const rows = buildSharedDetailRows({
         attendeeCount: 0,
         attendees: [],
@@ -378,7 +378,7 @@ describe("detail-rows", () => {
       expect(rows.map((r) => r.key)).toContain("Size?");
     });
 
-    test("appends labelSuffix to keys", () => {
+    it("appends labelSuffix to keys", () => {
       const rows = buildSharedDetailRows({
         attendeeCount: 1,
         attendees: [testAttendee()],

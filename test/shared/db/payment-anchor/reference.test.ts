@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentAnchorReference } from "#db/payment-anchor/reference.ts";
 import {
   loadPaymentReference,
@@ -17,7 +17,7 @@ const untagged = (reference: string): PaymentReference => ({
 });
 
 describeWithEnv("db > payment anchor > reference", { db: true }, () => {
-  test("stores a tagged reference and every spelling that can already own it", async () => {
+  it("stores a tagged reference and every spelling that can already own it", async () => {
     const payment = taggedPaymentReference("pi_anchor_tagged", "square");
     const prepared = await paymentAnchorReference(payment);
     const taggedIndex = await paymentReferenceIndex(payment);

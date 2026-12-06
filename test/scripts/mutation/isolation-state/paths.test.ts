@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   copyBackLockPath,
   copyMutationSnapshot,
@@ -14,7 +14,7 @@ import { withTempDir } from "#test/scripts/mutation/isolation-helpers.ts";
 import { pathExists } from "#test-utils/files.ts";
 
 describe("mutation isolation paths", () => {
-  test("copies into a snapshot folder that is already there", async () => {
+  it("copies into a snapshot folder that is already there", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "source");
       const snapshot = join(dir, "snapshot");
@@ -29,7 +29,7 @@ describe("mutation isolation paths", () => {
     });
   });
 
-  test("copies source-like files and skips git, reports, secrets, and dbs", async () => {
+  it("copies source-like files and skips git, reports, secrets, and dbs", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "source");
       const snapshot = join(dir, "snapshot");
@@ -83,7 +83,7 @@ describe("mutation isolation paths", () => {
     });
   });
 
-  test("leaves harness binaries out of static workspaces", async () => {
+  it("leaves harness binaries out of static workspaces", async () => {
     await withTempDir(async (dir) => {
       const source = join(dir, "source");
       const snapshot = join(dir, "snapshot");
@@ -105,7 +105,7 @@ describe("mutation isolation paths", () => {
     });
   });
 
-  test("keeps the run's file names fixed, across runs and processes", () => {
+  it("keeps the run's file names fixed, across runs and processes", () => {
     // One process writes these files and another — a kill, a clean, the
     // child — finds them by name alone, so the names are a contract.
     expect(MUTATION_RECORD_FILE).toBe("run.json");
@@ -115,7 +115,7 @@ describe("mutation isolation paths", () => {
     );
   });
 
-  test("states which paths belong in a snapshot", () => {
+  it("states which paths belong in a snapshot", () => {
     expect(shouldCopySnapshotPath("")).toBe(true);
     expect(shouldCopySnapshotPath("src/shared/dates.ts")).toBe(true);
     expect(shouldCopySnapshotPath(".mutation-runs/run/work")).toBe(false);
@@ -131,7 +131,7 @@ describe("mutation isolation paths", () => {
     expect(shouldCopySnapshotPath(".static-assets-build.lock")).toBe(false);
   });
 
-  test("rewrites only absolute project paths", () => {
+  it("rewrites only absolute project paths", () => {
     const root = "/repo/tickets";
     const snapshot = "/repo/tickets/.mutation-runs/run/work";
 

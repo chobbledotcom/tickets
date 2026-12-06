@@ -1,6 +1,6 @@
 /** Direct tests for the group Attendees tab panel. */
 
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { GroupAttendeesPanel } from "#templates/admin/groups/attendees.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -14,7 +14,7 @@ import {
 describe("GroupAttendeesPanel", () => {
   beforeAll(setupAdminPageTest);
 
-  test("keeps one attendee row per booking line, each with its own check-in action", () => {
+  it("keeps one attendee row per booking line, each with its own check-in action", () => {
     const group = testGroup({ name: "Roster Group" });
     const listings = [
       testListingWithCount({ id: 1, name: "First Listing" }),
@@ -45,7 +45,7 @@ describe("GroupAttendeesPanel", () => {
     ]);
   });
 
-  test("returns operator actions to the Attendees tab, not the old detail anchor", () => {
+  it("returns operator actions to the Attendees tab, not the old detail anchor", () => {
     const group = testGroup({ id: 5, name: "Return Group" });
     const listings = [testListingWithCount({ id: 1, name: "Only Listing" })];
     const guest = testAttendee({ id: 3, listing_id: 1, name: "Guest" });

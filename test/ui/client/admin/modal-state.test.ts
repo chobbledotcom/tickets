@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ModalEvent,
   type ModalState,
@@ -37,7 +37,7 @@ const move: ModalEvent = {
 };
 
 describe("pure modal lifecycle", () => {
-  test("appends a new key and duplicate open raises the unchanged instance", () => {
+  it("appends a new key and duplicate open raises the unchanged instance", () => {
     expect(
       transitionModals([], { key: "a", point: a.point, type: "open" }),
     ).toEqual([a]);
@@ -52,7 +52,7 @@ describe("pure modal lifecycle", () => {
     expect(stack).toEqual([a, b, c]);
   });
 
-  test("raises without changing relative order and keeps already-top identity", () => {
+  it("raises without changing relative order and keeps already-top identity", () => {
     expect(keys(transitionModals(stack, { key: "b", type: "raise" }))).toEqual([
       "a",
       "c",
@@ -64,7 +64,7 @@ describe("pure modal lifecycle", () => {
     ).toBe(stack);
   });
 
-  test("close removes only its key; reopening creates a fresh expanded state", () => {
+  it("close removes only its key; reopening creates a fresh expanded state", () => {
     const closed = transitionModals(stack, { key: "b", type: "close" });
     expect(closed).toEqual([a, c]);
     expect(closed[0]).toBe(a);
@@ -78,7 +78,7 @@ describe("pure modal lifecycle", () => {
     expect(reopened[2]).not.toBe(b);
   });
 
-  test("all non-open events for a closed key are harmless queued events", () => {
+  it("all non-open events for a closed key are harmless queued events", () => {
     const events: ModalEvent[] = [
       { key: "a", type: "raise" },
       { key: "a", type: "close" },
@@ -92,7 +92,7 @@ describe("pure modal lifecycle", () => {
       expect(transitionModals(closed, event)).toBe(closed);
   });
 
-  test("minimise saves once, collapsed drag preserves it, restore uses it", () => {
+  it("minimise saves once, collapsed drag preserves it, restore uses it", () => {
     const minimised = transitionModals(stack, { key: "a", type: "minimise" });
     expect(minimised[0]!.expandedPoint).toBe(a.point);
     expect(minimised[1]).toBe(b);
@@ -113,7 +113,7 @@ describe("pure modal lifecycle", () => {
     expect(transitionModals(restored, restore)).toBe(restored);
   });
 
-  test("restore clamps saved coordinates against the new measured viewport", () => {
+  it("restore clamps saved coordinates against the new measured viewport", () => {
     const minimised = transitionModals(stack, { key: "a", type: "minimise" });
     const restored = transitionModals(minimised, {
       ...restore,
@@ -123,7 +123,7 @@ describe("pure modal lifecycle", () => {
     expect(keys(restored)).toEqual(keys(stack));
   });
 
-  test("moves clamp independently on both axes and keep oversized controls reachable", () => {
+  it("moves clamp independently on both axes and keep oversized controls reachable", () => {
     const moved = transitionModals(stack, move);
     expect(moved[0]!.point).toEqual({ left: 0, top: 300 });
     expect(moved[1]).toBe(b);
@@ -136,7 +136,7 @@ describe("pure modal lifecycle", () => {
     expect(oversized[0]!.point).toEqual({ left: -300, top: 0 });
   });
 
-  test("resize clamps every measured current point, but retains saved restore points", () => {
+  it("resize clamps every measured current point, but retains saved restore points", () => {
     const minimised = transitionModals([a, b], { key: "a", type: "minimise" });
     const resized = transitionModals(minimised, {
       sizes: new Map([
@@ -162,7 +162,7 @@ describe("pure modal lifecycle", () => {
     ).toEqual([]);
   });
 
-  test("resize rejects a missing measurement instead of leaving a live window unclamped", () => {
+  it("resize rejects a missing measurement instead of leaving a live window unclamped", () => {
     expect(() =>
       transitionModals(stack, {
         sizes: new Map([["a", size]]),

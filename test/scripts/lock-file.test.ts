@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { removeIfPresent } from "#scripts/cleanup.ts";
 import { withFileLock } from "#scripts/lock-file.ts";
@@ -100,13 +100,13 @@ describe("withFileLock", () => {
   beforeEach(() => removeIfPresent(LOCK_PATH));
   afterEach(() => removeIfPresent(LOCK_PATH));
 
-  test("creates the lock file when it is not there yet", async () => {
+  it("creates the lock file when it is not there yet", async () => {
     await withFileLock(LOCK_PATH, () => Promise.resolve());
 
     expect((await Deno.stat(LOCK_PATH)).isFile).toBe(true);
   });
 
-  test("keeps two holders in this process from overlapping", async () => {
+  it("keeps two holders in this process from overlapping", async () => {
     const order: string[] = [];
     const firstInside = Promise.withResolvers<void>();
     const releaseFirst = Promise.withResolvers<void>();
@@ -147,13 +147,13 @@ describe("withFileLock", () => {
     expect(order).toEqual(["first in", "first out", "second in"]);
   });
 
-  test("runs the task and returns its value", async () => {
+  it("runs the task and returns its value", async () => {
     await expect(
       withFileLock(LOCK_PATH, () => Promise.resolve("checked")),
     ).resolves.toBe("checked");
   });
 
-  test("waits for a lock held by another process", async () => {
+  it("waits for a lock held by another process", async () => {
     const holder = startHolder(HOLD_LOCK_SCRIPT);
     await waitUntilLocked(holder);
 
@@ -183,7 +183,7 @@ describe("withFileLock", () => {
     expect(ran).toBe(true);
   });
 
-  test("waits for unlock before closing and returning", async () => {
+  it("waits for unlock before closing and returning", async () => {
     const unlockStarted = Promise.withResolvers<void>();
     const releaseUnlock = Promise.withResolvers<void>();
     let closed = false;
@@ -220,7 +220,7 @@ describe("withFileLock", () => {
     await expect(result).resolves.toBe("checked");
   });
 
-  test("acquires after a holder exits without unlocking", async () => {
+  it("acquires after a holder exits without unlocking", async () => {
     const holder = startHolder(EXIT_WITH_LOCK_SCRIPT, "null");
     await waitUntilLocked(holder);
     await holder.status;
@@ -232,7 +232,7 @@ describe("withFileLock", () => {
 });
 
 describe("a lock that stops being the file at its path", () => {
-  test("takes the lock again when the folder is swept mid-wait", async () => {
+  it("takes the lock again when the folder is swept mid-wait", async () => {
     await withTempDir(async (root) => {
       const path = join(root, "swept", "one.lock");
       let checks = 0;
@@ -253,7 +253,7 @@ describe("a lock that stops being the file at its path", () => {
     });
   });
 
-  test("takes the lock again when the folder goes before it opens", async () => {
+  it("takes the lock again when the folder goes before it opens", async () => {
     await withTempDir(async (root) => {
       const path = join(root, "early", "one.lock");
       let opens = 0;
@@ -273,7 +273,7 @@ describe("a lock that stops being the file at its path", () => {
     });
   });
 
-  test("takes the lock again when the file at its path has gone", async () => {
+  it("takes the lock again when the file at its path has gone", async () => {
     await withTempDir(async (root) => {
       const path = join(root, "one.lock");
       let looks = 0;
@@ -294,7 +294,7 @@ describe("a lock that stops being the file at its path", () => {
     });
   });
 
-  test("holds a lock on a filesystem that keeps no file numbers", async () => {
+  it("holds a lock on a filesystem that keeps no file numbers", async () => {
     await withTempDir(async (root) => {
       const path = join(root, "one.lock");
       const stat = Deno.stat;
@@ -309,7 +309,7 @@ describe("a lock that stops being the file at its path", () => {
 });
 
 describe("withStaticAssetBuildLock", () => {
-  test("runs the body once and returns its result", async () => {
+  it("runs the body once and returns its result", async () => {
     let runs = 0;
     const value = await withStaticAssetBuildLock(() => {
       runs++;
@@ -319,7 +319,7 @@ describe("withStaticAssetBuildLock", () => {
     expect(runs).toBe(1);
   });
 
-  test("serializes two concurrent calls", async () => {
+  it("serializes two concurrent calls", async () => {
     const order: string[] = [];
     const firstEntered = Promise.withResolvers<void>();
     const secondAsked = Promise.withResolvers<void>();

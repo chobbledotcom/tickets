@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 
 describe("listing visibility", () => {
@@ -10,7 +10,7 @@ describe("listing visibility", () => {
   ];
 
   for (const { active, expected, hidden } of cases) {
-    test(`active ${active}, hidden ${hidden} is ${expected}`, () => {
+    it(`active ${active}, hidden ${hidden} is ${expected}`, () => {
       expect(isPublicListing({ active, hidden })).toBe(expected);
     });
   }

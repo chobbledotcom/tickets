@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, spy } from "@std/testing/mock";
 import { ErrorCode } from "#shared/logger.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
@@ -19,13 +19,13 @@ describeWithEnv("ntfy", { env: { NTFY_URL: undefined } }, () => {
   });
 
   describe("sendNtfyError", () => {
-    test("does nothing when NTFY_URL is not set", () => {
+    it("does nothing when NTFY_URL is not set", () => {
       sendNtfyError(ErrorCode.DB_CONNECTION);
 
       expect(fetchStub.calls.length).toBe(0);
     });
 
-    test("sends POST to ntfy URL with error code as body", () => {
+    it("sends POST to ntfy URL with error code as body", () => {
       Deno.env.set("NTFY_URL", "https://ntfy.sh/my-topic");
 
       sendNtfyError(ErrorCode.DB_CONNECTION);
@@ -37,7 +37,7 @@ describeWithEnv("ntfy", { env: { NTFY_URL: undefined } }, () => {
       expect(options.body).toBe("E_DB_CONNECTION");
     });
 
-    test("includes domain in Title header", () => {
+    it("includes domain in Title header", () => {
       Deno.env.set("NTFY_URL", "https://ntfy.sh/my-topic");
 
       sendNtfyError(ErrorCode.CAPACITY_EXCEEDED);
@@ -47,7 +47,7 @@ describeWithEnv("ntfy", { env: { NTFY_URL: undefined } }, () => {
       expect(headers.Title).toBe("localhost error");
     });
 
-    test("includes warning tag in headers", () => {
+    it("includes warning tag in headers", () => {
       Deno.env.set("NTFY_URL", "https://ntfy.sh/my-topic");
 
       sendNtfyError(ErrorCode.STRIPE_SIGNATURE);
@@ -57,7 +57,7 @@ describeWithEnv("ntfy", { env: { NTFY_URL: undefined } }, () => {
       expect(headers.Tags).toBe("warning");
     });
 
-    test("logs error locally when fetch fails", async () => {
+    it("logs error locally when fetch fails", async () => {
       Deno.env.set("NTFY_URL", "https://ntfy.sh/my-topic");
       fetchStub.restore();
       using failedFetch = stubFetch(new Error("Network error"));

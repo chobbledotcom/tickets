@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { MigrationInProgressError } from "#db/migrations/errors.ts";
@@ -57,11 +57,11 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     }
   };
 
-  test("acquiring stores this request's lease", async () => {
+  it("acquiring stores this request's lease", async () => {
     await expectLeaseStored();
   });
 
-  test("a test that cannot take the lock fails loudly", async () => {
+  it("a test that cannot take the lock fails loudly", async () => {
     try {
       await holdFreshLock();
 
@@ -73,7 +73,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     }
   });
 
-  test("a lock still inside the time limit is not taken", async () => {
+  it("a lock still inside the time limit is not taken", async () => {
     try {
       await holdFreshLock();
 
@@ -83,13 +83,13 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     }
   });
 
-  test("a lock older than the time limit is stolen", async () => {
+  it("a lock older than the time limit is stolen", async () => {
     await holdLockSince(LONG_EXPIRED_LOCK_STAMP);
 
     await expectLeaseStored();
   });
 
-  test("releasing leaves another request's lease alone", async () => {
+  it("releasing leaves another request's lease alone", async () => {
     try {
       const held = new Date().toISOString();
       await holdLockSince(held);
@@ -102,7 +102,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     }
   });
 
-  test("releasing removes this request's own lease", async () => {
+  it("releasing removes this request's own lease", async () => {
     const lockToken = await takeMigrationLock();
 
     await releaseMigrationLock(lockToken);
@@ -110,7 +110,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     expect(await heldLock()).toBeNull();
   });
 
-  test("a statement only runs while the lease is still held", () => {
+  it("a statement only runs while the lease is still held", () => {
     const statement = whileMigrationLockOwned(
       sql`INSERT INTO settings (key, value) SELECT ${"a"}, ${"b"}`,
       "token",
@@ -123,7 +123,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     );
   });
 
-  test("owned statements are written while the lease is held", async () => {
+  it("owned statements are written while the lease is held", async () => {
     const lockToken = await takeMigrationLock();
     try {
       await executeWhileMigrationLockOwned(
@@ -148,7 +148,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     }
   });
 
-  test("owned statements are refused once the lease is lost", async () => {
+  it("owned statements are refused once the lease is lost", async () => {
     const lockToken = await takeMigrationLock();
     await clearLock();
 
@@ -174,7 +174,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     expect(result.rows).toEqual([]);
   });
 
-  test("a failed migration gives the lock back and re-raises", async () => {
+  it("a failed migration gives the lock back and re-raises", async () => {
     const lockToken = await takeMigrationLock();
     const failure = new Error("migration work failed");
 
@@ -197,7 +197,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     );
   };
 
-  test("the held-lock message says how long a crashed lock is honoured", () => {
+  it("the held-lock message says how long a crashed lock is honoured", () => {
     using _fetch = stubNtfyFetch({}).fetchStub;
 
     assertStringIncludes(
@@ -217,19 +217,19 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     );
   };
 
-  test("a held lock tells the operator which database it is", () => {
+  it("a held lock tells the operator which database it is", () => {
     expect(heldLockNotifications("libsql://named.example")).toEqual([
       "E_DB_MIGRATION_LOCK libsql://named.example",
     ]);
   });
 
-  test("a held lock calls an unset database unknown", () => {
+  it("a held lock calls an unset database unknown", () => {
     expect(heldLockNotifications(undefined)).toEqual([
       "E_DB_MIGRATION_LOCK unknown",
     ]);
   });
 
-  test("a held lock reports a blank database name as blank", () => {
+  it("a held lock reports a blank database name as blank", () => {
     // An empty DB_URL is a real, if odd, setting — it is not missing, so it is
     // not reported as "unknown".
     expect(heldLockNotifications("")).toEqual(["E_DB_MIGRATION_LOCK "]);
@@ -238,17 +238,17 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
   describe("taking the lock again once the settings table is there", () => {
     const PHANTOM: MigrationLease = { stored: false, token: "phantom" };
 
-    test("keeps a lease a row already backs, rather than taking a second", async () => {
+    it("keeps a lease a row already backs, rather than taking a second", async () => {
       const stored: MigrationLease = { stored: true, token: "mine" };
 
       expect(await storedLease(stored, false)).toBe(stored);
     });
 
-    test("keeps the unstored lease while the table is still missing", async () => {
+    it("keeps the unstored lease while the table is still missing", async () => {
       expect(await storedLease(PHANTOM, true)).toBe(PHANTOM);
     });
 
-    test("takes a real lease once the table is there", async () => {
+    it("takes a real lease once the table is there", async () => {
       try {
         const retaken = await storedLease(PHANTOM, false);
 
@@ -259,7 +259,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
       }
     });
 
-    test("stands aside when another request holds the lock", async () => {
+    it("stands aside when another request holds the lock", async () => {
       using _fetch = stubNtfyFetch({}).fetchStub;
       try {
         await holdFreshLock();
@@ -272,7 +272,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
       }
     });
 
-    test("does not shrug off a settings table that has gone missing", async () => {
+    it("does not shrug off a settings table that has gone missing", async () => {
       using _execute = failLockWriteWith("no such table: settings");
 
       // The caller only reaches here because a probe just found the table.
@@ -282,7 +282,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     });
   });
 
-  test("a missing settings table is only tolerated when it is expected", async () => {
+  it("a missing settings table is only tolerated when it is expected", async () => {
     using _execute = failLockWriteWith("no such table: settings");
 
     // Setup and restore create the table, so they carry on without a lock —
@@ -297,7 +297,7 @@ describeWithEnv("db > migrations > lock", { db: true }, () => {
     );
   });
 
-  test("any other write failure is raised even when bootstrapping", async () => {
+  it("any other write failure is raised even when bootstrapping", async () => {
     using _execute = failLockWriteWith("database is locked");
 
     await expect(acquireMigrationLock(true)).rejects.toThrow(

@@ -7,7 +7,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getGroupById } from "#db/groups.ts";
 import { getNoteRows, getNotesFor } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
@@ -30,7 +30,7 @@ import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
 import { getTestAuthSession, withTestSession } from "#test-utils/session.ts";
 
 describe("bindNoteRoutes", () => {
-  test("maps the four note routes to their handlers, id-first", () => {
+  it("maps the four note routes to their handlers, id-first", () => {
     const calls: string[] = [];
     const routes = bindNoteRoutes("/admin/groups", "id", {
       addGet: async (_r, id) => {
@@ -146,7 +146,7 @@ const SESSION: AuthSession = {
 const ctxFor = (session: AuthSession): PageCtx => ({ session }) as PageCtx;
 
 describeWithEnv("record note routes", { db: true }, () => {
-  test("addGet renders the add-note form for an existing record", async () => {
+  it("addGet renders the add-note form for an existing record", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await withTestSession(() =>
       groupNoteFeature.routes.addGet(
@@ -158,7 +158,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     assertStringIncludes(await response.text(), 'name="note"');
   });
 
-  test("addGet carries the return_url onto the form", async () => {
+  it("addGet carries the return_url onto the form", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await withTestSession(() =>
       groupNoteFeature.routes.addGet(
@@ -175,7 +175,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     );
   });
 
-  test("addPost creates an owner note and returns to the record page", async () => {
+  it("addPost creates an owner note and returns to the record page", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await postGroupNote(id, { note: "check the wording" });
     // No return_url, so the redirect lands on the record's own page.
@@ -187,7 +187,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     await expectSingleGroupNote(id, "check the wording");
   });
 
-  test("addPost returns to a supplied return_url", async () => {
+  it("addPost returns to a supplied return_url", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await postGroupNote(id, {
       note: "from a listing",
@@ -200,7 +200,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     )(response);
   });
 
-  test("addPost re-renders with an error on a blank note", async () => {
+  it("addPost re-renders with an error on a blank note", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await postGroupNote(id, { note: "   " });
     expect(response.status).toBe(400);
@@ -208,7 +208,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     expect(await getNoteRows("group", [id])).toEqual([]);
   });
 
-  test("deleteGet renders the are-you-sure page for a note", async () => {
+  it("deleteGet renders the are-you-sure page for a note", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const noteId = await createGroupNote(id, "deletable");
 
@@ -229,7 +229,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     ]);
   });
 
-  test("deletePost removes the note and returns to the record page", async () => {
+  it("deletePost removes the note and returns to the record page", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const noteId = await createGroupNote(id, "to be deleted");
     const csrf = await signCsrfToken();
@@ -252,7 +252,7 @@ describeWithEnv("record note routes", { db: true }, () => {
     expect(await getNoteRows("group", [id])).toEqual([]);
   });
 
-  test("delete on a missing note is a 404", async () => {
+  it("delete on a missing note is a 404", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await withTestSession(() =>
       groupNoteFeature.routes.deleteGet(
@@ -266,7 +266,7 @@ describeWithEnv("record note routes", { db: true }, () => {
 });
 
 describeWithEnv("the record page wiring", { db: true }, () => {
-  test("the banner renders the notes for staff and nothing for an editor", async () => {
+  it("the banner renders the notes for staff and nothing for an editor", async () => {
     const group = await createTestGroup({ name: "Banner record" });
     await createGroupNote(group.id, "a banner note");
 
@@ -285,7 +285,7 @@ describeWithEnv("the record page wiring", { db: true }, () => {
     expect(editor).toBeNull();
   });
 
-  test("the note link slot offers the add-note link to staff and nothing to an editor", async () => {
+  it("the note link slot offers the add-note link to staff and nothing to an editor", async () => {
     const group = await createTestGroup({ name: "Prose record" });
     const slots = groupNoteFeature.page.slotsFor(
       (loaded: { record: typeof group }) => loaded.record,

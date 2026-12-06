@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withRejectedBookingWrite } from "#test-utils/atomic-booking.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -10,7 +10,7 @@ import {
 } from "#test-utils/servicing.ts";
 
 describeWithEnv("servicing create atomic failures", { db: true }, () => {
-  test("rolls back an available hold when a later listing has no capacity", async () => {
+  it("rolls back an available hold when a later listing has no capacity", async () => {
     const first = await createTestListing({ maxAttendees: 5 });
     const full = await createTestListing({ maxAttendees: 0 });
 
@@ -29,7 +29,7 @@ describeWithEnv("servicing create atomic failures", { db: true }, () => {
     expect(await getAttendeesRaw(full.id)).toEqual([]);
   });
 
-  test("rolls back every hold and propagates an unexpected database error", async () => {
+  it("rolls back every hold and propagates an unexpected database error", async () => {
     const first = await createTestListing({ maxAttendees: 5 });
     const rejected = await createTestListing({ maxAttendees: 5 });
 

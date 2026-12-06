@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -16,7 +16,7 @@ describeWithEnv(
   "built-site maintenance page",
   { db: true, env: SCHEDULED_OWNER_ENV },
   () => {
-    test("shows every built-site tab with its exact label and URL", async () => {
+    it("shows every built-site tab with its exact label and URL", async () => {
       const site = await insertScheduledTestSite();
 
       const response = await adminGet(`/admin/built-sites/${site.id}`);
@@ -33,7 +33,7 @@ describeWithEnv(
       ]);
     });
 
-    test("shows the exact delete action on the actions tab", async () => {
+    it("shows the exact delete action on the actions tab", async () => {
       const site = await insertScheduledTestSite();
 
       const response = await adminGet(`/admin/built-sites/${site.id}/actions`);
@@ -46,7 +46,7 @@ describeWithEnv(
       ]);
     });
 
-    test("shows the child key without rotation controls", async () => {
+    it("shows the child key without rotation controls", async () => {
       const site = await insertScheduledTestSite();
 
       const response = await adminGet(
@@ -61,7 +61,7 @@ describeWithEnv(
       assert(!html.includes("promote-scheduler"));
     });
 
-    test("offers setup when a child has no retained key", async () => {
+    it("offers setup when a child has no retained key", async () => {
       const site = await insertScheduledTestSite(null);
 
       const response = await adminGet(
@@ -71,7 +71,7 @@ describeWithEnv(
       assertStringIncludes(await response.text(), "provision-scheduler");
     });
 
-    test("shows monitor details returned by Uptime Kuma", async () => {
+    it("shows monitor details returned by Uptime Kuma", async () => {
       const site = await insertScheduledTestSite();
       using _load = stub(uptimeKumaMonitorService, "load", () =>
         Promise.resolve({

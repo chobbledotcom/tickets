@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
@@ -29,7 +29,7 @@ describeStripe("stripe", () => {
   };
 
   describe("createCheckoutSession - phone metadata", () => {
-    test("includes phone in metadata when provided", async () => {
+    it("includes phone in metadata when provided", async () => {
       const listing = testListing({ unitPrice: 1000 });
       await expectSessionCreated(
         checkoutIntent({
@@ -43,7 +43,7 @@ describeStripe("stripe", () => {
   });
 
   describe("createCheckoutSession - no email", () => {
-    test("creates checkout session without customer_email when email is empty", async () => {
+    it("creates checkout session without customer_email when email is empty", async () => {
       const listing = testListing({ unitPrice: 1000 });
       await expectSessionCreated(
         checkoutIntent({
@@ -57,7 +57,7 @@ describeStripe("stripe", () => {
   });
 
   describe("createCheckoutSession", () => {
-    test("creates multi-checkout session with phone metadata", async () => {
+    it("creates multi-checkout session with phone metadata", async () => {
       await expectSessionCreated(
         checkoutIntent({
           email: "jane@example.com",
@@ -76,7 +76,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("returns null when stripe key not set", async () => {
+    it("returns null when stripe key not set", async () => {
       const result = await stripeApi.createCheckoutSession(
         checkoutIntent({
           email: "jane@example.com",
@@ -88,7 +88,7 @@ describeStripe("stripe", () => {
       expect(result).toBeNull();
     });
 
-    test("creates multi-checkout session without customer_email when email is empty", async () => {
+    it("creates multi-checkout session without customer_email when email is empty", async () => {
       await expectSessionCreated(
         checkoutIntent({
           email: "",
@@ -110,7 +110,7 @@ describeStripe("stripe", () => {
   });
 
   describe("testStripeConnection - non-Error exception", () => {
-    test("handles non-Error thrown value in balance check", async () => {
+    it("handles non-Error thrown value in balance check", async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -128,7 +128,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("handles non-Error thrown value in webhook list", async () => {
+    it("handles non-Error thrown value in webhook list", async () => {
       const client = await stripeClient();
       await withBalanceAndList(
         client,

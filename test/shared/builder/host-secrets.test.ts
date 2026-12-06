@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { unique } from "#fp";
 import { relativeToProject } from "#scripts/path.ts";
 import { stringSpanTexts } from "#scripts/typescript-lex.ts";
@@ -7,7 +7,7 @@ import { collectHostSecrets, HOST_INFRA_SECRET_KEYS } from "#shared/builder.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 
-test("lists every high-privilege host credential", () => {
+it("lists every high-privilege host credential", () => {
   expect(HOST_INFRA_SECRET_KEYS).toEqual([
     "STORAGE_ZONE_NAME",
     "STORAGE_ZONE_KEY",
@@ -32,7 +32,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("copies the exact allowed configured values", () => {
+    it("copies the exact allowed configured values", () => {
       const relevantNames = new Set([
         "BUNNY_API_KEY",
         "BUNNY_DNS_SUBDOMAIN_SUFFIX",
@@ -76,7 +76,7 @@ const NOT_SITE_SECRETS: Record<string, string> = {
   TURSO_ORGANIZATION: "builder-level Turso provisioning credential",
 };
 
-test("copies every config-read secret that is not a builder-level credential", async () => {
+it("copies every config-read secret that is not a builder-level credential", async () => {
   const source = await Deno.readTextFile(
     relativeToProject("src/shared/config.ts"),
   );

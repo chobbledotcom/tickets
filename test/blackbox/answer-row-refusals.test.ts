@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   addQuestion,
@@ -50,7 +50,7 @@ const textareaText = async (owner: App, id: number, field: string) =>
   )?.[1];
 
 describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
-  test("refuses a booking note with line coordinates and a line note that is not text", async () => {
+  it("refuses a booking note with line coordinates and a line note that is not text", async () => {
     const { api, discoA, id, line, owner } = await openBooking();
     const booking = await addQuestion(owner, "Booking note", "booking");
     const path = `/api/admin/attendees/${id}`;
@@ -74,7 +74,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     );
   });
 
-  test("refuses an API answer for a listing that the booking does not have", async () => {
+  it("refuses an API answer for a listing that the booking does not have", async () => {
     const { api, discoB, id, line } = await openBooking();
     const response = await api.put(`/api/admin/attendees/${id}`, {
       answers: [
@@ -91,7 +91,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     });
   });
 
-  test("refuses a form that sends an answer for a row that the booking does not have", async () => {
+  it("refuses a form that sends an answer for a row that the booking does not have", async () => {
     const { discoB, id, line, owner } = await openBooking();
     const field = `${fieldFor(line, discoB)}_at`;
     expect(
@@ -104,7 +104,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     );
   });
 
-  test("refuses an Edit tab answer for a question that the attendee is not asked, without its field name", async () => {
+  it("refuses an Edit tab answer for a question that the attendee is not asked, without its field name", async () => {
     const { discoA, id, owner } = await openBooking();
     const field = `${fieldFor(999_999, discoA)}_at`;
     const reply = await editReply(owner, id, { [field]: "Not asked" });
@@ -114,7 +114,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(reply).not.toContain(field);
   });
 
-  test("refuses an Edit tab answer that is too long", async () => {
+  it("refuses an Edit tab answer that is too long", async () => {
     const { discoA, id, line, owner } = await openBooking();
     const field = `${fieldFor(line, discoA)}_at`;
     expect(
@@ -123,7 +123,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(await textareaText(owner, id, field)).toBe("");
   });
 
-  test("refuses two changed answers for dated rows that a new date puts on one row", async () => {
+  it("refuses two changed answers for dated rows that a new date puts on one row", async () => {
     const {
       api,
       fair: listing,
@@ -150,7 +150,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(await textareaText(owner, id, fieldOn(first))).toBe("Day 1");
   });
 
-  test("saves the answer of a listing that the same Edit tab save adds", async () => {
+  it("saves the answer of a listing that the same Edit tab save adds", async () => {
     const { discoB, id, owner } = await openBooking();
     const question = await addQuestion(owner, "Any listing note", "listing");
     const field = `${fieldFor(question, discoB)}_at`;
@@ -163,7 +163,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(await textareaText(owner, id, field)).toBe("Added with the listing");
   });
 
-  test("offers to delete the answers of removed listings only when a row holds one", async () => {
+  it("offers to delete the answers of removed listings only when a row holds one", async () => {
     const { discoA, id, line, owner } = await openBooking();
     const path = `/admin/attendees/${id}/edit`;
     const offer = 'name="delete_removed_answers"';
@@ -179,7 +179,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect((await owner.get(path)).html).toContain(offer);
   });
 
-  test("refuses an API answer whose line it cannot read", async () => {
+  it("refuses an API answer whose line it cannot read", async () => {
     const { api, id, line } = await openBooking();
 
     const refused = await api.put(`/api/admin/attendees/${id}`, {
@@ -195,7 +195,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     ]);
   });
 
-  test("refuses an Edit tab booking answer that is too long", async () => {
+  it("refuses an Edit tab booking answer that is too long", async () => {
     const { id, owner } = await openBooking();
     const booking = await addQuestion(owner, "Booking note", "booking");
 
@@ -206,7 +206,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     ).toContain("Answer is too long: Booking note");
   });
 
-  test("an edit to a removed ticket on a dated line names the ticket and its date", async () => {
+  it("an edit to a removed ticket on a dated line names the ticket and its date", async () => {
     const { api, fair, owner, question } = await openDailyFair(
       "Ticket note",
       "quantity",

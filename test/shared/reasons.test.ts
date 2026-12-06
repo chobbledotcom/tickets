@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   allReasons,
   firstReason,
@@ -14,20 +14,20 @@ const huge: Reason<[number]> = (n) => (n > 100 ? `${n} is huge` : null);
 const RULES = [negative, odd, huge];
 
 describe("firstReason", () => {
-  test("returns null when no reason blocks", () => {
+  it("returns null when no reason blocks", () => {
     expect(firstReason(RULES)(4)).toBe(null);
   });
 
-  test("returns the blocking reason's message", () => {
+  it("returns the blocking reason's message", () => {
     expect(firstReason(RULES)(200)).toBe("200 is huge");
   });
 
-  test("declaration order is precedence when several reasons block", () => {
+  it("declaration order is precedence when several reasons block", () => {
     // -3 is both negative and odd; the first-declared rule wins.
     expect(firstReason(RULES)(-3)).toBe("-3 is negative");
   });
 
-  test("stops evaluating after the first blocking reason", () => {
+  it("stops evaluating after the first blocking reason", () => {
     const calls: string[] = [];
     const spy =
       (name: string, message: string | null): Reason<[number]> =>
@@ -44,20 +44,20 @@ describe("firstReason", () => {
     expect(calls).toEqual(["first", "second"]);
   });
 
-  test("passes every argument to each reason", () => {
+  it("passes every argument to each reason", () => {
     const wrongLabel: Reason<[string, string]> = (value, label) =>
       value === label ? null : `${value} is not ${label}`;
     expect(firstReason([wrongLabel])("a", "b")).toBe("a is not b");
     expect(firstReason([wrongLabel])("a", "a")).toBe(null);
   });
 
-  test("an empty rule list allows everything", () => {
+  it("an empty rule list allows everything", () => {
     expect(firstReason<[number]>([])(7)).toBe(null);
   });
 });
 
 describe("allReasons", () => {
-  test("returns every blocking message in declaration order", () => {
+  it("returns every blocking message in declaration order", () => {
     expect(allReasons(RULES)(-201)).toEqual([
       "-201 is negative",
       "-201 is odd",
@@ -65,13 +65,13 @@ describe("allReasons", () => {
     expect(allReasons(RULES)(999)).toEqual(["999 is odd", "999 is huge"]);
   });
 
-  test("returns an empty list when nothing blocks", () => {
+  it("returns an empty list when nothing blocks", () => {
     expect(allReasons(RULES)(10)).toEqual([]);
   });
 });
 
 describe("reason", () => {
-  test("renders the message only when the check blocks", () => {
+  it("renders the message only when the check blocks", () => {
     const tooLong = reason<[string]>(
       (s) => s.length > 3,
       (s) => `${s} is too long`,
@@ -80,7 +80,7 @@ describe("reason", () => {
     expect(tooLong("abc")).toBe(null);
   });
 
-  test("does not build the message for an allowed case", () => {
+  it("does not build the message for an allowed case", () => {
     let built = 0;
     const spy = reason<[number]>(
       (n) => n > 0,

@@ -6,7 +6,7 @@
  * adversarial scenarios because the user called them out explicitly.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -25,7 +25,7 @@ describeWithEnv(
   "servicing §19 — URL / parameter tampering",
   { db: true },
   () => {
-    test("a service event cannot be opened or edited via the attendee URL", async () => {
+    it("a service event cannot be opened or edited via the attendee URL", async () => {
       const { id } = await createServicingHold();
       // GET and POST to the customer editor both 404 for a servicing id.
       const { assertAdmin404 } = await import("#test-utils/servicing.ts");
@@ -39,7 +39,7 @@ describeWithEnv(
       post.body?.cancel();
     });
 
-    test("a crafted servicing POST cannot toggle hidden off", async () => {
+    it("a crafted servicing POST cannot toggle hidden off", async () => {
       const { id, listing } = await createServicingHold();
       await updateServicingEvent(id, {
         bookings: [{ listingId: listing.id, quantity: 1 }],
@@ -49,7 +49,7 @@ describeWithEnv(
       expect(await kindOf(id)).toBe(SERVICING_KIND);
     });
 
-    test("a crafted servicing POST cannot set a status, balance, or contact data", async () => {
+    it("a crafted servicing POST cannot set a status, balance, or contact data", async () => {
       const { id, listing } = await createServicingHold();
       await updateServicingEvent(id, {
         ...SMUGGLED_CONTACT_FIELDS,
@@ -59,7 +59,7 @@ describeWithEnv(
       expectEmptyContactFields(await decryptFirstServicingAttendee(listing.id));
     });
 
-    test("an attendee cannot be converted into a service event (or vice-versa) via params", async () => {
+    it("an attendee cannot be converted into a service event (or vice-versa) via params", async () => {
       const { attendee } = await createRealAttendee();
       const { response } = await adminFormPost(
         `/admin/attendees/${attendee.id}`,
@@ -72,7 +72,7 @@ describeWithEnv(
       expect(await kindOf(attendee.id)).toBe(ATTENDEE_KIND);
     });
 
-    test("a service event cannot be assigned to a logistics agent via params", async () => {
+    it("a service event cannot be assigned to a logistics agent via params", async () => {
       const { id, listing } = await createServicingHold();
       await updateServicingEvent(id, {
         bookings: [{ listingId: listing.id, quantity: 1 }],

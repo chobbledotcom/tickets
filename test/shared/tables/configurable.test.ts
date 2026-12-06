@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 
 const ATTENDEE_COLUMNS = [
@@ -30,14 +30,14 @@ const LISTING_DEFAULT_COLUMNS = [
 ];
 
 describe("configurable table layouts", () => {
-  test("declares every attendee column as visible by default", () => {
+  it("declares every attendee column as visible by default", () => {
     expect(configurableTableLayouts.attendee.keys).toEqual(ATTENDEE_COLUMNS);
     expect(configurableTableLayouts.attendee.defaultColumnKeys).toEqual(
       ATTENDEE_COLUMNS,
     );
   });
 
-  test("keeps optional listing columns out of the default layout", () => {
+  it("keeps optional listing columns out of the default layout", () => {
     expect(configurableTableLayouts.listing.keys).toEqual([
       ...LISTING_DEFAULT_COLUMNS,
       "date",
@@ -50,7 +50,7 @@ describe("configurable table layouts", () => {
     );
   });
 
-  test("rejects keys from the other configurable table", () => {
+  it("rejects keys from the other configurable table", () => {
     expect(configurableTableLayouts.attendee.validate("{{profit}}")).not.toBe(
       null,
     );

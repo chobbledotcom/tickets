@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   SecretsPanel,
   UpdatePanel,
@@ -26,13 +26,13 @@ describe("built-site templates", () => {
   beforeAll(setupAdminPageTest);
 
   describe("adminBuiltSitesPage", () => {
-    test("renders formatted deadline column", () => {
+    it("renders formatted deadline column", () => {
       const site = testBuiltSite({ readOnlyFrom: "2099-06-01T00:00:00Z" });
       const html = adminBuiltSitesPage([site], OWNER_SESSION);
       expectIncludesAll(html, ["Read-only from", "in", "day"]);
     });
 
-    test("shows the build count above the list, singular for 1", () => {
+    it("shows the build count above the list, singular for 1", () => {
       const one = adminBuiltSitesPage([testBuiltSite()], OWNER_SESSION);
       assertStringIncludes(one, "1 build");
       const two = adminBuiltSitesPage(
@@ -44,7 +44,7 @@ describe("built-site templates", () => {
       expect(two.indexOf("2 builds")).toBeLessThan(two.indexOf("<table"));
     });
 
-    test("links each sortable header and marks the sort in force", () => {
+    it("links each sortable header and marks the sort in force", () => {
       const html = adminBuiltSitesPage([testBuiltSite()], OWNER_SESSION);
       // Name is the default sort, so its heading is plain text and the
       // others link to their sort.
@@ -66,25 +66,25 @@ describe("built-site templates", () => {
       ]);
     });
 
-    test("renders the created column as a short datetime", () => {
+    it("renders the created column as a short datetime", () => {
       const html = adminBuiltSitesPage([testBuiltSite()], OWNER_SESSION);
       expectIncludesAll(html, ["Created", "<td>2026-01-01 00:00</td>"]);
     });
 
-    test("renders 'never' for empty deadline", () => {
+    it("renders 'never' for empty deadline", () => {
       const site = testBuiltSite({ readOnlyFrom: "" });
       const html = adminBuiltSitesPage([site], OWNER_SESSION);
       assertStringIncludes(html, "never");
     });
 
-    test("links each site name to its entity page and has no list delete link", () => {
+    it("links each site name to its entity page and has no list delete link", () => {
       const site = testBuiltSite({ id: 7, name: "Linky", readOnlyFrom: "" });
       const html = adminBuiltSitesPage([site], OWNER_SESSION);
       assertStringIncludes(html, 'href="/admin/built-sites/7">Linky</a>');
       assert(!html.includes("/admin/built-sites/7/delete"));
     });
 
-    test("warns when no qualifying renewal tier is configured", () => {
+    it("warns when no qualifying renewal tier is configured", () => {
       const site = testBuiltSite({ readOnlyFrom: "" });
       const html = adminBuiltSitesPage([site], OWNER_SESSION, undefined, []);
       expectIncludesAll(html, [
@@ -94,7 +94,7 @@ describe("built-site templates", () => {
       ]);
     });
 
-    test("keeps the read-only entity link but hides create actions", () => {
+    it("keeps the read-only entity link but hides create actions", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
       const site = testBuiltSite({ id: 7, name: "Linky", readOnlyFrom: "" });
       const html = adminBuiltSitesPage([site], OWNER_SESSION);
@@ -103,7 +103,7 @@ describe("built-site templates", () => {
       assertStringIncludes(html, 'href="/admin/built-sites/7"');
     });
 
-    test("lists only Bunny hosting ids in the shared host marker", () => {
+    it("lists only Bunny hosting ids in the shared host marker", () => {
       const html = adminBuiltSitesPage(
         [
           testBuiltSite({ hostingId: "bunny-1", hostingProvider: "bunny" }),
@@ -116,7 +116,7 @@ describe("built-site templates", () => {
       assert(!html.includes("deno-1</p>"));
     });
 
-    test("lists each tier with units sold from attendee_count", () => {
+    it("lists each tier with units sold from attendee_count", () => {
       const monthly = testListingWithCount({
         attendeeCount: 7,
         hidden: true,
@@ -153,7 +153,7 @@ describe("built-site templates", () => {
   });
 
   describe("built-site forms", () => {
-    test("maps exact empty and populated field values", () => {
+    it("maps exact empty and populated field values", () => {
       expect(builtSiteToFieldValues()).toEqual({
         assignable: "",
         dbProvider: "bunny",
@@ -192,7 +192,7 @@ describe("built-site templates", () => {
       });
     });
 
-    test("renders new, edit, and delete destinations and labels", () => {
+    it("renders new, edit, and delete destinations and labels", () => {
       const site = testBuiltSite({ id: 42, name: "Delete <site>" });
       const newPage = builtSitePages.newPage(OWNER_SESSION);
       expectIncludesAll(newPage, [
@@ -213,7 +213,7 @@ describe("built-site templates", () => {
       assert(!deletePage.includes("button-danger"));
     });
 
-    test("adds a (visit) link with the rewritten host inside the Site URL label", () => {
+    it("adds a (visit) link with the rewritten host inside the Site URL label", () => {
       const site = testBuiltSite({ siteUrl: "https://test.bunny.net/tickets" });
       const edit = String(BuiltSiteEditPanel({ site }));
       assertStringIncludes(
@@ -222,7 +222,7 @@ describe("built-site templates", () => {
       );
     });
 
-    test("links a bare saved hostname as an absolute address", () => {
+    it("links a bare saved hostname as an absolute address", () => {
       const site = testBuiltSite({ siteUrl: "test-42.b-cdn.net" });
       const edit = String(BuiltSiteEditPanel({ site }));
       assertStringIncludes(
@@ -231,19 +231,19 @@ describe("built-site templates", () => {
       );
     });
 
-    test("rewrites a bare zone hostname and keeps the link absolute", () => {
+    it("rewrites a bare zone hostname and keeps the link absolute", () => {
       const site = testBuiltSite({ siteUrl: "x.bunny.net" });
       const edit = String(BuiltSiteEditPanel({ site }));
       assertStringIncludes(edit, 'href="https://x.b-cdn.net"');
     });
 
-    test("adds no (visit) link when no site URL is saved", () => {
+    it("adds no (visit) link when no site URL is saved", () => {
       const site = testBuiltSite({ siteUrl: "" });
       const edit = String(BuiltSiteEditPanel({ site }));
       assert(!edit.includes("(visit)"));
     });
 
-    test("renders the edit form, with no (visit) link, for a malformed saved URL", () => {
+    it("renders the edit form, with no (visit) link, for a malformed saved URL", () => {
       const site = testBuiltSite({ siteUrl: "https://" });
       const edit = String(BuiltSiteEditPanel({ site }));
       expectIncludesAll(edit, [
@@ -261,7 +261,7 @@ describe("built-site templates", () => {
       renewalTokenIndex: "some-index",
     });
 
-    test("shows renewal URL and rotate/bump/override/re-sync forms; no tier picker", () => {
+    it("shows renewal URL and rotate/bump/override/re-sync forms; no tier picker", () => {
       const html = String(renewalPanelFor(provisionedSite));
       expectIncludesAll(html, [
         "Renewal URL",
@@ -276,13 +276,13 @@ describe("built-site templates", () => {
       assert(!html.includes("set-renewal-tier"));
     });
 
-    test("renders the actual renewal URL (token, not placeholder)", () => {
+    it("renders the actual renewal URL (token, not placeholder)", () => {
       const html = String(renewalPanelFor(provisionedSite));
       assertStringIncludes(html, "/renew/?t=real-customer-renewal-token");
       assert(!html.includes("?t=<token>"));
     });
 
-    test("labels the shared bump/override forms inline (no headings)", () => {
+    it("labels the shared bump/override forms inline (no headings)", () => {
       const html = String(renewalPanelFor(provisionedSite));
       expectIncludesAll(html, [
         '<label for="bump_months">Bump deadline by months',
@@ -298,7 +298,7 @@ describe("built-site templates", () => {
       renewalTokenIndex: null,
     });
 
-    test("shows Provision Renewal form, bump/override forms; no Rotate/Re-sync; no tier picker", () => {
+    it("shows Provision Renewal form, bump/override forms; no Rotate/Re-sync; no tier picker", () => {
       const html = String(renewalPanelFor(unprovisionedSite));
       expectIncludesAll(html, [
         "Provision renewal",
@@ -313,7 +313,7 @@ describe("built-site templates", () => {
       ]);
     });
 
-    test("labels the shared bump/override forms with headings (no inline labels)", () => {
+    it("labels the shared bump/override forms with headings (no inline labels)", () => {
       const html = String(renewalPanelFor(unprovisionedSite));
       expectIncludesAll(html, [
         "<h3>Bump deadline</h3>",
@@ -327,7 +327,7 @@ describe("built-site templates", () => {
   describe("SecretsPanel", () => {
     const site = testBuiltSite({ id: 9, name: "Sec" });
 
-    test("lists the missing secrets with a backfill button", () => {
+    it("lists the missing secrets with a backfill button", () => {
       const html = String(
         SecretsPanel({
           site,
@@ -352,7 +352,7 @@ describe("built-site templates", () => {
       ]);
     });
 
-    test("omits the live-secrets list when the site has none set", () => {
+    it("omits the live-secrets list when the site has none set", () => {
       const html = String(
         SecretsPanel({
           site,
@@ -370,7 +370,7 @@ describe("built-site templates", () => {
       assert(!html.includes("host-level infrastructure credentials"));
     });
 
-    test("confirms when every expected secret is already present", () => {
+    it("confirms when every expected secret is already present", () => {
       const html = String(
         SecretsPanel({
           site,
@@ -387,7 +387,7 @@ describe("built-site templates", () => {
       assert(!html.includes("add-secrets"));
     });
 
-    test("shows the error when secrets cannot be read", () => {
+    it("shows the error when secrets cannot be read", () => {
       const html = String(
         SecretsPanel({
           site,
@@ -402,7 +402,7 @@ describe("built-site templates", () => {
       assert(!html.includes("add-secrets"));
     });
 
-    test("notes when the secrets view is unavailable", () => {
+    it("notes when the secrets view is unavailable", () => {
       const html = String(SecretsPanel({ site }));
       assertStringIncludes(html, "Secrets status is unavailable");
     });
@@ -423,7 +423,7 @@ describe("built-site templates", () => {
     const render = (overrides: Partial<typeof baseState> = {}): string =>
       String(UpdatePanel({ site, state: { ...baseState, ...overrides } }));
 
-    test("shows the version, latest release, and an update button when behind", () => {
+    it("shows the version, latest release, and an update button when behind", () => {
       const html = render();
       expectIncludesAll(html, [
         "Thu, 01 Jan 2026 00:00:00 UTC",
@@ -434,17 +434,17 @@ describe("built-site templates", () => {
       ]);
     });
 
-    test("shows up to date when the site is on the latest release", () => {
+    it("shows up to date when the site is on the latest release", () => {
       const html = render({ updateAvailable: false, upToDate: true });
       assertStringIncludes(html, "on the latest known release");
     });
 
-    test("shows unknown when no database keys are stored", () => {
+    it("shows unknown when no database keys are stored", () => {
       const html = render({ siteVersionLabel: null, updateAvailable: false });
       assertStringIncludes(html, "no read-only database credentials");
     });
 
-    test("shows the read error when the site database is unreachable", () => {
+    it("shows the read error when the site database is unreachable", () => {
       const html = render({
         siteVersionError: "connection refused",
         siteVersionLabel: null,
@@ -453,12 +453,12 @@ describe("built-site templates", () => {
       assertStringIncludes(html, "connection refused");
     });
 
-    test("notes when the host has not checked for a release yet", () => {
+    it("notes when the host has not checked for a release yet", () => {
       const html = render({ latestVersion: "", updateAvailable: false });
       assertStringIncludes(html, "None checked yet");
     });
 
-    test("explains when automatic update is unavailable", () => {
+    it("explains when automatic update is unavailable", () => {
       const html = render({
         providerConfigured: false,
         updateAvailable: false,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getSubrequestUsage,
   runWithSubrequestBudget,
@@ -20,7 +20,7 @@ const expectDisconnected = (socket: FakeSocket): void => {
 };
 
 describe("Uptime Kuma Socket.IO connection", () => {
-  test("connects before returning a client", async () => {
+  it("connects before returning a client", async () => {
     const socket = new FakeSocket();
     using _factory = useSocketFactory(socket);
 
@@ -30,7 +30,7 @@ describe("Uptime Kuma Socket.IO connection", () => {
     expectDisconnected(socket);
   });
 
-  test("accepts the Kuma version sent during connection", async () => {
+  it("accepts the Kuma version sent during connection", async () => {
     const socket = new FakeSocket();
     socket.connectInfo = { version: "2.4.0" };
     socket.reply("login", { ok: true, token: "session-token" });
@@ -38,11 +38,11 @@ describe("Uptime Kuma Socket.IO connection", () => {
 
     const client = await uptimeKumaClientApi.connect(config);
 
-    await expect(client.login("owner", "secret")).resolves.toBeUndefined();
+    await expect(client.login("owner", "secret")).resolves.toBe(undefined);
     client.disconnect();
   });
 
-  test("disconnects after a connection error", async () => {
+  it("disconnects after a connection error", async () => {
     const socket = new FakeSocket();
     socket.connectError = new Error("socket refused");
     using _factory = useSocketFactory(socket);
@@ -53,7 +53,7 @@ describe("Uptime Kuma Socket.IO connection", () => {
     expectDisconnected(socket);
   });
 
-  test("uses a safe message for a malformed connection error", async () => {
+  it("uses a safe message for a malformed connection error", async () => {
     const socket = new FakeSocket();
     socket.connectError = { password: "must not leak" };
     using _factory = useSocketFactory(socket);
@@ -63,7 +63,7 @@ describe("Uptime Kuma Socket.IO connection", () => {
     );
   });
 
-  test("uses the configured base path and native WebSocket transport", async () => {
+  it("uses the configured base path and native WebSocket transport", async () => {
     await runWithSubrequestBudget(async () => {
       expect(await configuredSocketUrl(config.url)).toBe(
         "wss://kuma.example.test/status/socket.io/?EIO=4&transport=websocket",
@@ -72,19 +72,19 @@ describe("Uptime Kuma Socket.IO connection", () => {
     });
   });
 
-  test("uses the root Socket.IO path for a root Kuma URL", async () => {
+  it("uses the root Socket.IO path for a root Kuma URL", async () => {
     expect(await configuredSocketUrl("https://kuma.example.test")).toBe(
       "wss://kuma.example.test/socket.io/?EIO=4&transport=websocket",
     );
   });
 
-  test("uses an unencrypted WebSocket for a local HTTP Kuma URL", async () => {
+  it("uses an unencrypted WebSocket for a local HTTP Kuma URL", async () => {
     expect(await configuredSocketUrl("http://localhost:3001")).toBe(
       "ws://localhost:3001/socket.io/?EIO=4&transport=websocket",
     );
   });
 
-  test("names a blocked Kuma connection in the subrequest error", async () => {
+  it("names a blocked Kuma connection in the subrequest error", async () => {
     await expect(
       withSubrequestAllowance({ database: 50, external: 0, total: 50 }, () =>
         uptimeKumaSocketFactory.create(config),

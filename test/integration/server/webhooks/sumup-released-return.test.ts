@@ -2,7 +2,7 @@
  * the raw checkout reference as the session id. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -18,7 +18,7 @@ describeWithEnv(
   "server webhooks > SumUp return from the released build",
   { db: true },
   () => {
-    test("a buyer who returns twice with the raw reference gets the booking, and the ticket link only once", async () => {
+    it("a buyer who returns twice with the raw reference gets the booking, and the ticket link only once", async () => {
       const { reference } =
         await stageSignedSumupCheckout("co_released_return");
       using _read = withSumupCheckoutStatus(reference, "PAID", "txn_return");

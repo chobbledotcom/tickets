@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { getDb } from "#db/client.ts";
 import {
@@ -63,16 +63,16 @@ const registerPageCases = (
   writeTitle: string,
   clears: boolean,
 ): void => {
-  test("returns empty string when not set", () => {
+  it("returns empty string when not set", () => {
     expect(read()).toBe("");
   });
 
-  test(writeTitle, async () => {
+  it(writeTitle, async () => {
     await write(SET_VALUE);
     expect(read()).toBe(SET_VALUE);
   });
 
-  test("returns updated value after update invalidates cache", async () => {
+  it("returns updated value after update invalidates cache", async () => {
     await write(OLD_VALUE);
     expect(read()).toBe(OLD_VALUE);
     await write(NEW_VALUE);
@@ -80,7 +80,7 @@ const registerPageCases = (
   });
 
   if (clears) {
-    test("returns empty string after clearing with empty string", async () => {
+    it("returns empty string after clearing with empty string", async () => {
       await write(CLEARED_FROM);
       expect(read()).toBe(CLEARED_FROM);
       await write("");
@@ -117,7 +117,7 @@ describeWithEnv("page content cache", { db: true }, () => {
       );
     };
 
-    test("serves the cached value while the settings version is unchanged", async () => {
+    it("serves the cached value while the settings version is unchanged", async () => {
       await seedAndBypassCache("Changed");
 
       // No version bump accompanied the raw write, so loadKeys skips the reload.
@@ -125,7 +125,7 @@ describeWithEnv("page content cache", { db: true }, () => {
       expect(settings.terms).toBe("Original");
     });
 
-    test("re-fetches from the DB once the settings version is bumped", async () => {
+    it("re-fetches from the DB once the settings version is bumped", async () => {
       await seedAndBypassCache("Changed");
 
       // Mimic another isolate's write: it would have bumped the shared version.
@@ -134,7 +134,7 @@ describeWithEnv("page content cache", { db: true }, () => {
       expect(settings.terms).toBe("Changed");
     });
 
-    test("serves the cached decrypted value while the version is unchanged", async () => {
+    it("serves the cached decrypted value while the version is unchanged", async () => {
       await settings.update.websiteTitle("Original Title");
       await settings.loadKeys(ALL_SETTINGS_KEYS); // stamp cache at current version
       expect(settings.websiteTitle).toBe("Original Title");
@@ -159,7 +159,7 @@ describeWithEnv("page content cache", { db: true }, () => {
       expect(settings.terms).toBe("Terms");
     };
 
-    test("clears all cached page entries", async () => {
+    it("clears all cached page entries", async () => {
       await settings.update.websiteTitle("Title");
       await settings.update.homepageText("Homepage");
       await settings.update.contactPageText("Contact");
@@ -178,7 +178,7 @@ describeWithEnv("page content cache", { db: true }, () => {
   });
 
   describe("invalidateSettingsCache clears page cache", () => {
-    test("page cache is cleared when settings cache is invalidated", async () => {
+    it("page cache is cleared when settings cache is invalidated", async () => {
       await settings.update.websiteTitle("Title");
       // Populate page cache
       expect(settings.websiteTitle).toBe("Title");
@@ -193,7 +193,7 @@ describeWithEnv("page content cache", { db: true }, () => {
   });
 
   describe("cache stats after invalidation", () => {
-    test("settings cache reports 0 entries after invalidation", async () => {
+    it("settings cache reports 0 entries after invalidation", async () => {
       const { getAllCacheStats } = await import("#shared/cache-registry.ts");
 
       // Load settings to populate cache
@@ -211,7 +211,7 @@ describeWithEnv("page content cache", { db: true }, () => {
   });
 
   describe("null value caching", () => {
-    test("serves cached null when value is added to DB within TTL", async () => {
+    it("serves cached null when value is added to DB within TTL", async () => {
       // First read populates page cache with ""
       expect(settings.terms).toBe("");
 

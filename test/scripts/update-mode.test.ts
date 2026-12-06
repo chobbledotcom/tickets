@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { FetchText, FetchTextResult } from "#scripts/fetch-text.ts";
 import { runUpdateMode, type UpdateModeIo } from "#scripts/update-mode-lib.ts";
 import {
@@ -105,16 +105,16 @@ describe("runUpdateMode", () => {
     return { calls };
   };
 
-  test("rejects an unknown command with the usage line", async () => {
+  it("rejects an unknown command with the usage line", async () => {
     await expectUsage(["lift", "42", "https://site.example"]);
   });
 
-  test("end rejects a missing build tag with the usage line", async () => {
+  it("end rejects a missing build tag with the usage line", async () => {
     const { calls } = await expectUsage(["end", "42", "https://site.example"]);
     expect(calls).toEqual([]);
   });
 
-  test("begin sets the flag, then waits for the update page", async () => {
+  it("begin sets the flag, then waits for the update page", async () => {
     const { calls, fetchText } = stubFetch(
       [response(true, 204, "")],
       [plainPage, activePage],
@@ -139,7 +139,7 @@ describe("runUpdateMode", () => {
     expect(calls.length).toBe(2);
   });
 
-  test("the page fetch carries an abort timeout so a stall cannot wedge the wait", async () => {
+  it("the page fetch carries an abort timeout so a stall cannot wedge the wait", async () => {
     const { calls, fetchText } = stubFetch(
       [response(true, 204, "")],
       [activePage],
@@ -153,7 +153,7 @@ describe("runUpdateMode", () => {
     expect(Object.hasOwn(setCall?.init ?? {}, "signal")).toBe(false);
   });
 
-  test("begin skips the wait for a build that predates update mode", async () => {
+  it("begin skips the wait for a build that predates update mode", async () => {
     const { calls, fetchText } = stubFetch(
       [response(true, 204, "")],
       [plainPage],
@@ -166,7 +166,7 @@ describe("runUpdateMode", () => {
     expect(calls.length).toBe(2);
   });
 
-  test("begin removes the flag when the site never goes read-only", async () => {
+  it("begin removes the flag when the site never goes read-only", async () => {
     const { calls, fetchText } = stubFetch(
       [
         response(true, 204, ""),
@@ -195,7 +195,7 @@ describe("runUpdateMode", () => {
     expect(calls[5]?.url).toBe(`${UPDATE_SECRET_URL}/7`);
   });
 
-  test("begin reports a removal failure alongside the run-out", async () => {
+  it("begin reports a removal failure alongside the run-out", async () => {
     const { fetchText } = stubFetch(
       [
         response(true, 204, ""),
@@ -213,7 +213,7 @@ describe("runUpdateMode", () => {
     expect(time).toBe(60_000);
   });
 
-  test("begin skips a not-activated site and removes the flag", async () => {
+  it("begin skips a not-activated site and removes the flag", async () => {
     const logged: string[] = [];
     const { calls, fetchText } = stubFetch(
       [
@@ -243,7 +243,7 @@ describe("runUpdateMode", () => {
     expect(logged.join("\n")).toContain("The site is not activated");
   });
 
-  test("end skips a not-activated site and removes no flag", async () => {
+  it("end skips a not-activated site and removes no flag", async () => {
     const { calls, fetchText } = stubFetch(
       [response(true, 200, '{"Secrets":null}')],
       [response(false, 503, notActivatedPageMeta())],
@@ -261,7 +261,7 @@ describe("runUpdateMode", () => {
     expect(calls[1]?.init.method).toBe("GET");
   });
 
-  test("end waits for the new build, then deletes the flag by id", async () => {
+  it("end waits for the new build, then deletes the flag by id", async () => {
     const { calls, fetchText } = stubFetch(
       [
         response(
@@ -285,7 +285,7 @@ describe("runUpdateMode", () => {
     expect(calls.length).toBe(3);
   });
 
-  test("end removes nothing when the flag is already gone", async () => {
+  it("end removes nothing when the flag is already gone", async () => {
     const { calls, fetchText } = stubFetch(
       [response(true, 200, '{"Secrets":null}')],
       [activePage],
@@ -298,7 +298,7 @@ describe("runUpdateMode", () => {
     expect(calls.length).toBe(2);
   });
 
-  test("end surfaces a failed Bunny call", async () => {
+  it("end surfaces a failed Bunny call", async () => {
     const { fetchText } = stubFetch(
       [response(false, 401, '{"Message":"bad key"}')],
       [activePage],
@@ -311,7 +311,7 @@ describe("runUpdateMode", () => {
     ).rejects.toThrow(/List edge script secrets failed \(401\)/);
   });
 
-  test("end keeps waiting while the old build answers active", async () => {
+  it("end keeps waiting while the old build answers active", async () => {
     // The post-deploy race: the old build still serves its update page after
     // publish. Only the page naming the published build may pass the wait.
     const { calls, fetchText } = stubFetch(
@@ -336,7 +336,7 @@ describe("runUpdateMode", () => {
     expect(calls.length).toBe(4);
   });
 
-  test("end never clears the flag while only the old build answers", async () => {
+  it("end never clears the flag while only the old build answers", async () => {
     let time = 0;
     const { calls, fetchText } = stubFetch([], [oldBuildActivePage]);
     const error = await runUpdateMode(
@@ -361,7 +361,7 @@ describe("runUpdateMode", () => {
     expect(calls.every((call) => call.url === READ_ONLY_URL)).toBe(true);
   });
 
-  test("begin surfaces a failed flag upsert", async () => {
+  it("begin surfaces a failed flag upsert", async () => {
     const { fetchText } = stubFetch(
       [response(false, 401, '{"Message":"bad key"}')],
       [activePage],
@@ -371,7 +371,7 @@ describe("runUpdateMode", () => {
     ).rejects.toThrow(/Set UPDATE_IN_PROGRESS failed \(401\)/);
   });
 
-  test("end surfaces a failed secret delete", async () => {
+  it("end surfaces a failed secret delete", async () => {
     const { fetchText } = stubFetch(
       [
         response(
@@ -391,7 +391,7 @@ describe("runUpdateMode", () => {
     ).rejects.toThrow(/Delete UPDATE_IN_PROGRESS failed \(400\)/);
   });
 
-  test("end keeps waiting through the migration page, then lifts the flag", async () => {
+  it("end keeps waiting through the migration page, then lifts the flag", async () => {
     // The new build answers 503 while its first request runs the migrations.
     // The wait retries, and the update page follows.
     const { calls, fetchText } = stubFetch(
@@ -423,7 +423,7 @@ describe("runUpdateMode", () => {
     expect(calls[4]?.init.method).toBe("DELETE");
   });
 
-  test("a failed page check aborts the end wait with the flag still set", async () => {
+  it("a failed page check aborts the end wait with the flag still set", async () => {
     const calls: { init: RequestInit; url: string }[] = [];
     const fetchText: FetchText = (url, init) => {
       calls.push({ init, url });
@@ -452,7 +452,7 @@ describe("runUpdateMode", () => {
     expect(calls[0]?.url).toBe(READ_ONLY_URL);
   });
 
-  test("a missing site URL fails before any flag write", async () => {
+  it("a missing site URL fails before any flag write", async () => {
     // The deploy workflows pass the site URL from a JSON payload; a site
     // whose URL is missing arrives as jq's "null" or an empty argument.
     for (const siteUrl of ["null", ""]) {

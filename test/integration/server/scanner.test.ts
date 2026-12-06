@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -176,13 +176,13 @@ const setupLoginAndRawScan = async (
 
 describeWithEnv("QR Scanner", { db: true }, () => {
   describe("Content-Type validation for scan endpoint", () => {
-    test("accepts JSON content type for scan endpoint", async () => {
+    it("accepts JSON content type for scan endpoint", async () => {
       const { response } = await setupLoginAndScan({ token: "nonexistent" });
       // Should not be 400 (Content-Type rejection) - it should process the request
       expect(response.status).not.toBe(400);
     });
 
-    test("rejects non-JSON content type for scan endpoint", async () => {
+    it("rejects non-JSON content type for scan endpoint", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
 
       const response = await handleRequest(
@@ -200,7 +200,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
   describe("POST /admin/listing/:id/scan", () => {
     const errorLog = setupErrorSpy();
 
-    test("returns Unknown listing when attendee's listing is deleted", async () => {
+    it("returns Unknown listing when attendee's listing is deleted", async () => {
       const { token } = await createTestAttendeeWithToken(
         "Frank",
         "frank@test.com",
@@ -216,7 +216,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(result.listingName).toBe("Unknown listing");
     });
 
-    test("returns wrong_listing for attendee from different listing", async () => {
+    it("returns wrong_listing for attendee from different listing", async () => {
       // Scan token from listing A while on listing B's scanner
       const { listing: listingA, token } = await createTestAttendeeWithToken(
         "Carol",
@@ -229,7 +229,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(result.listingName).toBe(listingA.name);
     });
 
-    test("returns refunded status for refunded attendee", async () => {
+    it("returns refunded status for refunded attendee", async () => {
       const { getAttendeesByTokens } = await import("#db/attendees/tokens.ts");
       const { postAttendeeRefund } = await import("#test-utils/ledger.ts");
       const { listing, token, session } = await setupScanTest(
@@ -253,7 +253,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(result.name).toBe("Refund");
     });
 
-    test("returns already_checked_in for checked-in attendee", async () => {
+    it("returns already_checked_in for checked-in attendee", async () => {
       const { listing, token, session } = await setupAndScan(
         "Bob",
         "bob@test.com",
@@ -271,7 +271,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(result.quantity).toBe(1);
     });
 
-    test("returns verify_id for non-transferable listing without id_verified", async () => {
+    it("returns verify_id for non-transferable listing without id_verified", async () => {
       const { response } = await setupAndScan(
         "Alice",
         "alice@test.com",
@@ -285,7 +285,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       });
     });
 
-    test("returns not_found for invalid token", async () => {
+    it("returns not_found for invalid token", async () => {
       const { response } = await setupLoginAndScan({
         token: "nonexistent-token",
       });
@@ -294,7 +294,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       });
     });
 
-    test("returns 401 when not authenticated", async () => {
+    it("returns 401 when not authenticated", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
 
       const response = await handleRequest(
@@ -308,7 +308,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(response.status).toBe(401);
     });
 
-    test("returns 403 for invalid CSRF token", async () => {
+    it("returns 403 for invalid CSRF token", async () => {
       const { response } = await setupLoginAndScan(
         { token: "test" },
         "wrong-csrf-token",
@@ -317,7 +317,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(response.status).toBe(403);
     });
 
-    test("accepts a CSRF token older than the 1-hour default", async () => {
+    it("accepts a CSRF token older than the 1-hour default", async () => {
       // Admins keep the scanner page open for a whole listing, so its CSRF
       // token gets an extended window. A token well past the standard 1-hour
       // expiry still checks attendees in.
@@ -345,13 +345,13 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(result.name).toBe("Aged");
     });
 
-    test("returns 400 for missing token in body", async () => {
+    it("returns 400 for missing token in body", async () => {
       const { response } = await setupLoginAndScan({});
 
       expect(response.status).toBe(400);
     });
 
-    test("returns 403 when x-csrf-token header is absent", async () => {
+    it("returns 403 when x-csrf-token header is absent", async () => {
       const { response } = await setupLoginAndRawScan(
         (s) => ({ cookie: s.cookie }),
         JSON.stringify({ token: "test" }),
@@ -360,7 +360,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(response.status).toBe(403);
     });
 
-    test("returns 400 for malformed JSON body", async () => {
+    it("returns 400 for malformed JSON body", async () => {
       const { response } = await setupLoginAndRawScan(
         (s) => ({ cookie: s.cookie, "x-csrf-token": s.csrfToken }),
         "not valid json{{{",
@@ -370,7 +370,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       });
     });
 
-    test("returns 500 when private key is unavailable", async () => {
+    it("returns 500 when private key is unavailable", async () => {
       const { getDb } = await import("#db/client.ts");
       const { settings: s } = await import("#db/settings.ts");
 
@@ -389,7 +389,7 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       });
     });
 
-    test("force check-in with deleted listing returns not_found", async () => {
+    it("force check-in with deleted listing returns not_found", async () => {
       const { token } = await createTestAttendeeWithToken(
         "Eve",
         "eve@test.com",

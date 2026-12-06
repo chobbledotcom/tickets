@@ -2,7 +2,7 @@
  * pace and budget read from exactly these. The batch is derived, not set. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MAINTENANCE_TASK_CALL_LIMIT,
   TASK_RUNNER_CALL_RESERVE,
@@ -17,7 +17,7 @@ import {
 import { DAY_MS } from "#shared/time-constants.ts";
 
 describe("square link expiry limits", () => {
-  test("takes every link the maintenance call budget can carry", () => {
+  it("takes every link the maintenance call budget can carry", () => {
     // One link costs three calls, and one queue read heads the run.
     expect(SQUARE_LINK_EXPIRY_BATCH).toBe(10);
     expect(
@@ -25,13 +25,13 @@ describe("square link expiry limits", () => {
     ).toBeLessThanOrEqual(MAINTENANCE_TASK_CALL_LIMIT);
   });
 
-  test("keeps the interval, lease, and retry at five minutes", () => {
+  it("keeps the interval, lease, and retry at five minutes", () => {
     expect(SQUARE_LINK_EXPIRY_INTERVAL_MS).toBe(5 * 60 * 1000);
     expect(SQUARE_LINK_LEASE_MS).toBe(5 * 60 * 1000);
     expect(SQUARE_LINK_RETRY_MS).toBe(5 * 60 * 1000);
   });
 
-  test("keeps Square's native lifetime at 180 days", () => {
+  it("keeps Square's native lifetime at 180 days", () => {
     expect(SQUARE_NATIVE_LIFETIME_MS).toBe(180 * DAY_MS);
   });
 });

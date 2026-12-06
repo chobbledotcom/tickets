@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   StripeBalanceSchema,
@@ -49,7 +49,7 @@ const expandedIntent = () => ({
 });
 
 describe("Stripe schemas", () => {
-  test("keeps only checkout fields used by the application", () => {
+  it("keeps only checkout fields used by the application", () => {
     expect(
       v.parse(StripeCheckoutSessionSchema, {
         ...checkout(),
@@ -72,14 +72,14 @@ describe("Stripe schemas", () => {
   });
 
   for (const field of Object.keys(checkout())) {
-    test(`rejects a checkout response missing ${field}`, () => {
+    it(`rejects a checkout response missing ${field}`, () => {
       const response: Record<string, unknown> = checkout();
       delete response[field];
       expect(() => v.parse(StripeCheckoutSessionSchema, response)).toThrow();
     });
   }
 
-  test("rejects an unknown checkout payment status", () => {
+  it("rejects an unknown checkout payment status", () => {
     expect(() =>
       v.parse(StripeCheckoutSessionSchema, {
         ...checkout(),
@@ -93,7 +93,7 @@ describe("Stripe schemas", () => {
     "paid",
     "unpaid",
   ] as const) {
-    test(`accepts checkout payment status ${payment_status}`, () => {
+    it(`accepts checkout payment status ${payment_status}`, () => {
       expect(
         v.parse(StripeCheckoutSessionSchema, {
           ...checkout(),
@@ -110,7 +110,7 @@ describe("Stripe schemas", () => {
     "subscription",
     "url",
   ]) {
-    test(`accepts null for nullable checkout field ${field}`, () => {
+    it(`accepts null for nullable checkout field ${field}`, () => {
       expect(
         v.parse(StripeCheckoutSessionSchema, {
           ...checkout(),
@@ -121,7 +121,7 @@ describe("Stripe schemas", () => {
   }
 
   for (const field of ["id", "payment_intent", "subscription", "url"]) {
-    test(`rejects an empty checkout ${field}`, () => {
+    it(`rejects an empty checkout ${field}`, () => {
       expect(() =>
         v.parse(StripeCheckoutSessionSchema, {
           ...checkout(),
@@ -131,7 +131,7 @@ describe("Stripe schemas", () => {
     });
   }
 
-  test("rejects an unknown webhook endpoint status", () => {
+  it("rejects an unknown webhook endpoint status", () => {
     expect(() =>
       v.parse(StripeWebhookEndpointSchema, {
         enabled_events: [],
@@ -142,7 +142,7 @@ describe("Stripe schemas", () => {
     ).toThrow();
   });
 
-  test("requires the requested latest charge expansion", () => {
+  it("requires the requested latest charge expansion", () => {
     expect(() =>
       v.parse(StripeExpandedPaymentIntentSchema, {
         id: "pi_1",
@@ -159,7 +159,7 @@ describe("Stripe schemas", () => {
     "paid",
     "status",
   ]) {
-    test(`requires latest charge field ${field}`, () => {
+    it(`requires latest charge field ${field}`, () => {
       const intent = expandedIntent();
       const latestCharge: Record<string, unknown> = intent.latest_charge;
       delete latestCharge[field];
@@ -170,7 +170,7 @@ describe("Stripe schemas", () => {
   }
 
   for (const status of ["failed", "pending", "succeeded"] as const) {
-    test(`accepts documented charge status ${status}`, () => {
+    it(`accepts documented charge status ${status}`, () => {
       expect(
         v.parse(StripeExpandedPaymentIntentSchema, {
           ...expandedIntent(),
@@ -180,7 +180,7 @@ describe("Stripe schemas", () => {
     });
   }
 
-  test("rejects an unknown charge status", () => {
+  it("rejects an unknown charge status", () => {
     expect(() =>
       v.parse(StripeExpandedPaymentIntentSchema, {
         ...expandedIntent(),
@@ -192,7 +192,7 @@ describe("Stripe schemas", () => {
     ).toThrow();
   });
 
-  test("requires a webhook secret from endpoint creation", () => {
+  it("requires a webhook secret from endpoint creation", () => {
     expect(() =>
       v.parse(StripeCreatedWebhookEndpointSchema, { id: "we_1" }),
     ).toThrow();
@@ -218,12 +218,12 @@ describe("Stripe schemas", () => {
       { enabled_events: [], id: "we_1", status: "enabled", url: "" },
     ],
   ] as const) {
-    test(`rejects an empty required provider value in ${JSON.stringify(value)}`, () => {
+    it(`rejects an empty required provider value in ${JSON.stringify(value)}`, () => {
       expect(() => v.parse(schema, value)).toThrow();
     });
   }
 
-  test("accepts every supported refund status and null", () => {
+  it("accepts every supported refund status and null", () => {
     const statuses = [
       "canceled",
       "failed",
@@ -239,7 +239,7 @@ describe("Stripe schemas", () => {
     ).toEqual(statuses);
   });
 
-  test("rejects an unknown refund status", () => {
+  it("rejects an unknown refund status", () => {
     expect(() =>
       v.parse(StripeRefundSchema, { ...refund(), status: "complete" }),
     ).toThrow();
@@ -252,7 +252,7 @@ describe("Stripe schemas", () => {
     "payment_intent",
     "status",
   ]) {
-    test(`requires refund field ${field}`, () => {
+    it(`requires refund field ${field}`, () => {
       const answer: Record<string, unknown> = refund();
       delete answer[field];
       expect(() => v.parse(StripeRefundSchema, answer)).toThrow();
@@ -261,7 +261,7 @@ describe("Stripe schemas", () => {
 
   // The two states Stripe reports an endpoint in. A missing one would make the
   // setup page throw on a real endpoint instead of showing whether it is live.
-  test("accepts every supported webhook endpoint status", () => {
+  it("accepts every supported webhook endpoint status", () => {
     const statuses = ["disabled", "enabled"] as const;
     expect(
       statuses.map(
@@ -276,11 +276,11 @@ describe("Stripe schemas", () => {
     ).toEqual(statuses);
   });
 
-  test("requires a boolean balance mode", () => {
+  it("requires a boolean balance mode", () => {
     expect(() => v.parse(StripeBalanceSchema, { livemode: null })).toThrow();
   });
 
-  test("requires Stripe to confirm endpoint deletion", () => {
+  it("requires Stripe to confirm endpoint deletion", () => {
     expect(() =>
       v.parse(StripeDeletedWebhookEndpointSchema, {
         deleted: false,
@@ -289,7 +289,7 @@ describe("Stripe schemas", () => {
     ).toThrow();
   });
 
-  test("requires the endpoint listing to say whether more pages follow", () => {
+  it("requires the endpoint listing to say whether more pages follow", () => {
     expect(() =>
       v.parse(StripeWebhookEndpointListSchema, { data: [] }),
     ).toThrow();
@@ -299,7 +299,7 @@ describe("Stripe schemas", () => {
     ).toBe(false);
   });
 
-  test("parses structured Stripe errors", () => {
+  it("parses structured Stripe errors", () => {
     expect(
       parseJson(
         StripeErrorBodySchema,
@@ -320,7 +320,7 @@ describe("Stripe schemas", () => {
     });
   });
 
-  test("rejects an empty Stripe error message", () => {
+  it("rejects an empty Stripe error message", () => {
     expect(() =>
       parseJson(
         StripeErrorBodySchema,

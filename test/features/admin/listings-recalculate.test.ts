@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import {
   handleListingRecalculateGet,
@@ -19,7 +19,7 @@ const recalculatePath = (listingId: number): string =>
 
 describeWithEnv("admin listing recalculate routes", { db: true }, () => {
   describe("GET", () => {
-    test("shows the stored totals beside the recounted ones", async () => {
+    it("shows the stored totals beside the recounted ones", async () => {
       const listing = await createListingWithDriftedTotals();
       const { cookie } = await getTestSession();
 
@@ -40,7 +40,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
       ]);
     });
 
-    test("is a 404 for a listing id that does not exist", async () => {
+    it("is a 404 for a listing id that does not exist", async () => {
       const { cookie } = await getTestSession();
       const response = await handleListingRecalculateGet(
         mockRequest(recalculatePath(987654), { headers: { cookie } }),
@@ -51,7 +51,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
   });
 
   describe("POST", () => {
-    test("resets the ticked total and leaves the others alone", async () => {
+    it("resets the ticked total and leaves the others alone", async () => {
       const listing = await createListingWithDriftedTotals();
       const { cookie, csrfToken } = await getTestSession();
 
@@ -83,7 +83,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
       });
     });
 
-    test("names the listing in the activity log", async () => {
+    it("names the listing in the activity log", async () => {
       const listing = await createListingWithDriftedTotals();
       const { cookie, csrfToken } = await getTestSession();
 
@@ -106,7 +106,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
       );
     });
 
-    test("asks for a choice when no total is ticked, and changes nothing", async () => {
+    it("asks for a choice when no total is ticked, and changes nothing", async () => {
       const listing = await createListingWithDriftedTotals();
       const { cookie, csrfToken } = await getTestSession();
 

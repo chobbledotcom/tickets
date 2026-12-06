@@ -1,6 +1,6 @@
 import { assertInstanceOf, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { uploadTursoDatabaseFile } from "#scripts/turso-migration-file.ts";
 import {
@@ -74,7 +74,7 @@ const withPendingUploadResponse = (
   });
 
 describe("Turso upload lifecycle", () => {
-  test("ends a stalled wait even when the upload clock is frozen", async () => {
+  it("ends a stalled wait even when the upload clock is frozen", async () => {
     const schedule = globalThis.setTimeout;
     using time = new FakeTime(0);
     const work = Promise.withResolvers<void>();
@@ -88,7 +88,7 @@ describe("Turso upload lifecycle", () => {
     expect(time.now).toBe(0);
   });
 
-  test("reports an upload handler error after a successful client check", async () => {
+  it("reports an upload handler error after a successful client check", async () => {
     const failure = new Error("Upload handler failed");
     await expect(
       withUploadServer(
@@ -104,20 +104,22 @@ describe("Turso upload lifecycle", () => {
     ).rejects.toBe(failure);
   });
 
-  test("closes the server when a handler outlives its client", async () => {
+  it("closes the server when a handler outlives its client", async () => {
     const never = Promise.withResolvers<Response>();
-    await withUploadServer(
-      () => never.promise,
-      async (dbUrl, fetcher) => {
-        // Start a request and walk away from it, as an aborted upload does.
-        void fetcher(dbUrl).catch(() => {
-          // The client walked away; the answer's failure is not this test's.
-        });
-      },
-    );
+    expect(
+      await withUploadServer(
+        () => never.promise,
+        async (dbUrl, fetcher) => {
+          // Start a request and walk away from it, as an aborted upload does.
+          void fetcher(dbUrl).catch(() => {
+            // The client walked away; the answer's failure is not this test's.
+          });
+        },
+      ),
+    ).toBe(undefined);
   });
 
-  test("rejects an early answer without a timeout or stray rejection", () =>
+  it("rejects an early answer without a timeout or stray rejection", () =>
     withUploadFile(async (path) => {
       let received = 0;
       await expectUploadRejection(
@@ -138,7 +140,7 @@ describe("Turso upload lifecycle", () => {
       expect(received).toBeLessThan(UPLOAD_SIZE);
     }));
 
-  test("rejects a connection that closes before any answer", () =>
+  it("rejects a connection that closes before any answer", () =>
     withUploadFile(async (path) => {
       using listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
       const server = (async () => {
@@ -166,7 +168,7 @@ describe("Turso upload lifecycle", () => {
     }));
 
   for (const reason of [new Error("stop now"), "stop now"]) {
-    test(`aborts a request under backpressure with a ${typeof reason} reason`, () =>
+    it(`aborts a request under backpressure with a ${typeof reason} reason`, () =>
       withUploadFile(async (path) => {
         const controller = new AbortController();
         const started = Promise.withResolvers<void>();
@@ -201,7 +203,7 @@ describe("Turso upload lifecycle", () => {
       }));
   }
 
-  test("aborts after response headers arrive but before the response ends", () =>
+  it("aborts after response headers arrive but before the response ends", () =>
     withPendingUploadResponse(
       async ({ controller, outcome, cancelledBody }) => {
         controller.abort(new Error("stop the response"));
@@ -212,7 +214,7 @@ describe("Turso upload lifecycle", () => {
       },
     ));
 
-  test("keeps the deadline active until the response body ends", async () => {
+  it("keeps the deadline active until the response body ends", async () => {
     using time = new FakeTime();
     await withPendingUploadResponse(async ({ outcome, cancelledBody }) => {
       let settled = false;

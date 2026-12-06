@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import {
@@ -51,7 +51,7 @@ const judge = (freshCharge: ProviderRead<ChargeMoney>): RefundAttemptResult =>
   refundOutcomeAfterReread({ attempt: uncertain, freshCharge, request });
 
 describe("uncertain refund reread judgment", () => {
-  test("completes only from an exact fully refunded charge", () => {
+  it("completes only from an exact fully refunded charge", () => {
     const charge = chargeMoney(1000, 1000);
     expect(judge({ resource: charge, status: "found" })).toEqual(
       completedAfter(charge),
@@ -59,7 +59,7 @@ describe("uncertain refund reread judgment", () => {
   });
 
   for (const [name, read] of unreadChargeCases) {
-    test(`preserves the uncertain answer after a ${name} read`, () => {
+    it(`preserves the uncertain answer after a ${name} read`, () => {
       expect(judge(read)).toEqual(uncertain);
     });
   }
@@ -68,7 +68,7 @@ describe("uncertain refund reread judgment", () => {
     ["amount", chargeMoney(900, 900)],
     ["currency", chargeMoney(1000, 1000, "USD")],
   ] as const) {
-    test(`refuses a fresh charge with a different captured ${name}`, () => {
+    it(`refuses a fresh charge with a different captured ${name}`, () => {
       expect(judge({ resource: charge, status: "found" })).toEqual({
         kind: "uncertain",
         reason: "mismatched_money",
@@ -88,7 +88,7 @@ describe("uncertain refund reread judgment", () => {
     ["partial refund", chargeMoney(1000, 400)],
     ["over-refund", chargeMoney(1000, 1200)],
   ] as const) {
-    test(`preserves the uncertain answer after observing ${name}`, () => {
+    it(`preserves the uncertain answer after observing ${name}`, () => {
       expect(judge({ resource: charge, status: "found" })).toEqual(uncertain);
     });
   }
@@ -108,7 +108,7 @@ describe("rejected refund reread judgment", () => {
     ProviderRead<ChargeMoney>,
     Extract<RefundAttemptResult, { kind: "uncertain" }>["reason"],
   ])[]) {
-    test(`keeps the recovery target protected after a ${name} read`, () => {
+    it(`keeps the recovery target protected after a ${name} read`, () => {
       expect(
         refundOutcomeAfterReread({ attempt: rejected, freshCharge, request }),
       ).toEqual({ kind: "uncertain", reason });
@@ -189,7 +189,7 @@ for (const adapter of [
   },
 ] satisfies RereadAdapter[]) {
   describe(`${adapter.name} uncertain refund reread`, () => {
-    test("refuses another provider's authority before sending", async () => {
+    it("refuses another provider's authority before sending", async () => {
       using send = stub(adapter.sender, "refundCharge", () =>
         Promise.resolve(uncertain),
       );
@@ -200,7 +200,7 @@ for (const adapter of [
       expect(send.calls).toHaveLength(0);
     });
 
-    test("completes when one immediate read proves the exact charge returned", async () => {
+    it("completes when one immediate read proves the exact charge returned", async () => {
       const charge = chargeMoney(1000, 1000);
       expect(await refundAfterRead(adapter, charge)).toEqual({
         calls: ["send", "read"],
@@ -208,14 +208,14 @@ for (const adapter of [
       });
     });
 
-    test("stays uncertain after exactly one non-covering read", async () => {
+    it("stays uncertain after exactly one non-covering read", async () => {
       expect(await refundAfterRead(adapter, chargeMoney(1000, 400))).toEqual({
         calls: ["send", "read"],
         result: uncertain,
       });
     });
 
-    test("completes when a rejected send is visible in one immediate read", async () => {
+    it("completes when a rejected send is visible in one immediate read", async () => {
       const charge = chargeMoney(1000, 1000);
       expect(await refundAfterRead(adapter, charge, rejected)).toEqual({
         calls: ["send", "read"],
@@ -223,7 +223,7 @@ for (const adapter of [
       });
     });
 
-    test("preserves a rejected send after one non-covering read", async () => {
+    it("preserves a rejected send after one non-covering read", async () => {
       expect(await refundAfterRead(adapter, chargeMoney(), rejected)).toEqual({
         calls: ["send", "read"],
         result: rejected,
@@ -242,7 +242,7 @@ for (const adapter of [
       ],
       ["partial", chargeMoney(1000, 400)],
     ] as const) {
-      test(`protects a rejected send after observing a ${state} refund`, async () => {
+      it(`protects a rejected send after observing a ${state} refund`, async () => {
         expect(await refundAfterRead(adapter, charge, rejected)).toEqual({
           calls: ["send", "read"],
           result: { kind: "uncertain", reason: "observed_refund" },
@@ -260,7 +260,7 @@ for (const adapter of [
       ["completed", completed],
       ["not sent", { kind: "not_sent", reason: "not_configured" }],
     ] as const satisfies readonly (readonly [string, RefundAttemptResult])[]) {
-      test(`does not reread a provider answer that was ${state}`, async () => {
+      it(`does not reread a provider answer that was ${state}`, async () => {
         expect(await refundAfterRead(adapter, chargeMoney(), answer)).toEqual({
           calls: ["send"],
           result: answer,

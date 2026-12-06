@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type { Api } from "#test/blackbox/api.ts";
 import { addBooking, addListing, openApi } from "#test/blackbox/seed.ts";
@@ -57,21 +57,21 @@ describeWithEnv(
   "the receipts of a booking, through the admin API",
   { db: true, triggers: true },
   () => {
-    test("a new payment lowers what the attendee owes, and the same list again changes nothing", async () => {
+    it("a new payment lowers what the attendee owes, and the same list again changes nothing", async () => {
       const { api, path } = await booked();
       const payments = [{ amount: 200 }, { amount: 100 }];
       expect(await owedAfter(api, path, { payments })).toBe(450);
       expect(await owedAfter(api, path, { payments })).toBe(450);
     });
 
-    test("a new adjustment changes what the attendee owes", async () => {
+    it("a new adjustment changes what the attendee owes", async () => {
       const { api, path } = await booked();
       expect(await owedAfter(api, path, { adjustments: [DELIVERY, FEE] })).toBe(
         450,
       );
     });
 
-    test("a payment that is already recorded cannot change its amount", async () => {
+    it("a payment that is already recorded cannot change its amount", async () => {
       const { api, path } = await booked();
       expect(await refusalOf(api, path, { payments: [{ amount: 250 }] })).toBe(
         "payments[0] is already recorded with a different amount",
@@ -79,7 +79,7 @@ describeWithEnv(
       expect(await owedAfter(api, path, { name: "Ada King" })).toBe(550);
     });
 
-    test("a refusal names the adjustment by its own place, after the payments", async () => {
+    it("a refusal names the adjustment by its own place, after the payments", async () => {
       const { api, path } = await booked();
       await owedAfter(api, path, { adjustments: [DELIVERY, FEE] });
       const refusal = await refusalOf(api, path, {
@@ -91,7 +91,7 @@ describeWithEnv(
       );
     });
 
-    test("a refusal names each fact that the receipt changed", async () => {
+    it("a refusal names each fact that the receipt changed", async () => {
       const { api, path } = await booked();
       const refusal = await refusalOf(api, path, {
         adjustments: [{ ...DELIVERY, amount: -250 }],

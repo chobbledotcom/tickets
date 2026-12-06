@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
@@ -59,25 +59,25 @@ describe("test-utils — stubs, caches & request mocks", () => {
   };
 
   describe("rejectionMessage", () => {
-    test("returns the thrown error's message", async () => {
+    it("returns the thrown error's message", async () => {
       const msg = await rejectionMessage(Promise.reject(new Error("kaboom")));
       expect(msg).toBe("kaboom");
     });
 
-    test("returns empty string when the promise resolves", async () => {
+    it("returns empty string when the promise resolves", async () => {
       const msg = await rejectionMessage(Promise.resolve("ok"));
       expect(msg).toBe("");
     });
   });
 
   describe("expectHtmlEscaped", () => {
-    test("passes when script tags are escaped", () => {
+    it("passes when script tags are escaped", () => {
       expectHtmlEscaped("hello &lt;script&gt;alert(1)&lt;/script&gt;");
     });
   });
 
   describe("expectSendNoop", () => {
-    test("stubs fetch, asserts false return and zero calls", async () => {
+    it("stubs fetch, asserts false return and zero calls", async () => {
       const sandbox = emailTestSandbox();
       await expectSendNoop(sandbox, () => Promise.resolve(false));
       sandbox.teardown();
@@ -85,17 +85,17 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("rejectedFetch", () => {
-    test("rejects with a descriptive error", async () => {
+    it("rejects with a descriptive error", async () => {
       await expect(rejectedFetch()).rejects.toThrow("should not be called");
     });
   });
 
   describe("expectFetchSilent", () => {
-    test("stubs fetch and asserts zero calls when body does not fetch", async () => {
+    it("stubs fetch and asserts zero calls when body does not fetch", async () => {
       await expectFetchSilent(() => Promise.resolve());
     });
 
-    test("passes fetch calls to a custom assertion", async () => {
+    it("passes fetch calls to a custom assertion", async () => {
       let callCount = 0;
       await expectFetchSilent(
         async () => {
@@ -110,7 +110,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("withMocks", () => {
-    test("restores the mock before running custom cleanup", async () => {
+    it("restores the mock before running custom cleanup", async () => {
       const calls: string[] = [];
       await withMocks(
         () => ({ restore: () => calls.push("restore") }),
@@ -126,7 +126,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("stubNtfyFetch", () => {
-    test("stubs globalThis.fetch and sets NTFY_URL env", async () => {
+    it("stubs globalThis.fetch and sets NTFY_URL env", async () => {
       const { fetchStub, restore } = stubNtfyFetch();
       using _env = restore;
       using _fetch = fetchStub;
@@ -138,14 +138,14 @@ describe("test-utils — stubs, caches & request mocks", () => {
     });
   });
   describe("internal caches", () => {
-    test("start with no cached setup state", () => {
+    it("start with no cached setup state", () => {
       invalidateTestDbCache();
       expect(getSetupState()).toBe(null);
     });
   });
 
   describe("createTestDb", () => {
-    test("creates an in-memory database that can execute queries", async () => {
+    it("creates an in-memory database that can execute queries", async () => {
       await createTestDb();
       const { getDb } = await import("#db/client.ts");
       const result = await getDb().execute(sql`SELECT 1 as test`);
@@ -155,14 +155,14 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("resetDb", () => {
-    test("leaves a non-file DB_URL alone (nothing on disk to remove)", async () => {
+    it("leaves a non-file DB_URL alone (nothing on disk to remove)", async () => {
       const { withEnv } = await import("#test-utils/env.ts");
       using _env = withEnv({ DB_URL: ":memory:" });
       // Must not try to close or unlink a file for :memory:.
       expect(() => resetDb()).not.toThrow();
     });
 
-    test("resets database so next createTestDb gives clean state", async () => {
+    it("resets database so next createTestDb gives clean state", async () => {
       await createTestDb();
       const { getDb } = await import("#db/client.ts");
       // Insert data into the first DB
@@ -183,14 +183,14 @@ describe("test-utils — stubs, caches & request mocks", () => {
       expect(result.rows.length).toBe(0);
     });
 
-    test("can be called after the active temp database was already removed", async () => {
+    it("can be called after the active temp database was already removed", async () => {
       await createTestDb();
       resetDb();
 
       expect(() => resetDb()).not.toThrow();
     });
 
-    test("propagates a close failure after removing the temp database", async () => {
+    it("propagates a close failure after removing the temp database", async () => {
       await createTestDb();
       const url = requireEnv("DB_URL");
       expect(url.startsWith("file:")).toBe(true);
@@ -204,7 +204,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
       await expect(Deno.stat(path)).rejects.toThrow(Deno.errors.NotFound);
     });
 
-    test("removes SQLite sidecar files for the active temp database", async () => {
+    it("removes SQLite sidecar files for the active temp database", async () => {
       await createTestDb();
       const path = requireEnv("DB_URL").slice("file:".length);
       const sidecars = [`${path}-journal`, `${path}-shm`, `${path}-wal`];
@@ -221,20 +221,20 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("mockRequest", () => {
-    test("creates a GET request by default", () => {
+    it("creates a GET request by default", () => {
       const request = mockRequest("/test");
       expect(request.method).toBe("GET");
       expect(request.url).toBe("http://localhost/test");
     });
 
-    test("accepts custom options", () => {
+    it("accepts custom options", () => {
       const request = mockRequest("/test", { method: "POST" });
       expect(request.method).toBe("POST");
     });
   });
 
   describe("mockFormRequest", () => {
-    test("creates a POST request with form data", async () => {
+    it("creates a POST request with form data", async () => {
       const request = mockFormRequest("/test", {
         email: "john@example.com",
         name: "John",
@@ -246,7 +246,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
       );
     });
 
-    test("includes cookie when provided", () => {
+    it("includes cookie when provided", () => {
       const request = mockFormRequest(
         "/test",
         { name: "John" },
@@ -259,21 +259,21 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("testRequest", () => {
-    test("creates a GET request by default", () => {
+    it("creates a GET request by default", () => {
       const request = testRequest("/test");
       expect(request.method).toBe("GET");
       expect(request.url).toBe("http://localhost/test");
       expect(request.headers.get("host")).toBe("localhost");
     });
 
-    test("formats session token as cookie", () => {
+    it("formats session token as cookie", () => {
       const request = testRequest("/admin/logout", "abc123");
       expect(request.headers.get("cookie")).toBe(
         `${getSessionCookieName()}=abc123`,
       );
     });
 
-    test("uses raw cookie string when provided", () => {
+    it("uses raw cookie string when provided", () => {
       const request = testRequest("/admin/", null, {
         cookie: `${getSessionCookieName()}=xyz; other=value`,
       });
@@ -282,7 +282,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
       );
     });
 
-    test("token takes precedence over cookie", () => {
+    it("token takes precedence over cookie", () => {
       const request = testRequest("/admin/", "token123", {
         cookie: `${getSessionCookieName()}=other`,
       });
@@ -291,7 +291,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
       );
     });
 
-    test("creates POST request with form data", async () => {
+    it("creates POST request with form data", async () => {
       const request = testRequest("/admin/login", null, {
         data: { password: "secret", username: "admin" },
       });
@@ -302,7 +302,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
       );
     });
 
-    test("combines token with form data", async () => {
+    it("combines token with form data", async () => {
       const request = testRequest("/admin/listing/new", "mytoken", {
         data: { name: "Test Listing" },
       });
@@ -314,14 +314,14 @@ describe("test-utils — stubs, caches & request mocks", () => {
       assertStringIncludes(body, "name=Test+Listing");
     });
 
-    test("allows custom method override", () => {
+    it("allows custom method override", () => {
       const request = testRequest("/admin/listing/1", "token", {
         method: "DELETE",
       });
       expect(request.method).toBe("DELETE");
     });
 
-    test("allows custom method with form data", async () => {
+    it("allows custom method with form data", async () => {
       const request = testRequest("/admin/listing/1", null, {
         data: { name: "Updated" },
         method: "PUT",
@@ -333,17 +333,17 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("randomString", () => {
-    test("generates string of specified length", () => {
+    it("generates string of specified length", () => {
       const str = randomString(10);
       expect(str.length).toBe(10);
     });
 
-    test("generates alphanumeric string", () => {
+    it("generates alphanumeric string", () => {
       const str = randomString(100);
       expect(str).toMatch(/^[a-zA-Z0-9]+$/);
     });
 
-    test("generates different strings each time", () => {
+    it("generates different strings each time", () => {
       const str1 = randomString(20);
       const str2 = randomString(20);
       expect(str1).not.toBe(str2);
@@ -351,7 +351,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("wait", () => {
-    test("waits for specified milliseconds", async () => {
+    it("waits for specified milliseconds", async () => {
       const start = Date.now();
       await wait(50);
       const elapsed = Date.now() - start;
@@ -360,14 +360,14 @@ describe("test-utils — stubs, caches & request mocks", () => {
   });
 
   describe("generateTestListingName", () => {
-    test("generates incrementing names", () => {
+    it("generates incrementing names", () => {
       resetTestSlugCounter();
       expect(generateTestListingName()).toBe("Test Listing 1");
       expect(generateTestListingName()).toBe("Test Listing 2");
       expect(generateTestListingName()).toBe("Test Listing 3");
     });
 
-    test("resetTestSlugCounter resets counter to 0", () => {
+    it("resetTestSlugCounter resets counter to 0", () => {
       generateTestListingName(); // Trigger lazy init if needed
       resetTestSlugCounter();
       expect(generateTestListingName()).toBe("Test Listing 1");

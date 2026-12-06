@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import { initImageLibrary } from "#src/ui/client/admin/image-library.ts";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
@@ -81,7 +81,7 @@ describe("initImageLibrary", () => {
     stash.restore();
   });
 
-  test("opens the edit form in the shared modal on a plain click", async () => {
+  it("opens the edit form in the shared modal on a plain click", async () => {
     const { assigned, document, requests, window } = harness();
     const link = requireElement(document, "a[data-image-edit-id='7']");
     const event = plainClick(window);
@@ -112,7 +112,7 @@ describe("initImageLibrary", () => {
     expect(assigned).toEqual([]);
   });
 
-  test("leaves modified, middle-button, and keyboard clicks to the browser", () => {
+  it("leaves modified, middle-button, and keyboard clicks to the browser", () => {
     const { document, requests, window } = harness();
     const link = requireElement(document, "a[data-image-edit-id='7']");
     for (const shape of [
@@ -131,7 +131,7 @@ describe("initImageLibrary", () => {
     expect(requests).toEqual([]);
   });
 
-  test("raises an existing image window without discarding its edits or refetching", async () => {
+  it("raises an existing image window without discarding its edits or refetching", async () => {
     const { document, requests, window } = harness();
     clickImage(window);
     await settle();
@@ -159,7 +159,7 @@ describe("initImageLibrary", () => {
     ).toEqual(["1001", "1000"]);
   });
 
-  test("does not start another request while the image form loads", async () => {
+  it("does not start another request while the image form loads", async () => {
     const { requests, window } = harness();
     clickImage(window);
     clickImage(window);
@@ -167,7 +167,7 @@ describe("initImageLibrary", () => {
     expect(requests).toEqual(["/admin/images/7/edit?modal=1"]);
   });
 
-  test("uses a new form after the window closes", async () => {
+  it("uses a new form after the window closes", async () => {
     const { document, requests, window } = harness();
     clickImage(window);
     await settle();
@@ -189,7 +189,7 @@ describe("initImageLibrary", () => {
     { reject: true },
     { redirected: true },
   ]) {
-    test(`falls back to the full edit page after ${JSON.stringify(answer)}`, async () => {
+    it(`falls back to the full edit page after ${JSON.stringify(answer)}`, async () => {
       const { assigned, window } = harness(GRID_HTML, answer);
       clickImage(window);
       await settle();
@@ -197,7 +197,7 @@ describe("initImageLibrary", () => {
     });
   }
 
-  test("does not navigate after a dismissed window's request fails", async () => {
+  it("does not navigate after a dismissed window's request fails", async () => {
     const { assigned, document, window } = harness();
     const pending = Promise.withResolvers<Response>();
     stash.set("fetch", () => pending.promise);
@@ -209,12 +209,12 @@ describe("initImageLibrary", () => {
     expect(document.querySelector("dialog.admin-modal")).toBe(null);
   });
 
-  test("does nothing on a page without the image grid", () => {
+  it("does nothing on a page without the image grid", () => {
     const { document } = harness("<p>No library here.</p>");
     expect(document.querySelector(".admin-modal")).toBe(null);
   });
 
-  test("fails loudly when the grid carries no load label", () => {
+  it("fails loudly when the grid carries no load label", () => {
     dom.installDom("<ul data-image-library></ul>");
     expect(() => initImageLibrary()).toThrow(
       "Missing data attribute: modalLoading",

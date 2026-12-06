@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type { KeyedTableColumn, TableColumn } from "#shared/tables/column.ts";
 import {
@@ -24,14 +24,14 @@ const keyedColumns: KeyedTableColumn<Row, undefined, "name" | "status">[] = [
 ];
 
 describe("defineTable", () => {
-  test("keeps fixed tables to their declared columns", () => {
+  it("keeps fixed tables to their declared columns", () => {
     const table = defineTable(columns);
 
     expect(table.columns).toBe(columns);
     expect("layout" in table).toBe(false);
   });
 
-  test("attaches every renderer to a configurable layout", () => {
+  it("attaches every renderer to a configurable layout", () => {
     const layout = defineTableLayout(v.picklist(["name", "status"]), ["name"]);
     const table = attachTableRenderers<Row, undefined, "name" | "status">(
       layout,
@@ -54,13 +54,13 @@ describe("defineTable", () => {
     );
   });
 
-  test("rejects an empty column list", () => {
+  it("rejects an empty column list", () => {
     expect(() => defineTable<Row>([])).toThrow(
       "defineTable: columns cannot be empty",
     );
   });
 
-  test("rejects a configurable layout that holds no column", () => {
+  it("rejects a configurable layout that holds no column", () => {
     const layout = defineTableLayout(v.picklist([]), []);
 
     expect(() =>
@@ -68,7 +68,7 @@ describe("defineTable", () => {
     ).toThrow("defineTable: columns cannot be empty");
   });
 
-  test("rejects duplicate keyed-table keys", () => {
+  it("rejects duplicate keyed-table keys", () => {
     expect(() =>
       defineKeyedTable<Row>([
         { cell: (row) => row.name, header: "First", key: "name" },
@@ -77,7 +77,7 @@ describe("defineTable", () => {
     ).toThrow("defineTable: column keys must be unique");
   });
 
-  test("rejects a layout renderer that is missing", () => {
+  it("rejects a layout renderer that is missing", () => {
     const layout = defineTableLayout(v.picklist(["name", "status"]), [
       "name",
       "status",
@@ -93,7 +93,7 @@ describe("defineTable", () => {
     );
   });
 
-  test("rejects an inherited renderer name that is not owned", () => {
+  it("rejects an inherited renderer name that is not owned", () => {
     const layout = defineTableLayout(v.picklist(["toString"]), ["toString"]);
     const renderers = {
       toString: { cell: (row: Row) => row.name, header: "Name" },
@@ -105,7 +105,7 @@ describe("defineTable", () => {
     );
   });
 
-  test("rejects a renderer outside the layout", () => {
+  it("rejects a renderer outside the layout", () => {
     const layout = defineTableLayout(v.picklist(["name"]), ["name"]);
     const renderers = Object.assign(
       { name: { cell: (row: Row) => row.name, header: "Name" } },
@@ -119,13 +119,13 @@ describe("defineTable", () => {
 });
 
 describe("columnOrThrow", () => {
-  test("returns the declared column", () => {
+  it("returns the declared column", () => {
     expect(columnOrThrow(defineKeyedTable(keyedColumns), "status")).toBe(
       keyedColumns[1],
     );
   });
 
-  test("rejects an unknown column", () => {
+  it("rejects an unknown column", () => {
     expect(() =>
       columnOrThrow(
         defineKeyedTable(keyedColumns),

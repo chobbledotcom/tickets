@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { claimIsFresh, withClaimGuard } from "#scripts/stale-claim.ts";
@@ -13,13 +13,13 @@ import {
 } from "#test/scripts/stale-claim/helpers.ts";
 
 describe("asking whether a claim is fresh", () => {
-  test("a missing claim is nobody's", async () => {
+  it("a missing claim is nobody's", async () => {
     await withClaimDir(async (path) => {
       expect(await claimIsFresh(path, FRESH_FOR_MS)).toBe(false);
     });
   });
 
-  test("a held claim is fresh and a walked-away one is not", async () => {
+  it("a held claim is fresh and a walked-away one is not", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, `someone\n${Date.now()}`);
       expect(await claimIsFresh(path, FRESH_FOR_MS)).toBe(true);
@@ -29,7 +29,7 @@ describe("asking whether a claim is fresh", () => {
     });
   });
 
-  test("a claim stamped in the future is nobody's to trust", async () => {
+  it("a claim stamped in the future is nobody's to trust", async () => {
     await withClaimDir(async (path) => {
       // A frozen clock, so "this very instant" below is exact, not racy.
       using _clock = new FakeTime();
@@ -44,7 +44,7 @@ describe("asking whether a claim is fresh", () => {
     });
   });
 
-  test("says so loudly when there is no time at all to judge by", async () => {
+  it("says so loudly when there is no time at all to judge by", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, "someone\nnot-a-time");
       const stat = Deno.stat;
@@ -61,7 +61,7 @@ describe("asking whether a claim is fresh", () => {
     });
   });
 
-  test("a claim from before owners were named is judged by its time", async () => {
+  it("a claim from before owners were named is judged by its time", async () => {
     await withClaimDir(async (path) => {
       await writeClaim(path, String(Date.now()));
 
@@ -69,7 +69,7 @@ describe("asking whether a claim is fresh", () => {
     });
   });
 
-  test("a disk that cannot be read does not read as nobody's claim", async () => {
+  it("a disk that cannot be read does not read as nobody's claim", async () => {
     await withClaimDir(async (path) => {
       using _read = stub(Deno, "readTextFile", (() =>
         Promise.reject(
@@ -84,7 +84,7 @@ describe("asking whether a claim is fresh", () => {
 });
 
 describe("holding the takers' guard", () => {
-  test("keeps a taker at the door until the guard is let go", async () => {
+  it("keeps a taker at the door until the guard is let go", async () => {
     await withClaimDir(async (path) => {
       const order: string[] = [];
       const inside = Promise.withResolvers<void>();

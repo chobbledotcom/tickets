@@ -9,7 +9,7 @@
 
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -38,7 +38,7 @@ const storedListing = async (name: string) =>
   (await getAllListings()).find((one) => one.name === name);
 
 describeWithEnv("creating a one-off event", { db: true }, () => {
-  test("refuses a blank date and says why", async () => {
+  it("refuses a blank date and says why", async () => {
     const { response } = await adminMultipartPost(
       "/admin/listing",
       oneOffForm("No Date", ""),
@@ -49,7 +49,7 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
     expect((await getAllListings()).map((one) => one.name)).toEqual([]);
   });
 
-  test("accepts the same form once a date is filled in", async () => {
+  it("accepts the same form once a date is filled in", async () => {
     const { response } = await adminMultipartPost(
       "/admin/listing",
       oneOffForm("With Date", "2026-09-01T10:00"),
@@ -59,7 +59,7 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
     expect((await storedListing("With Date"))?.listingType).toBe("standard");
   });
 
-  test("does not ask a daily listing for a date", async () => {
+  it("does not ask a daily listing for a date", async () => {
     // The date rule is the one-off template's alone, so a daily submission
     // carrying the same template id is judged on its own shape.
     const { response } = await adminMultipartPost("/admin/listing", {
@@ -75,7 +75,7 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
 });
 
 describeWithEnv("a rejected create", { db: true }, () => {
-  test("comes back at 400 with the Customise box as it was left", async () => {
+  it("comes back at 400 with the Customise box as it was left", async () => {
     const { response } = await adminMultipartPost("/admin/listing", {
       ...buildCreateListingForm(testListingInput({ name: "" })),
       customise: "1",
@@ -89,7 +89,7 @@ describeWithEnv("a rejected create", { db: true }, () => {
     );
   });
 
-  test("leaves the Customise box shut when it was not ticked", async () => {
+  it("leaves the Customise box shut when it was not ticked", async () => {
     const { response } = await adminMultipartPost("/admin/listing", {
       ...buildCreateListingForm(testListingInput({ name: "" })),
       templateId: "weekly-event",
@@ -103,7 +103,7 @@ describeWithEnv("a rejected create", { db: true }, () => {
 });
 
 describeWithEnv("what a create writes down", { db: true }, () => {
-  test("records the new listing in the activity log", async () => {
+  it("records the new listing in the activity log", async () => {
     await adminMultipartPost(
       "/admin/listing",
       buildCreateListingForm(testListingInput({ name: "Logged Create" })),
@@ -144,7 +144,7 @@ describeWithEnv("an editor creating a listing", { db: true }, () => {
       { useDefaults: "1" },
     ],
   ] as const) {
-    test(`is refused when the form ${sends}`, async () => {
+    it(`is refused when the form ${sends}`, async () => {
       await settings.update.listingDefaults({ hidden: true });
       const { cookie } = await createTestEditorSession();
 

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   placeholderRefund,
@@ -112,7 +112,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
   const debugSpy = useDebugLogSpy();
   const errorSpy = useErrorLogSpy();
 
-  test("refund logs debug when issued", async () => {
+  it("refund logs debug when issued", async () => {
     const listing = await deactivatedListing();
     const mockRetrieve = stubRetrieveCheckoutSession({
       amountTotal: 1000,
@@ -135,7 +135,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     }
   });
 
-  test("refund reports success when the money is already back", async () => {
+  it("refund reports success when the money is already back", async () => {
     await withRefundRedirect(
       false,
       true,
@@ -147,7 +147,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     );
   });
 
-  test("refund logs error when refund fails and provider is reachable", async () => {
+  it("refund logs error when refund fails and provider is reachable", async () => {
     await withRefundRedirect(
       false,
       false,
@@ -165,7 +165,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     );
   });
 
-  test("price-mismatch refund stores and refunds", async () => {
+  it("price-mismatch refund stores and refunds", async () => {
     const listing = await createStripeTestListing();
     await withWebhookVerify(
       webhookEvent({
@@ -189,7 +189,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     );
   });
 
-  test("deleted-listing refund is acknowledged with 200 status", async () => {
+  it("deleted-listing refund is acknowledged with 200 status", async () => {
     await setupStripe();
     await withWebhookVerify(
       webhookEvent({
@@ -220,7 +220,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     ["unexpected_error", "an unexpected error stopped"],
   ];
 
-  test("placeholderRefund carries each reason code's operator-facing phrase", () => {
+  it("placeholderRefund carries each reason code's operator-facing phrase", () => {
     for (const [code, expected] of REASON_EXPECTATIONS) {
       const spec = placeholderRefund(code)("internal detail line");
       expect(spec.code).toBe(code);
@@ -229,7 +229,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     }
   });
 
-  test("chargeMismatchSpec and deletedListingSpec select their code and detail", () => {
+  it("chargeMismatchSpec and deletedListingSpec select their code and detail", () => {
     const mismatch = chargeMismatchSpec(paidSession("cs_charge"), 1000);
     expect(mismatch.code).toBe("charge_mismatch");
     assertStringIncludes(mismatch.detail, "1000");
@@ -240,7 +240,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     assertStringIncludes(removed.reason, "was removed while they were paying");
   });
 
-  test("placeholderRefundNote distinguishes returned from tracked recovery", () => {
+  it("placeholderRefundNote distinguishes returned from tracked recovery", () => {
     const spec = placeholderRefund("price_changed")("detail line");
     const refunded = placeholderRefundNote(7, spec, true);
     expectIncludesAll(refunded, [
@@ -255,7 +255,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     assert(!notRefunded.includes("payment was refunded because"));
   });
 
-  test("validationFailure short-circuits 404 without refunding", () => {
+  it("validationFailure short-circuits 404 without refunding", () => {
     const result = validationFailure(
       paidSession("cs_404"),
       { error: "Listing not found", status: 404 },
@@ -269,7 +269,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     expect(result.error).toBe("Listing not found");
   });
 
-  test("validationFailure refunds for non-404 statuses", async () => {
+  it("validationFailure refunds for non-404 statuses", async () => {
     await withRefundMock(refundCompletes, async () => {
       const result = await validationFailure(
         paidSession("cs_410"),
@@ -281,7 +281,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     });
   });
 
-  test("refuseMismatch returns the price-changed message at 409 and refunds", async () => {
+  it("refuseMismatch returns the price-changed message at 409 and refunds", async () => {
     await withRefundMock(refundCompletes, async () => {
       const result = await refuseMismatch(paidSession("cs_price"), 1000, 1);
       expect(result.success).toBe(false);
@@ -293,7 +293,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     });
   });
 
-  test("failureDetail uses detail when present and non-empty", () => {
+  it("failureDetail uses detail when present and non-empty", () => {
     const result = {
       detail: "internal diagnostic",
       error: "user-facing error",
@@ -302,7 +302,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     expect(failureDetail(result)).toBe("internal diagnostic");
   });
 
-  test("failureDetail preserves empty detail instead of falling back to error", () => {
+  it("failureDetail preserves empty detail instead of falling back to error", () => {
     const result = {
       detail: "",
       error: "user-facing error",
@@ -311,7 +311,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
     expect(failureDetail(result)).toBe("");
   });
 
-  test("failureDetail falls back to error when detail is absent", () => {
+  it("failureDetail falls back to error when detail is absent", () => {
     const result = { error: "user-facing error", success: false } as const;
     expect(failureDetail(result)).toBe("user-facing error");
   });

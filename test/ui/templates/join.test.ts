@@ -1,4 +1,4 @@
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -8,7 +8,7 @@ describe("join templates", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders the password form for the invited user", () => {
+  it("renders the password form for the invited user", () => {
     const html = joinPage(
       "invite-code",
       "New <User>",
@@ -27,7 +27,7 @@ describe("join templates", () => {
     ]);
   });
 
-  test("renders every account-created message", () => {
+  it("renders every account-created message", () => {
     const html = joinCompletePage();
 
     expectIncludesAll(html, [
@@ -40,7 +40,7 @@ describe("join templates", () => {
     ]);
   });
 
-  test("renders an invalid invite without trusting the message", () => {
+  it("renders an invalid invite without trusting the message", () => {
     const html = joinErrorPage("Expired <invite>");
 
     expectIncludesAll(html, [

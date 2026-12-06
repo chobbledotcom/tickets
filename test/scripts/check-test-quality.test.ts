@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { RATCHET_GUIDE } from "#scripts/check-test-quality/gate.ts";
 import { gateExit } from "#scripts/check-test-quality/run.ts";
 import type { EnvironmentValues } from "#scripts/environment-values.ts";
@@ -83,7 +83,7 @@ describe("gateExit", () => {
     },
   });
 
-  test("passes when the touched test file holds no weak assertion", async () => {
+  it("passes when the touched test file holds no weak assertion", async () => {
     // The merge base carries the same weak assertion; removing it is the
     // ratchet's way out, so a cleaned file passes whatever it inherited.
     const code = await runGate(
@@ -96,7 +96,7 @@ describe("gateExit", () => {
     ]);
   });
 
-  test("fails and marks an inherited weak assertion as an error in CI", async () => {
+  it("fails and marks an inherited weak assertion as an error in CI", async () => {
     const code = await runGate(
       () => Promise.resolve(weakHeadFile()),
       baseAnswers(weakHeadFile()),
@@ -111,7 +111,7 @@ describe("gateExit", () => {
     ]);
   });
 
-  test("fails and names a weak assertion the change adds", async () => {
+  it("fails and names a weak assertion the change adds", async () => {
     const code = await runGate(
       () => Promise.resolve(weakHeadFile()),
       baseAnswers(cleanHeadFile()),
@@ -125,7 +125,7 @@ describe("gateExit", () => {
     ]);
   });
 
-  test("fails on a weak assertion the change only moves", async () => {
+  it("fails on a weak assertion the change only moves", async () => {
     const moved = [
       'import { expect } from "@std/expect";',
       "",
@@ -149,7 +149,7 @@ describe("gateExit", () => {
     assertStringIncludes(output.lines.join("\n"), "test/a.test.ts:5:3");
   });
 
-  test("fails when a new test file the change adds carries a weak assertion", async () => {
+  it("fails when a new test file the change adds carries a weak assertion", async () => {
     const answers: Answers = {
       "git ls-files --others --exclude-standard -- test": {
         code: 0,
@@ -164,7 +164,7 @@ describe("gateExit", () => {
     assertStringIncludes(output.lines.join("\n"), "test/new.test.ts:4:3");
   });
 
-  test("ignores a changed file that is not a test file", async () => {
+  it("ignores a changed file that is not a test file", async () => {
     const answers: Answers = {
       "git ls-files --others --exclude-standard -- test": {
         code: 0,
@@ -180,7 +180,7 @@ describe("gateExit", () => {
     expect(code).toBe(0);
   });
 
-  test("fails loudly when origin/main is missing", async () => {
+  it("fails loudly when origin/main is missing", async () => {
     await expectGateRejects(
       {
         "git merge-base HEAD origin/main": {
@@ -193,7 +193,7 @@ describe("gateExit", () => {
     );
   });
 
-  test("surfaces a git diff failure", async () => {
+  it("surfaces a git diff failure", async () => {
     await expectGateRejects(
       {
         "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
@@ -203,7 +203,7 @@ describe("gateExit", () => {
     );
   });
 
-  test("surfaces a base read failure", async () => {
+  it("surfaces a base read failure", async () => {
     await expectGateRejects(
       {
         "git ls-files --others --exclude-standard -- test": {
@@ -223,7 +223,7 @@ describe("gateExit", () => {
     );
   });
 
-  test("surfaces an untracked-file listing failure", async () => {
+  it("surfaces an untracked-file listing failure", async () => {
     await expectGateRejects(
       {
         "git ls-files --others --exclude-standard -- test": {

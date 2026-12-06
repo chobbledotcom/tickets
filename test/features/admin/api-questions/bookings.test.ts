@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { getAnswerSelectionTotals } from "#db/questions/aggregates.ts";
@@ -62,7 +62,7 @@ describeWithQuestions(
   "Admin API - question bookings and stats",
   { db: true, triggers: true },
   () => {
-    test("lists the bookings that answered a question, newest booking first", async () => {
+    it("lists the bookings that answered a question, newest booking first", async () => {
       const { large, listing, notes, size, small } =
         await seedChoiceAndTextQuestions();
       const older = await bookAnswer(listing.id, {
@@ -104,7 +104,7 @@ describeWithQuestions(
       );
     });
 
-    test("answers a free-text booking with the words the buyer typed", async () => {
+    it("answers a free-text booking with the words the buyer typed", async () => {
       const { listing, notes, size, small } =
         await seedChoiceAndTextQuestions();
       const attendeeId = await bookAnswer(listing.id, {
@@ -127,12 +127,12 @@ describeWithQuestions(
       ]);
     });
 
-    test("answers no bookings for a question nobody answered", async () => {
+    it("answers no bookings for a question nobody answered", async () => {
       const { size } = await seedChoiceAndTextQuestions();
       expect(await questionBookings(size.id)).toEqual([]);
     });
 
-    test("carries each answer's selection total on the single and list reads", async () => {
+    it("carries each answer's selection total on the single and list reads", async () => {
       const { large, listing, size, small } =
         await seedChoiceAndTextQuestions();
       await bookAnswer(listing.id, {
@@ -164,7 +164,7 @@ describeWithQuestions(
       });
     });
 
-    test("every write that answers with a question carries the selection totals", async () => {
+    it("every write that answers with a question carries the selection totals", async () => {
       // The question update, the answer create, and the answer update all
       // answer with the whole question, so each one carries the totals its
       // answer rows store.
@@ -207,7 +207,7 @@ describeWithQuestions(
       );
     });
 
-    test("answers a new answer's total when a replica read misses the write", async () => {
+    it("answers a new answer's total when a replica read misses the write", async () => {
       // A plain read can be served by a replica that has not caught up with
       // the answer the write just made. The write response reads totals from
       // the primary, so the new answer still carries its total instead of
@@ -263,7 +263,7 @@ describeWithQuestions(
       );
     });
 
-    test("names every listing the booking holds, in ascending order", async () => {
+    it("names every listing the booking holds, in ascending order", async () => {
       const { listing, size, small } = await seedChoiceAndTextQuestions();
       const second = await createTestListing();
       await bookAnswer(listing.id, {
@@ -282,7 +282,7 @@ describeWithQuestions(
       );
     });
 
-    test("answers no listing ids for a booking that holds no line", async () => {
+    it("answers no listing ids for a booking that holds no line", async () => {
       const { listing, size, small } = await seedChoiceAndTextQuestions();
       const attendeeId = await bookAnswer(listing.id, {
         answers: [{ answerId: small.id, questionId: size.id }],
@@ -303,7 +303,7 @@ describeWithQuestions(
       ]);
     });
 
-    test("rejects a manager with 403 Forbidden", async () => {
+    it("rejects a manager with 403 Forbidden", async () => {
       const { size } = await seedChoiceAndTextQuestions();
       const response = await handleRequest(
         requestAsSession(`/api/admin/questions/${size.id}/bookings`, {
