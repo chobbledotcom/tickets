@@ -1,23 +1,23 @@
-/** Compare repository prose with its accepted findings. Each allowance can only fall. */
+/** Check repository Markdown against the mechanical STE rules. Nothing is
+ * accepted outside `scripts/check-ste/records.json`. */
 
 import { join } from "@std/path";
 import * as v from "valibot";
+import {
+  type CheckOutput,
+  formatFinding,
+  reportCheck,
+} from "#scripts/check-report.ts";
 import { staleEntryLines } from "#scripts/check-runner.ts";
 import { readJsonOrThrow } from "#scripts/read-json.ts";
-import {
-  type KeyedCheck,
-  keyedRatchet,
-  type ScannedFile,
-} from "#scripts/registry-ratchet/keyed.ts";
-import type { Ratchet } from "#scripts/registry-ratchet/run.ts";
 import { collectFiles, directoryEntries } from "#scripts/walk-files.ts";
-import { findIssues, type SteIssue } from "./rules.ts";
+import { findIssues } from "./rules.ts";
 
 /**
  * Documents that record how something was done or captured at a moment in
  * time — delivered plans, acceptance records, captured evidence. Their words
- * are history, not ours to rewrite now, so no rules and no baseline apply.
- * The list only shrinks: retire a document and delete its entry.
+ * are history, not ours to rewrite now, so no rules apply. The list only
+ * shrinks: retire a document and delete its entry.
  */
 export interface Records {
   [path: string]: string;
@@ -66,26 +66,12 @@ export const readDocuments = async (
     ...(await markdownFilesIn(root)),
     ...(await Promise.all(trees.map(markdownFilesUnder))).flat(),
   ].sort();
-  const files: DocumentFile[] = [];
-  for (const path of paths) {
-    files.push({
+  return Promise.all(
+    paths.map(async (path) => ({
       content: await Deno.readTextFile(path),
       path,
-    });
-  }
-  return files;
-};
-
-/** Source reflow preserves identity. A change to the normalized prose block does not. */
-export const identityOf = (issue: SteIssue): string =>
-  `${issue.rule} ${issue.problem} in ${issue.context}`;
-
-/** One count per finding identity in each document, placed at the finding's
- * line and column. */
-const SPEC: Pick<KeyedCheck<SteIssue>, "keyOf" | "name" | "whereOf"> = {
-  keyOf: identityOf,
-  name: "ste",
-  whereOf: (file, issue) => `${file}:${issue.line}:${issue.column}`,
+    })),
+  );
 };
 
 /** Sorts documents the way a reader meets them: by path. Paths are unique,
@@ -93,47 +79,51 @@ const SPEC: Pick<KeyedCheck<SteIssue>, "keyOf" | "name" | "whereOf"> = {
 const byPath = (left: DocumentFile, right: DocumentFile): number =>
   left.path < right.path ? -1 : 1;
 
-/** One document and the findings its prose holds. */
-const scanned = (file: DocumentFile): ScannedFile<SteIssue> => ({
-  file: file.path,
-  findings: findIssues(file.content),
-});
+/** Formatted STE findings for one document, in the order they appear. */
+const findingsIn = (file: DocumentFile): string[] =>
+  findIssues(file.content).map((issue) =>
+    formatFinding(`${file.path}:${issue.line}:${issue.column}`, issue),
+  );
 
 /**
- * The Markdown check over `documents`, finding by finding. An identity above
- * its recorded count reports that finding. An entry that now counts fewer
- * asks for the baseline to be lowered. A records entry or a baseline entry
- * whose document no longer exists fails, because both lists only shrink. A
- * record document is history: no rule and no baseline apply to it. Findings
- * report in the order a reader reads the documents.
+ * Check `documents` against the mechanical STE rules. A record document is
+ * history: no rule applies to it. A records entry whose document no longer
+ * exists fails, because the list only shrinks. Findings report in the order a
+ * reader reads the documents.
  */
-export const steRatchet = (
+export const runSteCheck = (
   documents: readonly DocumentFile[],
   records: Records,
-): Ratchet<"keyed"> => {
+  output: CheckOutput,
+): number => {
   const paths = documents.map((file) => file.path);
-  const files = [...documents]
+  const stale = staleEntryLines(
+    paths,
+    Object.keys(records),
+    RECORDS_PATH,
+    "delete the entry",
+  );
+  const findings = [...documents]
     .filter((file) => records[file.path] === undefined)
     .sort(byPath)
-    .map(scanned);
-  return keyedRatchet({
-    ...SPEC,
-    extra: staleEntryLines(
-      paths,
-      Object.keys(records),
-      RECORDS_PATH,
-      "delete the entry",
-    ),
-    files,
-    read: paths,
-    recorded: files,
+    .flatMap(findingsIn);
+  return reportCheck({
+    ...output,
+    found: [...stale, ...findings],
+    guide: 'the "Simplified Technical English" section of AGENTS.md',
+    noun: "technical-english",
+    success:
+      "Every policy document passes the simplified-technical-english checks.",
   });
 };
 
-/** The Markdown check over the documents under `root`, with the records list
- * that `root` holds. */
-export const steRatchetAt = async (root: string): Promise<Ratchet<"keyed">> =>
-  steRatchet(
+/** Check the Markdown documents under `root`, with the records list that
+ * `root` holds. */
+export const runSteCheckAt = async (
+  root: string,
+  output: CheckOutput,
+): Promise<number> =>
+  runSteCheck(
     await readDocuments(
       root,
       MARKDOWN_ROOTS.map((tree) => join(root, tree)),
@@ -142,4 +132,5 @@ export const steRatchetAt = async (root: string): Promise<Ratchet<"keyed">> =>
       join(root, RECORDS_PATH),
       v.record(v.string(), v.string()),
     ),
+    output,
   );

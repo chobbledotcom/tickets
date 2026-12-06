@@ -45,7 +45,7 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
 - `BACKUP_PAGE_SIZE` - Rows read per keyset page when dumping a table for backup
   (default 500). Each page is one libsql response, so this bounds the response
   size to stay under libsqld's "Response is too large" payload cap. Used by
-  `deno task backup` and the admin Backups page; migrations no longer back up
+  `deno task backup` and the admin Backups page. Migrations no longer back up
   inline (the edge subrequest budget cannot fit a full dump), so backups are
   taken out-of-band.
 - `MAIN_INSTANCE_KEY` - Shared secret authorizing the inter-instance
@@ -111,11 +111,11 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
   also captured by Sentry, with a real stack trace when the originating
   exception is available. Unset ⇒ Sentry is disabled (the SDK never
   initializes). The release is `chobble-tickets@<commit>`, matching the source
-  maps the deploy workflows upload; readable (un-minified) traces additionally
+  maps the deploy workflows upload. Readable (un-minified) traces additionally
   require the `SENTRY_AUTH_TOKEN`, `SENTRY_CLI_URL` (the instance base URL, for
   example `https://bugs.example.com/`), `SENTRY_ORG`, and `SENTRY_PROJECT`
   GitHub Actions secrets so the deploy can inject debug IDs and upload the maps.
-  Without those secrets the deploy still works; traces just stay minified.
+  Without those secrets the deploy still works. Traces just stay minified.
 - `UPTIME_KUMA_URL` - Uptime Kuma 2.4 or newer base URL used by builder
   instances to inspect and add built-site scheduled maintenance monitors.
   Requires `CAN_BUILD_SITES=true`, `UPTIME_KUMA_USERNAME`, and
@@ -146,7 +146,7 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
   value of `3` or `4` runs as `5`. Earlier releases accepted `3` and `4`, so a
   site that sets one of them still starts.
 - `DEBUG_KEY` - Optional diagnostic key. `GET /health` returns a plain `Up :)`
-  by default; a request with a matching `X-Debug-Key` header instead returns
+  by default. A request with a matching `X-Debug-Key` header instead returns
   JSON build diagnostics (commit, build timestamp, server time) — non-private
   but useful to operators. Unset ⇒ verbose health disabled. The running build
   also records its commit into `settings.current_script_commit` on boot, so a
@@ -162,7 +162,7 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
   carry synthesized values (`dry-run-N.invalid` addresses) that cannot serve
   traffic. Never set this in production.
 - `BOTPOISON_PUBLIC_KEY` - Optional Botpoison public key (sent to the browser).
-  The contact form works without it; setting it together with
+  The contact form works without it. Setting it together with
   `BOTPOISON_SECRET_KEY` adds proof-of-work spam protection as a progressive
   enhancement. The owner still enables the form under Site → Contact and sets a
   business email.

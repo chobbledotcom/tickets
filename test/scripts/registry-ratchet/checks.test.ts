@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { commentSteRatchet } from "#scripts/check-comments/ste-run.ts";
 import { fileLengthRatchet } from "#scripts/check-file-lengths/run.ts";
 import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
-import { steRatchetAt } from "#scripts/check-ste/run.ts";
 import { testInternalsRatchet } from "#scripts/check-test-internals/run.ts";
 import {
   REGISTRIES,
@@ -44,14 +43,6 @@ interface CheckCase {
 
 type Writer = (relative: string, body: string) => void;
 
-/** The trees the Markdown check reads, with an empty records list. */
-const steTree = (write: Writer): void => {
-  write("scripts/check-ste/records.json", "{}");
-  for (const tree of ["docs", "cli", "e2e-payments"]) {
-    write(`${tree}/notes.txt`, "");
-  }
-};
-
 const CASES: Record<RegistryName, CheckCase> = {
   "comment-ste": {
     clean: (root, write) => {
@@ -85,19 +76,6 @@ const CASES: Record<RegistryName, CheckCase> = {
       return Promise.resolve(singleAssignmentRatchet([root], noBranchChanges));
     },
     rule: "[raised]",
-  },
-  ste: {
-    clean: (root, write) => {
-      steTree(write);
-      write("README.md", "Write it.\n");
-      return steRatchetAt(root);
-    },
-    dirty: (root, write) => {
-      steTree(write);
-      write("docs/guide.md", "Write it; then stop.\n");
-      return steRatchetAt(root);
-    },
-    rule: "[semicolon]",
   },
   "test-internals": {
     clean: () => internals(`${F}/tests/`),

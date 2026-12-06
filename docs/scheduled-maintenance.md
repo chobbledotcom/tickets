@@ -78,7 +78,7 @@ monitor there.
 
 Rate-limit `/scheduled` at the CDN before requests reach the edge script. The
 application deliberately does not keep a request counter for rejected calls:
-doing so would let unauthenticated traffic consume database subrequests before
+doing so lets unauthenticated traffic consume database subrequests before
 authentication. Keep the limit high enough for the monitor's retries, but far
 below a general API traffic rate.
 

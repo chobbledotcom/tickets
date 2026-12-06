@@ -570,17 +570,17 @@ descriptions, commit messages, `throw new Error(...)` messages, log lines,
 - Use a vertical list for more than two items or steps.
 - One word carries one meaning through a whole document.
 - Limit a noun chain to three words. Break a longer chain with prepositions.
-- Delete a word that carries no fact (`simply`, `seamlessly`, `leverage`, "in
-  order to").
+- Delete a word that carries no fact (`simply`, `seamlessly`, `leverage`,
+  `in order to`).
 - Use British spelling. Code, identifiers, file names, and quoted error messages
   keep their own spelling.
 - Write the command or condition of a warning first, and the risk second.
 - Code blocks, identifiers, CLI commands, file paths, and quoted error messages
   stay exactly as they are.
 
-`deno task check:ste` enforces the mechanical patterns against per-document
-baselines that only fall. Pass `--update` after a fix. The judgement is still
-yours on every change.
+`deno task check:ste` enforces the mechanical patterns across every Markdown
+document outside `scripts/check-ste/records.json`. Nothing is accepted. The
+judgement is still yours on every change.
 
 ## Designing New Systems
 
@@ -790,9 +790,8 @@ automatic.
   `src/` comments, against per-file counts that only fall, and hold the
   baseline to the merge base on `origin/main`. Pass `--update` after a fix.
   The update refuses a rise
-- `deno task check:ste` — mechanical STE rules over the Markdown, against
-  baselines that only fall, and hold the baseline to the merge base on
-  `origin/main`. Pass `--update` after a fix
+- `deno task check:ste` — mechanical STE rules over every Markdown document
+  outside `scripts/check-ste/records.json`. Nothing is accepted
 - `deno task check:merged-tree <pr-number | branch> [base]` — trial-merge the
   head into the base in a throwaway worktree. It runs typecheck and the test
   suite on the merged tree, then removes the worktree. The boss runs it
@@ -863,7 +862,7 @@ A `--filter` value matches test names, not only file names. The rules:
 - A filtered run selects direct Deno tests. It does not run the Cucumber
   Features.
 
-Both runners skip the asset build when nothing it reads has changed.
+Both runners skip the asset build when all its inputs match the last build.
 
 For a pure unit test that imports neither the app nor Stripe, run `deno test`
 directly on the file. Always keep `--preload ./test/test-utils/preload.ts`.

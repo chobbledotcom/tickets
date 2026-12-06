@@ -48,7 +48,7 @@ no-big-strings      3.16MB     139.1ms               -
 ```
 
 The tiny hello file supplies the dynamic-import and path-resolution floor after
-the benchmark child has started. It is not a process-start measurement.
+the benchmark child starts. It is not a process-start measurement.
 `lazy-entry` puts the same app behind a dynamic import in the same file. It
 estimates where work is paid, not code splitting: about 106 ms remains in file
 loading and parsing, and the paired runs put about 51 ms of eager evaluation on
@@ -105,12 +105,12 @@ paired runs improved by 27.5–80.2 ms. The generated bundle grew by 723 bytes, 
 this is evaluation deferral rather than a transfer-size win. The changes that
 produced it are:
 
-- import the shared session-key error without evaluating the authentication
-  feature;
-- load admin API authentication only after its path matches;
-- load migration execution only for database-backed requests;
-- keep the generic page layout independent of storage; and
-- keep generic error pages independent of the broad public template and Markdown
+- Import the shared session-key error without evaluating the authentication
+  feature.
+- Load admin API authentication only after its path matches.
+- Load migration execution only for database-backed requests.
+- Keep the generic page layout independent of storage.
+- Keep generic error pages independent of the broad public template and Markdown
   graph.
 
 ## Cold `/listings`
@@ -197,7 +197,7 @@ memberships, and capacity reads. With 14 groups, the page made 119 round trips.
   over those shared facts.
 - Package checks run at the same time as regular-group classification work.
 - Group liveness no longer imports the 900-line payment-flow module just to use
-  two loaders. In the one-file deploy this defers evaluation work; it does not
+  two loaders. In the one-file deploy this defers evaluation work. It does not
   reduce file parsing.
 
 ## Cold booking page with the site menu
