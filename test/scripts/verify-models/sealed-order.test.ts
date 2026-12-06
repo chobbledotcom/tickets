@@ -144,9 +144,18 @@ describe("sealed order checker data", () => {
   });
 
   test("a real callback with the whole order answers each row that claims its session", async () => {
-    expect((await observeSealedOrder()).rowReplays).toEqual(
-      Object.fromEntries(ROW_ANSWERS),
-    );
+    expect((await observeSealedOrder()).rowReplays).toEqual({
+      failed: { answer: "settled", books: false, rowAfter: "failed" },
+      finalized: { answer: "booked", books: false, rowAfter: "finalized" },
+      reserved: { answer: "held", books: false, rowAfter: "reserved" },
+    });
+  });
+
+  test("a real callback replays a recorded ledger and acknowledges an orphaned sale", async () => {
+    expect((await observeSealedOrder()).healedRows).toEqual([
+      { answer: "booked", books: false, rowAfter: "finalized" },
+      { answer: "settled", books: false, rowAfter: "failed" },
+    ]);
   });
 
   test("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {

@@ -8,27 +8,26 @@ import {
 import { countRows } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import {
-  finalizeSessionIfUnresolved,
-  markSessionFailed,
   readSessionPaymentOrNull,
   reserveSession,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { once } from "#fp";
-import {
-  type CallbackOutcome,
-  settlePaymentCallback,
-} from "#routes/api/payment-callback.ts";
+import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
+import {
+  type Deliveries,
+  observeDeliveries,
+  paidSession,
+  ROW_SETUPS,
+} from "#scripts/verify-models/deliveries.ts";
 import {
   CHECKOUT_SESSION,
   checkoutMetadata,
   checkoutPublicKey,
   checkoutReadback,
-  checkoutReference,
   checkoutStart,
-  recordCheckoutBooking,
   seedCheckout,
   withCheckoutProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
@@ -37,7 +36,6 @@ import {
   moveClockTo,
   observeInOrder,
   outcomeOf,
-  seedBooking,
   withModelClock,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -47,12 +45,7 @@ import {
   STALE_RESERVATION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
-import { signPrice } from "#shared/payment-signature.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
-import {
-  extractSessionMetadata,
-  receiptRecord,
-} from "#shared/session-metadata.ts";
 import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
@@ -134,28 +127,6 @@ export const replayFields = {
 
 type ReplayFact = TlaFact<typeof replayFields>;
 
-const paidSession = async (receipt: boolean) => {
-  const order = checkoutMetadata("valid");
-  const bundle = await sealCheckoutBundle(
-    receipt ? receiptRecord(order) : order,
-  );
-  const pointer = { bundle, listing: "1" };
-  const metadata = extractSessionMetadata({
-    ...pointer,
-    price_proof: `600.${signPrice(pointer, 600)}`,
-  });
-  return {
-    amountTotal: 600,
-    createdAt: MODEL_TIME,
-    currency: "GBP",
-    id: CHECKOUT_SESSION,
-    metadata,
-    paymentReference: checkoutReference.reference,
-    paymentStatus: "paid",
-    provider: "stripe",
-  } as const satisfies ValidatedPaymentSession;
-};
-
 type ReplayStep = Pick<ReplayFact, "answer" | "pass"> &
   (
     | { scenario: "delete_attendee" }
@@ -187,30 +158,10 @@ const observeReplay = async (
   };
 };
 
-/** The rows that a delivery with a readable whole order can find, each made
- * through the application. A finalized row comes with its booking and its
- * ledger legs, because one batch writes them together. */
-const ROW_SETUPS = {
-  failed: async (sessionId: string) => {
-    await reserveSession(sessionId);
-    await markSessionFailed(sessionId, {
-      error: "The payment was refunded.",
-      refunded: true,
-    });
-  },
-  finalized: async (sessionId: string) => {
-    await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 1 });
-    await reserveSession(sessionId);
-    await finalizeSessionIfUnresolved(sessionId, 1, null);
-    await recordCheckoutBooking();
-  },
-  reserved: reserveSession,
-} as const;
-
 /** Delete the attendee through the application and replay the remaining receipt. */
 const replayAfterDelete = (): Promise<ReplayFact> =>
   withSubscriptionDb(async () => {
-    const session = await paidSession(true);
+    const session = await paidSession(checkoutMetadata("valid"), true);
     await ROW_SETUPS.finalized(session.id);
     await deleteAttendee(1);
     const answer = await settlePaymentCallback(session);
@@ -228,7 +179,10 @@ const replayRefund = (): Promise<ReplayFact[]> =>
     using clock = new FakeTime(MODEL_TIME);
     const createdAt = clock.now;
     const start = checkoutStart();
-    const session = { ...(await paidSession(false)), subscription: start };
+    const session = {
+      ...(await paidSession(checkoutMetadata("valid"), false)),
+      subscription: start,
+    };
     await deleteListing(1);
     clock.tick(2 * DAY_MS);
     return withCheckoutProvider(start, "none", async (probe) => {
@@ -265,25 +219,6 @@ const replayRefund = (): Promise<ReplayFact[]> =>
     });
   });
 
-export type ReplayedRow = keyof typeof ROW_SETUPS;
-
-/** What a real callback with the whole order answers when it finds `row`
- * with a live claim. Each row gets its own database. */
-type Kind = CallbackOutcome["kind"];
-
-const replayRow = (row: ReplayedRow): Promise<Kind> =>
-  withSubscriptionDb(async () => {
-    const session = await paidSession(false);
-    await ROW_SETUPS[row](session.id);
-    return (await settlePaymentCallback(session)).kind;
-  });
-
-const observeRowReplays = async (): Promise<Record<ReplayedRow, Kind>> => ({
-  failed: await replayRow("failed"),
-  finalized: await replayRow("finalized"),
-  reserved: await replayRow("reserved"),
-});
-
 /** Whether a reserved row still claims its session, read by the real
  * standing query at each sampled age: new, at the stale limit, and past it. */
 const observeReservationClaims = (): Promise<boolean[]> =>
@@ -302,9 +237,8 @@ const observeReservationClaims = (): Promise<boolean[]> =>
     );
   });
 
-type Observations = {
+type Observations = Deliveries & {
   replays: readonly ReplayFact[];
-  rowReplays: Record<ReplayedRow, Kind>;
   reservationClaims: readonly boolean[];
   retention: readonly RetentionFact[];
 };
@@ -314,11 +248,12 @@ const observe = async (): Promise<Observations> => {
   const square = await retentionFor("square");
   const deletion = await replayAfterDelete();
   const recovery = await replayRefund();
+  const deliveries = await observeDeliveries();
   return {
+    ...deliveries,
     replays: [deletion, ...recovery],
     reservationClaims: await observeReservationClaims(),
     retention: [...stripe, ...square],
-    rowReplays: await observeRowReplays(),
   };
 };
 

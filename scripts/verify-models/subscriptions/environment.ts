@@ -118,13 +118,15 @@ export type BookingSeed = {
   plan?: SubscriptionPlan | undefined;
 };
 
-/** Several rows can share the same fixture attendee or listing. */
+/** Several rows can share the same fixture attendee or listing. The listing's
+ * date column is sealed and holds no default the reader can decode, so it is
+ * sealed here as the empty date the codec reads back. */
 export const seedBooking = async (seed: BookingSeed): Promise<void> => {
   const plan = subscriptionPlanColumns(seed.plan);
   await executeBatch([
     sql`INSERT OR IGNORE INTO attendees (id, created) VALUES (${seed.attendeeId}, ${MODEL_TIME})`,
-    sql`INSERT OR IGNORE INTO listings (id, created, max_attendees, name)
-            VALUES (${seed.listingId}, ${MODEL_TIME}, 10000, ${await encrypt(`Model ticket ${seed.listingId}`)})`,
+    sql`INSERT OR IGNORE INTO listings (id, created, date, max_attendees, name)
+            VALUES (${seed.listingId}, ${MODEL_TIME}, ${await encrypt("")}, 10000, ${await encrypt(`Model ticket ${seed.listingId}`)})`,
     sql`INSERT INTO listing_attendees
               (id, attendee_id, listing_id, quantity, recurring_price,
                recurring_tax, recurring_interval, subscription_id, subscription_status)
