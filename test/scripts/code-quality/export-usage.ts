@@ -41,11 +41,11 @@ export const isUsedInSameFile = (
 };
 
 const IMPORT_CLAUSES =
-  /import\s*\{([^}]*)\}|(?:const|let|var)\s*\{([^{}]*)\}\s*=\s*await\s+import\(|(?:lazyExport|routeFromModule|getPostRoute)\(\s*\(\)\s*=>\s*import\([^)]+\),\s*"(\w+)"(?:\s*,\s*"(\w+)")?/g;
+  /import\s*\{([^}]*)\}|(?:const|let|var)\s*\{([^{}]*)\}\s*=\s*await\s+import\(|(?:lazyExport|routeFromModule|getPostRoute)\(\s*\(\)\s*=>\s*import\([^)]+\),\s*"(\w+)"(?:\s*,\s*"(\w+)")?|routerFromModule\(\s*\(\)\s*=>\s*import\([^)]+\),\s*\(\s*\{([^{}]*)\}\s*\)\s*=>/g;
 
 const clauseNames = (clause: RegExpMatchArray): string[] => {
   if (clause[3] !== undefined) return compact([clause[3], clause[4]]);
-  const braced = (clause[1] ?? clause[2])!;
+  const braced = (clause[1] ?? clause[2] ?? clause[5])!;
   return compact(
     braced
       .split(",")

@@ -47,16 +47,20 @@ export const routerFromModule = <M>(
 
 /** Load a module that names one GET and one POST handler for a public page,
  * and serve them at the given path. */
-export const getPostRoute = <Module extends Record<string, RouteHandlerFn>>(
+export const getPostRoute = <
+  Module extends Record<GetKey | PostKey, RouteHandlerFn>,
+  GetKey extends keyof Module & string,
+  PostKey extends keyof Module & string,
+>(
   load: () => Promise<Module>,
-  getKey: keyof Module & string,
-  postKey: keyof Module & string,
+  getKey: GetKey,
+  postKey: PostKey,
   path: string,
 ): PathMethodRoute =>
   routerFromModule(load, (module) =>
     defineRoutes({
-      [`GET /${path}`]: module[getKey]!,
-      [`POST /${path}`]: module[postKey]!,
+      [`GET /${path}`]: module[getKey],
+      [`POST /${path}`]: module[postKey],
     }),
   );
 
@@ -153,18 +157,6 @@ export const publicSiteGetRoute = (
   getOnly: true,
   handler,
 });
-
-export const contactPrefixHandler: PathMethodRoute = async (
-  request,
-  path,
-  method,
-) => {
-  if (path !== "/contact") return null;
-  const pages = await loadPublicPages();
-  if (method === "GET") return pages.handlePublicContact(request);
-  if (method === "POST") return pages.handlePublicContactSubmit(request);
-  return null;
-};
 
 export const legacyEventsRedirectHandler = exactPathHandler("/events", () =>
   settingsRead.features.site ? redirectResponse("/listings") : null,
