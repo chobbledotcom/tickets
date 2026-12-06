@@ -37,6 +37,10 @@ import { markCurrentSchemaMigrationPending } from "#test-utils/db/migration-test
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
+import {
+  expectNtfyNotification,
+  stubNtfyFetch,
+} from "#test-utils/fetch-stub.ts";
 import { tempDir } from "#test-utils/files.ts";
 import {
   resetTestSession,
@@ -47,7 +51,6 @@ import {
   freshLockStamp,
   LONG_EXPIRED_LOCK_STAMP,
 } from "#test-utils/migrations.ts";
-import { expectNtfyNotification, stubNtfyFetch } from "#test-utils/mocks.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 
 type BatchStatement = Parameters<ReturnType<typeof getDb>["batch"]>[0][number];

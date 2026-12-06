@@ -23,7 +23,7 @@ import {
 } from "#test-utils/db-helpers/activity-trigger.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import { setPublicReservation } from "#test-utils/reservation/helpers.ts";

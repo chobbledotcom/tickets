@@ -7,7 +7,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { isSymbolImported } from "#test/scripts/code-quality/detectors.ts";
+import { isSymbolImported } from "#test/scripts/code-quality/export-usage.ts";
 
 describe("loader clause names", () => {
   test("detects a routeFromModule entry by its quoted name", () => {

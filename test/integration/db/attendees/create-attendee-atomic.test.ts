@@ -8,7 +8,8 @@ import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { dateToRange } from "#db/capacity.ts";
-import { requireOne } from "#db/client.ts";
+import { queryAll, requireOne } from "#db/client.ts";
+import { getVisits, hashEmail } from "#db/contact-preferences.ts";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import { sql } from "#db/sql.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -35,8 +36,7 @@ const getRange = async (listingId: number) =>
     sql`SELECT start_at, end_at FROM listing_attendees WHERE listing_id = ${listingId}`,
   );
 
-/** Assert the cart succeeded with one attendee per `[listingId, quantity]` pair,
- * each listing's first row holding that quantity. */
+/** Assert the cart succeeded with one attendee per `[listingId, quantity]` pair. */
 const expectCartRows = async (
   result: CreateAttendeeResult,
   rows: [number, number][],
@@ -48,8 +48,7 @@ const expectCartRows = async (
   }
 };
 
-/** One dated cart line on `listing`, holding one place unless `overrides` say
- *  otherwise about the days booked, the quantity, or the parent. */
+/** One dated cart line on `listing`, holding one place unless overridden. */
 const datedLine = (
   listing: { id: number },
   date: string,
@@ -61,21 +60,13 @@ const datedLine = (
   ...overrides,
 });
 
-/** A daily listing open for thirty days, with room for `maxAttendees` and any
- *  `overrides` a case adds. */
 const openDailyListing = (
   maxAttendees: number,
   overrides: TestListingOverrides = {},
 ) =>
-  createDailyTestListing({
-    maxAttendees,
-    maximumDaysAfter: 30,
-    ...overrides,
-  });
+  createDailyTestListing({ maxAttendees, maximumDaysAfter: 30, ...overrides });
 
-/** Book one dated slot on a fresh daily listing and read back the raw
- *  start_at/end_at it stored. The contact stays fixed: only the range matters
- *  to the caller. */
+/** Book one dated slot on a fresh daily listing and read back its start_at/end_at. */
 const bookRange = async (slot: {
   date: string;
   durationDays: number;
@@ -96,10 +87,22 @@ const bookRange = async (slot: {
   return getRange(listing.id);
 };
 
-/** A shared group capped at three places — the pool the intra-cart cases fill,
- *  named so its two listings read as one cart. */
-const cartGroup = (name: string) =>
-  createTestGroup({ maxAttendees: 3, name, slug: name });
+/** A shared group capped at three places with two member listings. */
+const cartPair = async (name: string, daily = false) => {
+  const group = await createTestGroup({ maxAttendees: 3, name, slug: name });
+  const create = daily ? createDailyTestListing : createTestListing;
+  const e1 = await create({
+    groupId: group.id,
+    maxAttendees: 10,
+    name: `${name}-a`,
+  });
+  const e2 = await create({
+    groupId: group.id,
+    maxAttendees: 10,
+    name: `${name}-b`,
+  });
+  return { e1, e2 };
+};
 
 const setupBookedOutListing = async () => {
   const listing = await createTestListing({ maxAttendees: 1 });
@@ -110,19 +113,28 @@ const setupBookedOutListing = async () => {
   return listing;
 };
 
+const submitCart = (
+  bookings: ListingBooking[],
+  tag: string,
+  extra: Partial<Parameters<typeof createAttendeeAtomic>[0]> = {},
+) =>
+  createAttendeeAtomic({
+    bookings,
+    email: `${tag}@example.com`,
+    name: tag,
+    ...extra,
+  });
+
 describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   test("succeeds when capacity available", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       thankYouUrl: "https://example.com",
     });
-
-    const result = await createAttendeeAtomic({
-      bookings: [{ listingId: listing.id, quantity: 2 }],
-      email: "john@example.com",
-      name: "John",
-    });
-
+    const result = await submitCart(
+      [{ listingId: listing.id, quantity: 2 }],
+      "John",
+    );
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.attendees.length).toBe(1);
@@ -131,18 +143,11 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   });
 
   test("a package booking's package_group_id survives the attendee join selects", async () => {
-    // The booking-row loader carries package_group_id, but the attendee join
-    // selects must hydrate it too — otherwise a re-sent notification for a
-    // hidden package booking treats the row as a standalone member and can leak
-    // the hidden listing or its base price.
     const { group, member: listing } = await createPackageWithMember("Pkg");
-    const result = await createAttendeeAtomic({
-      bookings: [
-        { listingId: listing.id, packageGroupId: group.id, quantity: 1 },
-      ],
-      email: "buyer@example.com",
-      name: "Buyer",
-    });
+    const result = await submitCart(
+      [{ listingId: listing.id, packageGroupId: group.id, quantity: 1 }],
+      "Buyer",
+    );
     expect(result.success).toBe(true);
     if (!result.success) return;
 
@@ -150,35 +155,28 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect((await getAttendeesRaw(listing.id))[0]!.package_group_id).toBe(
       group.id,
     );
-    const byId = await getAttendeeRaw(result.attendees[0]!.id);
-    expect(byId!.package_group_id).toBe(group.id);
+    expect(
+      (await getAttendeeRaw(result.attendees[0]!.id))!.package_group_id,
+    ).toBe(group.id);
   });
 
   test("records a contact visit for a real booking", async () => {
-    const { getVisits, hashEmail } = await import("#db/contact-preferences.ts");
     const listing = await createTestListing({ maxAttendees: 5 });
-    const result = await createAttendeeAtomic({
-      bookings: [{ listingId: listing.id, quantity: 1 }],
-      email: "visitor@example.com",
-      name: "Visitor",
-    });
+    const result = await submitCart(
+      [{ listingId: listing.id, quantity: 1 }],
+      "visitor",
+    );
     expect(result.success).toBe(true);
     expect(await getVisits(await hashEmail("visitor@example.com"))).toBe(1);
   });
 
   test("records NO visit for a no-quantity-only attendee", async () => {
-    // A placeholder/cancelled (quantity-0-only) order is not a real visit —
-    // counting it would let a ghost-only contact qualify as returning via the
-    // min_visits modifier gating.
-    const { getVisits, hashEmail } = await import("#db/contact-preferences.ts");
     const listing = await createTestListing({ maxAttendees: 5 });
-    const result = await createAttendeeAtomic({
-      allowOverbook: true,
-      bookings: [{ listingId: listing.id, quantity: 0 }],
-      email: "ghostonly@example.com",
-      name: "Ghost Only",
-      source: "admin",
-    });
+    const result = await submitCart(
+      [{ listingId: listing.id, quantity: 0 }],
+      "ghostonly",
+      { allowOverbook: true, source: "admin" },
+    );
     expect(result.success).toBe(true);
     expect(await getVisits(await hashEmail("ghostonly@example.com"))).toBe(0);
   });
@@ -186,24 +184,19 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   test("links single attendee record to multiple listings for group purchase", async () => {
     const listing1 = await createTestListing({ maxAttendees: 10 });
     const listing2 = await createTestListing({ maxAttendees: 10 });
-
-    const result = await createAttendeeAtomic({
-      bookings: [
+    const result = await submitCart(
+      [
         { listingId: listing1.id, quantity: 2 },
         { listingId: listing2.id, quantity: 3 },
       ],
-      email: "multi@example.com",
-      name: "Multi Buyer",
-    });
-
+      "multi",
+    );
     expect(result.success).toBe(true);
     if (!result.success) return;
 
-    // Both booking results point to the same underlying attendee row
     expect(result.attendees.length).toBe(2);
     const attendeeId = result.attendees[0]!.id;
     expect(result.attendees[1]!.id).toBe(attendeeId);
-
     expect(await getAttendeesRaw(listing1.id)).toMatchObject([
       { id: attendeeId, quantity: 2 },
     ]);
@@ -217,12 +210,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
       maxAttendees: 1,
       thankYouUrl: "https://example.com",
     });
-    await createAttendeeAtomic({
-      bookings: [{ listingId: listing.id }],
-      email: "first@example.com",
-      name: "First",
-    });
-
+    await submitCart([{ listingId: listing.id }], "first");
     const refused = await expectWriteRefused(
       { listingId: listing.id, quantity: 1 },
       { email: "second@example.com", name: "Second" },
@@ -231,13 +219,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   });
 
   test("fails with empty bookings", async () => {
-    const result = await createAttendeeAtomic({
-      bookings: [],
-      email: "nobody@example.com",
-      name: "Nobody",
-    });
-
-    expect(result).toMatchObject({
+    expect(await submitCart([], "nobody")).toMatchObject({
       reason: "capacity_exceeded",
       success: false,
     });
@@ -249,30 +231,25 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
       thankYouUrl: "https://example.com",
       unitPrice: 2500,
     });
-
-    const result = await createAttendeeAtomic({
-      bookings: [{ listingId: listing.id, pricePaid: 2500, quantity: 1 }],
-      email: "pay@example.com",
-      name: "Paying Customer",
-      paymentId: "pi_test_price",
-    });
-
+    const result = await submitCart(
+      [{ listingId: listing.id, pricePaid: 2500, quantity: 1 }],
+      "pay",
+      { paymentId: "pi_test_price" },
+    );
     expect(result.success).toBe(true);
     if (!result.success) return;
     expect(result.attendees[0]!.price_paid).toBe("2500");
 
-    // price_paid is a ledger projection now: in production checkout-complete
-    // posts the sale leg in the same transaction. Mirror that so the per-row
-    // amount-paid projection resolves this booking's sale.
+    // price_paid is a ledger projection: mirror checkout-complete's sale leg.
     await postListingSale({
       attendeeId: result.attendees[0]!.id,
       gross: 2500,
       listingId: listing.id,
     });
-
-    const privateKey = await getTestPrivateKey();
-    const raw = await getAttendeesRaw(listing.id);
-    const attendees = await decryptAttendees(raw, privateKey);
+    const attendees = await decryptAttendees(
+      await getAttendeesRaw(listing.id),
+      await getTestPrivateKey(),
+    );
     expect(attendees[0]?.price_paid).toBe("2500");
   });
 
@@ -299,32 +276,21 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   });
 
   test("boundary: day-N end does not overlap another booking starting on day N", async () => {
-    // Two 1-day bookings back-to-back at cap=1. start_at strict <, end_at
-    // strict > — the second must fit.
     const listing = await openDailyListing(1);
-    const book = (date: string, email: string) =>
-      createAttendeeAtomic({
-        bookings: [datedLine(listing, date)],
-        email,
-        name: "Boundary",
-      });
-    const a = await book("2026-05-01", "a@example.com");
-    expect(a.success).toBe(true);
-    const b = await book("2026-05-02", "b@example.com");
-    expect(b.success).toBe(true);
+    expect(
+      (await submitCart([datedLine(listing, "2026-05-01")], "a")).success,
+    ).toBe(true);
+    expect(
+      (await submitCart([datedLine(listing, "2026-05-02")], "b")).success,
+    ).toBe(true);
   });
 
   test("atomic SQL rejects a multi-day booking spanning a full day (no preflight)", async () => {
-    // Bypass checkBatchAvailability and stress the inline capacity check in
-    // the INSERT: day 2 at cap, 3-day booking starting day 1 must reject.
     const listing = await openDailyListing(2, { durationDays: 3 });
-    await createAttendeeAtomic({
-      bookings: [
-        datedLine(listing, "2026-05-02", { durationDays: 1, quantity: 2 }),
-      ],
-      email: "mid@example.com",
-      name: "Mid",
-    });
+    await submitCart(
+      [datedLine(listing, "2026-05-02", { durationDays: 1, quantity: 2 })],
+      "mid",
+    );
     await expectWriteRefused(
       {
         date: "2026-05-01",
@@ -354,23 +320,15 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
 
   test("concurrent at-capacity inserts: only one wins", async () => {
     const listing = await createTestListing({ maxAttendees: 1 });
-    const [a, b] = await Promise.all([
-      createAttendeeAtomic({
-        bookings: [{ listingId: listing.id, quantity: 1 }],
-        email: "a@example.com",
-        name: "A",
-      }),
-      createAttendeeAtomic({
-        bookings: [{ listingId: listing.id, quantity: 1 }],
-        email: "b@example.com",
-        name: "B",
-      }),
-    ]);
-    expect([a.success, b.success].filter(Boolean).length).toBe(1);
+    const [a, b] = await Promise.all(
+      ["a", "b"].map((who) =>
+        submitCart([{ listingId: listing.id, quantity: 1 }], who),
+      ),
+    );
+    expect([a!.success, b!.success].filter(Boolean).length).toBe(1);
   });
 
-  /** Create a 2-member package (`groupMax` shared cap, 0 = uncapped; members
-   * capped at `memberMax`) and race two whole-bundle inserts against it. */
+  /** Create a 2-member package and race two whole-bundle inserts against it. */
   const racePackage = async (
     name: string,
     groupMax: number,
@@ -391,47 +349,31 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
       maxAttendees: memberMax,
       name: `${name} B`,
     });
-    const bundle = (email: string) =>
-      createAttendeeAtomic({
-        bookings: [
-          { listingId: memberA.id, packageGroupId: group.id, quantity: 1 },
-          { listingId: memberB.id, packageGroupId: group.id, quantity: 1 },
-        ],
-        email,
-        name: "Racer",
-      });
+    const lines = [memberA, memberB].map((m) => ({
+      listingId: m.id,
+      packageGroupId: group.id,
+      quantity: 1,
+    }));
     const [a, b] = await Promise.all([
-      bundle("race-a@example.com"),
-      bundle("race-b@example.com"),
+      submitCart(lines, "race-a"),
+      submitCart(lines, "race-b"),
     ]);
     return { a, b, memberA, memberB };
   };
 
   test("concurrent last-bundle package inserts: one whole bundle wins, the loser writes NOTHING", async () => {
-    // A package booking is one atomic multi-row insert (a row per member) gated
-    // by the capacity predicate. Racing the last bundle must never half-book:
-    // the loser must leave ZERO rows on BOTH members — a booked member A with a
-    // full member B would strand the buyer with a partial bundle.
     const { a, b, memberA, memberB } = await racePackage("Race Kit", 0, 1);
-
     expect([a.success, b.success].filter(Boolean).length).toBe(1);
-    // Exactly one bundle's rows exist — one row per member, never a stray
-    // half-bundle row from the loser.
-    const { queryAll } = await import("#db/client.ts");
     for (const member of [memberA, memberB]) {
       const rows = await queryAll<{ quantity: number }>(
         sql`SELECT quantity FROM listing_attendees WHERE listing_id = ${member.id}`,
       );
-      expect(rows).toHaveLength(1);
-      expect(rows[0]!.quantity).toBe(1);
+      expect(rows).toEqual([{ quantity: 1 }]);
     }
   });
 
   test("concurrent last-spot package inserts against the GROUP pool: only one bundle fits", async () => {
-    // The group's shared cap (2) fits exactly one 2-member bundle; two racing
-    // bundles must not overfill the pool.
     const { a, b } = await racePackage("Pool Race", 2, 10);
-
     expect([a.success, b.success].filter(Boolean).length).toBe(1);
   });
 
@@ -444,89 +386,50 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   });
 
   test("rejects duplicate (listing, date) rows in one cart", async () => {
-    // The listing_attendees unique index is (listing_id, attendee_id, start_at)
-    // — two rows with the same tuple would violate it and silently deliver
-    // a half-fulfilled booking. Reject upfront so the caller merges qty.
     const listing = await openDailyListing(10);
-    const dup = await createAttendeeAtomic({
-      bookings: [
-        datedLine(listing, "2026-05-01"),
-        datedLine(listing, "2026-05-01"),
-      ],
-      email: "dup@example.com",
-      name: "Dup",
-    });
+    const dup = await submitCart(
+      [datedLine(listing, "2026-05-01"), datedLine(listing, "2026-05-01")],
+      "dup",
+    );
     expect(dup.success).toBe(false);
-    // Different dates on the same listing are fine.
-    const ok = await createAttendeeAtomic({
-      bookings: [
-        datedLine(listing, "2026-05-01"),
-        datedLine(listing, "2026-05-02"),
-      ],
-      email: "ok@example.com",
-      name: "Ok",
-    });
+    const ok = await submitCart(
+      [datedLine(listing, "2026-05-01"), datedLine(listing, "2026-05-02")],
+      "ok",
+    );
     expect(ok.success).toBe(true);
-    // Same (listing, date) but different parentListingId — two child rows for
-    // the same child under two parents — are distinct slots and are accepted.
-    const same = await createAttendeeAtomic({
-      bookings: [
+    // Same (listing, date) under two different parents are distinct slots.
+    const same = await submitCart(
+      [
         datedLine(listing, "2026-05-01", { parentListingId: 10 }),
         datedLine(listing, "2026-05-01", { parentListingId: 20 }),
       ],
-      email: "same@example.com",
-      name: "Same",
-    });
+      "same",
+    );
     expect(same.success).toBe(true);
   });
 
   test("intra-cart group cap rolls back the whole cart", async () => {
-    // Two listings share a group capped at 3. A single cart asks for 2 + 2 = 4.
-    // The second INSERT's capacity check must see the first INSERT from the
-    // same atomic batch, so it is refused and the first line rolls back too.
-    const group = await cartGroup("cart-accum");
-    const e1 = await createTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-accum-a",
-    });
-    const e2 = await createTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-accum-b",
-    });
-    const result = await createAttendeeAtomic({
-      bookings: [
+    const { e1, e2 } = await cartPair("cart-accum");
+    const result = await submitCart(
+      [
         { listingId: e1.id, quantity: 2 },
         { listingId: e2.id, quantity: 2 },
       ],
-      email: "cart@example.com",
-      name: "Cart",
-    });
+      "cart",
+    );
     expect(result.success).toBe(false);
     await expectNoAttendeesForListings([e1.id, e2.id]);
   });
 
   test("intra-cart group cap: a cart that exactly fills the group across listings succeeds", async () => {
-    const group = await cartGroup("cart-fill");
-    const e1 = await createTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-fill-a",
-    });
-    const e2 = await createTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-fill-b",
-    });
-    const result = await createAttendeeAtomic({
-      bookings: [
+    const { e1, e2 } = await cartPair("cart-fill");
+    const result = await submitCart(
+      [
         { listingId: e1.id, quantity: 1 },
         { listingId: e2.id, quantity: 2 },
       ],
-      email: "fill@example.com",
-      name: "Fill",
-    });
+      "fill",
+    );
     await expectCartRows(result, [
       [e1.id, 1],
       [e2.id, 2],
@@ -534,51 +437,27 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
   });
 
   test("intra-cart group cap is per-date for daily listings booked on the same day", async () => {
-    const group = await cartGroup("cart-daily");
-    const e1 = await createDailyTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-daily-a",
-    });
-    const e2 = await createDailyTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-daily-b",
-    });
-    const result = await createAttendeeAtomic({
-      bookings: [
+    const { e1, e2 } = await cartPair("cart-daily", true);
+    const result = await submitCart(
+      [
         { date: "2026-05-01", listingId: e1.id, quantity: 2 },
         { date: "2026-05-01", listingId: e2.id, quantity: 2 },
       ],
-      email: "daily-cart@example.com",
-      name: "DailyCart",
-    });
-    // 2 + 2 = 4 on the same date > cap 3: the whole cart is refused.
+      "daily-cart",
+    );
     expect(result.success).toBe(false);
     await expectNoAttendeesForListings([e1.id, e2.id]);
   });
 
   test("intra-cart daily group cap is independent across different dates", async () => {
-    const group = await cartGroup("cart-daily-dates");
-    const e1 = await createDailyTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-dates-a",
-    });
-    const e2 = await createDailyTestListing({
-      groupId: group.id,
-      maxAttendees: 10,
-      name: "cart-dates-b",
-    });
-    // Each day independently holds 3; both lines sit exactly at the per-day cap.
-    const result = await createAttendeeAtomic({
-      bookings: [
+    const { e1, e2 } = await cartPair("cart-daily-dates", true);
+    const result = await submitCart(
+      [
         { date: "2026-05-01", listingId: e1.id, quantity: 3 },
         { date: "2026-05-02", listingId: e2.id, quantity: 3 },
       ],
-      email: "spread@example.com",
-      name: "Spread",
-    });
+      "spread",
+    );
     await expectCartRows(result, [
       [e1.id, 3],
       [e2.id, 3],
@@ -598,25 +477,12 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
 
   test("blocks overbooking by default but allows it when opted in", async () => {
     const listing = await createTestListing({ maxAttendees: 1 });
-    const fill = await createAttendeeAtomic({
-      bookings: [{ listingId: listing.id, quantity: 1 }],
-      email: "",
-      name: "Fill",
-    });
-    expect(fill.success).toBe(true);
-
-    // Default (public/webhook): the capacity guard blocks the second booking.
-    await expectWriteRefused(
-      { listingId: listing.id, quantity: 1 },
-      { email: "", name: "Blocked" },
-    );
-
-    // allowOverbook (admin manual add): the row is inserted anyway.
-    const over = await createAttendeeAtomic({
+    const line = [{ listingId: listing.id, quantity: 1 }];
+    expect((await submitCart(line, "Fill", { email: "" })).success).toBe(true);
+    await expectWriteRefused(line[0]!, { email: "", name: "Blocked" });
+    const over = await submitCart(line, "Over", {
       allowOverbook: true,
-      bookings: [{ listingId: listing.id, quantity: 1 }],
       email: "",
-      name: "Over",
     });
     expect(over.success).toBe(true);
     expect((await getAttendeesRaw(listing.id)).length).toBe(2);

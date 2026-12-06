@@ -13,7 +13,7 @@ import {
   testEmailConfig,
   validEmail,
 } from "#test-utils/email.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 type ExpectedFailure = {

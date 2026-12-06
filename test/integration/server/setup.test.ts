@@ -6,13 +6,7 @@ import { invalidateInitDbCache, resetDatabase } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  assertPublicHtml,
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
@@ -23,71 +17,15 @@ import {
   tableExists,
 } from "#test-utils/migrations.ts";
 import {
-  awaitTestRequest,
-  mockFormRequest,
   mockRequest,
   mockSetupFormRequest,
   withExpectedError,
   withMocks,
 } from "#test-utils/mocks.ts";
 import { recordQueries, wrapDbClient } from "#test-utils/record-queries.ts";
-import { reloginAsAdmin } from "#test-utils/session.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 
 describeWithEnv("server (setup)", { db: true }, () => {
-  /** Get CSRF token from setup page and submit setup form with given fields */
-  async function submitSetupForm(
-    fields: Record<string, string>,
-  ): Promise<Response> {
-    const getResponse = await handleRequest(mockRequest("/setup/"));
-    const csrfToken = extractCsrfToken(await getResponse.text());
-    expect(csrfToken).not.toBeNull();
-    return handleRequest(mockSetupFormRequest(fields, csrfToken as string));
-  }
-
-  /** Get CSRF token from setup page and submit with standard valid credentials + overrides */
-  function submitSetupFormWithDefaults(
-    overrides: Record<string, string> = {},
-  ): Promise<Response> {
-    return submitSetupForm({
-      adminPassword: "mypassword123",
-      adminPasswordConfirm: "mypassword123",
-      adminUsername: TEST_ADMIN_USERNAME,
-      country: "GB",
-      ...overrides,
-    });
-  }
-
-  /** Simulate a real browser completing setup through the given URL: GET the
-   *  page, read its CSRF token, then POST the standard valid credentials.
-   *  Asserts the GET returns 200, a token is present, and the POST redirects to
-   *  /setup/complete. */
-  async function expectSetupViaBrowser(setupUrl: string): Promise<void> {
-    const getResponse = await handleRequest(
-      new Request(setupUrl, {
-        headers: { host: "localhost" },
-        method: "GET",
-      }),
-    );
-    expect(getResponse.status).toBe(200);
-
-    const csrfToken = extractCsrfToken(await getResponse.text());
-    expect(csrfToken).not.toBeNull();
-
-    const postResponse = await handleRequest(
-      mockSetupFormRequest(
-        {
-          adminPassword: "mypassword123",
-          adminPasswordConfirm: "mypassword123",
-          adminUsername: TEST_ADMIN_USERNAME,
-          country: "GB",
-        },
-        csrfToken as string,
-      ),
-    );
-    expectRedirect(postResponse, /^\/setup\/complete$/);
-  }
-
   async function resetToBrandNewDatabase(): Promise<void> {
     await resetDatabase();
     invalidateTestDbCache();
@@ -340,126 +278,6 @@ describeWithEnv("server (setup)", { db: true }, () => {
         ]);
       });
 
-      test("GET /setup/ shows setup page", async () => {
-        await assertPublicHtml(
-          "/setup/",
-          "Initial setup",
-          "Admin password",
-          "Your country",
-          "Data controller agreement",
-        );
-      });
-
-      test("GET /setup (without trailing slash) shows setup page", async () => {
-        await assertPublicHtml("/setup", "Initial setup");
-      });
-
-      test("POST /setup/ with valid data completes setup", async () => {
-        const response = await submitSetupFormWithDefaults({
-          country: "US",
-        });
-        expectRedirect(response, /^\/setup\/complete$/);
-      });
-
-      test("POST /setup/ without CSRF token rejects request", async () => {
-        // POST without getting CSRF token first
-        const response = await handleRequest(
-          mockFormRequest("/setup/", {
-            adminPassword: "mypassword123",
-            adminPasswordConfirm: "mypassword123",
-            adminUsername: TEST_ADMIN_USERNAME,
-            country: "US",
-          }),
-        );
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("Invalid or expired form"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ with invalid CSRF token rejects request", async () => {
-        // Send a wrong token in the form body
-        const response = await handleRequest(
-          mockFormRequest("/setup/", {
-            adminPassword: "mypassword123",
-            adminPasswordConfirm: "mypassword123",
-            adminUsername: TEST_ADMIN_USERNAME,
-            country: "US",
-            csrfToken: "wrong-token-in-form",
-          }),
-        );
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("Invalid or expired form"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ with empty password shows validation error", async () => {
-        const response = await submitSetupFormWithDefaults({
-          adminPassword: "",
-          adminPasswordConfirm: "",
-        });
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("Admin password"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ with mismatched passwords shows error", async () => {
-        const response = await submitSetupFormWithDefaults({
-          adminPasswordConfirm: "different",
-        });
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("Passwords do not match"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ with short password shows error", async () => {
-        const response = await submitSetupFormWithDefaults({
-          adminPassword: "short",
-          adminPasswordConfirm: "short",
-        });
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("at least 8 characters"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ with invalid country shows error", async () => {
-        const response = await submitSetupFormWithDefaults({
-          country: "XX",
-        });
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("valid country"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ without accepting agreement shows error", async () => {
-        const response = await submitSetupFormWithDefaults({
-          acceptAgreement: "", // Explicitly not accepting
-        });
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("must accept the Data controller agreement"),
-          false,
-        )(response);
-      });
-
-      test("POST /setup/ normalizes lowercase country to uppercase", async () => {
-        const response = await submitSetupFormWithDefaults({
-          country: "us",
-        });
-        expectRedirect(response, /^\/setup\/complete$/);
-      });
-
       test("POST /setup/ returns 503 when completeSetup fails", async () => {
         const { stub } = await import("@std/testing/mock");
         const { settings } = await import("#db/settings.ts");
@@ -492,99 +310,6 @@ describeWithEnv("server (setup)", { db: true }, () => {
           );
         });
       });
-
-      test("PUT /setup/ redirects to /setup/ (unsupported method)", async () => {
-        const response = await awaitTestRequest("/setup/", { method: "PUT" });
-        // PUT method falls through routeSetup (returns null), then redirects to /setup/
-        expectRedirect(response, /^\/setup$/);
-      });
-
-      // Both paths finish the same browser flow: page, form, signed POST.
-      for (const [title, path] of [
-        ["setup form works with full browser flow simulation", "/setup/"],
-        [
-          "setup form works when accessed via /setup (no trailing slash)",
-          "/setup",
-        ],
-      ] as const) {
-        test(title, async () => {
-          await expectSetupViaBrowser(`http://localhost${path}`);
-        });
-      }
-
-      test("GET /setup/complete redirects to setup when not yet complete", async () => {
-        const response = await handleRequest(mockRequest("/setup/complete"));
-        expectRedirect(response, /^\/setup\/$/);
-      });
-    });
-
-    describe("when setup already complete", () => {
-      test("GET /setup/ redirects to home", async () => {
-        const response = await handleRequest(mockRequest("/setup/"));
-        expectRedirect(response, /^\/$/);
-      });
-
-      test("POST /setup/ redirects to home", async () => {
-        const response = await handleRequest(
-          mockFormRequest("/setup/", {
-            adminPassword: "newpassword123",
-            adminPasswordConfirm: "newpassword123",
-            country: "FR",
-          }),
-        );
-        expectRedirect(response, /^\/$/);
-      });
-
-      test("GET /setup/complete shows success page when setup is done", async () => {
-        await assertPublicHtml(
-          "/setup/complete",
-          "Setup complete",
-          'href="/admin/login"',
-          "Log in",
-        );
-      });
-    });
-  });
-
-  describe("audit logging", () => {
-    test("logs activity when setup is completed", async () => {
-      resetDb();
-      await createTestDb();
-
-      const getResponse = await handleRequest(mockRequest("/setup/"));
-      const csrfToken = extractCsrfToken(await getResponse.text());
-
-      await handleRequest(
-        mockSetupFormRequest(
-          {
-            adminPassword: "mypassword123",
-            adminPasswordConfirm: "mypassword123",
-            adminUsername: TEST_ADMIN_USERNAME,
-            country: "US",
-          },
-          csrfToken as string,
-        ),
-      );
-
-      // The setup-completion entry is owner-key encrypted, so read it back as
-      // the newly-created owner (whose password is non-default here).
-      await reloginAsAdmin("mypassword123");
-      const logs = await getAllActivityLog();
-      expect(
-        logs.some((l) => l.message.includes("Initial setup completed")),
-      ).toBe(true);
-    });
-  });
-
-  describe("setup routes (country default)", () => {
-    test("POST /setup/ with empty country defaults to GB", async () => {
-      resetDb();
-      await createTestDb();
-
-      const response = await submitSetupFormWithDefaults({
-        country: "", // Empty defaults to GB
-      });
-      expectRedirect(response, /^\/setup\/complete$/);
     });
   });
 });

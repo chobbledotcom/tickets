@@ -6,7 +6,7 @@
  * owner session, booker identity, and credentials can never drift apart.
  */
 
-import { When } from "@cucumber/cucumber";
+import { Then, When } from "@cucumber/cucumber";
 import { type BrowserSession, fillAndSubmit } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
@@ -16,6 +16,7 @@ import {
   type FaultableDatabase,
 } from "#e2e/db-fault.ts";
 import {
+  assertBookedInAdmin,
   countOnRoster,
   openListing,
   requireNoRecognisedIncome,
@@ -429,3 +430,45 @@ export const submitRenderedRefundForm = async (
     { confirmIdentifier: bookerName },
     await catalogWords("attendees", "admin.attendees.refund_submit"),
   );
+
+Then(
+  "the owner sees one attendee and the captured income once",
+  async function (this: LiveWorld): Promise<void> {
+    const attendees = await assertBookedInAdmin(
+      this.resources.owner,
+      this.bookingIdentity,
+      this.scenario.owner,
+    );
+    requireExactly(
+      countOnRoster(attendees, this.scenario.booker.email),
+      1,
+      `booking for ${this.scenario.booker.email} after the replay`,
+    );
+  },
+);
+
+Then(
+  "the owner's system map answers clean",
+  worldStep(requireSystemMapAnswersClean),
+);
+
+/** The owner edits the listing's price while the visitor is mid-checkout. */
+const changeListingPrice = async (world: LiveWorld): Promise<void> => {
+  await openScenarioListing(world, "overview");
+  await ownerOf(world).clickLink(
+    await catalogWords("entity-pages", "entity.tab.edit"),
+  );
+  await ownerOf(world).fill(
+    "unitPrice",
+    ((config.unitPrice + 100) / 100).toFixed(2),
+  );
+  await ownerOf(world).clickButton(
+    await catalogWords("common", "common.save_changes"),
+  );
+  world.recordPhase("listing-price-changed");
+};
+
+When(
+  "the owner changes the listing price in another browser",
+  worldStep(changeListingPrice),
+);

@@ -23,12 +23,8 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
-import {
-  awaitTestRequest,
-  stubReleaseFetch,
-  withMocks,
-} from "#test-utils/mocks.ts";
+import { stubFetch, stubReleaseFetch } from "#test-utils/fetch-stub.ts";
+import { awaitTestRequest, withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 

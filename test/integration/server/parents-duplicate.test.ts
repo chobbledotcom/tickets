@@ -6,9 +6,10 @@ import {
   groups,
   setGroupPackageMembers,
 } from "#db/groups.ts";
-import { listingChildren } from "#db/listing-parents.ts";
+import { listingChildren, listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { handleRequest } from "#routes";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -20,7 +21,7 @@ import {
   duplicateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest, mockRequest } from "#test-utils/mocks.ts";
 import {
   insertModifier,
   linkModifierListing,
@@ -30,8 +31,6 @@ import { makeParent } from "#test-utils/parents.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
-/** A group member child wired as a child of an outside (non-member) parent.
- * The group name varies between tests; everything else is identical. */
 const makeExternalBundle = async (groupName: string) => {
   const group = await createTestGroup({ name: groupName });
   const outsideParent = await createTestListing({ name: "External base" });
@@ -39,23 +38,10 @@ const makeExternalBundle = async (groupName: string) => {
     groupId: group.id,
     name: "Bundled add-on",
   });
-  const { listingChildren } = await import("#db/listing-parents.ts");
   await listingChildren.setIds(outsideParent.id, [child.id]);
   return { child, group, outsideParent };
 };
 
-/** Set a parent's required children directly (mirrors the admin children form). */
-const setChildren = async (
-  parentId: number,
-  childIds: number[],
-): Promise<void> => {
-  const { listingChildren } = await import("#db/listing-parents.ts");
-  await listingChildren.setIds(parentId, childIds);
-};
-
-/** Duplicate a single listing via the real admin create flow, returning the raw
- * redirect Response (so its flash can be asserted) and the new copy. Mirrors
- * `duplicateTestListing` but keeps the response instead of swallowing it. */
 const duplicateListingResponse = async (
   sourceId: number,
   name: string,
@@ -63,7 +49,6 @@ const duplicateListingResponse = async (
   overrides: Record<string, string> = {},
 ): Promise<{ response: Response; copy: { id: number } }> => {
   const { csrfToken, cookie } = await getTestSession();
-  const { handleRequest } = await import("#routes");
   const response = await handleRequest(
     mockMultipartRequest(
       "/admin/listing",
@@ -83,7 +68,6 @@ const duplicateListingResponse = async (
   return { copy, response };
 };
 
-/** An active opt-in add-on scoped to exactly the given listings. */
 const optInAddOnScopedTo = async (
   name: string,
   listingIds: number[],
@@ -97,30 +81,6 @@ const optInAddOnScopedTo = async (
   for (const id of listingIds) await linkModifierListing(modifier.id, id);
 };
 
-/** Duplicate a whole group and return the cloned group's listings. A name
- *  find/replace is required so the clones don't reuse the source names (which
- *  the cross-entity uniqueness rule forbids). */
-const duplicateGroup = async (
-  groupId: number,
-  newName: string,
-  nameFind: string,
-  nameReplace: string,
-): Promise<Awaited<ReturnType<typeof getListingsByGroupId>>> => {
-  await adminFormPost(`/admin/groups/${groupId}/duplicate`, {
-    dateFind: "",
-    dateReplace: "",
-    nameFind,
-    nameReplace,
-    newName,
-  });
-  const newGroup = (await groups.getAll()).find((g) => g.name === newName);
-  return getListingsByGroupId(newGroup!.id);
-};
-
-/** Duplicate a whole group, returning the raw redirect Response (without
- *  following it) so callers can assert a warning flash. The body is cancelled
- *  because the warning-tests never render the redirect target — they only
- *  inspect the flash cookie. A name find/replace keeps clone names unique. */
 const duplicateGroupResponse = async (
   groupId: number,
   newName: string,
@@ -129,16 +89,41 @@ const duplicateGroupResponse = async (
 ): Promise<Response> => {
   const { response } = await adminFormPost(
     `/admin/groups/${groupId}/duplicate`,
-    {
-      dateFind: "",
-      dateReplace: "",
-      nameFind,
-      nameReplace,
-      newName,
-    },
+    { dateFind: "", dateReplace: "", nameFind, nameReplace, newName },
   );
   response.body?.cancel();
   return response;
+};
+
+const duplicateGroup = async (
+  groupId: number,
+  newName: string,
+  nameFind: string,
+  nameReplace: string,
+): Promise<Awaited<ReturnType<typeof getListingsByGroupId>>> => {
+  await duplicateGroupResponse(groupId, newName, nameFind, nameReplace);
+  const newGroup = (await groups.getAll()).find((g) => g.name === newName)!;
+  return getListingsByGroupId(newGroup.id);
+};
+
+const expectGroupDropWarning = (
+  response: Response,
+  newGroupId: number,
+  sourceName: string,
+  copyName: string,
+  addon: string,
+  name: string,
+) => {
+  const reason = t("listings_table.children_err_child_addon", { addon, name });
+  const expected = t("listings_table.group_duplicate_children_dropped", {
+    reason,
+    success: `Duplicated '${sourceName}' to '${copyName}' (x1 listings)`,
+  });
+  return expectFlashRedirect(
+    `/admin/groups/${newGroupId}`,
+    expected,
+    false,
+  )(response);
 };
 
 describeWithEnv(
@@ -167,8 +152,8 @@ describeWithEnv(
       const parent = await createTestListing({ name: "Nested base" });
       const child = await createTestListing({ name: "Nested middle" });
       const grandchild = await createTestListing({ name: "Nested leaf" });
-      await setChildren(parent.id, [child.id]);
-      await setChildren(child.id, [grandchild.id]);
+      await listingChildren.setIds(parent.id, [child.id]);
+      await listingChildren.setIds(child.id, [grandchild.id]);
 
       const copy = await duplicateTestListing(parent.id, {
         name: "Nested base copy",
@@ -266,7 +251,7 @@ describeWithEnv(
         name: "Inside parent",
       });
       const outsideChild = await createTestListing({ name: "Outside child" });
-      await setChildren(parent.id, [outsideChild.id]);
+      await listingChildren.setIds(parent.id, [outsideChild.id]);
 
       const copies = await duplicateGroup(
         group.id,
@@ -293,7 +278,7 @@ describeWithEnv(
         groupId: group.id,
         name: "Inside child",
       });
-      await setChildren(outsideParent.id, [child.id]);
+      await listingChildren.setIds(outsideParent.id, [child.id]);
 
       const copies = await duplicateGroup(
         group.id,
@@ -303,29 +288,16 @@ describeWithEnv(
       );
 
       const childCopy = copies.find((l) => l.name === "Cloned child")!;
-      // The outside parent now gates BOTH the original child and its clone.
       expect((await listingChildren.getIds(outsideParent.id)).sort()).toEqual(
         [child.id, childCopy.id].sort(),
       );
-      // The clone is itself a child, so its standalone
-      // /ticket page 404s rather than booking standalone.
-      const { listingParents } = await import("#db/listing-parents.ts");
       expect(
         (await listingParents.getIds(childCopy.id)).length,
       ).toBeGreaterThan(0);
-      // The clone is not itself a parent (no children of its own).
       expect(await listingChildren.getIds(childCopy.id)).toEqual([]);
     });
 
     test("group duplicate whose cloned parent's edge copy fails surfaces a warning and leaves no gateless clone", async () => {
-      // `remapDuplicatedGroupEdges` used to discard `copyDuplicatedChildEdges`'s
-      // return, so a cloned parent could be left gateless while the bulk
-      // duplicate reported success. Scenario: a group parent P requires an
-      // EXTERNAL child C; an opt-in add-on is scoped to {P, C}, so on the COPY
-      // (cloned parent P', external child C kept) the add-on is reachable only
-      // through the suppressed child C — a dead end from P' — so re-validating
-      // P'->C fails. The fix collects that error, surfaces a WARNING flash, and
-      // does NOT write the gateless P'->C edge.
       const group = await createTestGroup({ name: "Stranded bundle" });
       const parent = await createTestListing({
         groupId: group.id,
@@ -334,7 +306,7 @@ describeWithEnv(
       const externalChild = await createTestListing({
         name: "External add-on",
       });
-      await setChildren(parent.id, [externalChild.id]);
+      await listingChildren.setIds(parent.id, [externalChild.id]);
       await optInAddOnScopedTo("Reachable extra", [
         parent.id,
         externalChild.id,
@@ -352,38 +324,21 @@ describeWithEnv(
       )!;
       const copies = await getListingsByGroupId(newGroup.id);
       const parentCopy = copies.find((l) => l.name === "Cloned parent")!;
-      // The cloned parent has NO gate (the invalid edge was not written) rather
-      // than a silently-gateless standalone reported as success.
       expect(await listingChildren.getIds(parentCopy.id)).toEqual([]);
-      // A warning flash (not a success) carries the dropped-children reason.
       expect(response.status).toBe(302);
-      const reason = t("listings_table.children_err_child_addon", {
-        addon: "Reachable extra",
-        name: "External add-on",
-      });
-      const expected = t("listings_table.group_duplicate_children_dropped", {
-        reason,
-        success: `Duplicated 'Stranded bundle' to 'Stranded bundle copy' (x1 listings)`,
-      });
-      await expectFlashRedirect(
-        `/admin/groups/${newGroup.id}`,
-        expected,
-        false,
-      )(response);
+      await expectGroupDropWarning(
+        response,
+        newGroup.id,
+        "Stranded bundle",
+        "Stranded bundle copy",
+        "Reachable extra",
+        "External add-on",
+      );
     });
 
     test("group duplicate surfaces a warning when an incoming external-parent edge fails re-validation", async () => {
-      // Exercises the Direction-2 (incoming) edge-copy of a group duplicate: a
-      // group member C is a CHILD of an EXTERNAL parent P. C carries an opt-in
-      // add-on reachable only through C itself (scoped to {C}), so the P->C edge
-      // is a latent dead end (force-set, bypassing the editor). Duplicating the
-      // group recreates `P -> C'` and re-validates P's full child set, which now
-      // dead-ends on the add-on. The error must be collected and surfaced as a
-      // warning rather than silently leaving a broken edge.
       const { child, group, outsideParent } =
         await makeExternalBundle("Incoming bundle");
-      // Add-on reachable only through the suppressed child — a dead end from the
-      // external parent's page.
       await optInAddOnScopedTo("Child-only extra", [child.id]);
 
       const response = await duplicateGroupResponse(
@@ -399,35 +354,23 @@ describeWithEnv(
       const childCopy = (await getListingsByGroupId(newGroup.id)).find(
         (l) => l.name === "Cloned add-on",
       )!;
-      // The incoming edge `outsideParent -> childCopy` was NOT written (the full
-      // set re-validation failed), so the external parent keeps only its
-      // original child.
       expect(await listingChildren.getIds(outsideParent.id)).toEqual([
         child.id,
       ]);
       expect(
         (await listingChildren.getIds(outsideParent.id)).includes(childCopy.id),
       ).toBe(false);
-      // A warning flash carries the reason.
-      const reason = t("listings_table.children_err_child_addon", {
-        addon: "Child-only extra",
-        name: "Bundled add-on",
-      });
-      const expected = t("listings_table.group_duplicate_children_dropped", {
-        reason,
-        success: `Duplicated 'Incoming bundle' to 'Incoming bundle copy' (x1 listings)`,
-      });
-      await expectFlashRedirect(
-        `/admin/groups/${newGroup.id}`,
-        expected,
-        false,
-      )(response);
+      await expectGroupDropWarning(
+        response,
+        newGroup.id,
+        "Incoming bundle",
+        "Incoming bundle copy",
+        "Child-only extra",
+        "Bundled add-on",
+      );
     });
 
     test("a member-only-child group's cloned child 404s on its own ticket page", async () => {
-      // End-to-end consequence: the cloned child is a child, so its
-      // standalone /ticket/<clonedChild> page must 404 (a booking can never start
-      // from a child) instead of letting it be booked standalone.
       await enablePublicSite();
       const { group } = await makeExternalBundle("Outside-parent bundle");
 
@@ -438,9 +381,6 @@ describeWithEnv(
         "Cloned",
       );
       const childCopy = copies.find((l) => l.name === "Cloned add-on")!;
-
-      const { handleRequest } = await import("#routes");
-      const { mockRequest } = await import("#test-utils/mocks.ts");
       const response = await handleRequest(
         mockRequest(`/ticket/${childCopy.slug}`),
       );
@@ -524,7 +464,7 @@ describeWithEnv(
         maxAttendees: 10,
         name: "Parent",
       });
-      await setChildren(parent.id, [child.id]);
+      await listingChildren.setIds(parent.id, [child.id]);
 
       // A VISIBLE package renders the member's child selector, so the copy
       // keeps the inherited gate.

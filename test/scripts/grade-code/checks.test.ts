@@ -17,20 +17,16 @@ const ALIASES: Alias[] = [
   { name: "#shared/", target: "./src/shared/" },
 ];
 
-const ctxOf = (overLimit: Record<string, number> = {}): GradeContext => ({
+const ctxOf = (): GradeContext => ({
   aliases: ALIASES,
-  overLimit,
 });
 
 const verdictOf = (
   source: string,
   id: string,
-  overLimit: Record<string, number> = {},
   file = "src/features/admin/sample.ts",
 ) => {
-  const verdict = runMechanical(extractCode(file, source), ctxOf(overLimit))[
-    id
-  ];
+  const verdict = runMechanical(extractCode(file, source), ctxOf())[id];
   if (verdict === undefined) throw new Error(`the ${id} check did not run`);
   return verdict;
 };
@@ -104,17 +100,12 @@ describe("file_length", () => {
 
   test("warns on a file over the aim that the gate still passes", () => {
     const source = "const a = 1;\n".repeat(LINE_LIMIT - 50);
-    expect(verdictOf(source, "file_length", {}).status).toBe("WARN");
+    expect(verdictOf(source, "file_length").status).toBe("WARN");
   });
 
-  test("warns on accepted debt and fails unaccepted growth past the gate", () => {
+  test("fails a file past the gate", () => {
     const source = "const a = 1;\n".repeat(LINE_LIMIT + 50);
-    const warned = verdictOf(source, "file_length", {
-      "src/features/admin/sample.ts": LINE_LIMIT + 100,
-    });
-    expect(warned.status).toBe("WARN");
-    const failed = verdictOf(source, "file_length", {});
-    expect(failed.status).toBe("FAIL");
+    expect(verdictOf(source, "file_length").status).toBe("FAIL");
   });
 });
 
@@ -281,7 +272,6 @@ describe("i18n_catalog", () => {
       verdictOf(
         'const a = <p>{t("guide.search_hint")}</p>;\n',
         "i18n_catalog",
-        {},
         "src/ui/templates/sample.tsx",
       ).status,
     ).toBe("PASS");
@@ -291,7 +281,6 @@ describe("i18n_catalog", () => {
     const verdict = verdictOf(
       "const a = <p>Please enter your name</p>;\n",
       "i18n_catalog",
-      {},
       "src/ui/templates/sample.tsx",
     );
     expect(verdict.status).toBe("FAIL");

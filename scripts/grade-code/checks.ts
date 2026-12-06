@@ -12,10 +12,7 @@ import {
 } from "#scripts/check-comments/rules.ts";
 import { isCommentExempt, LIMITS } from "#scripts/check-comments/run.ts";
 import { findIssues as findEmptyCatchIssues } from "#scripts/check-empty-catch/rules.ts";
-import {
-  LINE_LIMIT,
-  type OverLimit,
-} from "#scripts/check-file-lengths/rules.ts";
+import { LINE_LIMIT } from "#scripts/check-file-lengths/rules.ts";
 import {
   isI18nScanTarget,
   isTsModule,
@@ -43,7 +40,6 @@ export interface Verdict {
 /** What the repo-wide scans know, loaded once per run. */
 export interface GradeContext {
   aliases: Alias[];
-  overLimit: OverLimit;
 }
 
 export type CheckEngine = "code" | "jev";
@@ -131,8 +127,7 @@ const FULL_ROW_READ_FILE =
 
 const MECHANICAL_CHECKS: MechanicalCheck[] = [
   {
-    fn: (facts, ctx) => {
-      const recorded = ctx.overLimit[facts.file];
+    fn: (facts) => {
       if (facts.lines <= 400) {
         return { goodness: 1, note: `${facts.lines} lines`, status: "PASS" };
       }
@@ -140,13 +135,6 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
         return {
           goodness: 0.5,
           note: `${facts.lines} lines, over the 400-line aim; owes a splitting issue`,
-          status: "WARN",
-        };
-      }
-      if (recorded !== undefined && facts.lines <= recorded) {
-        return {
-          goodness: 0.5,
-          note: `${facts.lines} lines, accepted debt (recorded ${recorded})`,
           status: "WARN",
         };
       }

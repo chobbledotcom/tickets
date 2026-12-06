@@ -17,16 +17,18 @@ import {
   rejectedFetch,
 } from "#test-utils/email.ts";
 import {
+  expectFetchSilent,
+  expectNtfyNotification,
+  stubNtfyFetch,
+} from "#test-utils/fetch-stub.ts";
+import {
   generateTestListingName,
   resetTestSlugCounter,
 } from "#test-utils/internal.ts";
 import {
-  expectFetchSilent,
-  expectNtfyNotification,
   mockFormRequest,
   mockRequest,
   randomString,
-  stubNtfyFetch,
   testRequest,
   wait,
   withMocks,

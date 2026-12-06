@@ -29,8 +29,8 @@ import { createFreeTextQuestion } from "#test-utils/db-helpers/questions.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { signedMeta } from "#test-utils/factories.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
 import {
   expectSessionFailed,
   getProcessedPayment,

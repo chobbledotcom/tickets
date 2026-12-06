@@ -35,7 +35,7 @@ import {
   expectSingleTicketSvg,
 } from "#test-utils/email.ts";
 import { makeTestAttendee } from "#test-utils/factories.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { adminGet, apiRequest } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 

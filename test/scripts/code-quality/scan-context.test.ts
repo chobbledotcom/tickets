@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { detectThenUsage } from "#test/scripts/code-quality/detectors.ts";
 import { detectRelativeImport } from "#test/scripts/code-quality/relative-import.ts";
 import {
   collectFileViolations,
@@ -11,6 +10,7 @@ import {
   REPO_ROOT,
   SRC_DIR,
 } from "#test/scripts/code-quality/scan-context.ts";
+import { detectThenUsage } from "#test/scripts/code-quality/source-rules.ts";
 
 /**
  * The live-tree assertions in test/integration/code-quality.test.ts pass the

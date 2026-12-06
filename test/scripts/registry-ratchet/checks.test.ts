@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
 import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { commentSteRatchet } from "#scripts/check-comments/ste-run.ts";
-import { fileLengthRatchet } from "#scripts/check-file-lengths/run.ts";
 import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
 import { testInternalsRatchet } from "#scripts/check-test-internals/run.ts";
 import {
@@ -54,17 +53,6 @@ const CASES: Record<RegistryName, CheckCase> = {
       return commentSteRatchet(join(root, "src"));
     },
     rule: "[contraction]",
-  },
-  "file-lengths": {
-    clean: (root, write) => {
-      write("src/a.ts", "\n".repeat(500));
-      return Promise.resolve(fileLengthRatchet([root]));
-    },
-    dirty: (root, write) => {
-      write("src/a.ts", "\n".repeat(501));
-      return Promise.resolve(fileLengthRatchet([root]));
-    },
-    rule: "[over-limit]",
   },
   "single-assignment": {
     clean: (root, write) => {

@@ -6,14 +6,10 @@
  */
 
 import { parseArgs } from "@std/cli/parse-args";
-import * as v from "valibot";
-import type { OverLimit } from "#scripts/check-file-lengths/rules.ts";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { readAliases } from "#scripts/check-imports/run.ts";
 import { fetchText } from "#scripts/fetch-text.ts";
 import { readTextFileOrNull, statOrNull } from "#scripts/not-found.ts";
-import { readJsonOrNull } from "#scripts/read-json.ts";
-import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
 import { verificationModuleFor } from "#scripts/verify-models/registry.ts";
@@ -60,7 +56,6 @@ The Jev key is read from OPENCODE_API_KEY or /run/secrets/opencode_api_key.
 Batch mode always exits 0. Single-file mode exits 1 on a critical failure.`;
 
 const SECRET_FILE = "/run/secrets/opencode_api_key";
-const OVER_LIMIT_PATH = REGISTRIES["file-lengths"].file;
 const ALIAS_PATH = "deno.json";
 const KNOWN_FLAGS: Record<string, true> = {
   csv: true,
@@ -128,7 +123,6 @@ export const parseGradeArgs = (args: string[]): GradeArgs => {
 export interface CliDeps extends TargetDeps {
   aliases: () => Promise<Alias[] | null>;
   grade: GradeDeps;
-  overLimit: () => Promise<OverLimit | null>;
   readSecret: () => Promise<string | null>;
   writeTextFile: (path: string, text: string) => Promise<void>;
 }
@@ -162,8 +156,6 @@ export const denoCliDeps = (): CliDeps => ({
     root === "verification" || root.startsWith("verification/")
       ? collectTlaSources([root])
       : collectGateScriptFiles(root),
-  overLimit: () =>
-    readJsonOrNull(OVER_LIMIT_PATH, v.record(v.string(), v.number())),
   readSecret: readTextFileOrNull.bind(null, SECRET_FILE),
   stat: denoStatKind,
   writeTextFile: (path, text) => Deno.writeTextFile(path, text),
@@ -255,7 +247,7 @@ export const runGradeCodeCli = async (
   const pool = args.limit > 0 ? targets.slice(0, args.limit) : targets;
   const ctx = await loadGradeContext(deps);
   if (ctx === null) {
-    io.stderr(`cannot read ${ALIAS_PATH} or ${OVER_LIMIT_PATH}`);
+    io.stderr(`cannot read ${ALIAS_PATH}`);
     return 2;
   }
   const call: GradeCall = {
@@ -292,14 +284,12 @@ const jevSettingsFor = async (
   return { apiKey, model: args.model };
 };
 
-/** The alias table and the accepted-over-limit list, or null when either
- * read failed. */
+/** The alias table, or null when the read failed. */
 const loadGradeContext = async (
-  deps: Pick<CliDeps, "aliases" | "overLimit">,
+  deps: Pick<CliDeps, "aliases">,
 ): Promise<GradeContext | null> => {
   const aliases = await deps.aliases();
-  const overLimit = await deps.overLimit();
-  return aliases === null || overLimit === null ? null : { aliases, overLimit };
+  return aliases === null ? null : { aliases };
 };
 
 /** Grade one file and print its full report. */

@@ -34,16 +34,6 @@ export const REGISTRIES = {
     unfundedFix: "fix the comments, or free the same count in other files",
     unit: "findings",
   },
-  "file-lengths": {
-    file: "scripts/check-file-lengths/over-limit.json",
-    guide: '"Keep code and test files under ~400 lines" in AGENTS.md',
-    noun: "file-length",
-    risenFix: "split the file",
-    success:
-      "Every source file sits at or under the limit its list holds it to.",
-    unfundedFix: "split the file, or free the same count in other files",
-    unit: "lines",
-  },
   "single-assignment": {
     file: "scripts/check-single-assignment/counts.json",
     guide: '"Assign once, mutate nothing" in AGENTS.md',

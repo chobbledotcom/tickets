@@ -8,7 +8,7 @@ import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { bookedLine, bookingIntent } from "./index/helpers.ts";
 

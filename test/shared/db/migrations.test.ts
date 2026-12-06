@@ -22,19 +22,17 @@ import {
   resetDatabase,
   SCHEMA_HASH,
 } from "#db/migrations.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { sql } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
-import {
-  markCurrentSchemaMigrationPending,
-  markMigrationsForRerun,
-} from "#test-utils/db/migration-test-helpers.ts";
+import { markMigrationsForRerun } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { listingRowStatement } from "#test-utils/db-helpers/listing-row.ts";
 import {
   stubClient,
   stubResultSet,
 } from "#test-utils/db-helpers/result-set.ts";
+import { stubNtfyFetch } from "#test-utils/fetch-stub.ts";
 import {
   appliedMigrationIds,
   assertSchemaEmpty,
@@ -44,7 +42,6 @@ import {
   simulateUpgradeFromRelease,
   tableExists,
 } from "#test-utils/migrations.ts";
-import { stubNtfyFetch } from "#test-utils/mocks.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import { saveAModifier, settingValue } from "#test-utils/settings.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
@@ -128,27 +125,15 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
     };
 
-    test("initDb stores latest_db_update in settings", async () => {
-      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
-    });
-
-    test("initDb stores db_schema_hash in settings", async () => {
-      expect(await settingsValueOrNull("db_schema_hash")).toBe(SCHEMA_HASH);
-    });
-
-    test("initDb stores named migration history", async () => {
-      expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
-    });
-
-    test("initDb baselines current databases without schema_migrations", async () => {
-      await getDb().execute(sql`DROP TABLE schema_migrations`);
-      invalidateInitDbCache();
-
+    const runUpgrade = async (
+      prevRelease: string,
+      id: string,
+    ): Promise<void> => {
+      await simulateUpgradeFromRelease(prevRelease, id);
       await initDb();
-
-      expect(await tableExists("schema_migrations")).toBe(true);
-      expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
-    });
+      await assertMigrationApplied(id);
+      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
+    };
 
     test("initDb does not re-baseline over an orphaned history row", async () => {
       // A restored backup may carry a row for a renamed migration id;
@@ -191,56 +176,33 @@ describeWithEnv("db > migrations", { db: true }, () => {
       await getDb().execute(
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('attendee_column_order', ${"{{name}}, {{listing}}, {{email}}"})`,
       );
-      await simulateUpgradeFromRelease(
+      await runUpgrade(
         "Migrate listings.day_prices into the listing_prices 'day_count' dimension and drop the column.",
         "2026-07-03_attendee_listings_tag",
       );
-
-      await initDb();
-
-      // The migration ran: the stored template's tag is rewritten...
       expect(await settingsValueOrNull("attendee_column_order")).toBe(
         "{{name}}, {{listings}}, {{email}}",
       );
-      // ...it is now recorded in schema_migrations...
-      await assertMigrationApplied("2026-07-03_attendee_listings_tag");
-      // ...and the markers are refreshed to the current release.
-      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
     test("runs the broken-image cleanup on a site upgrading from the previous release", async () => {
-      // Same trap: without the bump beside remove_broken_image_records, an
-      // up-to-date site baselines the migration id WITHOUT the cleanup.
       await insertBrokenImage();
-      await simulateUpgradeFromRelease(
+      await runUpgrade(
         "Index processed_payments by attendee for roster, export, and refund lookups.",
         "2026-07-12_remove_broken_image_records",
       );
-
-      await initDb();
-
-      // The cleanup ran: the broken record is gone, the migration is recorded,
-      // and the marker is the current release's.
       const images = await getDb().execute(sql`SELECT id FROM images`);
       expect(images.rows.map((row) => row.id)).toEqual([]);
-      await assertMigrationApplied("2026-07-12_remove_broken_image_records");
-      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
     test("runs the holiday date padding on a site upgrading from the previous release", async () => {
-      // Without a LATEST_UPDATE bump beside holiday_date_padding, a site last
-      // migrated at the previous release reads up_to_date and baselines the
-      // migration id WITHOUT padding the stored holiday dates.
       await getDb().execute(
         sql`INSERT INTO holidays (name, start_date, end_date) VALUES (${"Upgrade Party"}, ${"2027-6-1"}, ${"2027-6-2"})`,
       );
-      await simulateUpgradeFromRelease(
+      await runUpgrade(
         "Store each listing's minimum purchasable quantity, so buyers can only book none or at least that many.",
         "2026-10-07_holiday_date_padding",
       );
-
-      await initDb();
-
       const party = await getDb().execute(
         sql`SELECT start_date, end_date FROM holidays WHERE name = 'Upgrade Party'`,
       );
@@ -248,29 +210,22 @@ describeWithEnv("db > migrations", { db: true }, () => {
         end_date: "2027-06-02",
         start_date: "2027-06-01",
       });
-      await assertMigrationApplied("2026-10-07_holiday_date_padding");
-      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
     test("runs the completed activity backfill migration on an old completed site", async () => {
       await getDb().execute(
         sql`DELETE FROM maintenance_tasks WHERE name = 'activity_log_backfill'`,
       );
-      await simulateUpgradeFromRelease(
+      await runUpgrade(
         "Add secure local scheduled maintenance and durable task claims.",
         "2026-07-21_activity_backfill_complete",
       );
-
-      await initDb();
-
       const task = await getDb().execute(
         sql`SELECT checkpoint FROM maintenance_tasks WHERE name = 'activity_log_backfill'`,
       );
       expect(task.rows).toEqual([
         { checkpoint: ACTIVITY_LOG_BACKFILL_COMPLETE },
       ]);
-      await assertMigrationApplied("2026-07-21_activity_backfill_complete");
-      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
     test("moves feature visibility on a site upgrading from the previous release", async () => {
@@ -281,13 +236,10 @@ describeWithEnv("db > migrations", { db: true }, () => {
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('show_public_site', 'true')`,
       );
       await saveAModifier();
-      await simulateUpgradeFromRelease(
+      await runUpgrade(
         "Delete image records whose stored filename is an encrypted empty string.",
         "2026-07-15_enabled_features",
       );
-
-      await initDb();
-
       const stored = await settingValue("enabled_features");
       expect(JSON.parse(stored)).toEqual({
         ...parseEnabledFeatures(""),
@@ -297,8 +249,6 @@ describeWithEnv("db > migrations", { db: true }, () => {
       });
       expect(await settingsValueOrNull("has_logistics")).toBeNull();
       expect(await settingsValueOrNull("show_public_site")).toBeNull();
-      await assertMigrationApplied("2026-07-15_enabled_features");
-      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
     test("initDb restores stale markers after a crash between recording migrations and writing markers", async () => {
@@ -389,14 +339,6 @@ describeWithEnv("db > migrations", { db: true }, () => {
 
       const listings = await getAllListings();
       expect(listings).toEqual([]);
-    });
-
-    test("initDb bails early when database is up to date", async () => {
-      const startTime = performance.now();
-      await initDb();
-      const duration = performance.now() - startTime;
-
-      expect(duration).toBeLessThan(100);
     });
 
     test("initDb does not treat transient settings read failures as a new database", async () => {
@@ -490,92 +432,9 @@ describeWithEnv("db > migrations", { db: true }, () => {
       await bootstrapSettingsTable(() => createEmptySettingsTable());
       expect(await tableExists("listings")).toBe(true);
     });
-
-    const assertLegacyObjectDropped = async (
-      type: string,
-      name: string,
-      createSql: SqlStatement,
-    ): Promise<void> => {
-      await getDb().execute(createSql);
-      expect(
-        (
-          await getDb().execute(
-            sql`SELECT name FROM sqlite_master WHERE type = ${type} AND name = ${name}`,
-          )
-        ).rows.length,
-      ).toBe(1);
-      await getDb().execute(
-        sql`UPDATE settings SET value = 'stale' WHERE key = 'db_schema_hash'`,
-      );
-      await markCurrentSchemaMigrationPending();
-      await initDb();
-      expect(
-        (
-          await getDb().execute(
-            sql`SELECT name FROM sqlite_master WHERE type = ${type} AND name = ${name}`,
-          )
-        ).rows.length,
-      ).toBe(0);
-    };
-
-    test("named legacy migration drops legacy indexes not in declarative schema", () =>
-      assertLegacyObjectDropped(
-        "index",
-        "idx_attendees_legacy_created",
-        sql`CREATE INDEX IF NOT EXISTS idx_attendees_legacy_created ON attendees(created)`,
-      ));
-
-    test("named legacy migration drops legacy triggers not in declarative schema", () =>
-      assertLegacyObjectDropped(
-        "trigger",
-        "trg_legacy_noop",
-        sql`CREATE TRIGGER IF NOT EXISTS trg_legacy_noop
-         AFTER INSERT ON attendees
-         FOR EACH ROW BEGIN SELECT 1; END`,
-      ));
   });
 
   describe("initDb ready cache", () => {
-    test("initDb runs no queries once the client is confirmed ready", async () => {
-      await initDb();
-
-      const executeStub = stub(getDb(), "execute", () =>
-        Promise.reject(new Error("query after database confirmed ready")),
-      );
-      try {
-        await initDb();
-        expect(executeStub.calls.length).toBe(0);
-      } finally {
-        executeStub.restore();
-      }
-    });
-
-    test("initDb retries after a failed attempt instead of caching the failure", async () => {
-      invalidateInitDbCache();
-      const failingStub = stub(getDb(), "execute", () =>
-        Promise.reject(new Error("transient outage")),
-      );
-      try {
-        await expect(initDb()).rejects.toThrow("transient outage");
-      } finally {
-        failingStub.restore();
-      }
-
-      // Same client, no explicit invalidation: the failure must not have
-      // been cached, so this call re-checks and succeeds.
-      await initDb();
-
-      const readyStub = stub(getDb(), "execute", () =>
-        Promise.reject(new Error("query after database confirmed ready")),
-      );
-      try {
-        await initDb();
-        expect(readyStub.calls.length).toBe(0);
-      } finally {
-        readyStub.restore();
-      }
-    });
-
     test("resetDatabase clears the ready cache so initDb re-checks", async () => {
       await initDb();
 

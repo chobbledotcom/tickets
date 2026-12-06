@@ -10,7 +10,7 @@ import {
 import type { EmailConfig } from "#shared/email.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { validEmail } from "#test-utils/email.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 
 const config: EmailConfig = {
   apiKey: "re_key",

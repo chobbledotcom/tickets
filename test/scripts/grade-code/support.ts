@@ -93,7 +93,6 @@ export const depsOver = (dir: {
       Object.keys(dir.files).filter((file) => resolve(file).startsWith(wanted)),
     );
   },
-  overLimit: () => Promise.resolve({}),
   readSecret: () =>
     Promise.resolve(dir.secret === undefined ? null : dir.secret),
   stat: (path) => {

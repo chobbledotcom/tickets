@@ -23,7 +23,6 @@ import { resetSentry } from "#test-utils/sentry.ts";
 
 const DSN = "https://abc123@bugs.example.test/2";
 
-/** Decode a fetch body (string or Uint8Array) into a string for assertions. */
 const bodyText = (body: BodyInit | null | undefined): string =>
   typeof body === "string"
     ? body
@@ -38,13 +37,18 @@ describe("sentry", () => {
 
   afterEach(() => {
     fetchStub.restore();
-    // Detach the client so the global Sentry state never leaks into other files.
     resetSentry();
   });
 
   const firstFetchBody = (): string => {
     const [, options] = fetchStub.calls[0]!.args as [string, RequestInit];
     return bodyText(options.body);
+  };
+
+  const withSentry = async <T>(body: () => Promise<T>): Promise<T> => {
+    using _env = withEnv({ SENTRY_URL: DSN });
+    await initSentry();
+    return await body();
   };
 
   const captureListingsError = (context: ErrorContext): Promise<void> =>
@@ -79,12 +83,9 @@ describe("sentry", () => {
   };
 
   describe("releaseFromCommit", () => {
-    test("prefixes the commit SHA with the project name", () => {
+    test("prefixes commit SHA and returns undefined when empty", () => {
       expect(releaseFromCommit("deadbeef")).toBe("chobble-tickets@deadbeef");
-    });
-
-    test("is undefined when no commit is baked in (dev builds)", () => {
-      expect(releaseFromCommit("")).toBeUndefined();
+      expect(releaseFromCommit("")).toBe(undefined);
     });
   });
 
@@ -94,67 +95,34 @@ describe("sentry", () => {
       expect(await initSentry()).toBe(false);
     });
 
-    test("initializes when SENTRY_URL is set", async () => {
+    test("initializes once, starts manual client, disables tracing, and loads expected integrations", async () => {
       using _env = withEnv({ SENTRY_URL: DSN });
-      expect(await initSentry()).toBe(true);
-    });
-
-    test("starts the manual SDK client", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      const initSpy = spy(Sentry.DenoClient.prototype, "init");
-      try {
-        expect(await initSentry()).toBe(true);
-        expect(initSpy.calls.length).toBe(1);
-      } finally {
-        initSpy.restore();
-      }
-    });
-
-    test("is idempotent once initialized", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
+      using initSpy = spy(Sentry.DenoClient.prototype, "init");
       expect(await initSentry()).toBe(true);
       expect(await initSentry()).toBe(true);
+      expect(initSpy.calls.length).toBe(1);
+      const options = Sentry.getClient()?.getOptions();
+      expect(options?.tracesSampleRate).toBe(0);
+      expect((options?.integrations ?? []).map((i) => i.name)).toEqual([
+        "Breadcrumbs",
+        "LinkedErrors",
+      ]);
     });
 
-    test("never samples traces — the SDK exists to capture errors only", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-      expect(Sentry.getClient()?.getOptions().tracesSampleRate).toBe(0);
-    });
-
-    // Constructing DenoClient directly adds no integrations, so the two that
-    // put information into a report have to be named. A deployment that loads
-    // neither reports wrapper errors with no cause and no console trail.
-    test("loads the integrations that add information to a report", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      const names = (Sentry.getClient()?.getOptions().integrations ?? []).map(
-        (integration) => integration.name,
-      );
-      expect(names).toEqual(["Breadcrumbs", "LinkedErrors"]);
-    });
-
-    // Dedupe drops an error that repeats. Two requests hitting one bug are two
-    // real occurrences, so dropping the second undercounts the problem.
-    test("does not load the integration that drops repeated errors", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureServerError({ code: ErrorCode.DB_QUERY });
-      await captureServerError({ code: ErrorCode.DB_QUERY });
-
-      expect(fetchStub.calls.length).toBe(2);
-    });
+    test("does not load the integration that drops repeated errors", () =>
+      withSentry(async () => {
+        await captureServerError({ code: ErrorCode.DB_QUERY });
+        await captureServerError({ code: ErrorCode.DB_QUERY });
+        expect(fetchStub.calls.length).toBe(2);
+      }));
   });
 
   describe("captureServerError", () => {
-    const captureDbErrorBody = async (): Promise<string> => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-      await captureServerError({ code: ErrorCode.DB_QUERY });
-      return firstFetchBody();
-    };
+    const captureDbErrorBody = (): Promise<string> =>
+      withSentry(async () => {
+        await captureServerError({ code: ErrorCode.DB_QUERY });
+        return firstFetchBody();
+      });
 
     test("does nothing when Sentry is not initialized", async () => {
       using _env = withEnv({ SENTRY_URL: undefined });
@@ -162,91 +130,78 @@ describe("sentry", () => {
       expect(fetchStub.calls.length).toBe(0);
     });
 
-    test("captures the original exception with its stack trace", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
+    test("captures the original exception with its stack trace", () =>
+      withSentry(async () => {
+        await captureServerError({
+          code: ErrorCode.CDN_REQUEST,
+          detail: "GET /thing: kaboom",
+          error: new Error("kaboom"),
+        });
+        expect(fetchStub.calls.length).toBe(1);
+        const [url, options] = fetchStub.calls[0]!.args as [
+          string,
+          RequestInit,
+        ];
+        assertStringIncludes(url, "bugs.example.test");
+        assertStringIncludes(url, "/api/2/envelope/");
+        expect(options.method).toBe("POST");
+        expect(options.referrerPolicy).toBe("strict-origin");
+        const body = bodyText(options.body);
+        assertStringIncludes(body, "kaboom");
+        assertStringIncludes(body, "stacktrace");
+        assertStringIncludes(body, ErrorCode.CDN_REQUEST);
+        assertStringIncludes(body, "GET /thing: kaboom");
+      }));
 
-      await captureServerError({
-        code: ErrorCode.CDN_REQUEST,
-        detail: "GET /thing: kaboom",
-        error: new Error("kaboom"),
-      });
+    test("sends the formatted message when no exception is attached", () =>
+      withSentry(async () => {
+        const context = {
+          code: ErrorCode.STRIPE_SIGNATURE,
+          detail: "mismatch",
+        };
+        await captureServerError(context);
+        expect(fetchStub.calls.length).toBe(1);
+        assertStringIncludes(firstFetchBody(), formatErrorMessage(context));
+      }));
 
-      expect(fetchStub.calls.length).toBe(1);
-      const [url, options] = fetchStub.calls[0]!.args as [string, RequestInit];
-      assertStringIncludes(url, "bugs.example.test");
-      assertStringIncludes(url, "/api/2/envelope/");
-      expect(options.method).toBe("POST");
-      expect(options.referrerPolicy).toBe("strict-origin");
-      const body = bodyText(options.body);
-      // Real exception with a stack trace, not just a flat message.
-      assertStringIncludes(body, "kaboom");
-      assertStringIncludes(body, "stacktrace");
-      // Classified code travels as a tag, detail as extra context.
-      assertStringIncludes(body, ErrorCode.CDN_REQUEST);
-      assertStringIncludes(body, "GET /thing: kaboom");
-    });
+    test("tags the event with listing and attendee ids", () =>
+      withSentry(async () => {
+        await captureServerError({
+          attendeeId: 99,
+          code: ErrorCode.NOT_FOUND_ATTENDEE,
+          listingId: 42,
+        });
+        const body = firstFetchBody();
+        assertStringIncludes(body, '"listingId":"42"');
+        assertStringIncludes(body, '"attendeeId":"99"');
+      }));
 
-    test("sends the formatted message when no exception is attached", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
+    test("carries the detail as structured extra context, not just prose", () =>
+      withSentry(async () => {
+        await captureServerError({
+          code: ErrorCode.CDN_REQUEST,
+          detail: "structured-detail-marker",
+          error: new Error("kaboom"),
+        });
+        assertStringIncludes(
+          firstFetchBody(),
+          '"extra":{"detail":"structured-detail-marker"}',
+        );
+      }));
 
-      const context = { code: ErrorCode.STRIPE_SIGNATURE, detail: "mismatch" };
-      await captureServerError(context);
-
-      expect(fetchStub.calls.length).toBe(1);
-      const body = firstFetchBody();
-      assertStringIncludes(body, formatErrorMessage(context));
-    });
-
-    test("tags the event with listing and attendee ids", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureServerError({
-        attendeeId: 99,
-        code: ErrorCode.NOT_FOUND_ATTENDEE,
-        listingId: 42,
-      });
-
-      const body = firstFetchBody();
-      assertStringIncludes(body, '"listingId":"42"');
-      assertStringIncludes(body, '"attendeeId":"99"');
-    });
-
-    test("carries the detail as structured extra context, not just prose", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      // The exact serialized shape: an event whose stack-trace source context
-      // merely mentions the string would not satisfy this.
-      await captureServerError({
-        code: ErrorCode.CDN_REQUEST,
-        detail: "structured-detail-marker",
-        error: new Error("kaboom"),
-      });
-      assertStringIncludes(
-        firstFetchBody(),
-        '"extra":{"detail":"structured-detail-marker"}',
-      );
-    });
-
-    test("keeps the operator-only detail out of the report", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureServerError({
-        code: ErrorCode.EMAIL_SEND,
-        detail: "provider=postmark status=422",
-        operatorDetail: "Suppressed recipient boss@example.com",
-      });
-
-      const body = firstFetchBody();
-      assertStringIncludes(body, "provider=postmark status=422");
-      assert(!body.includes("Suppressed recipient"));
-      assert(!body.includes("boss@example.com"));
-      assert(!body.includes("operatorDetail"));
-    });
+    test("keeps the operator-only detail out of the report", () =>
+      withSentry(async () => {
+        await captureServerError({
+          code: ErrorCode.EMAIL_SEND,
+          detail: "provider=postmark status=422",
+          operatorDetail: "Suppressed recipient boss@example.com",
+        });
+        const body = firstFetchBody();
+        assertStringIncludes(body, "provider=postmark status=422");
+        assert(!body.includes("Suppressed recipient"));
+        assert(!body.includes("boss@example.com"));
+        assert(!body.includes("operatorDetail"));
+      }));
 
     test("marks the event as level error", async () => {
       const levels: string[] =
@@ -255,75 +210,52 @@ describe("sentry", () => {
       assert(!levels.includes('"level":"info"'));
     });
 
-    // Regression: an error's cause was dropped, so every database failure was
-    // reported as the wrapper that caught it, with the real failure missing.
-    test("keeps the root cause of a wrapped error", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
+    test("keeps the root cause of a wrapped error", () =>
+      withSentry(async () => {
+        const cause = new Error("connection reset by peer");
+        await captureServerError({
+          code: ErrorCode.DB_QUERY,
+          error: new Error("libsql execute failed", { cause }),
+        });
+        const body = firstFetchBody();
+        assertStringIncludes(body, "libsql execute failed");
+        assertStringIncludes(body, "connection reset by peer");
+      }));
 
-      const cause = new Error("connection reset by peer");
-      await captureServerError({
-        code: ErrorCode.DB_QUERY,
-        error: new Error("libsql execute failed", { cause }),
-      });
+    test("keeps the console lines printed before the error", () =>
+      withSentry(async () => {
+        console.debug("a line worth keeping");
+        await captureServerError({ code: ErrorCode.DB_QUERY });
+        assertStringIncludes(firstFetchBody(), "a line worth keeping");
+      }));
 
-      const body = firstFetchBody();
-      assertStringIncludes(body, "libsql execute failed");
-      assertStringIncludes(body, "connection reset by peer");
-    });
+    test("names the site and the route the error happened on", () =>
+      withSentry(async () => {
+        await captureListingsError({ code: ErrorCode.DB_QUERY });
+        const body = firstFetchBody();
+        assertStringIncludes(body, '"transaction":"GET /admin/listings/[id]"');
+        assertStringIncludes(body, '"site":"venue.example.com"');
+        assertStringIncludes(
+          body,
+          '"url":"https://venue.example.com/admin/listings/[id]"',
+        );
+      }));
 
-    test("keeps the console lines printed before the error", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
+    test("never reports a ticket token", () =>
+      withSentry(async () => {
+        await runWithRequestContext(
+          new Request("https://venue.example.com/t/9D5F57B232?email=a@b.test"),
+          { clientIp: "203.0.113.7", locale: "en" },
+          () => captureServerError({ code: ErrorCode.NOT_FOUND_ATTENDEE }),
+        );
+        const body = firstFetchBody();
+        assert(!body.includes("9D5F57B232"));
+        assert(!body.includes("a@b.test"));
+        assertStringIncludes(body, '"transaction":"GET /t/[redacted]"');
+      }));
 
-      console.debug("a line worth keeping");
-      await captureServerError({ code: ErrorCode.DB_QUERY });
-
-      assertStringIncludes(firstFetchBody(), "a line worth keeping");
-    });
-
-    test("names the site and the route the error happened on", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureListingsError({ code: ErrorCode.DB_QUERY });
-
-      const body = firstFetchBody();
-      assertStringIncludes(body, '"transaction":"GET /admin/listings/[id]"');
-      assertStringIncludes(body, '"site":"venue.example.com"');
-      assertStringIncludes(
-        body,
-        '"url":"https://venue.example.com/admin/listings/[id]"',
-      );
-    });
-
-    // The ticket token is the whole credential for that ticket. It must never
-    // reach the reporter, in the route, the URL, or the query string.
-    test("never reports a ticket token", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await runWithRequestContext(
-        new Request("https://venue.example.com/t/9D5F57B232?email=a@b.test"),
-        { clientIp: "203.0.113.7", locale: "en" },
-        () => captureServerError({ code: ErrorCode.NOT_FOUND_ATTENDEE }),
-      );
-
-      const body = firstFetchBody();
-      assert(!body.includes("9D5F57B232"));
-      assert(!body.includes("a@b.test"));
-      assertStringIncludes(body, '"transaction":"GET /t/[redacted]"');
-    });
-
-    // A blank tag is worse than a missing one: it shows up in the tag list and
-    // filters to nothing. Outside a request there is no id, route, or URL.
     test("leaves out the tags it has no value for", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureServerError({ code: ErrorCode.DB_QUERY });
-
-      const body = firstFetchBody();
+      const body = await captureDbErrorBody();
       assert(!body.includes("requestId"));
       assert(!body.includes('"url"'));
       assert(!body.includes("listingId"));
@@ -331,59 +263,41 @@ describe("sentry", () => {
       assertStringIncludes(body, '"code":"E_DB_QUERY"');
     });
 
-    // Boot and scheduled runs report outside any request, and still have to say
-    // which site they came from.
     test("names the site from its own settings when there is no request", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureServerError({ code: ErrorCode.DB_QUERY });
       assertStringIncludes(
-        firstFetchBody(),
+        await captureDbErrorBody(),
         `"site":${JSON.stringify(getEffectiveDomain())}`,
       );
     });
 
-    test("carries the request id the console lines carry", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
+    test("carries the request id the console lines carry", () =>
+      withSentry(async () => {
+        await captureListingsError({ code: ErrorCode.DB_QUERY });
+        const requestIds =
+          firstFetchBody().match(/"requestId":"([0-9a-f]{4})"/) ?? [];
+        expect(requestIds[1]).toMatch(/^[0-9a-f]{4}$/);
+      }));
 
-      await captureListingsError({ code: ErrorCode.DB_QUERY });
+    test("groups message reports by code and route, not by their detail", () =>
+      withSentry(async () => {
+        await captureListingsError({
+          code: ErrorCode.IMAGE_BROKEN,
+          detail: "image 4821 missing",
+        });
+        assertStringIncludes(
+          firstFetchBody(),
+          '"fingerprint":["E_IMAGE_BROKEN","GET","/admin/listings/[id]"]',
+        );
+      }));
 
-      const requestIds =
-        firstFetchBody().match(/"requestId":"([0-9a-f]{4})"/) ?? [];
-      expect(requestIds[1]).toMatch(/^[0-9a-f]{4}$/);
-    });
-
-    // Grouping a message report by its text made one issue per varying detail:
-    // forty "Broken image" issues instead of one issue with forty events.
-    test("groups message reports by code and route, not by their detail", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureListingsError({
-        code: ErrorCode.IMAGE_BROKEN,
-        detail: "image 4821 missing",
-      });
-      assertStringIncludes(
-        firstFetchBody(),
-        '"fingerprint":["E_IMAGE_BROKEN","GET","/admin/listings/[id]"]',
-      );
-    });
-
-    // A stack trace groups better than anything we could invent, so an error
-    // report must keep the SDK's own grouping.
-    test("leaves grouping alone for a report that carries a stack trace", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-
-      await captureServerError({
-        code: ErrorCode.DB_QUERY,
-        error: new Error("kaboom"),
-      });
-
-      assert(!firstFetchBody().includes('"fingerprint"'));
-    });
+    test("leaves grouping alone for a report that carries a stack trace", () =>
+      withSentry(async () => {
+        await captureServerError({
+          code: ErrorCode.DB_QUERY,
+          error: new Error("kaboom"),
+        });
+        assert(!firstFetchBody().includes('"fingerprint"'));
+      }));
 
     test("does not add empty extra context", async () => {
       assert(!(await captureDbErrorBody()).includes('"extra"'));
@@ -396,38 +310,28 @@ describe("sentry", () => {
         new Response(null, { headers: { "retry-after": "60" }, status: 429 }),
       );
       await initSentry();
-
       await captureServerError({ code: ErrorCode.DB_QUERY });
       await captureServerError({ code: ErrorCode.DB_QUERY });
-
       expect(fetchStub.calls.length).toBe(1);
     });
 
     test("gives up on a hung transport after the flush timeout, not sooner", async () => {
       using _env = await useHungTransport();
-      // A transport that never settles: capture must still resolve — after
-      // the 2s flush timeout, not immediately (a zero timeout would report
-      // "flushed" before the transport had any chance to deliver). The SDK
-      // first finishes client processing, then gives the transport exactly 2s.
-      const time = new FakeTime();
-      try {
-        const { pending, state } = trackSettlement(
-          captureServerError({ code: ErrorCode.DB_QUERY }),
-        );
-        await time.nextAsync();
-        await time.tickAsync(1998);
-        await time.runMicrotasks();
-        expect(state.settled).toBe(false);
-        await time.tickAsync(1);
-        await time.runMicrotasks();
-        expect(state.settled).toBe(false);
-        await time.tickAsync(1);
-        await time.runMicrotasks();
-        expect(state.settled).toBe(true);
-        await pending;
-      } finally {
-        time.restore();
-      }
+      using time = new FakeTime();
+      const { pending, state } = trackSettlement(
+        captureServerError({ code: ErrorCode.DB_QUERY }),
+      );
+      await time.nextAsync();
+      await time.tickAsync(1998);
+      await time.runMicrotasks();
+      expect(state.settled).toBe(false);
+      await time.tickAsync(1);
+      await time.runMicrotasks();
+      expect(state.settled).toBe(false);
+      await time.tickAsync(1);
+      await time.runMicrotasks();
+      expect(state.settled).toBe(true);
+      await pending;
     });
   });
 
@@ -471,70 +375,57 @@ describe("sentry", () => {
       using _env = withEnv({ SENTRY_URL: DSN });
       fetchStub.restore();
       fetchStub = stubFetch(new Error("network failed"));
-
       expect(await sendSentryTest()).toBe(false);
       expect(fetchStub.calls.length).toBe(1);
     });
 
-    test("keeps the result tied to its event", async () => {
-      using _env = withEnv({ SENTRY_URL: DSN });
-      await initSentry();
-      const client = Sentry.getClient();
-      if (!client) throw new Error("Expected initialized Sentry client");
-
-      let finishFetch = (_response: Response): void => {};
-      fetchStub.restore();
-      fetchStub = stubFetch(
-        () =>
-          new Promise<Response>((resolve) => {
-            finishFetch = resolve;
-          }),
-      );
-      const eventReady = Promise.withResolvers<Sentry.Event>();
-      const stopCapturing = client.on("beforeSendEvent", (event) =>
-        eventReady.resolve(event),
-      );
-      try {
-        const { pending, state } = trackSettlement(sendSentryTest());
-        const event = await eventReady.promise;
-        client.emit(
-          "afterSendEvent",
-          { ...event, event_id: "another-event" },
-          { statusCode: 200 },
+    test("keeps the result tied to its event", () =>
+      withSentry(async () => {
+        const client = Sentry.getClient();
+        if (!client) throw new Error("Expected initialized Sentry client");
+        let finishFetch = (_response: Response): void => {};
+        fetchStub.restore();
+        fetchStub = stubFetch(
+          () =>
+            new Promise<Response>((resolve) => {
+              finishFetch = resolve;
+            }),
         );
-        await Promise.resolve();
-        expect(state.settled).toBe(false);
-
-        finishFetch(new Response(null, { status: 200 }));
-        expect(await pending).toBe(true);
-        const clearTimeoutSpy = spy(globalThis, "clearTimeout");
+        const eventReady = Promise.withResolvers<Sentry.Event>();
+        const stopCapturing = client.on("beforeSendEvent", (event) =>
+          eventReady.resolve(event),
+        );
         try {
+          const { pending, state } = trackSettlement(sendSentryTest());
+          const event = await eventReady.promise;
+          client.emit(
+            "afterSendEvent",
+            { ...event, event_id: "another-event" },
+            { statusCode: 200 },
+          );
+          await Promise.resolve();
+          expect(state.settled).toBe(false);
+          finishFetch(new Response(null, { status: 200 }));
+          expect(await pending).toBe(true);
+          using clearTimeoutSpy = spy(globalThis, "clearTimeout");
           client.emit("afterSendEvent", event, { statusCode: 200 });
           expect(clearTimeoutSpy.calls.length).toBe(0);
         } finally {
-          clearTimeoutSpy.restore();
+          stopCapturing();
         }
-      } finally {
-        stopCapturing();
-      }
-    });
+      }));
 
     test("returns false when the Sentry test times out", async () => {
       using _env = await useHungTransport();
-
-      const time = new FakeTime();
-      try {
-        const { pending, state } = trackSettlement(sendSentryTest());
-        await time.runMicrotasks();
-        await time.tickAsync(1999);
-        expect(state.settled).toBe(false);
-        await time.tickAsync(1);
-        await time.runMicrotasks();
-        expect(state.settled).toBe(true);
-        expect(await pending).toBe(false);
-      } finally {
-        time.restore();
-      }
+      using time = new FakeTime();
+      const { pending, state } = trackSettlement(sendSentryTest());
+      await time.runMicrotasks();
+      await time.tickAsync(1999);
+      expect(state.settled).toBe(false);
+      await time.tickAsync(1);
+      await time.runMicrotasks();
+      expect(state.settled).toBe(true);
+      expect(await pending).toBe(false);
     });
   });
 });

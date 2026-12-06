@@ -2,7 +2,10 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { requirePageText } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
-import { payStripeWithHeldReturn } from "#e2e/cucumber/steps/booking.ts";
+import {
+  payHosted,
+  payStripeWithHeldReturn,
+} from "#e2e/cucumber/steps/booking.ts";
 import {
   attendeeTabOf,
   bookAsVisitor,
@@ -17,8 +20,13 @@ import {
   publishListing,
 } from "#e2e/cucumber/steps/setup.ts";
 import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
-import { submitBooking, waitForHostedCheckout } from "#e2e/flow.ts";
+import {
+  requireNoRecognisedIncome,
+  submitBooking,
+  waitForHostedCheckout,
+} from "#e2e/flow.ts";
 import { step } from "#e2e/log.ts";
+import { bookComplexOrder, verifyComplexOrder } from "#e2e/order-flow.ts";
 import { observeStripeSubscription } from "#e2e/providers/stripe.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 
@@ -412,4 +420,62 @@ Then(
     await requireZeroReturned(world, "Stripe subscription cancellation");
     world.recordPhase("stripe-subscription-cancelled-no-refund");
   }),
+);
+
+When(
+  "a separate visitor submits them together using {word}",
+  // The hosted-payment allowance: this step also settles the provider's
+  // checkout page, which alone can take minutes over a fresh tunnel.
+  { timeout: config.hostedPaymentStepTimeoutMs },
+  async function (this: LiveWorld, provider: string): Promise<void> {
+    const paid = provider.toLowerCase() !== "free";
+    if (paid && this.target !== provider.toLowerCase()) {
+      throw new Error(
+        `this scenario pays with ${provider} but the harness is running the ${this.target} target`,
+      );
+    }
+    await bookComplexOrder(this.resources.visitor, this.orderIdentity, {
+      paid,
+      ...(paid ? { payHostedCheckout: () => payHosted(this) } : {}),
+    });
+    this.recordPhase("complex-order-booked");
+  },
+);
+
+Then(
+  "every requested booking path appears once",
+  async function (this: LiveWorld): Promise<void> {
+    await verifyComplexOrder(
+      this.resources.owner,
+      this.orderIdentity,
+      this.builtOrderCatalog,
+      { expectIncome: false },
+    );
+  },
+);
+
+Then(
+  "each listing shows its exact expected income",
+  async function (this: LiveWorld): Promise<void> {
+    const owner = ownerOf(this);
+    if (this.target === "free") {
+      // A free order's exact expected income is zero — checked on every
+      // listing, not skipped.
+      for (const listingId of [
+        this.builtOrderCatalog.memberAId,
+        this.builtOrderCatalog.memberBId,
+        this.builtOrderCatalog.plainId,
+      ]) {
+        await owner.goto(`/admin/listing/${listingId}`);
+        await requireNoRecognisedIncome(owner);
+      }
+      return;
+    }
+    await verifyComplexOrder(
+      owner,
+      this.orderIdentity,
+      this.builtOrderCatalog,
+      { expectIncome: true },
+    );
+  },
 );

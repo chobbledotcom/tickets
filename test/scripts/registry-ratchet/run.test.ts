@@ -15,7 +15,7 @@ import { capturedCheckOutput } from "#test-utils/check-script.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 import { mergeBaseHolding, stubRun } from "#test-utils/git-stub.ts";
 
-const FLAT: string = REGISTRIES["file-lengths"].file;
+const FLAT: string = REGISTRIES["test-internals"].file;
 const KEYED = REGISTRIES["comment-ste"].file;
 
 describe("ratchetExit", () => {
@@ -46,7 +46,7 @@ describe("ratchetExit", () => {
     fresh: Counts,
     ran: Counts[] = [],
     code = 0,
-    name: RegistryName = "file-lengths",
+    name: RegistryName = "test-internals",
   ) =>
     countsRatchet(
       name,
@@ -88,7 +88,7 @@ describe("ratchetExit", () => {
     write(FLAT, { "a.ts": 2 });
     const ran: Counts[] = [];
     expect(
-      await ratchetExit("file-lengths", flat({ "a.ts": 1 }, ran), io([])),
+      await ratchetExit("test-internals", flat({ "a.ts": 1 }, ran), io([])),
     ).toBe(0);
     expect(ran).toEqual([{ "a.ts": 2 }]);
     expect(onDisk(FLAT)).toEqual({ "a.ts": 2 });
@@ -98,7 +98,7 @@ describe("ratchetExit", () => {
     write(FLAT, { "a.ts": 2 });
     const ran: Counts[] = [];
     for (const fresh of [{ "a.ts": 1 }, { "a.ts": 3 }, { "b.ts": 1 }]) {
-      await ratchetExit("file-lengths", flat(fresh, ran), io(["--update"]));
+      await ratchetExit("test-internals", flat(fresh, ran), io(["--update"]));
     }
     expect(ran).toEqual([{ "a.ts": 1 }, { "a.ts": 1 }, { "a.ts": 1 }]);
     expect(onDisk(FLAT)).toEqual({ "a.ts": 1 });
@@ -126,7 +126,7 @@ describe("ratchetExit", () => {
   test("refuses the retired --seed flag and says what to do instead", async () => {
     write(FLAT, {});
     await expect(
-      ratchetExit("file-lengths", flat({}), io(["--seed"])),
+      ratchetExit("test-internals", flat({}), io(["--seed"])),
     ).rejects.toThrow(
       "The --seed flag is gone. A registry only falls. Use --update after a fix, " +
         "or change the registry in a reviewed commit.",
@@ -135,20 +135,24 @@ describe("ratchetExit", () => {
 
   test("refuses a ratchet that serves another registry", async () => {
     await expect(
-      ratchetExit("file-lengths", flat({}, [], 0, "test-internals"), io([])),
+      ratchetExit(
+        "test-internals",
+        flat({}, [], 0, "single-assignment"),
+        io([]),
+      ),
     ).rejects.toThrow(
-      "The file-lengths ratchet received the test-internals ratchet.",
+      "The test-internals ratchet received the single-assignment ratchet.",
     );
   });
 
   test("fails loudly for a missing registry or a malformed count", async () => {
-    await expect(ratchetExit("file-lengths", flat({}), io([]))).rejects.toThrow(
-      "Cannot read the JSON at",
-    );
+    await expect(
+      ratchetExit("test-internals", flat({}), io([])),
+    ).rejects.toThrow("Cannot read the JSON at");
     for (const bad of [{ "a.ts": -1 }, { "a.ts": 1.5 }, ["a.ts"]]) {
       write(FLAT, bad);
       await expect(
-        ratchetExit("file-lengths", flat({}), io([])),
+        ratchetExit("test-internals", flat({}), io([])),
       ).rejects.toThrow("Cannot read the JSON at");
     }
     write(KEYED, { "a.md": { ";": -1 } });
@@ -161,9 +165,11 @@ describe("ratchetExit", () => {
     write(FLAT, { "a.ts": 4 });
     for (const base of [undefined, '{"a.ts":4}']) {
       output.lines.length = 0;
-      expect(await ratchetExit("file-lengths", flat({}), io([], base))).toBe(0);
+      expect(await ratchetExit("test-internals", flat({}), io([], base))).toBe(
+        0,
+      );
       expect(output.lines.at(-1)).toBe(
-        `No entry in ${FLAT} holds more lines than the merge base on origin/main.`,
+        `No entry in ${FLAT} holds more counted imports than the merge base on origin/main.`,
       );
     }
   });
@@ -171,11 +177,11 @@ describe("ratchetExit", () => {
   test("fails a registry that a hand edit raised above the base", async () => {
     write(FLAT, { "a.ts": 5 });
     expect(
-      await ratchetExit("file-lengths", flat({}), io([], '{"a.ts":4}')),
+      await ratchetExit("test-internals", flat({}), io([], '{"a.ts":4}')),
     ).toBe(1);
     expect(output.lines).toEqual([
-      "a.ts [risen]: holds 5 lines, more than the 4 on the merge base — split the file",
-      '\n1 file-lengths-ratchet issue(s) found. See "Keep code and test files under ~400 lines" in AGENTS.md.',
+      "a.ts [risen]: holds 5 counted imports, more than the 4 on the merge base — remove the imports that the branch added",
+      '\n1 test-internals-ratchet issue(s) found. See "Keep tests on the public surface" in AGENTS.md.',
     ]);
   });
 
@@ -196,31 +202,35 @@ describe("ratchetExit", () => {
   test("lets the check's own failure take the exit code, and still guards", async () => {
     write(FLAT, { "a.ts": 1 });
     expect(
-      await ratchetExit("file-lengths", flat({}, [], 1), io([], '{"a.ts":1}')),
+      await ratchetExit(
+        "test-internals",
+        flat({}, [], 1),
+        io([], '{"a.ts":1}'),
+      ),
     ).toBe(1);
     expect(output.lines).toEqual([
-      `No entry in ${FLAT} holds more lines than the merge base on origin/main.`,
+      `No entry in ${FLAT} holds more counted imports than the merge base on origin/main.`,
     ]);
   });
 
   test("stops when the merge base is missing", async () => {
     write(FLAT, {});
     await expect(
-      ratchetExit("file-lengths", flat({}), {
+      ratchetExit("test-internals", flat({}), {
         ...io([]),
         run: MISSING_BASE,
       }),
-    ).rejects.toThrow("The file-lengths ratchet needs origin/main.");
+    ).rejects.toThrow("The test-internals ratchet needs origin/main.");
   });
 
   test("stops before an update writes the registry when the merge base is missing", async () => {
     write(FLAT, { "a.ts": 2 });
     await expect(
-      ratchetExit("file-lengths", flat({ "a.ts": 1 }), {
+      ratchetExit("test-internals", flat({ "a.ts": 1 }), {
         ...io(["--update"]),
         run: MISSING_BASE,
       }),
-    ).rejects.toThrow("The file-lengths ratchet needs origin/main.");
+    ).rejects.toThrow("The test-internals ratchet needs origin/main.");
     expect(onDisk(FLAT)).toEqual({ "a.ts": 2 });
   });
 });

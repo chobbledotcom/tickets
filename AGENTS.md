@@ -298,8 +298,8 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   change adds hundreds of lines, put them in a new file from the start. When a
   small edit pushes a file slightly over the aim, open an issue that owns the
   split, or update the one that exists, and leave the file alone.
-  `deno task check:file-lengths` enforces the limit against the accepted list at
-  `scripts/check-file-lengths/over-limit.json`, which only shrinks. When you
+  `deno task check:file-lengths` enforces the 500-line limit across every
+  source tree. Nothing is accepted. When you
   split, give the new files shorter names that do not repeat the folder's name,
   and separate pure data-in/data-out logic from the IO shell.
 - **Stay on your task**: Fix only what the task names. Open an issue with the
@@ -760,11 +760,9 @@ automatic.
   lines, imports and re-exports do not count. The token count diffs each
   changed file token by token, so a formatter that wraps a call over several
   lines adds nothing
-- `deno task check:file-lengths` — the 500-line limit over every source tree,
-  against the accepted list that only shrinks, and hold the list to the merge
-  base on `origin/main`. Pass `--update` after a split. The update refuses a
-  rise. The 400-line aim is policy, not a gate: a file
-  slightly over it owes a splitting issue
+- `deno task check:file-lengths` — fail every file over the 500-line limit
+  across every source tree. Nothing is accepted. The 400-line aim is policy,
+  not a gate: a file slightly over it owes a splitting issue
 - `deno task check:double-casts` — fail every `as unknown as` cast across every
   source tree. Nothing is accepted
 - `deno task check:call-chains` — fail every chain of three or more methods

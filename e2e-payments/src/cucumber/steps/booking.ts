@@ -6,7 +6,6 @@
 
 import { Then, When } from "@cucumber/cucumber";
 import {
-  type BrowserSession,
   clickControlOn,
   holdFirstAppReturn,
   requirePageText,
@@ -14,14 +13,7 @@ import {
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
 import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
-import {
-  assertBookedInAdmin,
-  countOnRoster,
-  requireNoRecognisedIncome,
-  waitForHostedCheckout,
-} from "#e2e/flow.ts";
-import { bookComplexOrder, verifyComplexOrder } from "#e2e/order-flow.ts";
-import { pageTextCount, pageTextIncludes } from "#e2e/page-text.ts";
+import { waitForHostedCheckout } from "#e2e/flow.ts";
 import {
   lastLoggedMatch,
   readSumupReturnSessionId,
@@ -36,14 +28,9 @@ import { pollUntil } from "#e2e/util.ts";
 import {
   attendeeTabOf,
   bookAsVisitor,
-  openScenarioListing,
-  ownerOf,
-  requireExactly,
-  requireFullAmountReturned,
   requireMoneyRefunds,
   requireOnScenarioRoster,
   requireSingleBooking,
-  requireSystemMapAnswersClean,
 } from "./pages.ts";
 import { webhookEvidenceThen } from "./webhook-evidence.ts";
 
@@ -384,27 +371,6 @@ Then("no payment error is logged", function (this: LiveWorld): void {
   }
 });
 
-Then(
-  "the owner sees one attendee and the captured income once",
-  async function (this: LiveWorld): Promise<void> {
-    const attendees = await assertBookedInAdmin(
-      this.resources.owner,
-      this.bookingIdentity,
-      this.scenario.owner,
-    );
-    requireExactly(
-      countOnRoster(attendees, this.scenario.booker.email),
-      1,
-      `booking for ${this.scenario.booker.email} after the replay`,
-    );
-  },
-);
-
-Then(
-  "the owner's system map answers clean",
-  worldStep(requireSystemMapAnswersClean),
-);
-
 When(
   "the genuine checkout callback is delivered twice",
   async function (this: LiveWorld): Promise<void> {
@@ -457,27 +423,6 @@ Then(
   },
 );
 
-/** The owner edits the listing's price while the visitor is mid-checkout. */
-const changeListingPrice = async (world: LiveWorld): Promise<void> => {
-  await openScenarioListing(world, "overview");
-  await ownerOf(world).clickLink(
-    await catalogWords("entity-pages", "entity.tab.edit"),
-  );
-  await ownerOf(world).fill(
-    "unitPrice",
-    ((config.unitPrice + 100) / 100).toFixed(2),
-  );
-  await ownerOf(world).clickButton(
-    await catalogWords("common", "common.save_changes"),
-  );
-  world.recordPhase("listing-price-changed");
-};
-
-When(
-  "the owner changes the listing price in another browser",
-  worldStep(changeListingPrice),
-);
-
 /** The stored terminal outcome is shown on the exact return URL — the visitor
  * was parked on the held page while the webhook processed. */
 const visitorSeesRefundNotice = async (world: LiveWorld): Promise<void> => {
@@ -495,59 +440,6 @@ Then(
   worldStep(visitorSeesRefundNotice),
 );
 
-/** Every "the provider shows the money back" Then: the step text, and the
- * context its failure message names. The "still shows only" text serves both
- * the fault scenario and the invalidation replay. */
-const AMOUNT_RETURNED_STEPS: [string, string][] = [
-  ["Stripe shows the exact captured amount returned", "Stripe"],
-  ["Stripe shows the full amount returned", "Stripe"],
-  ["Stripe still shows only the original returned amount", "Stripe"],
-];
-
-for (const [text, context] of AMOUNT_RETURNED_STEPS) {
-  Then(text, async function (this: LiveWorld) {
-    await requireFullAmountReturned(this, context);
-  });
-}
-
-Then(
-  "Money shows the payment and one refund netting to zero",
-  async function (this: LiveWorld): Promise<void> {
-    const ledger = await attendeeTabOf(this, "ledger");
-    requireExactly(
-      await pageTextCount(ledger, "ledger", "admin.ledger.human.payment"),
-      1,
-      "payment row",
-    );
-    requireExactly(
-      await pageTextCount(ledger, "ledger", "admin.ledger.human.refund_cash"),
-      1,
-      "refund row",
-    );
-    const balance = await finalBalanceFigure(ownerOf(this));
-    if (!/^[^0-9]*0(?:\.00)?$/.test(balance.trim())) {
-      throw new Error(
-        `the payment and refund do not net to zero; final balance "${balance.trim()}"`,
-      );
-    }
-  },
-);
-
-/** The unfulfilled booking's Money statement: the refund round-trip is there
- * but no sale was ever recorded for a booking that cannot be honoured. */
-const requireNoSaleForUnfulfilled = async (world: LiveWorld): Promise<void> => {
-  const ledger = await attendeeTabOf(world, "ledger");
-  if (await pageTextIncludes(ledger, "ledger", "admin.ledger.event.sale")) {
-    throw new Error("the unfulfilled booking recorded a sale");
-  }
-  await requireMoneyRefunds(world, 1, "Money refund");
-};
-
-Then(
-  "Money shows no sale for the unfulfilled booking",
-  worldStep(requireNoSaleForUnfulfilled),
-);
-
 Then(
   "the retained booking shows the system reason",
   async function (this: LiveWorld): Promise<void> {
@@ -563,73 +455,3 @@ Then(
     }
   },
 );
-
-When(
-  "a separate visitor submits them together using {word}",
-  // The hosted-payment allowance: this step also settles the provider's
-  // checkout page, which alone can take minutes over a fresh tunnel.
-  { timeout: config.hostedPaymentStepTimeoutMs },
-  async function (this: LiveWorld, provider: string): Promise<void> {
-    const paid = provider.toLowerCase() !== "free";
-    if (paid && this.target !== provider.toLowerCase()) {
-      throw new Error(
-        `this scenario pays with ${provider} but the harness is running the ${this.target} target`,
-      );
-    }
-    await bookComplexOrder(this.resources.visitor, this.orderIdentity, {
-      paid,
-      ...(paid
-        ? {
-            payHostedCheckout: () => payHosted(this),
-          }
-        : {}),
-    });
-    this.recordPhase("complex-order-booked");
-  },
-);
-
-Then(
-  "every requested booking path appears once",
-  async function (this: LiveWorld): Promise<void> {
-    await verifyComplexOrder(
-      this.resources.owner,
-      this.orderIdentity,
-      this.builtOrderCatalog,
-      { expectIncome: false },
-    );
-  },
-);
-
-Then(
-  "each listing shows its exact expected income",
-  async function (this: LiveWorld): Promise<void> {
-    const owner = ownerOf(this);
-    if (this.target === "free") {
-      // A free order's exact expected income is zero — checked on every
-      // listing, not skipped.
-      for (const listingId of [
-        this.builtOrderCatalog.memberAId,
-        this.builtOrderCatalog.memberBId,
-        this.builtOrderCatalog.plainId,
-      ]) {
-        await owner.goto(`/admin/listing/${listingId}`);
-        await requireNoRecognisedIncome(owner);
-      }
-      return;
-    }
-    await verifyComplexOrder(
-      owner,
-      this.orderIdentity,
-      this.builtOrderCatalog,
-      {
-        expectIncome: true,
-      },
-    );
-  },
-);
-
-/** The final balance figure of the attendee statement table. */
-const finalBalanceFigure = async (session: BrowserSession): Promise<string> => {
-  const cell = session.page.locator("table tr:has(td) td:last-child").last();
-  return await cell.innerText();
-};

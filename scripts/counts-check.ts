@@ -25,10 +25,6 @@ import { SOURCE_DIRS } from "./source-dirs.ts";
 const RATCHETS: Record<RegistryName, () => Promise<AnyRatchet>> = {
   "comment-ste": async () =>
     (await import("./check-comments/ste-run.ts")).commentSteRatchet(),
-  "file-lengths": async () => {
-    const { fileLengthRatchet } = await import("./check-file-lengths/run.ts");
-    return fileLengthRatchet(SOURCE_DIRS);
-  },
   "single-assignment": async () => {
     const { singleAssignmentRatchet } = await import(
       "./check-single-assignment/run.ts"

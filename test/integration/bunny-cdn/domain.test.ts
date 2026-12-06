@@ -1,6 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import {
   bunnyCdnApi,
@@ -16,20 +17,17 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 
+const ok204 = () => new Response(null, { status: 204 });
+
 /** Register the standard test subdomain under a 204 fetch stub, asserting the
  * canonical success result. */
 const registerMyListingOk = async (): Promise<void> => {
-  using _fetch = stubFetch(new Response(null, { status: 204 }));
-  const result = await registerBunnySubdomain("mylisting");
-  expect(result).toEqual({
+  using _fetch = stubFetch(ok204());
+  expect(await registerBunnySubdomain("mylisting")).toEqual({
     fullDomain: "mylisting.tickets.example.com",
     ok: true,
   });
 };
-
-// ---------------------------------------------------------------------------
-// buildSubdomainRecordName
-// ---------------------------------------------------------------------------
 
 describeWithEnv(
   "buildSubdomainRecordName",
@@ -51,10 +49,6 @@ describeWithEnv(
   },
 );
 
-// ---------------------------------------------------------------------------
-// validateCustomDomain
-// ---------------------------------------------------------------------------
-
 describeWithEnv(
   "validateCustomDomain",
   { env: { BUNNY_API_KEY: "test-bunny-key", BUNNY_SCRIPT_ID: "99" } },
@@ -66,131 +60,107 @@ describeWithEnv(
       findPullZoneId: () => Promise.resolve({ id: 12345, ok: true as const }),
     };
 
-    test("returns ok when all API calls succeed", async () => {
+    const validateWith = async (...responses: [Response, ...Response[]]) => {
+      let calls = 0;
+      let result: Awaited<ReturnType<typeof bunnyCdnApi.validateCustomDomain>>;
       await withMockBunnyCdnApi(fixedPullZone, async () => {
-        using _fetch = stubFetch(new Response(null, { status: 204 }));
-        const result =
-          await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(result).toEqual({ ok: true });
+        using fetchStub = stubFetch(...responses);
+        result = await bunnyCdnApi.validateCustomDomain("cdn.example.com");
+        calls = fetchStub.calls.length;
       });
+      return { calls, result: result! };
+    };
+
+    test("returns ok when all API calls succeed", async () => {
+      expect((await validateWith(ok204())).result).toEqual({ ok: true });
     });
 
     test("returns error when findPullZoneId fails", async () => {
+      const error = {
+        error: "Edge script 99 has no linked pull zones",
+        ok: false as const,
+      };
       await withMockBunnyCdnApi(
-        {
-          findPullZoneId: () =>
-            Promise.resolve({
-              error: "Edge script 99 has no linked pull zones",
-              ok: false as const,
-            }),
-        },
+        { findPullZoneId: () => Promise.resolve(error) },
         async () => {
-          const result =
-            await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-          expect(result).toEqual({
-            error: "Edge script 99 has no linked pull zones",
-            ok: false,
-          });
+          expect(
+            await bunnyCdnApi.validateCustomDomain("cdn.example.com"),
+          ).toEqual(error);
         },
       );
     });
 
     test("returns error when addHostname fails", async () => {
-      await withMockBunnyCdnApi(fixedPullZone, async () => {
-        using _fetch = stubFetch(
-          new Response("Hostname already exists", { status: 400 }),
-        );
-        const result =
-          await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(result).toEqual({
-          error: "Add hostname failed (400): Hostname already exists",
-          ok: false,
-        });
+      const { result } = await validateWith(
+        new Response("Hostname already exists", { status: 400 }),
+      );
+      expect(result).toEqual({
+        error: "Add hostname failed (400): Hostname already exists",
+        ok: false,
       });
     });
 
     test("extracts errorKey from JSON error response", async () => {
-      await withMockBunnyCdnApi(fixedPullZone, async () => {
-        const jsonBody = JSON.stringify({
-          ErrorKey: "pullzone.some_other_error",
-          Message: "Something went wrong.",
-        });
-        using _fetch = stubFetch(new Response(jsonBody, { status: 400 }));
-        const result =
-          await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(result).toEqual({
-          error: "Add hostname failed (400): Something went wrong.",
-          errorKey: "pullzone.some_other_error",
-          ok: false,
-        });
+      const jsonBody = JSON.stringify({
+        ErrorKey: "pullzone.some_other_error",
+        Message: "Something went wrong.",
+      });
+      const { result } = await validateWith(
+        new Response(jsonBody, { status: 400 }),
+      );
+      expect(result).toEqual({
+        error: "Add hostname failed (400): Something went wrong.",
+        errorKey: "pullzone.some_other_error",
+        ok: false,
       });
     });
 
     test("treats hostname_already_registered as success and continues", async () => {
-      await withMockBunnyCdnApi(fixedPullZone, async () => {
-        const jsonBody = JSON.stringify({
-          ErrorKey: "pullzone.hostname_already_registered",
-          Message: "The hostname is already registered.",
-        });
-        using fetchStub = stubFetch(
-          new Response(jsonBody, { status: 400 }),
-          new Response(null, { status: 204 }),
-          new Response(null, { status: 204 }),
-        );
-        const result =
-          await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(result).toEqual({ ok: true });
-        expect(fetchStub.calls).toHaveLength(3);
+      const jsonBody = JSON.stringify({
+        ErrorKey: "pullzone.hostname_already_registered",
+        Message: "The hostname is already registered.",
       });
+      const { calls, result } = await validateWith(
+        new Response(jsonBody, { status: 400 }),
+        ok204(),
+        ok204(),
+      );
+      expect(result).toEqual({ ok: true });
+      expect(calls).toBe(3);
     });
 
     test("stops on addHostname failure without calling subsequent APIs", async () => {
-      await withMockBunnyCdnApi(fixedPullZone, async () => {
-        using fetchStub = stubFetch(
-          new Response("Bad request", { status: 400 }),
-        );
-        await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(fetchStub.calls).toHaveLength(1);
-      });
+      const { calls } = await validateWith(
+        new Response("Bad request", { status: 400 }),
+      );
+      expect(calls).toBe(1);
     });
 
     test("returns error when loadFreeCertificate fails", async () => {
-      await withMockBunnyCdnApi(fixedPullZone, async () => {
-        using fetchStub = stubFetch(
-          new Response(null, { status: 204 }),
-          new Response("Certificate error", { status: 400 }),
-        );
-        const result =
-          await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(result).toEqual({
-          error: "Load free certificate failed (400): Certificate error",
-          ok: false,
-        });
-        expect(fetchStub.calls).toHaveLength(2);
+      const { calls, result } = await validateWith(
+        ok204(),
+        new Response("Certificate error", { status: 400 }),
+      );
+      expect(result).toEqual({
+        error: "Load free certificate failed (400): Certificate error",
+        ok: false,
       });
+      expect(calls).toBe(2);
     });
 
     test("returns error when setForceSSL fails", async () => {
-      await withMockBunnyCdnApi(fixedPullZone, async () => {
-        using _fetch = stubFetch(
-          new Response(null, { status: 204 }),
-          new Response(null, { status: 204 }),
-          new Response("SSL error", { status: 500 }),
-        );
-        const result =
-          await bunnyCdnApi.validateCustomDomain("cdn.example.com");
-        expect(result).toEqual({
-          error: "Set force SSL failed (500): SSL error",
-          ok: false,
-        });
+      const { result } = await validateWith(
+        ok204(),
+        ok204(),
+        new Response("SSL error", { status: 500 }),
+      );
+      expect(result).toEqual({
+        error: "Set force SSL failed (500): SSL error",
+        ok: false,
       });
     });
   },
 );
-
-// ---------------------------------------------------------------------------
-// getDnsZone
-// ---------------------------------------------------------------------------
 
 describeWithEnv(
   "getDnsZone",
@@ -203,14 +173,12 @@ describeWithEnv(
         Records: [{ Id: 1, Name: "existing", Type: 2, Value: "target.com" }],
       };
       using _fetch = stubFetch(new Response(JSON.stringify(zone)));
-      const result = await bunnyCdnApi.getDnsZone();
-      expect(result).toEqual({ ok: true, zone });
+      expect(await bunnyCdnApi.getDnsZone()).toEqual({ ok: true, zone });
     });
 
     test("returns error when API fails", async () => {
       using _fetch = stubFetch(new Response("Not found", { status: 404 }));
-      const result = await bunnyCdnApi.getDnsZone();
-      expect(result).toEqual({
+      expect(await bunnyCdnApi.getDnsZone()).toEqual({
         error: "Get DNS zone failed (404): Not found",
         ok: false,
       });
@@ -218,27 +186,30 @@ describeWithEnv(
   },
 );
 
-// ---------------------------------------------------------------------------
-// checkSubdomainAvailable
-// ---------------------------------------------------------------------------
-
-/** Build a mock getDnsZone override with the given records */
-const mockDnsZone = (records: { Name: string }[]) => ({
+const mockDnsZone = (names: string[]) => ({
   getDnsZone: () =>
     Promise.resolve({
       ok: true as const,
       zone: {
         Domain: "example.com",
         Id: 42,
-        Records: records.map((r, i) => ({
-          Id: i,
+        Records: names.map((Name, Id) => ({
+          Id,
+          Name,
           Type: 2,
-          ...r,
           Value: "target.com",
         })),
       },
     }),
 });
+
+const expectAvailability = (
+  overrides: Partial<typeof bunnyCdnApi>,
+  expected: Awaited<ReturnType<typeof checkSubdomainAvailable>>,
+) =>
+  withMockBunnyCdnApi(overrides, async () => {
+    expect(await checkSubdomainAvailable("mylisting")).toEqual(expected);
+  });
 
 describeWithEnv(
   "checkSubdomainAvailable",
@@ -250,46 +221,28 @@ describeWithEnv(
     },
   },
   () => {
-    test("returns available when no matching record exists", async () => {
-      await withMockBunnyCdnApi(
-        mockDnsZone([{ Name: "other.tickets" }]),
-        async () => {
-          const result = await checkSubdomainAvailable("mylisting");
-          expect(result).toEqual({
-            available: true,
-            fullDomain: "mylisting.tickets.example.com",
-            ok: true,
-          });
-        },
-      );
-    });
+    test("returns available when no matching record exists", () =>
+      expectAvailability(mockDnsZone(["other.tickets"]), {
+        available: true,
+        fullDomain: "mylisting.tickets.example.com",
+        ok: true,
+      }));
 
-    test("returns not available when matching record exists", async () => {
-      await withMockBunnyCdnApi(
-        mockDnsZone([{ Name: "mylisting.tickets" }]),
-        async () => {
-          const result = await checkSubdomainAvailable("mylisting");
-          expect(result).toEqual({
-            available: false,
-            fullDomain: "mylisting.tickets.example.com",
-            ok: true,
-          });
-        },
-      );
-    });
+    test("returns not available when matching record exists", () =>
+      expectAvailability(mockDnsZone(["mylisting.tickets"]), {
+        available: false,
+        fullDomain: "mylisting.tickets.example.com",
+        ok: true,
+      }));
 
-    test("returns error when getDnsZone fails", async () => {
-      await withMockBunnyCdnApi(
+    test("returns error when getDnsZone fails", () =>
+      expectAvailability(
         {
           getDnsZone: () =>
             Promise.resolve({ error: "API error", ok: false as const }),
         },
-        async () => {
-          const result = await checkSubdomainAvailable("mylisting");
-          expect(result).toEqual({ error: "API error", ok: false });
-        },
-      );
-    });
+        { error: "API error", ok: false },
+      ));
   },
 );
 
@@ -303,31 +256,24 @@ describeWithEnv(
     },
   },
   () => {
-    test("uses subdomain as record name when suffix is unset", async () => {
-      await withMockBunnyCdnApi(mockDnsZone([]), async () => {
-        const result = await checkSubdomainAvailable("mylisting");
-        expect(result).toEqual({
-          available: true,
-          fullDomain: "mylisting.example.com",
-          ok: true,
-        });
-      });
-    });
+    test("uses subdomain as record name when suffix is unset", () =>
+      expectAvailability(mockDnsZone([]), {
+        available: true,
+        fullDomain: "mylisting.example.com",
+        ok: true,
+      }));
   },
 );
-
-// ---------------------------------------------------------------------------
-// deleteDnsRecord
-// ---------------------------------------------------------------------------
 
 describeWithEnv(
   "deleteDnsRecord",
   { env: { BUNNY_API_KEY: "test-key", BUNNY_DNS_ZONE_ID: "42" } },
   () => {
     test("sends DELETE request and returns ok", async () => {
-      using fetchStub = stubFetch(new Response(null, { status: 204 }));
-      const result = await bunnyCdnApi.deleteDnsRecord("42", 999);
-      expect(result).toEqual({ ok: true });
+      using fetchStub = stubFetch(ok204());
+      expect(await bunnyCdnApi.deleteDnsRecord("42", 999)).toEqual({
+        ok: true,
+      });
       expect(fetchStub.calls).toHaveLength(1);
       assertStringIncludes(
         String(fetchStub.calls[0]!.args[0]),
@@ -340,18 +286,13 @@ describeWithEnv(
 
     test("returns error when API fails", async () => {
       using _fetch = stubFetch(new Response("Not found", { status: 404 }));
-      const result = await bunnyCdnApi.deleteDnsRecord("42", 999);
-      expect(result).toEqual({
+      expect(await bunnyCdnApi.deleteDnsRecord("42", 999)).toEqual({
         error: "Delete DNS record failed (404): Not found",
         ok: false,
       });
     });
   },
 );
-
-// ---------------------------------------------------------------------------
-// registerBunnySubdomain
-// ---------------------------------------------------------------------------
 
 describeWithEnv(
   "registerBunnySubdomain",
@@ -377,21 +318,41 @@ describeWithEnv(
         }),
     };
 
-    test("returns error when availability check fails", async () => {
-      await withMockBunnyCdnApi(
+    const withNoDelay = (
+      overrides: Partial<typeof bunnyCdnApi>,
+      body: () => Promise<void>,
+    ) =>
+      withMockBunnyCdnApi(
+        { ...availableMock, delay: () => Promise.resolve(), ...overrides },
+        body,
+      );
+
+    const expectRegisterError = (
+      overrides: Partial<typeof bunnyCdnApi>,
+      expected: string,
+      response?: Response,
+    ) =>
+      withMockBunnyCdnApi({ ...availableMock, ...overrides }, async () => {
+        using _fetch = response
+          ? stubFetch(response)
+          : { [Symbol.dispose]() {} };
+        expect(await registerBunnySubdomain("mylisting")).toEqual({
+          error: expected,
+          ok: false,
+        });
+      });
+
+    test("returns error when availability check fails", () =>
+      expectRegisterError(
         {
           checkSubdomainAvailable: () =>
             Promise.resolve({ error: "DNS zone error", ok: false as const }),
         },
-        async () => {
-          const result = await registerBunnySubdomain("mylisting");
-          expect(result).toEqual({ error: "DNS zone error", ok: false });
-        },
-      );
-    });
+        "DNS zone error",
+      ));
 
-    test("returns error when subdomain is taken", async () => {
-      await withMockBunnyCdnApi(
+    test("returns error when subdomain is taken", () =>
+      expectRegisterError(
         {
           checkSubdomainAvailable: () =>
             Promise.resolve({
@@ -400,26 +361,15 @@ describeWithEnv(
               ok: true as const,
             }),
         },
-        async () => {
-          const result = await registerBunnySubdomain("mylisting");
-          expect(result).toEqual({
-            error: 'Subdomain "mylisting" is already taken',
-            ok: false,
-          });
-        },
-      );
-    });
+        'Subdomain "mylisting" is already taken',
+      ));
 
-    test("creates CNAME record and registers with CDN on success", async () => {
-      await withMockBunnyCdnApi(
-        {
-          ...availableMock,
-          validateCustomDomain: () => Promise.resolve({ ok: true as const }),
-        },
+    test("creates CNAME record and registers with CDN on success", () =>
+      withNoDelay(
+        { validateCustomDomain: () => Promise.resolve({ ok: true as const }) },
         async () => {
-          using fetchStub = stubFetch(new Response(null, { status: 204 }));
-          const result = await registerBunnySubdomain("mylisting");
-          expect(result).toEqual({
+          using fetchStub = stubFetch(ok204());
+          expect(await registerBunnySubdomain("mylisting")).toEqual({
             fullDomain: "mylisting.tickets.example.com",
             ok: true,
           });
@@ -439,132 +389,83 @@ describeWithEnv(
             Value: "mysite.b-cdn.net",
           });
         },
-      );
-    });
+      ));
 
-    test("returns error when CDN hostname lookup fails", async () => {
-      await withMockBunnyCdnApi(
+    test("returns error when CDN hostname lookup fails", () =>
+      expectRegisterError(
         {
-          ...availableMock,
           getCdnHostname: () =>
             Promise.resolve({ error: "No pull zones", ok: false as const }),
         },
-        async () => {
-          const result = await registerBunnySubdomain("mylisting");
-          expect(result).toEqual({ error: "No pull zones", ok: false });
-        },
-      );
-    });
+        "No pull zones",
+      ));
 
-    test("returns error when DNS record creation fails", async () => {
-      await withMockBunnyCdnApi(availableMock, async () => {
-        using _fetch = stubFetch(new Response("DNS error", { status: 500 }));
-        const result = await registerBunnySubdomain("mylisting");
-        expect(result).toEqual({
-          error: "Add DNS CNAME record failed (500): DNS error",
-          ok: false,
-        });
+    test("returns error when DNS record creation fails", () =>
+      expectRegisterError(
+        {},
+        "Add DNS CNAME record failed (500): DNS error",
+        new Response("DNS error", { status: 500 }),
+      ));
+
+    test("retries certificate loading and succeeds after DNS propagation", async () => {
+      const fail = {
+        error: "Not pointing to our servers",
+        ok: false as const,
+      };
+      const replies = [fail, fail, { ok: true as const }].values();
+      const validate = spy(() => Promise.resolve(replies.next().value!));
+      await withNoDelay({ validateCustomDomain: validate }, async () => {
+        await registerMyListingOk();
+        expect(validate.calls).toHaveLength(3);
       });
     });
 
-    test("retries certificate loading and succeeds after DNS propagation", async () => {
-      let validateCallCount = 0;
-      await withMockBunnyCdnApi(
-        {
-          ...availableMock,
-          delay: () => Promise.resolve(),
-          validateCustomDomain: () => {
-            validateCallCount++;
-            if (validateCallCount < 3) {
-              return Promise.resolve({
-                error: "Not pointing to our servers",
-                ok: false as const,
-              });
-            }
-            return Promise.resolve({ ok: true as const });
-          },
-        },
-        async () => {
-          await registerMyListingOk();
-          expect(validateCallCount).toBe(3);
-        },
-      );
-    });
-
     test("cleans up DNS record after all retries fail", async () => {
-      let validateCallCount = 0;
-      let deletedRecordId: number | undefined;
-      await withMockBunnyCdnApi(
-        {
-          ...availableMock,
-          delay: () => Promise.resolve(),
-          deleteDnsRecord: (_zoneId: string, recordId: number) => {
-            deletedRecordId = recordId;
-            return Promise.resolve({ ok: true as const });
-          },
-          validateCustomDomain: () => {
-            validateCallCount++;
-            return Promise.resolve({
-              error: "SSL failed",
-              ok: false as const,
-            });
-          },
-        },
+      const validate = spy(() =>
+        Promise.resolve({ error: "SSL failed", ok: false as const }),
+      );
+      const del = spy((_zoneId: string, _recordId: number) =>
+        Promise.resolve({ ok: true as const }),
+      );
+      await withNoDelay(
+        { deleteDnsRecord: del, validateCustomDomain: validate },
         async () => {
           using _fetch = stubFetch(new Response(JSON.stringify({ Id: 999 })));
-          const result = await registerBunnySubdomain("mylisting");
-          expect(result).toEqual({ error: "SSL failed", ok: false });
-          expect(validateCallCount).toBe(5);
-          expect(deletedRecordId).toBe(999);
+          expect(await registerBunnySubdomain("mylisting")).toEqual({
+            error: "SSL failed",
+            ok: false,
+          });
+          expect(validate.calls).toHaveLength(5);
+          expect(del.calls[0]?.args[1]).toBe(999);
         },
       );
     });
 
     test("skips DNS cleanup when response has no record ID", async () => {
-      let deleteWasCalled = false;
-      await withMockBunnyCdnApi(
+      const del = spy(() => Promise.resolve({ ok: true as const }));
+      await withNoDelay(
         {
-          ...availableMock,
-          delay: () => Promise.resolve(),
-          deleteDnsRecord: () => {
-            deleteWasCalled = true;
-            return Promise.resolve({ ok: true as const });
-          },
+          deleteDnsRecord: del,
           validateCustomDomain: () =>
             Promise.resolve({ error: "SSL failed", ok: false as const }),
         },
         async () => {
           using _fetch = stubFetch(new Response("not json"));
-          const result = await registerBunnySubdomain("mylisting");
-          expect(result.ok).toBe(false);
-          expect(deleteWasCalled).toBe(false);
+          expect((await registerBunnySubdomain("mylisting")).ok).toBe(false);
+          expect(del.calls).toHaveLength(0);
         },
       );
     });
 
     test("does not retry when first validation succeeds", async () => {
-      let validateCallCount = 0;
-      await withMockBunnyCdnApi(
-        {
-          ...availableMock,
-          delay: () => Promise.resolve(),
-          validateCustomDomain: () => {
-            validateCallCount++;
-            return Promise.resolve({ ok: true as const });
-          },
-        },
-        async () => {
-          await registerMyListingOk();
-          expect(validateCallCount).toBe(1);
-        },
-      );
+      const validate = spy(() => Promise.resolve({ ok: true as const }));
+      await withNoDelay({ validateCustomDomain: validate }, async () => {
+        await registerMyListingOk();
+        expect(validate.calls).toHaveLength(1);
+      });
     });
   },
 );
-
-// ---------------------------------------------------------------------------
-// delay
-// ---------------------------------------------------------------------------
 
 describeWithEnv("delay", {}, () => {
   test("resolves after the specified time", async () => {
