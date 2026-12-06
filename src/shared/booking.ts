@@ -20,7 +20,6 @@ import {
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder } from "#shared/checkout-pricing.ts";
 import type { EmailEntry } from "#shared/email.ts";
-import { singleListingAnswerIds } from "#shared/payment-helpers.ts";
 import { checkoutItem } from "#shared/payments.ts";
 import { logAndNotifyRegistration } from "#shared/webhook/delivery.ts";
 import type { WebhookAttendee } from "#shared/webhook.ts";
@@ -125,14 +124,12 @@ export const processBooking = (
   date: string | null,
   baseUrl: string,
   customUnitPrice?: number,
-  answerIds?: number[],
 ): Promise<BookingResult> => {
   const unitPrice = customUnitPrice ?? listing.unitPrice;
   const intent = {
     ...contact,
     date,
     items: [checkoutItem(listing, quantity, unitPrice)],
-    listingAnswerIds: singleListingAnswerIds(listing.id, answerIds),
   };
   return placeOrder({
     hasSpots: () => listingHasSpots(listing, quantity, date),

@@ -125,8 +125,7 @@ const taskEvent = <Id extends SquareLinkEndEventId>(
   id: Id,
   kind: SquareLinkEndEventKind,
 ): SquareLinkEndEvent & { readonly id: Id } => ({
-  actor:
-    kind === "create" ? "system" : kind === "check" ? "system" : "provider",
+  actor: kind === "complete" ? "provider" : "system",
   id,
   kind,
   labelKey: `schema.square_link_ends.edge.${id}`,

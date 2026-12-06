@@ -11,12 +11,6 @@ import { formatFinding } from "#scripts/check-report.ts";
 export const EXCLUSIONS_PATH =
   "scripts/check-coverage-exclusions/exclusions.ts";
 
-/** Where the list lived before the move out of the gate module. The ratchet
- * reads this file at the merge base when the data module did not exist
- * there, so the ratchet's own introduction does not report the whole moved
- * list as added. */
-export const LEGACY_PATH = "scripts/coverage-check.ts";
-
 /** Where a reader finds the rule and the way out. */
 export const RATCHET_GUIDE =
   '"Never add a coverage exclusion" in AGENTS.md and ' +

@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   buildMetadata,
-  singleListingAnswerIds,
   toBookingItems,
   toModifierRefs,
 } from "#shared/payment-helpers.ts";
@@ -358,18 +357,6 @@ describe("payment-helpers", () => {
         { e: 5, k: "p", p: 200, q: 2, r: 3 },
         { e: 9, p: 100, q: 2 },
       ]);
-    });
-
-    it("singleListingAnswerIds wraps answerIds for one listing", () => {
-      expect(singleListingAnswerIds(42, [10, 20])).toEqual({ "42": [10, 20] });
-    });
-
-    it("singleListingAnswerIds returns undefined for empty or missing", () => {
-      expect([
-        singleListingAnswerIds(1, []),
-        singleListingAnswerIds(1, undefined),
-        singleListingAnswerIds(1),
-      ]).toStrictEqual([undefined, undefined, undefined]);
     });
   });
 });

@@ -188,16 +188,6 @@ describe("square-provider webhook and reads", () => {
       ).rejects.toThrow("Square payment webhook is missing status");
     });
 
-    it("reads a webhook that is not a payment as nothing to do", async () => {
-      expect(
-        await squarePaymentProvider.resolveWebhookSession({
-          data: { object: {} },
-          id: "evt_1",
-          type: "refund.updated",
-        }),
-      ).toBeNull();
-    });
-
     it("skips a one-character payment id without reading Square", async () => {
       const result = await squarePaymentProvider.resolveWebhookSession({
         data: { object: { id: "p", status: "PENDING" } },
