@@ -1,3 +1,3 @@
 # Known-equivalent mutants — see README.txt in this directory.
 
-src/shared/payment-signature.ts::canonicalPricePayload.entries~0kqbt3q  1 → 0  audited:0yl0a1b   # the keys are the metadata keys of one canonical payload record, so they are unique: every comparison is -1 or not-less-than, and V8's pinned sort places both not-less-than values on the same side of its only decision (probed to 500 keys: ascending, reversed, shuffled)
+src/shared/payment-signature.ts::canonicalPricePayload.entries~0kqbt3q  1 → 0  audited:1uks0l4   # the keys are the metadata keys of one canonical payload record, so they are unique: every comparison is -1 or not-less-than, and V8's pinned sort places both not-less-than values on the same side of its only decision (probed to 500 keys: ascending, reversed, shuffled)

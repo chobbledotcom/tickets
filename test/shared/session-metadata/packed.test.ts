@@ -3,8 +3,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
+import {
+  extractSessionMetadata,
+  sessionFieldsWhere,
+} from "#shared/session-metadata.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
+import { blankMetadata } from "#test-utils/session-metadata.ts";
 
 const packed = (fields: Record<string, unknown>) =>
   wireMetadata({
@@ -45,13 +49,29 @@ describe("reading a packed `b` entry", () => {
     expect(extracted.phone).toBe("555");
   });
 
-  test("does not read a field that the packed entry never carried", () => {
-    const extracted = extractSessionMetadata(
-      packed({ address: "12 Some Street", name: "Mallory" }),
+  test("does not read any field that the packed entry never carried", () => {
+    const packedKeys = new Set([
+      "balance_attendee_id",
+      "date",
+      "day_count",
+      "phone",
+      "reservation_amount",
+      "site_token_index",
+      "tax_policy",
+    ]);
+    const nonPacked = Object.fromEntries(
+      sessionFieldsWhere(() => true)
+        .filter((field) => !packedKeys.has(field))
+        .map((field) => [field, `packed-${field}`]),
     );
+    const extracted = extractSessionMetadata(packed(nonPacked));
 
-    expect(extracted.address).toBe("");
-    expect(extracted.name).toBe("Al");
+    expect(extracted).toEqual({
+      ...blankMetadata,
+      email: "a@b.com",
+      items: "[]",
+      name: "Al",
+    });
   });
 
   test("reads a malformed `b` as no packed fields, and never throws", () => {
