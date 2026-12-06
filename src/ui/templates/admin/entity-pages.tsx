@@ -46,7 +46,6 @@ export interface SummaryRow {
 /** An operator action with its predicates already evaluated and its href
  * already minted — plain data the renderer can draw without thinking. */
 export interface ResolvedAction {
-  danger: boolean;
   descriptionKey?: string | undefined;
   href: string;
   icon?: IconName | undefined;

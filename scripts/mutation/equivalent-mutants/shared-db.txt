@@ -132,7 +132,7 @@ src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosen~08zft5u
 # disable call omits the provider and so takes this empty fallback, and for
 # that kind the guard's left side is already true, so the row set is the same
 # whatever the key holds.
-src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosenCredentialKey~1lnjyfd  → "mutated" audited:1eckgav # only kind "disable" takes this fallback, and for that kind RECOVERY_ALLOWED is satisfied before the key is read
+src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosenCredentialKey~1i9l51c  → "mutated" audited:19ip24j # only kind "disable" takes this fallback, and for that kind RECOVERY_ALLOWED is satisfied before the key is read
 
 # listing-parents.ts — `edgeIncompatibilityAfterChange` reads its two link maps
 # with a `?? []` fallback. The maps come from `listingsForLinks`, whose values

@@ -126,11 +126,7 @@ const renderReadOnlyBanner = (
 /** Evaluate all feature flags once per nav render, producing the pure context
  * the schema folds consume. This is the thin IO shell around
  * `admin-pages.ts` — the schema knows nothing about settings, env, or storage. */
-const navCtx = (
-  adminLevel: AdminLevel,
-  active: string,
-): AdminSurfaceContext => ({
-  active,
+const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   adminLevel,
   builder: isBuilderEnabled(),
   enabledFeatures: settingsRead.features,
@@ -224,7 +220,7 @@ export const AdminNav = ({ session, active }: AdminNavProps): JSX.Element => {
   // (Chobble link, optional debug menu, and the logout button).
   markAdminFooter(session.adminLevel);
   const route = activeRoute(active);
-  const ctx = navCtx(session.adminLevel, route);
+  const ctx = navCtx(session.adminLevel);
   const activeSection = resolveSection(route, ctx);
   const highlight = activeSection?.topHref ?? route;
   const rootNodes = toNodes(visibleTopLevel(ctx).map(resolveLink), highlight);

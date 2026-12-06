@@ -14,7 +14,6 @@ import { bindFirst } from "#shared/fp-bind.ts";
 import type { AdminLevel } from "#types";
 
 export interface AdminSurfaceContext {
-  readonly active: string;
   readonly adminLevel: AdminLevel;
   readonly builder: boolean;
   readonly enabledFeatures: EnabledFeatures;

@@ -10,6 +10,7 @@
 
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { STRIPE_CHECKOUT_EVENTS } from "#shared/stripe/webhook-events.ts";
 import type { PaymentProviderType } from "#types";
 
@@ -29,6 +30,8 @@ export type PaymentProviderMeta = {
     readonly live: readonly string[];
     readonly sandbox?: readonly string[];
   };
+  /** The settings key where this provider stores its secret credential. */
+  readonly credentialKey: string;
   /** Human-readable display name — radio label and prose. */
   readonly label: string;
   /** Whether one exact refund request may safely be repeated. A keyed
@@ -83,6 +86,7 @@ export const PAYMENT_PROVIDERS = {
       live: squareCheckoutOrigins("squareup.com"),
       sandbox: squareCheckoutOrigins("squareupsandbox.com"),
     },
+    credentialKey: CONFIG_KEYS.SQUARE_ACCESS_TOKEN,
     currencies: null,
     label: "Square",
     orderCarrier: "sealed-bundle",
@@ -96,6 +100,7 @@ export const PAYMENT_PROVIDERS = {
   stripe: {
     checkoutCompletedEventTypes: STRIPE_CHECKOUT_EVENTS,
     checkoutFormOrigins: { live: ["https://checkout.stripe.com"] },
+    credentialKey: CONFIG_KEYS.STRIPE_SECRET_KEY,
     currencies: null,
     label: "Stripe",
     orderCarrier: "sealed-bundle",
@@ -113,6 +118,7 @@ export const PAYMENT_PROVIDERS = {
     checkoutFormOrigins: {
       live: ["https://checkout.sumup.com", "https://pay.sumup.com"],
     },
+    credentialKey: CONFIG_KEYS.SUMUP_API_KEY,
     // Mirrors the SumUp SDK's Currency union.
     currencies: new Set([
       "BGN",
@@ -169,6 +175,12 @@ export const WEBHOOK_SIGNATURE_HEADERS: string[] = mapNotNullish(
 export const providerWebhook = (
   id: PaymentProviderType,
 ): PaymentProviderMeta["webhook"] => PAYMENT_PROVIDERS[id].webhook;
+
+/** The settings key where one provider keeps its secret credential. */
+export const providerCredentialKey = (id: PaymentProviderType): string => {
+  const meta: PaymentProviderMeta = PAYMENT_PROVIDERS[id];
+  return meta.credentialKey;
+};
 
 /** The origins one provider's hosted checkout posts to, in the environment
  * the site is set up for. A provider without its own sandbox checkout uses
