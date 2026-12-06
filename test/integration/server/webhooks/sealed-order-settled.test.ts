@@ -152,11 +152,18 @@ const OUTCOMES: [string, Outcome][] = [
     {
       before: blockBookingAndRefund,
       booked: null,
-      deliver: (shop, checkout) =>
-        Promise.all([
-          deliverPayment(shop, checkout),
-          deliverPayment(shop, checkout),
-        ]),
+      deliver: async (shop, checkout) => {
+        const refund = shop.fake.pauseNextRefund();
+        const first = deliverPayment(shop, checkout);
+        try {
+          await refund.reached;
+          const second = await deliverPayment(shop, checkout);
+          refund.release();
+          return [await first, second];
+        } finally {
+          refund.release();
+        }
+      },
       failsLoudly: true,
       keeps: "order",
       refunded: [2000],

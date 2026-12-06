@@ -54,6 +54,9 @@ export interface FakeStripe {
   ): Promise<{ body: string; signature: string }>;
   /** Stripe accepts each later refund, but does not finish it. */
   holdRefunds(): void;
+  /** Pause the next refund request until `release()` is called; `reached`
+   * resolves once the request arrives at the fake server. */
+  pauseNextRefund(): { reached: Promise<void>; release: () => void };
   /** The buyer pays at Stripe. No callback is sent, so the app learns of the
    * payment only when it reads the checkout. */
   pay(checkout: FakeCheckout): void;
@@ -139,6 +142,11 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
   let refusing = false;
   // single-assignment-ignore: the fake provider holds refund state
   let refundStatus: "pending" | "succeeded" = "succeeded";
+  // single-assignment-ignore: one-shot refund pause barrier
+  let refundGate: {
+    reached: PromiseWithResolvers<void>;
+    release: PromiseWithResolvers<void>;
+  } | null = null;
 
   const intentJson = (id: string) => {
     const captured = requireValue(
@@ -195,6 +203,12 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
     };
     // single-assignment-ignore: the fake provider keeps each refund
     refunds.push(asked);
+    if (refundGate !== null) {
+      const activeGate = refundGate;
+      refundGate = null;
+      activeGate.reached.resolve();
+      await activeGate.release.promise;
+    }
     if (refusing) {
       return Response.json(
         {
@@ -278,6 +292,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
   return {
     checkouts,
     close: async () => {
+      refundGate?.release.resolve();
       env[Symbol.dispose]();
       await server.shutdown();
     },
@@ -303,6 +318,15 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
     },
     holdRefunds: () => {
       refundStatus = "pending";
+    },
+    pauseNextRefund: () => {
+      const reached = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      refundGate = { reached, release };
+      return {
+        reached: reached.promise,
+        release: () => release.resolve(),
+      };
     },
     pay: (checkout) => {
       // single-assignment-ignore: the fake provider records the payment
