@@ -11,7 +11,13 @@ import { readOneRow, readRows } from "#db/read.ts";
 import type { Condition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { openNote, openNotes, sealNote } from "./sealing.ts";
@@ -32,7 +38,7 @@ const writeNote = async (
   note: string,
   name: SystemNoteName | null,
   transaction?: TxScope,
-): Promise<void> => {
+): Promise<boolean> => {
   if (name?.key === "") throw new Error("A named system note needs a key");
   // A named note is unique by its name: a replayed write is a no-op, so a
   // resumable flow can re-run its note step without a second copy landing.
@@ -48,11 +54,11 @@ const writeNote = async (
     },
     name === null ? {} : { or: "IGNORE" },
   );
-  if (transaction === undefined) {
-    await execute(statement);
-  } else {
-    await transaction.execute(statement);
-  }
+  const result =
+    transaction === undefined
+      ? await execute(statement)
+      : await transaction.execute(statement);
+  return result.rowsAffected === 1;
 };
 
 /**
@@ -61,21 +67,25 @@ const writeNote = async (
  * dump plus that key), and exists so a path with no owner session can write
  * it. Give the note an indexed name to make it once-only: its lifecycle can
  * then be managed — and replays dropped — without opening any note text.
+ * The answer says whether this call wrote the note, so a caller can do its
+ * own once-only work beside it.
  */
 export const createSystemNote = (
   target: NoteTarget,
   note: string,
   name?: SystemNoteName,
   transaction?: TxScope,
-): Promise<void> =>
+): Promise<boolean> =>
   writeNote("system", target, note, name ?? null, transaction);
 
 /** Record an operator's note, sealed with the owner public key. */
-export const createOwnerNote = (
+export const createOwnerNote = async (
   target: NoteTarget,
   note: string,
   transaction?: TxScope,
-): Promise<void> => writeNote("owner", target, note, null, transaction);
+): Promise<void> => {
+  await writeNote("owner", target, note, null, transaction);
+};
 
 /** The notes, under the name of their table. The conditions of a note target
  *  name their columns bare. */
@@ -92,15 +102,27 @@ const SEALED_NOTE = [
   "created",
 ] as const;
 
-/** The still-sealed rows matching a WHERE body, oldest first per record. Shared
- *  by every read so the column list and the ordering live in one place. */
-const noteRowsWhere = (where: readonly Condition[]): Promise<SystemNoteRow[]> =>
-  readRows<SystemNoteRow>(
+const noteRowsStatementWhere = (
+  where: readonly Condition[],
+): RowsStatement<SystemNoteRow> =>
+  typedSql<RowsStatement<SystemNoteRow>>(
     notes()
       .where(() => where)
       .orderBy((note) => [note.entityId, note.id])
       .pick(...SEALED_NOTE),
   );
+
+/** The still-sealed rows matching a WHERE body, oldest first per record. Shared
+ *  by every read so the column list and the ordering live in one place. */
+const noteRowsWhere = (where: readonly Condition[]): Promise<SystemNoteRow[]> =>
+  readRows<SystemNoteRow>(noteRowsStatementWhere(where));
+
+/** Typed statement for the sealed notes of one or more records of one kind. */
+export const noteRowsStatement = (
+  entity: NoteEntity,
+  ids: number[],
+): RowsStatement<SystemNoteRow> =>
+  noteRowsStatementWhere(noteTargets.whereMany(entity, ids));
 
 /**
  * The still-sealed rows for several records of one kind, oldest first. Cheap

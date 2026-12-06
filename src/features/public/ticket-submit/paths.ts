@@ -32,10 +32,10 @@ import {
   ticketPaymentBreakdown,
 } from "#shared/checkout-pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
+import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { KindAnswers } from "#shared/fp-bind.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
-import { computeListingTextAnswerIdMap } from "./parse.ts";
 
 export type PathParams = OrderSpan & {
   ctx: TicketCtx;
@@ -60,22 +60,15 @@ export const TICKETS_UNAVAILABLE_MESSAGE =
   "Sorry, some tickets are no longer available";
 
 /** Start the paid checkout. `placeOrder` runs this only after the
- * availability check passed. The encrypted free-text strings are created here,
- * so a rejected over-capacity submission never leaves orphaned plaintext rows. */
+ * availability check passed. */
 export const startTicketCheckout = async (
   request: Request,
   params: PaymentPathParams,
 ): Promise<CheckoutStart> => {
-  const { ctx, info, intent } = params;
-  const listingTextAnswerIds = await computeListingTextAnswerIdMap(ctx, info);
-  if (listingTextAnswerIds !== undefined) {
-    intent.listingTextAnswerIds = listingTextAnswerIds;
-    intent.textAnswers = Object.fromEntries(
-      info.textAnswers.map(({ questionId, text }) => [
-        String(questionId),
-        text,
-      ]),
-    );
+  const { info, intent } = params;
+  const { lineTextAnswers: lines, textAnswers: booking } = info;
+  if (booking.length > 0 || lines.length > 0) {
+    intent.textAnswers = { booking, ...(lines.length > 0 ? { lines } : {}) };
   }
   return startProviderCheckout(
     `ticket items=${intent.items.length}`,
@@ -190,9 +183,7 @@ export const reserveTicketOrder = async (
     : undefined;
   // The typed free text travels with the notification, because the
   // strings table seals it to the owner key, which no notification can spend.
-  const freeTexts = new Map(
-    info.textAnswers.map(({ questionId, text }) => [questionId, text]),
-  );
+  const freeTexts = heldFreeTexts(info.textAnswers, info.lineTextAnswers);
   await queueRegistrationSends(result.entries, {
     freeTexts,
     siteTokenIndex,

@@ -35,7 +35,6 @@ import {
   ExternalLinkKindSchema,
   type ExternalLinkWrite,
   type ExternalSource,
-  type ExternalSourceInput,
   type ExternalSourceLink,
 } from "#db/external-sources/types.ts";
 import { externalLinkUrl } from "#db/external-sources/url.ts";
@@ -47,7 +46,6 @@ import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { ExclusiveExternalTargetSchema } from "#shared/admin-api-external-sources.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -58,7 +56,6 @@ import {
   requireEntityField,
 } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -80,8 +77,10 @@ const parseLinkKind = (value: unknown): Result<ExternalLinkKind> => {
     : errorResult(`link_type must be one of: ${LINK_KIND_VALUES}`);
 };
 
-/** Trim and check the id before it is sealed or indexed. */
-const requiredExternalId = (body: Record<string, unknown>): Result<string> => {
+/** The external id a body carries: non-empty text of a bounded length. */
+export const requiredExternalId = (
+  body: Record<string, unknown>,
+): Result<string> => {
   const externalId = requireEntityField(body, "external_id", null);
   if (!externalId.ok) return externalId;
   return withinCaps(
@@ -90,11 +89,12 @@ const requiredExternalId = (body: Record<string, unknown>): Result<string> => {
   );
 };
 
-export type ApiExternalLink = { externalId: string; source: ExternalSource };
-
-/** An external ID is meaningful only with the source that assigned it. */
+/** The external id and source id that one body names, or none. */
 export const externalLinkReference = (body: Record<string, unknown>) => {
   const { external_id: rawId, external_source_id: sourceId } = body;
+  if (rawId === undefined && sourceId === undefined) {
+    return okResult(undefined);
+  }
   if (rawId === undefined || sourceId === undefined) {
     return errorResult("external_source_id and external_id go together");
   }
@@ -107,21 +107,6 @@ export const externalLinkReference = (body: Record<string, unknown>) => {
   return externalId.ok
     ? okResult({ externalId: externalId.value, sourceId })
     : externalId;
-};
-
-/** Read the source on the primary, including when the caller just added it. */
-export const parseExternalLink = async (
-  body: Record<string, unknown>,
-): Promise<Result<ApiExternalLink | undefined>> => {
-  if (body.external_id === undefined && body.external_source_id === undefined) {
-    return okResult(undefined);
-  }
-  const link = externalLinkReference(body);
-  if (!link.ok) return link;
-  const { externalId, sourceId } = link.value;
-  const source = await records.external_sources.findPrimary(sourceId);
-  if (source === null) return errorResult("Unknown external source");
-  return okResult({ externalId, source });
 };
 
 /** One link write: the record's kind, which one, and its id at the source. An
@@ -380,10 +365,7 @@ const handleLinkDelete = withExistingLink(async ({ body, link, source }) => {
   return jsonResponse({ status: "ok" });
 });
 
-export const externalSourceApiRoutes = recordApi<
-  (typeof ADMIN_API_RESOURCES)["external-sources"],
-  RecordShapeOf<ExternalSource, ExternalSourceInput>
->(externalSourceRecord, {
+export const externalSourceApiRoutes = recordApi(externalSourceRecord, {
   childHandlers: {
     links: {
       create: handleLinkCreate,

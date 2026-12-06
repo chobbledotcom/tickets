@@ -65,7 +65,7 @@ describe("the listing copy", () => {
     expect(
       contexts.map((context) => wordsOf(listingCopy(context)).join("|")),
     ).toEqual([
-      "attendees|ticket|ticket page|attendees|attendee|Tickets & Pricing|ticket|Ticket|tickets",
+      "customers|ticket|ticket page|customers|customer|Tickets & Pricing|ticket|Ticket|tickets",
       "items|order confirmation|listing page|buyers|buyer|Items & Pricing|item|Item|items",
       "items|order confirmation|listing page|customers|customer|Items & Pricing|item|Item|items",
       "donations|receipt|listing page|donors|donor|Donations & Pricing|donation|Donation|donations",

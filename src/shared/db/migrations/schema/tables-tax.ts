@@ -1,8 +1,9 @@
+// effects: pure
 import { sql } from "#db/sql.ts";
 import { TAX_STATE_KINDS } from "#shared/tax/transitions.ts";
 import { attendeeIdColumn } from "./columns.ts";
 import { checked, oneOf, text, wholeNumber } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import { declaredTables, plainIndex } from "./types.ts";
 
 export const taxTables = declaredTables([
   [
@@ -28,10 +29,12 @@ export const taxTables = declaredTables([
           name: "idx_booking_tax_assessments_event",
           unique: true,
         },
-        {
-          columns: ["attendee_id", "booking_group", "revision"],
-          name: "idx_booking_tax_assessments_attendee",
-        },
+        plainIndex(
+          "idx_booking_tax_assessments_attendee",
+          "attendee_id",
+          "booking_group",
+          "revision",
+        ),
       ],
     },
   ],

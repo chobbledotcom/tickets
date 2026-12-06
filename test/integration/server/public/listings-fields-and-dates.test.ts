@@ -244,7 +244,7 @@ describeWithEnv(
           maxAttendees: 100,
           name: "Closed Listing",
         });
-        await assertPublicHtml("/listings", "Registration Closed");
+        await assertPublicHtml("/listings", "Closed");
       });
 
       test("shows listing location when set", async () => {

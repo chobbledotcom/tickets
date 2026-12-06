@@ -49,7 +49,7 @@ describeWithEnv(
           200,
           "Recalculate:",
           "Current",
-          "From attendee data",
+          "From customer data",
           'value="bookedQuantity"',
           ">9<",
           ">2<",

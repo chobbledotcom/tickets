@@ -14,10 +14,9 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 
 /** A signed cart line: `e` is the listing, `k`/`r` mark a package path. */
 const line = (listingId: number, groupId?: number): BookingItem =>
-  (groupId === undefined
+  groupId === undefined
     ? { e: listingId, p: 500, q: 1 }
-    : { e: listingId, k: "p", p: 500, q: 1, r: groupId }) as BookingItem;
-
+    : { e: listingId, k: "p", p: 500, q: 1, r: groupId };
 const itemsFor = (items: BookingItem[]): ValidatedItem[] =>
   items.map((item) => ({
     expectedPrice: item.p,
@@ -26,7 +25,7 @@ const itemsFor = (items: BookingItem[]): ValidatedItem[] =>
     name: `Listing ${item.e}`,
   }));
 
-const INTENT: BookingIntent = bookingIntent([]);
+const INTENT: BookingIntent = bookingIntent([line(1)]);
 
 describe("placeholder bookings for a payment we could not honour", () => {
   describe("what each ghost row holds", () => {

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure data shapes for the site-pages functional core. This module imports
  * nothing but domain types — every

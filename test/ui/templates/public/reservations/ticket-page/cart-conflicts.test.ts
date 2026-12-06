@@ -13,7 +13,6 @@ const hiddenPackage = () => [
   pagePackage(7, [1], {
     hideListings: true,
     name: "Mystery Box",
-    slug: "mystery",
   }),
 ];
 
@@ -65,7 +64,7 @@ describe("ticketPage (cart conflict notes)", () => {
     });
     assertStringIncludes(
       html,
-      "'Near' and 'Far' do not share an available date. Book them separately.",
+      "'Near' and 'Far' do not share an available date. Order them separately.",
     );
   });
 
@@ -76,7 +75,7 @@ describe("ticketPage (cart conflict notes)", () => {
     });
     assertStringIncludes(
       html,
-      "'Short' and 'Long' do not share a booking length. Book them separately.",
+      "'Short' and 'Long' do not share a length. Order them separately.",
     );
   });
 
@@ -118,7 +117,7 @@ describe("ticketPage (concealed cart conflict items)", () => {
     });
     assertStringIncludes(
       html,
-      "'Short' and 'Long' do not share a booking length. Book them separately.",
+      "'Short' and 'Long' do not share a length. Order them separately.",
     );
   });
 
@@ -128,6 +127,6 @@ describe("ticketPage (concealed cart conflict items)", () => {
       packages: hiddenPackage(),
       slugs: ["mystery", "long1"],
     });
-    assert(!html.includes("do not share a booking length"));
+    assert(!html.includes("do not share a length"));
   });
 });

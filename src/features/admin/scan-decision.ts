@@ -1,3 +1,4 @@
+// effects: pure
 /** The heart of every scan: given one ticket's rows, decide what a door's
  * scan admits. Pure data-in/data-out. The routes in scanner.ts turn the
  * decision into responses and writes, so every door (one listing or a whole

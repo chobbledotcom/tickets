@@ -261,7 +261,6 @@ describe("pagePackageBundleLimit", () => {
         treePackage(5, [1], { quantities: new Map([[1, 2]]) }),
         treePackage(6, [2]),
       ],
-      slugs: ["pkg5s", "pkg6s", "cd34e"],
     });
     const pkg = treePackage(5, [1], { quantities: new Map([[1, 2]]) });
     const page = packageLimitInfo(
@@ -280,7 +279,6 @@ describe("pagePackageBundleLimit", () => {
     const tree = buildBookingTree({
       listings: [tl(3, 5)],
       packages: [treePackage(5, [])],
-      slugs: ["cd34e"],
     });
     expect(
       pagePackageBundleLimit(

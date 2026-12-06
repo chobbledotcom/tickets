@@ -146,6 +146,12 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-11-21_listing_sort_order",
     () => import("./2026-11-21_listing_sort_order.ts"),
   ),
+  // The whole order of a Stripe or Square checkout rests in a sealed row, and
+  // the provider's metadata holds only the key that opens it.
+  entry(
+    "2026-11-22_checkout_bundles",
+    () => import("./2026-11-22_checkout_bundles.ts"),
+  ),
   // Redirects from a missing page to a new address. The count of redirects
   // rides in the settings, so no page reads the table to show it.
   entry("2026-11-23_redirects", () => import("./2026-11-23_redirects.ts")),
@@ -157,11 +163,34 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   // Customer reviews: a sealed row per review, with a unique blind index over
   // the review URL.
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
+  // A free-text question can ask once for each booked listing. The answer of
+  // one listing names its booking row.
+  entry(
+    "2026-11-27_question_answer_level",
+    () => import("./2026-11-27_question_answer_level.ts"),
+  ),
+  // Attendee lists seek the sites of their plan buyers.
+  entry(
+    "2026-11-29_built_site_buyer_index",
+    () => import("./2026-11-29_built_site_buyer_index.ts"),
+  ),
   // A review can name the product, category, news post, or page it is about.
   entry("2026-11-30_review_uses", () => import("./2026-11-30_review_uses.ts")),
+  // An external source can link to a review as well as an attendee.
   entry(
     "2026-12-03_external_review_links",
     () => import("./2026-12-03_external_review_links.ts"),
+  ),
+  // The optional words on a listing's public booking button.
+  entry(
+    "2026-12-04_listing_book_now_text",
+    () => import("./2026-12-04_listing_book_now_text.ts"),
+  ),
+  // Backfill booking-level answer snapshots for bookings made before
+  // answers_at_booking existed, so reads need no legacy fallback.
+  entry(
+    "2026-12-05_backfill_answers_at_booking",
+    () => import("./2026-12-05_backfill_answers_at_booking.ts"),
   ),
 ];
 /* jscpd:ignore-end */

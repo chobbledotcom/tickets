@@ -1,22 +1,25 @@
 import { logActivity } from "#db/activity-log.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type {
+  DesiredListingLine,
+  ListingAttendeeRow,
+} from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
+import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
+import { creationWorkInOrder } from "#db/attendees/create-batch.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
+import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { t } from "#i18n";
 import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
 import {
   ATTENDEE_FORM_ID,
   type ParsedAttendeeForm,
-  receiptsOf,
   toCreateInput,
-  toDesiredLines,
   toLedgerOrder,
 } from "#routes/admin/attendee-form-model.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
@@ -30,7 +33,7 @@ import { redirect } from "#routes/response.ts";
 import { createdBookingEntries } from "#shared/booking.ts";
 import {
   apiCreateLedgerPoster,
-  remainingBalanceOf,
+  NO_RECEIPTS,
 } from "#shared/checkout-complete.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
@@ -61,7 +64,7 @@ const savedRedirect = (
   });
 
 /** The submitted logistics assignment plan, or null when logistics is off. */
-type LogisticsPlan = {
+export type LogisticsPlan = {
   split: boolean;
   perListing: Map<number, LogisticsAssignment>;
 } | null;
@@ -85,21 +88,24 @@ export const applyCreate = async (
     return { ok: false, saveError: t("attendee_form.error_no_lines") };
   }
   // Admin manual add can deliberately overbook (a warning shows, the system
-  // does not block). The poster records the sale legs at the lines' prices
-  // plus the payment and adjustment legs in the same create transaction. The
-  // input carries the projected net as remainingBalance, so the attendee owes
-  // the tax-inclusive total minus what was paid or written off.
-  const receipts = receiptsOf(parsed);
-  const order = toLedgerOrder(parsed, receipts.adjustments);
+  // does not block). The poster records the sale legs at the lines' prices in
+  // the same create transaction, so the attendee owes the tax-inclusive total.
+  // Money received later goes through the Ledger tab.
+  const order = toLedgerOrder(parsed);
+  // The form takes no answers, but the record keeps the questions asked.
+  const answerWork = await answersCreationWork(
+    null,
+    input.bookings.map(({ listingId }) => listingId),
+  );
   const createResult = await attendeesApi.createAttendeeAtomic(
     {
       ...input,
       allowOverbook: true,
       emailPending: emailPendingForAdminLines(parsed.lines.map(adminLineSend)),
-      remainingBalance: remainingBalanceOf(order, receipts),
+      remainingBalance: order.tax.total,
       source: "admin",
     },
-    apiCreateLedgerPoster(order, receipts),
+    creationWorkInOrder(apiCreateLedgerPoster(order, NO_RECEIPTS), answerWork),
   );
   if (!createResult.success) {
     return { ok: false, saveError: t("attendee_form.error_capacity") };
@@ -114,7 +120,7 @@ export const applyCreate = async (
   // stays the only create line.
   queueManualAddWebhooks(createdBookingEntries(attendees, listingsById));
   await logActivity(
-    `Attendee '${parsed.name}' added manually`,
+    `Customer '${parsed.name}' added manually`,
     firstListingId,
     newId,
   );
@@ -129,6 +135,7 @@ export const applyCreate = async (
 };
 
 const EDIT_SAVE_ERRORS = {
+  answers_held: "attendee_form.error_answers_held",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
   subscription_live: "error.subscription_live",
@@ -139,11 +146,12 @@ export const applyEdit = async (
   attendeeId: number,
   parsed: ParsedAttendeeForm,
   attendee: Attendee,
-  questions: QuestionWithAnswers[],
-  answers: AttendeeAnswerSet,
+  desired: DesiredListingLine[],
+  answers: AttendeeAnswerSet | null,
   logisticsPlan: LogisticsPlan,
   existingByKey: Map<string, ListingAttendeeRow>,
   taxPlan: TaxSavePlan,
+  removedLineAnswers: RemovedLineAnswers,
 ): Promise<SaveOutcome> => {
   // Block marking an assigned built-site line no-quantity (no release path here).
   if (
@@ -164,15 +172,15 @@ export const applyEdit = async (
     return { ok: false, saveError: t("attendee_form.error_paid_no_qty") };
   }
 
-  const desired = toDesiredLines(parsed);
   const outcome = await saveAttendeeEdit({
-    activity: `Attendee '${parsed.name}' updated`,
-    answers: questions.length > 0 ? answers : null,
+    activity: `Customer '${parsed.name}' updated`,
+    answers,
     attendee,
     contact: parsed,
     desired,
     existingByKey,
     extraWork: [],
+    removedLineAnswers,
     statusId: parsed.statusId,
     taxPlan,
   });

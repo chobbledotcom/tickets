@@ -9,7 +9,8 @@ import {
   getListingsByGroupId,
 } from "#db/groups.ts";
 import { newListingValues } from "#db/listings/records.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { buildDuplicateListingInput } from "#shared/listings-actions.ts";

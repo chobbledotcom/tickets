@@ -37,6 +37,7 @@ import { ensureJscpd } from "./jscpd/install.ts";
 import { scanOptions } from "./jscpd/options.ts";
 import {
   describeWorstFamily,
+  pairsTouchingTree,
   rankCloneFamilies,
   readClonePairs,
 } from "./jscpd/worst.ts";
@@ -65,7 +66,11 @@ const { code } = await new Deno.Command(await ensureJscpd(), {
   args: options.args,
 }).spawn().status;
 
-const pairs = readClonePairs(JSON.parse(await Deno.readTextFile(report)));
+const rawPairs = readClonePairs(JSON.parse(await Deno.readTextFile(report)));
+const pairs =
+  options.focusTree === undefined
+    ? rawPairs
+    : pairsTouchingTree(rawPairs, projectRoot, options.focusTree);
 const worstLines = describeWorstFamily(
   options.config,
   rankCloneFamilies(pairs),

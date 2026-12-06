@@ -1,3 +1,4 @@
+// effects: pure
 /** The schema pieces the admin API write bodies share. A field is declared
  *  once as its create view and its update view. Each view carries the wire
  *  message its route answers. Valibot names a missing object key itself, so

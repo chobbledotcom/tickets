@@ -13,7 +13,7 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { CatalogSourceListing } from "#shared/external-order.ts";
 import type { Listing } from "#types";
 
@@ -42,9 +42,23 @@ const OFFER_FLAG_COLUMNS = [
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
-/** Read the id, name and active flag of every listing, for item pickers. */
-export const getAllListingOptions = (): Promise<ListingOption[]> =>
-  readRows(listingsInIdOrder.pick("id", "name", "active"));
+/** Read the choices and their sort fields for the admin item picker. */
+export const getAllListingLinkOptions = () =>
+  readRows(
+    listingsInIdOrder.pick(
+      "id",
+      "name",
+      "active",
+      "sortOrder",
+      "listingType",
+      "date",
+      "bookableDays",
+      "customisableDays",
+      "durationDays",
+      "maximumDaysAfter",
+      "minimumDaysBefore",
+    ),
+  );
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (

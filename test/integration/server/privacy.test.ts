@@ -99,7 +99,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
     });
 
     test("says contact details stay in the encrypted booking, not just the code", async () => {
-      await expectPrivacyPageSays("stay with the booking, kept encrypted");
+      await expectPrivacyPageSays("stay with the order, kept encrypted");
     });
 
     test("does not show an empty payment-work queue", async () => {
@@ -142,7 +142,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expectIncludesAll(html, [
         "Outstanding payment work",
         `href="/admin/attendees/${attendee.id}"`,
-        `Open attendee ${attendee.id}`,
+        `Open customer ${attendee.id}`,
       ]);
       expect((await adminGet(`/admin/attendees/${attendee.id}`)).status).toBe(
         200,

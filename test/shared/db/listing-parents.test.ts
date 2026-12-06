@@ -11,7 +11,8 @@ import {
   type TouchingEdge,
 } from "#db/listing-parents.ts";
 import { deleteListing } from "#db/listings/delete.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { t } from "#i18n";
 import type { EdgeListing } from "#shared/listing-parents-rules.ts";
 import { edgeListing } from "#test/shared/listing-parents-rules/helpers.ts";

@@ -13,7 +13,7 @@ import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
 import { getReviewsForItem } from "#db/reviews.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";

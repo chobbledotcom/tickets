@@ -23,7 +23,12 @@ import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { CountRow } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
@@ -119,13 +124,19 @@ export const statusDeleteProspects = async (
 }> => {
   const status = requireValue(
     await getAttendeeStatus(id),
-    `Attendee status ${id} does not exist`,
+    `Customer status ${id} does not exist`,
   );
   const others = (await attendeeStatuses.getAll()).filter(
     (other) => other.id !== id,
   );
   return { blocker: statusDeleteBlocker(status, others.length > 0), others };
 };
+
+/** Typed statement reading every status in list order, for batched reads. */
+export const attendeeStatusesStatement = (): RowsStatement<AttendeeStatus> =>
+  typedSql<RowsStatement<AttendeeStatus>>(
+    from(tables.attendee_statuses).sortedBy("sortOrder", "id").everyColumn(),
+  );
 
 /** Every status in its list order, cached for the request. Only `name` is
  * encrypted, and its codec decrypts it. */
@@ -158,7 +169,7 @@ const getFlaggedStatus =
   async (): Promise<AttendeeStatus> =>
     requireValue(
       await findStatus((item) => item[flag]),
-      `No attendee status has the required ${columnName(flag)} flag`,
+      `No customer status has the required ${columnName(flag)} flag`,
     );
 
 /** The status new public bookings start in. */
@@ -211,7 +222,7 @@ const getCurrentDefaults = async (
   id: number,
 ): Promise<DefaultRow> => {
   const [current] = resultRows(await tx.execute(statusDefaults(id)));
-  if (!current) throw new Error(`Attendee status ${id} does not exist`);
+  if (!current) throw new Error(`Customer status ${id} does not exist`);
   return current;
 };
 
@@ -367,7 +378,7 @@ const reassignHeldAttendees = async (
     }),
   );
   await logActivity(
-    `${held} attendee(s) moved from status '${names.fromName}' to '${names.toName}'`,
+    `${held} customer(s) moved from status '${names.fromName}' to '${names.toName}'`,
     null,
     null,
     tx,

@@ -1,3 +1,4 @@
+// effects: pure
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { t } from "#i18n";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";

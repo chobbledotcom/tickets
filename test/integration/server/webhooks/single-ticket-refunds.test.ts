@@ -5,7 +5,10 @@ import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import {
   signedMeta,
   signMeta,
@@ -30,12 +33,7 @@ describeWithEnv(
   { db: true },
   () => {
     test("single-ticket is kept and refunded when price changed since checkout", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       // amountTotal (1200) differs from expectedPrice (1000 * 1 = 1000)
       // Price changed after checkout was created — should refund
@@ -72,12 +70,7 @@ describeWithEnv(
     });
 
     test("single-ticket redirect keeps the booking and shows the refund message when price changed", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       // amountTotal (800) differs from expectedPrice (1000 * 1 = 1000)
       // Price decreased after checkout was created — should refund
@@ -138,12 +131,7 @@ describeWithEnv(
     });
 
     test("webhook single-ticket fails loudly when metadata email is not a string", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       await expectWebhookRejected(
         checkoutSessionEvent({

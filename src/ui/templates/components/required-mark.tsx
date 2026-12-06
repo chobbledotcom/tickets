@@ -1,3 +1,4 @@
+// effects: pure
 /** The mark beside a required field's label. The visible star is decoration.
  *  The hidden word names the requirement for a screen reader. */
 

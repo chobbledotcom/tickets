@@ -7,7 +7,8 @@ import {
   answerModifierQuantities,
   resolveModifiers,
 } from "#db/modifier-resolve.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import type { BookingIntent, ModifierRef } from "#shared/booking-intent.ts";
@@ -90,14 +91,15 @@ const rebuildFromMetadata = async (
             VALUES (${await hashEmail(buyer.email)}, ${ctx.visits})
             ON CONFLICT(contact_hash) DO UPDATE SET visits = excluded.visits`);
   }
+  const [first, ...rest] = items.map((item) => ({
+    e: item.listingId,
+    p: item.unitPrice * item.quantity,
+    q: item.quantity,
+  }));
   const intent: BookingIntent = {
     ...buyer,
     date: null,
-    items: items.map((item) => ({
-      e: item.listingId,
-      p: item.unitPrice * item.quantity,
-      q: item.quantity,
-    })),
+    items: [first!, ...rest],
     modifiers: fromMetadata,
   };
   return (await loadPaidOrderSnapshot("pricing-consistency", intent))

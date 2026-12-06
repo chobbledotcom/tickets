@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /**
@@ -13,6 +14,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { closeAdminModal } from "#src/ui/client/admin/modal.ts";
 import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";
 import {
+  cloneContent,
   createButton,
   createHiddenInput,
   createThumbnail,
@@ -94,7 +96,7 @@ const chosenItem = (
   const item = document.createElement("li");
   item.className = "listing-images-item";
   item.dataset.imageId = String(choice.id);
-  item.append(parts.handle.content.cloneNode(true));
+  item.append(cloneContent(parts.handle.content));
   if (choice.thumb !== "") {
     item.append(createThumbnail(choice.thumb, "lazy"));
   }

@@ -10,7 +10,8 @@ import {
   zaraAliceRows,
 } from "#test/ui/templates/attendee-table/shared.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { testAttendee, testRadioQuestion } from "#test-utils/factories.ts";
+import { testAttendee } from "#test-utils/factories.ts";
+import { testRadioQuestion } from "#test-utils/factories-questions.ts";
 
 attendeeTableSuite(() => {
   describe("component", () => {
@@ -33,7 +34,7 @@ attendeeTableSuite(() => {
       );
 
       expectIncludesAll(html, [
-        "<thead><tr><th>Registered</th><th>Phone</th><th>Ticket</th></tr></thead>",
+        "<thead><tr><th>Ordered</th><th>Phone</th><th>Order</th></tr></thead>",
         "<td>2026</td>",
         'href="tel:+12345678900"',
         '<a href="https://tickets.example.test/t/custom-token">custom-token</a>',
@@ -129,9 +130,9 @@ attendeeTableSuite(() => {
         }),
       );
 
-      assertStringIncludes(translated, '<td colspan="1">No attendees yet</td>');
+      assertStringIncludes(translated, '<td colspan="1">No customers yet</td>');
       assertStringIncludes(custom, '<td colspan="1">Pick a day</td>');
-      assert(!custom.includes("No attendees yet"));
+      assert(!custom.includes("No customers yet"));
     });
   });
 });

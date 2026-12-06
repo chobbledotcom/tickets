@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What one recovery check amounted to, as the event that moves its row.
  *

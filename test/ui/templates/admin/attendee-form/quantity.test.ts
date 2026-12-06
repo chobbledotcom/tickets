@@ -272,7 +272,7 @@ describeWithEnv(
         );
 
         const html = await expectHtmlResponse(response, 200);
-        assertStringIncludes(html, "Refund this booking's payment");
+        assertStringIncludes(html, "Refund this order's payment");
         // The paid line is untouched (not dropped/replaced by a ghost).
         expect(await readLine(attendeeId, listing.id)).toMatchObject({
           price_paid: 1500,

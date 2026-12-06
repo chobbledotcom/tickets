@@ -1,20 +1,24 @@
 import { beforeAll, describe } from "@std/testing/bdd";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { testAttendee } from "#test-utils/factories.ts";
-import type { AttendeeTableRow } from "#types";
+import type { Attendee } from "#types";
 
 export const ALLOWED_DOMAIN = "example.com";
 
 /** A table row whose line is its whole booking, unless `booking` says more. */
 export const makeRow = (
-  overrides: Partial<AttendeeTableRow> = {},
+  overrides: Partial<Omit<AttendeeTableRow, "attendee">> & {
+    attendee?: Attendee;
+  } = {},
 ): AttendeeTableRow => {
   const attendee = overrides.attendee ?? testAttendee();
   return {
     attendee,
     booking: { checked_in: attendee.checked_in, quantity: attendee.quantity },
+    line: attendee,
     listings: [{ id: 1, name: "Test Listing" }],
     ...overrides,
   };

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared template blocks for the Site tab's content editors (Pages, News):
  * the pre-filled edit form.

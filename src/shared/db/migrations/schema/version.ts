@@ -1,6 +1,8 @@
+// effects: pure
 /** Schema version label and the migrations bookkeeping table name. */
 
-export const LATEST_UPDATE = "Allow external sources to link to reviews.";
+export const LATEST_UPDATE =
+  "Backfill booking-level answer snapshots for older bookings.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

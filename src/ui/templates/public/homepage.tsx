@@ -1,14 +1,15 @@
+// effects: pure
 import type { TicketListing } from "#booking/model.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Badge } from "#templates/components/badge.tsx";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
 import type { Group } from "#types";
@@ -144,10 +145,19 @@ const plainCta = (
   unavailable,
 });
 
+/** The words on a public booking button. The listing's own text wins over
+ *  the site text. Blank text in both falls back to the built-in words. */
+const bookingButtonText = (
+  listingText: string,
+  siteText: string,
+  fallback: string,
+): string => escapeHtml(listingText.trim() || siteText.trim() || fallback);
+
 const renderListingCardCta = (
   info: TicketListing,
   childState: ChildCardState,
   dateState: CardDateState,
+  siteText: string,
 ): CardCta => {
   const { listing, isSoldOut, isClosed } = info;
   if (isSoldOut) return unavailableBadgeCta(t("public.sold_out"));
@@ -176,9 +186,11 @@ const renderListingCardCta = (
       true,
     );
   }
-  const bookLabel = listing.purchaseOnly
-    ? t("public.buy_now")
-    : t("public.book_now");
+  const bookLabel = bookingButtonText(
+    listing.bookNowText,
+    siteText,
+    listing.purchaseOnly ? t("public.buy_now") : t("public.book_now"),
+  );
   const dateQuery =
     dateState.kind === "serves"
       ? `?date=${encodeURIComponent(dateState.date)}`
@@ -218,6 +230,7 @@ interface CardPageState {
   childStateOf: (id: number) => ChildCardState;
   dateFilter: DailyDateFilter | null;
   info: TicketListing;
+  siteText: string;
 }
 
 /** Renders one listing's card in the layout the page asked for. */
@@ -228,19 +241,20 @@ type CardRenderer = (
   childStateOf: (id: number) => ChildCardState,
   dateFilter: DailyDateFilter | null,
   attributesByListing: ListingAttributesById,
+  siteText: string,
 ) => (info: TicketListing) => RenderedCard;
 
 /** Build a card renderer: the page's state first, then each listing. Both
  *  card layouts share this shape, so the curry lives once. */
 const cardRenderer =
   (body: CardBody): CardRenderer =>
-  (childStateOf, dateFilter, attributesByListing) =>
+  (childStateOf, dateFilter, attributesByListing, siteText) =>
   (info) =>
-    body({ attributesByListing, childStateOf, dateFilter, info });
+    body({ attributesByListing, childStateOf, dateFilter, info, siteText });
 
 /** Render one listing card. */
 const renderListingCard = cardRenderer(
-  ({ info, childStateOf, dateFilter, attributesByListing }) => {
+  ({ info, childStateOf, dateFilter, attributesByListing, siteText }) => {
     const { listing } = info;
     const linesHtml = cardDetailLinesHtml(
       listing,
@@ -258,6 +272,7 @@ const renderListingCard = cardRenderer(
       info,
       childStateOf(listing.id),
       cardDateState(info, dateFilter),
+      siteText,
     );
 
     const proseHtml = `<div class="prose"><h2>${escapeHtml(
@@ -295,29 +310,40 @@ const galleryCardImageHtml = (listing: TicketListing["listing"]): string =>
  *  link, while every non-bookable state keeps the card but swaps the link
  *  for its status note. No description: the gallery is an index — the long
  *  form stays on the listing's own page. */
-const renderGalleryCard = cardRenderer(({ info, childStateOf, dateFilter }) => {
-  const { listing } = info;
-  const dateState = cardDateState(info, dateFilter);
-  const cta = renderListingCardCta(info, childStateOf(listing.id), dateState);
-  const body = cardInner({
-    detailHtml: galleryDetailHtml(listing),
-    imageHtml: galleryCardImageHtml(listing),
-    name: listing.name,
-  });
-  const dateQuery =
-    cta.bookable && dateState.kind === "serves"
-      ? `?date=${encodeURIComponent(dateState.date)}`
-      : "";
-  const html = cta.bookable
-    ? `<a class="card" href="/ticket/${escapeHtml(listing.slug)}${dateQuery}">${body}</a>`
-    : `<div class="card">${body}${cta.html}</div>`;
-  return { html, unavailable: cta.unavailable };
-});
+const renderGalleryCard = cardRenderer(
+  ({ info, childStateOf, dateFilter, siteText }) => {
+    const { listing } = info;
+    const dateState = cardDateState(info, dateFilter);
+    const cta = renderListingCardCta(
+      info,
+      childStateOf(listing.id),
+      dateState,
+      siteText,
+    );
+    const body = cardInner({
+      detailHtml: galleryDetailHtml(listing),
+      imageHtml: galleryCardImageHtml(listing),
+      name: listing.name,
+    });
+    const dateQuery =
+      cta.bookable && dateState.kind === "serves"
+        ? `?date=${encodeURIComponent(dateState.date)}`
+        : "";
+    const html = cta.bookable
+      ? `<a class="card" href="/ticket/${escapeHtml(listing.slug)}${dateQuery}">${body}</a>`
+      : `<div class="card">${body}${cta.html}</div>`;
+    return { html, unavailable: cta.unavailable };
+  },
+);
 
 /** Render one group card (same style as a listing card). A package that's
  *  sold out for the searched date shows the same red "Sold Out" badge,
  *  inside its `.prose` block, instead of a Book link that could only fail. */
-const renderGroupCard = (group: Group, soldOut: boolean): string => {
+const renderGroupCard = (
+  group: Group,
+  soldOut: boolean,
+  siteText: string,
+): string => {
   const descriptionHtml = group.description
     ? renderMarkdown(group.description)
     : "";
@@ -332,7 +358,7 @@ const renderGroupCard = (group: Group, soldOut: boolean): string => {
     ? `<p><strong>${t("public.registration_closed")}</strong></p>`
     : `<p><a class="btn" href="/ticket/${escapeHtml(
         group.slug,
-      )}">${t("public.book_now")}</a></p>`;
+      )}">${bookingButtonText("", siteText, t("public.book_now"))}</a></p>`;
 
   return `<div class="prose"><h2>${escapeHtml(
     group.name,
@@ -373,8 +399,11 @@ export const homepagePage = (
   // Packages are sold as bundles, so they lead the page under their own heading;
   // regular groups and individual listings follow together. Each set is sorted by
   // decrypted name in app code (SQL can't order the encrypted column).
+  const siteText = settings.listingDefaults.bookNowText ?? "";
   const renderGroupCards = (gs: Group[]): string =>
-    joinStrings(gs.map((g) => renderGroupCard(g, soldOutPackageIds.has(g.id))));
+    joinStrings(
+      gs.map((g) => renderGroupCard(g, soldOutPackageIds.has(g.id), siteText)),
+    );
   const packageGroups = groups
     .filter((g) => g.isPackage)
     .toSorted(compareGroupsByName);
@@ -396,8 +425,13 @@ export const homepagePage = (
       : partition((g: Group) => !soldOutPackageIds.has(g.id))
   )(packageGroups);
   const renderCard = galleryView
-    ? renderGalleryCard(childStateOf, dateFilter, attributesByListing)
-    : renderListingCard(childStateOf, dateFilter, attributesByListing);
+    ? renderGalleryCard(childStateOf, dateFilter, attributesByListing, siteText)
+    : renderListingCard(
+        childStateOf,
+        dateFilter,
+        attributesByListing,
+        siteText,
+      );
   const listingCards = listings.map(renderCard);
   const [availableCards, unavailableCards] = (
     requestedDate === null

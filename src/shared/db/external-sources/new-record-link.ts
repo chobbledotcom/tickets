@@ -12,7 +12,7 @@ import { insertInto } from "#db/write.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
 import { externalLinkIndex } from "./queries.ts";
-import type { ExternalLinkTarget } from "./target.ts";
+import { type ExternalLinkTarget, externalLinkTargets } from "./target.ts";
 import type { ExternalLinkKind } from "./types.ts";
 
 /** Another write linked a record to this external id first. */
@@ -63,3 +63,17 @@ export const linkNewRecord = async (
   );
   if (!(await executeChangedRowIn(tx, statement))) throw new ExternalIdTaken();
 };
+
+/** Link a new attendee to its external id in the create transaction. */
+export const linkNewAttendee = (
+  tx: TxScope,
+  sourceId: number,
+  externalId: string,
+  attendeeId: number,
+): Promise<void> =>
+  linkNewRecord(
+    tx,
+    sourceId,
+    externalId,
+    externalLinkTargets.of("attendee")(attendeeId),
+  );

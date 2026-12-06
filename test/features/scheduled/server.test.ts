@@ -12,18 +12,11 @@ import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 import {
   expectScheduledResponse,
+  scheduledRequest as scheduled,
   scheduledAuthorization,
   TEST_SCHEDULED_KEY,
 } from "#test-utils/scheduled.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
-
-const scheduled = (key = TEST_SCHEDULED_KEY): Promise<Response> =>
-  serveFromBunny(
-    mockRequest("/scheduled", {
-      headers: scheduledAuthorization(key),
-      method: "POST",
-    }),
-  );
 
 describeWithEnv(
   "server (scheduled maintenance)",

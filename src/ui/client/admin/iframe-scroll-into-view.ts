@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Scroll parent page so the iframe is visible on checkout and success pages.

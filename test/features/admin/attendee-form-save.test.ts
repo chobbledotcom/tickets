@@ -120,7 +120,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     await expectHtmlResponse(
       response,
       200,
-      "Book at least one listing before saving",
+      "Add at least one listing before saving",
     );
   });
 

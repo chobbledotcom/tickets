@@ -1,3 +1,4 @@
+// effects: pure
 /** Attendee, booking, payment, and activity tables. */
 
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
@@ -25,7 +26,7 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { type Column, declaredTables } from "./types.ts";
+import { type Column, declaredTables, plainIndex } from "./types.ts";
 
 /** The plan Stripe reported at subscription time, with the VAT inside each
  * payment. A later listing edit never changes it. */
@@ -49,12 +50,7 @@ export const attendeeTables = declaredTables([
         ["is_reservation", wholeNumberStartingAtZero],
         ["reservation_amount", defaulted(text, "0")],
       ],
-      indexes: [
-        {
-          columns: ["sort_order"],
-          name: "idx_attendee_statuses_sort_order",
-        },
-      ],
+      indexes: [plainIndex("idx_attendee_statuses_sort_order", "sort_order")],
     },
   ],
 
@@ -91,10 +87,7 @@ export const attendeeTables = declaredTables([
         ["phone_index", textStartingBlank],
       ],
       indexes: [
-        {
-          columns: ["kind"],
-          name: "idx_attendees_kind",
-        },
+        plainIndex("idx_attendees_kind", "kind"),
         {
           columns: ["kind"],
           name: "idx_attendees_pending_flags",
@@ -105,14 +98,8 @@ export const attendeeTables = declaredTables([
           name: "idx_attendees_ticket_token_index",
           unique: true,
         },
-        {
-          columns: ["status_id"],
-          name: "idx_attendees_status_id",
-        },
-        {
-          columns: ["phone_index"],
-          name: "idx_attendees_phone_index",
-        },
+        plainIndex("idx_attendees_status_id", "status_id"),
+        plainIndex("idx_attendees_phone_index", "phone_index"),
       ],
     },
   ],
@@ -181,43 +168,44 @@ export const attendeeTables = declaredTables([
           name: "idx_listing_attendees_listing_attendee_start",
           unique: true,
         },
-        {
-          columns: ["attendee_id", "listing_id"],
-          name: "idx_listing_attendees_attendee_listing",
-        },
+        plainIndex(
+          "idx_listing_attendees_attendee_listing",
+          "attendee_id",
+          "listing_id",
+        ),
         // Overlap queries filter `start_at < dayEnd AND end_at > dayStart`
         // where both bounds are in the future. With end_at first, the index
         // range scan skips historical rows (end_at in the past) instead of
         // visiting every row ever booked and rejecting on the residual
         // predicate — per-day capacity SUMs stay O(active rows).
-        {
-          columns: ["listing_id", "end_at", "start_at"],
-          name: "idx_listing_attendees_listing_end_start",
-        },
+        plainIndex(
+          "idx_listing_attendees_listing_end_start",
+          "listing_id",
+          "end_at",
+          "start_at",
+        ),
         // The Logistics tab's Other Attendees list overlaps a date window
         // across ALL listings, so the listing_id-first index above can't serve
         // it. Same end_at-first shape for the same reason: the range scan
         // skips historical rows instead of walking every booking ever made.
-        {
-          columns: ["end_at", "start_at"],
-          name: "idx_listing_attendees_end_start",
-        },
+        plainIndex("idx_listing_attendees_end_start", "end_at", "start_at"),
         // The ledger-replay owner lookup (attendeeIdByLedgerEventGroup) seeks a
         // booking by its event group: WHERE ledger_event_group = ?. Without this
         // it full-scans every row ever booked; the '' default rows (no ledger
         // legs) collapse to one key, so a real group still seeks straight to it.
-        {
-          columns: ["ledger_event_group"],
-          name: "idx_listing_attendees_ledger_event_group",
-        },
+        plainIndex(
+          "idx_listing_attendees_ledger_event_group",
+          "ledger_event_group",
+        ),
         // A subscription delivery seeks its row by status and Stripe id, and
         // the scheduled check walks the live statuses. Rows with no
         // subscription share the blank status key, so neither read visits
         // them.
-        {
-          columns: ["subscription_status", "subscription_id"],
-          name: "idx_listing_attendees_subscription",
-        },
+        plainIndex(
+          "idx_listing_attendees_subscription",
+          "subscription_status",
+          "subscription_id",
+        ),
       ],
     },
   ],
@@ -238,10 +226,11 @@ export const attendeeTables = declaredTables([
           name: "idx_checkout_stages_attendee_id",
           unique: true,
         },
-        {
-          columns: ["state", "created_at"],
-          name: "idx_checkout_stages_state_created_at",
-        },
+        plainIndex(
+          "idx_checkout_stages_state_created_at",
+          "state",
+          "created_at",
+        ),
       ],
     },
   ],
@@ -273,18 +262,19 @@ export const attendeeTables = declaredTables([
       // attendee_id and covering payment_reference turns that into an index
       // range scan instead of a full scan of every retained payment row.
       indexes: [
-        {
-          columns: ["attendee_id", "payment_reference"],
-          name: "idx_processed_payments_attendee_id",
-        },
+        plainIndex(
+          "idx_processed_payments_attendee_id",
+          "attendee_id",
+          "payment_reference",
+        ),
         // Deliberately NOT unique: two real rows can carry one legacy
         // reference (the F21 duplicates this column exposes), and anchor-row
         // mints get their uniqueness from a primary key derived from this
         // value instead.
-        {
-          columns: ["payment_reference_index"],
-          name: "idx_processed_payments_reference_index",
-        },
+        plainIndex(
+          "idx_processed_payments_reference_index",
+          "payment_reference_index",
+        ),
         {
           columns: ["attendee_id"],
           name: "idx_processed_payments_protected_attendee",
@@ -337,33 +327,22 @@ export const attendeeTables = declaredTables([
         ["attendee_id", wholeNumberOrNull],
       ],
       indexes: [
-        {
-          columns: ["attendee_id"],
-          name: "idx_activity_log_attendee_id",
-        },
+        plainIndex("idx_activity_log_attendee_id", "attendee_id"),
         // Per-listing log reads filter on listing_id and order by id DESC.
         // Because id is AUTOINCREMENT (== rowid), this index already orders its
         // entries by (listing_id, id), so the filter + newest-first scan is an
         // index range scan with no sort — instead of scanning the whole
         // (unbounded) log table on every admin listing page view.
-        {
-          columns: ["listing_id"],
-          name: "idx_activity_log_listing_id",
-        },
+        plainIndex("idx_activity_log_listing_id", "listing_id"),
       ],
     },
   ],
 
   [
-    // SumUp checkouts can't carry arbitrary metadata through the provider
-    // (unlike Stripe sessions / Square orders), so booking metadata is staged
-    // here between checkout creation and payment completion, then read back on
-    // webhook/redirect. The blob contains PII, so it is encrypted with a
-    // per-row data key wrapped by the checkout reference — the plaintext
-    // reference never rests in this DB (it arrives at runtime from the
-    // redirect URL or SumUp's API), so a DB dump alone cannot decrypt these
-    // rows. Lookup is by HMAC of the reference, like ticket_token_index.
-    // Rows are short-lived: pruned after PRUNE_SUMUP_RETENTION_HOURS.
+    // SumUp only echoes an opaque checkout reference. The reference wraps
+    // the order's data key and is only available from SumUp's API. The
+    // site uses its HMAC as the public session id and as the lookup key.
+    // Terminal rows are pruned on the SumUp retention clock.
     // wrapped_key has a DEFAULT so ADD COLUMN self-heals pre-release dev DBs
     // that created the earlier plaintext shape of this table.
     "sumup_checkouts",
@@ -383,31 +362,28 @@ export const attendeeTables = declaredTables([
         ["next_check_at", textOrNull],
       ],
       indexes: [
-        {
-          columns: ["sumup_id"],
-          name: "idx_sumup_checkouts_sumup_id",
-        },
-        {
-          columns: ["recovery_state", "next_check_at"],
-          name: "idx_sumup_checkouts_next_check",
-        },
+        plainIndex("idx_sumup_checkouts_sumup_id", "sumup_id"),
+        plainIndex(
+          "idx_sumup_checkouts_next_check",
+          "recovery_state",
+          "next_check_at",
+        ),
       ],
     },
   ],
 
   [
-    // Free-text answers staged between checkout creation and payment
-    // completion, so the buyer's confirmation email can show what they typed
-    // without spending the owner key at webhook time. Sealed with
-    // DB_ENCRYPTION_KEY and keyed by the HMAC of the session id: for SumUp
-    // the session id is the checkout reference, which must never rest in this
-    // database (see sumup_checkouts for why). The row is deleted the moment
-    // the completion reads it. Survivors prune on the payments clock, which
-    // covers provider retry windows, and not before `link_ends_at`: a Square
-    // row also waits for its handle row to be gone, or for Square's own
-    // 180-day page lifetime to pass. The column is null for checkouts that
-    // end within days.
+    // Free-text answers that a checkout from an earlier release staged
+    // between checkout creation and payment. A current checkout keeps its
+    // text in the sealed order instead. Sealed with DB_ENCRYPTION_KEY and
+    // keyed by the HMAC of the session id that the checkout had. Settlement
+    // deletes the row. Survivors prune on the payments clock. A Square row
+    // also waits while its handle row stays, and for the webhook retries
+    // after the end that the expiry task saw.
+    // Drop the table in a later release, once no checkout from before this
+    // release can still be paid.
     "checkout_pending_answers",
+    /* jscpd:ignore-start -- static data, not code */
     {
       columns: [
         ["session_index", textKey],
@@ -416,17 +392,38 @@ export const attendeeTables = declaredTables([
         ["link_ends_at", textOrNull],
       ],
     },
+    /* jscpd:ignore-end */
+  ],
+
+  [
+    // The whole order of a Stripe or Square checkout, sealed under a fresh
+    // key. Only the provider's copy of the checkout holds the token. The row
+    // is keyed by the HMAC of the token. The data key is wrapped with the
+    // token, so a database dump cannot open any row. A settled session keeps
+    // only a receipt with no personal details. Cleanup uses the provider
+    // checkout and retry windows. A Square row also holds a hash of the
+    // session id, so cleanup uses Square's longer window.
+    "checkout_bundles",
+    /* jscpd:ignore-start -- static data, not code */
+    {
+      columns: [
+        ["token_index", textKey],
+        ["wrapped_key", text],
+        ["sealed", text],
+        ["created_at", text],
+        ["session_index", textOrNull],
+      ],
+      indexes: [plainIndex("idx_checkout_bundles_created_at", "created_at")],
+    },
+    /* jscpd:ignore-end */
   ],
 
   [
     // One cancel handle per unpaid Square checkout: the payment link id,
-    // sealed with DB_ENCRYPTION_KEY and keyed by the HMAC of the session id,
-    // exactly like checkout_pending_answers. The row exists only while its
-    // link can still take payment — the expiry task deletes it the moment
-    // Square proves the link ended, was already gone, or was paid, and the
-    // completion deletes it when a payment lands. The state words and the
-    // moves between them are declared in
-    // shared/payment/square-link-end-machine-spec.ts.
+    // sealed with DB_ENCRYPTION_KEY and keyed by the HMAC of the session id.
+    // The expiry task deletes it when Square says the link ended, was
+    // already gone, or was paid. Settlement also deletes it. The state words
+    // and moves are declared in shared/payment/square-link-end-machine-spec.ts.
     "square_link_ends",
     {
       columns: [
@@ -437,10 +434,11 @@ export const attendeeTables = declaredTables([
         ...statefulColumns,
       ],
       indexes: [
-        {
-          columns: ["state", "next_attempt_at"],
-          name: "idx_square_link_ends_next_attempt",
-        },
+        plainIndex(
+          "idx_square_link_ends_next_attempt",
+          "state",
+          "next_attempt_at",
+        ),
       ],
     },
   ],

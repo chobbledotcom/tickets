@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure compatibility rules for a single parent→child listing edge, shared by the
  * admin edge editor and the listing-save re-validation.

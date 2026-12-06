@@ -19,7 +19,7 @@ import { grantingRowClaim } from "#test-utils/refund-routes.ts";
 const REFUSED = {
   kind: "not_ready",
   message:
-    "This attendee has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.",
+    "This customer has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.",
 } as const;
 
 const references = (count: number, label: string) =>

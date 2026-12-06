@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Where login sends the user: back to the admin page the user first asked
  * for.

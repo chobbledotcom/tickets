@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Strip the secret parts out of a request path. A log line or an error
  * report can then name the route without naming the person on it.

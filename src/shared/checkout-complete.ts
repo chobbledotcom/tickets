@@ -38,6 +38,7 @@ import {
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
+import { taxedChargeReferenceParts } from "#shared/tax/charges.ts";
 import { postInitialTaxAssessmentTx } from "#shared/tax/store.ts";
 
 /**
@@ -155,6 +156,9 @@ export type CreateReceipts = {
   payments: number[];
 };
 
+/** The receipts of a create that records no money beyond its priced lines. */
+export const NO_RECEIPTS: CreateReceipts = { adjustments: [], payments: [] };
+
 /** One receipt leg (a payment or an adjustment) in its event group. A distinct
  * per-leg reference keeps each independent for refunds and display. */
 const receiptLeg = async (
@@ -187,12 +191,12 @@ const receiptLeg = async (
 const adjustmentLeg = async (
   attendee: AccountRef,
   adjustment: CreateAdjustment,
-  index: number,
+  refParts: RefPart[],
   ctx: BookingLedgerContext,
   group: string,
 ): Promise<TransferInput> => {
   const charge = adjustment.amount > 0;
-  return receiptLeg(ctx, group, ["api-adjustment", ctx.eventId, index], {
+  return receiptLeg(ctx, group, refParts, {
     amount: Math.abs(adjustment.amount),
     destination: charge ? WRITEOFF : attendee,
     kind: charge ? MANUAL_ATTENDEE_CHARGE : MANUAL_ATTENDEE_WRITEOFF,
@@ -200,6 +204,22 @@ const adjustmentLeg = async (
     source: charge ? attendee : WRITEOFF,
   });
 };
+
+/** The reference parts of one adjustment leg. A taxed charge names its booking
+ * order and its position among the taxed charges, which is its position in
+ * the stored tax. Any other adjustment names its index in the list. */
+const adjustmentRefParts = (
+  adjustments: readonly CreateAdjustment[],
+  index: number,
+  ctx: BookingLedgerContext,
+  group: string,
+): RefPart[] =>
+  adjustments[index]!.taxable === true
+    ? taxedChargeReferenceParts(
+        group,
+        taxableChargeAmounts(adjustments.slice(0, index)).length,
+      )
+    : ["api-adjustment", ctx.eventId, index];
 
 /** Which event group a receipt leg posts under, given its kind and its index
  * in the caller's list. The create shares the booking's group. An update
@@ -239,15 +259,16 @@ export const receiptLegs = async (
       ),
     )),
     ...(await Promise.all(
-      receipts.adjustments.map(async (adjustment, index) =>
-        adjustmentLeg(
+      receipts.adjustments.map(async (adjustment, index) => {
+        const group = await groupFor("adjustment", index);
+        return adjustmentLeg(
           attendee,
           adjustment,
-          index,
+          adjustmentRefParts(receipts.adjustments, index, ctx, group),
           ctx,
-          await groupFor("adjustment", index),
-        ),
-      ),
+          group,
+        );
+      }),
     )),
   ];
 };

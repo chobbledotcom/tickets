@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The "email not sent" / "webhooks not sent" pills for a booking whose
  * notification send never got accepted. Red when the person booked online.
@@ -5,11 +6,11 @@
  * which. The booking wrote the value when it was made.
  */
 
+import { t } from "#i18n";
 import {
   emailBadgePendingOrNull,
   PENDING_NOTIFICATION,
-} from "#db/attendees/notification-flags.ts";
-import { t } from "#i18n";
+} from "#shared/attendees/notification-flags.ts";
 import { Badge } from "#templates/components/badge.tsx";
 import type { Attendee } from "#types";
 

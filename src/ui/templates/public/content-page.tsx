@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Builds a public content-page template (a news post, a site page). It wraps
  * the shared SEO shell around a body built from the item, its images, and the

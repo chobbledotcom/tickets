@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared by the group save, the listing save and the catalog importer, so the
  * rule and its user-facing message live in one place.

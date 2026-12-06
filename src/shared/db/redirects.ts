@@ -21,7 +21,7 @@ import { wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";

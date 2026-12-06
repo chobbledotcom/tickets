@@ -1,3 +1,4 @@
+// effects: pure
 /** The non-expiring share link for one invoice. */
 
 import { tokenUrl } from "#shared/token-url.ts";

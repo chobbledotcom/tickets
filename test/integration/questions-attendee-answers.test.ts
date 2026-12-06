@@ -8,9 +8,7 @@ import {
   getListingChoiceAnswerMap,
 } from "#db/questions/attendee-answers/reads.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { sql } from "#db/sql.ts";
-import { nowIso } from "#shared/now.ts";
 import {
   addAnswer,
   createAttendee,
@@ -21,8 +19,10 @@ import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswerPair } from "#test-utils/db-helpers/question-answer-pair.ts";
+import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { stringUsedCounts } from "#test-utils/db-helpers/questions.ts";
 import { withPoisonedWrite } from "#test-utils/db-poison.ts";
+import { testLineAnswer } from "#test-utils/factories-questions.ts";
 import { expectRejects } from "#test-utils/servicing.ts";
 
 /** The choice answer ids one attendee has saved (undefined when none). Shared by
@@ -291,10 +291,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       expect(await stringUsedCounts()).toEqual([2]);
 
-      // Clearing one attendee drops the count by one. Freeing the last
-      // reference does NOT delete the row — a pending paid checkout could still
-      // reference it in its signed metadata — so the row lingers at used_count
-      // 0 until the age-based pruner removes it.
+      // Freeing the last reference leaves the row for the age-based pruner.
       for (const [attendee, expected] of [
         [att1, 1],
         [att2, 0],
@@ -326,26 +323,27 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(texts.size).toBe(0);
     });
 
-    test("refreshes created on a reused but still-unattached string", async () => {
-      const ids = await getOrCreateStringIds(["reuse me"]);
-      const id = ids.get("reuse me")!;
-      // Backdate it as if abandoned by an earlier checkout.
-      await execute(
-        sql`UPDATE strings SET created = ${"2000-01-01T00:00:00Z"} WHERE id = ${id}`,
+    test("reads only the answers for the whole booking, and none of the answers for each listing", async () => {
+      const listing = await createTestListing({ name: "Disco A" });
+      const att = await createAttendee(listing.id);
+      const note = await createQuestion("Note", { displayType: "free_text" });
+      const { question: pupil } = await seedListingLevelQuestion([listing.id]);
+      await saveAttendeeAnswers(
+        new Map([
+          [
+            att.id,
+            {
+              answerIds: [],
+              lineAnswers: [testLineAnswer(listing.id, pupil.id, "Ava")],
+              textAnswers: [{ questionId: note.id, text: "Nut allergy" }],
+            },
+          ],
+        ]),
       );
 
-      const beforeReuse = nowIso();
-      const reused = await getOrCreateStringIds(["reuse me"]);
-      expect(reused.get("reuse me")).toBe(id);
-
-      const rows = await queryAll<{ created: string }>(
-        sql`SELECT created FROM strings WHERE id = ${id}`,
-      );
-      // The refreshed timestamp must be at least the instant before the reuse,
-      // not merely "after the backdated 2000 value" — this catches a mutant
-      // that writes any stale-but-post-2001 time instead of the current one.
-      const refreshed = Date.parse(rows[0]!.created);
-      expect(refreshed).toBeGreaterThanOrEqual(Date.parse(beforeReuse));
+      expect(
+        await getAttendeeTextAnswers(att.id, await getTestPrivateKey()),
+      ).toEqual(new Map([[note.id, "Nut allergy"]]));
     });
 
     test("saveAttendeeAnswers with empty answerIds clears answers", async () => {

@@ -5,6 +5,7 @@ import {
   type LinkedItemGroup,
   type LinkedItemOption,
   LinkedItemsCheckboxes,
+  LinkedItemsGrid,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -58,6 +59,62 @@ describe("LinkedItemsCheckboxes", () => {
     expect(groupsRow).toBeGreaterThan(listing);
     expect(group).toBeGreaterThan(groupsRow);
   });
+
+  const gridCases = [
+    {
+      blocks: [[1, 2, 3, 4, 5, 6]],
+      checked: [],
+      name: "six visible choices need no disclosure",
+    },
+    {
+      blocks: [
+        [8, 1, 2, 3, 4, 5],
+        [6, 7, 9, 10],
+      ],
+      checked: [8],
+      name: "one checked choice leads and unselected choices fill to six",
+    },
+    {
+      blocks: [
+        [4, 5, 6, 7, 8, 9],
+        [1, 2, 3, 10],
+      ],
+      checked: [4, 5, 6, 7, 8, 9],
+      name: "six checked choices leave all other choices in the disclosure",
+    },
+    {
+      blocks: [[4, 5, 6, 7, 8, 9, 10, 1, 2], [3]],
+      checked: [4, 5, 6, 7, 8, 9, 10],
+      name: "seven checked choices expand the first block to nine",
+    },
+  ];
+
+  for (const { name, checked, blocks } of gridCases) {
+    test(name, () => {
+      const options = Array.from({ length: blocks.flat().length }, (_, index) =>
+        option(String(index + 1), { checked: checked.includes(index + 1) }),
+      );
+      const html = String(
+        LinkedItemsGrid({
+          groups: [{ label: "Listings", options }],
+          labels: {
+            heading: "Linked items",
+            more: (type) => `More ${type}`,
+            note: (count) => `Linked to ${count}.`,
+          },
+          name: "linked",
+        }),
+      );
+      const actual = html
+        .split("<summary>More Listings</summary>")
+        .map((part) =>
+          Array.from(part.matchAll(/value="(\d+)"/g), ([, value]) =>
+            Number(value),
+          ),
+        );
+      expect(actual).toEqual(blocks);
+    });
+  }
 
   test("renders a single populated type as one line without a list", () => {
     const html = render([

@@ -32,7 +32,6 @@ const previewState = (
   },
   mailtoLink: "mailto:?bcc=ada@example.com",
   providerLabel: "Resend",
-  recipientCount: 2,
   sendableCount: 2,
   sendableEmails: ["ada@example.com", "grace@example.com"],
   skippedCount: 0,
@@ -62,7 +61,6 @@ describe("bulkEmailPreviewPage", () => {
     const html = bulkEmailPreviewPage(
       OWNER_SESSION,
       previewState({
-        recipientCount: 1,
         sendableCount: 1,
         sendableEmails: ["ada@example.com"],
       }),
@@ -197,7 +195,6 @@ describe("bulkEmailPreviewPage", () => {
     const html = bulkEmailPreviewPage(
       OWNER_SESSION,
       previewState({
-        recipientCount: 1,
         sendableCount: 1,
         sendableEmails: ["ada@example.com"],
       }),

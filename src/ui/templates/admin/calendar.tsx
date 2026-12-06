@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin calendar view template - shows attendees across all daily listings by date
  */
@@ -7,6 +8,7 @@ import { map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
+  type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
@@ -27,12 +29,7 @@ import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
-import type {
-  AdminSession,
-  Attendee,
-  AttendeeTableRow,
-  LogisticsAgent,
-} from "#types";
+import type { AdminSession, Attendee, LogisticsAgent } from "#types";
 
 /** What the calendar is showing: the day, who is assigned, and the month the
  * date picker is browsing. */

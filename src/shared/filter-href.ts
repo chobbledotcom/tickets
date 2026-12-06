@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A page's filter state, and the addresses that change one part of it.
  *

@@ -77,7 +77,7 @@ describe("order widget structure", {
     const dialog = openCartDialog();
 
     expect(dialog.tagName).toBe("DIALOG");
-    expect(dialog.querySelector("h2")!.textContent).toBe("Your tickets");
+    expect(dialog.querySelector("h2")!.textContent).toBe("Your cart");
 
     const rows = Array.from(dialog.querySelectorAll(".row")) as QueryNode[];
     expect(rows.length).toBe(2);

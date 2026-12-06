@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

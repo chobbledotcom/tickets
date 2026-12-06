@@ -1,7 +1,8 @@
+// effects: pure
 import { t, tWithHoles } from "#i18n";
-import { isReadOnly } from "#shared/env.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { ChosenImage } from "#shared/images/picker.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { Icon, SaveChangesButton } from "#templates/components/actions.tsx";
 import {

@@ -17,11 +17,10 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   singleAnswerSizeQuestionData,
   sizeQuestionAnswerData,
-  testAnswer,
   testAttendee,
-  testQuestion,
   unselectedAnswerQuestionData,
 } from "#test-utils/factories.ts";
+import { testAnswer, testQuestion } from "#test-utils/factories-questions.ts";
 
 describe("detail-rows", () => {
   const answerSummaryRows = (
@@ -200,7 +199,7 @@ describe("detail-rows", () => {
           attendees: [],
           hasPaidListing: false,
           maxCapacity,
-        }).find((r) => r.key === "Attendees")!.value,
+        }).find((r) => r.key === "Customers")!.value,
       );
 
     test("includes attendees row with count only when no capacity", () => {
@@ -282,7 +281,7 @@ describe("detail-rows", () => {
       });
       const keys = rows.map((r) => r.key);
       expect(keys).toEqual(
-        expect.arrayContaining(["Tickets Checked In", "Attendees Checked In"]),
+        expect.arrayContaining(["Tickets Checked In", "Customers Checked In"]),
       );
       expect(keys).not.toContain("Checked In");
     });
@@ -296,7 +295,7 @@ describe("detail-rows", () => {
         hasPaidListing: false,
         maxCapacity: 0,
       });
-      const people = rows.find((r) => r.key === "Attendees Checked In");
+      const people = rows.find((r) => r.key === "Customers Checked In");
       const lines = rows.find((r) => r.key === "Tickets Checked In");
       const peopleValue = people!.value;
       const linesValue = lines!.value;
@@ -388,7 +387,7 @@ describe("detail-rows", () => {
         maxCapacity: 0,
       });
       expect(rows.map((r) => r.key)).toEqual(
-        expect.arrayContaining(["Attendees (total)", "Checked In (total)"]),
+        expect.arrayContaining(["Customers (total)", "Checked In (total)"]),
       );
     });
   });

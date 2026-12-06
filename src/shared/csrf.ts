@@ -12,7 +12,10 @@ import { verifySignedValue } from "#crypto/signed-value.ts";
 import { base64ToBase64Url, generateSecureToken } from "#crypto/utils.ts";
 import { t } from "#i18n";
 import { nowSeconds } from "#shared/now.ts";
-import { currentRequestStore, requestField } from "#shared/request-context.ts";
+import {
+  currentRequestStore,
+  getCurrentCsrfToken,
+} from "#shared/request-context.ts";
 
 const SIGNED_PREFIX = "s1.";
 const DEFAULT_MAX_AGE_S = 3600; // 1 hour
@@ -36,9 +39,7 @@ export const signCsrfToken = async (): Promise<string> => {
   return token;
 };
 
-/** Get the most recently generated CSRF token (for synchronous JSX rendering) */
-export const getCurrentCsrfToken = requestField((store) => store.csrfToken, "");
-
+export { getCurrentCsrfToken };
 /** Verify a signed CSRF token's signature and expiry */
 export const verifySignedCsrfToken = async (
   token: string,

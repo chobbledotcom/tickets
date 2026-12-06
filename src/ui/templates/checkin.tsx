@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Check-in page templates
  * Admin view: attendee details with check-in/check-out button
@@ -10,6 +11,7 @@ import { map, pipe } from "#fp";
 import { t } from "#i18n";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import {
+  type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
@@ -19,7 +21,6 @@ import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { AttendeeTableRow } from "#types";
 import { messagePublicPage } from "./public/prose-page.tsx";
 import { SubmitWithHidden } from "./public/unsubscribe.tsx";
 

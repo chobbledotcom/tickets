@@ -28,7 +28,7 @@ import {
   hasPromoCodeModifiers,
 } from "#db/modifier-resolve.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
 import {
   type CheckoutOutcome,
@@ -71,8 +71,8 @@ export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
 const checkoutNotes = (
   label: string,
 ): KindAnswers<CheckoutStart, string[]> => ({
-  checkout: ({ checkoutUrl }) => [
-    `Checkout result for ${label}: url=${checkoutUrl}`,
+  checkout: ({ sessionId }) => [
+    `Checkout result for ${label}: session=${sessionId}`,
   ],
   checkout_failed: () => [
     `Checkout result for ${label}: null`,
@@ -220,7 +220,6 @@ export const ctxToBuildTreeInput = (ctx: TicketCtx): BuildTreeInput => ({
   childrenByParentId: ctx.childrenByParentId,
   listings: ctx.listings,
   packages: ctx.packages,
-  slugs: ctx.slugs,
   standaloneListingIds: explicitStandaloneIds(
     ctx.listings.map((info) => info.listing),
     ctx.packages,

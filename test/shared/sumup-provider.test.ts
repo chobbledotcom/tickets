@@ -30,44 +30,47 @@ describe("sumup-provider", () => {
   });
 
   describe("retrieveSession", () => {
-    test("returns null for an unknown reference without calling SumUp", async () => {
+    test("returns null for an unknown session id without calling SumUp", async () => {
       expect(await sumupPaymentProvider.retrieveSession("nope")).toBeNull();
     });
 
     test("returns null for an orphaned row (checkout creation failed)", async () => {
-      await storeSumupCheckout("ref", SUMUP_META);
-      expect(await sumupPaymentProvider.retrieveSession("ref")).toBeNull();
+      const sessionId = await storeSumupCheckout("ref", SUMUP_META);
+      expect(await sumupPaymentProvider.retrieveSession(sessionId)).toBeNull();
     });
 
     test("returns null when the checkout cannot be fetched", async () => {
-      await stageSumupCheckout();
+      const sessionId = await stageSumupCheckout();
       await withSumupCheckoutRead({ status: "missing" }, async () => {
-        expect(await sumupPaymentProvider.retrieveSession("ref")).toBeNull();
+        expect(
+          await sumupPaymentProvider.retrieveSession(sessionId),
+        ).toBeNull();
       });
     });
 
     test("throws when SumUp cannot answer for a staged checkout", async () => {
       // A passing outage must not read as a missing payment: throwing gives
       // the browser the temporary failure page instead of "not found".
-      await stageSumupCheckout();
+      const sessionId = await stageSumupCheckout();
       await withSumupCheckoutRead(
         { reason: "network_error", status: "unavailable" },
         async () => {
           await expect(
-            sumupPaymentProvider.retrieveSession("ref"),
+            sumupPaymentProvider.retrieveSession(sessionId),
           ).rejects.toThrow("could not answer");
         },
       );
     });
 
     test("returns null when the checkout echoes another reference", async () => {
-      // The redirect's reference opened the staging row, so a checkout
-      // answering with a different reference is not this booking.
-      await stageSumupCheckout();
+      // The provider must supply the reference that opens this order.
+      const sessionId = await stageSumupCheckout();
       await withFetchedSumupCheckout(
         sumupCheckout({ reference: "someone-elses" }),
         async () => {
-          expect(await sumupPaymentProvider.retrieveSession("ref")).toBeNull();
+          expect(
+            await sumupPaymentProvider.retrieveSession(sessionId),
+          ).toBeNull();
         },
       );
     });
@@ -108,18 +111,21 @@ describe("sumup-provider", () => {
       },
     ] as const) {
       test(name, async () => {
-        await stageSumupCheckout();
+        const sessionId = await stageSumupCheckout();
         await withFetchedSumupCheckout(sumupCheckout(checkout), async () => {
-          expect(await sumupPaymentProvider.retrieveSession("ref")).toEqual({
-            amountTotal: 1000,
-            currency: "GBP",
-            id: "ref",
-            metadata: { ...BLANK_SESSION_METADATA, ...SUMUP_META },
-            paymentReference: "txn",
-            paymentStatus: "paid",
-            provider: "sumup",
-            ...expected,
-          });
+          expect(await sumupPaymentProvider.retrieveSession(sessionId)).toEqual(
+            {
+              amountTotal: 1000,
+              currency: "GBP",
+              id: sessionId,
+              metadata: { ...BLANK_SESSION_METADATA, ...SUMUP_META },
+              paymentReference: "txn",
+              paymentStatus: "paid",
+              provider: "sumup",
+              ...expected,
+              replaceOrder: expect.any(Function),
+            },
+          );
         });
       });
     }
@@ -137,7 +143,7 @@ describe("sumup-provider", () => {
         () =>
           stub(sumupApi, "createCheckout", () =>
             Promise.resolve({
-              reference: "ref_new",
+              sessionId: "session_new",
               url: "https://pay.sumup.com/x",
             }),
           ),
@@ -149,7 +155,7 @@ describe("sumup-provider", () => {
             ),
           ).toEqual({
             checkoutUrl: "https://pay.sumup.com/x",
-            sessionId: "ref_new",
+            sessionId: "session_new",
           });
         },
       ));

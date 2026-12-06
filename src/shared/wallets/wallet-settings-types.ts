@@ -1,3 +1,4 @@
+// effects: pure
 /** Shared types and helpers for wallet settings factories. */
 
 import { getEnv } from "#shared/env.ts";

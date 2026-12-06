@@ -3,12 +3,16 @@ import {
   deleteManualLedgerEntry,
   getTransferById,
   isManualLedgerTransfer,
+  MANUAL_ATTENDEE_CHARGE,
+  type ManualLedgerEntryType,
   manualLedgerEntryOptionsFor,
+  manualLedgerEntryUpdate,
   postManualLedgerEntry,
   updateManualLedgerEntry,
 } from "#accounting/manual-entries.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import { t } from "#i18n";
 import { verifyIdentifier } from "#routes/admin/confirmation.ts";
 import {
@@ -21,6 +25,13 @@ import {
   pageTypeRefHtml,
 } from "#routes/admin/ledger/route-helpers.ts";
 import { accountFromRoute } from "#routes/admin/ledger/statements.ts";
+import {
+  addTaxedCharge,
+  nothingRefused,
+  saveTaxedCharge,
+  TAX_ORDER_FIELD,
+  taxedChargeRefusalMessage,
+} from "#routes/admin/ledger/taxed-charges.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import type { IdParam } from "#routes/entity.ts";
 import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
@@ -35,6 +46,12 @@ import {
 } from "#shared/ledger-links.ts";
 import { nowIso } from "#shared/now.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import {
+  type TaxedCharge,
+  type TaxedOrder,
+  taxedChargeOrNull,
+  taxedOrders,
+} from "#shared/tax/charges.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   defineLedgerEntryAddForm,
@@ -62,10 +79,10 @@ const returnUrlFromRequest = (request: Request, fallback: string): string =>
 const returnUrlFromForm = (form: FormParams, fallback: string): string =>
   pathFromUrlValue(form.getString("returnUrl"), fallback);
 
-const transferFormValues = (transfer: Transfer) => ({
-  amount: toMajorUnits(transfer.amount),
-  occurredAt: utcToLocalInput(transfer.occurredAt, settings.timezone),
-});
+/** The amount an entry's page shows and confirms. A taxed charge shows the
+ * amount that its booking's tax counts. That can differ from its ledger leg. */
+const shownAmount = (transfer: Transfer, charge: TaxedCharge | null): number =>
+  charge === null ? transfer.amount : charge.gross;
 
 const blankEntryValues = (options: LedgerEntryAddOption[]) => ({
   amount: "",
@@ -87,15 +104,18 @@ const loadAddableAccount = async (
   account: AccountRef;
   names: LedgerNames;
   options: LedgerEntryAddOption[];
+  taxOrders: TaxedOrder[];
 } | null> => {
   const account = accountFromRoute(type, ref);
   if (!account || !isRowAccountType(account.type)) return null;
   const options = addOptions(account);
   if (options.length === 0) return null;
   const names = await loadLedgerNamesForAccounts([account]);
-  return hasLedgerName(account.type, account.id, names)
-    ? { account, names, options }
-    : null;
+  if (!hasLedgerName(account.type, account.id, names)) return null;
+  // Only an attendee's booking orders hold stored tax that a charge can join.
+  const taxOrders =
+    account.type === "attendee" ? await taxedOrders(Number(account.id)) : [];
+  return { account, names, options, taxOrders };
 };
 
 const accountStatementPath = (account: AccountRef): string =>
@@ -182,6 +202,46 @@ export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type
       ),
   );
 
+type AddableAccount = NonNullable<
+  Awaited<ReturnType<typeof loadAddableAccount>>
+>;
+
+/** Post a new entry. A chosen tax order makes it a taxed charge. The answer
+ * is null when it saved, or the message that says why it did not. */
+const addEntry = async (
+  loaded: AddableAccount,
+  form: FormParams,
+  values: {
+    amount: number;
+    entryType: ManualLedgerEntryType;
+    occurredAt: string;
+  },
+  postedBy: string,
+): Promise<string | null> => {
+  const { amount, entryType, occurredAt } = values;
+  if (form.getString(TAX_ORDER_FIELD) === "") {
+    await postManualLedgerEntry({
+      account: loaded.account,
+      amount,
+      occurredAt,
+      postedBy,
+      type: entryType,
+    });
+    return null;
+  }
+  if (entryType !== MANUAL_ATTENDEE_CHARGE) {
+    return t("admin.ledger.add.tax_only_charge");
+  }
+  const refusal = await addTaxedCharge(
+    loaded.taxOrders,
+    form,
+    amount,
+    occurredAt,
+    postedBy,
+  );
+  return refusal === null ? null : taxedChargeRefusalMessage(refusal);
+};
+
 export const handleLedgerEntryAddPost: TypedRouteHandler<
   "POST /admin/ledger/:type/:ref/add"
 > = (request, { type, ref }) =>
@@ -197,13 +257,13 @@ export const handleLedgerEntryAddPost: TypedRouteHandler<
       const redirectUrl = ledgerEntryAddHref(loaded.account, returnUrl);
       const parsed = defineLedgerEntryAddForm(loaded.options).validate(form);
       if (!parsed.valid) return errorRedirect(redirectUrl, parsed.error);
-      await postManualLedgerEntry({
-        account: loaded.account,
-        amount: parsed.values.amount,
-        occurredAt: parsed.values.occurredAt,
-        postedBy: String(session.userId),
-        type: parsed.values.entryType,
-      });
+      const refusal = await addEntry(
+        loaded,
+        form,
+        parsed.values,
+        String(session.userId),
+      );
+      if (refusal !== null) return errorRedirect(redirectUrl, refusal);
       await logActivity("Manual ledger entry added");
       return redirect(returnUrl, t("admin.ledger.flash.added"), true);
     },
@@ -217,34 +277,97 @@ export const handleLedgerEntryEditGet: TypedRouteHandler<
       request,
       getEditableTransferById(id),
       () => "/admin/ledger",
-      async (transfer, error, returnUrl) =>
-        adminLedgerEntryEditPage({
+      async (transfer, error, returnUrl) => {
+        const charge = await taxedChargeOrNull(transfer);
+        return adminLedgerEntryEditPage({
+          amount: shownAmount(transfer, charge),
           error,
           names: await loadLedgerNames([transfer]),
           returnUrl,
           session,
+          taxRevision: charge === null ? null : charge.record.state.revision,
           transfer,
-          values: transferFormValues(transfer),
-        }),
+          values: {
+            amount: toMajorUnits(shownAmount(transfer, charge)),
+            occurredAt: utcToLocalInput(transfer.occurredAt, settings.timezone),
+          },
+        });
+      },
     ),
   );
+
+/** One change to an entry: how an ordinary entry changes, and the amount and
+ * extra writes that a taxed charge saves instead. */
+type EntryChange = {
+  plain: () => Promise<void>;
+  taxedGross: number;
+  taxedExtra: SqlStatement[];
+};
+
+const CHANGE_FLASH_KEYS = {
+  deleted: "admin.ledger.flash.deleted",
+  updated: "admin.ledger.flash.updated",
+} as const;
+
+/** Apply the change, then log it and redirect with its flash message. A taxed
+ * charge that cannot change redirects back with the reason. */
+const changeEntry = async (
+  posted: PostedTransfer,
+  charge: TaxedCharge | null,
+  form: FormParams,
+  change: EntryChange,
+  verb: keyof typeof CHANGE_FLASH_KEYS,
+): Promise<Response> => {
+  const refusal =
+    charge === null
+      ? await nothingRefused(change.plain())
+      : await saveTaxedCharge(
+          charge,
+          change.taxedGross,
+          form,
+          change.taxedExtra,
+        );
+  if (refusal !== null) {
+    return errorRedirect(
+      posted.redirectUrl,
+      taxedChargeRefusalMessage(refusal),
+    );
+  }
+  await logActivity(`Ledger entry #${posted.transfer.id} ${verb}`);
+  return redirect(posted.returnUrl, t(CHANGE_FLASH_KEYS[verb]), true);
+};
 
 const updatePostedTransfer: PostedTransferHandler = async (posted, form) => {
   const parsed = ledgerEntryForm.validate(form);
   if (!parsed.valid) return errorRedirect(posted.redirectUrl, parsed.error);
-  await updateManualLedgerEntry(
-    posted.transfer,
-    parsed.values.amount,
-    parsed.values.occurredAt,
+  const { amount, occurredAt } = parsed.values;
+  return changeEntry(
+    posted,
+    await taxedChargeOrNull(posted.transfer),
+    form,
+    {
+      plain: () => updateManualLedgerEntry(posted.transfer, amount, occurredAt),
+      // The leg keeps its amount. A tax revision carries the difference.
+      taxedExtra: [
+        manualLedgerEntryUpdate(
+          posted.transfer,
+          posted.transfer.amount,
+          occurredAt,
+        ),
+      ],
+      taxedGross: amount,
+    },
+    "updated",
   );
-  await logActivity(`Ledger entry #${posted.transfer.id} updated`);
-  return redirect(posted.returnUrl, t("admin.ledger.flash.updated"), true);
 };
 
+/** A taxed charge is set to zero, so its place in the booking's tax stays.
+ * Any other entry is removed. */
 const deletePostedTransfer: PostedTransferHandler = async (posted, form) => {
+  const charge = await taxedChargeOrNull(posted.transfer);
   if (
     !verifyIdentifier(
-      formatCurrency(posted.transfer.amount),
+      formatCurrency(shownAmount(posted.transfer, charge)),
       form.getString("confirmIdentifier"),
     )
   ) {
@@ -253,9 +376,17 @@ const deletePostedTransfer: PostedTransferHandler = async (posted, form) => {
       t("admin.ledger.delete.amount_mismatch"),
     );
   }
-  await deleteManualLedgerEntry(posted.transfer);
-  await logActivity(`Ledger entry #${posted.transfer.id} deleted`);
-  return redirect(posted.returnUrl, t("admin.ledger.flash.deleted"), true);
+  return changeEntry(
+    posted,
+    charge,
+    form,
+    {
+      plain: () => deleteManualLedgerEntry(posted.transfer),
+      taxedExtra: [],
+      taxedGross: 0,
+    },
+    "deleted",
+  );
 };
 
 export const handleLedgerEntryEditPost: TypedRouteHandler<"POST /admin/ledger/entries/:id/edit"> =

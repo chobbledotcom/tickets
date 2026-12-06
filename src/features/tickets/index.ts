@@ -9,7 +9,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { packageDisplaysForRows } from "#db/groups/package-display.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getModifierNamesByIds } from "#db/modifiers.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";

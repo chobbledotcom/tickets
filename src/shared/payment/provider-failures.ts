@@ -1,3 +1,4 @@
+// effects: pure
 import * as v from "valibot";
 import { type Money, money, sameMoney } from "#payment/money.ts";
 import type {

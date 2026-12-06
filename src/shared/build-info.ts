@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Build metadata injected at build time by build-edge.ts
  * In development, these return empty strings.

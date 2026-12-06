@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Who runs a database, worked out from its address alone. This module is pure:
  * callers pass a URL, it never reads the environment.

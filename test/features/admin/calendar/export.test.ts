@@ -64,12 +64,12 @@ describeWithEnv(
         const csv = await response.text();
         const lines = csv.split("\n");
         expect(lines[0]).toBe(
-          "Listing,Type,Date,Name,Email,Phone,Address,Special Instructions,Quantity,Registered,Price Paid,Transaction ID,Checked In,Ticket Token,Ticket URL",
+          "Listing,Type,Date,Name,Email,Phone,Address,Special Instructions,Quantity,Ordered,Price Paid,Transaction ID,Checked In,Order Token,Order URL",
         );
         assertStringIncludes(lines[1] ?? "", listing.name);
         assertStringIncludes(lines[1] ?? "", date);
         assertStringIncludes(lines[1] ?? "", "User A");
-        assertStringIncludes(lines[1] ?? "", "Attendee");
+        assertStringIncludes(lines[1] ?? "", "Customer");
       });
 
       test("includes attendees from multiple listings", async () => {

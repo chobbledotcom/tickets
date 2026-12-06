@@ -1,3 +1,4 @@
+// effects: pure
 /** Adjectives, descriptors, verbs, and name suffixes for the band-name generator. */
 
 /* jscpd:ignore-start -- a list of strings, not code */

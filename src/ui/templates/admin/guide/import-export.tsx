@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin guide — Import & Export (catalog transfer) section.
  *
@@ -18,18 +19,17 @@ import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   ExampleCode,
-  faq,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 
 export const importExportSections = (): GuideSection[] => [
   {
     entries: [
-      faq("what_is_catalog_transfer"),
-      faq("how_do_i_export_catalog"),
-      faq("how_do_i_import_catalog"),
-      faq("how_do_i_import_bundle"),
-      faq("what_is_in_catalog_file"),
+      "what_is_catalog_transfer",
+      "how_do_i_export_catalog",
+      "how_do_i_import_catalog",
+      "how_do_i_import_bundle",
+      "what_is_in_catalog_file",
       custom(
         "catalog_json_shape",
         <>

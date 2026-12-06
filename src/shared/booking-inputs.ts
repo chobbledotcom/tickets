@@ -1,3 +1,4 @@
+// effects: pure
 /** Booking-input rules shared by the surfaces that create or edit bookings:
  *  the admin form and the admin JSON API. Each rule lives here once, and every
  *  surface writes only its own refusal message around it. */

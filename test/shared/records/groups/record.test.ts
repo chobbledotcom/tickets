@@ -106,7 +106,7 @@ describeRecord(groupRecord, "Group", "Group name", () => {
 
     await expectRefused(
       groupRecord.remove(group.id),
-      "This package has sold tickets that hide listing names. Show its listing names first if you want to un-package or delete it.",
+      "This package has sold items that hide listing names. Show its listing names first if you want to un-package or delete it.",
     );
   });
 

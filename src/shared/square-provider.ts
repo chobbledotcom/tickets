@@ -14,11 +14,7 @@ import { keyedRefund } from "#payment/refund-provider-authorization.ts";
 import { type ChargeMoney, chargeMoneyRead } from "#payment/resources.ts";
 import { validatedPaymentSession } from "#payment/validated-session.ts";
 import { logDebug } from "#shared/logger.ts";
-import {
-  extractSessionMetadata,
-  hasRequiredSessionMetadata,
-  toCanonicalIso,
-} from "#shared/payment-helpers.ts";
+import { toCanonicalIso } from "#shared/payment-helpers.ts";
 import { parsePriceProof } from "#shared/payment-signature.ts";
 import type {
   PaymentProvider,
@@ -27,8 +23,11 @@ import type {
   WebhookEvent,
   WebhookSessionResult,
 } from "#shared/payments.ts";
+import {
+  extractSessionMetadata,
+  hasRequiredSessionMetadata,
+} from "#shared/session-metadata.ts";
 import { squareApi } from "#shared/square/api.ts";
-import { squareLinkEndsAt } from "#shared/square/checkout.ts";
 import {
   isSquarePaymentStatus,
   type SquarePaymentStatus,
@@ -252,11 +251,8 @@ const createSquareCheckoutSession = makeCreateCheckoutSession(
   // A lambda, not the member itself: the checkout builder is captured once
   // at module load, and resolving the member per call keeps test stubs live.
   (intent, baseUrl) => squareApi.createPaymentLink(intent, baseUrl),
-  (link) => ({
-    id: link.orderId,
-    linkEndsAt: squareLinkEndsAt(link.createdAt),
-    url: link.url,
-  }),
+  (result) => result.orderId,
+  (result) => result.url,
 );
 
 /** Square payment provider implementation */

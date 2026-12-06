@@ -1,7 +1,8 @@
+// effects: pure
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { IconName } from "#templates/components/actions.tsx";
 import { mappedItems } from "#templates/components/item-list.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";

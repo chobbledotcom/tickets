@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Opening a batch of sealed values in order. Both the owner-sealed note rows
  * and the contact's stored token lines open one entry at a time with the

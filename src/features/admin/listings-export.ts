@@ -7,7 +7,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { csvResponse, listingAttendeesLoader } from "#routes/admin/actions.ts";
 import { generateAttendeesCsv } from "#routes/admin/attendees-csv.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -49,10 +49,9 @@ export const handleAdminListingExport: TypedRouteHandler<
           ),
         );
 
-        const attendeeIds = exported.map((a) => a.id);
         const questionData = await loadListingQuestionData(
           listing.id,
-          attendeeIds,
+          exported.map((a) => a.id),
         );
 
         const csv = generateAttendeesCsv(

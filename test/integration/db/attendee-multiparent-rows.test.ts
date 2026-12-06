@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { expandChildAllocations } from "#db/attendees/order-parents.ts";
+import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
 import { moveTickets } from "#db/attendees/update.ts";
 import { getDb, queryAll } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";

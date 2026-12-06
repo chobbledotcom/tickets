@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The wire shapes of the external sources admin API: the rows every answer
  * carries and the body a link write accepts. The source write bodies derive

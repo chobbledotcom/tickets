@@ -10,7 +10,7 @@ import {
 } from "#accounting/queries.ts";
 import type { LedgerRange } from "#accounting/range.ts";
 import { groupListings } from "#db/groups/table.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";

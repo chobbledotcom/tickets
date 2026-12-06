@@ -1,988 +1,2023 @@
 {
   "src/features/admin/attendee-form-validation.ts": [
     {
-      "path": [{ "name": "AttendeeFieldError" }],
-      "fields": ["field"]
-    },
-    {
-      "path": [{ "name": "ValidationResult" }],
-      "fields": ["lineErrors"]
+      "path": [
+        {
+          "name": "AttendeeFieldError"
+        }
+      ],
+      "fields": [
+        "field"
+      ]
     }
   ],
   "src/features/admin/attendee-logistics.ts": [
     {
-      "path": [{ "name": "LogisticsFormErrors" }],
-      "fields": ["addressError", "locationError"]
+      "path": [
+        {
+          "name": "LogisticsFormErrors"
+        }
+      ],
+      "fields": [
+        "addressError",
+        "locationError"
+      ]
     }
   ],
   "src/shared/catalog-transfer/schema.ts": [
     {
-      "path": [{ "name": "CatalogBundle" }],
-      "fields": ["version"]
+      "path": [
+        {
+          "name": "CatalogBundle"
+        }
+      ],
+      "fields": [
+        "version"
+      ]
     }
   ],
   "src/features/admin/refunds/budget.ts": [
     {
-      "path": [{ "name": "RefundBudgetCandidate" }],
-      "fields": ["references"]
+      "path": [
+        {
+          "name": "RefundBudgetCandidate"
+        }
+      ],
+      "fields": [
+        "references"
+      ]
     },
     {
-      "path": [{ "name": "RefundSendBudgetReference" }],
-      "fields": ["index"]
+      "path": [
+        {
+          "name": "RefundSendBudgetReference"
+        }
+      ],
+      "fields": [
+        "index"
+      ]
     }
   ],
   "src/features/admin/refunds/claim.ts": [
     {
-      "path": [{ "name": "RefundRunBlock" }],
-      "fields": ["reason"]
+      "path": [
+        {
+          "name": "RefundRunBlock"
+        }
+      ],
+      "fields": [
+        "reason"
+      ]
     }
   ],
   "src/features/admin/refunds/provider.ts": [
     {
-      "path": [{ "name": "RefundBatchResult" }],
-      "fields": ["reason"]
+      "path": [
+        {
+          "name": "RefundBatchResult"
+        }
+      ],
+      "fields": [
+        "reason"
+      ]
     }
   ],
   "src/features/admin/refunds/readiness.ts": [
     {
-      "path": [{ "name": "RefundReadinessRead" }],
-      "fields": ["index"]
+      "path": [
+        {
+          "name": "RefundReadinessRead"
+        }
+      ],
+      "fields": [
+        "index"
+      ]
     },
     {
-      "path": [{ "name": "RefundReadinessResult" }],
-      "fields": ["reads"]
+      "path": [
+        {
+          "name": "RefundReadinessResult"
+        }
+      ],
+      "fields": [
+        "reads"
+      ]
     }
   ],
   "src/features/admin/refunds/refresh.ts": [
     {
-      "path": [{ "name": "RefreshPaymentResult" }],
-      "fields": ["reason"]
+      "path": [
+        {
+          "name": "RefreshPaymentResult"
+        }
+      ],
+      "fields": [
+        "reason"
+      ]
     }
   ],
   "src/features/admin/servicing/form-model.ts": [
     {
-      "path": [{ "name": "ServicingCreateInput" }],
-      "fields": ["bookings", "kind", "name"]
+      "path": [
+        {
+          "name": "ServicingCreateInput"
+        }
+      ],
+      "fields": [
+        "bookings",
+        "kind",
+        "name"
+      ]
     }
   ],
   "src/features/admin/settings-connection-lines.ts": [
     {
-      "path": [{ "name": "ConnectionAnswer" }],
-      "fields": ["lines", "ok"]
+      "path": [
+        {
+          "name": "ConnectionAnswer"
+        }
+      ],
+      "fields": [
+        "lines",
+        "ok"
+      ]
     }
   ],
   "src/features/api/payment-processing/create.ts": [
     {
-      "path": [{ "name": "AttendeeBaseFields" }],
-      "fields": ["paymentId", "statusId"]
+      "path": [
+        {
+          "name": "AttendeeBaseFields"
+        }
+      ],
+      "fields": [
+        "paymentId",
+        "statusId"
+      ]
     }
   ],
   "src/features/api/payment-processing/placeholder-resume.ts": [
     {
-      "path": [{ "name": "PlaceholderFailureResult" }],
-      "fields": ["status"]
+      "path": [
+        {
+          "name": "PlaceholderFailureResult"
+        }
+      ],
+      "fields": [
+        "status"
+      ]
     }
   ],
   "src/features/api/webhook-types.ts": [
     {
-      "path": [{ "name": "ListingValidation" }],
-      "fields": ["error", "status"]
+      "path": [
+        {
+          "name": "ListingValidation"
+        }
+      ],
+      "fields": [
+        "error",
+        "status"
+      ]
     },
     {
-      "path": [{ "name": "PaymentResult" }],
-      "fields": ["attendee"]
+      "path": [
+        {
+          "name": "PaymentResult"
+        }
+      ],
+      "fields": [
+        "attendee"
+      ]
     }
   ],
   "src/features/auth.ts": [
     {
-      "path": [{ "name": "AuthSession" }],
-      "fields": ["settingsNagItems"]
+      "path": [
+        {
+          "name": "AuthSession"
+        }
+      ],
+      "fields": [
+        "settingsNagItems"
+      ]
     }
   ],
   "src/features/public/types.ts": [
     {
-      "path": [{ "name": "TicketCtx" }],
-      "fields": ["attributesByListing", "baseUrl", "nav", "prefill"]
+      "path": [
+        {
+          "name": "TicketCtx"
+        }
+      ],
+      "fields": [
+        "attributesByListing",
+        "baseUrl",
+        "nav",
+        "prefill"
+      ]
     },
     {
-      "path": [{ "name": "TicketSharedContext" }],
-      "fields": ["cartDateItems", "childDatesById", "galleryImages", "groupDescription", "groupImage", "groupName", "promoCodesEnabled"]
+      "path": [
+        {
+          "name": "TicketSharedContext"
+        }
+      ],
+      "fields": [
+        "cartDateItems",
+        "childDatesById",
+        "galleryImages",
+        "groupDescription",
+        "groupImage",
+        "groupName",
+        "promoCodesEnabled"
+      ]
     }
   ],
   "src/shared/accounting/store.ts": [
     {
-      "path": [{ "name": "PostResult" }],
-      "fields": ["inserted", "skipped"]
+      "path": [
+        {
+          "name": "PostResult"
+        }
+      ],
+      "fields": [
+        "inserted",
+        "skipped"
+      ]
     }
   ],
   "src/shared/admin-api-resources.ts": [
     {
-      "path": [{ "name": "AdminApiDeleteAnswer" }],
-      "fields": ["status"]
+      "path": [
+        {
+          "name": "AdminApiDeleteAnswer"
+        }
+      ],
+      "fields": [
+        "status"
+      ]
     },
     {
-      "path": [{ "name": "AdminApiDeleteBody" }],
-      "fields": ["confirm_identifier"]
+      "path": [
+        {
+          "name": "AdminApiDeleteBody"
+        }
+      ],
+      "fields": [
+        "confirm_identifier"
+      ]
     },
     {
-      "path": [{ "name": "AdminApiHoliday" }],
-      "fields": ["id"]
+      "path": [
+        {
+          "name": "AdminApiHoliday"
+        }
+      ],
+      "fields": [
+        "id"
+      ]
     }
   ],
   "src/shared/admin-surface/definitions.ts": [
     {
-      "path": [{ "name": "AdminSurfaceContext" }],
-      "fields": ["active"]
+      "path": [
+        {
+          "name": "AdminSurfaceContext"
+        }
+      ],
+      "fields": [
+        "active"
+      ]
     }
   ],
   "src/shared/admin-surface/sections.ts": [
     {
-      "path": [{ "name": "AdminNavEntry" }],
-      "fields": ["kind"]
+      "path": [
+        {
+          "name": "AdminNavEntry"
+        }
+      ],
+      "fields": [
+        "kind"
+      ]
     },
     {
-      "path": [{ "name": "AdminSectionDef" }],
-      "fields": ["id"]
+      "path": [
+        {
+          "name": "AdminSectionDef"
+        }
+      ],
+      "fields": [
+        "id"
+      ]
     }
   ],
   "src/shared/booking-intent.ts": [
     {
-      "path": [{ "name": "BookingIntent" }, { "name": "allocations" }, { "way": "[]" }],
-      "fields": ["qty"]
-    },
-    {
-      "path": [{ "name": "ListingAnswerRefs" }],
-      "fields": ["listingAnswerIds", "listingTextAnswerIds"]
-    },
-    {
-      "path": [{ "name": "TextAnswerRef" }],
-      "fields": ["s"]
+      "path": [
+        {
+          "name": "BookingIntent"
+        },
+        {
+          "name": "allocations"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "qty"
+      ]
     }
   ],
   "src/shared/booking/cart-conflicts.ts": [
     {
-      "path": [{ "name": "CartDateItem" }],
-      "fields": ["name"]
+      "path": [
+        {
+          "name": "CartDateItem"
+        }
+      ],
+      "fields": [
+        "name"
+      ]
     },
     {
-      "path": [{ "name": "CartLengthItem" }],
-      "fields": ["name"]
-    }
-  ],
-  "src/shared/booking/fold-tree.ts": [
-    {
-      "path": [{ "name": "FoldChildrenResult" }],
-      "fields": ["priceRuleByListingId"]
+      "path": [
+        {
+          "name": "CartLengthItem"
+        }
+      ],
+      "fields": [
+        "name"
+      ]
     }
   ],
   "src/shared/booking/option-demand.ts": [
     {
-      "path": [{ "name": "OptionVerdict" }, { "name": "outcome" }, { "name": "alternatives" }, { "way": "[]" }],
-      "fields": ["dayCount"]
-    },
-    {
-      "path": [{ "name": "OptionVerdict" }, { "name": "outcome" }],
-      "fields": ["bookableDayCounts"]
-    }
-  ],
-  "src/shared/booking/page-packages.ts": [
-    {
-      "path": [{ "name": "PagePackage" }],
-      "fields": ["slug"]
-    }
-  ],
-  "src/shared/booking/tree.ts": [
-    {
-      "path": [{ "name": "BookingNode" }],
-      "fields": ["dateSpan"]
-    },
-    {
-      "path": [{ "name": "BookingTree" }],
-      "fields": ["rootRef"]
-    },
-    {
-      "path": [{ "name": "DateSpan" }],
-      "fields": ["date", "durationDays", "kind"]
-    },
-    {
-      "path": [{ "name": "PriceRule" }],
-      "fields": ["maxMinor", "minMinor"]
-    },
-    {
-      "path": [{ "name": "QuantityRule" }],
-      "fields": ["max", "min"]
-    },
-    {
-      "path": [{ "name": "RootRef" }],
-      "fields": ["kind", "slugs"]
+      "path": [
+        {
+          "name": "OptionVerdict"
+        },
+        {
+          "name": "outcome"
+        },
+        {
+          "name": "alternatives"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "dayCount"
+      ]
     }
   ],
   "src/shared/boot-checks.ts": [
     {
-      "path": [{ "name": "BootCheck" }],
-      "fields": ["name"]
-    }
-  ],
-  "src/shared/bunny-edge-script.ts": [
-    {
-      "path": [{ "name": "EdgeScriptSecret" }],
-      "fields": ["Id", "LastModified"]
+      "path": [
+        {
+          "name": "BootCheck"
+        }
+      ],
+      "fields": [
+        "name"
+      ]
     }
   ],
   "src/shared/checkout-pricing.ts": [
     {
-      "path": [{ "name": "ModifierApplication" }],
-      "fields": ["amountApplied", "quantity"]
+      "path": [
+        {
+          "name": "ModifierApplication"
+        }
+      ],
+      "fields": [
+        "amountApplied",
+        "quantity"
+      ]
     }
   ],
   "src/shared/db/activity-log.ts": [
     {
-      "path": [{ "name": "ActivityLogEntry" }],
-      "fields": ["id"]
+      "path": [
+        {
+          "name": "ActivityLogEntry"
+        }
+      ],
+      "fields": [
+        "id"
+      ]
     },
     {
-      "path": [{ "name": "ListingWithActivityLog" }],
-      "fields": ["listing"]
+      "path": [
+        {
+          "name": "ListingWithActivityLog"
+        }
+      ],
+      "fields": [
+        "listing"
+      ]
     }
   ],
   "src/shared/db/attendees/atomic-update.ts": [
     {
-      "path": [{ "name": "UpdateAttendeeAtomicResult" }],
-      "fields": ["listingIds"]
-    }
-  ],
-  "src/shared/db/attendees/balance.ts": [
-    {
-      "path": [{ "name": "SettleBalanceResult" }],
-      "fields": ["amount", "listingId"]
+      "path": [
+        {
+          "name": "UpdateAttendeeAtomicResult"
+        }
+      ],
+      "fields": [
+        "listingIds"
+      ]
     }
   ],
   "src/shared/db/attendees/capacity/range.ts": [
     {
-      "path": [{ "name": "IntervalRow" }],
-      "fields": ["quantity"]
-    }
-  ],
-  "src/shared/db/attendees/pii.ts": [
-    {
-      "path": [{ "name": "DecryptedAttendeeRow" }],
-      "fields": ["checked_in", "split_logistics_agents"]
+      "path": [
+        {
+          "name": "IntervalRow"
+        }
+      ],
+      "fields": [
+        "quantity"
+      ]
     }
   ],
   "src/shared/db/attendees/servicing.ts": [
     {
-      "path": [{ "name": "ServicingBookingSummary" }],
-      "fields": ["listingId"]
+      "path": [
+        {
+          "name": "ServicingBookingSummary"
+        }
+      ],
+      "fields": [
+        "listingId"
+      ]
     },
     {
-      "path": [{ "name": "ServicingEvent" }],
-      "fields": ["kind"]
+      "path": [
+        {
+          "name": "ServicingEvent"
+        }
+      ],
+      "fields": [
+        "kind"
+      ]
     }
   ],
   "src/shared/db/backup.ts": [
     {
-      "path": [{ "name": "BackupInspection" }],
-      "fields": ["manifest", "statementCount"]
+      "path": [
+        {
+          "name": "BackupInspection"
+        }
+      ],
+      "fields": [
+        "manifest",
+        "statementCount"
+      ]
     },
     {
-      "path": [{ "name": "BackupManifest" }],
-      "fields": ["latestUpdate"]
+      "path": [
+        {
+          "name": "BackupManifest"
+        }
+      ],
+      "fields": [
+        "latestUpdate"
+      ]
     }
   ],
   "src/shared/db/built-sites/types.ts": [
     {
-      "path": [{ "name": "BuiltSite" }],
-      "fields": ["assignedListingId"]
+      "path": [
+        {
+          "name": "BuiltSite"
+        }
+      ],
+      "fields": [
+        "assignedListingId"
+      ]
     },
     {
-      "path": [{ "name": "BuiltSiteBlobInput" }],
-      "fields": ["renewalToken"]
+      "path": [
+        {
+          "name": "BuiltSiteBlobInput"
+        }
+      ],
+      "fields": [
+        "renewalToken"
+      ]
     },
     {
-      "path": [{ "name": "BuiltSiteFormInput" }],
-      "fields": ["dbProvider", "hostingProvider", "updates"]
+      "path": [
+        {
+          "name": "BuiltSiteFormInput"
+        }
+      ],
+      "fields": [
+        "dbProvider",
+        "hostingProvider",
+        "updates"
+      ]
     }
   ],
   "src/shared/db/common-schema.ts": [
     {
-      "path": [{ "name": "AggregateRecalculation" }, { "way": "[]" }],
-      "fields": ["recalculated"]
+      "path": [
+        {
+          "name": "AggregateRecalculation"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "recalculated"
+      ]
     },
     {
-      "path": [{ "name": "NamedSortOrderInput" }],
-      "fields": ["name", "sortOrder"]
+      "path": [
+        {
+          "name": "NamedSortOrderInput"
+        }
+      ],
+      "fields": [
+        "name",
+        "sortOrder"
+      ]
     }
   ],
   "src/shared/db/contact-tokens.ts": [
     {
-      "path": [{ "name": "BookingToken" }],
-      "fields": ["token"]
+      "path": [
+        {
+          "name": "BookingToken"
+        }
+      ],
+      "fields": [
+        "token"
+      ]
     }
   ],
   "src/shared/db/groups/candidates.ts": [
     {
-      "path": [{ "name": "GroupListingCandidate" }],
-      "fields": ["active"]
+      "path": [
+        {
+          "name": "GroupListingCandidate"
+        }
+      ],
+      "fields": [
+        "active"
+      ]
     }
   ],
   "src/shared/db/images.ts": [
     {
-      "path": [{ "name": "OrderedImage" }],
-      "fields": ["sortOrder"]
+      "path": [
+        {
+          "name": "OrderedImage"
+        }
+      ],
+      "fields": [
+        "sortOrder"
+      ]
     }
   ],
   "src/shared/db/listing-parents.ts": [
     {
-      "path": [{ "name": "ParentAndChildLinkMaps" }],
-      "fields": ["childIdsByParent"]
+      "path": [
+        {
+          "name": "ParentAndChildLinkMaps"
+        }
+      ],
+      "fields": [
+        "childIdsByParent"
+      ]
     }
   ],
   "src/shared/db/modifier-resolve.ts": [
     {
-      "path": [{ "name": "ListingGroupMembership" }],
-      "fields": ["active"]
+      "path": [
+        {
+          "name": "ListingGroupMembership"
+        }
+      ],
+      "fields": [
+        "active"
+      ]
     }
   ],
   "src/shared/db/notes/types.ts": [
     {
-      "path": [{ "name": "SystemNote" }],
-      "fields": ["entityType"]
+      "path": [
+        {
+          "name": "SystemNote"
+        }
+      ],
+      "fields": [
+        "entityType"
+      ]
     }
   ],
   "src/shared/db/ordered-collection.ts": [
     {
-      "path": [{ "name": "OrderedCollection" }, { "name": "nextMany" }, { "way": "()" }, { "way": "operation" }],
-      "fields": ["transaction"]
+      "path": [
+        {
+          "name": "OrderedCollection"
+        },
+        {
+          "name": "nextMany"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "operation"
+        }
+      ],
+      "fields": [
+        "transaction"
+      ]
     }
   ],
   "src/shared/db/payment-reference-rows.ts": [
     {
-      "path": [{ "name": "PaymentReferenceRow" }],
-      "fields": ["payment_reference", "payment_reference_index"]
-    }
-  ],
-  "src/shared/db/payment-review.ts": [
-    {
-      "path": [{ "name": "PaymentReviewState" }],
-      "fields": ["allAcknowledged"]
+      "path": [
+        {
+          "name": "PaymentReferenceRow"
+        }
+      ],
+      "fields": [
+        "payment_reference"
+      ]
     }
   ],
   "src/shared/db/processed-payments.ts": [
     {
-      "path": [{ "name": "ProcessedPayment" }],
-      "fields": ["paymentReference", "paymentSessionId", "processedAt"]
+      "path": [
+        {
+          "name": "ProcessedPayment"
+        }
+      ],
+      "fields": [
+        "paymentReference",
+        "paymentSessionId",
+        "processedAt"
+      ]
     }
   ],
   "src/shared/db/provider-refund-authority.ts": [
     {
-      "path": [{ "name": "RefundAuthorityRow" }],
-      "fields": ["provider"]
+      "path": [
+        {
+          "name": "RefundAuthorityRow"
+        }
+      ],
+      "fields": [
+        "provider"
+      ]
     }
   ],
   "src/shared/db/provider-refund-cases.ts": [
     {
-      "path": [{ "name": "ProviderRefundCase" }],
-      "fields": ["decision"]
+      "path": [
+        {
+          "name": "ProviderRefundCase"
+        }
+      ],
+      "fields": [
+        "decision"
+      ]
     },
     {
-      "path": [{ "name": "ProviderRefundCaseSummary" }],
-      "fields": ["updatedAt"]
+      "path": [
+        {
+          "name": "ProviderRefundCaseSummary"
+        }
+      ],
+      "fields": [
+        "updatedAt"
+      ]
     }
   ],
   "src/shared/db/questions/tables.ts": [
     {
-      "path": [{ "name": "QuestionInput" }],
-      "fields": ["assignAll"]
+      "path": [
+        {
+          "name": "QuestionInput"
+        }
+      ],
+      "fields": [
+        "assignAll"
+      ]
     }
   ],
   "src/shared/db/refund-all-candidates.ts": [
     {
-      "path": [{ "name": "RefundAllCandidateAttendee" }],
-      "fields": ["id", "quantity", "refunded"]
+      "path": [
+        {
+          "name": "RefundAllCandidateAttendee"
+        }
+      ],
+      "fields": [
+        "id",
+        "quantity",
+        "refunded"
+      ]
     }
   ],
   "src/shared/db/settings/snapshot.ts": [
     {
-      "path": [{ "name": "SettingsData" }],
-      "fields": ["booking_fee", "country", "currency", "orphan_purge_retention", "payment_provider", "payment_provider_setting", "phone_prefix", "superuser_choice", "timezone"]
+      "path": [
+        {
+          "name": "SettingsData"
+        }
+      ],
+      "fields": [
+        "booking_fee",
+        "country",
+        "currency",
+        "orphan_purge_retention",
+        "payment_provider",
+        "payment_provider_setting",
+        "phone_prefix",
+        "superuser_choice",
+        "timezone"
+      ]
     }
   ],
   "src/shared/db/sms-messages.ts": [
     {
-      "path": [{ "name": "SmsMessageRow" }],
-      "fields": ["created", "provider_id"]
-    }
-  ],
-  "src/shared/email-renderer.ts": [
-    {
-      "path": [{ "name": "TemplateData" }],
-      "fields": ["amount_owed", "attendee", "currency", "entries", "listing_names", "ticket_url"]
+      "path": [
+        {
+          "name": "SmsMessageRow"
+        }
+      ],
+      "fields": [
+        "created",
+        "provider_id"
+      ]
     }
   ],
   "src/shared/email/bulk.ts": [
     {
-      "path": [{ "name": "BulkBatchResponse" }],
-      "fields": ["ok"]
+      "path": [
+        {
+          "name": "BulkBatchResponse"
+        }
+      ],
+      "fields": [
+        "ok"
+      ]
     },
     {
-      "path": [{ "name": "BulkSendResult" }],
-      "fields": ["batches", "unconfirmed"]
+      "path": [
+        {
+          "name": "BulkSendResult"
+        }
+      ],
+      "fields": [
+        "batches",
+        "unconfirmed"
+      ]
     }
   ],
   "src/shared/external-order.ts": [
     {
-      "path": [{ "name": "Catalog" }],
-      "fields": ["generatedAt"]
+      "path": [
+        {
+          "name": "Catalog"
+        }
+      ],
+      "fields": [
+        "generatedAt"
+      ]
     },
     {
-      "path": [{ "name": "CatalogSourceListing" }],
-      "fields": ["active", "hidden"]
+      "path": [
+        {
+          "name": "CatalogSourceListing"
+        }
+      ],
+      "fields": [
+        "active",
+        "hidden"
+      ]
     }
   ],
   "src/shared/forms/definition.ts": [
     {
-      "path": [{ "name": "FormDefinition" }],
-      "fields": ["sections"]
-    }
-  ],
-  "src/shared/forms/field.ts": [
-    {
-      "path": [{ "name": "ChoiceField" }],
-      "fields": ["accept"]
-    },
-    {
-      "path": [{ "name": "FileField" }],
-      "fields": ["options"]
-    },
-    {
-      "path": [{ "name": "InputField" }],
-      "fields": ["accept", "options"]
-    },
-    {
-      "path": [{ "name": "TextareaField" }],
-      "fields": ["accept", "options"]
+      "path": [
+        {
+          "name": "FormDefinition"
+        }
+      ],
+      "fields": [
+        "sections"
+      ]
     }
   ],
   "src/shared/jsx/jsx-runtime.ts": [
     {
-      "path": [{ "name": "SafeHtml" }],
-      "fields": ["toString"]
+      "path": [
+        {
+          "name": "SafeHtml"
+        }
+      ],
+      "fields": [
+        "toString"
+      ]
     }
   ],
   "src/shared/ledger/types.ts": [
     {
-      "path": [{ "name": "LedgerError" }],
-      "fields": ["code"]
+      "path": [
+        {
+          "name": "LedgerError"
+        }
+      ],
+      "fields": [
+        "code"
+      ]
     },
     {
-      "path": [{ "name": "Transfer" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "Transfer"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     }
   ],
   "src/shared/listing-attribute-filter.ts": [
     {
-      "path": [{ "name": "AttributeFilterGroup" }],
-      "fields": ["sortOrder"]
+      "path": [
+        {
+          "name": "AttributeFilterGroup"
+        }
+      ],
+      "fields": [
+        "sortOrder"
+      ]
     }
   ],
   "src/shared/listing-defaults.ts": [
     {
-      "path": [{ "name": "ListingDefaults" }],
-      "fields": ["bookableDays", "maximumDaysAfter", "minimumDaysBefore", "thankYouUrl", "webhookUrl"]
+      "path": [
+        {
+          "name": "ListingDefaults"
+        }
+      ],
+      "fields": [
+        "bookableDays",
+        "maximumDaysAfter",
+        "minimumDaysBefore",
+        "thankYouUrl",
+        "webhookUrl"
+      ]
     }
   ],
   "src/shared/listing-parents-rules.ts": [
     {
-      "path": [{ "name": "EdgeListing" }],
-      "fields": ["dayPrices"]
-    }
-  ],
-  "src/shared/listing-templates.ts": [
-    {
-      "path": [{ "name": "ListingTemplate" }],
-      "fields": ["requiresDate"]
+      "path": [
+        {
+          "name": "EdgeListing"
+        }
+      ],
+      "fields": [
+        "dayPrices"
+      ]
     }
   ],
   "src/shared/listings-actions.ts": [
     {
-      "path": [{ "name": "ToggleActiveResult" }],
-      "fields": ["noChange"]
+      "path": [
+        {
+          "name": "ToggleActiveResult"
+        }
+      ],
+      "fields": [
+        "noChange"
+      ]
     }
   ],
   "src/shared/maintenance/definition.ts": [
     {
-      "path": [{ "name": "MaintenanceTaskBudget" }, { "name": "remaining" }, { "way": "()" }, { "way": "result" }],
-      "fields": ["database", "external", "total"]
+      "path": [
+        {
+          "name": "MaintenanceTaskBudget"
+        },
+        {
+          "name": "remaining"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "result"
+        }
+      ],
+      "fields": [
+        "database",
+        "external",
+        "total"
+      ]
     },
     {
-      "path": [{ "name": "MaintenanceTaskBudget" }],
-      "fields": ["remaining"]
+      "path": [
+        {
+          "name": "MaintenanceTaskBudget"
+        }
+      ],
+      "fields": [
+        "remaining"
+      ]
     },
     {
-      "path": [{ "name": "MaintenanceTaskContext" }],
-      "fields": ["budget", "deadline"]
+      "path": [
+        {
+          "name": "MaintenanceTaskContext"
+        }
+      ],
+      "fields": [
+        "budget",
+        "deadline"
+      ]
     }
   ],
   "src/shared/merge/attendee-merge-types.ts": [
     {
-      "path": [{ "name": "AttendeeMergeApplyResult" }],
-      "fields": ["success"]
+      "path": [
+        {
+          "name": "AttendeeMergeApplyResult"
+        }
+      ],
+      "fields": [
+        "success"
+      ]
     },
     {
-      "path": [{ "name": "AttendeeMergeApplySummary" }],
-      "fields": ["answersKept", "piiFieldsFromSource"]
+      "path": [
+        {
+          "name": "AttendeeMergeApplySummary"
+        }
+      ],
+      "fields": [
+        "answersKept",
+        "piiFieldsFromSource"
+      ]
     },
     {
-      "path": [{ "name": "AttendeeMergeDiff" }],
-      "fields": ["sourceId", "targetId"]
+      "path": [
+        {
+          "name": "AttendeeMergeDiff"
+        }
+      ],
+      "fields": [
+        "sourceId",
+        "targetId"
+      ]
     }
   ],
   "src/shared/order/options.ts": [
     {
-      "path": [{ "name": "OrderOptionState" }],
-      "fields": ["byKey"]
+      "path": [
+        {
+          "name": "OrderOptionState"
+        }
+      ],
+      "fields": [
+        "byKey"
+      ]
     }
   ],
   "src/shared/payment-providers.ts": [
     {
-      "path": [{ "name": "PaymentProviderMeta" }, { "name": "webhook" }],
-      "fields": ["signatureHeader"]
+      "path": [
+        {
+          "name": "PaymentProviderMeta"
+        },
+        {
+          "name": "webhook"
+        }
+      ],
+      "fields": [
+        "signatureHeader"
+      ]
     },
     {
-      "path": [{ "name": "PaymentProviderMeta" }],
-      "fields": ["currencies", "label", "metadata", "refundCapability", "secretField", "webhook"]
-    }
-  ],
-  "src/shared/payment/admit-move.ts": [
-    {
-      "path": [{ "name": "PaymentWork" }],
-      "fields": ["recoveryAction"]
+      "path": [
+        {
+          "name": "PaymentProviderMeta"
+        }
+      ],
+      "fields": [
+        "currencies",
+        "label",
+        "refundCapability",
+        "secretField",
+        "webhook"
+      ]
     }
   ],
   "src/shared/payment/admit-refund.ts": [
     {
-      "path": [{ "name": "ObservedRefundAdmission" }],
-      "fields": ["request"]
+      "path": [
+        {
+          "name": "ObservedRefundAdmission"
+        }
+      ],
+      "fields": [
+        "request"
+      ]
     }
   ],
   "src/shared/payment/checkout-failure.ts": [
     {
-      "path": [{ "name": "ProviderCheckoutError" }],
-      "fields": ["provider", "reason", "statusCode"]
+      "path": [
+        {
+          "name": "ProviderCheckoutError"
+        }
+      ],
+      "fields": [
+        "provider",
+        "reason",
+        "statusCode"
+      ]
     }
   ],
   "src/shared/payment/claim.ts": [
     {
-      "path": [{ "name": "ClaimDecision" }],
-      "fields": ["resuming"]
-    },
-    {
-      "path": [{ "name": "HeldPaymentRow" }],
-      "fields": ["attendeeId"]
+      "path": [
+        {
+          "name": "HeldPaymentRow"
+        }
+      ],
+      "fields": [
+        "attendeeId"
+      ]
     }
   ],
   "src/shared/payment/refund-attempt.ts": [
     {
-      "path": [{ "name": "RefundAttemptResult" }],
-      "fields": ["proof"]
+      "path": [
+        {
+          "name": "RefundAttemptResult"
+        }
+      ],
+      "fields": [
+        "proof"
+      ]
     },
     {
-      "path": [{ "name": "RefundProof" }],
-      "fields": ["charge", "kind", "refund"]
+      "path": [
+        {
+          "name": "RefundProof"
+        }
+      ],
+      "fields": [
+        "charge",
+        "kind",
+        "refund"
+      ]
     }
   ],
   "src/shared/payment/refund-authority-lifecycle.ts": [
     {
-      "path": [{ "name": "RefundLifecycle" }],
-      "fields": ["blocks", "refusal", "requiresChoice"]
+      "path": [
+        {
+          "name": "RefundLifecycle"
+        }
+      ],
+      "fields": [
+        "blocks",
+        "refusal",
+        "requiresChoice"
+      ]
     }
   ],
   "src/shared/payment/refund-authority-state.ts": [
     {
-      "path": [{ "name": "CompletedRefundState" }, { "name": "local" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "CompletedRefundState"
+        },
+        {
+          "name": "local"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     },
     {
-      "path": [{ "name": "CompletedRefundState" }],
-      "fields": ["proof"]
+      "path": [
+        {
+          "name": "CompletedRefundState"
+        }
+      ],
+      "fields": [
+        "proof"
+      ]
     },
     {
-      "path": [{ "name": "ObservingRefundState" }],
-      "fields": ["lastObservedAt"]
+      "path": [
+        {
+          "name": "ObservingRefundState"
+        }
+      ],
+      "fields": [
+        "lastObservedAt"
+      ]
     },
     {
-      "path": [{ "name": "RefundAuthorityState" }, { "name": "local" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "RefundAuthorityState"
+        },
+        {
+          "name": "local"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     },
     {
-      "path": [{ "name": "RefundAuthorityState" }],
-      "fields": ["lastObservedAt", "proof"]
+      "path": [
+        {
+          "name": "RefundAuthorityState"
+        }
+      ],
+      "fields": [
+        "lastObservedAt",
+        "proof"
+      ]
     },
     {
-      "path": [{ "name": "RefundLocalState" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "RefundLocalState"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     }
   ],
   "src/shared/payment/refund-authority.ts": [
     {
-      "path": [{ "name": "ActiveSentRefundState" }],
-      "fields": ["lastObservedAt"]
+      "path": [
+        {
+          "name": "ActiveSentRefundState"
+        }
+      ],
+      "fields": [
+        "lastObservedAt"
+      ]
     }
   ],
   "src/shared/payment/refund-machine-spec.ts": [
     {
-      "path": [{ "name": "RefundMachineEvent" }, { "name": "run" }, { "way": "()" }, { "way": "result" }, { "name": "local" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "RefundMachineEvent"
+        },
+        {
+          "name": "run"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "result"
+        },
+        {
+          "name": "local"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     },
     {
-      "path": [{ "name": "RefundMachineEvent" }, { "name": "run" }, { "way": "()" }, { "way": "result" }],
-      "fields": ["lastObservedAt", "proof"]
+      "path": [
+        {
+          "name": "RefundMachineEvent"
+        },
+        {
+          "name": "run"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "result"
+        }
+      ],
+      "fields": [
+        "lastObservedAt",
+        "proof"
+      ]
     },
     {
-      "path": [{ "name": "RefundMachineEvent" }, { "name": "run" }, { "way": "()" }, { "way": "state" }, { "name": "local" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "RefundMachineEvent"
+        },
+        {
+          "name": "run"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "state"
+        },
+        {
+          "name": "local"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     },
     {
-      "path": [{ "name": "RefundMachineEvent" }, { "name": "run" }, { "way": "()" }, { "way": "state" }],
-      "fields": ["lastObservedAt", "proof"]
+      "path": [
+        {
+          "name": "RefundMachineEvent"
+        },
+        {
+          "name": "run"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "state"
+        }
+      ],
+      "fields": [
+        "lastObservedAt",
+        "proof"
+      ]
     },
     {
-      "path": [{ "name": "RefundNode" }, { "name": "reps" }, { "way": "[]" }, { "name": "state" }, { "name": "local" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "RefundNode"
+        },
+        {
+          "name": "reps"
+        },
+        {
+          "way": "[]"
+        },
+        {
+          "name": "state"
+        },
+        {
+          "name": "local"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     },
     {
-      "path": [{ "name": "RefundNode" }, { "name": "reps" }, { "way": "[]" }, { "name": "state" }],
-      "fields": ["lastObservedAt", "proof"]
+      "path": [
+        {
+          "name": "RefundNode"
+        },
+        {
+          "name": "reps"
+        },
+        {
+          "way": "[]"
+        },
+        {
+          "name": "state"
+        }
+      ],
+      "fields": [
+        "lastObservedAt",
+        "proof"
+      ]
     },
     {
-      "path": [{ "name": "RefundRepresentative" }, { "name": "state" }, { "name": "local" }],
-      "fields": ["recordedAt"]
+      "path": [
+        {
+          "name": "RefundRepresentative"
+        },
+        {
+          "name": "state"
+        },
+        {
+          "name": "local"
+        }
+      ],
+      "fields": [
+        "recordedAt"
+      ]
     },
     {
-      "path": [{ "name": "RefundRepresentative" }, { "name": "state" }],
-      "fields": ["lastObservedAt", "proof"]
+      "path": [
+        {
+          "name": "RefundRepresentative"
+        },
+        {
+          "name": "state"
+        }
+      ],
+      "fields": [
+        "lastObservedAt",
+        "proof"
+      ]
     }
   ],
   "src/shared/payment/resources.ts": [
     {
-      "path": [{ "name": "ChargeMoney" }, { "name": "refunds" }, { "way": "[]" }, { "name": "refund" }],
-      "fields": ["id", "kind", "parentId", "provider"]
+      "path": [
+        {
+          "name": "ChargeMoney"
+        },
+        {
+          "name": "refunds"
+        },
+        {
+          "way": "[]"
+        },
+        {
+          "name": "refund"
+        }
+      ],
+      "fields": [
+        "id",
+        "kind",
+        "parentId",
+        "provider"
+      ]
     },
     {
-      "path": [{ "name": "ChargeMoney" }, { "name": "refunds" }, { "way": "[]" }],
-      "fields": ["reason"]
+      "path": [
+        {
+          "name": "ChargeMoney"
+        },
+        {
+          "name": "refunds"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "reason"
+      ]
     },
     {
-      "path": [{ "name": "ProviderRefundResource" }],
-      "fields": ["id", "kind", "parentId", "provider"]
+      "path": [
+        {
+          "name": "ProviderRefundResource"
+        }
+      ],
+      "fields": [
+        "id",
+        "kind",
+        "parentId",
+        "provider"
+      ]
     },
     {
-      "path": [{ "name": "RefundObservation" }, { "name": "refund" }],
-      "fields": ["id", "kind", "parentId", "provider"]
+      "path": [
+        {
+          "name": "RefundObservation"
+        },
+        {
+          "name": "refund"
+        }
+      ],
+      "fields": [
+        "id",
+        "kind",
+        "parentId",
+        "provider"
+      ]
     },
     {
-      "path": [{ "name": "RefundObservation" }],
-      "fields": ["reason"]
+      "path": [
+        {
+          "name": "RefundObservation"
+        }
+      ],
+      "fields": [
+        "reason"
+      ]
     },
     {
-      "path": [{ "name": "RefundResolution" }, { "name": "refund" }],
-      "fields": ["id", "kind", "parentId", "provider"]
+      "path": [
+        {
+          "name": "RefundResolution"
+        },
+        {
+          "name": "refund"
+        }
+      ],
+      "fields": [
+        "id",
+        "kind",
+        "parentId",
+        "provider"
+      ]
     }
   ],
   "src/shared/payment/row-machine-spec.ts": [
     {
-      "path": [{ "name": "RowMachineEvent" }, { "name": "run" }, { "way": "()" }, { "way": "result" }, { "name": "claim" }],
-      "fields": ["scope"]
+      "path": [
+        {
+          "name": "RowMachineEvent"
+        },
+        {
+          "name": "run"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "result"
+        },
+        {
+          "name": "claim"
+        }
+      ],
+      "fields": [
+        "scope"
+      ]
     },
     {
-      "path": [{ "name": "RowMachineEvent" }, { "name": "run" }, { "way": "()" }, { "way": "state" }, { "name": "claim" }],
-      "fields": ["scope"]
+      "path": [
+        {
+          "name": "RowMachineEvent"
+        },
+        {
+          "name": "run"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "state"
+        },
+        {
+          "name": "claim"
+        }
+      ],
+      "fields": [
+        "scope"
+      ]
     },
     {
-      "path": [{ "name": "RowNode" }, { "name": "reps" }, { "way": "[]" }, { "name": "state" }, { "name": "claim" }],
-      "fields": ["scope"]
+      "path": [
+        {
+          "name": "RowNode"
+        },
+        {
+          "name": "reps"
+        },
+        {
+          "way": "[]"
+        },
+        {
+          "name": "state"
+        },
+        {
+          "name": "claim"
+        }
+      ],
+      "fields": [
+        "scope"
+      ]
     }
   ],
   "src/shared/payment/row-state.ts": [
     {
-      "path": [{ "name": "PaymentRowState" }, { "name": "claim" }],
-      "fields": ["scope"]
+      "path": [
+        {
+          "name": "PaymentRowState"
+        },
+        {
+          "name": "claim"
+        }
+      ],
+      "fields": [
+        "scope"
+      ]
     },
     {
-      "path": [{ "name": "RefundClaim" }],
-      "fields": ["scope"]
+      "path": [
+        {
+          "name": "RefundClaim"
+        }
+      ],
+      "fields": [
+        "scope"
+      ]
     }
   ],
   "src/shared/payment/row-transitions.ts": [
     {
-      "path": [{ "name": "PaymentRowSettlement" }],
-      "fields": ["claim"]
+      "path": [
+        {
+          "name": "PaymentRowSettlement"
+        }
+      ],
+      "fields": [
+        "claim"
+      ]
     }
   ],
   "src/shared/payment/transport-error.ts": [
     {
-      "path": [{ "name": "ProviderTransportError" }],
-      "fields": ["provider"]
+      "path": [
+        {
+          "name": "ProviderTransportError"
+        }
+      ],
+      "fields": [
+        "provider"
+      ]
     }
   ],
   "src/shared/payments.ts": [
     {
-      "path": [{ "name": "CheckoutIntent" }],
-      "fields": ["balanceAttendeeId", "date", "dayCount"]
+      "path": [
+        {
+          "name": "CheckoutIntent"
+        }
+      ],
+      "fields": [
+        "balanceAttendeeId",
+        "date",
+        "dayCount"
+      ]
     },
     {
-      "path": [{ "name": "SessionMetadata" }],
-      "fields": ["_origin"]
+      "path": [
+        {
+          "name": "SessionMetadata"
+        }
+      ],
+      "fields": [
+        "_origin"
+      ]
     }
   ],
   "src/shared/provider-refunds.ts": [
     {
-      "path": [{ "name": "ProviderRefundResult" }],
-      "fields": ["state"]
+      "path": [
+        {
+          "name": "ProviderRefundResult"
+        }
+      ],
+      "fields": [
+        "state"
+      ]
     }
   ],
   "src/shared/provider-types.ts": [
     {
-      "path": [{ "name": "DatabaseCredentials" }],
-      "fields": ["dbId"]
+      "path": [
+        {
+          "name": "DatabaseCredentials"
+        }
+      ],
+      "fields": [
+        "dbId"
+      ]
     }
   ],
   "src/shared/qr-token.ts": [
     {
-      "path": [{ "name": "QrBookPayload" }],
-      "fields": ["e"]
+      "path": [
+        {
+          "name": "QrBookPayload"
+        }
+      ],
+      "fields": [
+        "e"
+      ]
     }
   ],
   "src/shared/records/group-fields.ts": [
     {
-      "path": [{ "name": "PackageMemberInput" }],
-      "fields": ["dayPrices", "price"]
-    }
-  ],
-  "src/shared/records/listing-fields.ts": [
-    {
-      "path": [{ "name": "ListingInput" }],
-      "fields": ["attachmentName", "attachmentUrl"]
-    }
-  ],
-  "src/shared/reservation-amount.ts": [
-    {
-      "path": [{ "name": "ReservationDepositAllocation" }],
-      "fields": ["perItemTotals", "total"]
+      "path": [
+        {
+          "name": "PackageMemberInput"
+        }
+      ],
+      "fields": [
+        "dayPrices",
+        "price"
+      ]
     }
   ],
   "src/shared/rest/crud-parsers.ts": [
     {
-      "path": [{ "name": "DeleteBody" }],
-      "fields": ["confirm_identifier"]
+      "path": [
+        {
+          "name": "DeleteBody"
+        }
+      ],
+      "fields": [
+        "confirm_identifier"
+      ]
     }
   ],
   "src/shared/schema-atlas/machine-spec.ts": [
     {
-      "path": [{ "name": "DerivedNodeIds" }],
-      "fields": ["terminal"]
+      "path": [
+        {
+          "name": "DerivedNodeIds"
+        }
+      ],
+      "fields": [
+        "terminal"
+      ]
     },
     {
-      "path": [{ "name": "MachineMovesReader" }],
-      "fields": ["splitTags"]
+      "path": [
+        {
+          "name": "MachineMovesReader"
+        }
+      ],
+      "fields": [
+        "splitTags"
+      ]
     },
     {
-      "path": [{ "name": "MachineNode" }],
-      "fields": ["awaits"]
+      "path": [
+        {
+          "name": "MachineNode"
+        }
+      ],
+      "fields": [
+        "awaits"
+      ]
     }
   ],
   "src/shared/schema-atlas/types.ts": [
     {
-      "path": [{ "name": "AtlasState" }, { "name": "layout" }],
-      "fields": ["x", "y"]
+      "path": [
+        {
+          "name": "AtlasState"
+        },
+        {
+          "name": "layout"
+        }
+      ],
+      "fields": [
+        "x",
+        "y"
+      ]
     }
   ],
   "src/shared/settings/form-schema.ts": [
     {
-      "path": [{ "name": "BooleanSettingsFormConfig" }],
-      "fields": ["key"]
+      "path": [
+        {
+          "name": "BooleanSettingsFormConfig"
+        }
+      ],
+      "fields": [
+        "key"
+      ]
     },
     {
-      "path": [{ "name": "SettingsFormConfig" }],
-      "fields": ["key"]
+      "path": [
+        {
+          "name": "SettingsFormConfig"
+        }
+      ],
+      "fields": [
+        "key"
+      ]
     },
     {
-      "path": [{ "name": "TextSettingsFormConfig" }],
-      "fields": ["key"]
+      "path": [
+        {
+          "name": "TextSettingsFormConfig"
+        }
+      ],
+      "fields": [
+        "key"
+      ]
     },
     {
-      "path": [{ "name": "TextareaSettingsFormConfig" }],
-      "fields": ["key"]
+      "path": [
+        {
+          "name": "TextareaSettingsFormConfig"
+        }
+      ],
+      "fields": [
+        "key"
+      ]
     }
   ],
   "src/shared/site-pages/types.ts": [
     {
-      "path": [{ "name": "NavLevel" }],
-      "fields": ["label", "nodes"]
+      "path": [
+        {
+          "name": "NavLevel"
+        }
+      ],
+      "fields": [
+        "label",
+        "nodes"
+      ]
     },
     {
-      "path": [{ "name": "NavModel" }],
-      "fields": ["activeRootId"]
+      "path": [
+        {
+          "name": "NavModel"
+        }
+      ],
+      "fields": [
+        "activeRootId"
+      ]
     },
     {
-      "path": [{ "name": "NavNode" }],
-      "fields": ["active", "children", "href", "key", "label", "live"]
-    }
-  ],
-  "src/shared/sms/gateway.ts": [
-    {
-      "path": [{ "name": "EncryptedMessagePayload" }, { "name": "textMessage" }],
-      "fields": ["text"]
-    },
-    {
-      "path": [{ "name": "EncryptedMessagePayload" }],
-      "fields": ["isEncrypted", "phoneNumbers", "textMessage", "withDeliveryReport"]
+      "path": [
+        {
+          "name": "NavNode"
+        }
+      ],
+      "fields": [
+        "active",
+        "children",
+        "href",
+        "key",
+        "label",
+        "live"
+      ]
     }
   ],
   "src/shared/square/client.ts": [
     {
-      "path": [{ "name": "SquareClient" }, { "name": "checkout" }, { "name": "paymentLinks" }, { "name": "create" }, { "way": "()" }, { "way": "result" }],
-      "fields": ["createdAt", "linkId", "orderId", "url"]
+      "path": [
+        {
+          "name": "SquareClient"
+        },
+        {
+          "name": "checkout"
+        },
+        {
+          "name": "paymentLinks"
+        },
+        {
+          "name": "create"
+        },
+        {
+          "way": "()"
+        },
+        {
+          "way": "result"
+        }
+      ],
+      "fields": [
+        "createdAt",
+        "linkId",
+        "orderId",
+        "url"
+      ]
     }
   ],
   "src/shared/square/wire.ts": [
     {
-      "path": [{ "name": "SquareOrder" }, { "name": "tenders" }, { "way": "[]" }],
-      "fields": ["id"]
+      "path": [
+        {
+          "name": "SquareOrder"
+        },
+        {
+          "name": "tenders"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "id"
+      ]
     },
     {
-      "path": [{ "name": "SquareRefund" }],
-      "fields": ["id"]
-    }
-  ],
-  "src/shared/stripe/client.ts": [
-    {
-      "path": [{ "name": "StripeCheckoutSessionCreateParams" }],
-      "fields": ["cancel_url", "customer_email", "expires_at", "metadata", "payment_method_types", "success_url"]
-    },
-    {
-      "path": [{ "name": "StripeWebhookEndpointCreateParams" }],
-      "fields": ["api_version", "enabled_events", "url"]
+      "path": [
+        {
+          "name": "SquareRefund"
+        }
+      ],
+      "fields": [
+        "id"
+      ]
     }
   ],
   "src/shared/superuser.ts": [
     {
-      "path": [{ "name": "SuperuserState" }],
-      "fields": ["reason"]
+      "path": [
+        {
+          "name": "SuperuserState"
+        }
+      ],
+      "fields": [
+        "reason"
+      ]
     }
   ],
   "src/shared/svg-ticket.ts": [
     {
-      "path": [{ "name": "SvgTicketData" }],
-      "fields": ["currency"]
+      "path": [
+        {
+          "name": "SvgTicketData"
+        }
+      ],
+      "fields": [
+        "currency"
+      ]
     }
   ],
   "src/shared/types.ts": [
     {
-      "path": [{ "name": "NagItem" }],
-      "fields": ["id"]
-    }
-  ],
-  "src/shared/update.ts": [
-    {
-      "path": [{ "name": "ReleaseInfo" }],
-      "fields": ["publishedAt"]
+      "path": [
+        {
+          "name": "NagItem"
+        }
+      ],
+      "fields": [
+        "id"
+      ]
     }
   ],
   "src/shared/uptime-kuma/socket.ts": [
     {
-      "path": [{ "name": "UptimeKumaWebSocket" }],
-      "fields": ["onclose", "onerror", "onmessage"]
+      "path": [
+        {
+          "name": "UptimeKumaWebSocket"
+        }
+      ],
+      "fields": [
+        "onclose",
+        "onerror",
+        "onmessage"
+      ]
     }
   ],
   "src/shared/wallets/wallet-settings-types.ts": [
     {
-      "path": [{ "name": "WalletReadSettings" }],
-      "fields": ["dbConfig", "resetHostConfig", "setHostConfigForTest"]
-    }
-  ],
-  "src/shared/webhook.ts": [
-    {
-      "path": [{ "name": "WebhookPayload" }],
-      "fields": ["amount_owed", "business_email", "currency", "notification_type", "payment_id", "price_paid", "ticket_url", "tickets", "timestamp"]
-    },
-    {
-      "path": [{ "name": "WebhookTicket" }],
-      "fields": ["date", "listing_name", "listing_slug", "quantity", "ticket_token", "unit_price"]
+      "path": [
+        {
+          "name": "WalletReadSettings"
+        }
+      ],
+      "fields": [
+        "dbConfig",
+        "resetHostConfig",
+        "setHostConfigForTest"
+      ]
     }
   ],
   "src/shared/webhook/delivery.ts": [
     {
-      "path": [{ "name": "WebhookDelivery" }],
-      "fields": ["delivered", "reason"]
+      "path": [
+        {
+          "name": "WebhookDelivery"
+        }
+      ],
+      "fields": [
+        "delivered",
+        "reason"
+      ]
     }
   ],
   "src/ui/client/admin/markdown-editor.ts": [
     {
-      "path": [{ "name": "MarkdownEditorHandle" }],
-      "fields": ["setMode", "view"]
-    }
-  ],
-  "src/ui/templates/admin/backup.tsx": [
-    {
-      "path": [{ "name": "BackupPageState" }, { "name": "createBlocked" }],
-      "fields": ["available", "needed"]
-    }
-  ],
-  "src/ui/templates/admin/bulk-email.tsx": [
-    {
-      "path": [{ "name": "BulkEmailPreviewState" }],
-      "fields": ["recipientCount"]
+      "path": [
+        {
+          "name": "MarkdownEditorHandle"
+        }
+      ],
+      "fields": [
+        "setMode",
+        "view"
+      ]
     }
   ],
   "src/ui/templates/admin/calendar.tsx": [
     {
-      "path": [{ "name": "CalendarAttendeeRow" }],
-      "fields": ["listingDate", "listingLocation"]
+      "path": [
+        {
+          "name": "CalendarAttendeeRow"
+        }
+      ],
+      "fields": [
+        "listingDate",
+        "listingLocation"
+      ]
     }
   ],
   "src/ui/templates/admin/debug-state.ts": [
     {
-      "path": [{ "name": "DebugPageState" }, { "name": "appleWallet" }],
-      "fields": ["dbConfigured", "envConfigured", "source"]
+      "path": [
+        {
+          "name": "DebugPageState"
+        },
+        {
+          "name": "appleWallet"
+        }
+      ],
+      "fields": [
+        "dbConfigured",
+        "envConfigured",
+        "source"
+      ]
     },
     {
-      "path": [{ "name": "DebugPageState" }, { "name": "googleWallet" }],
-      "fields": ["dbConfigured", "envConfigured", "source"]
+      "path": [
+        {
+          "name": "DebugPageState"
+        },
+        {
+          "name": "googleWallet"
+        }
+      ],
+      "fields": [
+        "dbConfigured",
+        "envConfigured",
+        "source"
+      ]
     }
   ],
   "src/ui/templates/admin/entity-pages.tsx": [
     {
-      "path": [{ "name": "ResolvedAction" }],
-      "fields": ["danger"]
-    }
-  ],
-  "src/ui/templates/admin/listings/types.ts": [
-    {
-      "path": [{ "name": "ListingPanelOptions" }],
-      "fields": ["hasEmailableAttendees"]
+      "path": [
+        {
+          "name": "ResolvedAction"
+        }
+      ],
+      "fields": [
+        "danger"
+      ]
     }
   ],
   "src/ui/templates/admin/modifiers/links.tsx": [
     {
-      "path": [{ "name": "AnswerLinks" }, { "name": "options" }, { "way": "[]" }],
-      "fields": ["id", "name"]
+      "path": [
+        {
+          "name": "AnswerLinks"
+        },
+        {
+          "name": "options"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "id",
+        "name"
+      ]
     },
     {
-      "path": [{ "name": "ScopeLinks" }, { "name": "options" }, { "way": "[]" }],
-      "fields": ["active", "id", "name"]
-    }
-  ],
-  "src/ui/templates/admin/settings-advanced.tsx": [
-    {
-      "path": [{ "name": "AdvancedSettingsPageState" }],
-      "fields": ["addressLookupApiKeyConfigured", "addressLookupProvider", "attendeeColumnOrder", "customCss", "existingPaymentProvider", "externalOrderEnabled", "listingColumnOrder", "listingMode", "showPublicApi"]
+      "path": [
+        {
+          "name": "ScopeLinks"
+        },
+        {
+          "name": "options"
+        },
+        {
+          "way": "[]"
+        }
+      ],
+      "fields": [
+        "active",
+        "id",
+        "name"
+      ]
     }
   ],
   "src/ui/templates/admin/users.tsx": [
     {
-      "path": [{ "name": "UsersPageOpts" }],
-      "fields": ["currentUserId", "error", "success"]
+      "path": [
+        {
+          "name": "UsersPageOpts"
+        }
+      ],
+      "fields": [
+        "error",
+        "success"
+      ]
     }
   ]
 }

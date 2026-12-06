@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What a booking is, as the data a payment carries.
  *
@@ -8,10 +9,14 @@
  */
 
 import * as v from "valibot";
+import type { LineTicket, TextAnswer } from "#db/question-types.ts";
 import { parseReservationAmount } from "#shared/reservation-amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { optionalStringThat } from "#shared/validation/string.ts";
+import {
+  NonEmptyTextSchema,
+  optionalStringThat,
+} from "#shared/validation/string.ts";
 
 /** A positive integer (≥ 1): a listing id or a group id. */
 const positiveInt = integerAtLeast(1);
@@ -24,7 +29,13 @@ const positiveInt = integerAtLeast(1);
  *  was refunded or deleted, which later code keeps rather than reading as 1.
  *  The edge tag is a pair, because half of one would quietly rebuild the wrong
  *  nodeKey instead of failing. */
-const BookingItemSchema = v.pipe(
+type BookingItemBase = { e: number; p: number; q: number };
+
+export type BookingItem =
+  | (BookingItemBase & { k?: undefined; r?: undefined })
+  | (BookingItemBase & { k: "p" | "g"; r: number });
+
+const BookingItemSchema: v.GenericSchema<unknown, BookingItem> = v.pipe(
   v.object({
     e: positiveInt,
     k: v.optional(v.union([v.literal("p"), v.literal("g")])),
@@ -36,12 +47,17 @@ const BookingItemSchema = v.pipe(
     (item) => (item.k === undefined) === (item.r === undefined),
     "edge tag k and r must both be present or both absent",
   ),
+  v.transform((item) =>
+    item.k === undefined
+      ? { e: item.e, p: item.p, q: item.q }
+      : { e: item.e, k: item.k, p: item.p, q: item.q, r: item.r! },
+  ),
 );
 
-const BookingItemsSchema = v.pipe(v.array(BookingItemSchema), v.nonEmpty());
-
-export type BookingItem = v.InferOutput<typeof BookingItemSchema>;
-
+const BookingItemsSchema = v.tupleWithRest(
+  [BookingItemSchema],
+  BookingItemSchema,
+);
 /** Compact modifier reference stored in session metadata: the modifier id and
  * the quantity taken. The webhook re-fetches the modifier by id and re-derives
  * its amount from the current database — provider metadata amounts are never
@@ -49,45 +65,30 @@ export type BookingItem = v.InferOutput<typeof BookingItemSchema>;
 const ModifierRefSchema = v.strictObject({ i: positiveInt, q: positiveInt });
 export type ModifierRef = v.InferOutput<typeof ModifierRefSchema>;
 
-/** A text answer that still knows which stored string it points at. Booking
- *  checks every answer against this before saving it: the metadata it came from
- *  is parsed JSON that nothing has validated, so the string id can be any shape
- *  at all. */
-export const StoredTextAnswerRefSchema = v.strictObject({
-  q: positiveInt,
-  s: positiveInt,
+const TextAnswerSchema = v.strictObject({
+  questionId: positiveInt,
+  text: NonEmptyTextSchema,
 });
-export type StoredTextAnswerRef = v.InferOutput<
-  typeof StoredTextAnswerRefSchema
->;
 
-/** The stored text an answer points at, or nothing when what came back is not
- *  an id we could ever have stored — lost between the form and the callback, or
- *  garbled on the way back. Either way it reads as missing, and booking drops
- *  that one answer and says so, rather than throwing away an order the buyer
- *  has already paid for. */
-const UsableStringIdSchema = v.pipe(
-  v.optional(v.unknown()),
-  v.transform((id) => (v.is(positiveInt, id) ? id : undefined)),
-);
-
-/** A free-text answer as it arrives in checkout metadata. */
-const TextAnswerRefSchema = v.strictObject({
-  ...StoredTextAnswerRefSchema.entries,
-  s: UsableStringIdSchema,
+const LineTextAnswerSchema = v.strictObject({
+  ...TextAnswerSchema.entries,
+  listingId: positiveInt,
+  packageGroupId: integerAtLeast(0),
+  parentListingId: integerAtLeast(0),
+  unit: integerAtLeast(0),
 });
-export type TextAnswerRef = v.InferOutput<typeof TextAnswerRefSchema>;
 
-/** Per-listing answer references as checkout writes them. Every string id is
- * one we have really stored: the tolerant {@link TextAnswerRef} is only for
- * reading back what the provider hands us, so a checkout cannot be built with
- * an id it never resolved. */
-export type ListingAnswerRefs = {
-  /** Per-listing answer IDs: maps listingId → answerIds for that listing's questions */
-  listingAnswerIds?: Record<string, number[]> | undefined;
-  /** Per-listing free-text string refs: maps listingId → question/string ids. */
-  listingTextAnswerIds?: Record<string, StoredTextAnswerRef[]> | undefined;
+/** The text that stays in the sealed order until the booking commits. */
+export type CheckoutTextAnswers = {
+  booking: TextAnswer[];
+  lines?: (TextAnswer & LineTicket)[] | undefined;
 };
+
+const CheckoutTextAnswersSchema: v.GenericSchema<unknown, CheckoutTextAnswers> =
+  v.strictObject({
+    booking: v.array(TextAnswerSchema),
+    lines: v.optional(v.array(LineTextAnswerSchema)),
+  });
 /**
  * Answers are filed under the listing they belong to, written the way a
  * listing id is written. A key in any other shape can never match a listing,
@@ -121,9 +122,6 @@ export const BookingIntentSchema = v.pipe(
     listingAnswerIds: v.optional(
       v.record(ListingKeySchema, v.array(positiveInt)),
     ),
-    listingTextAnswerIds: v.optional(
-      v.record(ListingKeySchema, v.array(TextAnswerRefSchema)),
-    ),
     modifiers: v.array(ModifierRefSchema),
     name: v.string(),
     phone: v.string(),
@@ -138,6 +136,7 @@ export const BookingIntentSchema = v.pipe(
     siteTokenIndex: v.optional(v.string()),
     special_instructions: v.string(),
     taxPolicy: v.optional(TaxPolicySchema),
+    textAnswers: v.optional(CheckoutTextAnswersSchema),
     thankYouUrl: v.optional(v.string()),
   }),
   // Paying off a balance is one made-up line holding what is still owed, and

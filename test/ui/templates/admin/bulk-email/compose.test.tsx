@@ -83,13 +83,13 @@ describe("bulkEmailComposePage", () => {
       OWNER_SESSION,
       composeState({
         control: { fields: [["listingId", "7"]], mode: "fixed" },
-        targetLabel: "Attendees of Gig",
+        targetLabel: "Customers of Gig",
       }),
     );
     expectIncludesAll(plural, [
       '<input name="listingId" type="hidden" value="7">',
-      "<strong>Recipients:</strong> Attendees of Gig",
-      "Attendees of Gig",
+      "<strong>Recipients:</strong> Customers of Gig",
+      "Customers of Gig",
     ]);
 
     const single = bulkEmailComposePage(
@@ -97,12 +97,12 @@ describe("bulkEmailComposePage", () => {
       composeState({
         control: { fields: [["listingId", "7"]], mode: "fixed" },
         single: true,
-        targetLabel: "Attendees of Gig",
+        targetLabel: "Customers of Gig",
       }),
     );
     assertStringIncludes(
       single,
-      "<strong>Recipient:</strong> Attendees of Gig",
+      "<strong>Recipient:</strong> Customers of Gig",
     );
     assert(!single.includes("<strong>Recipients:</strong>"));
   });

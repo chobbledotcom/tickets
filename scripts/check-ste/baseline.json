@@ -192,7 +192,6 @@
   "e2e-payments/README.md": {
     "semicolon \";\" in a fresh file-backed app database;": 1,
     "semicolon \";\" in a new real % child process;": 1,
-    "semicolon \";\" in a new tunnel for paid providers (or the local URL for free);": 1,
     "semicolon \";\" in one browser process with separate authenticated owner and cookie-free visitor browser contexts (a second owner context for the stale-form race);": 1,
     "semicolon \";\" in a unique run identity (booker email, listing names, owner credentials — never the defaults); and": 1,
     "semicolon \";\" in stripe-refund-recovers — Stripe returns money while the local Money write fails; the booking stays protected, a stale form cannot double-refund, and Refresh completes the local record when Money recovers.": 1,

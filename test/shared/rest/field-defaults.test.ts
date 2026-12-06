@@ -82,6 +82,7 @@ describe("newRowDefaults over the record field lists", () => {
       assignBuiltSite: false,
       bookableAlone: false,
       bookableDays: VALID_DAY_NAMES,
+      bookNowText: "",
       canPayMore: false,
       customisableDays: false,
       date: "",

@@ -89,7 +89,7 @@ const saveNewDetails = async (
       phone: person.phone,
       specialInstructions: person.special_instructions,
     },
-    "Save Attendee",
+    "Save Customer",
   );
   expect(browser.containsText(`Updated ${person.newName}`)).toBe(true);
   return browser;
@@ -132,7 +132,7 @@ const savePlaces = async (
 ): Promise<void> => {
   await browser.submitForm(
     { name, [`qty${lineIndexOnPage(browser, listingId)}`]: places },
-    "Save Attendee",
+    "Save Customer",
   );
   expect(browser.containsText(`Updated ${name}`)).toBe(true);
 };

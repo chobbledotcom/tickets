@@ -1,3 +1,4 @@
+// effects: pure
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 
 /** Copy used by the public layout and navigation. */

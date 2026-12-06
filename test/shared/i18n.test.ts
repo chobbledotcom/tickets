@@ -38,7 +38,7 @@ describe("i18n", () => {
     test("interpolates values using ICU MessageFormat", () => {
       // Use a key with known ICU parameters
       expect(t("admin.attendees.refund_all_confirm", { name: "Gala" })).toBe(
-        'To refund all attendees, you must type the listing name "Gala" into the box below:',
+        'To refund all customers, you must type the listing name "Gala" into the box below:',
       );
     });
 
@@ -66,10 +66,10 @@ describe("i18n", () => {
           name: "Retreat",
         }),
       ).toBe(
-        "'Retreat' has the opt-in add-on 'Extra', which only its own booking page offers — make it reachable from the parent (or remove the add-on) before offering it as a child.",
+        "'Retreat' has the opt-in add-on 'Extra', which only its own checkout page offers — make it reachable from the parent (or remove the add-on) before offering it as a child.",
       );
       expect(t("modifiers.err_child_only_addon", { name: "Retreat" })).toBe(
-        "'Retreat' is an opt-in add-on reachable only through a required child listing, so no booking page would offer it — scope it to the parent (or another bookable listing), or remove it as a child, before saving.",
+        "'Retreat' is an opt-in add-on reachable only through a required child listing, so no checkout page would offer it — scope it to the child listing.",
       );
       // The logistics "saved" flash wraps the attendee name the same way; a
       // single-quoted `'{value}'` would have shown the literal text `{value}`.
@@ -96,8 +96,8 @@ describe("i18n", () => {
     });
 
     test("handles ICU plural format", () => {
-      expect(t("tickets.count", { count: 1 })).toBe("1 Ticket");
-      expect(t("tickets.count", { count: 5 })).toBe("5 Tickets");
+      expect(t("tickets.count", { count: 1 })).toBe("1 item");
+      expect(t("tickets.count", { count: 5 })).toBe("5 items");
     });
 
     test("returns a plain message (no ICU placeholder) verbatim", () => {
@@ -156,10 +156,10 @@ describe("i18n", () => {
     });
 
     test("rewrites copy but never the interpolated data values", () => {
-      // The "attendees" in the template copy becomes "guests", but the listing
+      // The "customers" in the template copy becomes "guests", but the listing
       // name supplied at render time is data and must survive verbatim — the
       // POST handler verifies the typed name against the stored original.
-      withReplacements("attendee|guest", () => {
+      withReplacements("customer|guest", () => {
         const out = t("admin.attendees.refund_all_confirm", {
           name: "Attendee Gala",
         });

@@ -1,3 +1,4 @@
+// effects: pure
 /** Types for the declarative database schema. */
 
 import type { SqlStatement } from "#db/sql.ts";
@@ -28,6 +29,12 @@ export type Index = {
   /** A fixed schema predicate for a partial index. */
   readonly where?: SqlStatement;
 };
+
+/** An index over the given columns, neither unique nor partial. */
+export const plainIndex = (name: string, ...columns: string[]): Index => ({
+  columns,
+  name,
+});
 
 export type Table = {
   readonly columns: readonly Column[];

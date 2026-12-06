@@ -35,6 +35,7 @@ import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AttendeeAnswersBatch,
   getAttendeeAnswersBatch,
+  textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
 import {
   type AttendeeAnswerSet,
@@ -52,12 +53,11 @@ import {
 } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
-import { DAY_MS, nowIso } from "#shared/now.ts";
+import { nowIso } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { type Attendee, clampDurationDays } from "#types";
 
-/** An answer chosen for a service event's custom question. Only the `answerId`
- *  is needed — `saveAttendeeAnswers` resolves each answer's question itself, so
- *  carrying a `questionId` here could only ever disagree with it. */
+/** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {
   answerId: number;
 };
@@ -441,7 +441,7 @@ const restoreServicingState = async (
     id,
     servicingPii(before.name, before.ticketToken),
     desiredLinesFromExisting(existingBefore),
-    true,
+    { allowOverbook: true },
   );
   await saveAttendeeAnswers(new Map([[id, answersBefore]]));
 };
@@ -455,9 +455,7 @@ const snapshotAnswerSet = (
   batch: AttendeeAnswersBatch,
 ): AttendeeAnswerSet => ({
   answerIds: batch.answerIds.get(id) ?? [],
-  textAnswers: [
-    ...(batch.textAnswers.get(id) ?? new Map<number, string>()),
-  ].map(([questionId, text]) => ({ questionId, text })),
+  textAnswers: textAnswersOf(batch.textAnswers.get(id) ?? new Map()),
 });
 
 export const updateServicingEvent = async (
@@ -483,7 +481,7 @@ export const updateServicingEvent = async (
     id,
     servicingPii(name, current.ticketToken),
     desiredLines(input, existingBefore),
-    input.allowOverbook ?? false,
+    { allowOverbook: input.allowOverbook ?? false },
   );
   // Every failure shape carries listingIds ([] when no specific listing is to
   // blame), so one throw covers both: capacity failures name their listings,

@@ -1,3 +1,4 @@
+// effects: pure
 /** The full-page shell for the admin pages that render without the admin
  * nav: the admin login page and the demo database-reset page. */
 import type { Child } from "#jsx/jsx-runtime.ts";

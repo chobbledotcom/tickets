@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin/operator form fields — login, setup, password change, payment-provider
  * keys, invite user, holidays, and built-site management. Each is a per-request

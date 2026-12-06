@@ -61,7 +61,7 @@ describe("GroupAttendeesPanel", () => {
     expectIncludesAll(html, [
       'name="returnUrl"',
       'value="/admin/groups/5/attendees"',
-      '<h2 id="attendees">Attendees</h2>',
+      '<h2 id="attendees">Customers</h2>',
     ]);
   });
 });

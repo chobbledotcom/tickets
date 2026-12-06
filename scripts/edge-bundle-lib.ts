@@ -15,10 +15,10 @@
  * drives esbuild, runs the guards, and hands the bundle to `emit`.
  */
 
-import { denoPlugins } from "@luca/esbuild-deno-loader";
-import { dirname, fromFileUrl } from "@std/path";
+import { dirname } from "@std/path";
 import type { Plugin } from "esbuild";
 import * as esbuild from "esbuild";
+import { denoLoaderPlugins } from "#scripts/static-assets/deno-loader.ts";
 import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import { ASSETS } from "#shared/images/wasm-assets.ts";
 import { runStaticAssetBuild } from "./build-static-assets.ts";
@@ -234,11 +234,7 @@ export const buildEdgeBundle = async (
         published,
       }),
       wasmPlugin,
-      // The loader pins older structural esbuild types; its runtime plugins
-      // implement the same API used by our newer esbuild package.
-      ...(denoPlugins({
-        configPath: fromFileUrl(new URL("../deno.json", import.meta.url)),
-      }) as unknown as Plugin[]),
+      ...denoLoaderPlugins(),
     ],
     // Emit a linked source map so deploys can upload it to Sentry for readable
     // (un-minified) stack traces. Harmless when no upload runs — the deployed

@@ -108,8 +108,8 @@ const EXPECTED_FIELDS = [
     type: "text",
   },
   {
-    hint: "Only apply to a returning customer with at least this many previous bookings. 0 (or blank) applies to everyone; 1 means seen at least once before.",
-    label: "Minimum previous bookings",
+    hint: "Only apply to a returning customer with at least this many previous orders. 0 (or blank) applies to everyone; 1 means at least one earlier order.",
+    label: "Minimum previous orders",
     min: 0,
     name: "minVisits",
     required: false,
@@ -124,7 +124,7 @@ const EXPECTED_FIELDS = [
     type: "number",
   },
   {
-    hint: "Question-answer modifiers only: the most times this charge can apply within one booking. Set 1 to charge a delivery fee once per booking. Leave blank to charge for every ticket. Ignored for other triggers.",
+    hint: "Question-answer modifiers only: the most times this charge can apply within one order. Set 1 to charge a delivery fee once per order. Leave blank to charge for every item. Ignored for other triggers.",
     label: "Max times per order",
     min: 1,
     name: "maxPerOrder",

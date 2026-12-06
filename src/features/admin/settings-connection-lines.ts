@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The answer lines a payment provider's "Test connection" button shows,
  * rendered from the message catalog. The nightly payment e2e derives its

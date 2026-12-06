@@ -19,7 +19,7 @@ import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import {

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Which request an error report belongs to.
  *

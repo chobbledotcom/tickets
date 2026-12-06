@@ -17,12 +17,16 @@ import { renderEmailContent } from "#shared/email-renderer.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
 import type { EmailTemplateType } from "#types";
-import { buildTestData, describeEmailRenderer } from "./test-helpers.ts";
+import {
+  answerLinesOf,
+  buildTestData,
+  describeEmailRenderer,
+} from "./test-helpers.ts";
 
 const WHOLE_EMAIL = {
   admin: {
     html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto">
-<h2>New registration</h2>
+<h2>New order</h2>
 <ul style="list-style:none;padding:0">
 <li>Name: Jane Doe</li>
 <li>Email: jane@example.com</li>
@@ -35,34 +39,34 @@ const WHOLE_EMAIL = {
 <tr><td>Test Listing</td><td style="text-align:center">1</td><td style="text-align:center"></td></tr>
 </table>
 </div>`,
-    subject: "New registration: Jane Doe for Test Listing",
-    text: `New registration
+    subject: "New order: Jane Doe for Test Listing",
+    text: `New order
 
 Name: Jane Doe
 Email: jane@example.com
 Phone: 555-1234
 
-Test Listing: 1 ticket`,
+Test Listing: 1 item`,
   },
   confirmation: {
     html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto">
-<h2>Thanks for registering!</h2>
+<h2>Thanks for your order!</h2>
 <p>You're confirmed for <strong>Test Listing</strong>.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0">
 <tr style="border-bottom:1px solid #ddd"><th style="text-align:left;padding:8px">Listing</th><th style="padding:8px">Qty</th><th style="padding:8px">Price</th></tr>
 <tr><td>Test Listing</td><td style="text-align:center">1</td><td style="text-align:center"></td></tr>
 </table>
-<p><a href="https://example.com/t/ABC" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;text-decoration:none;border-radius:4px">View your tickets</a></p>
+<p><a href="https://example.com/t/ABC" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;text-decoration:none;border-radius:4px">View your order</a></p>
 <p style="color:#666;font-size:14px">Or copy this link: https://example.com/t/ABC</p>
 </div>`,
-    subject: "Your tickets for Test Listing",
-    text: `Thanks for registering!
+    subject: "Your order for Test Listing",
+    text: `Thanks for your order!
 
 You're confirmed for Test Listing.
 
-Test Listing: 1 ticket
+Test Listing: 1 item
 
-View your tickets: https://example.com/t/ABC`,
+View your order: https://example.com/t/ABC`,
   },
 } as const satisfies Record<EmailTemplateType, EmailContent>;
 
@@ -88,23 +92,12 @@ describeEmailRenderer(() => {
 
 describe("the whole email the site's own wording sends with answers", () => {
   describeEmailRenderer(() => {
+    const entry = makeEntry();
     const data = () =>
-      buildTestData([makeEntry()], {
-        answerLines: new Map([
-          [
-            42,
-            new Map([
-              [
-                1,
-                [
-                  {
-                    question: "Any allergies?",
-                    text: "Peanuts <b>and</b> nuts",
-                  },
-                ],
-              ],
-            ]),
-          ],
+      buildTestData([entry], {
+        answerLines: answerLinesOf([
+          entry,
+          [{ question: "Any allergies?", text: "Peanuts <b>and</b> nuts" }],
         ]),
       });
 
@@ -132,6 +125,25 @@ describe("the whole email the site's own wording sends with answers", () => {
         sent.html,
         "Any allergies? (Test Listing): Peanuts &lt;b&gt;and&lt;/b&gt; nuts",
       );
+    });
+
+    test("the admin notification does not repeat a line answer's listing", async () => {
+      const data = await buildTestData([entry], {
+        answerLines: answerLinesOf([
+          entry,
+          [
+            {
+              line_scoped: true,
+              question: "Pupil name (Test Listing)",
+              text: "Ava",
+            },
+          ],
+        ]),
+      });
+      const sent = await renderEmailContent("admin", data);
+
+      assertStringIncludes(sent.text, "Pupil name (Test Listing): Ava");
+      assertStringIncludes(sent.html, "Pupil name (Test Listing): Ava");
     });
   });
 });

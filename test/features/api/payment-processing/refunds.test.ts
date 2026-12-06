@@ -23,6 +23,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
+  createStripeTestListing,
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
@@ -165,11 +166,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
   });
 
   test("price-mismatch refund stores and refunds", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     await withWebhookVerify(
       webhookEvent({
         amountTotal: 500,

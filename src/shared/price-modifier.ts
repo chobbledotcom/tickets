@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The value is *signed*: a negative fixed or percent value is a discount, and a
  * multiply factor below 1 reduces the price.

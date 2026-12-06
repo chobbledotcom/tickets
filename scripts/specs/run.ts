@@ -11,7 +11,7 @@ import {
 } from "#scripts/environment-values.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readSpecCatalog } from "./catalog.ts";
-import { messageIssues } from "./messages.ts";
+import { failureSummaries, messageIssues } from "./messages.ts";
 import { shouldCheckUnusedSteps } from "./options.ts";
 import { specWorkerCount } from "./parallel.ts";
 import { SPEC_REPORT_DIR, SPEC_SUPPORT_GLOBS } from "./paths.ts";
@@ -25,6 +25,7 @@ export interface RunSpecsOptions {
 }
 
 export interface SpecRunSummary {
+  failures: string[];
   success: boolean;
 }
 
@@ -154,6 +155,7 @@ export const runSpecs = async (
   const success = result.success && issues.length === 0;
   if (success) await controls.onSuccess?.(messages, catalog);
   return {
+    failures: success ? [] : [...failureSummaries(messages), ...issues],
     success,
   };
 };

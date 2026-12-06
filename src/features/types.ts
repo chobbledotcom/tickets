@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared types for route handlers
  */

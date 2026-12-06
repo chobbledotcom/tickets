@@ -74,7 +74,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
   test("says nobody has subscribed yet", async () => {
     expectIncludesAll(await pageHtml("/admin/subscriptions"), [
       "<title>Subscriptions",
-      "Nobody has bought a subscription ticket yet.",
+      "Nobody has bought a subscription yet.",
     ]);
   });
 
@@ -115,7 +115,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
     expectIncludesAll(await pageHtml("/admin/subscriptions"), [
       `href="/admin/attendees/${attendeeId}"`,
-      "Ticket removed",
+      "Subscription removed",
       "£6 every month",
       "sub_ada",
     ]);

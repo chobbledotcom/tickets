@@ -4,11 +4,13 @@
 import {
   type ClaimedNotificationSide,
   clearPendingFlagStatement,
-  PENDING_NOTIFICATION_SIDES,
-  type PendingNotificationSide,
   restorePendingFlagStatement,
 } from "#db/attendees/notification-flags.ts";
 import { executeBatch } from "#db/client.ts";
+import {
+  PENDING_NOTIFICATION_SIDES,
+  type PendingNotificationSide,
+} from "#shared/attendees/notification-flags.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 

@@ -6,8 +6,8 @@
 
 import { getAdminFeatureUsage } from "#db/admin-features.ts";
 import { redirectCount } from "#db/redirects.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
-import { settings } from "#db/settings.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -28,8 +28,9 @@ import {
 } from "#shared/payment-provider-status.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import { SCHEDULED_TASK_KEY_ENV } from "#shared/scheduled-keys.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { getSuperuserState } from "#shared/superuser.ts";
+import { taxRatePercent } from "#shared/tax/types.ts";
 import {
   adminSettingsPage,
   type ShownPaymentProvider,
@@ -91,7 +92,7 @@ const getSettingsPageState = async () => {
     storageEnabled: isStorageEnabled(),
     superuser,
     taxMode: tax.mode,
-    taxRate: tax.mode === "none" ? "" : (tax.rateBasisPoints / 100).toFixed(2),
+    taxRate: taxRatePercent(tax),
     termsAndConditions: settings.terms,
     theme: settings.theme,
     underlineLinks: settings.underlineLinks,

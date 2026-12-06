@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import { columnOrThrow } from "#shared/tables/definition.ts";
 import { attendeeTable } from "#templates/attendee-table/columns.tsx";
@@ -12,7 +13,6 @@ import {
   render,
 } from "#test/ui/templates/attendee-table/shared.ts";
 import { testAttendee } from "#test-utils/factories.ts";
-import type { AttendeeTableRow } from "#types";
 
 const headersOf = (html: string): (string | undefined)[] =>
   [...html.matchAll(/<th(?:\s[^>]*)?>([^<]*)<\/th>/g)].map((match) => match[1]);
@@ -41,7 +41,7 @@ attendeeTableSuite(() => {
         showCheckin: false,
       }),
     );
-    expect(headersOf(html)).toEqual(["Name", "Qty", "Registered"]);
+    expect(headersOf(html)).toEqual(["Name", "Qty", "Ordered"]);
   });
 
   test("rejects an invalid template before rendering", () => {

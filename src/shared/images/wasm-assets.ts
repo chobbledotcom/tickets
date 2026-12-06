@@ -1,3 +1,4 @@
+// effects: pure
 type Asset = {
   exportName: "jpegDec" | "pngDec" | "webpDec" | "webpEnc" | "webpEncSimd";
   specifier: string;

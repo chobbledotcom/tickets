@@ -28,9 +28,8 @@ import {
 } from "#scripts/github-actions.ts";
 import { runSpecs } from "#scripts/specs/run.ts";
 import { providerSecrets } from "./config.ts";
-import { failRun, runHarness } from "./entry.ts";
+import { failRun, runHarness, sandboxAlerts } from "./entry.ts";
 import { log, step } from "./log.ts";
-import { crashReporter } from "./sentry.ts";
 import { artifactsRoot, buildStaticAssets } from "./server.ts";
 import {
   caseExpression,
@@ -86,6 +85,8 @@ const publishResult = (): void => {
   publishExecutedResult();
 };
 
+const alerts = sandboxAlerts("payment sandbox e2e", requestedTarget);
+
 const run = async (): Promise<void> => {
   const target = parseLiveTarget(requestedTarget());
   step(`Payment sandbox e2e — target: ${target}`);
@@ -122,11 +123,12 @@ const run = async (): Promise<void> => {
 
   writeStepSummary(target);
   if (!summary.success) {
-    await failRun(`FAIL — ${target}: the Cucumber run reported failures`);
+    const message = `FAIL — ${target}: the Cucumber run reported failures`;
+    await failRun(message, () => alerts.onFailure(message, summary.failures));
     return;
   }
   publishResult();
   step(`PASS — ${target}: ${cases.length} case(s) executed`);
 };
 
-runHarness(run, crashReporter("payment sandbox e2e", requestedTarget));
+runHarness(run, alerts.onCrash);

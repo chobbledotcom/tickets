@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One provider's transport failing, in the facts every reader already wants.
  *

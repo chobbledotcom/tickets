@@ -48,10 +48,10 @@ describe("attendee payment details panel", () => {
       }),
     );
     expectIncludesAll(html, [
-      '<div class="prose"><h3>Payment Details</h3>',
-      "<strong>Payment ID:</strong> pi_123",
-      "<strong>Amount Paid:</strong> £15",
-      "<strong>Refund Status:</strong> Not refunded",
+      '<header class="panel-header"><h3>Payment Details</h3></header>',
+      "<dt>Payment ID:</dt><dd>pi_123</dd>",
+      "<dt>Amount Paid:</dt><dd>£15</dd>",
+      "<dt>Refund Status:</dt><dd>Not refunded</dd>",
     ]);
     // A fully paid attendee shows no outstanding balance line.
     assert(!html.includes("Balance outstanding"));
@@ -104,7 +104,7 @@ describe("attendee payment details panel", () => {
       }),
     );
     expectIncludesAll(linked, [
-      "Balance outstanding:</strong> £4 — <a href=",
+      "<dt>Balance outstanding:</dt><dd>£4 — <a href=",
       '<a href="/admin/attendees/1/ledger">View money changes and payment link</a>',
     ]);
 
@@ -172,9 +172,9 @@ describe("attendee refund confirmation pages", () => {
       OWNER_SESSION,
     );
     expectIncludesAll(html, [
-      "Refund Attendee: John Doe",
+      "Refund Customer: John Doe",
       'action="/admin/attendees/1/refund"',
-      "This will issue a full refund for this attendee's payment",
+      "This will issue a full refund for this customer's payment",
       "<strong>Warning:</strong>",
     ]);
     assert(!html.includes("<strong>Amount Paid:</strong>"));
@@ -188,9 +188,9 @@ describe("attendee refund confirmation pages", () => {
       OWNER_SESSION,
     );
     expectIncludesAll(blocked, [
-      "Refund Attendee: John Doe",
+      "Refund Customer: John Doe",
       "<strong>Amount Paid:</strong> £7",
-      "Attendee Details",
+      "Customer Details",
     ]);
     // A disabled confirm page sends nothing: no form and no submit control.
     assert(!blocked.includes("<form"));
@@ -268,7 +268,7 @@ describe("attendee refund confirmation pages", () => {
     );
     expectIncludesAll(blocked, [
       "Refund All: Camp",
-      "This will issue a full refund for all 3 attendee(s)",
+      "This will issue a full refund for all 3 customer(s)",
       "Two attendees still have payments in flight.",
       "Try again later.",
     ]);
@@ -279,7 +279,7 @@ describe("attendee refund confirmation pages", () => {
       OWNER_SESSION,
     );
     expectIncludesAll(ready, [
-      "all 2 attendee(s)",
+      "all 2 customer(s)",
       'action="/admin/listing/5/refund-all"',
       '<a class="active" href="/admin/"',
     ]);

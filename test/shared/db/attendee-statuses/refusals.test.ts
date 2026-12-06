@@ -42,7 +42,7 @@ const DELETE_MESSAGES: readonly Refusal<AttendeeStatusDeleteError>[] = [
     "public_default",
     "Choose another public default before deleting this status",
   ],
-  ["status_in_use", "Choose another status for its attendees before deleting"],
+  ["status_in_use", "Choose another status for its customers before deleting"],
 ];
 
 /** Adds a status with the given name and place in the list. */
@@ -109,7 +109,7 @@ describeWithEnv("db > attendee status refusals", { db: true }, () => {
     expect(await heldAttendeeCount(landing.id)).toBe(2);
     const messages = (await getAllActivityLog()).map((entry) => entry.message);
     expect(messages).toContain(
-      "2 attendee(s) moved from status 'Busy' to 'Landing'",
+      "2 customer(s) moved from status 'Busy' to 'Landing'",
     );
   });
 

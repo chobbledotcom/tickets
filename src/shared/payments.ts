@@ -2,14 +2,14 @@
 
 import * as v from "valibot";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { Currency } from "#payment/money.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import type { ListingAnswerRefs } from "#shared/booking-intent.ts";
+import type { BookingIntent } from "#shared/booking-intent.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import { logDebug } from "#shared/logger.ts";
 import type { CalcKind, ModifierTrigger } from "#shared/price-modifier.ts";
@@ -131,17 +131,14 @@ type CheckoutMetaFields = {
   allocations?: ChildAllocation[] | undefined;
 };
 
-/** Fields shared by the booking and checkout intents: the contact, answer,
- * and deposit/redirect metadata plus the booking date and shared day count. */
+/** Checkout fields that also appear in the verified booking. */
 type CheckoutIntentBase = ContactInfo &
-  ListingAnswerRefs &
+  Pick<BookingIntent, "listingAnswerIds" | "textAnswers"> &
   CheckoutMetaFields & {
     date: string | null;
     /** Visitor-chosen day count for "customisable days" listings (shared across
      * the checkout). Absent when no selected listing is customisable. */
     dayCount?: number | undefined;
-    /** Typed free-text answers by question id, staged locally, never sent on. */
-    textAnswers?: Record<string, string> | undefined;
   };
 
 /** Registration intent for checkout (one or more listings) */
@@ -176,10 +173,21 @@ export type CheckoutSessionResult =
  * provider-specific packing is removed at extraction. */
 export type SessionMetadata = ContactInfo & {
   _origin: string;
+  _receipt?: string;
+  /** Token that opens the sealed order of a Stripe or Square checkout ("" when
+   * the checkout carries its order itself). */
+  bundle: string;
+  /** First listing of a sealed order, so a lost order can be reported there
+   * ("" when the checkout carries its order itself). */
+  listing: string;
   items: string;
   date: string;
   day_count: string;
   answer_ids: string;
+  checkout_text_answers?: string;
+  /** Set only by a checkout from the earlier release, whose price proof
+   * covers it. It names text staged in checkout_pending_answers ("" when the
+   * checkout staged none). */
   text_answer_ids: string;
   site_token_index: string;
   /** Attendee id when this session settles an outstanding balance ("" if not). */
@@ -234,6 +242,8 @@ export type ValidatedPaymentSession = {
    *  signed total — by treating it as a price mismatch. */
   currency: Currency;
   metadata: SessionMetadata;
+  /** A SumUp checkout keeps its order in its own sealed row. */
+  replaceOrder?: (record: Record<string, string>) => Promise<void>;
   /**
    * When the provider created this checkout, in the ledger's canonical ISO 8601
    * form (`YYYY-MM-DDTHH:mm:ss.sssZ`), or undefined if the provider didn't supply

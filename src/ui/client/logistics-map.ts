@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * Entry point for the logistics map bundle (`/logistics-map.js`).

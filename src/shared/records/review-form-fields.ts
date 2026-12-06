@@ -1,3 +1,4 @@
+// effects: pure
 /** The review fields with the cap of the text's form box. The base list stays
  *  pure, so the cap that reads the environment lives here. */
 

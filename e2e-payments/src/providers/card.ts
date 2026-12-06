@@ -7,14 +7,17 @@
  * tweak to one selector doesn't break the whole flow.
  */
 
-import type { Frame, Page } from "playwright";
+import type { Frame, Locator, Page } from "playwright";
 import { log, warn } from "#e2e/log.ts";
 import {
   tryFirstVisibleIn,
   type VisibleAction,
 } from "#e2e/providers/visible-action.ts";
+import { pollUntil } from "#e2e/util.ts";
 
-const FILL_TIMEOUT = 8_000;
+const REQUIRED_FILL_TIMEOUT = 15_000;
+const OPTIONAL_FILL_TIMEOUT = 8_000;
+const UNCHECK_TIMEOUT = 3_000;
 
 /** All frames worth searching: the main frame plus every child frame. */
 const searchRoots = (page: Page): (Page | Frame)[] => [page, ...page.frames()];
@@ -22,24 +25,35 @@ const searchRoots = (page: Page): (Page | Frame)[] => [page, ...page.frames()];
 /**
  * Poll the page and its frames until `act` succeeds on the first visible
  * locator matching any candidate selector, then return its result. Returns null
- * if nothing matched before FILL_TIMEOUT — the caller decides whether that is
+ * if nothing matched before timeoutMs — the caller decides whether that is
  * fatal.
  */
-const withFirstVisible = async <T>(
+const withFirstVisible = <T>(
   page: Page,
   selectors: string[],
+  timeoutMs: number,
   act: VisibleAction<T>,
-): Promise<T | null> => {
-  const deadline = Date.now() + FILL_TIMEOUT;
-  while (Date.now() < deadline) {
-    for (const root of searchRoots(page)) {
-      const attempted = await tryFirstVisibleIn(root, selectors, act);
-      if (attempted.matched) return attempted.value;
-    }
-    await page.waitForTimeout(250);
-  }
-  return null;
-};
+): Promise<T | null> =>
+  pollUntil(
+    timeoutMs,
+    async () => {
+      for (const root of searchRoots(page)) {
+        const attempted = await tryFirstVisibleIn(root, selectors, act);
+        if (attempted.matched) return attempted.value;
+      }
+      return null;
+    },
+    250,
+  );
+
+const uncheckMatched =
+  (label: string, timeoutMs: number): VisibleAction<boolean> =>
+  async (loc: Locator, selector: string): Promise<boolean> => {
+    if (!(await loc.isChecked({ timeout: timeoutMs }))) return false;
+    await loc.uncheck({ timeout: timeoutMs });
+    log(`  unchecked ${label} via "${selector}"`);
+    return true;
+  };
 
 /** Try each selector across the page and its frames; fill the first that shows. */
 export const fillFirst = async (
@@ -52,21 +66,23 @@ export const fillFirst = async (
     type = false,
   }: { required?: boolean; type?: boolean } = {},
 ): Promise<boolean> => {
+  const timeoutMs = required ? REQUIRED_FILL_TIMEOUT : OPTIONAL_FILL_TIMEOUT;
   const filled = await withFirstVisible(
     page,
     selectors,
+    timeoutMs,
     async (loc, selector) => {
       if (type) {
         // Some hosted fields (Stripe's card iframe) track real keystrokes and
         // ignore a programmatic .fill(), reporting the field as still "Required" —
         // so click and type the value character by character.
-        await loc.click({ timeout: FILL_TIMEOUT });
+        await loc.click({ timeout: timeoutMs });
         await loc.pressSequentially(value, {
           delay: 25,
-          timeout: FILL_TIMEOUT,
+          timeout: timeoutMs,
         });
       } else {
-        await loc.fill(value, { timeout: FILL_TIMEOUT });
+        await loc.fill(value, { timeout: timeoutMs });
       }
       log(`  filled ${label} via "${selector}"`);
       return true;
@@ -79,6 +95,20 @@ export const fillFirst = async (
   return false;
 };
 
+/** Uncheck the first visible checkbox matching any selector across frames. */
+export const uncheckFirst = async (
+  page: Page,
+  label: string,
+  selectors: string[],
+  timeoutMs = UNCHECK_TIMEOUT,
+): Promise<boolean> =>
+  (await withFirstVisible(
+    page,
+    selectors,
+    timeoutMs,
+    uncheckMatched(label, timeoutMs),
+  )) === true;
+
 /** Click the first visible submit control matching any candidate selector. */
 export const clickFirst = async (
   page: Page,
@@ -88,8 +118,9 @@ export const clickFirst = async (
   const clicked = await withFirstVisible(
     page,
     selectors,
+    REQUIRED_FILL_TIMEOUT,
     async (loc, selector) => {
-      await loc.click({ timeout: FILL_TIMEOUT });
+      await loc.click({ timeout: REQUIRED_FILL_TIMEOUT });
       log(`  clicked ${label} via "${selector}"`);
       return true;
     },

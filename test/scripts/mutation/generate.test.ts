@@ -260,4 +260,38 @@ describe("generateMutants", () => {
     expect(mutant).not.toHaveProperty("replacement");
     expect(applyMutant(content, mutant)).toBe("const value = 1 * 2;");
   });
+
+  test("skips ?? -> || when the fallback makes them equivalent, and keeps non-trivial fallbacks", () => {
+    const skipped = mutationLabels(`
+      const a = x ?? "";
+      const b = x ?? 0;
+      const c = x ?? false;
+      const d = x ?? [];
+      const e = x ?? {};
+      const f = x ?? new Map();
+      const g = x ?? (() => 1);
+    `);
+    expect(skipped).not.toContain("?? -> ||");
+
+    const kept = mutationLabels(`
+      const a = x ?? "fallback";
+      const b = x ?? 1;
+      const c = x ?? true;
+    `);
+    expect(kept.filter((label) => label === "?? -> ||")).toHaveLength(3);
+  });
+
+  test("skips = -> += on DOM text/class properties and keeps ordinary assignments", () => {
+    const domLabels = mutationLabels(`
+      el.className = "btn";
+      el.textContent = "Save";
+      el.innerHTML = "<p>Hi</p>";
+    `);
+    expect(domLabels).not.toContain("= -> +=");
+
+    const plainLabels = mutationLabels(`
+      count = 5;
+    `);
+    expect(plainLabels).toContain("= -> +=");
+  });
 });

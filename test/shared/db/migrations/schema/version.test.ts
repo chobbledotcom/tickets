@@ -21,6 +21,8 @@ describe("db > migrations > schema version", () => {
   test("labels the newest update with its stored sentence", () => {
     // The sentence is what an upgrading site reads as its last applied
     // update, so the label is the migration's identity, not a comment.
-    expect(LATEST_UPDATE).toBe("Allow external sources to link to reviews.");
+    expect(LATEST_UPDATE).toBe(
+      "Backfill booking-level answer snapshots for older bookings.",
+    );
   });
 });

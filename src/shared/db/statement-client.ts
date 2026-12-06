@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The libsql client and transaction types, narrowed so that they run only
  * statements that the `sql` tag built.

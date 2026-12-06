@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import type { AdminSession, Group, ListingWithCount } from "#types";

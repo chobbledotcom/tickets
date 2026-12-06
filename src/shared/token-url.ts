@@ -1,3 +1,4 @@
+// effects: pure
 /** Share links: the absolute link a share token opens on this site. */
 
 import { getEffectiveDomain } from "#shared/config.ts";

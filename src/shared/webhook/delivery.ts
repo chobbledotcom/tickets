@@ -1,12 +1,12 @@
 import { logActivities } from "#db/activity-log.ts";
 import {
   type ClaimedNotificationSide,
-  type PendingNotificationSide,
   restoreClaimedNotificationFlags,
 } from "#db/attendees/notification-flags.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { flatMap, mapNotNullish, mapParallel, unique } from "#fp";
+import type { PendingNotificationSide } from "#shared/attendees/notification-flags.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import {
   buyerConfirmationAttempted,
@@ -366,9 +366,9 @@ const queueRegistrationNotifications = async (
   );
 };
 
-/** The activity line a registration writes: one per booked listing. */
+/** The activity line an order writes: one per booked listing. */
 export const registeredActivityMessage = (listingName: string): string =>
-  `Attendee registered for '${listingName}'`;
+  `Customer registered for '${listingName}'`;
 
 /** Report background work that died after a booking was already paid for.
  * The pending-work queue settles rejections silently. Without this, the

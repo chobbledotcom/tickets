@@ -21,7 +21,7 @@ import {
   wouldBeStaySpanDays,
 } from "#db/listings/daily-switch.ts";
 import { records } from "#db/record-table.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
 import { formDataToParams } from "#routes/csrf.ts";

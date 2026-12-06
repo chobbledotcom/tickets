@@ -1,6 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
 import { prefixRoutes } from "#routes/app/prefixes.ts";
@@ -204,6 +205,23 @@ describeWithEnv("main app router", { db: true }, () => {
     expect(await response.json()).toEqual({
       error: "This site is in read-only mode",
     });
+  });
+
+  test("logs an unparseable READ_ONLY_FROM cutoff and fails open", async () => {
+    using _env = withEnv({ READ_ONLY_FROM: "not-a-date" });
+    const errorSpy = spy(console, "error");
+    try {
+      const response = await route("/custom.css");
+      expect(response.status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(errorSpy.calls.length).toBe(1);
+      assertStringIncludes(
+        String(errorSpy.calls[0]?.args[0]),
+        "READ_ONLY_FROM unparseable: not-a-date",
+      );
+    } finally {
+      errorSpy.restore();
+    }
   });
 });
 

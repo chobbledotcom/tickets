@@ -43,6 +43,7 @@ const FIELD_KINDS: Record<FieldKind, true> = {
   optionalUrl: true,
   price: true,
   privateText: true,
+  questionAnswerLevel: true,
   questionDisplayType: true,
   rating: true,
   recurringInterval: true,

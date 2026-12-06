@@ -165,7 +165,7 @@ describeWithEnv(
         '<img src="cid:ticket.png" alt="Ticket QR code"',
         "Qty: 1",
       ]);
-      expect(html.indexOf("View your tickets")).toBeLessThan(
+      expect(html.indexOf("View your order")).toBeLessThan(
         html.indexOf("cid:ticket.png"),
       );
       assert(!html.includes("<svg"));
@@ -343,7 +343,7 @@ describeWithEnv(
         [entry],
         "GBP",
         undefined,
-        new Map([[freeText, "Arriving late"]]),
+        new Map<`${number}`, string>([[`${freeText}`, "Arriving late"]]),
       );
 
       // createTestAttendee books through the real form, so its own

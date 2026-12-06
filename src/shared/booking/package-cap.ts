@@ -1,3 +1,4 @@
+// effects: pure
 import { packageQuantityLimit } from "#booking/capacity-tree.ts";
 import {
   type ChildrenByParent,

@@ -4,7 +4,7 @@
 
 import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
 import {
@@ -15,10 +15,8 @@ import {
 } from "#routes/response.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
-import {
-  isContactFormActive,
-  sendContactMessage,
-} from "#shared/contact-form.ts";
+import { sendContactMessage } from "#shared/contact-form.ts";
+import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { parseIsoDateParam } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";

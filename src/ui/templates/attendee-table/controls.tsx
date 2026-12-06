@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The filter and sort controls every attendee list shares. Each control in
  * {@link CONTROL_ROWS} says when a list offers it, so a page gets exactly the

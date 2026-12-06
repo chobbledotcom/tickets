@@ -1,26 +1,43 @@
 import { Given, Then, When } from "@cucumber/cucumber";
+import { requirePageText } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
 import { payStripeWithHeldReturn } from "#e2e/cucumber/steps/booking.ts";
+import {
+  attendeeTabOf,
+  bookAsVisitor,
+  hostedPaymentWhen,
+  ownerOf,
+  requireAllTexts,
+  requireNoExactLink,
+  requireZeroReturned,
+} from "#e2e/cucumber/steps/pages.ts";
+import {
+  enableFeatureForOwner,
+  publishListing,
+} from "#e2e/cucumber/steps/setup.ts";
 import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
 import { submitBooking, waitForHostedCheckout } from "#e2e/flow.ts";
 import { step } from "#e2e/log.ts";
+import { observeStripeSubscription } from "#e2e/providers/stripe.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
+
+/** Monthly recurring charge (minor units) used by live subscription scenarios. */
+const SUBSCRIPTION_RECURRING_MINOR = 250;
 
 /** The detail the app writes when the pool of assignable sites runs dry,
  * shared with the reporting line in src/shared/site-assignment-failure.ts. */
 const EMPTY_POOL_DETAIL = "the pool of assignable sites is empty";
 
-When(
+hostedPaymentWhen(
   "a separate visitor pays for three units through Stripe Checkout",
-  { timeout: config.hostedPaymentStepTimeoutMs },
-  async function (this: LiveWorld): Promise<void> {
+  async (world) => {
     // The plan's months pricing is asserted while the visitor still has the
     // page: the checkout selector names months, and each count states what
     // it buys — three units of this three-month plan read "9 months". The
     // words come from the catalog, so a rename travels with the app.
-    const buyer = this.resources.visitor;
-    await buyer.goto(this.bookingPath);
+    const buyer = world.resources.visitor;
+    await buyer.goto(world.bookingPath);
     const body = await buyer.bodyText();
     const numberOfMonths = await catalogWords(
       "tickets",
@@ -33,20 +50,17 @@ When(
         count: 9,
       },
     );
-    if (!body.includes(numberOfMonths) || !body.includes(threeUnitsBuy)) {
-      await buyer.dumpPage("plan-page-not-priced-in-months");
-      throw new Error(
-        `the plan's booking page must price it in months (expected ` +
-          `"${numberOfMonths}" and "${threeUnitsBuy}"); got:\n${body.slice(
-            0,
-            600,
-          )}`,
-      );
-    }
-    this.recordPhase("plan-prices-in-months");
-    await submitBooking(buyer, this.bookingPath, this.scenario.booker, "3");
+    await requireAllTexts(
+      buyer,
+      body,
+      [numberOfMonths, threeUnitsBuy],
+      "plan-page-not-priced-in-months",
+      "the plan's booking page months pricing",
+    );
+    world.recordPhase("plan-prices-in-months");
+    await submitBooking(buyer, world.bookingPath, world.scenario.booker, "3");
     await waitForHostedCheckout(buyer);
-    await payStripeWithHeldReturn(this);
+    await payStripeWithHeldReturn(world);
   },
 );
 
@@ -130,7 +144,7 @@ Then(
     // allowed on either side.
     const { addMonthsIso } = await import("#shared/dates.ts");
     const { formatDeadlineLabel } = await import("#shared/renewal-helpers.ts");
-    const { DAY_MS } = await import("#shared/now.ts");
+    const { DAY_MS } = await import("#shared/time-constants.ts");
     const deadline = Date.parse(addMonthsIso(new Date().toISOString(), 9));
     const creditLabels = [DAY_MS, 0, -DAY_MS].map((shift) =>
       formatDeadlineLabel(new Date(deadline + shift).toISOString()),
@@ -178,4 +192,224 @@ Then(
         "owner's log carries the incident",
     );
   },
+);
+
+/** Enable Subscriptions and publish a monthly subscription listing. */
+const publishSubscriptionListing = async (world: LiveWorld): Promise<void> => {
+  await enableFeatureForOwner(world, "subscriptions");
+  await publishListing(world, "subscription-listing-published", {
+    name: world.scenario.listingName,
+    priceMinor: config.unitPrice,
+    recurring: { interval: "month", priceMinor: SUBSCRIPTION_RECURRING_MINOR },
+  });
+  world.record({ recurringPriceMinor: SUBSCRIPTION_RECURRING_MINOR });
+};
+
+Given(
+  "the owner has published a monthly subscription listing",
+  worldStep(publishSubscriptionListing),
+);
+
+Given(
+  "a separate visitor has begun paying for a monthly subscription listing",
+  worldStep(async (world) => {
+    await publishSubscriptionListing(world);
+    await bookAsVisitor(world);
+    await waitForHostedCheckout(world.resources.visitor);
+    world.recordPhase("visitor-mid-subscription-checkout");
+  }),
+);
+
+hostedPaymentWhen(
+  "a separate visitor buys two units of the subscription through Stripe Checkout",
+  async (world) => {
+    world.record({ bookingPriceMinor: config.unitPrice * 2 });
+    const buyer = world.resources.visitor;
+    await submitBooking(buyer, world.bookingPath, world.scenario.booker, "2");
+    await waitForHostedCheckout(buyer);
+    await payStripeWithHeldReturn(world);
+  },
+);
+
+const SUBSCRIPTION_STATUS_KEY = {
+  canceled: "subscriptions.status.canceled",
+  trialing: "subscriptions.status.trialing",
+} as const;
+
+type SubscriptionStatusKey = keyof typeof SUBSCRIPTION_STATUS_KEY;
+
+type SubscriptionsView = {
+  body: string;
+  cancelBtn: string;
+  statusLabel: string;
+  subId: string;
+};
+
+/** Open `/admin/subscriptions` and read its body alongside the cancel button
+ * and optional status label copy. */
+const openSubscriptionsView = async (
+  world: LiveWorld,
+  statusKey?: SubscriptionStatusKey,
+): Promise<SubscriptionsView> => {
+  const owner = ownerOf(world);
+  await owner.goto("/admin/subscriptions");
+  return {
+    body: await owner.bodyText(),
+    cancelBtn: await catalogWords(
+      "subscriptions",
+      "subscriptions.cancel.button",
+    ),
+    statusLabel:
+      statusKey === undefined
+        ? ""
+        : await catalogWords(
+            "subscriptions",
+            SUBSCRIPTION_STATUS_KEY[statusKey],
+          ),
+    subId: world.stripeSubscriptionId,
+  };
+};
+
+/** Register a `Then` step that opens `/admin/subscriptions` and checks it. */
+const subscriptionsViewThen = (
+  text: string,
+  statusKey: SubscriptionStatusKey,
+  verify: (world: LiveWorld, view: SubscriptionsView) => Promise<void>,
+): void => {
+  Then(
+    text,
+    worldStep(async (world) => {
+      await verify(world, await openSubscriptionsView(world, statusKey));
+    }),
+  );
+};
+
+/** Read this scenario's subscription directly from Stripe. */
+const observeScenarioSubscription = (world: LiveWorld) =>
+  observeStripeSubscription(
+    world.paidProvider.secrets.secretKey,
+    world.stripeSubscriptionId,
+  );
+
+subscriptionsViewThen(
+  "the Subscriptions page shows the active trial subscription for two units",
+  "trialing",
+  async (world, { body, cancelBtn, statusLabel, subId }) => {
+    const totalMinor = SUBSCRIPTION_RECURRING_MINOR * 2;
+    const charge = await catalogWords(
+      "subscriptions",
+      "subscriptions.every.month",
+      {
+        amount:
+          totalMinor % 100 === 0
+            ? `$${totalMinor / 100}`
+            : `$${(totalMinor / 100).toFixed(2)}`,
+      },
+    );
+    await requireAllTexts(
+      ownerOf(world),
+      body,
+      [world.scenario.booker.name, subId, statusLabel, charge, cancelBtn],
+      "subscriptions-page-missing-trial",
+      "Subscriptions page trial details",
+    );
+    world.recordPhase("subscriptions-page-trial-verified");
+  },
+);
+
+Then(
+  "Stripe shows the subscription trialing for two units",
+  worldStep(async (world) => {
+    const sub = await observeScenarioSubscription(world);
+    const nowS = Math.floor(Date.now() / 1000);
+    const expectedAmount = SUBSCRIPTION_RECURRING_MINOR * 2;
+    if (
+      sub.status !== "trialing" ||
+      sub.interval !== "month" ||
+      sub.recurringUnitAmount !== expectedAmount ||
+      sub.trialEnd === null ||
+      sub.trialEnd <= nowS
+    ) {
+      throw new Error(
+        `expected trialing monthly subscription for ${expectedAmount} minor units with future trial_end, got ${JSON.stringify(sub)}`,
+      );
+    }
+    world.recordPhase("stripe-subscription-trial-verified");
+  }),
+);
+
+Then(
+  "deleting the subscriber is blocked while the subscription is live",
+  worldStep(async (world) => {
+    await attendeeTabOf(world, "actions");
+    await requireNoExactLink(
+      ownerOf(world),
+      await catalogWords("common", "common.delete"),
+      "Delete link while subscription is live",
+    );
+    world.recordPhase("live-subscription-delete-blocked");
+  }),
+);
+
+When(
+  "the owner cancels the subscription on the Subscriptions page",
+  worldStep(async (world) => {
+    const { cancelBtn } = await openSubscriptionsView(world);
+    const owner = ownerOf(world);
+    await owner.clickButton(cancelBtn);
+    await requirePageText(
+      owner,
+      await catalogWords("subscriptions", "subscriptions.success.cancelled"),
+      "subscription-cancel-missing-flash",
+      "Expected subscription cancellation confirmation flash; got:",
+    );
+    world.recordPhase("owner-cancelled-subscription");
+  }),
+);
+
+subscriptionsViewThen(
+  "the Subscriptions page shows the subscription cancelled",
+  "canceled",
+  async (world, { body, cancelBtn, statusLabel, subId }) => {
+    await requireAllTexts(
+      ownerOf(world),
+      body,
+      [subId, statusLabel],
+      "subscriptions-page-not-cancelled",
+      "Subscriptions page cancelled status",
+    );
+    if (body.includes(cancelBtn)) {
+      await ownerOf(world).dumpPage("subscriptions-page-cancel-still-visible");
+      throw new Error(
+        `Cancel button "${cancelBtn}" must not appear once subscription is cancelled`,
+      );
+    }
+    world.recordPhase("subscriptions-page-cancelled-verified");
+  },
+);
+
+/** Require Stripe's own API to report the scenario's subscription as canceled. */
+const requireStripeSubscriptionCancelled = async (
+  world: LiveWorld,
+): Promise<void> => {
+  const sub = await observeScenarioSubscription(world);
+  if (sub.status !== "canceled") {
+    throw new Error(
+      `expected Stripe subscription ${sub.id} to be canceled, got ${JSON.stringify(sub)}`,
+    );
+  }
+};
+
+Then(
+  "Stripe shows the subscription cancelled",
+  worldStep(requireStripeSubscriptionCancelled),
+);
+
+Then(
+  "Stripe shows the subscription cancelled with no refund",
+  worldStep(async (world) => {
+    await requireStripeSubscriptionCancelled(world);
+    await requireZeroReturned(world, "Stripe subscription cancellation");
+    world.recordPhase("stripe-subscription-cancelled-no-refund");
+  }),
 );

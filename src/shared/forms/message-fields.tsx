@@ -1,3 +1,4 @@
+// effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 

@@ -27,10 +27,10 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
 
     const history = await activityMessages();
     assertArrayIncludes(history, [
-      "Attendee checked in 1 ticket for 'Sports Day'",
+      "Customer checked in 1 ticket for 'Sports Day'",
     ]);
     assertArrayIncludes(history, [
-      "Attendee checked out 1 ticket for 'Sports Day'",
+      "Customer checked out 1 ticket for 'Sports Day'",
     ]);
   });
 
@@ -94,7 +94,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
     )(response);
     const history = await activityMessages();
     expect(history.filter((message) => message.includes("checked"))).toEqual([
-      "Attendee checked in 1 ticket for 'Quiet Door'",
+      "Customer checked in 1 ticket for 'Quiet Door'",
     ]);
   });
 });
@@ -175,7 +175,7 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
     // No check-in line at all, whatever count it would name.
     expect(
       (await activityMessages()).filter((message) =>
-        message.startsWith("Attendee checked"),
+        message.startsWith("Customer checked"),
       ),
     ).toEqual([]);
   });

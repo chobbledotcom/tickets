@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A single labelled radio option — `<label><input .../>{label}</label>`.
  *

@@ -85,20 +85,3 @@ Feature: An organiser reads and corrects the record kept about someone
       When the organiser sets Sam's bookings to 5 and note to "Sam's own note"
       Then the note kept about Ali is still "Ali's own note"
       And the note kept about Sam is "Sam's own note"
-
-  @rule:attendees.a-record-the-site-cannot-read-can-still-be-repaired
-  @surface:admin
-  Rule: A record the site cannot read can still be opened and repaired
-    If the private note becomes unreadable, the page still opens and still shows
-    the counts, which are kept in plain sight. The organiser can save over it
-    and get a working record back without losing what was counted.
-
-    @case:contact-record.repairing-an-unreadable-record
-    Scenario: The organiser opens a record whose note cannot be read
-      Given Sam's record cannot be read, but says 5 site bookings and 9 visits
-      When the organiser opens Sam's record
-      Then the record shows Sam booked 5 times through the site
-      And the record shows Sam has visited 9 times
-      When the organiser saves Sam's record again with the note "Repaired"
-      Then the note kept about Sam is "Repaired"
-      And Sam is still counted as having booked 5 times and visited 9

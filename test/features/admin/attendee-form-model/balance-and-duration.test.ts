@@ -5,19 +5,19 @@ import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts
 import { bookingRow } from "#test-utils/factories.ts";
 
 describe("bookingDurationDays", () => {
-  test("returns null when a range endpoint is missing or invalid", () => {
+  test("spans one day when a range endpoint is missing or invalid", () => {
     expect(
       bookingDurationDays(bookingRow({ end_at: "x", start_at: null })),
-    ).toBeNull();
+    ).toBe(1);
     expect(
       bookingDurationDays(bookingRow({ end_at: null, start_at: "x" })),
-    ).toBeNull();
+    ).toBe(1);
     expect(
       bookingDurationDays(bookingRow({ end_at: "bad", start_at: "bad" })),
-    ).toBeNull();
+    ).toBe(1);
   });
 
-  test("returns null for a zero-length range", () => {
+  test("spans one day for a zero-length range", () => {
     expect(
       bookingDurationDays(
         bookingRow({
@@ -25,7 +25,7 @@ describe("bookingDurationDays", () => {
           start_at: "2026-06-14T00:00:00Z",
         }),
       ),
-    ).toBeNull();
+    ).toBe(1);
   });
 
   test("counts whole days for a real range", () => {
@@ -50,7 +50,7 @@ describe("attendeeBalanceNotice", () => {
 
   test("warns when a paid status still owes money", () => {
     expect(attendeeBalanceNotice(paid, 500, 1000, 500)).toEqual({
-      message: "This attendee is in a paid status but still owes £5.",
+      message: "This customer is in a paid status but still owes £5.",
       tone: "warning",
     });
   });
@@ -90,7 +90,7 @@ describe("attendeeBalanceNotice", () => {
 
   test("warns when a paid status owes a single unit", () => {
     expect(attendeeBalanceNotice(paid, 1, 1000, 999)).toEqual({
-      message: "This attendee is in a paid status but still owes £0.01.",
+      message: "This customer is in a paid status but still owes £0.01.",
       tone: "warning",
     });
   });

@@ -130,7 +130,7 @@ const handleLogisticsSubmit = async (
   });
   await saveLogisticsSelectors(entity, form);
   await logActivity(
-    `Attendee '${attendee.name}' logistics updated`,
+    `Customer '${attendee.name}' logistics updated`,
     attendee.listing_id,
     attendeeId,
   );

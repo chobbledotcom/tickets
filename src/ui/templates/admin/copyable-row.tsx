@@ -1,3 +1,4 @@
+// effects: pure
 export type CopyableInputRowSpec = {
   className?: string;
   id: string;

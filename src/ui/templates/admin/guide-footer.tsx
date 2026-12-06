@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The links from admin pages into the guide. A link names its section by a
  * checked anchor, and its label is the heading of that section.

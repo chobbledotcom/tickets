@@ -1,3 +1,4 @@
+// effects: pure
 import type { NamedRecord } from "#types";
 /**
  * The group filter's view data for the admin listings index: the groups the

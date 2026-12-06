@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Apple Wallet (.pkpass) generation
  *

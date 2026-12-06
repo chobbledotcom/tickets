@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The write fields that field lists declare, by resource, where the resource
  * table does not carry the list itself. Each resource also names the body keys

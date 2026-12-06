@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /**
@@ -322,7 +323,7 @@ class CartController {
     this.button.hidden = count === 0;
     this.button.setAttribute(
       "aria-label",
-      `View ticket cart, ${count} item${count === 1 ? "" : "s"}`,
+      `View cart, ${count} item${count === 1 ? "" : "s"}`,
     );
     setText(this.button.querySelector(".count"), String(count));
     this.renderBody();
@@ -331,7 +332,7 @@ class CartController {
   private renderBody(): void {
     this.bodyEl.replaceChildren();
     const heading = document.createElement("h2");
-    heading.textContent = "Your tickets";
+    heading.textContent = "Your cart";
     this.bodyEl.appendChild(heading);
 
     if (this.notice) {

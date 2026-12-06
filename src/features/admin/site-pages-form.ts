@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The site-page create and edit forms: name, slug, SEO meta, the Hidden
  * checkbox, and markdown content. The shared content-forms factory builds

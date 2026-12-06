@@ -78,9 +78,9 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
         name: "Missing",
         reservationAmount: "0",
       }),
-    ).rejects.toThrow("Attendee status 99999 does not exist");
+    ).rejects.toThrow("Customer status 99999 does not exist");
     await expect(attendeeStatusWrites.delete(99_999)).rejects.toThrow(
-      "Attendee status 99999 does not exist",
+      "Customer status 99999 does not exist",
     );
   });
 

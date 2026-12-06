@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The alphabetical first half of the admin-area registry: the areas from
  * `apiKeys` through `listings`. See `areas.ts` for what a declaration means,
@@ -80,6 +81,8 @@ export const AREAS_A_L = {
     write: {
       attendeeActions: "/admin/attendees/:attendeeId/actions",
       attendeeDelete: "/admin/attendees/:attendeeId/delete",
+      attendeeDeleteHiddenAnswers:
+        "/admin/attendees/:attendeeId/delete-hidden-answers",
       attendeeEdit: "/admin/attendees/:attendeeId/edit",
       attendeeLogistics: "/admin/attendees/:attendeeId/logistics",
       attendeeMerge: "/admin/attendees/:attendeeId/merge",

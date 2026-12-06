@@ -33,7 +33,7 @@ describe("admin ledger formatting", () => {
   describe("transferEventLabel", () => {
     test("names a kind the ledger knows", () => {
       expect(transferEventLabel(transfer({ kind: KIND.sale }))).toBe(
-        "Booking made",
+        "Order made",
       );
     });
 
@@ -44,7 +44,7 @@ describe("admin ledger formatting", () => {
     });
 
     test("names a transfer with no kind at all", () => {
-      expect(transferEventLabel(transfer({ kind: "" }))).toBe("No event type");
+      expect(transferEventLabel(transfer({ kind: "" }))).toBe("No type");
     });
 
     test("names the Tax kinds", () => {
@@ -77,9 +77,9 @@ describe("admin ledger formatting", () => {
 
   test("names tax income corrections without calling them write-offs", () => {
     for (const [kind, type, label] of [
-      [KIND.taxSale, REVENUE, "Tax change to ticket income"],
+      [KIND.taxSale, REVENUE, "Tax change to sales income"],
       [KIND.taxModifier, MODIFIER, "Tax change to option income"],
-      [KIND.refundTaxSale, REVENUE, "Ticket tax change reversed"],
+      [KIND.refundTaxSale, REVENUE, "Sales tax change reversed"],
       [KIND.refundTaxModifier, MODIFIER, "Option tax change reversed"],
     ] as const) {
       const increase = {

@@ -2,10 +2,8 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
-import {
-  annotateOrderParents,
-  expandChildAllocations,
-} from "#db/attendees/order-parents.ts";
+import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
+import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

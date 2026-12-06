@@ -7,13 +7,20 @@ import {
   type AuthorizedRefundRequest,
   authorizeDurableRefundSend,
 } from "#payment/refund-provider-authorization.ts";
+import { handleRequest } from "#routes";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import type { CheckoutIntent, WebhookEvent } from "#shared/payments.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { mockWebhookRequest, withMocks } from "#test-utils/mocks.ts";
 import { createMockClient } from "#test-utils/square/harness.ts";
+import {
+  squareOrderRead,
+  squarePaymentRead,
+  stubSquareWebhookVerify,
+} from "#test-utils/square/outcomes.ts";
 
 type MockImpls = Parameters<typeof createMockClient>[0];
 type SquareMock = ReturnType<typeof createMockClient>;
@@ -121,6 +128,12 @@ export const configureSquare = async (
   }
 };
 
+/** Take payments through Square with the test credentials. */
+export const setupSquare = async (): Promise<void> => {
+  await configureSquare();
+  await settings.update.paymentProvider("square");
+};
+
 /** A Square Money value in the given minor units (defaults to GBP). */
 export const squareMoney = (
   amount: number,
@@ -158,4 +171,63 @@ export const setupSquareProviderSuite = (): (() => Spy) => {
     resetDb();
   });
   return () => debug;
+};
+
+/** Answer Square's reads with a completed order and payment named by
+ * `stem`, and hand `body` the delivery of their signed webhook. */
+export const withCompletedSquarePayment = (
+  stem: string,
+  metadata: Record<string, string>,
+  body: (
+    deliver: () => Promise<Response>,
+    mocks: { refund: { calls: unknown[] } },
+  ) => Promise<void>,
+): Promise<void> => {
+  // The order must be readable and the payment must read back COMPLETED:
+  // readOrderPayment throws for a completed webhook until both agree, so a
+  // readable order alone would keep every delivery retryable.
+  const order = squareOrderRead({
+    id: `order-${stem}`,
+    metadata,
+    state: "COMPLETED",
+    tenders: [{ id: `tender-${stem}`, paymentId: `pay-${stem}` }],
+    totalMoney: squareMoney(1000),
+  });
+  const payment = squarePaymentRead({
+    amountMoney: squareMoney(1000),
+    id: `pay-${stem}`,
+    status: "COMPLETED",
+  });
+  const event: WebhookEvent = {
+    data: {
+      object: {
+        payment: {
+          id: `pay-${stem}`,
+          order_id: `order-${stem}`,
+          status: "COMPLETED",
+        },
+      },
+    },
+    id: `${stem}-event`,
+    type: "payment.updated",
+  };
+  return withMocks(
+    () => ({
+      order: stub(squareApi, "readOrder", () => Promise.resolve(order)),
+      payment: stub(squareApi, "readPayment", () => Promise.resolve(payment)),
+      refund: stub(squareApi, "refundCharge"),
+      verify: stubSquareWebhookVerify(event),
+    }),
+    (mocks) =>
+      body(
+        () =>
+          handleRequest(
+            mockWebhookRequest(
+              {},
+              { "x-square-hmacsha256-signature": "square-signature" },
+            ),
+          ),
+        mocks,
+      ),
+  );
 };

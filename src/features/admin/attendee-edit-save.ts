@@ -13,10 +13,12 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
+import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
 import {
   type AttendeeAnswerSet,
-  saveAttendeeAnswers,
+  attendeeAnswerSaveStatements,
+  prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { attendeeTaxSaveWork } from "#routes/admin/attendee-tax.ts";
@@ -24,7 +26,7 @@ import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
-import { isTaxAssessmentConflict } from "#shared/tax/store.ts";
+import { onTaxConflict } from "#shared/tax/store.ts";
 import type { Attendee, ContactInfo } from "#types";
 
 /** One attendee edit, fully parsed. */
@@ -43,6 +45,8 @@ type AttendeeEdit = {
   existingByKey: Map<string, ListingAttendeeRow>;
   /** Writes that commit with the edit, after its own writes. */
   extraWork: SqlStatement[];
+  /** Whether the edit can delete the answers of a line that it removes. */
+  removedLineAnswers: RemovedLineAnswers;
   statusId: number | null;
   taxPlan: TaxSavePlan;
 };
@@ -107,25 +111,34 @@ export const saveAttendeeEdit = async (
     hasRealLine,
     taxPlan,
   );
-  const result = await attendeesApi
-    .applyAttendeeAtomicEdit(
+  const answerWork =
+    edit.answers === null
+      ? []
+      : attendeeAnswerSaveStatements(
+          await prepareAttendeeAnswerSave(
+            new Map([[attendee.id, edit.answers]]),
+          ),
+        );
+  const result = await onTaxConflict(
+    attendeesApi.applyAttendeeAtomicEdit(
       attendee.id,
       piiAfterEdit(attendee, contact),
       desired,
-      true,
-      { ...work, after: [...work.after, ...edit.extraWork] },
-    )
-    .catch((error: unknown) => {
-      if (isTaxAssessmentConflict(error)) return null;
-      throw error;
-    });
+      {
+        allowOverbook: true,
+        removedLineAnswers: edit.removedLineAnswers,
+        work: {
+          ...work,
+          after: [...work.after, ...edit.extraWork, ...answerWork],
+        },
+      },
+    ),
+    null,
+  );
   if (result === null) return { ok: false, reason: "tax_changed" };
   if (!result.success) return { ok: false, reason: result.reason };
 
   await syncContactTokens(edit, hasRealLine);
-  if (edit.answers !== null) {
-    await saveAttendeeAnswers(new Map([[attendee.id, edit.answers]]));
-  }
   await logActivity(edit.activity, desired[0]?.listingId, attendee.id);
   return { hasRealLine, ok: true };
 };

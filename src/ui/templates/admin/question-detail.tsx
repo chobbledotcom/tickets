@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The question detail page's content panels, rendered inside the entity-page
  * frame at /admin/questions/:id: the edit form, the answers section, and the
@@ -10,12 +11,12 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   answerTextForm,
-  questionTextForm,
+  getQuestionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import {
   LinkedItemsCheckboxes,
@@ -26,6 +27,7 @@ import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { ListingWithCount } from "#types";
 import { errorFlash } from "./admin-page.tsx";
+import { answerLevelLabel } from "./answer-level.ts";
 import { WritableOnly } from "./writable-only.tsx";
 
 /** Where one of a question's answers is edited, deleted, or recalculated. */
@@ -111,11 +113,12 @@ export const QuestionEditPanel = ({
         submitLabel={t("questions.edit.update")}
       >
         <Raw
-          html={questionTextForm.renderField(
+          html={getQuestionTextForm().renderField(
             "text",
             values?.text ?? question.text,
           )}
         />
+        <input name="answerLevel" type="hidden" value={question.answerLevel} />
         {question.displayType === "free_text" ? (
           // Free-text questions cannot become choice questions (a conversion
           // orphans any stored text answers), so lock the type.
@@ -139,6 +142,11 @@ export const QuestionEditPanel = ({
       <div class="prose">
         <p>
           <em>{t("questions.edit.free_text_note")}</em>
+        </p>
+        <p>
+          {t("questions.edit.answer_level_note", {
+            level: answerLevelLabel(question.answerLevel),
+          })}
         </p>
       </div>
     )}

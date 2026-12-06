@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin guide — Payments sections.
  */
@@ -9,7 +10,6 @@ import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -18,11 +18,12 @@ import { MAX_DURATION_DAYS } from "#types";
 export const paymentsSections = (): GuideSection[] => [
   {
     entries: [
-      faq("supported_payment_providers"),
-      faq("recommended_payment_provider"),
-      faq("paid_ticket_booking_flow"),
-      faq("why_don_t_we_hold_places_during"),
-      faq("listing_sells_out_while_paying"),
+      "supported_payment_providers",
+      "recommended_payment_provider",
+      "paid_ticket_booking_flow",
+      "why_don_t_we_hold_places_during",
+      "listing_sells_out_while_paying",
+      "paid_but_no_booking",
       custom(
         "checkout_window",
         <>
@@ -36,24 +37,27 @@ export const paymentsSections = (): GuideSection[] => [
             the site closes a Square payment link itself, and Stripe closes its
             checkout page. A SumUp checkout always closes after 30 minutes.
           </p>
+          <p>
+            Answers typed at checkout stay locked with the order until the site
+            records the payment or clears the old checkout.
+          </p>
         </>,
       ),
-      faq("how_refunds_work"),
+      "how_refunds_work",
       custom(
         "what_is_booking_fee",
         <>
           <p>
-            The booking fee is an extra percentage you can add to ticket prices
-            at checkout. For example, a 2% booking fee on a{" "}
-            {formatCurrency(1000)} ticket means the attendee pays{" "}
-            {formatCurrency(1020)} in total.
+            The order fee is an extra percentage you can add to prices at
+            checkout. For example, a 2% order fee on a {formatCurrency(1000)}{" "}
+            item means the buyer pays {formatCurrency(1020)} in total.
           </p>
           <p>
             Set it in <a href="/admin/settings">Settings</a> under{" "}
-            <strong>Booking Fee</strong>. The section appears only when a
-            payment company is set up. Enter a percentage from 0 to 10. Set it
-            to 0 or leave it blank to switch the fee off. The fee is added
-            automatically at checkout.
+            <strong>Order Fee</strong>. The section appears only when a payment
+            company is set up. Enter a percentage from 0 to 10. Set it to 0 or
+            leave it blank to switch the fee off. The fee is added automatically
+            at checkout.
           </p>
         </>,
       ),
@@ -62,46 +66,46 @@ export const paymentsSections = (): GuideSection[] => [
   },
   {
     entries: [
-      faq("find_stripe_secret_key"),
-      faq("stripe_webhook_setup"),
-      faq("create_square_application"),
-      faq("find_square_access_token"),
-      faq("find_square_location_id"),
-      faq("setup_square_webhook"),
-      faq("how_do_i_set_up_sumup"),
-      faq("stripe_test_vs_live_keys"),
-      faq("test_or_live_credentials"),
+      "find_stripe_secret_key",
+      "stripe_webhook_setup",
+      "create_square_application",
+      "find_square_access_token",
+      "find_square_location_id",
+      "setup_square_webhook",
+      "how_do_i_set_up_sumup",
+      "stripe_test_vs_live_keys",
+      "test_or_live_credentials",
     ],
     ...sectionHeading("payment-setup"),
   },
   {
     entries: [
-      faq("automatic_refunds"),
-      faq("refund_individual_attendee"),
-      faq("refund_all_attendees"),
-      faq("partial_refunds"),
-      faq("is_the_booking_fee_refunded_too"),
-      faq("attendee_after_refund"),
-      faq("refund_free_listing"),
-      faq("refund_fails"),
-      faq("refund_same_attendee_twice"),
+      "automatic_refunds",
+      "refund_individual_attendee",
+      "refund_all_attendees",
+      "partial_refunds",
+      "is_the_booking_fee_refunded_too",
+      "attendee_after_refund",
+      "refund_free_listing",
+      "refund_fails",
+      "refund_same_attendee_twice",
     ],
     ...sectionHeading("refunds"),
   },
   {
     entries: [
-      faq("what_is_the_money_ledger"),
-      faq("ledger_accounts_explained"),
-      faq("ledger_entry_kinds"),
-      faq("ledger_manual_entries"),
+      "what_is_the_money_ledger",
+      "ledger_accounts_explained",
+      "ledger_entry_kinds",
+      "ledger_manual_entries",
     ],
     ...sectionHeading("ledger"),
   },
   {
     entries: [
-      faq("invoices_how_they_work"),
-      faq("invoices_turning_on"),
-      faq("invoices_without_email"),
+      "invoices_how_they_work",
+      "invoices_turning_on",
+      "invoices_without_email",
     ],
     ...sectionHeading("invoices"),
   },
@@ -113,8 +117,8 @@ export const paymentsSections = (): GuideSection[] => [
   ]),
   {
     entries: [
-      faq("how_daily_listings_work"),
-      faq("what_are_bookable_days"),
+      "how_daily_listings_work",
+      "what_are_bookable_days",
       custom(
         "booking_duration_field",
         <>
@@ -123,12 +127,12 @@ export const paymentsSections = (): GuideSection[] => [
             <strong>{t("fields.listing.duration_days")}</strong> sets how many
             days in a row one booking covers — handy for multi-night stays or
             multi-day passes. Leave it at 1 for a normal single-day booking, or
-            set it up to {MAX_DURATION_DAYS} days. The attendee picks a start
+            set it up to {MAX_DURATION_DAYS} days. The customer picks a start
             date, and their booking runs that many days from it.
           </p>
           <p>
             Every day the booking covers must have room, or the booking cannot
-            be made. On the ticket and in the attendee table, the booking shows
+            be made. On the order and in the customer table, the booking shows
             as a date range instead of a single day. The field appears only on
             daily listings.
           </p>
@@ -140,7 +144,7 @@ export const paymentsSections = (): GuideSection[] => [
           </p>
         </>,
       ),
-      faq("what_are_holidays"),
+      "what_are_holidays",
     ],
     ...sectionHeading("holidays"),
   },

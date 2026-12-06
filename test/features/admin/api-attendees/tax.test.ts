@@ -6,11 +6,18 @@ import { settings } from "#db/settings.ts";
 import { account } from "#shared/ledger/account.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
+import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import { assertJson, expectApiError } from "#test-utils/assertions.ts";
+import {
+  assertJson,
+  expectApiError,
+  expectFlashRedirect,
+  expectIncludesAll,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API booking tax", { db: true }, () => {
   test("returns and stores the full balance with added tax", async () => {
@@ -86,17 +93,32 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     expect(charges).toEqual([4560, 18000, 500]);
   });
 
-  test("takes the tax out of a taxable adjustment when prices include tax", async () => {
+  /** The id of a new booking, after checking what it owes. */
+  const bookedId = async (
+    policy: TaxPolicy,
+    unitPrice: number,
+    adjustments: Record<string, unknown>[],
+    owed: number,
+  ): Promise<number> => {
     const created = await assertJson(
-      bookWithAdjustments(
-        { mode: "calculate_from_total", rateBasisPoints: 2000 },
-        10000,
-        [delivery(2000)],
-      ),
+      bookWithAdjustments(policy, unitPrice, adjustments),
       201,
-      (body) => expect(body.attendee.remaining_balance).toBe(12000),
+      (body) => expect(body.attendee.remaining_balance).toBe(owed),
     );
-    const id = created.attendee.id as number;
+    return created.attendee.id as number;
+  };
+  /** 100.00 of tickets and a taxed delivery of 20.00, with 20% tax inside the
+   * prices. */
+  const bookIncludedDelivery = () =>
+    bookedId(
+      { mode: "calculate_from_total", rateBasisPoints: 2000 },
+      10000,
+      [delivery(2000)],
+      12000,
+    );
+
+  test("takes the tax out of a taxable adjustment when prices include tax", async () => {
+    const id = await bookIncludedDelivery();
     const legs = await transfersByAccount(account("attendee", id));
     // 2000 of tax sits inside 12000. The delivery carries 333 of it.
     expect(
@@ -131,5 +153,254 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
         message,
       );
     }
+  });
+
+  /** The attendee's charge leg of this amount. */
+  const chargeLeg = async (id: number, amount: number) => {
+    const leg = (await transfersByAccount(account("attendee", id))).find(
+      (candidate) =>
+        candidate.kind === "manual_attendee_charge" &&
+        candidate.amount === amount,
+    );
+    if (!leg) throw new Error(`The attendee holds no charge of ${amount}`);
+    return leg;
+  };
+  /** What the booking owes, the VAT held, and its newest stored tax. */
+  const bookingState = async (id: number) => {
+    const stored = await readTaxAssessments([id]);
+    const { state } = stored[stored.length - 1]!;
+    return {
+      charges: state.assessment.basis.charges,
+      owed: -(await accountBalance(account("attendee", id))),
+      revision: state.revision,
+      vat: await accountBalance(account("tax", "vat")),
+    };
+  };
+  /** The booking owes `owed`, the VAT holds `vat`, and its newest stored tax
+   * is `revision` with charges of these gross amounts. */
+  const expectBooking = async (
+    id: number,
+    grosses: number[],
+    owed: number,
+    revision: number,
+    vat: number,
+  ) =>
+    expect(await bookingState(id)).toEqual({
+      charges: grosses.map((gross) => ({ gross })),
+      owed,
+      revision,
+      vat,
+    });
+  const entry = (legId: number, action: "edit" | "delete") =>
+    `/admin/ledger/entries/${legId}/${action}`;
+  const editPage = (legId: number) =>
+    `${entry(legId, "edit")}?return_url=%2Fadmin%2Fledger`;
+  const editCharge = (legId: number, fields: Record<string, string>) =>
+    adminFormPost(entry(legId, "edit"), {
+      occurredAt: "2026-06-23T10:15",
+      returnUrl: "/admin/ledger",
+      ...fields,
+    });
+  /** Post an entry change from a page that showed revision 0, and expect it
+   * to save. */
+  const changeFromFirstPage = async (
+    legId: number,
+    action: "edit" | "delete",
+    fields: Record<string, string>,
+  ) => {
+    const { response } = await adminFormPost(entry(legId, action), {
+      occurredAt: "2026-06-23T10:15",
+      returnUrl: "/admin/ledger",
+      taxRevision: "0",
+      ...fields,
+    });
+    await expectFlashRedirect(
+      "/admin/ledger",
+      action === "edit" ? "Money change updated." : "Money change deleted.",
+    )(response);
+  };
+  /** 100.00 of tickets with a taxed delivery of 10.00 and an untaxed 5.00, at
+   * 20% added tax. */
+  const bookTaxedAndUntaxed = () =>
+    bookedId(
+      added,
+      10000,
+      [delivery(1000), { amount: 500, description: "Handling" }],
+      13700,
+    );
+
+  // The ledger stays append-only: the charge keeps its leg, and a tax change
+  // carries the difference. An edit moves the leg's time, a delete does not.
+  for (const change of [
+    {
+      action: "edit" as const,
+      fields: { amount: "20.00" },
+      leggedAt: "2026-06-23T10:15:00.000Z",
+      // (100.00 + 20.00) plus 20% tax is 144.00. Handling adds 5.00.
+      state: {
+        charges: [{ gross: 2000 }],
+        owed: 14900,
+        revision: 1,
+        vat: 2400,
+      },
+    },
+    {
+      action: "delete" as const,
+      fields: { confirmIdentifier: "£10" },
+      leggedAt: "unchanged",
+      state: { charges: [{ gross: 0 }], owed: 12500, revision: 1, vat: 2000 },
+    },
+  ]) {
+    test(`a taxed charge's ${change.action} works out the booking's tax again`, async () => {
+      const id = await bookTaxedAndUntaxed();
+      const taxed = await chargeLeg(id, 1000);
+      await changeFromFirstPage(taxed.id, change.action, change.fields);
+      expect(await bookingState(id)).toEqual(change.state);
+      const leg = await chargeLeg(id, 1000);
+      expect({
+        id: leg.id,
+        leggedAt:
+          leg.occurredAt === taxed.occurredAt ? "unchanged" : leg.occurredAt,
+      }).toEqual({ id: taxed.id, leggedAt: change.leggedAt });
+    });
+  }
+
+  test("other charges, and a taxed charge at the same amount, add no tax revision", async () => {
+    const id = await bookTaxedAndUntaxed();
+    await postAttendeePayment(id, "3.00", "manual_attendee_charge");
+    for (const [from, typed, to] of [
+      [500, "7.00", 700],
+      [300, "4.00", 400],
+    ] as const) {
+      const leg = await chargeLeg(id, from);
+      await editCharge(leg.id, { amount: typed });
+      expect((await chargeLeg(id, to)).id).toBe(leg.id);
+    }
+    await changeFromFirstPage((await chargeLeg(id, 1000)).id, "edit", {
+      amount: "10.00",
+    });
+    await expectBooking(id, [1000], 14300, 0, 2200);
+  });
+
+  test("editing one taxed charge keeps the booking's other taxed charges", async () => {
+    const id = await bookedId(
+      added,
+      10000,
+      [delivery(1000), delivery(500)],
+      13800,
+    );
+    await changeFromFirstPage((await chargeLeg(id, 500)).id, "edit", {
+      amount: "7.00",
+    });
+    // (100.00 + 10.00 + 7.00) plus 20% tax is 140.40.
+    expect(await bookingState(id)).toEqual({
+      charges: [{ gross: 1000 }, { gross: 700 }],
+      owed: 14040,
+      revision: 1,
+      vat: 2340,
+    });
+  });
+
+  test("a page from before a tax change saves nothing", async () => {
+    const id = await bookTaxedAndUntaxed();
+    const taxed = await chargeLeg(id, 1000);
+    await changeFromFirstPage(taxed.id, "edit", { amount: "20.00" });
+    const saved = await bookingState(id);
+    for (const fields of [{ taxRevision: "0" }, {}]) {
+      const { response } = await editCharge(taxed.id, {
+        amount: "30.00",
+        ...fields,
+      });
+      await expectFlashRedirect(
+        editPage(taxed.id),
+        "This order's tax changed after you opened this page. Check the amount, then try again.",
+        false,
+      )(response);
+    }
+    expect(await bookingState(id)).toEqual(saved);
+  });
+
+  test("a taxed charge's page shows the amount that the tax counts", async () => {
+    const taxed = await chargeLeg(await bookIncludedDelivery(), 1667);
+    const html = await (await adminGet(editPage(taxed.id))).text();
+    expectIncludesAll(html, [
+      'value="20.00"',
+      '<input name="taxRevision" type="hidden" value="0">',
+      "This charge carries tax.",
+      "Warning: This sets the charge to zero.",
+      "Type the exact amount &quot;£20&quot; to confirm.",
+    ]);
+  });
+
+  /** Post a new Ledger-tab entry for the attendee. */
+  const addEntry = (id: number, fields: Record<string, string>) =>
+    adminFormPost(`/admin/ledger/attendee/${id}/add`, {
+      amount: "10.00",
+      entryType: "manual_attendee_charge",
+      occurredAt: "2026-06-23T10:15",
+      returnUrl: "/admin/ledger",
+      ...fields,
+    });
+  const addPage = (id: number) =>
+    `/admin/ledger/attendee/${id}/add?return_url=%2Fadmin%2Fledger`;
+  /** The booking order of the attendee's one stored tax. */
+  const orderOf = async (id: number) =>
+    (await readTaxAssessments([id]))[0]!.bookingGroup;
+
+  test("adds a taxed extra amount at the booking's own tax, not today's setting", async () => {
+    const id = await bookedId(added, 10000, [], 12000);
+    await settings.update.tax({ mode: "none" });
+    const order = await orderOf(id);
+    expectIncludesAll(await (await adminGet(addPage(id))).text(), [
+      "Tax on this amount",
+      '<option selected value="">No tax</option>',
+      `<option value="${order}">Tax at 20.00%, as on the order made `,
+    ]);
+    const { response } = await addEntry(id, { taxOrder: order });
+    await expectFlashRedirect("/admin/ledger", "Money change added.")(response);
+    await expectBooking(id, [1000], 13200, 1, 2200);
+    // The new charge is a taxed charge, so its edit works out the tax again.
+    await editCharge((await chargeLeg(id, 1000)).id, {
+      amount: "20.00",
+      taxRevision: "1",
+    });
+    expect((await bookingState(id)).owed).toBe(14400);
+  });
+
+  test("a taxed extra amount inside tax-inclusive prices holds its share of the tax", async () => {
+    const id = await bookedId(
+      { mode: "calculate_from_total", rateBasisPoints: 2000 },
+      10000,
+      [],
+      10000,
+    );
+    await addEntry(id, { amount: "12.00", taxOrder: await orderOf(id) });
+    expect((await chargeLeg(id, 1000)).kind).toBe("manual_attendee_charge");
+    await expectBooking(id, [1200], 11200, 1, 1867);
+  });
+
+  test("refuses tax on another kind of entry, and an order that is not on offer", async () => {
+    const id = await bookedId(added, 10000, [], 12000);
+    const order = await orderOf(id);
+    for (const [fields, message] of [
+      [
+        { entryType: "manual_attendee_payment", taxOrder: order },
+        "Only an extra amount this customer needs to pay can carry tax. Choose No tax, or change the type.",
+      ],
+      [
+        { taxOrder: "no-such-order" },
+        "This order's tax changed after you opened this page. Check the amount, then try again.",
+      ],
+    ] as const) {
+      const { response } = await addEntry(id, fields);
+      await expectFlashRedirect(addPage(id), message, false)(response);
+    }
+    expect((await bookingState(id)).revision).toBe(0);
+  });
+
+  test("offers no tax choice when no booking order charges tax", async () => {
+    const id = await bookedId({ mode: "none" }, 10000, [], 10000);
+    const html = await (await adminGet(addPage(id))).text();
+    expect(html).not.toContain("Tax on this amount");
   });
 });

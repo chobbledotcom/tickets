@@ -4,10 +4,11 @@ import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
+import { readSessionOrder } from "#routes/api/payment-processing/metadata.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,
-} from "#shared/payment-helpers.ts";
+} from "#shared/session-metadata.ts";
 import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
 import { stripeApi } from "#shared/stripe.ts";
@@ -389,14 +390,14 @@ describeStripe("stripe", () => {
 
           const params = getParams();
           const feeItem = params.line_items.find(
-            (li) => li.price_data.product_data.name === "Booking fee",
+            (li) => li.price_data.product_data.name === "Order fee",
           );
           const ticketItem = params.line_items.find((li) =>
-            li.price_data.product_data.name.startsWith("Ticket:"),
+            li.price_data.product_data.name.startsWith("Item:"),
           );
           expect(params.customer_email).toBe("jane@example.com");
           expect(ticketItem?.price_data.product_data.description).toBe(
-            "Tickets (x1)",
+            "Items (x1)",
           );
           expect(feeItem).toMatchObject({
             price_data: { unit_amount: 50 },
@@ -432,10 +433,10 @@ describeStripe("stripe", () => {
 
           const params = getParams();
           const ticketItem = params.line_items.find((li) =>
-            li.price_data.product_data.name.startsWith("Ticket:"),
+            li.price_data.product_data.name.startsWith("Item:"),
           );
           const feeItem = params.line_items.find(
-            (li) => li.price_data.product_data.name === "Booking fee",
+            (li) => li.price_data.product_data.name === "Order fee",
           );
           if (!ticketItem || !feeItem) {
             throw new Error("Stripe checkout line items were not created");
@@ -444,22 +445,29 @@ describeStripe("stripe", () => {
           expect(ticketItem.price_data.unit_amount).toBe(100);
           expect(ticketItem.quantity).toBe(2);
           expect(ticketItem.price_data.product_data.description).toBe(
-            "Tickets (x2)",
+            "Items (x2)",
           );
           // Fee is still 5% of the full £20.00 order, not of the deposit.
           expect(feeItem.price_data.unit_amount).toBe(100);
           // Metadata records the FULL line price + the snapshot so the webhook
           // can re-derive the deposit and compute the outstanding balance. The
-          // snapshot is packed into `b` on the wire; decode it the way the
-          // webhook does rather than reading the raw entry.
+          // metadata holds only a token, so open the sealed order the way the
+          // webhook does.
           if (!hasRequiredSessionMetadata(params.metadata)) {
             throw new Error("Stripe checkout metadata was incomplete");
           }
-          const metadata = extractSessionMetadata(params.metadata);
-          expect(JSON.parse(metadata.items)).toEqual([
-            { e: listing.id, p: 2000, q: 2 },
-          ]);
-          expect(metadata.reservation_amount).toBe("10%");
+          const order = await readSessionOrder({
+            id: "cs_deposit",
+            metadata: extractSessionMetadata(params.metadata),
+            provider: "stripe",
+          });
+          expect(order).toMatchObject({
+            intent: {
+              items: [{ e: listing.id, p: 2000, q: 2 }],
+              reservationAmount: "10%",
+            },
+            status: "read",
+          });
         },
       );
     });

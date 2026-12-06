@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The shared media-card body: an optional image on top, then a body column
  * with the item's name and any detail lines. Wrappers choose the element —

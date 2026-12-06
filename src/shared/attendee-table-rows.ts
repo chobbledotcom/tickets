@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Attendee table row construction — the one place that turns attendee booking
  * lines into `AttendeeTableRow`s for the unified attendee table.
@@ -6,19 +7,33 @@
  * These helpers only reshape them.
  */
 
-import type { PairBookings } from "#booking/ticket-moves.ts";
+import type { PairBooking, PairBookings } from "#booking/ticket-moves.ts";
+import type { BookingLine } from "#db/attendee-types.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { pairKey } from "#shared/keys.ts";
-import type { AttendeeTableRow, DisplayAttendee, NamedRecord } from "#types";
+import type { DisplayAttendee, NamedRecord } from "#types";
+
+/** A single row in the attendee table: an attendee plus the listings the row
+ * covers, in display order. Roster and check-in tables render one row for each
+ * booking line. The browsing tables group an attendee's lines into one row. */
+export type AttendeeTableRow = {
+  attendee: DisplayAttendee;
+  booking?: PairBooking;
+  /** The booking line of a row that shows one line. A row that groups an
+   * attendee's lines has none. */
+  line?: BookingLine;
+  listings: NamedRecord[];
+};
 
 /** One table row for a single booking line. Used by the roster, check-in,
  * calendar, and group tables, where each line keeps its own date, quantity,
  * and per-listing check-in action. */
 export const attendeeLineRow = (
-  attendee: DisplayAttendee,
+  attendee: DisplayAttendee & BookingLine,
   listing: NamedRecord,
 ): AttendeeTableRow => ({
   attendee,
+  line: attendee,
   listings: [{ id: listing.id, name: listing.name }],
 });
 

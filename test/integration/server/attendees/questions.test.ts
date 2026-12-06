@@ -109,20 +109,25 @@ describeWithEnv(
         ]);
       });
 
-      test("clears answers when no question field submitted", async () => {
-        const { attendee, a1 } = await setupListingWithQuestion(
+      test("preserves an omitted booking answer and clears a submitted blank", async () => {
+        const { attendee, q, a1 } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",
           "Large",
         );
         await saveAttendeeAnswer(attendee.id, a1.id);
 
-        const response = await submitAttendeeEdit(attendee.id, {
-          email: "john@example.com",
-          name: "John Doe",
+        const contact = { email: "john@example.com", name: "John Doe" };
+        const omitted = await submitAttendeeEdit(attendee.id, contact);
+        expect(omitted.status).toBe(302);
+        expect(await attendeeAnswerIds(attendee.id)).toEqual([a1.id]);
+
+        const blank = await submitAttendeeEdit(attendee.id, {
+          ...contact,
+          extra: { [`question${q.id}`]: "" },
         });
-        expect(response.status).toBe(302);
-        expect((await attendeeAnswerIds(attendee.id)).length).toBe(0);
+        expect(blank.status).toBe(302);
+        expect(await attendeeAnswerIds(attendee.id)).toEqual([]);
       });
 
       test("ignores invalid answer ID for question", async () => {

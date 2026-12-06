@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared types and validation for the custom questions tables.
  *
@@ -7,6 +8,7 @@
  */
 
 import * as v from "valibot";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
@@ -19,6 +21,30 @@ export type QuestionDisplayType = v.InferOutput<
 
 export const isQuestionDisplayType = guardFor(QuestionDisplayTypeSchema);
 
+/** How often a free-text question asks. `booking` asks once for the order.
+ *  `listing` asks once for each booking line, and `quantity` once for each
+ *  ticket of a line. A choice question always asks once for the order,
+ *  because its answer can change the price. */
+export const QUESTION_ANSWER_LEVELS = [
+  "booking",
+  "listing",
+  "quantity",
+] as const;
+export const QuestionAnswerLevelSchema = v.picklist(QUESTION_ANSWER_LEVELS);
+export type QuestionAnswerLevel = v.InferOutput<
+  typeof QuestionAnswerLevelSchema
+>;
+
+/** Answer levels that attach free text to booking lines rather than the whole booking. */
+export type ScopedAnswerLevel = Exclude<QuestionAnswerLevel, "booking">;
+
+/** A question whose answers attach to each booking line or ticket. */
+export type ScopedQuestion<
+  Q extends Pick<Question, "answerLevel" | "displayType"> = Question,
+> = Q & { answerLevel: ScopedAnswerLevel };
+export const questionAnswerLevelError =
+  "Ask once per must be booking, listing, or ticket";
+
 export const questionDisplayTypeError =
   "Display as must be radio buttons, a select box, or free text";
 
@@ -29,9 +55,18 @@ export const requireQuestionDisplayType = (
   throw new Error(questionDisplayTypeError);
 };
 
+const isQuestionAnswerLevel = guardFor(QuestionAnswerLevelSchema);
+
+export const requireQuestionAnswerLevel = (
+  value: string,
+): QuestionAnswerLevel => {
+  if (isQuestionAnswerLevel(value)) return value;
+  throw new Error(questionAnswerLevelError);
+};
+
 export type Question = Pick<
   DecodedRowOf<"questions">,
-  "assignAll" | "displayType" | "id" | "text"
+  "answerLevel" | "assignAll" | "displayType" | "id" | "text"
 >;
 
 /** An answer option for a question. The public booking form hides an answer
@@ -75,10 +110,46 @@ export type SelectedQuestionAnswers = {
 /** A free-text answer submitted for a question (plaintext, pre-string-interning). */
 export type TextAnswer = { questionId: number; text: string };
 
-/** A free-text answer resolved to its interned string id. */
-export type TextAnswerId = { questionId: number; stringId: number };
+/** Where one booking line rests inside one order. A line under a parent is
+ *  named by its listing and parent, and its package is 0. Any other line is
+ *  named by its listing and package, and its parent is 0. */
+export type LineSlot = {
+  listingId: number;
+  packageGroupId: number;
+  parentListingId: number;
+};
+
+/** Columns that identify the stored booking row of an answer. */
+export type AnswerBookingColumns = Pick<
+  ListingAttendeeRow,
+  "listing_id" | "package_group_id" | "parent_listing_id" | "start_at"
+>;
+
+/** One ticket of one booking line. The first ticket is unit 0. A question for
+ *  each line asks unit 0 only. */
+export type LineTicket = LineSlot & { unit: number };
+
+/** The date of the booking row that holds an answer. Two rows of one slot
+ *  differ by date, so a stored answer names its row's date (null for a row
+ *  with none). An answer typed at checkout names none: its order holds one
+ *  row for each slot. */
+export type AnswerRowDate = { startAt?: string | null };
+
+/** The stored package is separate from the short checkout slot of a child. */
+export type AnswerRowIdentity = AnswerRowDate & {
+  bookingPackageGroupId?: number;
+};
+
+/** A free-text answer for one ticket of one booking line. */
+export type LineTextAnswer = TextAnswer & LineTicket & AnswerRowDate;
+
+/** One booking's chosen answers and free text, not attached to a line. */
+export type BookingAnswers = {
+  answerIds: number[];
+  textAnswers: TextAnswer[];
+};
 
 /** Outcome of parsing a form's submitted answers. */
 export type ParsedQuestionAnswers =
-  | { ok: true; answerIds: number[]; textAnswers: TextAnswer[] }
+  | ({ ok: true } & BookingAnswers)
   | { ok: false; error: string };

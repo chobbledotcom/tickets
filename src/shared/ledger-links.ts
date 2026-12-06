@@ -1,3 +1,4 @@
+// effects: pure
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 

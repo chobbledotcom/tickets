@@ -27,7 +27,7 @@ describe("listing lifecycle confirm pages", () => {
     expectIncludesAll(html, [
       'action="/admin/listing/7/delete"',
       "<strong>Warning:</strong> This permanently deletes the listing",
-      "Its 3 attendee(s) will be unlinked",
+      "Its 3 customer(s) will be unlinked",
       "To delete this listing, type its name &quot;Summer Camp &amp; Fun&quot; into the box below:",
       'name="confirmIdentifier" placeholder="Summer Camp &amp; Fun" required',
       '<button class="danger" type="submit">',
@@ -55,10 +55,10 @@ describe("listing lifecycle confirm pages", () => {
     expectIncludesAll(html, [
       'action="/admin/listing/7/deactivate"',
       "<strong>Warning:</strong> Deactivating this listing will:",
-      "<li>Return a 404 error on the public ticket page</li>",
-      "<li>Prevent new registrations</li>",
+      "<li>Return a 404 error on the public listing page</li>",
+      "<li>Prevent new sales</li>",
       "<li>Reject any pending payments</li>",
-      "<p>Existing attendees will not be affected.</p>",
+      "<p>Existing customers will not be affected.</p>",
       "To deactivate this listing, type its name &quot;Summer Camp &amp; Fun&quot; into the box below:",
       'name="confirmIdentifier" placeholder="Summer Camp &amp; Fun" required',
       '<button class="danger" type="submit">',
@@ -72,8 +72,8 @@ describe("listing lifecycle confirm pages", () => {
 
     expectIncludesAll(html, [
       'action="/admin/listing/7/reactivate"',
-      "<p>Reactivating this listing will make it available for registrations again.</p>",
-      "<p>The public ticket page will be accessible and new attendees can register.</p>",
+      "<p>Reactivating this listing will make it available for sale again.</p>",
+      "<p>The public listing page will be accessible and new customers can buy.</p>",
       "To reactivate this listing, type its name &quot;Summer Camp &amp; Fun&quot; into the box below:",
       'name="confirmIdentifier" placeholder="Summer Camp &amp; Fun" required',
     ]);

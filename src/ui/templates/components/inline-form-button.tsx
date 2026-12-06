@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A tiny inline form with one small text button, for per-row actions like
  * "remove". Posting through a form

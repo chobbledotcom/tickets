@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import {
   createStatusRenderer,
@@ -10,7 +11,7 @@ import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
-import type { Attendee, AttendeeTableRow } from "#types";
+import type { Attendee } from "#types";
 import { makeOpts, makeRow } from "./shared.ts";
 
 const renderStatus = (

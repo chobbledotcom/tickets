@@ -333,7 +333,7 @@ describeWithEnv(
         ],
         [
           { answers: [{ answerId: veggie.id, questionId: 99999 }] },
-          "answers[0] names a question this booking does not ask",
+          "answers[0] names a question this order does not ask",
         ],
         [
           {
@@ -341,7 +341,7 @@ describeWithEnv(
               { answerId: otherAnswer.id, questionId: otherQuestion.id },
             ],
           },
-          "answers[0] names a question this booking does not ask",
+          "answers[0] names a question this order does not ask",
         ],
         [
           { answers: [{ answerId: 0, questionId: meal.id }] },
@@ -372,12 +372,8 @@ describeWithEnv(
           "answers[0].freeText only applies to free-text questions",
         ],
         [
-          { answers: [{ freeText: "", questionId: freeText.id }] },
-          "answers[0].freeText must be non-empty text",
-        ],
-        [
           { answers: [{ freeText: 5, questionId: freeText.id }] },
-          "answers[0].freeText must be non-empty text",
+          "answers[0].freeText must be text",
         ],
         [
           {
@@ -394,6 +390,15 @@ describeWithEnv(
           },
           `answers[1] answers question ${freeText.id} twice`,
         ],
+        [
+          {
+            answers: [
+              { answerId: veggie.id, questionId: meal.id },
+              { answerId: veggie.id, questionId: meal.id },
+            ],
+          },
+          `answers[1] answers question ${meal.id} twice`,
+        ],
       ] as const) {
         await assertJson(createBooking(listing.id, body), 400, (parsed) =>
           expect(parsed.error).toBe(error),
@@ -408,7 +413,7 @@ describeWithEnv(
           createBooking(listing.id, { name: "Refused" }),
           400,
           (parsed) =>
-            expect(parsed.error).toBe("The booking could not be created"),
+            expect(parsed.error).toBe("The order could not be created"),
         );
       });
     });

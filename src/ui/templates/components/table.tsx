@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Render typed table definitions through the shared scrolling table shell.
  * The renderer resolves requested and hidden columns, passes table context to
@@ -10,7 +11,7 @@
 import { filter, map } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   ReorderColumnOptions,
   TableAttrs,

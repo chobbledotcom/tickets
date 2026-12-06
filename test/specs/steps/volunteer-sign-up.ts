@@ -43,6 +43,7 @@ Given(
       rememberListing(this, name, listing);
     }
     const question = await records.questions.insert({
+      answerLevel: "booking",
       assignAll: true,
       displayType: "free_text",
       text: ACCESS_QUESTION,
@@ -81,7 +82,7 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     const browser = scenarioBrowser(this);
     assertStringIncludes(browser.pageText, "Thank you for your order");
-    await browser.clickLink("View your ticket");
+    await browser.clickLink("View your order");
     assertStringIncludes(browser.pageText, SETUP_SHIFT);
     assert(!browser.pageText.includes(GATE_SHIFT));
     assert(!browser.pageText.includes(CLEARUP_SHIFT));

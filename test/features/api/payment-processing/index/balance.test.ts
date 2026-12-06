@@ -132,7 +132,7 @@ describeWithEnv("payment processing balance outcomes", { db: true }, () => {
     );
     expect(await processPaymentSession(id, data)).toMatchObject({
       error:
-        "The outstanding balance for this booking changed while you were paying.",
+        "The outstanding balance for this order changed while you were paying.",
       refunded: true,
       status: 409,
       success: false,

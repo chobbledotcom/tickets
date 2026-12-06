@@ -121,7 +121,7 @@ describeWithEnv("the group page", { db: true }, () => {
 
     expectIncludesAll(html, [
       `href="/admin/groups/${group.id}">Overview</a>`,
-      `href="/admin/groups/${group.id}/attendees">Attendees</a>`,
+      `href="/admin/groups/${group.id}/attendees">Customers</a>`,
       `href="/admin/groups/${group.id}/scanner">Scanner</a>`,
       `href="/admin/groups/${group.id}/edit">Edit</a>`,
       `href="/admin/groups/${group.id}/actions">Actions</a>`,

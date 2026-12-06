@@ -51,14 +51,13 @@ import {
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   recordApi,
   recordJsonDeletePolicy,
   recordJsonPolicy,
 } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { deleteImageStorageFilesStrict } from "#shared/storage-cleanup.ts";
 import {
   type AdminLevel,
@@ -328,10 +327,7 @@ export const writeImageUpdate = async (
   return { row: verdict.row };
 };
 
-export const imageApiRoutes: Record<string, RouteHandlerFn> = recordApi<
-  typeof ADMIN_API_RESOURCES.images,
-  RecordShapeOf<Image, ImageWriteInput>
->(imageRecord, {
+export const imageApiRoutes = recordApi(imageRecord, {
   hydrate: hydrateImages,
   hydrateAfterWrite: hydrateImageAfterWrite,
   listExtras: () => ({ storage_enabled: isStorageEnabled() }),

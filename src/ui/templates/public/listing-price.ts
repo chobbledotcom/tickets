@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatCurrency } from "#shared/currency.ts";

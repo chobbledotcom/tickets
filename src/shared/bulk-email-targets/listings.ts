@@ -41,8 +41,8 @@ const describeListingAttendees = async (
   const listing = await getListingWithCount(listingId);
   return {
     targetLabel: listing
-      ? `Attendees of ${listing.name}${narrowing}`
-      : `Listing attendees${narrowing}`,
+      ? `Customers of ${listing.name}${narrowing}`
+      : `Listing customers${narrowing}`,
   };
 };
 

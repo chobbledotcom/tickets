@@ -1,7 +1,9 @@
+// effects: pure
 import * as v from "valibot";
-import { settings } from "#db/settings.ts";
-import { getDecimalPlaces, toMinorUnits } from "#shared/currency.ts";
-import { parseOrNull, parserFor } from "./parse.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
+import { getDecimalPlaces } from "#shared/currency.ts";
+import { moneySchema, nonNegativeMinorUnitsOr } from "./money-schema.ts";
+import { parserFor } from "./parse.ts";
 
 /**
  * Currency-aware money validation: a major-unit `"90.00"` becomes safe-integer
@@ -13,32 +15,13 @@ import { parseOrNull, parserFor } from "./parse.ts";
  * never truncates it to 1. A blank is `null`, never a real `0`.
  */
 
-/** Decimal-string pattern for the active currency: `\d+` with up to
- *  `getDecimalPlaces` fractional digits (none for a zero-decimal currency). The
- *  signed form additionally allows a leading `-`. */
-const currencyDecimalPattern = (signed: boolean): RegExp => {
-  const places = getDecimalPlaces(settings.currency);
-  const sign = signed ? "-?" : "";
-  const frac = places === 0 ? "" : `(?:\\.\\d{1,${places}})?`;
-  return new RegExp(`^${sign}\\d+${frac}$`);
-};
+const siteCurrency = (): string => settings.currency;
 
-/** Core money pipeline up to the safe-integer minor-unit value (no bound). */
-const baseMoneySchema = (signed: boolean) =>
-  v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty(),
-    v.check((amount: string) => currencyDecimalPattern(signed).test(amount)),
-    v.transform(Number),
-    v.finite(),
-    v.transform(toMinorUnits),
-    v.safeInteger(),
-  );
-
-const PositiveMoneySchema = v.pipe(baseMoneySchema(false), v.minValue(1));
-const NonNegativeMoneySchema = v.pipe(baseMoneySchema(false), v.minValue(0));
-const SignedMoneySchema = baseMoneySchema(true);
+const PositiveMoneySchema = v.pipe(
+  moneySchema(false, siteCurrency),
+  v.minValue(1),
+);
+const SignedMoneySchema = moneySchema(true, siteCurrency);
 
 /**
  * Parse a strictly positive money amount into positive minor units, or `null`
@@ -49,23 +32,15 @@ const SignedMoneySchema = baseMoneySchema(true);
 export const parsePositiveMinorUnits = parserFor(PositiveMoneySchema);
 
 /**
- * Non-negative money parser whose result for a blank input is chosen by the
- * caller: a required field treats blank as a real `0`, an optional field treats
- * blank as unset (`null`). A present value is validated as non-negative either
- * way, and any invalid input is `null`.
- */
-const nonNegativeMinorUnitsOr =
-  (whenBlank: number | null) =>
-  (raw: string): number | null =>
-    raw.trim() === "" ? whenBlank : parseOrNull(NonNegativeMoneySchema, raw);
-
-/**
  * Parse a **required** non-negative money amount into minor units. Blank ⇒ `0`
  * (the field's real value — a free listing / zero-threshold modifier), any other
  * invalid input ⇒ `null`. Use where an explicit zero is meaningful and a blank
  * means zero.
  */
-export const parseNonNegativeMinorUnits = nonNegativeMinorUnitsOr(0);
+export const parseNonNegativeMinorUnits = nonNegativeMinorUnitsOr(
+  0,
+  siteCurrency,
+);
 
 /**
  * Parse an **optional** non-negative money amount into minor units. Blank ⇒
@@ -73,7 +48,10 @@ export const parseNonNegativeMinorUnits = nonNegativeMinorUnitsOr(0);
  * and any invalid input ⇒ `null`. Use for override fields that distinguish "no
  * value" from "£0" (QR price override, custom day prices).
  */
-export const parseOptionalMinorUnits = nonNegativeMinorUnitsOr(null);
+export const parseOptionalMinorUnits = nonNegativeMinorUnitsOr(
+  null,
+  siteCurrency,
+);
 
 /**
  * Parse a **signed** money amount into minor units (negatives and zero allowed),

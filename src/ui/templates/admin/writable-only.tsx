@@ -1,5 +1,6 @@
+// effects: pure
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { SpanOrLink } from "#templates/components/actions.tsx";
 
 // Returns an empty SafeHtml (not null) in read-only mode. The JSX factory

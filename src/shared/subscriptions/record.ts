@@ -11,7 +11,7 @@
 
 import { mapRenewal } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   type LiveRow,
   renewalBookingGuard,

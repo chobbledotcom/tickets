@@ -46,10 +46,12 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
         'name="defaultHidden"',
         'name="defaultWebhookUrl"',
       ]);
+      assertStringIncludes(body, 'name="bookNowText"');
     });
 
     test("pre-fills the form with the saved number and day defaults", async () => {
       await adminFormPost("/admin/listing-defaults", {
+        bookNowText: "Get tickets",
         defaultBookableDays: "Monday",
         defaultBookableDaysEnabled: "1",
         defaultMinimumDaysBefore: "3",
@@ -58,6 +60,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       const body = await response.text();
       // The number input carries the saved value and Monday is pre-ticked.
       assertStringIncludes(body, 'value="3"');
+      assertStringIncludes(body, 'value="Get tickets"');
       expect(body).toMatch(
         /value="Monday"[^>]*checked|checked[^>]*value="Monday"/,
       );
@@ -113,6 +116,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   describe("POST /admin/listing-defaults", () => {
     test("saves the chosen defaults and round-trips them", async () => {
       const { response } = await adminFormPost("/admin/listing-defaults", {
+        bookNowText: "Get tickets",
         defaultHidden: "1",
         defaultMinimumDaysBefore: "3",
         defaultWebhookUrl: "https://example.com/hook",
@@ -123,6 +127,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       );
       expectFlash(response, expect.stringContaining("Listing defaults saved"));
       expect(settings.listingDefaults).toEqual({
+        bookNowText: "Get tickets",
         hidden: true,
         minimumDaysBefore: 3,
         webhookUrl: "https://example.com/hook",
@@ -130,9 +135,13 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
     });
 
     test("an empty submission clears every default", async () => {
-      await adminFormPost("/admin/listing-defaults", { defaultHidden: "1" });
+      await adminFormPost("/admin/listing-defaults", {
+        bookNowText: "Get tickets",
+        defaultHidden: "1",
+      });
       await adminFormPost("/admin/listing-defaults", {});
       expect(settings.listingDefaults).toEqual({});
+      expect("bookNowText" in settings.listingDefaults).toBe(false);
     });
 
     test("rejects an invalid webhook url without saving", async () => {

@@ -20,13 +20,14 @@ export const probeSignal = (deadline: number): AbortSignal =>
 /** Poll until `check` returns a value or the deadline passes. */
 export const pollUntil = async <Value>(
   timeoutMs: number,
-  check: () => Promise<Value | null>,
+  check: (deadline: number) => Promise<Value | null>,
+  intervalMs = 1_000,
 ): Promise<Value | null> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const value = await check();
+    const value = await check(deadline);
     if (value !== null) return value;
-    await delay(1_000);
+    await delay(intervalMs);
   }
   return null;
 };
@@ -37,12 +38,19 @@ export const pollUntil = async <Value>(
  */
 export const stopChild =
   (child: ChildProcess, graceMs = 3_000): (() => Promise<void>) =>
-  () =>
-    new Promise<void>((resolveP) => {
-      child.once("exit", () => resolveP());
-      child.kill("SIGTERM");
-      setTimeout(() => {
+  () => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolveP) => {
+      const timer = setTimeout(() => {
         child.kill("SIGKILL");
         resolveP();
       }, graceMs);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolveP();
+      });
+      child.kill("SIGTERM");
     });
+  };

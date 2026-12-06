@@ -1,4 +1,5 @@
-import { settings } from "#db/settings.ts";
+// effects: pure
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";

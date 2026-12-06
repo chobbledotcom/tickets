@@ -25,9 +25,9 @@ describe("attendee form panel", () => {
     expectIncludesAll(html, [
       'id="attendee-form"',
       '<form action="/admin/attendees/new"',
-      "<h1>Add new attendee</h1>",
-      "<legend>Attendee Details</legend>",
-      "<legend>Listing Registrations</legend>",
+      "<h1>Add new customer</h1>",
+      "<legend>Customer Details</legend>",
+      "<legend>Listings</legend>",
     ]);
     assert(!html.includes("<legend>Dates</legend>"));
     assert(!html.includes("<legend>Custom Questions</legend>"));
@@ -101,7 +101,7 @@ describe("attendee form panel", () => {
   test("labels the contact fields, the date fields, and their hints", () => {
     const html = render({ hasDailyListings: true });
     expectIncludesAll(html, [
-      "<legend>Attendee Details</legend>",
+      "<legend>Customer Details</legend>",
       "<legend>Dates</legend>",
       "Start date",
       "Length",
@@ -114,7 +114,7 @@ describe("attendee form panel", () => {
   test("renders the status select with the public default selected", () => {
     const html = render({ statuses: statuses() });
     expectIncludesAll(html, [
-      "<legend>Attendee Details</legend>",
+      "<legend>Customer Details</legend>",
       '<option selected value="4">Confirmed</option>',
       '<option value="9">Cancelled</option>',
     ]);
@@ -144,13 +144,13 @@ describe("attendee form panel", () => {
   test("shows the balance notice with its tone", () => {
     const html = render({
       balanceNotice: {
-        message: "This attendee is in a paid status but still owes £5.00.",
+        message: "This customer is in a paid status but still owes £5.00.",
         tone: "warning",
       },
     });
     assertStringIncludes(
       html,
-      '<output class="warning">This attendee is in a paid status but still owes £5.00.</output>',
+      '<output class="warning">This customer is in a paid status but still owes £5.00.</output>',
     );
   });
 
@@ -228,10 +228,10 @@ describe("attendee form panel", () => {
   });
 
   test("warns when daily timings disagree", () => {
-    const html = render({ hasMixedTimings: true });
+    const html = render({ hasDailyListings: true, hasMixedTimings: true });
     assertStringIncludes(
       html,
-      '<output class="warning">This attendee\'s existing daily listings have different start dates or lengths. Saving will put them all on the one date range above.</output>',
+      '<output class="warning">These daily listings have different start dates or lengths. Change the date range above to apply it to all of them.</output>',
     );
   });
 
@@ -298,68 +298,27 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("renders the create-only money sections with their blank slots", () => {
+  test("renders no payment or charge boxes on the create form", () => {
     const html = render();
-    expectIncludesAll(html, [
-      "<legend>Payments already received</legend>",
-      '<label for="payment_amount_0">Payment 1<input id="payment_amount_0" min="1" name="paymentAmount0" type="number" value=""></label>',
-      'name="paymentAmount2"',
-      "<legend>Named charges or writeoffs</legend>",
-      '<input id="adjustment_description_0" maxlength="200" name="adjustmentDescription0" type="text" value="">',
-      'name="adjustmentAmount2"',
-    ]);
+    for (const gone of [
+      "Payments already received",
+      "Named charges or writeoffs",
+      "paymentAmount",
+      "adjustmentAmount",
+      "adjustmentTaxable",
+    ]) {
+      expect(html).not.toContain(gone);
+    }
   });
 
-  test("offers a tax box on each charge only when the site charges tax", () => {
-    expect(render()).not.toContain("adjustmentTaxable");
-    const html = render({ taxEnabled: true });
-    expectIncludesAll(html, [
-      '<input name="adjustmentTaxable0" type="checkbox" value="1">',
-      "Add tax to charge 1",
-      'name="adjustmentTaxable2"',
-    ]);
-  });
-
-  test("keeps a ticked tax box even when the site charges no tax", () => {
-    const html = render({
-      parsed: parsed({
-        adjustments: [
-          { amount: "500", description: "Delivery", taxable: true },
-          null,
-          null,
-        ],
-      }),
-    });
-    expect(html).toContain(
-      '<input checked name="adjustmentTaxable0" type="checkbox" value="1">',
-    );
-    expect(html).not.toContain("adjustmentTaxable1");
-  });
-
-  test("keeps submitted money values on a rejected save", () => {
-    const html = render({
-      parsed: parsed({
-        adjustments: [{ amount: "-500", description: "Delivery" }, null, null],
-        payments: ["2000", null, null],
-      }),
-    });
-    expectIncludesAll(html, [
-      '<input id="payment_amount_0" min="1" name="paymentAmount0" type="number" value="2000">',
-      '<input id="adjustment_description_0" maxlength="200" name="adjustmentDescription0" type="text" value="Delivery">',
-      '<input id="adjustment_amount_0" name="adjustmentAmount0" type="number" value="-500">',
-    ]);
-  });
-
-  test("renders no money sections or price box in edit mode", () => {
+  test("renders no price box or running total in edit mode", () => {
     const html = render({
       attendee: { id: 42 } as AttendeeFormTemplateData["attendee"],
       mode: "edit",
       statuses: statuses(),
     });
-    assert(!html.includes("Payments already received"));
-    assert(!html.includes("Named charges or writeoffs"));
-    assert(!html.includes('name="paymentAmount0"'));
     assert(!html.includes('name="price0"'));
+    assert(!html.includes("data-attendee-total"));
   });
 
   test("posts an edit to the attendee's own route and relabels the button", () => {
@@ -369,9 +328,9 @@ describe("attendee form panel", () => {
       statuses: statuses(),
     });
     assertStringIncludes(html, '<form action="/admin/attendees/42"');
-    assert(!html.includes("<h1>Add new attendee</h1>"));
-    assertStringIncludes(html, "Save Attendee");
-    assert(!html.includes("Create Attendee"));
+    assert(!html.includes("<h1>Add new customer</h1>"));
+    assertStringIncludes(html, "Save Customer");
+    assert(!html.includes("Create Customer"));
   });
 });
 
@@ -382,8 +341,8 @@ describe("attendee form page shells", () => {
     const html = attendeeFormPage(data(), OWNER_SESSION);
     expectIncludesAll(html, [
       '<a class="active" href="/admin/attendees/new">',
-      "<title>Add new attendee</title>",
-      "<h1>Add new attendee</h1>",
+      "<title>Add new customer</title>",
+      "<h1>Add new customer</h1>",
     ]);
   });
 });

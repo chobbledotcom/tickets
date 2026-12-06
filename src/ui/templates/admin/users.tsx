@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin user management page template
  */
@@ -100,7 +101,6 @@ const usersTable = defineTable<DisplayUser>([
  * Admin user management page
  */
 export interface UsersPageOpts {
-  currentUserId: number;
   error?: string | undefined;
   inviteLink: string;
   success?: string | undefined;

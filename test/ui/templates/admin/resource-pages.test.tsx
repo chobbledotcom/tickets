@@ -144,12 +144,12 @@ describe("admin resource page factory", () => {
       "<td>W-17</td>",
       'action="/admin/widgets/17/move-after"',
       'action="/admin/widgets/18/move-before"',
-      "<title>Attendee statuses",
+      "<title>Customer statuses",
       '<a class="btn" href="/admin/widgets/new">',
       "<span>Add status</span>",
       '<p class="guide-footer">',
       'href="/admin/guide#attendee-statuses"',
-      "Attendee statuses guide",
+      "Customer statuses guide",
     ]);
   });
 
@@ -169,7 +169,7 @@ describe("admin resource page factory", () => {
     assert(!html.includes('href="/admin/widgets/new"'));
     assert(!html.includes('class="col-reorder"'));
     assert(!html.includes("/move-"));
-    assertStringIncludes(html, "Attendee statuses guide");
+    assertStringIncludes(html, "Customer statuses guide");
   });
 
   test("renders the create form from the synthetic field callback", () => {
@@ -178,8 +178,8 @@ describe("admin resource page factory", () => {
     expectIncludesAll(html, [
       'action="/admin/widgets"',
       "Widget name is required.",
-      "<title>Add attendee status",
-      "<h1>Add attendee status</h1>",
+      "<title>Add customer status",
+      "<h1>Add customer status</h1>",
       '<input name="widgetName" type="text" value="new widget">',
       "Create status",
       "/icons.svg#plus",

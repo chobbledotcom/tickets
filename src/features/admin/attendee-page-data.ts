@@ -1,4 +1,3 @@
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
 /**
  * Data loaders for the attendee entity page — everything the
  * tabs and the create form need, factored so each tab loads only its own
@@ -10,11 +9,15 @@ import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import { getAttendeeActivityLog } from "#db/activity-log.ts";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
+  answeredListingIds,
   type ExistingLine,
   existingListingIds,
-  loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
 import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
+import {
+  type AttendeeCoreBundle,
+  loadAttendeeCoreBatch,
+} from "#db/attendees/page-read.ts";
 import {
   getGroupPackagePricesByGroupIds,
   groups,
@@ -23,13 +26,11 @@ import {
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import {
-  getRefundPaymentReferencesForAttendee,
-  type RefundPaymentReferenceSet,
-} from "#db/payment-references.ts";
+import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { filter, identity, mapById, requiredMapValue } from "#fp";
+import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
   AttendeeFormLine,
@@ -37,36 +38,23 @@ import type {
 } from "#routes/admin/attendee-form-model.ts";
 import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts";
 import { buildAttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts";
-import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { computeWarnings } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
-/** An attendee plus its listing_attendees rows — the entity the whole page
- * loads once and every tab shares. */
-export type LoadedAttendee = {
-  attendee: Attendee;
-  canRefund: boolean;
-  existing: ExistingLine[];
-  paymentReferences: RefundPaymentReferenceSet;
+/** An attendee plus its booking rows, booked listing metadata, payment
+ * references, and invoices — loaded in one round trip and shared by all tabs. */
+export type LoadedAttendee = AttendeeCoreBundle & {
+  readonly canRefund: boolean;
 };
 
-/** Load one bounded, typed payment set for both display and refund admission. */
-const attendeePaymentReferences = async (
-  attendee: Attendee,
-): Promise<RefundPaymentReferenceSet> =>
-  getRefundPaymentReferencesForAttendee(
-    { currentPaymentId: attendee.payment_id, id: attendee.id },
-    await requireRequestPrivateKey(),
-  );
-
 /** Whether the attendee still holds a real (quantity > 0) booking on this exact
- * listing. Read from the lines the page has already loaded: asking the database
- * again answers the same question the same way. A no-quantity line does
- * not count, so a line marked no-quantity stops offering the refund. */
+ * listing. Read from the lines the page has already loaded. */
 const holdsRealLineOn = (
   existing: readonly ExistingLine[],
   listingId: number,
@@ -87,23 +75,25 @@ const refundIsOffered = (
   refundWorkRemains(attendee, paymentReferences.references) &&
   holdsRealLineOn(existing, attendee.listing_id);
 
-/** Load an attendee + all its lines, or null (→ 404) when it does not exist. */
-export const loadAttendeeForEdit: (
+/** Load an attendee + all its lines, payment references, and invoices in one
+ * batched round trip, or null (→ 404) when it does not exist. */
+export const loadAttendeeForEdit = async (
   attendeeId: number,
-) => Promise<LoadedAttendee | null> = withDecryptedAttendee(
-  async (attendee) => {
-    const [paymentReferences, existing] = await Promise.all([
-      attendeePaymentReferences(attendee),
-      loadExistingLines(attendee.id),
-    ]);
-    return {
-      attendee,
-      canRefund: refundIsOffered(attendee, paymentReferences, existing),
-      existing,
-      paymentReferences,
-    };
-  },
-);
+): Promise<LoadedAttendee | null> => {
+  const bundle = await loadAttendeeCoreBatch(
+    attendeeId,
+    await requireRequestPrivateKey(),
+  );
+  if (bundle === null) return null;
+  return {
+    ...bundle,
+    canRefund: refundIsOffered(
+      bundle.attendee,
+      bundle.paymentReferences,
+      bundle.existing,
+    ),
+  };
+};
 
 /** Listings to render rows for: every active listing, plus any inactive listing
  * the attendee already books. The existing inactive registration then still
@@ -280,10 +270,8 @@ export const buildCreateForm = (
   startDate: string,
 ): ParsedAttendeeForm => ({
   ...BLANK_CONTACT_INFO,
-  adjustments: [null, null, null],
   dayCount: 1,
   lines: buildFormLines(renderListings, [], packagePaths, preselectedQty),
-  payments: [null, null, null],
   returnUrl: "",
   startDate,
   statusId: null,
@@ -302,10 +290,8 @@ export const buildEditFormFromAttendee = (
     hasMixedTimings: shared.hasMixedTimings,
     parsed: {
       ...pickContactInfo(attendee),
-      adjustments: [null, null, null],
       dayCount: shared.dayCount,
       lines: buildFormLines(renderListings, existing, packagePaths, new Map()),
-      payments: [null, null, null],
       returnUrl: "",
       startDate: shared.startDate,
       statusId: attendee.status_id,
@@ -317,26 +303,11 @@ export const buildEditFormFromAttendee = (
 const ATTENDEE_LOG_LIMIT = 1000;
 
 /** How many entries the Overview preview shows before "view all". */
-const ATTENDEE_LOG_PREVIEW = 3;
-
-/** An activity log reader: one attendee's log, capped at the limit. */
-type AttendeeActivityLoader = (
-  attendeeId: number,
-) => ReturnType<typeof getAttendeeActivityLog>;
-
-/** Read the attendee's activity log capped at the given entry count. */
-const attendeeActivityCappedAt =
-  (limit: number): AttendeeActivityLoader =>
-  (attendeeId) =>
-    getAttendeeActivityLog(attendeeId, limit);
+export const ATTENDEE_LOG_PREVIEW = 3;
 
 /** Load the full activity log for the Activity tab. */
-export const loadAttendeeActivity: AttendeeActivityLoader =
-  attendeeActivityCappedAt(ATTENDEE_LOG_LIMIT);
-
-/** Load the short Overview preview of the activity log. */
-export const loadAttendeeActivityPreview: AttendeeActivityLoader =
-  attendeeActivityCappedAt(ATTENDEE_LOG_PREVIEW);
+export const loadAttendeeActivity = (attendeeId: number) =>
+  getAttendeeActivityLog(attendeeId, ATTENDEE_LOG_LIMIT);
 
 interface BuildTemplateDataOpts {
   atBooking?: BookedAnswer[] | undefined;
@@ -344,6 +315,7 @@ interface BuildTemplateDataOpts {
   dateError?: string | null | undefined;
   formError?: string | null | undefined;
   hasMixedTimings?: boolean | undefined;
+  lineAnswerInput?: FormParams | undefined;
   questions?: QuestionWithAnswers[] | undefined;
   returnUrl?: string | undefined;
   saveError?: string | undefined;
@@ -425,6 +397,7 @@ const assembleTemplateData = (
       orderSummary?.fullPrice ?? 0,
       orderSummary?.depositPaid ?? 0,
     ),
+    currency: settings.currency,
     dateError: opts.dateError ?? null,
     formError: opts.formError ?? null,
     // The shared date range only affects daily listings. The form's rendered
@@ -434,6 +407,8 @@ const assembleTemplateData = (
       (l) => l.listing?.listingType === "daily",
     ),
     hasMixedTimings: opts.hasMixedTimings ?? false,
+    holdsLineAnswers: false,
+    lineAnswerFields: [],
     lineWarnings: warnings.byListing,
     logistics,
     mode,
@@ -446,9 +421,27 @@ const assembleTemplateData = (
     selectedAnswerIds: opts.selectedAnswerIds ?? [],
     selectedTextAnswers: opts.selectedTextAnswers ?? new Map(),
     statuses,
-    taxEnabled: settings.tax.mode !== "none",
+    taxPolicy: settings.tax,
     topWarnings: warnings.top,
   };
+};
+
+/** The parts of the page that only a stored booking has. */
+const storedParts = async (
+  attendee: Attendee,
+  parsed: ParsedAttendeeForm,
+  opts: BuildTemplateDataOpts,
+) => {
+  const rows = parsed.lines.flatMap(({ existingBooking }) =>
+    existingBooking === null ? [] : [existingBooking],
+  );
+  const [taxPlan, lineAnswerFields, answeredListings] = await Promise.all([
+    buildTaxSavePlan(attendee.id),
+    loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
+    answeredListingIds(attendee.id, rows),
+  ]);
+  const holdsLineAnswers = answeredListings.length > 0;
+  return { holdsLineAnswers, lineAnswerFields, taxPreview: taxPlan.preview };
 };
 
 /** Build the form template data: everything the editable form itself renders
@@ -462,12 +455,14 @@ export const buildTemplateData = async (
   attendee: Attendee | null,
   opts: BuildTemplateDataOpts = {},
 ): Promise<AttendeeFormTemplateData> => {
-  const data = assembleTemplateData(
+  const assembled = assembleTemplateData(
     { attendee, mode, opts, parsed },
     await loadTemplateParts(parsed, attendee),
   );
-  if (attendee !== null)
-    data.taxPreview = (await buildTaxSavePlan(attendee.id)).preview;
+  const data =
+    attendee === null
+      ? assembled
+      : { ...assembled, ...(await storedParts(attendee, parsed, opts)) };
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };

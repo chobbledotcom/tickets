@@ -1,20 +1,23 @@
 import { fieldById, map, pipe } from "#fp";
+import { t } from "#i18n";
 import {
   attendeeListHref,
   attendeeListOrder,
 } from "#shared/attendee-list-controls.ts";
 import {
+  type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
+import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
 import {
   buildStatDetailRows,
   calculateTotalRevenue,
   getCheckedInStats,
 } from "#templates/admin/detail-rows.tsx";
-import { type Attendee, type AttendeeTableRow, isPaidListing } from "#types";
+import { type Attendee, isPaidListing } from "#types";
 import {
   AddAttendeeSection,
   AttendeesSection,
@@ -97,6 +100,7 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
     groupContext,
     systemNotes = [],
   } = opts;
+  const names = fieldById("name")(attendees);
   return (
     <>
       {DailyCapacityDetailTable({
@@ -111,9 +115,14 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         ),
         sharedRows: v.sharedRows,
       })}
+      <AttendeeWarningsSummary
+        names={names}
+        summary={(count) => t("attendee_warnings.summary", { count })}
+        warnings={opts.warnings}
+      />
       <AttendeeNotesSummary
         isOwner={opts.isOwner}
-        names={fieldById("name")(attendees)}
+        names={names}
         notes={systemNotes}
       />
       <AttendeesSection

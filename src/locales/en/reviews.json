@@ -27,8 +27,11 @@
   "reviews.section.details": "Review details",
   "reviews.list.intro": "Reviews appear on the public reviews page, newest first. Link a review to products, categories, news posts, or pages to show it there too.",
   "reviews.list.empty": "No reviews yet.",
+  "reviews.linked_items.count": "This review is linked to {count, plural, one {1 item} other {{count} items}}.",
+  "reviews.linked_items.heading": "Linked items",
+  "reviews.linked_items.more": "More {type}",
   "reviews.col.rating": "Rating",
   "reviews.col.date": "Date",
   "reviews.col.url": "Review URL",
-  "reviews.guide_answer": "<p>Reviews are comments from your customers. They show on a page of their own when you turn them on. Each review shows the person's name, a star rating, the date, and what they wrote.</p><p>Open <a href=\"/admin/site/reviews\">Site &rarr; Reviews</a> and tick <strong>Show reviews</strong>. This shows the reviews page and the review sections on item pages. A Reviews link then appears in the public site menu. You can also add an intro for the page.</p><p>When you add or change a review, tick the products, categories, news posts, or pages it is about. The review then shows on each of those public pages too. Untick an item to remove the review from that page.</p><p>Add, change, or delete one review at a time on the same page.</p>"
+  "reviews.guide_answer": "<p>Reviews are comments from your customers. They show on a page of their own when you turn them on. Each review shows the person's name, a star rating, the date, and what they wrote.</p><p>Open <a href=\"/admin/site/reviews\">Site &rarr; Reviews</a> and tick <strong>Show reviews</strong>. This shows the reviews page and the review sections on item pages. A Reviews link then appears in the public site menu. You can also add an intro for the page.</p><p>When you add or change a review, tick the items it is about under <strong>Linked items</strong>. Use <strong>More</strong> under an item type to see the rest of the choices. The review shows on each linked item's public page. Untick an item to remove the review from that page.</p><p>Add, change, or delete one review at a time on the same page.</p>"
 }

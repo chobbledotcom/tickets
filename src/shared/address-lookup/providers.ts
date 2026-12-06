@@ -6,7 +6,6 @@
  * registered here.
  */
 
-import { settings } from "#db/settings.ts";
 import { EASYPOSTCODES_PROVIDER } from "./easypostcodes.ts";
 import type {
   AddressLookupProvider,
@@ -19,10 +18,4 @@ export const ADDRESS_LOOKUP_PROVIDERS: Record<
   AddressLookupProviderDefinition
 > = {
   easypostcodes: EASYPOSTCODES_PROVIDER,
-};
-
-/** The configured provider, or null when address lookup is off ("none"). */
-export const activeAddressLookupProvider = (): AddressLookupProvider | null => {
-  const provider = settings.addressLookup.provider;
-  return provider === "none" ? null : provider;
 };

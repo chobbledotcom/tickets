@@ -6,6 +6,16 @@ import { formatCurrency } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
+  bookingIdsOnListing,
+  normalisedBookingPage,
+  ticketTokenOfBooking,
+} from "#test/specs/support/attendee-pages.ts";
+import {
+  askedQuestion,
+  visitorBooksEachListingAnswering,
+} from "#test/specs/support/buyer-questions.ts";
+import { listingIdNamed } from "#test/specs/support/listings.ts";
+import {
   bundleBookingField,
   duplicatePair,
   duplicatePairOnSlots,
@@ -303,5 +313,88 @@ Then(
     expect(bundled[0]!.quantity).toBe(2);
     expect(plain).toHaveLength(1);
     expect(plain[0]!.quantity).toBe(1);
+  },
+);
+
+Given(
+  "a visitor booked the {word} twice, writing {string} first and {string} second",
+  async function (
+    this: TicketsWorld,
+    listingName: string,
+    first: string,
+    second: string,
+  ): Promise<void> {
+    await visitorBooksEachListingAnswering(this, [[listingName, first]]);
+    await visitorBooksEachListingAnswering(this, [[listingName, second]]);
+    const sorted = (await bookingIdsOnListing(this, listingName)).toSorted(
+      (a, b) => a - b,
+    );
+    const firstId = requiredWorldValue(sorted[0], "first booking id");
+    const secondId = requiredWorldValue(sorted[1], "second booking id");
+    const duplicateToken = await ticketTokenOfBooking(this, secondId);
+    Object.assign(this, {
+      attendeeId: firstId,
+      duplicateId: secondId,
+      duplicateToken,
+      listingId: listingIdNamed(this, listingName),
+    });
+  },
+);
+
+When(
+  "the organiser merges the second {word} booking into the first, keeping the {word} booking",
+  async function (
+    this: TicketsWorld,
+    _listingName: string,
+    which: string,
+  ): Promise<void> {
+    const { bookingFields } = await mergeChoices(this);
+    const field = requiredWorldValue(bookingFields[0], "the booking choice");
+    const choice = which === "incoming" ? "take_source" : "keep_target";
+    const outcome = await mergeDeciding(this, [{ choice, field }]);
+    expect(outcome.applied).toBe(true);
+  },
+);
+
+const checkMergedListing = async (
+  world: TicketsWorld,
+  listingName: string,
+  kept: string,
+  checkOther: (page: string, prefix: string) => void,
+): Promise<void> => {
+  const page = await normalisedBookingPage(world, theBooking(world));
+  const prefix = `${askedQuestion(world).text} (${listingName})`;
+  assertStringIncludes(page, `${prefix} ${kept}`);
+  checkOther(page, prefix);
+};
+
+Then(
+  "the merged {word} booking shows {string} and not {string}",
+  function (
+    this: TicketsWorld,
+    listingName: string,
+    kept: string,
+    dropped: string,
+  ) {
+    return checkMergedListing(this, listingName, kept, (page, prefix) =>
+      assert(!page.includes(`${prefix} ${dropped}`)),
+    );
+  },
+);
+
+Then(
+  "the merged {word} booking shows {string} and keeps {string} as no longer booked",
+  function (
+    this: TicketsWorld,
+    listingName: string,
+    kept: string,
+    original: string,
+  ) {
+    return checkMergedListing(this, listingName, kept, (page, prefix) =>
+      assertStringIncludes(
+        page,
+        `${prefix} ${original} No longer in the order`,
+      ),
+    );
   },
 );

@@ -189,7 +189,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     });
 
     assertArrayIncludes(await activityMessages(), [
-      "Attendee 'Written Down' added manually",
+      "Customer 'Written Down' added manually",
     ]);
   });
 

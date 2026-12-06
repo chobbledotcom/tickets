@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Key management: KEK derivation and key wrapping
  */

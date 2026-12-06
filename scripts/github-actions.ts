@@ -28,3 +28,15 @@ export const appendStepSummary = (markdown: string): boolean => {
 /** Publish the `result=executed` output the workflows' verify steps read. */
 export const publishExecutedResult = (): boolean =>
   appendToActionsFile("GITHUB_OUTPUT", "result=executed\n");
+
+/** The current GitHub Actions workflow run URL, or undefined outside CI. */
+export const actionsRunUrl = (): string | undefined => {
+  const [server, repo, runId] = [
+    "GITHUB_SERVER_URL",
+    "GITHUB_REPOSITORY",
+    "GITHUB_RUN_ID",
+  ].map((key) => Deno.env.get(key)?.trim());
+  return server && repo && runId
+    ? `${server}/${repo}/actions/runs/${runId}`
+    : undefined;
+};

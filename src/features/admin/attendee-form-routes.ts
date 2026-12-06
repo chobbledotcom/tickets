@@ -9,21 +9,29 @@
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { removedLineAnswersFor } from "#db/attendees/atomic-update.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { identity, mapById } from "#fp";
 import { t } from "#i18n";
+import { parseEditLineAnswers } from "#routes/admin/attendee-form-answers.ts";
+import {
+  resolveSharedDates,
+  type SharedDates,
+} from "#routes/admin/attendee-form-dates.ts";
 import {
   type ParsedAttendeeForm,
   parseAttendeeForm,
   resolveStatusId,
+  toDesiredLines,
 } from "#routes/admin/attendee-form-model.ts";
 import {
   applyCreate,
   applyEdit,
+  type LogisticsPlan,
   type SaveOutcome,
 } from "#routes/admin/attendee-form-save.ts";
 import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
@@ -57,7 +65,7 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order-select.ts";
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
+import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import {
   AttendeeFormPanel,
@@ -132,6 +140,74 @@ const renderSubmittedForm = (
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
       });
 
+type ShowSubmitErrors = (
+  errors: Parameters<typeof buildTemplateData>[3],
+) => Promise<Response>;
+
+const replyToSave = (outcome: SaveOutcome, showErrors: ShowSubmitErrors) =>
+  outcome.ok ? outcome.response : showErrors({ saveError: outcome.saveError });
+
+/** Validate the booking and scoped answers against the same rows the edit saves. */
+const submitEdit = async (
+  form: FormParams,
+  parsed: ParsedAttendeeForm,
+  attendee: Attendee,
+  { existingByKey, questions }: EditContext,
+  sharedDates: SharedDates,
+  logisticsPlan: LogisticsPlan,
+  showErrors: ShowSubmitErrors,
+): Promise<Response> => {
+  const bookingQuestions = questions.filter(({ id }) =>
+    form.has(`question${id}`),
+  );
+  const bookingAnswers = parseQuestionAnswers({ optional: true })(
+    form,
+    bookingQuestions,
+  );
+  if (!bookingAnswers.ok)
+    return showErrors({ formError: bookingAnswers.error });
+  const preserveStoredDates =
+    sharedDates.hasMixedTimings &&
+    sharedDates.startDate === parsed.startDate &&
+    sharedDates.dayCount === parsed.dayCount;
+  const desired = toDesiredLines(parsed, preserveStoredDates);
+  const lineAnswers = await parseEditLineAnswers(
+    form,
+    attendee.id,
+    desired,
+    existingByKey,
+  );
+  if (!lineAnswers.ok) return showErrors({ formError: lineAnswers.error });
+  const answers =
+    bookingQuestions.length === 0 && lineAnswers.value.length === 0
+      ? null
+      : {
+          answerIds: bookingAnswers.answerIds,
+          lineAnswers: lineAnswers.value,
+          replaceBookingAnswers: bookingQuestions.map(({ id }) => id),
+          textAnswers: bookingAnswers.textAnswers,
+        };
+  const taxPlan = await confirmedTaxSavePlanOrNull(
+    attendee.id,
+    form.getString("taxPreview"),
+  );
+  if (taxPlan === null) {
+    return showErrors({ saveError: t("attendee_form.tax_changed") });
+  }
+  const outcome = await applyEdit(
+    attendee.id,
+    parsed,
+    attendee,
+    desired,
+    answers,
+    logisticsPlan,
+    existingByKey,
+    taxPlan,
+    removedLineAnswersFor(form.getFlag("delete_removed_answers")),
+  );
+  return replyToSave(outcome, showErrors);
+};
+
 /** Common submit handler for create + edit. `attendeeId` is null in create. */
 const handleSubmit =
   (mode: "create" | "edit", attendeeId: number | null) =>
@@ -178,8 +254,11 @@ const handleSubmitInner = async (
     ...rawParsed,
     statusId: resolveStatusId(rawParsed.statusId, statuses),
   };
+  const sharedDates = resolveSharedDates([...existingByKey.values()]);
   const renderOpts = {
     atBooking,
+    hasMixedTimings: sharedDates.hasMixedTimings,
+    lineAnswerInput: form,
     questions,
     returnUrl: parsed.returnUrl,
     selectedAnswerIds,
@@ -189,9 +268,7 @@ const handleSubmitInner = async (
   const result = validateParsedForm(parsed);
   // Re-render the submitted form in place with the given errors merged onto
   // the render options — the validation and save failure paths share this.
-  const showErrors = async (
-    errors: Parameters<typeof buildTemplateData>[3],
-  ): Promise<Response> =>
+  const showErrors: ShowSubmitErrors = async (errors) =>
     renderSubmittedForm(
       session,
       await buildTemplateData(mode, result.values, attendee, {
@@ -217,34 +294,20 @@ const handleSubmitInner = async (
       )
     : null;
 
-  // Apply atomic create or edit. On a recoverable failure (capacity, no lines)
-  // re-render the submitted form in place so entered data is never lost.
-  let outcome: SaveOutcome;
-  if (mode === "create") {
-    outcome = await applyCreate(parsed, logisticsPlan, listingsById);
-  } else {
-    const answers = parseQuestionAnswers({ optional: true })(form, questions);
-    if (!answers.ok) return showErrors({ formError: answers.error });
-    const taxPlan = await buildTaxSavePlan(attendeeId!);
-    if (
-      taxPlan.preview.changed &&
-      form.getString("taxPreview") !== taxPlan.preview.token
-    ) {
-      return showErrors({ saveError: t("attendee_form.tax_changed") });
-    }
-    outcome = await applyEdit(
-      attendeeId!,
+  // Only edit mode loads an attendee.
+  if (attendee !== null) {
+    return submitEdit(
+      form,
       parsed,
-      attendee!,
-      questions,
-      answers,
+      attendee,
+      edit,
+      sharedDates,
       logisticsPlan,
-      existingByKey,
-      taxPlan,
+      showErrors,
     );
   }
-  if (outcome.ok) return outcome.response;
-  return showErrors({ saveError: outcome.saveError });
+  const outcome = await applyCreate(parsed, logisticsPlan, listingsById);
+  return replyToSave(outcome, showErrors);
 };
 
 // ---------------------------------------------------------------------------

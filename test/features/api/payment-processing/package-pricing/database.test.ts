@@ -10,7 +10,10 @@ import {
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
 import type { RegistrationPackagePricing as PackagePricing } from "#shared/registration-package-facts.ts";
-import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
+import {
+  bookingIntent,
+  buildBookingItems,
+} from "#test/features/api/payment-processing/index/helpers.ts";
 import { listingPair } from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -34,7 +37,7 @@ const packagePricing = (memberIds: number[]): PackagePricing => ({
 });
 
 const edgeDrifted = async (
-  items: BookingItem[],
+  items: BookingIntent["items"],
   allocations: NonNullable<BookingIntent["allocations"]> = [],
   pricing: ReadonlyMap<number, PackagePricing> = new Map(),
 ): Promise<boolean> => {
@@ -53,7 +56,7 @@ const parentChildItems = (
   parentId: number,
   childId: number,
   childQuantity = 1,
-): BookingItem[] => [
+): BookingIntent["items"] => [
   { e: parentId, p: 500, q: 1 },
   { e: childId, p: 100 * childQuantity, q: childQuantity },
 ];
@@ -75,7 +78,7 @@ const allocatedChildEdgeDrifted = async (
 const packagePathDrifted = async (currentMember: boolean): Promise<boolean> => {
   const group = await createTestGroup({ isPackage: true, name: "Package" });
   const listing = await createTestListing({ maxAttendees: 5, unitPrice: 300 });
-  const items: BookingItem[] = [
+  const items: BookingIntent["items"] = [
     { e: listing.id, k: "p", p: 300, q: 1, r: group.id },
   ];
   const members = currentMember ? [listing.id] : [];
@@ -111,7 +114,8 @@ const staleChildFor = async (
   const { child, parent } = await listingPair();
   const parentItem: BookingItem = { e: parent.id, p: 0, q: 1 };
   const childItem: BookingItem = { e: child.id, p: 0, q: childQuantity };
-  const items = path === "absent" ? [childItem] : [parentItem, childItem];
+  const items: BookingIntent["items"] =
+    path === "absent" ? [childItem] : [parentItem, childItem];
   const allocations =
     path === "allocated"
       ? [{ childId: child.id, parentId: parent.id, qty: 1 }]
@@ -125,25 +129,24 @@ const staleChildFor = async (
 const packagedOrderIntent = async (
   label: string,
   count: number,
-): Promise<BookingIntent> => {
-  const items: BookingItem[] = [];
-  for (let index = 0; index < count; index++) {
-    const pkg = await createTestGroup({
-      isPackage: true,
-      name: `${label} package ${index}`,
-    });
-    const member = await createTestListing({
-      groupId: pkg.id,
-      name: `${label} member ${index}`,
-      unitPrice: 500,
-    });
-    await setGroupPackageMembers(pkg.id, [
-      { dayPrices: {}, listingId: member.id, price: null, quantity: 1 },
-    ]);
-    items.push({ e: member.id, k: "p", p: 500, q: 1, r: pkg.id });
-  }
-  return bookingIntent(items);
-};
+): Promise<BookingIntent> =>
+  bookingIntent(
+    await buildBookingItems(count, async (index) => {
+      const pkg = await createTestGroup({
+        isPackage: true,
+        name: `${label} package ${index}`,
+      });
+      const member = await createTestListing({
+        groupId: pkg.id,
+        name: `${label} member ${index}`,
+        unitPrice: 500,
+      });
+      await setGroupPackageMembers(pkg.id, [
+        { dayPrices: {}, listingId: member.id, price: null, quantity: 1 },
+      ]);
+      return { e: member.id, k: "p", p: 500, q: 1, r: pkg.id };
+    }),
+  );
 
 describeWithEnv("package pricing database revalidation", { db: true }, () => {
   test("prices six packages in the same reads as one", async () => {
@@ -209,9 +212,7 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
       maxAttendees: 5,
       unitPrice: 500,
     });
-    const items = [{ e: listing.id, p: 500, q: 1 }];
-
-    expect(await edgeDrifted(items)).toBe(false);
+    expect(await edgeDrifted([{ e: listing.id, p: 500, q: 1 }])).toBe(false);
   });
 
   test("detects a required child added after checkout", async () => {
@@ -219,9 +220,7 @@ describeWithEnv("package pricing database revalidation", { db: true }, () => {
       { unitPrice: 500 },
       { unitPrice: 100 },
     );
-    const items = [{ e: parent.id, p: 500, q: 1 }];
-
-    expect(await edgeDrifted(items)).toBe(true);
+    expect(await edgeDrifted([{ e: parent.id, p: 500, q: 1 }])).toBe(true);
   });
 
   test("fails loudly when linked listing facts are incomplete", async () => {

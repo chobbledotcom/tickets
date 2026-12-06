@@ -246,7 +246,7 @@ describeWithEnv(
       await expectApiError(
         updateBooking(attendeeId, { name: "Ada Taxed" }),
         400,
-        "The tax on this booking has changed. Confirm the new tax on the attendee page, then send the update again.",
+        "The tax on this order has changed. Confirm the new tax on the customer page, then send the update again.",
       );
     });
 
@@ -267,7 +267,7 @@ describeWithEnv(
           answers: [{ answerId: asked.answer.id, questionId: 987654 }],
         }),
         400,
-        "answers[0] names a question this booking does not ask",
+        "answers[0] names a question this order does not ask",
       );
     });
   },

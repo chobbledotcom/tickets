@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * These say only what a column *is*. What a payment may say, and how it may
  * behave, belongs to the record layer in TypeScript, where a broken rule names

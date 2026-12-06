@@ -16,23 +16,9 @@ import {
   sumOf as stdSumOf,
 } from "@std/collections";
 
-// --- Pipe type helpers ---
-//
-// `pipe` threads intermediate types left-to-right so that an unannotated
-// callback in a later stage (e.g. `map((x) => x.id)` after a `filter(...)`)
-// infers its parameter type from the previous stage's output. This is achieved
-// with arity-numbered overloads: TS threads A→B→C… across explicit parameters
-// far more readily than across a generic tuple, and the per-stage contextual
-// type lets the curried combinators (`map`, `filter`, `flatMap`, …) resolve
-// their element type parameter from the boundary instead of collapsing to
-// `unknown`. Omitting a variadic fallback is deliberate — a mismatched chain
-// has no matching overload and fails to compile, which is the safety contract
-// callers rely on. The largest chain in the repo today is 7 stages, and the
-// overloads cover 9, so adding a stage means adding one overload line.
-
-/**
- * Compose functions left-to-right (pipe).
- */
+// Explicit arity overloads let TypeScript thread stage types left-to-right and
+// reject mismatched chains at compile time.
+/** Compose functions left-to-right (pipe). */
 export function pipe<A>(): (a: A) => A;
 export function pipe<A, B>(ab: (a: A) => B): (a: A) => B;
 export function pipe<A, B, C>(ab: (a: A) => B, bc: (b: B) => C): (a: A) => C;
@@ -98,44 +84,31 @@ export function pipe(
   return (value: unknown): unknown => fns.reduce((acc, fn) => fn(acc), value);
 }
 
-/**
- * Curried filter
- */
+/** Curried filter. */
 export const filter =
   <T>(predicate: (item: T) => boolean) =>
   (array: readonly T[]): T[] =>
     array.filter(predicate);
 
-/**
- * Curried map
- */
+/** Curried map. */
 export const map =
   <T, U>(fn: (item: T) => U) =>
   (array: readonly T[]): U[] =>
     array.map(fn);
 
-/**
- * Curried flatMap
- */
+/** Curried flatMap. */
 export const flatMap =
   <T, U>(fn: (item: T) => U[]) =>
   (array: T[]): U[] =>
     array.flatMap(fn);
 
-/**
- * Split an array into [matching, rest] by a predicate, keeping order.
- * Curried adapter over `@std/collections.partition`.
- */
+/** Split an array into [matching, rest] by a predicate, keeping order. */
 export const partition =
   <T>(predicate: (item: T) => boolean) =>
   (array: T[]): [T[], T[]] =>
     stdPartition(array, predicate);
 
-/**
- * Curried map that drops null/undefined results in one pass.
- * Curried adapter over `@std/collections.mapNotNullish`.
- * Replaces the two-step pattern: compact(map(fn)(array))
- */
+/** Curried map that drops null/undefined results in one pass. */
 export const mapNotNullish =
   <T, U>(fn: (item: T) => U | null | undefined) =>
   (array: Iterable<T>): U[] =>
@@ -152,17 +125,13 @@ export const firstProblem =
     return null;
   };
 
-/**
- * Curried reduce
- */
+/** Curried reduce. */
 export const reduce =
   <T, U>(fn: (acc: U, item: T) => U, initial: U) =>
   (array: T[]): U =>
     array.reduce(fn, initial);
 
-/**
- * Non-mutating sort with comparator
- */
+/** Non-mutating sort with comparator. */
 export const sort =
   <T>(comparator: (a: T, b: T) => number) =>
   (array: T[]): T[] =>
@@ -176,26 +145,16 @@ export const sortStrings = (array: string[]): string[] =>
 export const sortedNumbers = (array: readonly number[]): number[] =>
   unique([...array]).sort((a: number, b: number) => a - b);
 
-/**
- * Remove duplicate values (by reference/value equality), keeping first
- * occurrences in order. Curried adapter over `@std/collections.distinct`.
- */
+/** Remove duplicates, keeping first occurrences in order. */
 export const unique = <T>(array: T[]): T[] => stdDistinct(array);
 
-/**
- * Remove duplicates by a key function, keeping first occurrences in order.
- * Curried adapter over `@std/collections.distinctBy`.
- */
+/** Remove duplicates by key function, keeping first occurrences in order. */
 export const uniqueBy =
   <T>(fn: (item: T) => unknown) =>
   (array: T[]): T[] =>
     stdDistinctBy(array, fn);
 
-/**
- * Group rows by a key, keeping only the chosen value from each row.
- * Keys appear in first-occurrence order and each value list preserves input
- * order.
- */
+/** Group rows by key into a Map, keeping first-occurrence and input order. */
 export const groupToMap =
   <T, K, V>(keyOf: (row: T) => K, valueFrom: (row: T) => V) =>
   (rows: readonly T[]): Map<K, V[]> =>
@@ -206,11 +165,7 @@ export const groupToMap =
       ]),
     );
 
-/**
- * Key items by their own id, so a caller can look one up. Hand-rolled because
- * `@std/collections.associateBy` keys by a string and gives back an object,
- * while every caller here has number ids and wants a Map.
- */
+/** Index items by numeric id into a Map. */
 export const byId = <T extends { id: number }>(
   items: readonly T[],
 ): Map<number, T> => new Map(items.map((item) => [item.id, item]));
@@ -263,9 +218,7 @@ export const requiredMapValue = <Key, Value>(
   return value;
 };
 
-/**
- * Remove null and undefined values from array
- */
+/** Check whether a value is null or undefined. */
 export const isNullish = (value: unknown): value is null | undefined =>
   value === null || value === undefined;
 
@@ -293,17 +246,7 @@ export const notCoveredBy =
     return all.filter((key) => !carried.has(key));
   };
 
-/**
- * Alternative combinator: try a sequence of producers in order and return the
- * first that yields a defined value, or undefined if every one declines.
- *
- * Producers run lazily and may be async (each is awaited before the next is
- * tried), so later, more expensive lookups are skipped once one claims the
- * input. Use it to fold an ordered set of fallible parsers/handlers into a
- * single "first match wins" lookup instead of an `if … else if …` ladder. A
- * `null` result counts as a match (the producer claimed the input but found it
- * invalid), distinct from `undefined` ("not mine — try the next").
- */
+/** Run producers lazily in order and return the first defined value (null counts as a match). */
 export const firstMatch = async <T>(
   producers: ReadonlyArray<() => T | undefined | Promise<T | undefined>>,
 ): Promise<T | undefined> => {
@@ -314,10 +257,7 @@ export const firstMatch = async <T>(
   return;
 };
 
-/**
- * Lazy evaluation - compute once on first call, cache forever.
- * Use instead of `let x = null; const getX = () => x ??= compute();`
- */
+/** Compute once on first call and cache forever. */
 export const once = <T>(fn: () => T): (() => T) => {
   let computed = false;
   let value: T;
@@ -330,10 +270,7 @@ export const once = <T>(fn: () => T): (() => T) => {
   };
 };
 
-/**
- * Resettable lazy reference - like once() but can be reset for testing.
- * Returns [get, set] tuple where set(null) resets to uncomputed state.
- */
+/** Resettable lazy reference: returns [get, set], where set(null) resets. */
 export const lazyRef = <T>(
   fn: () => T,
 ): [get: () => T, set: (value: T | null) => void] => {
@@ -357,17 +294,7 @@ export const lazyRef = <T>(
   return [get, set];
 };
 
-/**
- * Resource management pattern (like Haskell's bracket or try-with-resources).
- * Ensures cleanup happens even if the operation throws.
- *
- * @example
- * const withConnection = bracket(
- *   () => openConnection(),
- *   (conn) => conn.close()
- * );
- * const result = await withConnection(async (conn) => conn.query('SELECT 1'));
- */
+/** Acquire a resource, run `use`, and release in `finally`. */
 export const bracket =
   <R>(acquire: () => R | Promise<R>, release: (r: R) => void | Promise<void>) =>
   async <T>(use: (r: R) => T | Promise<T>): Promise<T> => {
@@ -379,40 +306,23 @@ export const bracket =
     }
   };
 
-/**
- * Narrow an unknown value to string, defaulting to "" if not a string.
- * Replaces `typeof x === "string" ? x : ""` at type boundaries.
- */
+/** Narrow an unknown value to string, defaulting to "" when not a string. */
 export const asString = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
-/**
- * Join an array of strings into a single string (curried reduce shorthand).
- * Replaces the common pattern: reduce((acc: string, s: string) => acc + s, "")
- */
+/** Join an array of strings into one string. */
 export const joinStrings = reduce((acc: string, s: string) => acc + s, "");
 
-/**
- * Curried sum-by-selector. Adds up the numbers produced by `selector` for each
- * item. Curried adapter over `@std/collections.sumOf`.
- * Replaces the common pattern: reduce((acc, x) => acc + selector(x), 0)
- */
+/** Curried sum-by-selector over an iterable. */
 export const sumOf =
   <T>(selector: (item: T) => number) =>
   (array: Iterable<T>): number =>
     stdSumOf(array, selector);
 
-/**
- * Sum an array of numbers (identity selector shorthand for sumOf).
- * Replaces the common pattern: reduce((acc, n) => acc + n, 0)
- */
+/** Sum an array of numbers. */
 export const sum = sumOf((n: number) => n);
 
-/**
- * Curried group-and-sum: accumulate `valueOf(item)` into a `Map` keyed by
- * `keyOf(item)`. Replaces the common pattern:
- *   const m = new Map(); for (const x of xs) m.set(k(x), (m.get(k(x)) ?? 0) + v(x))
- */
+/** Curried group-and-sum into a Map keyed by `keyOf(item)`. */
 export const sumByKey =
   <T, K>(keyOf: (item: T) => K, amountOf: (item: T) => number) =>
   (items: Iterable<T>): Map<K, number> => {
@@ -450,36 +360,22 @@ export const fieldById =
   ): Map<T["id"], T[Field]> =>
     mapById((item: T) => item[field])(items);
 
-/**
- * A copy of `base` with `extra` entries merged on top (an `extra` key wins over
- * the same key in `base`). Curried so a constant overlay (a fixed content type,
- * a default set) can extend whatever record it is given.
- */
+/** Copy `base` with `extra` merged on top. */
 export const extendedBy =
   <V>(extra: Record<string, V>) =>
   (base: Record<string, V>): Record<string, V> => ({ ...base, ...extra });
 
-/**
- * Split an array into chunks of a given size.
- * Curried adapter over `@std/collections.chunk` (which throws for size < 1).
- */
+/** Split an array into chunks of `size` (throws when size < 1). */
 export const chunk =
   (size: number) =>
   <T>(array: T[]): T[][] =>
     stdChunk(array, size);
 
-/**
- * Whole numbers counting up from `start`, stopping before `end` ([] when `end`
- * is not past `start`). Hand-rolled because `@std/collections` has no numeric
- * range helper. Iterating this bounded array replaces hand-counted loops,
- * which a single slip in their step can make endless.
- */
+/** Whole numbers from `start` up to (excluding) `end`. */
 export const range = (start: number, end: number): number[] =>
   Array.from({ length: Math.max(0, end - start) }, (_, i) => start + i);
 
-/**
- * Map over a promise-returning function in parallel (Promise.all)
- */
+/** Map over an async function in parallel (`Promise.all`). */
 export const mapParallel =
   <T, U>(fn: (item: T) => Promise<U>) =>
   (array: readonly T[]): Promise<U[]> =>
@@ -500,17 +396,7 @@ export type TtlCache<K, V> = {
   size: () => number;
 };
 
-/**
- * Create a TTL (Time-To-Live) cache.
- * Entries expire after ttlMs milliseconds.
- * Takes the clock as an argument: pass nowMs, or a fake clock in a test.
- * Give maxEntries a value to bound the cache: storing a new key at the cap
- * drops the oldest-stored entry first. Bound any cache whose keys can be
- * chosen from outside (e.g. unknown session cookies), so a flood of unique
- * keys cannot grow it without limit. Leave it unset for caches whose keyspace
- * our own data already bounds — the keyed entity caches rely on holding every
- * row of their table.
- */
+/** Create a TTL cache with an optional entry cap (oldest evicted first). */
 export const ttlCache = <K, V>(
   ttlMs: number,
   now: () => number,

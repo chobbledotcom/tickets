@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * AES-256-GCM over raw key bytes.
  *

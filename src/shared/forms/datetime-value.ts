@@ -1,3 +1,4 @@
+// effects: pure
 /** The datetime composition at the form boundary, kept pure so the coverage
  *  merger sees it exercised from one isolate. */
 

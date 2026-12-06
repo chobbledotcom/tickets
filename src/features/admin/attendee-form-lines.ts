@@ -1,3 +1,4 @@
+// effects: pure
 import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {

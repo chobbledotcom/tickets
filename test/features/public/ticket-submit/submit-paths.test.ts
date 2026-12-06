@@ -284,7 +284,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         html,
         `No online payment is needed now — you'll owe ${formatCurrency(
           1000,
-        )} for this booking.`,
+        )} for this order.`,
       );
       assert(!html.includes("No payment required"));
     });
@@ -296,7 +296,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         [`quantity${listing.id}`]: "1",
       });
 
-      assertStringIncludes(html, "No payment required for this booking.");
+      assertStringIncludes(html, "No payment required for this order.");
       assert(!html.includes("you'll owe"));
     });
 
@@ -312,7 +312,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
 
       assertStringIncludes(
         html,
-        `you'll owe ${formatCurrency(1)} for this booking.`,
+        `you'll owe ${formatCurrency(1)} for this order.`,
       );
     });
 
@@ -340,7 +340,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         [`quantity${listing.id}`]: "1",
       });
 
-      assertStringIncludes(html, "No payment required for this booking.");
+      assertStringIncludes(html, "No payment required for this order.");
       assert(!html.includes("no longer available"));
     });
   });

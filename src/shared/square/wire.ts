@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Every answer Square sends, and the one place each one is read.
  *

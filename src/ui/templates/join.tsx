@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Join (invite) page templates
  */

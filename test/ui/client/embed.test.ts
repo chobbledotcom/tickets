@@ -56,7 +56,7 @@ describe("embed loader", () => {
       "https://tickets.test/ticket/open+close?iframe=true",
     );
     expect(iframe.loading).toBe("lazy");
-    expect(iframe.getAttribute("title")).toBe("Tickets");
+    expect(iframe.getAttribute("title")).toBe("Listings");
     const style = iframe.getAttribute("style");
     assertExists(style);
     assertStringIncludes(style, "border: none");
@@ -85,5 +85,6 @@ describe("embed loader", () => {
     const iframe = runLoader("close");
 
     runLoads(iframe, "script-first");
+    expect(iframe.getAttribute("title")).toBe("Listings");
   });
 });

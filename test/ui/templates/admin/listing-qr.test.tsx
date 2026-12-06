@@ -69,7 +69,7 @@ describe("the listing booking-QR page", () => {
     const html = renderPanel();
 
     expectIncludesAll(html, [
-      "Booking QR code —",
+      "Order QR code —",
       'href="/admin/listing/12"',
       'class="prose"',
     ]);
@@ -98,7 +98,7 @@ describe("the listing booking-QR page", () => {
     assert(!priceInput.includes('max="'));
     assertStringIncludes(
       html,
-      "Overrides the listed per-unit price of £12 for this booking",
+      "Overrides the listed per-unit price of £12 for this order",
     );
   });
 

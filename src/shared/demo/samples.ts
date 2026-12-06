@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Sample data pools for demo mode and seeding.
  *
@@ -343,7 +344,7 @@ export const DEMO_PAGE_TEXT = [
 
 /** Demo terms and conditions */
 export const DEMO_TERMS = [
-  "Tickets are non-refundable. Please arrive 15 minutes before the listing start time.",
+  "Items are non-refundable. Please arrive 15 minutes before the listing start time.",
   "By registering you agree to our community listing guidelines. Refunds available up to 48 hours before the listing.",
-  "All attendees must follow the venue code of conduct. Photography may take place at this listing.",
+  "All customers must follow the venue code of conduct. Photography may take place at this listing.",
 ] as const;

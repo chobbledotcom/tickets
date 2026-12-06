@@ -185,11 +185,6 @@ export const EVIDENCE_CAPTURES = [
     "#contact-history-form",
   ),
   brandedMobileCapture(
-    "contact-record.repairing-an-unreadable-record",
-    "record-repaired",
-    "#contact-history-form",
-  ),
-  brandedMobileCapture(
     "door.someone-still-to-arrive-can-be-picked",
     "qr-code-check-in",
     "article:has(#manual-checkin)",

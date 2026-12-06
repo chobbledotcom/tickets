@@ -161,14 +161,21 @@ describe("manual check-in submission", () => {
     });
   }
 
-  test("network failures show an error and re-enable submission", async () => {
+  test("marks the submit button busy while a check-in is in flight and clears it on error", async () => {
     const page = await pickedPage("11");
-    using _fetch = stubFetch(new Error("offline"));
+    const hold = Promise.withResolvers<Response>();
+    using _fetch = stubFetch(() => hold.promise);
 
-    await page.submit();
+    const pending = page.submit();
+    expect(page.submitButton.disabled).toBe(true);
+    expect(page.submitButton.getAttribute("aria-busy")).toBe("true");
+
+    hold.reject(new Error("offline"));
+    await pending;
 
     expect(page.status.textContent).toBe("Could not reach server");
     expect(page.status.className).toBe("checkin-status checkin-status-error");
     expect(page.submitButton.disabled).toBe(false);
+    expect(page.submitButton.getAttribute("aria-busy")).toBeNull();
   });
 });

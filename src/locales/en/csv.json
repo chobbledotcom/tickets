@@ -2,13 +2,14 @@
   "csv.col.listing_date": "Listing Date",
   "csv.col.listing_location": "Listing Location",
   "csv.col.price_paid": "Price Paid",
+  "csv.col.ticket_answer": "{question} (item {number})",
   "csv.col.transaction_id": "Transaction ID",
-  "csv.col.ticket_token": "Ticket Token",
-  "csv.col.ticket_url": "Ticket URL",
+  "csv.col.ticket_token": "Order Token",
+  "csv.col.ticket_url": "Order URL",
   "csv.col.type": "Type",
-  "csv.col.attendees": "Attendees",
+  "csv.col.attendees": "Customers",
   "csv.col.capacity": "Capacity",
-  "csv.col.tickets": "Tickets",
+  "csv.col.tickets": "Sales",
   "csv.col.revenue": "Revenue",
   "csv.col.price": "Price"
 }

@@ -14,7 +14,7 @@ import { clearSessionCookie } from "#shared/cookies.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { defineForm } from "#shared/forms/definition.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   deleteAllImageStorageFiles,
   deleteAllListingAttachmentFiles,

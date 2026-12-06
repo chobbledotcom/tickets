@@ -1,3 +1,4 @@
+// effects: pure
 /** How stored rows tied to an attendee behave when that attendee is deleted. */
 
 import type { ExternalLinkKind } from "#db/external-sources/types.ts";

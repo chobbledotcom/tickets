@@ -15,7 +15,8 @@ import {
   getOrCreateBucket,
 } from "#db/capacity-batch.ts";
 import { getDb, queryOne } from "#db/client.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {

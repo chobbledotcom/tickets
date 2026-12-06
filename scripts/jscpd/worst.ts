@@ -51,10 +51,25 @@ export const readClonePairs = (report: unknown): ClonePair[] =>
       tokens,
     }));
 
+/** Keep only clone pairs where at least one side sits under `tree` relative
+ * to `root`. Used by cross-tree scans (helpers, specs) so pairs wholly inside
+ * `src/` are counted only once, by the `main` scan. */
+export const pairsTouchingTree = (
+  pairs: readonly ClonePair[],
+  root: string,
+  tree: string,
+): ClonePair[] => {
+  const cleanTree = tree.replace(/^\/+|\/+$/g, "");
+  const prefix = `${root.replace(/\/+$/, "")}/${cleanTree}/`;
+  return pairs.filter(
+    ({ first, second }) =>
+      first.file.startsWith(prefix) || second.file.startsWith(prefix),
+  );
+};
+
 /** Where one place sits. Two reports of the same place share this key. */
 export const placeKey = ({ end, file, start }: Place): string =>
   `${file}:${start}-${end}`;
-
 /** Follows the links from a place to the place that leads its family. A place
  * with no link leads its own family. */
 const familyLeader = (leaders: Map<string, string>, key: string): string => {

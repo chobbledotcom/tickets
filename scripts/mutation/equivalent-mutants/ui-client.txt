@@ -3,14 +3,12 @@
 # --- Payment test buttons (src/ui/client/admin/payment-test-buttons.ts) --------
 # The CSRF input's value is a string or undefined and the fallback is the
 # empty string, so the only falsy operand value equals the fallback itself.
-src/ui/client/admin/payment-test-buttons.ts::setupTestButton.answer.body~1dlz3y3  ?? → || audited:06rhxtl # csrfInput?.value is a string or undefined; "" ?? "" === "" || ""
 
 # --- External order widget (src/ui/client/order.ts, src/ui/client/cart-dom.ts) --
 # URL matches and catalog entries are either non-empty strings/objects or absent,
 # so these nullish and truthy fallbacks have the same result.
 src/ui/client/order.ts::ticketSlug~1n6h8xd  ?? → || audited:189c89x # RegExp match group is a non-empty slug or undefined
 src/ui/client/order.ts::resolveEntry~18potx4  ?? → || audited:189c89x # catalogRecord returns an entry object or undefined
-src/ui/client/order.ts::CartController.reconcile~0ml52tv  ?? → || audited:189c89x # merged quantities are positive integers, so an existing sum is truthy
 src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:189c89x # quantity 1 takes the fallback 1 instead of returning 1
 
 # reconcile runs once on a new controller whose notice starts empty. The only
@@ -20,30 +18,8 @@ src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1 → 0 audited:189
 
 # Every `= → +=` below writes to a newly-created DOM element property whose DOM
 # default is "". Concatenating the assigned text onto "" is exactly assignment.
-src/ui/client/order.ts::CartController.renderBody.heading%2etextContent~1e8gima  = → += audited:189c89x # fresh heading textContent
-src/ui/client/order.ts::CartController.renderBody.p%2eclassName~0769utr  = → += audited:189c89x # fresh notice paragraph className
-src/ui/client/order.ts::CartController.renderBody.p%2etextContent~0js9e3o  = → += audited:189c89x # fresh notice paragraph textContent
-src/ui/client/order.ts::CartController.renderBody.total%2eclassName~13qv4xh  = → += audited:189c89x # fresh subtotal paragraph className
-src/ui/client/order.ts::CartController.renderBody.total%2etextContent~0iu2k0x  = → += audited:189c89x # fresh subtotal paragraph textContent
-src/ui/client/order.ts::CartController.renderBody.caveat%2eclassName~16aouo5  = → += audited:189c89x # fresh caveat paragraph className
-src/ui/client/order.ts::CartController.renderBody.caveat%2etextContent~1w4sxpr  = → += audited:189c89x # fresh caveat paragraph textContent
-src/ui/client/order.ts::CartController.renderBody.empty%2etextContent~1bt1hfd  = → += audited:189c89x # fresh empty paragraph textContent
-src/ui/client/order.ts::CartController.renderRow.row%2eclassName~0lyd29l  = → += audited:189c89x # fresh row className
-src/ui/client/order.ts::CartController.renderRow.name%2eclassName~0h48s6p  = → += audited:189c89x # fresh name span className
-src/ui/client/order.ts::CartController.renderRow.name%2etextContent~06a60tp  = → += audited:189c89x # fresh name span textContent
-src/ui/client/order.ts::CartController.renderRow.price%2eclassName~011y5kf  = → += audited:189c89x # fresh price span className
-src/ui/client/order.ts::CartController.renderRow.price%2etextContent~0riziqk  = → += audited:189c89x # fresh price span textContent
 # The Close, Continue, and Remove labels are all set by one shared helper now,
 # so one record covers the three label assignments the old builders carried.
-src/ui/client/cart-dom.ts::labeledButton.button%2etextContent~0ajsh1y  = → += audited:1c9un2x # fresh button textContent
-src/ui/client/cart-dom.ts::buildButton.count%2eclassName~0cxcdrz  = → += audited:1c9un2x # fresh count span className
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  = → += audited:1c9un2x # fresh count span textContent
-src/ui/client/cart-dom.ts::buildButton.label%2etextContent~1w5f3kd  = → += audited:1c9un2x # fresh cart label span textContent
-src/ui/client/cart-dom.ts::buildStepperShell.wrap%2eclassName~0fr2ph0  = → += audited:1c9un2x # fresh stepper span className
-src/ui/client/cart-dom.ts::buildStepper.dec%2etextContent~0e91dik  = → += audited:1c9un2x # fresh decrease button textContent
-src/ui/client/cart-dom.ts::buildStepper.value%2etextContent~1wclfso  = → += audited:1c9un2x # fresh quantity span textContent
-src/ui/client/cart-dom.ts::buildStepper.inc%2etextContent~0hr9vid  = → += audited:1c9un2x # fresh increase button textContent
-src/ui/client/cart-dom.ts::applyStyles.style%2etextContent~0eh5dyi  = → += audited:1c9un2x # fresh style element textContent
 
 # buildButton's initial values are overwritten by the constructor's render
 # before the button is exposed.
@@ -52,31 +28,22 @@ src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" aud
 
 # The widget owns this global registry: before init it is undefined, afterwards
 # it is an object. Both are mapped to the same object by these operators.
-src/ui/client/order.ts::init.registry~15huz79  ?? → ||  audited:1uojevh # registry is Record<string, unknown>|undefined
 
 # Dataset values are strings when present. At initial scan the selector requires
 # the attribute; after enhancement, an absent value and either fallback string
 # all fail both resolvers and preserve normal navigation.
-src/ui/client/order.ts::init.enhance.raw~03ascww  ?? → || audited:189c89x # present dataset string; empty maps to the same empty fallback
 src/ui/client/order.ts::init.enhance.raw~03ascww   → "mutated" audited:189c89x # fallback is unreachable for the matching selector
-src/ui/client/order.ts::init.enhance.current~03ascww  ?? → || audited:189c89x # present strings are truthy or empty; both operators keep the same value
 src/ui/client/order.ts::init.enhance.current~03ascww   → "mutated" audited:189c89x # absent fallback values resolve to neither listing nor package
-src/shared/site-pages/core.ts::buildNavModel.levelOf~0agplud  ?? → || audited:1jv6ua1 # levelOf: forest.itemsByPage.get() → SitePageItem[]|undefined — an array is always truthy
 
 # --- Rich markdown editor (src/ui/client/admin/markdown-editor*.ts) ------------
 # Browser DOM-construction code, same class of equivalents as order.ts above:
 # `= → +=` on a freshly created element's property whose value before the
 # assignment is "" (className, src), or a boolean IDL attribute whose setter
 # coerces the truthy `false + true === 1` to the same true.
-src/ui/client/admin/markdown-editor.ts::enhanceMarkdownTextarea.mount%2eclassName~0tm52y7  = → += audited:1at0s5n # mount.className: fresh element, "" before
-src/ui/client/admin/markdown-editor.ts::enhanceMarkdownTextarea.toggle%2eclassName~0igtxeq  = → += audited:1at0s5n # toggle.className: fresh element, "" before
-src/ui/client/admin/markdown-editor-toolbar.ts::createToolbar.dom%2eclassName~0ddlu5i  = → += audited:02itrbr # dom.className: fresh element, "" before
-src/ui/client/admin/markdown-editor-toolbar.ts::createToolbarButton.button%2etextContent~0m9cygf  = → += audited:02itrbr # button.textContent: fresh element, "" before
 src/ui/client/admin/markdown-editor-toolbar.ts::createToolbarButton.button%2etitle~0xsx20k  = → += audited:02itrbr # button.title: fresh element, "" before
 # The shared picker builds each thumbnail button from fresh elements: every
 # property below is "" before the assignment, so `=` and `+=` finish identical.
 src/ui/client/admin/image-picker-template.ts::optionButton.item%2etitle~0ui2juv  = → += audited:0w9n4n2 # item.title: fresh button from createButton, "" before
-src/ui/client/admin/image-picker-template.ts::refusalMessage.template%2einnerHTML~1vmdtw6  = → += audited:0w9n4n2 # template.innerHTML: fresh template, "" before
 src/ui/client/dom.ts::createThumbnail.image%2ealt~0p3u8u4  = → += audited:0igeesx # image.alt: fresh element, "" before, and "" + "" is ""
 src/ui/client/dom.ts::createThumbnail.image%2esrc~07jew47  = → += audited:0igeesx # image.src: fresh element, "" before
 # The ordered-list input rule's `match[1]` vs `match[0]`: the regex is
@@ -95,16 +62,11 @@ src/ui/client/admin/bundle-loader.ts::loadBundleWhen.script%2esrc~0zshzaj  = →
 
 # address-lookup client: panelText's "" fallback matches the only falsy dataset
 # value, and freshly created options start with empty value/text.
-src/ui/client/admin/address-lookup.ts::panelText~0c82ro8  ?? → || audited:09c3dqm # dataset[key]: string|undefined, only falsy string "" === fallback ""
 src/ui/client/admin/address-lookup.ts::addressOption.option%2evalue~1886fui  = → += audited:09c3dqm # a just-created <option>'s value is "", so append equals assign
-src/ui/client/admin/address-lookup.ts::addressOption.option%2etextContent~07nflld  = → += audited:09c3dqm # a just-created <option>'s textContent is "", so append equals assign
 
 # Schema-atlas SVG builder: both texts are set on freshly created elements,
 # whose empty initial value makes assign and append identical.
-src/ui/client/admin/schema-atlas.ts::buildMachine.badge%2etextContent~0ipfp2l = → += audited:1lklx5e # a just-created SVG <text> has empty textContent, so append equals assign
-src/ui/client/admin/schema-atlas.ts::buildMachine.detail%2etextContent~18i836f = → += audited:1lklx5e # same: the <title> is fresh, so append equals assign
 src/ui/client/quantity-select.ts::showQuantitySelect.option%2evalue~0vl4jmp =→+= audited:0m30ufc # a fresh option starts with an empty value, so appending writes the same string
-src/ui/client/quantity-select.ts::showQuantitySelect.option%2etextContent~0c55drx =→+= audited:0m30ufc # a fresh option starts with empty text, so appending writes the same string
 
 # One answer takes the overlay's handlers away through the abort signal. A
 # handler left behind can only answer a question already settled: the resolve
@@ -182,8 +144,6 @@ src/ui/client/admin/sortable.ts::startDrag.item~1jcpfmq  sortable item → ""  a
 src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:15y3c6o   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
 # A card is a newly created li and its remove control a newly created button. The
 # DOM default of className and textContent is "", and createButton sets neither text.
-src/ui/client/admin/listing-images.ts::chosenItem.item%2eclassName~098fm7d  = → +=  audited:15y3c6o   # fresh li className is "", and "" + the class equals the class
-src/ui/client/admin/listing-images.ts::chosenItem.button%2etextContent~0frpih7  = → +=  audited:15y3c6o   # fresh button textContent is "", and "" + the text equals the text
 # find gives an image object or undefined, and served.get gives an element or
 # undefined. An object is never falsy, so both operators give the same value.
 src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:15y3c6o   # find gives an option object or undefined, and an object is never falsy
@@ -193,14 +153,12 @@ src/ui/client/scan-flow.ts::ANSWER_WORDS.other~1tcdw7w  ?? → || audited:0wyver
 # The dom helpers and the scanner service worker.
 src/ui/client/dom.ts::createHiddenInput.input%2ename~0c3eqyi =→+= audited:0igeesx # the new element's property starts empty, so adding to it equals setting it
 src/ui/client/dom.ts::createHiddenInput.input%2evalue~1t6bjgm =→+= audited:0igeesx # the new element's property starts empty, so adding to it equals setting it
-src/ui/client/dom.ts::csrfTokenFor~0yx2rmg ??→|| audited:0igeesx # the field's value is a string, so ?? and || differ only on the empty string, which gives the same empty answer
-src/ui/client/scanner-sw.ts::networkFirst~0gf3pm3 ??→|| audited:1jxp2qh # the cache answers a Response or nothing, and a Response is truthy, so ?? and || agree
 
 # The offline queue and UI: the settled rows are bare list items, so their
 # class writes start from the empty string.
-src/ui/client/scanner-offline-sync.ts::syncQueue.expireRow.row%2eclassName~1vuuwez =→+= audited:03677q4 # only a row still queued can settle again, and a queued row has no class, so adding to its class equals setting it
-src/ui/client/scanner-offline-sync.ts::syncQueue.settleRow.row%2eclassName~0jf4238 =→+= audited:03677q4 # only a row still queued can settle again, and a queued row has no class, so adding to its class equals setting it
-src/ui/client/scanner-offline-sync.ts::queuedRow.row%2etextContent~1s9n2ya =→+= audited:03677q4 # the row is a list item made on the line above, so its text starts empty and adding to it equals setting it
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.kind~17n3p4g   → "mutated" audited:00gnc97 # split always answers at least one part, so the default for the kind never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.first~11pqcbm   → "mutated" audited:00gnc97 # the page writes every source as a kind and an id (q:<listing>, p:<package>:<fixed>, c:<parent>:<child>), so the default for the first part never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.second~03bn5zi   → "mutated" audited:00gnc97 # a q: source never reads its second part, and the page writes p: and c: sources with one, so the default never reaches a read
 
 # The offline store: page start-up catches the unreadable queue by its type
 # and shows its own words, and a later read reaches the door as the page

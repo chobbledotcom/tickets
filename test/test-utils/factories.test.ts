@@ -52,11 +52,13 @@ describe("test-utils — listing & attendee factories", () => {
       // Regression: the rollback must also reverse the contact-activity count
       // that the greedy create recorded — under the same source — or the
       // contact keeps a booking that no longer exists.
-      const { getContactCountFields, hashEmail } = await import(
+      const { getContactRecord, hashEmail } = await import(
         "#db/contact-preferences.ts"
       );
-      const counts = await getContactCountFields(
+      const { getTestPrivateKey } = await import("#test-utils/crypto.ts");
+      const counts = await getContactRecord(
         await hashEmail("partial@test.com"),
+        await getTestPrivateKey(),
       );
       expect(counts.publicBookingCount).toBe(0);
     });

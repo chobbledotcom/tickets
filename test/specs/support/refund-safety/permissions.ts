@@ -63,7 +63,7 @@ const ACTION_LINK = {
 type SimpleOwnerForm = Exclude<SavedOwnerFormKind, "provider-recovery">;
 
 const SIMPLE_FORM_BUTTON = {
-  refund: "Refund Attendee",
+  refund: "Refund Customer",
   review: "Mark payment reviewed",
 } as const satisfies Record<SimpleOwnerForm, string>;
 

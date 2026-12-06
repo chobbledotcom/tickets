@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Content-type header values for the static assets we serve.
  *

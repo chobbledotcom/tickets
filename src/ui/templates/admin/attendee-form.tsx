@@ -11,14 +11,11 @@
 import { compact, range } from "#fp";
 import { t } from "#i18n";
 import {
-  ADJUSTMENT_SLOTS,
   ATTENDEE_FORM_ID,
   DAY_COUNT_FIELD,
-  PAYMENT_SLOTS,
   resolveStatusId,
   STATUS_FIELD,
 } from "#routes/admin/attendee-form-model.ts";
-import { ADJUSTMENT_DESCRIPTION_LIMIT } from "#shared/booking-inputs.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
@@ -26,6 +23,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { START_DATE_BOX, START_DATE_FIELD } from "#shared/order-select.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { EditLineAnswers } from "#templates/admin/attendee-form/line-answers.tsx";
 import { ListingEditor } from "#templates/admin/attendee-form/listing-editor.tsx";
 import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
@@ -37,6 +35,7 @@ import { EditQuestions } from "#templates/admin/attendees.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
 import {
+  CheckboxLabel,
   type FormSection,
   FormSections,
 } from "#templates/components/aggregate-sections.tsx";
@@ -226,49 +225,8 @@ const ContactDetailFields = ({ data }: AttendeeFormProps): JSX.Element => (
   </>
 );
 
-/** One money block: the hint line, then one render per numbered slot. The
- *  blocks are fixed blank-aligned, so the form needs no client script and a
- *  rejected save keeps every value. Later money goes through the booking's
- *  Ledger tab instead. */
-const MoneySlotsFields = ({
-  count,
-  hintKey,
-  renderSlot,
-}: {
-  count: number;
-  hintKey: string;
-  renderSlot: (slot: number) => JSX.Element;
-}): JSX.Element => (
-  <>
-    <p class="muted small">{t(hintKey)}</p>
-    {range(0, count).map(renderSlot)}
-  </>
-);
-
-/** The tax box of one charge slot, or null. It shows when the site charges
- *  tax, and when the slot is already ticked, so a rejected save keeps the
- *  tick. */
-const adjustmentTaxBox = (
-  data: AttendeeFormTemplateData,
-  slot: number,
-): JSX.Element | null => {
-  const taxable = data.parsed.adjustments[slot]?.taxable === true;
-  return data.taxEnabled || taxable ? (
-    <label class="small">
-      <input
-        checked={taxable}
-        name={`adjustmentTaxable${slot}`}
-        type="checkbox"
-        value="1"
-      />
-      {t("attendee_form.adjustment_taxable", { slot: slot + 1 })}
-    </label>
-  ) : null;
-};
-
 /** The form's sections in order: contact details, then the custom questions
- * and shared dates when they apply, then the listing registrations, then the
- * money an operator records now (create only). Each is a legend-led
+ * and shared dates when they apply, then the listing registrations. Each is a legend-led
  * {@link FormSection}, so a header can never regress to a bare heading. */
 const editFormSections = (data: AttendeeFormTemplateData): FormSection[] =>
   compact([
@@ -295,6 +253,12 @@ const editFormSections = (data: AttendeeFormTemplateData): FormSection[] =>
           legend: t("attendee_form.custom_questions"),
         }
       : undefined,
+    data.lineAnswerFields.length > 0
+      ? {
+          children: <EditLineAnswers data={data} />,
+          legend: t("attendee_detail.line_answers"),
+        }
+      : undefined,
     data.hasDailyListings
       ? {
           children: <SharedDateFields data={data} />,
@@ -314,66 +278,6 @@ const editFormSections = (data: AttendeeFormTemplateData): FormSection[] =>
       ),
       legend: t("attendee_form.registrations_heading"),
     },
-    data.mode === "create"
-      ? {
-          children: (
-            <MoneySlotsFields
-              count={PAYMENT_SLOTS}
-              hintKey="attendee_form.payments_hint"
-              renderSlot={(slot) => (
-                <label for={`payment_amount_${slot}`}>
-                  {t("attendee_form.payment_amount", { slot: slot + 1 })}
-                  <input
-                    id={`payment_amount_${slot}`}
-                    min="1"
-                    name={`paymentAmount${slot}`}
-                    type="number"
-                    value={data.parsed.payments[slot] || ""}
-                  />
-                </label>
-              )}
-            />
-          ),
-          legend: t("attendee_form.payments_heading"),
-        }
-      : undefined,
-    data.mode === "create"
-      ? {
-          children: (
-            <MoneySlotsFields
-              count={ADJUSTMENT_SLOTS}
-              hintKey="attendee_form.adjustments_hint"
-              renderSlot={(slot) => (
-                <div>
-                  <label for={`adjustment_description_${slot}`}>
-                    {t("attendee_form.adjustment_description", {
-                      slot: slot + 1,
-                    })}
-                    <input
-                      id={`adjustment_description_${slot}`}
-                      maxlength={ADJUSTMENT_DESCRIPTION_LIMIT}
-                      name={`adjustmentDescription${slot}`}
-                      type="text"
-                      value={data.parsed.adjustments[slot]?.description || ""}
-                    />
-                  </label>
-                  <label for={`adjustment_amount_${slot}`}>
-                    {t("attendee_form.adjustment_amount", { slot: slot + 1 })}
-                    <input
-                      id={`adjustment_amount_${slot}`}
-                      name={`adjustmentAmount${slot}`}
-                      type="number"
-                      value={data.parsed.adjustments[slot]?.amount || ""}
-                    />
-                  </label>
-                  {adjustmentTaxBox(data, slot)}
-                </div>
-              )}
-            />
-          ),
-          legend: t("attendee_form.adjustments_heading"),
-        }
-      : undefined,
   ]);
 
 const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
@@ -389,8 +293,8 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
       )}
 
       {/* Create renders its own title inside the form (the standalone page has
-          no entity heading above it); edit gets its "Attendee: …" heading from
-          the entity page shell. */}
+          no entity heading above it); edit gets its heading from the entity
+          page shell. */}
       {!isEdit && <h1>{t("attendee_form.title_create")}</h1>}
 
       <FormSections sections={editFormSections(data)} />
@@ -398,6 +302,17 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
       <LogisticsSection logistics={data.logistics} />
 
       <hr />
+
+      {data.holdsLineAnswers && (
+        <p>
+          <CheckboxLabel
+            checked={false}
+            label={` ${t("attendee_form.delete_removed_answers")}`}
+            name="delete_removed_answers"
+            value="1"
+          />
+        </p>
+      )}
 
       <SaveActions>
         {isEdit ? t("attendee_form.save") : t("attendee_form.create")}

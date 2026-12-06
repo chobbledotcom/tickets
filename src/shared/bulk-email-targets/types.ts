@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What a bulk email can be aimed at: the audience catalogue, the per-kind
  * target schemas, and the `TargetSpec` interface every kind implements.

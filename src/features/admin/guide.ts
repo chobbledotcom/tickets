@@ -4,7 +4,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  * Admin guide route
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { contentPage } from "#routes/auth.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";

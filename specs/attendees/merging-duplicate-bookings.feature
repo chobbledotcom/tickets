@@ -111,3 +111,26 @@ Feature: An organiser merges two bookings for the same person
       Given the same person booked a free Reunion place twice
       When the organiser looks at merging them
       Then neither booking's section says a send never went out
+
+  @rule:attendees.merging-keeps-the-chosen-bookings-line-answers
+  @surface:admin
+  Rule: Merging two bookings keeps the line answers of the booking the organiser chooses
+    When two bookings for the same person hold different answers for the same
+    listing, keeping the opened booking keeps its answers and keeping the
+    incoming booking brings the incoming answers across instead.
+
+    @case:merge.keeping-the-opened-booking-keeps-its-line-answers
+    Scenario: Keeping the opened booking keeps its listing answer
+      Given the site sells a Pottery
+      And the owner asks Pottery buyers to write "Pupil name" for each listing they book
+      And a visitor booked the Pottery twice, writing "Ava" first and "Ben" second
+      When the organiser merges the second Pottery booking into the first, keeping the opened booking
+      Then the merged Pottery booking shows "Ava" and not "Ben"
+
+    @case:merge.keeping-the-incoming-booking-takes-its-line-answers
+    Scenario: Keeping the incoming booking takes its listing answer
+      Given the site sells a Pottery
+      And the owner asks Pottery buyers to write "Pupil name" for each listing they book
+      And a visitor booked the Pottery twice, writing "Ava" first and "Ben" second
+      When the organiser merges the second Pottery booking into the first, keeping the incoming booking
+      Then the merged Pottery booking shows "Ben" and keeps "Ava" as no longer booked

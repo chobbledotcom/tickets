@@ -1,12 +1,13 @@
 import { hashPassword } from "#crypto/hashing.ts";
 import { wrapDataKeyForPassword } from "#crypto/keys.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   createUser,
   getUserByUsername,
   onUsersInvalidated,
 } from "#db/users.ts";
 import { lazyRef, range, ttlCache } from "#fp";
+import { readAdminEmailEnv } from "#shared/admin-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import type { EmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
@@ -14,11 +15,7 @@ import { getEnv } from "#shared/env.ts";
 import { MAX_ADMIN_EMAIL_LOCAL_PART } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowMs } from "#shared/now.ts";
-import {
-  emailLocalPart,
-  parseEmail,
-  type ValidEmail,
-} from "#shared/validation/email.ts";
+import { emailLocalPart, type ValidEmail } from "#shared/validation/email.ts";
 import { escapeHtmlApostrophes } from "#shared/xml.ts";
 import { validateUsername } from "#templates/fields/validators.ts";
 import type { SuperuserChoice } from "#types";
@@ -38,13 +35,12 @@ export type SuperuserState =
     };
 
 export const getAdminEmailAddress = (): ValidEmail | null => {
-  const raw = getEnv("ADMIN_EMAIL_ADDRESS");
-  if (!raw?.trim()) return null;
-  const email = parseEmail(raw);
+  const { email, raw } = readAdminEmailEnv();
+  if (raw === null) return null;
   if (!email) {
     logError({
       code: ErrorCode.DATA_INVALID,
-      detail: `ADMIN_EMAIL_ADDRESS is not a valid email: ${raw.trim()}`,
+      detail: `ADMIN_EMAIL_ADDRESS is not a valid email: ${raw}`,
     });
     return null;
   }

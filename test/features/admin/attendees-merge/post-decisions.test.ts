@@ -36,7 +36,7 @@ describeWithEnv(
       // The flash is a short confirmation; the replaced count is log-only.
       expectFlash(response, "Merged John Smith into Jane Doe", true);
       expect(await mergeLog(listing1.id)).toBe(
-        "Attendee 'John Smith' merged into 'Jane Doe'. 1 booking(s) replaced",
+        "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) replaced",
       );
     });
 
@@ -53,7 +53,7 @@ describeWithEnv(
 
       // The merged person is named by the name decision: the source here.
       expect(await mergeLog(listing1.id)).toBe(
-        "Attendee 'John Smith' merged into 'John Smith'. 1 booking(s) moved. " +
+        "Customer 'John Smith' merged into 'John Smith'. 1 order(s) moved. " +
           "1 answer(s) from source",
       );
     });
@@ -71,7 +71,7 @@ describeWithEnv(
 
       // Keeping the target's name names the merged person after the target.
       expect(await mergeLog(listing1.id)).toBe(
-        "Attendee 'John Smith' merged into 'Jane Doe'. 1 booking(s) moved. " +
+        "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) moved. " +
           "1 answer(s) cleared",
       );
     });

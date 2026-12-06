@@ -1,3 +1,4 @@
+// effects: pure
 /** Proxy an object while replacing selected members. Unchanged methods stay
  * bound to their original target, so native and SDK objects keep their receiver. */
 export const proxyMembers = <T extends object>(

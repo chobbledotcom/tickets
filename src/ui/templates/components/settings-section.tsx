@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared wrapper for an admin settings section.
  *

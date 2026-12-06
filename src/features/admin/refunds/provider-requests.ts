@@ -1,3 +1,4 @@
+// effects: pure
 import { chunk } from "#fp";
 
 /** Max provider refund subrequests in flight at once. */

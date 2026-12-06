@@ -92,7 +92,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         { sourceToken: "nonexistent-token" },
       );
       expect(response.status).toBe(302);
-      expectFlash(response, "Ticket token not found", false);
+      expectFlash(response, "Order token not found", false);
     });
 
     test("rejects self-merge", async () => {
@@ -104,7 +104,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         { sourceToken: token },
       );
       expect(response.status).toBe(302);
-      expectFlash(response, "Cannot merge an attendee with themselves", false);
+      expectFlash(response, "Cannot merge a customer with themselves", false);
     });
 
     test("a merge that adopts the source's email re-homes Previous bookings", async () => {
@@ -186,7 +186,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         l.message.includes("merged into"),
       );
       expect(mergeLog?.message).toBe(
-        "Attendee 'John Smith' merged into 'Jane Doe'. 1 booking(s) moved",
+        "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) moved",
       );
 
       // Source attendee should be deleted
@@ -287,15 +287,15 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         "POST merge credits a discarded paid conflict's money",
         "credit",
         "pi_merge_credit",
-        "Merged John Smith into Jane Doe. 1 booking(s) skipped. 1 payment(s) credited",
-        "Attendee 'John Smith' merged into 'Jane Doe'. 1 booking(s) skipped. 1 payment(s) kept as credit",
+        "Merged John Smith into Jane Doe. 1 order(s) skipped. 1 payment(s) credited",
+        "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) skipped. 1 payment(s) kept as credit",
       ],
       [
         "POST merge writes off a discarded paid conflict's money",
         "writeoff",
         "pi_merge_writeoff",
-        "Merged John Smith into Jane Doe. 1 booking(s) skipped. 1 payment(s) written off",
-        "Attendee 'John Smith' merged into 'Jane Doe'. 1 booking(s) skipped. 1 payment(s) written off",
+        "Merged John Smith into Jane Doe. 1 order(s) skipped. 1 payment(s) written off",
+        "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) skipped. 1 payment(s) written off",
       ],
     ] as const) {
       test(name, async () => {

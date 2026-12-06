@@ -1,3 +1,4 @@
+// effects: pure
 import { fromBase64 } from "#crypto/utils.ts";
 
 export interface PemValue {

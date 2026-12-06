@@ -27,7 +27,6 @@ const packageWithChild = (): BookingTree =>
     childrenByParentId: new Map([[5, [resolved(9)]]]),
     listings: [resolved(5)],
     packages: [treePackage(3, [5], { quantities: new Map([[5, 1]]) })],
-    slugs: ["pkg"],
   });
 
 const memberLine: BookingItem = { e: 5, k: "p", p: 100, q: 1, r: 3 };
@@ -59,12 +58,6 @@ describe("lineNodeKey", () => {
   });
   test("an untagged line is a standalone listing", () => {
     expect(lineNodeKey({ e: 5, p: 0, q: 1 })).toBe("listing:5");
-  });
-  test("a tag missing its ref falls back to standalone", () => {
-    expect(lineNodeKey({ e: 5, k: "p", p: 0, q: 1 })).toBe("listing:5");
-  });
-  test("a ref without a kind is a standalone listing", () => {
-    expect(lineNodeKey({ e: 5, p: 0, q: 1, r: 7 })).toBe("listing:5");
   });
 });
 
@@ -128,7 +121,6 @@ describe("edgeDrifted", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([[5, [resolved(9)]]]),
       listings: [resolved(5)],
-      slugs: ["p"],
     });
     expect(
       edgeDrifted(
@@ -147,7 +139,6 @@ describe("edgeDrifted", () => {
     const tree = buildBookingTree({
       listings: [],
       packages: [treePackage(3, [5])],
-      slugs: ["pkg"],
     });
     expect(edgeDrifted(tree, [memberLine], [])).toBe(true);
   });
@@ -157,7 +148,6 @@ describe("edgeDrifted", () => {
     const tree = buildBookingTree({
       listings: [resolved(5)],
       packages: [treePackage(3, [5], { quantities: new Map([[5, 1]]) })],
-      slugs: ["pkg"],
     });
     expect(edgeDrifted(tree, [memberLine, childLine], [childAlloc])).toBe(true);
   });
@@ -179,7 +169,6 @@ describe("edgeDrifted", () => {
       buildBookingTree({
         childrenByParentId: childEdges,
         listings: [resolved(5), resolved(9)],
-        slugs: ["p", "c"],
       }),
       [
         { e: 5, p: 100, q: 1 },

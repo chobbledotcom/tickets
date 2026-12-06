@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What the stored settings say about one payment provider.
  *
@@ -8,7 +9,7 @@
  * blank or reaches for the wrong hosts.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { PaymentProviderType } from "#types";
 
 /** Which of a provider's estates the stored credentials point at. A provider

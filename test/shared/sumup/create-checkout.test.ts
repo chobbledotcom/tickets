@@ -2,7 +2,10 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { getSumupCheckout } from "#db/sumup-checkouts.ts";
+import {
+  getSealedSumupCheckout,
+  openSumupCheckout,
+} from "#db/sumup-checkouts.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import type { ModifierSpec } from "#shared/payments.ts";
 import { sumupApi } from "#shared/sumup.ts";
@@ -101,14 +104,19 @@ describe("sumup createCheckout", () => {
       expect(capture.sent().merchant_code).toBe("MC123");
       assertStringIncludes(
         String(capture.sent().redirect_url),
-        `session_id=${result!.reference}`,
+        `session_id=${encodeURIComponent(result!.sessionId)}`,
       );
+      const reference = String(capture.sent().checkout_reference);
+      expect(reference).not.toBe(result!.sessionId);
       expect(capture.sent().return_url).toBe(
         "https://example.com/payment/webhook",
       );
-      // Metadata + SumUp id persisted under the generated reference
-      const stored = await getSumupCheckout(result!.reference);
-      expect(stored!.metadata.name).toBe("Alice");
+      const stored = await getSealedSumupCheckout({
+        referenceIndex: result!.sessionId,
+      });
+      expect((await openSumupCheckout(stored!, reference))!.metadata.name).toBe(
+        "Alice",
+      );
       expect(stored!.sumupId).toBe("co_created");
     });
   });
@@ -137,7 +145,7 @@ describe("sumup createCheckout", () => {
       );
       // 2 tickets on the first listing + 3 on the second = 5 tickets: the
       // mixed order keeps the plain Tickets label with the ticket count.
-      expect(capture.sent().description).toBe("Tickets (x5)");
+      expect(capture.sent().description).toBe("Items (x5)");
     });
   });
 
@@ -228,19 +236,21 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("logs the created checkout's own id", async () => {
-    // The payment-sandbox story reads this line to deliver the callback for
-    // the checkout it just made, so the id has to be in it.
-    const client = makeSumupClient({
-      create: () =>
-        Promise.resolve({
-          hosted_checkout_url: "https://pay.sumup.com/x",
-          id: "co_logged",
-        }),
+  test("logs the provider id and public session id, not the reference", async () => {
+    const capture = bodyCapturingClient({
+      id: "co_logged",
+      url: "https://pay.sumup.com/x",
     });
-    await withSumupClient(client, async () => {
-      await sumupApi.createCheckout(intent, "http://localhost");
-      expect(loggedDebug("Checkout created id=co_logged")).toBe(true);
+    await withSumupClient(capture.client, async () => {
+      const result = await sumupApi.createCheckout(intent, "http://localhost");
+      expect(
+        loggedDebug(
+          `Checkout created id=co_logged sessionId=${result!.sessionId}`,
+        ),
+      ).toBe(true);
+      expect(loggedDebug(String(capture.sent().checkout_reference))).toBe(
+        false,
+      );
     });
   });
 

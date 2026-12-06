@@ -9,6 +9,11 @@ export type DbCallHooks = {
   execute: (statement: SqlStatement) => Promise<ResultSet> | null;
   /** Observe a batch's statements before they forward. */
   batch: (statements: SqlStatement[], mode?: "write" | "read") => void;
+  /** Take the batch over by returning a promise, or null to forward. */
+  takeBatch?: (
+    statements: SqlStatement[],
+    mode?: "write" | "read",
+  ) => Promise<ResultSet[]> | null;
 };
 
 /** Swap the db client for a proxy that observes or intercepts statements
@@ -20,7 +25,9 @@ export const wrapDbClient = (hooks: DbCallHooks): (() => void) => {
     proxyMembers(real, {
       batch: (statements: SqlStatement[], mode?: "write" | "read") => {
         hooks.batch(statements, mode);
-        return real.batch(statements, mode);
+        return (
+          hooks.takeBatch?.(statements, mode) ?? real.batch(statements, mode)
+        );
       },
       execute: (statement: SqlStatement) =>
         hooks.execute(statement) ?? real.execute(statement),

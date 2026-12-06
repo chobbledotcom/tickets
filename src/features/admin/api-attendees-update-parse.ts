@@ -6,23 +6,28 @@
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import type { DesiredListingLine } from "#db/attendee-types.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
+import {
+  type ExistingLine,
+  type RemovedLineAnswers,
+  removedLineAnswersFor,
+} from "#db/attendees/atomic-update.ts";
 import { desiredLinesFromExisting } from "#db/attendees/servicing.ts";
-import { unique } from "#fp";
+import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { parseReceipts } from "#shared/booking-inputs.ts";
 import type { CreateReceipts } from "#shared/checkout-complete.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";
+import { withApiAnswers } from "./api-attendee-answers.ts";
 import type { AttendeeBody } from "./api-attendee-body.ts";
 import { namedLines } from "./api-attendee-lines.ts";
 import {
-  type ApiAnswer,
-  parseAnswers,
   parseCheckedLines,
   parseContact,
+  parseFlag,
   readLinesArray,
   resolveStatusId,
 } from "./api-attendees-parse.ts";
+import { answerSlotOf } from "./attendee-answer-slots.ts";
 
 /** The attendee as an update reads it: the decrypted row and its lines. */
 export type AttendeeToUpdate = {
@@ -33,11 +38,13 @@ export type AttendeeToUpdate = {
 /** The validated update body. */
 export type ParsedApiUpdate = {
   /** The answers to store, or null to leave the stored answers alone. */
-  answers: ApiAnswer[] | null;
+  answers: AttendeeAnswerSet | null;
   contact: ContactInfo;
   desired: DesiredListingLine[];
   /** The complete lists of payments received and of adjustments. */
   receipts: CreateReceipts;
+  /** Whether the update can delete the answers of a line that it removes. */
+  removedLineAnswers: RemovedLineAnswers;
   statusId: number | null;
 };
 
@@ -93,23 +100,21 @@ export const parseUpdateBody = async (
   }
   const desired = await parseDesiredLines(body.lines, existing);
   if (!desired.ok) return desired;
-  const answers =
-    body.answers === undefined
-      ? okResult(null)
-      : await parseAnswers(
-          body.answers,
-          unique(
-            desired.value
-              .filter((line) => line.quantity > 0)
-              .map((line) => line.listingId),
-          ),
-        );
-  if (!answers.ok) return answers;
-  return okResult({
-    answers: answers.value,
-    contact: contact.value,
-    desired: desired.value,
-    receipts: received.value,
-    statusId: statusId.value,
-  });
+  const deleteAnswers = parseFlag(
+    "deleteRemovedAnswers",
+    false,
+  )(body.deleteRemovedAnswers);
+  if (!deleteAnswers.ok) return deleteAnswers;
+  return withApiAnswers(
+    body.answers,
+    desired.value.map(answerSlotOf),
+    (answers) => ({
+      answers,
+      contact: contact.value,
+      desired: desired.value,
+      receipts: received.value,
+      removedLineAnswers: removedLineAnswersFor(deleteAnswers.value),
+      statusId: statusId.value,
+    }),
+  );
 };

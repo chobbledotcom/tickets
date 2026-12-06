@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin "import a listing or group" page — a single upload form that accepts
  * a JSON blob exported from this or another site. The blob's `kind` decides

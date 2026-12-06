@@ -19,12 +19,18 @@ import {
 import { FormParams } from "#shared/form-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { ticketContext, twoListingContext } from "#test-utils/ticket-ctx.ts";
+import { testListingWithCount } from "#test-utils/factories.ts";
+import {
+  oneListingTicketContext,
+  ticketContext,
+  twoListingContext,
+} from "#test-utils/ticket-ctx.ts";
 
 const question = (
   id: number,
   displayType: QuestionWithAnswers["displayType"],
 ): QuestionWithAnswers => ({
+  answerLevel: "booking",
   answers:
     displayType === "free_text"
       ? []
@@ -47,6 +53,7 @@ const question = (
 const answerInfo = (over: Partial<AnswerInfo>): AnswerInfo => ({
   activeQuestions: [],
   answerIds: [],
+  lineTextAnswers: [],
   selectedListingIds: new Set(),
   textAnswers: [],
   ...over,
@@ -140,6 +147,7 @@ describe("ticket form answer grouping", () => {
 
   test("skips an inactive-only choice question so answer ids stay aligned", () => {
     const inactiveOnly: QuestionWithAnswers = {
+      answerLevel: "booking",
       answers: [
         { active: false, id: 10, questionId: 1, sortOrder: 0, text: "Gone" },
       ],
@@ -255,14 +263,13 @@ describe("parseQuantities", () => {
   const tl = (
     id: number,
     over: { isSoldOut?: boolean; isClosed?: boolean; maxPurchasable?: number },
-  ): TicketListing =>
-    ({
-      isClosed: false,
-      isSoldOut: false,
-      listing: { id },
-      maxPurchasable: 10,
-      ...over,
-    }) as unknown as TicketListing;
+  ): TicketListing => ({
+    isClosed: false,
+    isSoldOut: false,
+    listing: testListingWithCount({ id }),
+    maxPurchasable: 10,
+    ...over,
+  });
 
   test("skips sold-out and closed listings even when they report capacity", () => {
     // The guard skips a listing that is sold out OR closed — it must never be
@@ -305,13 +312,12 @@ describe("parseQuantityValue", () => {
 });
 
 describe("listingsWithQuantity", () => {
-  const tl = (id: number): TicketListing =>
-    ({
-      isClosed: false,
-      isSoldOut: false,
-      listing: { id },
-      maxPurchasable: 10,
-    }) as unknown as TicketListing;
+  const tl = (id: number): TicketListing => ({
+    isClosed: false,
+    isSoldOut: false,
+    listing: testListingWithCount({ id }),
+    maxPurchasable: 10,
+  });
 
   test("keeps only the listings the buyer chose tickets for", () => {
     const chosen = tl(1);
@@ -324,7 +330,7 @@ describe("listingsWithQuantity", () => {
           [2, 0],
         ]),
       ),
-    ).toEqual([{ listing: { id: 1 }, qty: 1 }]);
+    ).toEqual([{ listing: chosen.listing, qty: 1 }]);
   });
 
   test("reads a listing the quantities map omits as zero", () => {
@@ -361,8 +367,7 @@ describe("resolvePageDate", () => {
 
 describeWithEnv("ticket responses", { db: true }, () => {
   test("answers with the rendered page at 200 by default", async () => {
-    const listing = await createTestListing({ maxAttendees: 5 });
-    const ctx = await ticketContext([listing.id]);
+    const { ctx, listing } = await oneListingTicketContext();
 
     const response = ticketResponse(ctx)();
     expect(response.status).toBe(200);
@@ -370,8 +375,7 @@ describeWithEnv("ticket responses", { db: true }, () => {
   });
 
   test("carries the error and status it is given", async () => {
-    const listing = await createTestListing({ maxAttendees: 5 });
-    const ctx = await ticketContext([listing.id]);
+    const { ctx } = await oneListingTicketContext();
 
     const response = ticketResponse(ctx)("No room", 400);
     expect(response.status).toBe(400);

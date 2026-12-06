@@ -157,7 +157,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
     expect(result.quantity).toBe(1);
     expect(result.remaining).toBe(0);
     expect(await activityMessages(listing.id)).toEqual([
-      `Attendee checked in 1 ticket via scanner for '${listing.name}'`,
+      `Customer checked in 1 ticket via scanner for '${listing.name}'`,
     ]);
   });
 });

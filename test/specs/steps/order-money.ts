@@ -127,7 +127,7 @@ When(
     await openEditorFromRoster(browser, drum, BUYER);
     const onItsOwn = attendeeLineIndex(browser.currentHtml, drum, 0);
     expect(onItsOwn).not.toBeNull();
-    await browser.submitForm({ [`qty${onItsOwn}`]: "0" }, "Save Attendee");
+    await browser.submitForm({ [`qty${onItsOwn}`]: "0" }, "Save Customer");
     expect(browser.containsText(`Updated ${BUYER}`)).toBe(true);
   },
 );

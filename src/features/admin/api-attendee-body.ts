@@ -17,8 +17,11 @@ export const ATTENDEE_WRITE_FIELDS = {
   adjustments: {
     value: listOfObjects(["amount", "description", "taxable"]),
   },
-  answers: { value: listOfObjects(["answerId", "freeText", "questionId"]) },
+  answers: {
+    value: listOfObjects(["answerId", "freeText", "line", "questionId"]),
+  },
   created: { only: "create", value: { form: "time" } },
+  deleteRemovedAnswers: { only: "update", value: { form: "switch" } },
   email: { value: TEXT },
   external_id: { only: "create", value: TEXT },
   external_source_id: { only: "create", value: { form: "number" } },

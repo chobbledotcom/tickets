@@ -24,6 +24,7 @@ import {
 } from "#test/shared/db/questions/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
 
 /** A listing asking a choice question (Small or Large) and a free-text
  * question, with one attendee booked on it. */
@@ -107,6 +108,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
   test("records an assign-all question and skips one the listing does not ask", async () => {
     const { attendee, book, notes, size } = await seedBooking();
     const everyone = await createQuestion("Everyone?", {
+      answerLevel: "booking",
       assignAll: true,
       displayType: "free_text",
     });
@@ -256,12 +258,100 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     expect((await bookedAnswers(attendee.id))[0]?.changesPrice).toBe(true);
   });
 
-  test("shows no record for a booking made before the record existed", async () => {
-    const { attendee, edit, small } = await seedBooking();
+  test("marks an admin-added answer as changed when the booking recorded none", async () => {
+    const { attendee, edit, size, small } = await seedBooking();
     await edit({ answerIds: [small.id] });
 
-    expect(await bookedAnswers(attendee.id)).toEqual([]);
-    expect(await attendeesWithChangedAnswers([attendee.id])).toEqual(new Set());
+    expect(await bookedAnswers(attendee.id)).toEqual([
+      {
+        answer: "Small",
+        answerAtBooking: null,
+        askedAs: null,
+        changed: true,
+        changesPrice: false,
+        question: "Size?",
+        questionId: size.id,
+      },
+    ]);
+    expect(await attendeesWithChangedAnswers([attendee.id])).toEqual(
+      new Set([attendee.id]),
+    );
+  });
+
+  test("backfills answers_at_booking for pre-snapshot bookings on upgrade without altering existing snapshots", async () => {
+    const {
+      attendee: legacy,
+      edit: editLegacy,
+      notes,
+      size,
+      small,
+      large,
+    } = await seedBooking();
+    await editLegacy({
+      answerIds: [small.id],
+      textAnswers: [{ questionId: notes.id, text: "Window seat" }],
+    });
+    expect(await recordRows(legacy.id)).toEqual([]);
+
+    // A second attendee already has its own snapshot, which the backfill must keep intact.
+    const {
+      attendee: recorded,
+      book: bookRecorded,
+      edit: editRecorded,
+      small: recordedSmall,
+      large: recordedLarge,
+    } = await seedBooking();
+    await bookRecorded({ answerIds: [recordedSmall.id] });
+    await editRecorded({ answerIds: [recordedLarge.id] });
+
+    const privateKey = await getTestPrivateKey();
+    const readBooked = (attendeeId: number) =>
+      getBookedAnswers(attendeeId, () => Promise.resolve(privateKey));
+
+    await runUpgradeFromRelease(
+      "Keep the original answers for each booking line.",
+      "2026-12-05_backfill_answers_at_booking",
+    );
+
+    expect(await readBooked(legacy.id)).toEqual([
+      {
+        answer: "Small",
+        answerAtBooking: "Small",
+        askedAs: "Size?",
+        changed: false,
+        changesPrice: false,
+        question: "Size?",
+        questionId: size.id,
+      },
+      {
+        answer: "Window seat",
+        answerAtBooking: "Window seat",
+        askedAs: "Notes?",
+        changed: false,
+        changesPrice: false,
+        question: "Notes?",
+        questionId: notes.id,
+      },
+    ]);
+    expect(await attendeesWithChangedAnswers([legacy.id])).toEqual(new Set());
+
+    // The already-recorded attendee retains its original "Small" snapshot despite now holding "Large".
+    const recordedAfter = await readBooked(recorded.id);
+    expect(recordedAfter.find((row) => row.answer === "Large")).toMatchObject({
+      answer: "Large",
+      answerAtBooking: "Small",
+      changed: true,
+    });
+
+    // Editing legacy after backfill now flags the change against the backfilled snapshot.
+    await editLegacy({ answerIds: [large.id] });
+    expect(
+      (await readBooked(legacy.id)).find((row) => row.questionId === size.id),
+    ).toMatchObject({
+      answer: "Large",
+      answerAtBooking: "Small",
+      changed: true,
+    });
   });
 
   test("reads the owner key only when there is free text to show", async () => {

@@ -13,6 +13,7 @@ import { newRecordOf, recordsOf, rowValuesOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
+import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
@@ -25,6 +26,7 @@ import {
   type InputOf,
   type RecordActor,
   type RecordAnswers,
+  type RecordApiDeclaration,
   type RecordShape,
   type RecordSpec,
   type RecordSurface,
@@ -145,30 +147,23 @@ export type RecordDefiner<
     | undefined = "nameField" extends Filled
     ? keyof FullRowOf<Shape> & string
     : undefined,
+  const Entry extends AdminApiResource | undefined = undefined,
 >(
   spec: Omit<
     DeclaredSpec<Shape, Surface, Create, Update, Remove, Refusal, NameField>,
-    Filled
+    Filled | "api"
+  > &
+    RecordApiDeclaration<Entry>,
+) => Omit<
+  AdminRecord<
+    Shape,
+    AnswersOf<FullRowOf<Shape>, Create, Update, Remove, Refusal>,
+    "nameField" extends Filled ? keyof FullRowOf<Shape> & string : NameField,
+    Surface
   >,
-) => RecordResult<
-  Shape,
-  AnswersOf<FullRowOf<Shape>, Create, Update, Remove, Refusal>,
-  Filled,
-  NameField,
-  Surface
->;
-
-/** The record a definer answers. A definer that fills the name field gives a
- *  concrete column, so the API can require it. */
-type RecordResult<
-  Shape extends RecordShape,
-  Answers extends RecordAnswers<FullRowOf<Shape>>,
-  Filled,
-  NameField extends (keyof FullRowOf<Shape> & string) | undefined,
-  Surface extends RecordAreaId | RecordSurface,
-> = "nameField" extends Filled
-  ? AdminRecord<Shape, Answers, keyof FullRowOf<Shape> & string, Surface>
-  : AdminRecord<Shape, Answers, NameField, Surface>;
+  "api"
+> &
+  RecordApiDeclaration<Entry>;
 
 /** The input of a record with no domain rule passes unchanged. */
 const acceptInput = <Input>(input: Input) => okResult(input);

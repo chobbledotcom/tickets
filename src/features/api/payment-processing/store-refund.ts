@@ -61,7 +61,7 @@ import { NO_TAX } from "#shared/tax/types.ts";
 
 /** User-facing message when the outstanding balance changed mid-payment. */
 const BALANCE_CHANGED_MESSAGE =
-  "The outstanding balance for this booking changed while you were paying.";
+  "The outstanding balance for this order changed while you were paying.";
 
 const REFUND_ALERT_CODES: Record<RefundAlert, ErrorCodeType> = {
   payment_session: ErrorCode.PAYMENT_SESSION,
@@ -115,8 +115,8 @@ export const settleBalanceSession = async (
   const attendeeId = intent.balanceAttendeeId as number;
   // A balance checkout is always a single synthetic line whose price is the
   // outstanding balance it was created to clear (proof-bound: see handleBalancePost).
-  const expectedAmount = intent.items[0]!.p;
-  const listingId = intent.items[0]!.e;
+  const expectedAmount = intent.items[0].p;
+  const listingId = intent.items[0].e;
 
   // settleAttendeeBalance posts the balance payment itself (world funds the
   // attendee, zeroing what they owed) guarded on the ledger balance, keyed to

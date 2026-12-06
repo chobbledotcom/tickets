@@ -63,6 +63,7 @@ describe("CLI describe body fields", () => {
     const listingTail = [
       ["non_transferable", "boolean", false],
       ["purchase_only", "boolean", false],
+      ["book_now_text", "string", false],
       ["recurring_interval", "unknown", false],
       ["recurring_price", "number", false],
       ["thank_you_url", "string", false],

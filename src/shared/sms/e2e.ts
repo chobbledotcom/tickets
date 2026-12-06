@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Encrypts the message text and the phone number before they reach the
  * third-party relay, so the relay and Google FCM only ever see ciphertext.

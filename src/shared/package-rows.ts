@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One walk that collapses buyer-facing rows behind their package: rows booked
  * through a package that `collapses` gather into one group sitting where the

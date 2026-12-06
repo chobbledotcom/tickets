@@ -307,7 +307,7 @@ describe("the filtered attendee table", () => {
     );
     assertStringIncludes(
       filtered,
-      "Showing 1 attendee for <strong>Standard</strong>",
+      "Showing 1 customer for <strong>Standard</strong>",
     );
 
     const all = String(
@@ -316,6 +316,6 @@ describe("the filtered attendee table", () => {
         view: { setup: testRosterListSetup(), state: state() },
       }),
     );
-    assert(!all.includes("Showing 1 attendee"));
+    assert(!all.includes("Showing 1 customer"));
   });
 });

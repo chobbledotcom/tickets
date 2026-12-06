@@ -1,8 +1,9 @@
-import { settings } from "#db/settings.ts";
+// effects: pure
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { isContactFormActive } from "#shared/contact-form.ts";
+import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import type { NavModel } from "#shared/site-pages/types.ts";

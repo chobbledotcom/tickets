@@ -1,3 +1,4 @@
+// effects: pure
 /** Core schema tables: system config, auth, listings, assets, rate limits. */
 
 import { sql } from "#db/sql.ts";
@@ -20,7 +21,7 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import { declaredTables, plainIndex } from "./types.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "./version.ts";
 
 export const coreTables = declaredTables([
@@ -64,10 +65,12 @@ export const coreTables = declaredTables([
         ],
       ],
       indexes: [
-        {
-          columns: ["next_run_at", "lease_expires_at", "name"],
-          name: "idx_maintenance_tasks_due",
-        },
+        plainIndex(
+          "idx_maintenance_tasks_due",
+          "next_run_at",
+          "lease_expires_at",
+          "name",
+        ),
       ],
     },
   ],
@@ -78,6 +81,7 @@ export const coreTables = declaredTables([
       columns: [
         ...datedRowColumns,
         ["max_attendees", wholeNumber],
+        ["book_now_text", textStartingBlank],
         ["thank_you_url", textOrNull],
         ["unit_price", wholeNumberOrNull],
         ...recurringOfferColumns,
@@ -171,10 +175,7 @@ export const coreTables = declaredTables([
           name: "idx_listing_prices_key",
           unique: true,
         },
-        {
-          columns: ["listing_id"],
-          name: "idx_listing_prices_listing",
-        },
+        plainIndex("idx_listing_prices_listing", "listing_id"),
       ],
     },
   ],
@@ -261,10 +262,12 @@ export const coreTables = declaredTables([
     {
       columns: [["image_id", wholeNumber], ...itemLinkColumns],
       indexes: [
-        {
-          columns: ["item_type", "item_id", "sort_order"],
-          name: "idx_image_uses_item_order",
-        },
+        plainIndex(
+          "idx_image_uses_item_order",
+          "item_type",
+          "item_id",
+          "sort_order",
+        ),
         {
           columns: ["image_id", "item_type", "item_id"],
           name: "idx_image_uses_unique",
@@ -293,10 +296,7 @@ export const coreTables = declaredTables([
           name: "idx_user_logistics_agents_unique",
           unique: true,
         },
-        {
-          columns: ["agent_id"],
-          name: "idx_user_logistics_agents_agent_id",
-        },
+        plainIndex("idx_user_logistics_agents_agent_id", "agent_id"),
       ],
     },
   ],
@@ -311,14 +311,8 @@ export const coreTables = declaredTables([
         ["last_attempt", wholeNumberStartingAtZero],
       ],
       indexes: [
-        {
-          columns: ["locked_until"],
-          name: "idx_login_attempts_locked_until",
-        },
-        {
-          columns: ["last_attempt"],
-          name: "idx_login_attempts_last_attempt",
-        },
+        plainIndex("idx_login_attempts_locked_until", "locked_until"),
+        plainIndex("idx_login_attempts_last_attempt", "last_attempt"),
       ],
     },
   ],
@@ -333,12 +327,7 @@ export const coreTables = declaredTables([
         ["window_start", wholeNumberStartingAtZero],
         ["last_attempt", wholeNumberStartingAtZero],
       ],
-      indexes: [
-        {
-          columns: ["last_attempt"],
-          name: "idx_token_attempts_last_attempt",
-        },
-      ],
+      indexes: [plainIndex("idx_token_attempts_last_attempt", "last_attempt")],
     },
   ],
 ]);

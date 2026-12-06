@@ -42,8 +42,9 @@ import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { getListingChoiceAnswerMap } from "#db/questions/attendee-answers/reads.ts";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { unique } from "#fp";
+import { loadAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import {
   type ListingPublicPageState,
@@ -243,6 +244,7 @@ export const loadListingRosterPanel = async (
   const setup = rosterListSetup(listing, dateOptionsFor(listing, attendees));
   const state = readAttendeeListState(setup, ctx.query);
   const filteredByDate = filterByDate(attendees, state.date);
+  const paymentReferences = getAttendeeIdsWithPaymentReference(filteredByDate);
   const [
     questionData,
     childrenLinks,
@@ -250,6 +252,7 @@ export const loadListingRosterPanel = async (
     systemNotes,
     paymentReferenceAttendeeIds,
     pairBookings,
+    warnings,
   ] = await Promise.all([
     loadListingQuestionData(
       listing.id,
@@ -259,14 +262,16 @@ export const loadListingRosterPanel = async (
     // The date-scoped group cap for the per-date capacity summary. A no-op
     // (null date) when no daily date is selected.
     loadGroupContext(listing, state.date),
-    // The contact/history notes summary, for the on-screen (date-filtered)
-    // attendees.
+    // The notes and warnings summaries cover the same people: everyone
+    // booked for the chosen date, Failed Payments included, whatever the
+    // check-in filter shows.
     loadNotesForAttendees(
       filteredByDate.map((a) => a.id),
       requireRequestPrivateKey,
     ),
-    getAttendeeIdsWithPaymentReference(filteredByDate),
+    paymentReferences,
     getPairBookings(filteredByDate.map(linePair)),
+    loadAttendeeWarnings(filteredByDate, () => paymentReferences),
   ]);
   await addNoteImageUrls(systemNotes);
   return ListingRosterPanel({
@@ -284,6 +289,7 @@ export const loadListingRosterPanel = async (
     phonePrefix: settings.phonePrefix,
     questionData,
     systemNotes,
+    warnings,
   });
 };
 

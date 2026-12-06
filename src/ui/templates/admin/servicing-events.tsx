@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared rendering for service events: the edit link and date label used by
  * both the dashboard's upcoming list and the /admin/servicing table. It also

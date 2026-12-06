@@ -1,3 +1,4 @@
+// effects: pure
 /** The attendee status fields declare the stored row, the write input, the
  *  API bodies, and the JSON body read. The status form derives from the same
  *  list. */

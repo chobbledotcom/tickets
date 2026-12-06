@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The standard attendee columns are shared with the calendar export. This
  * module owns the attendee-specific formatting and the optional date,
@@ -5,13 +6,16 @@
  */
 
 import { isServicing } from "#db/attendees/kind.ts";
+import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
+import { answersOnLine, asksEachLine } from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { type Column, CSV } from "#shared/csv/index.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
@@ -100,9 +104,76 @@ export const listingInfoColumns = <T>(
     : []),
 ];
 
+type LineAnswerIndex = {
+  texts: Map<number, Map<Attendee, Map<number, string>>>;
+};
+
+/** Keep each row's answers at their stored ticket positions. The same
+ * attendee can have several rows, each with its own line slot and date. */
+const indexLineAnswers = (
+  attendees: readonly Attendee[],
+  answers: AttendeeQuestionData["lineAnswerMap"],
+): LineAnswerIndex => {
+  const cells = attendees.flatMap((row) =>
+    answersOnLine(answers, row.id, row).map((answer) => ({ answer, row })),
+  );
+  const texts = new Map(
+    [...Map.groupBy(cells, ({ answer }) => answer.questionId)].map(
+      ([questionId, group]) => [
+        questionId,
+        groupToNestedMap(
+          ({ row }: (typeof cells)[number]) => row,
+          ({ answer }) => [answer.unit, answer.text] as const,
+        )(group),
+      ],
+    ),
+  );
+  return { texts };
+};
+
+/** Highest ticket count among rows that a per-ticket question applies to.
+ * When assignment data is absent (single-listing export), every row applies. */
+const maxTicketsForQuestion = (
+  q: QuestionWithAnswers,
+  attendees: readonly Attendee[],
+  questionListingMap: ReadonlyMap<number, number[]> | undefined,
+): number => {
+  const assigned = q.assignAll ? undefined : questionListingMap?.get(q.id);
+  const rows =
+    assigned === undefined
+      ? attendees
+      : attendees.filter((row) => assigned.includes(row.listing_id));
+  return rows.reduce((most, row) => Math.max(most, row.quantity), 1);
+};
+
+/** The columns of a line question. A question for each ticket takes one
+ * column for each ticket, up to the most tickets that an assigned row holds.
+ * A question for each line takes one column, with the answer of the row's line. */
+const lineQuestionColumns = (
+  q: QuestionWithAnswers,
+  attendees: readonly Attendee[],
+  { texts }: LineAnswerIndex,
+  questionListingMap: ReadonlyMap<number, number[]> | undefined,
+): Column<Attendee>[] => {
+  const rows = texts.get(q.id);
+  const perTicket = q.answerLevel === "quantity";
+  const count = perTicket
+    ? maxTicketsForQuestion(q, attendees, questionListingMap)
+    : 1;
+  return Array.from({ length: count }, (_, unit) => ({
+    header: perTicket
+      ? t("csv.col.ticket_answer", { number: unit + 1, question: q.text })
+      : q.text,
+    value: (row: Attendee) => rows?.get(row)?.get(unit) ?? "",
+  }));
+};
+
 /** One column per custom question, each cell the attendee's chosen answer (for
  * choice questions) or their decrypted free-text answer (for free_text). */
-const questionColumns = (data?: AttendeeQuestionData): Column<Attendee>[] => {
+const questionColumns = (
+  attendees: readonly Attendee[],
+  data?: AttendeeQuestionData,
+): Column<Attendee>[] => {
   const questions = data?.questions ?? [];
   const answerMap = data?.attendeeAnswerMap ?? new Map<number, number[]>();
   const textMap = data?.textAnswerMap;
@@ -110,20 +181,32 @@ const questionColumns = (data?: AttendeeQuestionData): Column<Attendee>[] => {
   for (const q of questions) {
     for (const a of q.answers) answerText.set(a.id, a.text);
   }
-  return questions.map((q) => ({
-    header: q.text,
-    value: (a: Attendee) => {
-      if (q.displayType === "free_text") {
-        return textMap?.get(a.id)?.get(q.id) ?? "";
-      }
-      const ids = answerMap.get(a.id) ?? [];
-      const matched = ids.find((id) => q.answers.some((ans) => ans.id === id));
-      return matched ? requiredMapValue(answerText, matched) : "";
-    },
-  }));
+  const lineAnswers = questions.some(asksEachLine)
+    ? indexLineAnswers(attendees, data?.lineAnswerMap)
+    : undefined;
+  return questions.flatMap((q) =>
+    lineAnswers && asksEachLine(q)
+      ? lineQuestionColumns(q, attendees, lineAnswers, data?.questionListingMap)
+      : [
+          {
+            header: q.text,
+            value: (a: Attendee) => {
+              if (q.displayType === "free_text") {
+                return textMap?.get(a.id)?.get(q.id) ?? "";
+              }
+              const ids = answerMap.get(a.id) ?? [];
+              const matched = ids.find((id) =>
+                q.answers.some((ans) => ans.id === id),
+              );
+              return matched ? requiredMapValue(answerText, matched) : "";
+            },
+          },
+        ],
+  );
 };
 
 type AttendeeCsvOptions = {
+  attendees: readonly Attendee[];
   /** Prepend a Date column (the booking's day/range) for daily listings. */
   includeDate: boolean;
   domain: string;
@@ -135,6 +218,7 @@ type AttendeeCsvOptions = {
 
 /** Built per call so the active locale applies. */
 const attendeeColumns = ({
+  attendees,
   includeDate,
   domain,
   tz,
@@ -160,7 +244,7 @@ const attendeeColumns = ({
     },
   ),
   ...standardAttendeeColumns(domain),
-  ...questionColumns(questionData),
+  ...questionColumns(attendees, questionData),
 ];
 
 /**
@@ -176,6 +260,7 @@ export const generateAttendeesCsv = (
   CSV.generate(
     attendees,
     attendeeColumns({
+      attendees,
       domain: getEffectiveDomain(),
       includeDate,
       listingInfo,

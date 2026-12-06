@@ -10,7 +10,7 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { packageDisplaysForRows } from "#db/groups/package-display.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   clearTokenAttempts,
   isTokenRateLimited,
@@ -157,6 +157,7 @@ const buildAttendeeView = (
   lng: "",
   name: "",
   package_group_id: booking.package_group_id,
+  parent_listing_id: booking.parent_listing_id,
   payment_id: "",
   phone: "",
   pii_blob: base.pii_blob,

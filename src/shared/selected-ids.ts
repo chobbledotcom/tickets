@@ -1,3 +1,4 @@
+// effects: pure
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
 

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Ticket view page template - displays attendee ticket information with QR code
  */
@@ -389,13 +390,10 @@ export const ticketViewPage = (
   );
   const cardHtml = htmlParts.join("");
 
-  const allPurchaseOnly = allCardsPurchaseOnly(cards);
   // Each package collapses to one card, so count rendered cards (not member rows)
   // in the heading rather than revealing a package's member count.
-  const heading = allPurchaseOnly
-    ? "Your Purchase"
-    : ticketCount(htmlParts.length);
-  const title = allPurchaseOnly ? "Your Purchase" : t("tickets.title");
+  const heading = ticketCount(htmlParts.length);
+  const title = t("tickets.title");
 
   return headingLayoutPage(
     heading,

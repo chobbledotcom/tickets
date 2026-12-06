@@ -12,7 +12,7 @@
  */
 
 import * as v from "valibot";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { type BodyFault, defineApiClient } from "#shared/api-client.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";

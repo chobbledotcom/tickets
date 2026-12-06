@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared question controls: the input, dropdown, or radio markup for one
  * custom question. The public booking form and the admin attendee edit form

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Where checkout pricing meets the ledger, so the accounting layer stays free
  * of the pricing types. Pure: the caller supplies the clock.

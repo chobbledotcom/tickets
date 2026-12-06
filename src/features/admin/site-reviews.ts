@@ -2,7 +2,7 @@
  *  record pages own the writes. This module binds them to the Site routes. */
 
 import { getItemTargetsForReview } from "#db/reviews.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
@@ -19,10 +19,10 @@ import {
   adminReviewEditPage,
   adminReviewNewPage,
   getReviewPages,
-  type ReviewLinkContent,
   reviewDeletePage,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
+import type { ItemLinks } from "#templates/components/item-link-checkboxes.tsx";
 import { getReviewForm } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
 
@@ -30,7 +30,7 @@ import type { AdminSession } from "#types";
 const linkContent = async (
   session: AdminSession,
   reviewId?: number,
-): Promise<ReviewLinkContent> => {
+): Promise<ItemLinks> => {
   const [options, targets] = await Promise.all([
     itemLinkOptions(session.adminLevel),
     reviewId === undefined

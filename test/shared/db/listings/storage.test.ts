@@ -55,6 +55,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       active: true,
       assignBuiltSite: false,
       bookableAlone: false,
+      bookNowText: "",
       canPayMore: false,
       customisableDays: false,
       durationDays: 1,

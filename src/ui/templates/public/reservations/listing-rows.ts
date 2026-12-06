@@ -1,3 +1,4 @@
+// effects: pure
 /** Row rendering for the ticket page: each listing's row, each package's
  * member row, and each package's titled section. The top-level builder lays
  * out a single-package page, a multi-package page, or standalone rows beside
@@ -334,6 +335,13 @@ const buildListingRows = (
         ),
       );
 
+/** The page's listing area, and the most tickets that the quantity control
+ * of a listing's own row offers. */
+type ListingArea = {
+  html: string;
+  quantityMaxFor: (info: TicketListing) => number;
+};
+
 /** Build the page's listing area. A page that IS one package (every listing a
  * member, nothing sold beside it) shows that package's count selector plus
  * read-only member rows, as before. A page selling several things shows each
@@ -353,7 +361,7 @@ export const buildPageListingRows = (opts: {
   rows: readonly PageListingRow[];
   singlePackagePage: boolean;
   standaloneRowIds: ReadonlySet<number>;
-}): string => {
+}): ListingArea => {
   const { attributesByListing } = opts;
   const membersOf = (pkg: PagePackage): TicketListing[] => {
     const memberIds = new Set(pkg.memberListingIds);
@@ -393,20 +401,28 @@ export const buildPageListingRows = (opts: {
       pkg,
     };
   };
-  if (opts.singlePackagePage) {
-    return renderPackageControls(packageInput(opts.packageLimits[0]!));
-  }
-  const packageSections = opts.packageLimits
-    .map((entry) => renderPackageSection(packageInput(entry)))
-    .join("");
-  const standalone = opts.rows.filter(({ info }) =>
-    opts.standaloneRowIds.has(info.listing.id),
-  );
-  // A cart of overlapping bundles may have NO standalone rows at all (every
-  // listing books through a package) — the sections are the whole page then.
-  if (standalone.length === 0) return packageSections;
-  return (
-    packageSections +
+  // Suppress the child block only on rows whose child selector a package
+  // section ACTUALLY rendered (claimed). A sold-out or hidden package never
+  // calls claimChildCtx, so a standalone parent that is also its member must
+  // keep its own child selector — otherwise the buyer sees no child choice
+  // at all for a still-bookable standalone path.
+  const standaloneChildCtx = (
+    info: TicketListing,
+  ): ChildRenderCtx | undefined =>
+    claimedChildParents.has(info.listing.id) ? undefined : opts.childCtx;
+  const sectionsAndRows = (): string => {
+    const packageSections = opts.packageLimits
+      .map((entry) => renderPackageSection(packageInput(entry)))
+      .join("");
+    const standalone = opts.rows.filter(({ info }) =>
+      opts.standaloneRowIds.has(info.listing.id),
+    );
+    // A cart of overlapping bundles may have NO standalone rows at all (every
+    // listing books through a package) — the sections are the whole page then.
+    if (standalone.length === 0) return packageSections;
+    return packageSections + standaloneRows(standalone);
+  };
+  const standaloneRows = (standalone: readonly PageListingRow[]): string =>
     buildListingRows(
       standalone,
       // The bare single-listing controls (no name row — details live in the
@@ -416,15 +432,17 @@ export const buildPageListingRows = (opts: {
       opts.isSingleListing && opts.packageLimits.length === 0,
       opts.hideQuantity,
       opts.prefill,
-      // Suppress the child block only on rows whose child selector a package
-      // section ACTUALLY rendered (claimed). A sold-out or hidden package never
-      // calls claimChildCtx, so a standalone parent that is also its member must
-      // keep its own child selector — otherwise the buyer sees no child choice
-      // at all for a still-bookable standalone path.
-      (info) =>
-        claimedChildParents.has(info.listing.id) ? undefined : opts.childCtx,
+      standaloneChildCtx,
       attributesByListing,
       opts.renewal,
-    )
-  );
+    );
+  // The render claims each child selector first, so the claims are complete
+  // before a caller asks for a row's most tickets.
+  const html = opts.singlePackagePage
+    ? renderPackageControls(packageInput(opts.packageLimits[0]!))
+    : sectionsAndRows();
+  return {
+    html,
+    quantityMaxFor: (info) => childLimitedMax(info, standaloneChildCtx(info)),
+  };
 };

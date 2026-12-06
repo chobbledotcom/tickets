@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A link that opens in a new browser tab. Always sent with `rel="noopener"`
  * so the opened page cannot reach back into ours.

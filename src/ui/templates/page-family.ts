@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Which surface a page belongs to, as site-wide Custom CSS sees it. The page
  * `Layout` renders the value as `body[data-page-family]` on every page, so

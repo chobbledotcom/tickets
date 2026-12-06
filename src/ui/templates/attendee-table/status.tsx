@@ -1,17 +1,15 @@
+// effects: pure
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { Badge } from "#templates/components/badge.tsx";
-import {
-  type AttendeeTableRow,
-  type DisplayAttendee,
-  hasTicketQuantity,
-} from "#types";
+import { type DisplayAttendee, hasTicketQuantity } from "#types";
 
 /** A no-quantity row has no live customer ticket and cannot be checked in. */
 export const noQuantityIndicator = (): JSX.Element => (

@@ -10,7 +10,7 @@ import {
 import { generateMutants } from "#scripts/mutation/generate.ts";
 import { tempDir } from "#test-utils/files.ts";
 
-const source = "export const read = (x: number | null) => x ?? 0;\n";
+const source = "export const read = (x: number | null) => x ?? 1;\n";
 
 /** A project's written shape: one source file at src/read.ts plus a registry
  *  holding the given lines. */
@@ -86,8 +86,8 @@ describe("checking the equivalent-mutant registry resolves", () => {
 
   test("does not suggest either of two same-operator sites for a stale entry", async () => {
     const writtenSource =
-      "export const a = (x: number | null) => x ?? 0;\n" +
-      "export const b = (x: number | null) => x ?? 0;\n";
+      "export const a = (x: number | null) => x ?? 1;\n" +
+      "export const b = (x: number | null) => x ?? 1;\n";
     const stale = "src/read.ts::noSuchThing~0000000";
     const state = await projectWith(
       [`${stale} ?? → || audited:0000000 # old proof`],
@@ -122,12 +122,12 @@ describe("checking the equivalent-mutant registry resolves", () => {
     const state = await project([]);
     using _dir = state.dir;
     const mutant = generateMutants(source, state.sourcePath, true).find(
-      (m) => m.operator === "0" && m.newOperator === "-1",
+      (m) => m.operator === "1" && m.newOperator === "2",
     );
     if (!mutant) throw new Error("Expected an exhaustive number mutant");
     await Deno.writeTextFile(
       join(state.registryDir, "entries.txt"),
-      `src/read.ts::${mutant.anchor}  0 → -1  audited:0000000\n`,
+      `src/read.ts::${mutant.anchor}  1 → 2  audited:0000000\n`,
     );
 
     expect(await check(state)).toEqual([]);

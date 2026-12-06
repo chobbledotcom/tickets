@@ -1,3 +1,4 @@
+// effects: pure
 import type { FormParams } from "#shared/form-data.ts";
 import { getDatetimeValue } from "#shared/forms/datetime-value.ts";
 import type { Field } from "#shared/forms/field.ts";

@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";

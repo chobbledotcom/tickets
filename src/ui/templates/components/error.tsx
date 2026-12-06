@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Two error-styled boxes, kept distinct on purpose.
  *

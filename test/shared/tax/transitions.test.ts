@@ -5,6 +5,7 @@ import {
   reassessTax,
   refundTax,
   sameTaxPolicy,
+  setTaxCharges,
   TAX_STATE_KINDS,
   type TaxState,
 } from "#shared/tax/transitions.ts";
@@ -97,6 +98,80 @@ describe("tax assessment transitions", () => {
       assessment: active.assessment,
       kind: "refunded",
       revision: 4,
+    });
+  });
+
+  describe("setTaxCharges", () => {
+    const charged = {
+      charges: [{ gross: 300 }, { gross: 500 }],
+      ...basis,
+    };
+    const withCharges = (
+      kind: TaxState["kind"],
+      policy: TaxPolicy,
+    ): TaxState => ({
+      assessment: assessTax(charged, policy),
+      kind,
+      revision: 2,
+    });
+
+    test("changes a charge, or adds one, at the booking's own policy", () => {
+      const active = withCharges("active", includedAtTwenty);
+      for (const charges of [
+        [{ gross: 300 }, { gross: 900 }],
+        [{ gross: 300 }, { gross: 500 }, { gross: 700 }],
+      ]) {
+        expect(setTaxCharges(active, charges, 2)).toEqual({
+          after: {
+            assessment: assessTax({ ...charged, charges }, includedAtTwenty),
+            kind: "active",
+            revision: 3,
+          },
+          before: active,
+          kind: "reassessed",
+        });
+      }
+    });
+
+    test("keeps a removed charge in its place as zero", () => {
+      const after = setTaxCharges(
+        withCharges("active", atTwenty),
+        [{ gross: 0 }, { gross: 500 }],
+        2,
+      ).after.assessment;
+      expect(after.basis.charges).toEqual([{ gross: 0 }, { gross: 500 }]);
+      expect(after.total).toBe(1800);
+    });
+
+    test("keeps an assessment whose charges did not change", () => {
+      const active = withCharges("active", atTwenty);
+      expect(setTaxCharges(active, charged.charges, 2)).toEqual({
+        after: active,
+        before: active,
+        kind: "unchanged",
+      });
+    });
+
+    test("refuses an older revision, a refunded booking and a dropped charge", () => {
+      for (const [kind, charges, revision, message] of [
+        [
+          "active",
+          charged.charges,
+          1,
+          "The booking tax assessment changed. Reload the attendee.",
+        ],
+        ["refunded", charged.charges, 2, "A refunded booking keeps its tax."],
+        [
+          "active",
+          [{ gross: 300 }],
+          2,
+          "A taxed charge keeps its place in the booking's tax.",
+        ],
+      ] as const) {
+        expect(() =>
+          setTaxCharges(withCharges(kind, atTwenty), charges, revision),
+        ).toThrow(message);
+      }
     });
   });
 });

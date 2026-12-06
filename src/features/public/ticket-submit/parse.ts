@@ -27,8 +27,7 @@ import {
   quantityFieldName,
   standaloneListingIds,
 } from "#booking/tree.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
-import { byId, requiredMapValue } from "#fp";
+import { byId } from "#fp";
 import {
   type AnswerInfo,
   listingAnswerMaps,
@@ -41,7 +40,6 @@ import {
 } from "#routes/public/types.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getTicketFieldsSetting } from "#shared/listing-fields.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
@@ -231,33 +229,6 @@ export const applyQrTokenOverride = async (
   for (const listing of listingsByPayMore(ctx, false)) {
     customPrices.set(listing.id, payload.v);
   }
-};
-
-/** Compute listing-answer map if answers exist */
-
-export const computeListingTextAnswerIdMap = async (
-  ctx: TicketCtx,
-  info: AnswerInfo,
-): Promise<CheckoutIntent["listingTextAnswerIds"]> => {
-  if (info.textAnswers.length === 0) return;
-  const stringIds = await getOrCreateStringIds(
-    info.textAnswers.map((answer) => answer.text),
-  );
-  return Object.fromEntries(
-    Object.entries(
-      listingAnswerMaps(info, ctx.questionListingMap).textAnswers,
-    ).map(([listingId, answers]) => [
-      listingId,
-      // These answers are a subset of the texts handed to getOrCreateStringIds,
-      // which returns an id for every input text or throws — so `s` is always a
-      // real id here, never the undefined that JSON.stringify would silently
-      // drop from the signed metadata.
-      answers.map((answer) => ({
-        q: answer.questionId,
-        s: requiredMapValue(stringIds, answer.text),
-      })),
-    ]),
-  );
 };
 
 export const computeListingAnswerMap = (

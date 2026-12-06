@@ -1,3 +1,4 @@
+// effects: pure
 /** Site page editor form fields (home, contact, order intro, reviews). */
 
 import { t } from "#i18n";

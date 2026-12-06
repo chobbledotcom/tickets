@@ -4,21 +4,29 @@ import { expect } from "@std/expect";
 import {
   answerInListDownload,
   answerOffersMoveUp,
+  answersOnTheBookingPage,
   askedQuestion,
+  expectTicketAnswersOnPage,
   offeredAnswersInOrder,
+  organiserEditsLineAnswer,
+  organiserRemovesListingOnEdit,
   ownerAddsAnswer,
   ownerAsksAnotherChoiceQuestion,
   ownerAsksChoiceQuestion,
+  ownerAsksScopedQuestion,
   ownerAsksWrittenQuestion,
   ownerLastTold,
   ownerMovesAnswerUp,
   ownerTakesQuestionDown,
+  questionCellsInListDownload,
   questionFieldOn,
   questionPageOffersChoices,
   visitorBooksAnswering,
+  visitorBooksEachListingAnswering,
+  visitorBooksTicketsAnswering,
   visitorOpensBooking,
 } from "#test/specs/support/buyer-questions.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { step, type TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 Given(
@@ -52,6 +60,124 @@ Given(
   },
 );
 
+const expectBookingPageIncludes = async (
+  world: TicketsWorld,
+  listingName: string,
+  lines: (question: string) => readonly string[],
+): Promise<void> => {
+  const page = await answersOnTheBookingPage(world, listingName);
+  expectIncludesAll(page, [...lines(askedQuestion(world).text)]);
+};
+
+Given(
+  "the owner asks Pottery and Kiln buyers to write {string} for each listing they book",
+  step((world, text: string) =>
+    ownerAsksScopedQuestion(world, text, "listing", ["Pottery", "Kiln"]),
+  ),
+);
+
+Given(
+  "the owner asks {word} buyers to write {string} for each {word} they book",
+  step((world, listingName: string, text: string, scope: string) =>
+    ownerAsksScopedQuestion(
+      world,
+      text,
+      scope === "ticket" ? "quantity" : "listing",
+      [listingName],
+    ),
+  ),
+);
+
+When(
+  "a visitor books the Pottery and the Kiln together, writing {string} for the Pottery and {string} for the Kiln",
+  step((world, pottery: string, kiln: string) =>
+    visitorBooksEachListingAnswering(world, [
+      ["Pottery", pottery],
+      ["Kiln", kiln],
+    ]),
+  ),
+);
+
+When(
+  "a visitor books 2 places on the {word}, writing {string} and {string}",
+  step(visitorBooksTicketsAnswering),
+);
+
+Then(
+  "the owner reads {string} for the Pottery and {string} for the Kiln on that booking",
+  step((world, pottery: string, kiln: string) =>
+    expectBookingPageIncludes(world, "Pottery", (q) => [
+      `${q} (Pottery) ${pottery}`,
+      `${q} (Kiln) ${kiln}`,
+    ]),
+  ),
+);
+
+Then(
+  "the owner reads {string} for ticket 1 and {string} for ticket 2 on the {word} booking",
+  step((world, first: string, second: string, listingName: string) =>
+    expectTicketAnswersOnPage(world, listingName, [first, second]),
+  ),
+);
+
+Then(
+  "the list download for {word} holds {string} and {string}",
+  step(async (world, listingName: string, first: string, second: string) => {
+    expect(await questionCellsInListDownload(world, listingName)).toEqual([
+      first,
+      second,
+    ]);
+  }),
+);
+
+When(
+  "the organiser edits the {word} answer on that booking to {string}",
+  step(organiserEditsLineAnswer),
+);
+
+Then(
+  "the booking page shows {string} for the {word} and notes that it was {string} at booking",
+  step((world, current: string, listingName: string, original: string) =>
+    expectBookingPageIncludes(world, listingName, (q) => [
+      `${q} (${listingName}) ${current}`,
+      `Changed. At order: "${original}".`,
+    ]),
+  ),
+);
+
+When(
+  "the organiser removes the Kiln from that booking without confirming its answers",
+  step((world) =>
+    organiserRemovesListingOnEdit(world, "Pottery", "Kiln", false),
+  ),
+);
+
+When(
+  "the organiser removes the Kiln from that booking and confirms deleting its answers",
+  step((world) =>
+    organiserRemovesListingOnEdit(world, "Pottery", "Kiln", true),
+  ),
+);
+
+Then(
+  "the organiser is told that a removed listing still has answers",
+  step((world) => {
+    assertStringIncludes(
+      ownerLastTold(world),
+      "A listing that you removed has answers.",
+    );
+  }),
+);
+
+Then(
+  "the booking page shows {string} for the {word} as no longer booked",
+  step((world, original: string, listingName: string) =>
+    expectBookingPageIncludes(world, "Pottery", (q) => [
+      `${q} (${listingName}) ${original}`,
+      "No longer in the order",
+    ]),
+  ),
+);
 Then(
   "a visitor booking the {word} is offered {string} with {word} and {word}",
   async function (

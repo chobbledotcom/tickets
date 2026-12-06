@@ -77,10 +77,10 @@ describeWithEnv("group scanner multi-ticket scans", { db: true }, () => {
         (entry) => entry.message,
       );
       assertArrayIncludes(messages, [
-        "Attendee checked in 2 tickets via scanner for 'Standard'",
+        "Customer checked in 2 tickets via scanner for 'Standard'",
       ]);
       assertArrayIncludes(messages, [
-        "Attendee checked in 1 ticket via scanner for 'Standard'",
+        "Customer checked in 1 ticket via scanner for 'Standard'",
       ]);
     });
 

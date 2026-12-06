@@ -122,10 +122,10 @@ export const EXPECTED: Record<string, string[]> = {
     "refusal: Page name does not match. Please type the exact page name to confirm deletion.",
   ],
   status: [
-    "list: Attendee statuses |  | Add status",
-    "new: Add attendee status | Add attendee status | Create status",
+    "list: Customer statuses |  | Add status",
+    "new: Add customer status | Add customer status | Create status",
     "actions: Delete status",
-    "delete: Delete attendee status | Delete attendee status | Name | Delete status",
+    "delete: Delete customer status | Delete customer status | Name | Delete status",
     "refusal: Name does not match. Please type the exact name to confirm deletion.",
   ],
   user: [

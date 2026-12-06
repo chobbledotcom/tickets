@@ -67,7 +67,7 @@ describe("ticketViewPage ticket cards", () => {
     ];
     const html = ticketViewPage(cards);
     // Duration 1 → a single day, not a range.
-    assertStringIncludes(html, "Booking Date: Monday 15 June 2026");
+    assertStringIncludes(html, "Date: Monday 15 June 2026");
     assert(!html.includes("15–"));
   });
 
@@ -136,7 +136,7 @@ describe("ticketViewPage ticket cards", () => {
     expectIncludesAll(html, [
       "/t/AABB0011CCDDEEF1/svg",
       "/t/AABB0011CCDDEEF2/svg",
-      "2 Tickets",
+      "2 items",
     ]);
   });
 
@@ -174,7 +174,7 @@ describe("ticketViewPage ticket cards", () => {
 
   test("shows Your Purchase heading for purchase_only listings", () => {
     const html = purchaseOnlyViewHtml();
-    assertStringIncludes(html, "Your Purchase");
+    assertStringIncludes(html, "Your order");
     assert(!html.includes("Ticket"));
   });
 
@@ -196,7 +196,8 @@ describe("ticketViewPage ticket cards", () => {
       },
     ];
     const html = ticketViewPage(cards);
-    assertStringIncludes(html, "2 Tickets");
+    assertStringIncludes(html, "2 items");
+    assertStringIncludes(html, "Your order");
     assert(!html.includes("Your Purchase"));
   });
 

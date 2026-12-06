@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * ProseMirror configuration for the rich markdown editor — the pure, DOM-free
  * half (`markdown-editor.ts` is the DOM shell).

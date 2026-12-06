@@ -167,7 +167,7 @@ describeWithEnv("calendar feed contracts", { db: true }, () => {
       body.startsWith(
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
           "PRODID:-//Chobble Tickets//EN\r\n" +
-          "X-WR-CALNAME:Tickets\r\nBEGIN:VEVENT\r\n",
+          "X-WR-CALNAME:Listings\r\nBEGIN:VEVENT\r\n",
       ),
     ).toBe(true);
     assertStringIncludes(body, "SUMMARY:Real person");

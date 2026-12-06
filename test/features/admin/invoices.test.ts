@@ -200,7 +200,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     const refused = await previewInvoice(attendeeId, 2);
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "This attendee has a new invoice. Cancel that invoice before you create another one.",
+      "This customer has a new invoice. Cancel that invoice before you create another one.",
       false,
     )(refused);
 
@@ -230,7 +230,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
   test("refuses to preview for an unknown attendee", async () => {
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "That attendee does not exist.",
+      "That customer does not exist.",
       false,
     )(await previewInvoice(999_999, 1));
   });
@@ -244,7 +244,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
 
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "This booking has no outstanding balance to invoice.",
+      "This order has no outstanding balance to invoice.",
       false,
     )(await previewInvoice(attendeeId, 1));
   });

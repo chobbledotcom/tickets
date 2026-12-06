@@ -7,13 +7,13 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
+import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import {
   getActiveEmailConfig,
   getEmailConfig,
   hostEmail,
 } from "#shared/email.ts";
-import { updateBusinessEmail } from "#shared/validation/email.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";

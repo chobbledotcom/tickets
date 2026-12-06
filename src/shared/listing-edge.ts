@@ -1,3 +1,4 @@
+// effects: pure
 /** The edge row a listing form input projects onto, with each optional field
  *  defaulted the way the form layer does. Shared by the listing save's edge
  *  validation and the catalog import so the defaults never drift. */

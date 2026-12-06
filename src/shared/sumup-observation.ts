@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Turns one fetched SumUp checkout into a typed provider read. Pure: the caller
  * fetches, and passes the facts to check the body against.
@@ -43,7 +44,7 @@ export type SumupCheckoutStatus = v.InferOutput<
 
 /** Normalized checkout shape consumed by the provider adapter. */
 export type SumupCheckout = {
-  /** Our generated checkout_reference — used as the session id throughout. */
+  /** The reference that SumUp returns to open the sealed checkout. */
   reference: string;
   /** SumUp checkout lifecycle status. */
   status: SumupCheckoutStatus;

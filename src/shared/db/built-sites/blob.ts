@@ -1,3 +1,4 @@
+// effects: pure
 import * as v from "valibot";
 import { isScheduledTaskKey } from "#shared/scheduled-keys.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";

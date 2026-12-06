@@ -4,7 +4,7 @@
  * CDN-cacheable — passes are deterministic for a given token + settings.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { notFoundResponse } from "#routes/response.ts";
 import {
   createTokenRoute,

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Split each order's modifier lines across the ticket cards that show its
  * bookings. A modifier leg belongs to the whole order, and a card is one

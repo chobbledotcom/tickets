@@ -1,3 +1,4 @@
+// effects: pure
 /** The modifier fields. The form derives from this one list, so the box order
  *  and the form values cannot drift from the record's write input. */
 

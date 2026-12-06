@@ -25,7 +25,7 @@ describe("adminListingsPage multi-booking link", () => {
     expectIncludesAll(adminListingsPage(listings, OWNER_SESSION), expectations);
 
   const expectNoMultiBookingLink = (listings: ListingWithCount[]) => {
-    assert(!expectListingsPageShows(listings).includes("Multi-booking link"));
+    assert(!expectListingsPageShows(listings).includes("Combined order link"));
   };
 
   const twoListings = [
@@ -52,7 +52,7 @@ describe("adminListingsPage multi-booking link", () => {
         testListingWithCount({ id: 1, name: "Listing A", slug: "ab12c" }),
         testListingWithCount({ id: 2, name: "Listing B", slug: "cd34e" }),
       ],
-      "Multi-booking link",
+      "Combined order link",
       "Listing A",
       "Listing B",
     );
@@ -67,7 +67,7 @@ describe("adminListingsPage multi-booking link", () => {
       ],
       OWNER_SESSION,
     );
-    expect(html.indexOf("Multi-booking link")).toBeGreaterThan(
+    expect(html.indexOf("Combined order link")).toBeGreaterThan(
       html.indexOf("Deactivated"),
     );
   });

@@ -47,7 +47,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       await expectHtmlResponse(
         response,
         200,
-        "Refund Attendee",
+        "Refund Customer",
         "John Doe",
         "type their name",
         "£5",

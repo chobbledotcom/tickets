@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { HeadingShell } from "#templates/components/heading-layout.tsx";

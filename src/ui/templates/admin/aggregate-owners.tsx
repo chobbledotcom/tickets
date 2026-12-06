@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The records that keep trigger-maintained running totals, declared once.
  * Each owner names its fields, its recalculate route, its nav route, and
@@ -13,8 +14,8 @@ import type { AnswerAggregateField } from "#db/questions/aggregates.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   driftedRowItems,
   type ExpectedActualItem,

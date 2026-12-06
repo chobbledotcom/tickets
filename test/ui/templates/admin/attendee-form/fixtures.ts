@@ -10,12 +10,10 @@ export const parsed = (
   overrides: Partial<ParsedAttendeeForm> = {},
 ): ParsedAttendeeForm => ({
   address: "",
-  adjustments: [null, null, null],
   dayCount: 1,
   email: "",
   lines: [attendeeFormLine()],
   name: "Test",
-  payments: [null, null, null],
   phone: "",
   returnUrl: "",
   special_instructions: "",
@@ -56,6 +54,7 @@ export const data = (
   });
 
 export const question = (): QuestionWithAnswers => ({
+  answerLevel: "booking",
   answers: [
     { active: true, id: 61, questionId: 6, sortOrder: 1, text: "Vegan" },
     { active: true, id: 62, questionId: 6, sortOrder: 2, text: "Standard" },
@@ -74,10 +73,13 @@ export const formData = (
   attendee: null,
   attendeeError: null,
   balanceNotice: null,
+  currency: "GBP",
   dateError: null,
   formError: null,
   hasDailyListings: false,
   hasMixedTimings: false,
+  holdsLineAnswers: false,
+  lineAnswerFields: [],
   lineWarnings: new Map(),
   mode: "create",
   packageNamesById: new Map([[10, "Weekend pass"]]),
@@ -87,7 +89,7 @@ export const formData = (
   selectedAnswerIds: [],
   selectedTextAnswers: new Map(),
   statuses: [],
-  taxEnabled: false,
+  taxPolicy: { mode: "none" },
   topWarnings: [],
   ...overrides,
 });

@@ -3,11 +3,11 @@ import { describe, it as test } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-// The question form's hint renders copy at module load, so the group must be
-// in place before the route module is imported — as the area loader
+// The question form renders catalog copy, so its groups must be loaded
+// before it renders — as the area loader
 // guarantees in production.
-await ensureMessageGroups(["common"]);
-const { answerTextForm, questionTextForm } = await import(
+await ensureMessageGroups(["common", "questions"]);
+const { answerTextForm, getQuestionTextForm } = await import(
   "#routes/admin/questions/forms.ts"
 );
 
@@ -16,7 +16,7 @@ const { answerTextForm, questionTextForm } = await import(
 // cases (not the whole admin-questions template suite) per mutant.
 describe("question/answer form field rendering", () => {
   test("questionTextForm renders the markdown text field with its placeholder", () => {
-    const html = questionTextForm.render();
+    const html = getQuestionTextForm().render();
     expectIncludesAll(html, [
       "Question text",
       "<textarea",
@@ -27,7 +27,7 @@ describe("question/answer form field rendering", () => {
   });
 
   test("questionTextForm requires both of its fields", () => {
-    const html = questionTextForm.render();
+    const html = getQuestionTextForm().render();
     // A question without text, or without a display type, must be refused by
     // the browser itself — dropping either `required` would let one through.
     expect(html).toMatch(/<textarea[^>]* required>/);
@@ -35,7 +35,7 @@ describe("question/answer form field rendering", () => {
   });
 
   test("questionTextForm renders the display-type select with mapped labels", () => {
-    const html = questionTextForm.render();
+    const html = getQuestionTextForm().render();
     expectIncludesAll(html, [
       "Display as",
       "<select",
@@ -44,6 +44,17 @@ describe("question/answer form field rendering", () => {
       '<option value="radio">Radio buttons</option>',
       '<option value="select">Select box</option>',
       '<option value="free_text">Free text</option>',
+    ]);
+  });
+
+  test("questionTextForm renders the Ask select from the catalog", () => {
+    const html = getQuestionTextForm().render();
+    expectIncludesAll(html, [
+      "Ask",
+      'name="answerLevel"',
+      '<option value="booking">One per order</option>',
+      '<option value="listing">One per listing</option>',
+      "Only a free-text question can ask once for each listing or item. You cannot change this after you add the question.",
     ]);
   });
 

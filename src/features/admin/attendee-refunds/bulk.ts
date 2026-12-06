@@ -234,7 +234,7 @@ const buildRefundAllResponse = async (
   }
 
   await logActivity(
-    `Bulk refund: all ${refundedCount} attendee(s) refunded for '${listing.name}'`,
+    `Bulk refund: all ${refundedCount} customer(s) refunded for '${listing.name}'`,
     listing.id,
   );
   return ok(`/admin/listing/${listing.id}`, t("success.all_refunded"));

@@ -79,7 +79,6 @@ export const pagePackage = (
 ): PagePackage =>
   sharedPagePackage(groupId, memberListingIds, {
     name: "Package",
-    slug: PKG_SLUG,
     ...overrides,
   });
 

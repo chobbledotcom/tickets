@@ -1,7 +1,11 @@
+// effects: pure
 import type { QuestionWithAnswers } from "#db/question-types.ts";
+import { answersOnLine } from "#db/questions/line-answers.ts";
 import { sort } from "#fp";
 import { t } from "#i18n";
 import { compareOptionalDates } from "#shared/attendee-list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { nonBlankLines } from "#shared/split.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type {
@@ -9,7 +13,6 @@ import type {
   AttendeeQuestionData,
   AttendeeTableOptions,
 } from "#templates/attendee-table/types.ts";
-import type { AttendeeTableRow } from "#types";
 
 /** Format a multi-line address for inline display. */
 export const formatAddressInline = (address: string): string => {
@@ -30,29 +33,42 @@ type AnswerParts = { texts: string[]; tooltips: string[] };
 type AnswerDisplay = { short: string; tooltip: string };
 
 const freeTextAnswerParts = (
-  attendeeId: number,
+  row: AttendeeTableRow,
   questionData: AttendeeQuestionData,
 ): AnswerParts => {
-  const textByQuestion = questionData.textAnswerMap?.get(attendeeId);
+  const textByQuestion = questionData.textAnswerMap?.get(row.attendee.id);
+  const lineAnswers = answersOnLine(
+    questionData.lineAnswerMap,
+    row.attendee.id,
+    requireValue(row.line, "A row with answers must show one booking line"),
+  );
   const texts: string[] = [];
   const tooltips: string[] = [];
   for (const question of questionData.questions) {
     if (question.displayType !== "free_text") continue;
-    const text = textByQuestion?.get(question.id);
-    if (!text) continue;
-    texts.push(text);
-    tooltips.push(`${question.text}: ${text}`);
+    const answered = [
+      textByQuestion?.get(question.id),
+      ...lineAnswers
+        .filter(({ questionId }) => questionId === question.id)
+        .map(({ text }) => text),
+    ];
+    for (const text of answered) {
+      if (!text) continue;
+      texts.push(text);
+      tooltips.push(`${question.text}: ${text}`);
+    }
   }
   return { texts, tooltips };
 };
 
-/** Build the answer text and tooltip shown for one attendee. */
+/** Build the answer text and tooltip shown on one row. */
 export const getAnswerDisplay = (
-  attendeeId: number,
+  row: AttendeeTableRow,
   questionData: AttendeeQuestionData,
   answerTextMap: Map<number, string>,
   answerQuestionMap: Map<number, string>,
 ): AnswerDisplay => {
+  const attendeeId = row.attendee.id;
   const answerIds = questionData.attendeeAnswerMap.get(attendeeId) ?? [];
   const answerTexts: string[] = [];
   const tooltipParts: string[] = [];
@@ -62,7 +78,7 @@ export const getAnswerDisplay = (
     if (text) answerTexts.push(text);
     if (text && questionText) tooltipParts.push(`${questionText}: ${text}`);
   }
-  const freeText = freeTextAnswerParts(attendeeId, questionData);
+  const freeText = freeTextAnswerParts(row, questionData);
   const short = [...answerTexts, ...freeText.texts].join(", ");
   return {
     short:

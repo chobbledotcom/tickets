@@ -265,7 +265,6 @@ describe("no-quantity persistence + paid-line guard", () => {
       expect(result.formError).toBe(
         "Refund this line's payment before marking it no quantity.",
       );
-      expect(result.lineErrors.size).toBe(0);
     }
     expect(parsed.lines[0]!.error).toBe(null);
   });

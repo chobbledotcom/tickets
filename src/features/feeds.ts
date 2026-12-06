@@ -11,7 +11,7 @@ import {
   getLogisticsAssignmentsForAttendees,
 } from "#db/logistics.ts";
 import { getNewsPostSummaries } from "#db/news-posts.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { identity, map, mapById, pipe } from "#fp";
 import type { CoreListingFields } from "#routes/api/public-listing.ts";
@@ -255,7 +255,7 @@ const eventUrl = (domain: string, attendee: Attendee): string =>
   `https://${domain}/admin/attendees/${attendee.id}`;
 
 const attendeeName = (attendee: Attendee): string =>
-  attendee.name || `Attendee ${attendee.id}`;
+  attendee.name || `Customer ${attendee.id}`;
 
 const buildVEvent = (opts: {
   attendee: Attendee;
@@ -348,7 +348,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
           "BEGIN:VCALENDAR",
           "VERSION:2.0",
           "PRODID:-//Chobble Tickets//EN",
-          `X-WR-CALNAME:${escapeIcs(settings.websiteTitle || "Tickets")}`,
+          `X-WR-CALNAME:${escapeIcs(settings.websiteTitle || "Listings")}`,
           ...events,
           "END:VCALENDAR",
         ].join("\r\n"),

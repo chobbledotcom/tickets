@@ -4,7 +4,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { getListingDayPrices } from "#db/listing-prices.ts";
-import { getAllListingOptions } from "#db/listings/catalog.ts";
+import { getAllListingLinkOptions } from "#db/listings/catalog.ts";
 import {
   createListing,
   getAllListings,
@@ -18,7 +18,8 @@ import {
   updateListing,
 } from "#db/listings/records.ts";
 import { PRICE_TYPE_BASE } from "#db/price-types.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
@@ -78,7 +79,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
   });
 
   describe("bounded name lookups", () => {
-    test("getAllListingOptions returns every listing's decrypted name and active flag through the narrow projection", async () => {
+    test("reads the listing choices and their sort fields, including inactive listings", async () => {
       const alpha = await createTestListing({
         maxAttendees: 10,
         name: "Alpha",
@@ -88,20 +89,20 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
 
       await withRequestContext(async () => {
         enableQueryLog();
-        const options = await getAllListingOptions();
+        const options = await getAllListingLinkOptions();
 
-        expect(options).toEqual([
-          { active: true, id: alpha.id, name: "Alpha" },
-          { active: false, id: beta.id, name: "Beta" },
+        expect(options).toMatchObject([
+          { active: true, id: alpha.id, name: "Alpha", sortOrder: 0 },
+          { active: false, id: beta.id, name: "Beta", sortOrder: 0 },
         ]);
         expect(getQueryLog().map((entry) => entry.sql)).toEqual([
-          "SELECT listing.id AS id, listing.name AS name, listing.active AS active FROM listings AS listing ORDER BY listing.id",
+          "SELECT listing.id AS id, listing.name AS name, listing.active AS active, listing.sort_order AS sortOrder, listing.listing_type AS listingType, listing.date AS date, listing.bookable_days AS bookableDays, listing.customisable_days AS customisableDays, listing.duration_days AS durationDays, listing.maximum_days_after AS maximumDaysAfter, listing.minimum_days_before AS minimumDaysBefore FROM listings AS listing ORDER BY listing.id",
         ]);
       });
     });
 
-    test("getAllListingOptions returns an empty list with no listings", async () => {
-      expect(await getAllListingOptions()).toEqual([]);
+    test("getAllListingLinkOptions returns an empty list with no listings", async () => {
+      expect(await getAllListingLinkOptions()).toEqual([]);
     });
 
     test("listingNamesByIds returns decrypted names only for the given ids", async () => {

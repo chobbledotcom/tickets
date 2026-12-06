@@ -325,3 +325,16 @@ export const requiredWorldValue = <Value>(
  * fields its helper reads. */
 export const worldWith = (fields: Partial<TicketsWorld>): TicketsWorld =>
   fields as TicketsWorld;
+
+/** Bind a `(world, ...args)` helper as a Cucumber step definition without
+ * repeating `function (this: TicketsWorld, ...)`. */
+export const step = <Args extends unknown[]>(
+  fn: (world: TicketsWorld, ...args: Args) => void | Promise<void>,
+): ((this: TicketsWorld, ...args: Args) => void | Promise<void>) => {
+  const handler = function (this: TicketsWorld, ...args: Args) {
+    return fn(this, ...args);
+  };
+  return Object.defineProperty(handler, "length", {
+    value: Math.max(0, fn.length - 1),
+  });
+};

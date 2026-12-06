@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Ends a Square payment link, and reads Square's delete answer into the one
  * event that answer proves.

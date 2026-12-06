@@ -71,7 +71,7 @@ describe("CLI describe", () => {
       "site-pages",
     ]);
     // The attendee resource describes only the create and the update verbs.
-    expect(doc.resources.attendees!.label).toBe("Attendee");
+    expect(doc.resources.attendees!.label).toBe("Customer");
     expect(doc.resources.attendees!.verbs).toEqual({
       create: { body: { kind: "server" } },
       update: { body: { kind: "server" } },
@@ -97,10 +97,11 @@ describe("CLI describe", () => {
     );
     expect(doc.resources.questions!.label).toBe("Question");
     expect(doc.resources.questions!.verbs.create).toEqual({
+      // The walker answers "unknown" for a picklist rather than guess.
       body: {
         fields: [
+          { name: "answer_level", required: false, type: "unknown" },
           { name: "assign_all", required: false, type: "boolean" },
-          // The walker answers "unknown" for a picklist rather than guess.
           { name: "display_type", required: true, type: "unknown" },
           { name: "text", required: true, type: "string" },
         ],

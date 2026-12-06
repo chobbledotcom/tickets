@@ -2,8 +2,8 @@ import { databaseHostFor } from "#db/host.ts";
 import { compact } from "#fp";
 import { requireEnv } from "#shared/env.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
-import { parseDateMs } from "#shared/now.ts";
 import { deleteFile, getBasename, listFiles } from "#shared/storage.ts";
+import { parseDateMs } from "#shared/time-constants.ts";
 
 /** Check if DB_URL points to a remote database */
 export const isRemoteDatabase = (): boolean =>

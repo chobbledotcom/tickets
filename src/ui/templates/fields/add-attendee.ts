@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin "add attendee" form. Builds on the public ticket fields (a manually
  * added booking is still a booking) but disables native autofill — the operator

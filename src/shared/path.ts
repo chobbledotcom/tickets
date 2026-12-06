@@ -1,3 +1,4 @@
+// effects: pure
 /** Remove trailing slashes from every non-root URL path. */
 export const normalizePath = (path: string): string => {
   let end = path.length;

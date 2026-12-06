@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The owner's read-only view of the external sources directory: every source,
  * the pattern it stores, and every link it holds.
@@ -28,7 +29,7 @@ export type ExternalSourceEntry = {
 
 /** The site's word for each kind of record a link can name. */
 const RECORD_KIND: Record<ExternalSourceLink["linkType"], string> = {
-  attendee: "Attendee",
+  attendee: "Customer",
   group: "Group",
   listing: "Listing",
   review: "Review",

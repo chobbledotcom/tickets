@@ -1,3 +1,4 @@
+// effects: pure
 /** The logistics-agent fields: the stored row, the write input, the codecs,
  *  the form, and the list columns all derive from this one list. */
 

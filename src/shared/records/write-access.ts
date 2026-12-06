@@ -1,8 +1,9 @@
+// effects: pure
 /** The fields one writer cannot set, from the site's features, demo mode,
  *  and the writer's role. Every write and every page form reads this one
  *  answer. */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { withoutKeys } from "#shared/fp-records.ts";

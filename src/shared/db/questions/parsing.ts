@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure parsing of submitted question answers from form data.
  *
@@ -9,9 +10,9 @@
 
 import type {
   Answer,
+  BookingAnswers,
   ParsedQuestionAnswers,
   QuestionWithAnswers,
-  TextAnswer,
 } from "#db/question-types.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
@@ -49,28 +50,13 @@ export const readQuestionAnswer = (
   return { answerId, status: "ok" };
 };
 
-/**
- * Curried answer parser shared by the public and admin flows. The loop and
- * per-answer lookup/validation live here once (over `readQuestionAnswer`);
- * the `optional` flag is the only policy difference between the two callers:
- *
- * - `{ optional: false }` (public booking) — every question must be answered
- *   with a valid option; the first missing/invalid one returns `ok: false`.
- * - `{ optional: true }` (admin edit) — unanswered or invalid questions are
- *   skipped. Supplied free text is still validated and can return `ok: false`.
- */
-type MutableParsedQuestionAnswers = {
-  answerIds: number[];
-  textAnswers: TextAnswer[];
-};
-
 /** Validate one question's submitted answer, recording any valid answer into
  * `parsed` and returning an error message (or null when valid, or skippable
  * because `optional`). */
 type AnswerParser = (
   form: URLSearchParams,
   question: QuestionWithAnswers,
-  parsed: MutableParsedQuestionAnswers,
+  parsed: BookingAnswers,
   optional: boolean,
 ) => string | null;
 
@@ -122,19 +108,30 @@ type QuestionAnswersParser = (
   questions: QuestionWithAnswers[],
 ) => ParsedQuestionAnswers;
 
+/**
+ * Curried answer parser shared by the public and admin flows. The loop and
+ * per-answer lookup/validation live here once (over `readQuestionAnswer`);
+ * the `optional` flag is the only policy difference between the two callers:
+ *
+ * - `{ optional: false }` (public booking) — every question must be answered
+ *   with a valid option; the first missing/invalid one returns `ok: false`.
+ * - `{ optional: true }` (admin edit) — unanswered or invalid questions are
+ *   skipped. Supplied free text is still validated and can return `ok: false`.
+ */
 export const parseQuestionAnswers =
   (opts: { optional: boolean }): QuestionAnswersParser =>
   (
     form: URLSearchParams,
     questions: QuestionWithAnswers[],
   ): ParsedQuestionAnswers => {
-    const parsed: MutableParsedQuestionAnswers = {
+    const parsed: { ok: true } & BookingAnswers = {
       answerIds: [],
+      ok: true,
       textAnswers: [],
     };
     for (const question of questions) {
       const error = parseQuestionAnswer(form, question, parsed, opts.optional);
       if (error) return { error, ok: false };
     }
-    return { ok: true, ...parsed };
+    return parsed;
   };

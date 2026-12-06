@@ -8,7 +8,7 @@ import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { dateToRange } from "#db/capacity.ts";
-import { getDb } from "#db/client.ts";
+import { requireOne } from "#db/client.ts";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import { sql } from "#db/sql.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -29,15 +29,11 @@ import { expectWriteRefused } from "#test-utils/db-helpers/refused-booking.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 
-/** Fetch raw start_at/end_at for an listing (getAttendeesRaw drops them). */
-const getRange = async (
-  listingId: number,
-): Promise<{ start_at: string; end_at: string }> => {
-  const res = await getDb().execute(
+/** Fetch raw start_at/end_at for a listing. */
+const getRange = async (listingId: number) =>
+  requireOne<{ start_at: string; end_at: string }>(
     sql`SELECT start_at, end_at FROM listing_attendees WHERE listing_id = ${listingId}`,
   );
-  return res.rows[0] as unknown as { start_at: string; end_at: string };
-};
 
 /** Assert the cart succeeded with one attendee per `[listingId, quantity]` pair,
  * each listing's first row holding that quantity. */

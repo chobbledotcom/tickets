@@ -1,3 +1,4 @@
+// effects: pure
 /** The unforgeable permit carried by every provider refund call. */
 
 import type { ProviderReader } from "#payment/provider-read.ts";

@@ -16,7 +16,7 @@ import {
 } from "#accounting/projection-sql.ts";
 import { LEDGER_ROW } from "#accounting/range.ts";
 import { eventGroup } from "#accounting/refs.ts";
-import { insertStatement, selectTransfersScope } from "#accounting/rows.ts";
+import { selectTransfersScope } from "#accounting/rows.ts";
 import { queryBatchPrimary, queryOnePrimary } from "#db/client.ts";
 import { and, coalesce, equal } from "#db/select/expression.ts";
 import { parseTaxPolicy } from "#db/settings/tax.ts";
@@ -26,13 +26,12 @@ import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
-import { taxCorrectionLegs } from "#shared/tax/corrections.ts";
+import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
   readTaxAssessments,
   type StoredTaxAssessment,
   taxAssessmentGuard,
   taxRevisionFence,
-  taxRevisionGroup,
   taxStateInsert,
 } from "#shared/tax/store.ts";
 import { reassessTax } from "#shared/tax/transitions.ts";
@@ -200,26 +199,9 @@ export const buildTaxSavePlan = async (
       transition.after.assessment.total - record.state.assessment.total;
     if (transition.kind === "unchanged") continue;
     changed = true;
-    const correction = await taxCorrectionLegs(
-      attendeeId,
-      record.bookingGroup,
-      transition.after.revision,
-      transition.before.assessment,
-      transition.after.assessment,
-      occurredAt,
-      "system",
+    after.push(
+      ...(await reassessmentStatements(record, transition, occurredAt)),
     );
-    after.push(...correction.map((leg) => insertStatement(leg, occurredAt)));
-    const revised: StoredTaxAssessment = {
-      ...record,
-      eventGroup: await taxRevisionGroup(
-        record.bookingGroup,
-        transition.after.revision,
-      ),
-      occurredAt,
-      state: transition.after,
-    };
-    after.push(await taxStateInsert(revised));
   }
   return {
     after,
@@ -233,4 +215,17 @@ export const buildTaxSavePlan = async (
       token,
     },
   };
+};
+
+/** The save plan, or null when the tax changes and `confirmedToken` is not the
+ *  token of the preview that showed the change. A caller with no preview to
+ *  confirm passes null. */
+export const confirmedTaxSavePlanOrNull = async (
+  attendeeId: number,
+  confirmedToken: string | null,
+): Promise<TaxSavePlan | null> => {
+  const plan = await buildTaxSavePlan(attendeeId);
+  return plan.preview.changed && plan.preview.token !== confirmedToken
+    ? null
+    : plan;
 };

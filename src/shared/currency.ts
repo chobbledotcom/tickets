@@ -1,46 +1,15 @@
+// effects: pure
 /**
- * Currency formatting utilities
- *
- * Uses Intl.NumberFormat to format prices with correct decimal places
- * and currency symbols. Reads the currency code directly from settings.
+ * Currency formatting utilities.
+ * Reads the active site currency from the loaded settings snapshot.
  */
 
-import { settings } from "#db/settings.ts";
-import { lazyRef } from "#fp";
-
-type CurrencyFormat = {
-  code: string;
-  divisor: number;
-  formatter: Intl.NumberFormat;
-  places: number;
-};
-
-const [getCachedCurrencyFormat, setCachedCurrencyFormat] =
-  lazyRef<CurrencyFormat | null>(() => null);
-
-const currencyFormat = (code: string): CurrencyFormat => {
-  const cached = getCachedCurrencyFormat();
-  if (cached?.code === code) return cached;
-  const places = new Intl.NumberFormat("en", {
-    currency: code,
-    style: "currency",
-  }).resolvedOptions().minimumFractionDigits;
-  if (places === undefined) {
-    throw new Error(`Intl omitted currency decimal places for ${code}`);
-  }
-  const format = {
-    code,
-    divisor: 10 ** places,
-    formatter: new Intl.NumberFormat("en", {
-      currency: code,
-      style: "currency",
-      trailingZeroDisplay: "stripIfInteger",
-    }),
-    places,
-  };
-  setCachedCurrencyFormat(format);
-  return format;
-};
+import { settingsRead as settings } from "#db/settings/read.ts";
+import {
+  currencyFormat,
+  formatMinorUnits,
+  minorUnitsIn,
+} from "#shared/currency-format.ts";
 
 /** Get the number of decimal places for a currency code */
 export const getDecimalPlaces = (currencyCode: string): number =>
@@ -55,12 +24,7 @@ export const getDecimalPlaces = (currencyCode: string): number =>
 export const formatCurrency = (
   minorUnits: number | string,
   currency: string = settings.currency,
-): string => {
-  const { divisor, formatter } = currencyFormat(currency);
-  // A negative zero carries no meaning and formats with a minus sign.
-  const amount = Number(minorUnits);
-  return formatter.format(amount === 0 ? 0 : amount / divisor);
-};
+): string => formatMinorUnits(currency)(Number(minorUnits));
 
 /** Format a signed change in minor units. Positive value is added, negative
  * value is removed, and zero has no misleading sign. */
@@ -83,10 +47,7 @@ export const formatSignedCurrency = (
 export const toMinorUnits = (
   majorUnits: number,
   currency: string = settings.currency,
-): number => {
-  const { divisor } = currencyFormat(currency);
-  return Math.round(majorUnits * divisor);
-};
+): number => minorUnitsIn(currency)(majorUnits);
 
 /**
  * Convert minor units to major units string for form display.

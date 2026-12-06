@@ -20,14 +20,12 @@
  */
 
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
-import { type Browser, chromium, type Page } from "playwright";
-import { config } from "#e2e/config.ts";
-import { sumup } from "#e2e/providers/sumup.ts";
+import { describe, it as test } from "@std/testing/bdd";
 import {
-  browserLaunchOptions,
-  withStrictBrowserTimeouts,
-} from "#scripts/browser-options.ts";
+  withContractBrowser,
+  withRoutedCheckoutPage,
+} from "#e2e/providers/routed-page.ts";
+import { sumup } from "#e2e/providers/sumup.ts";
 
 const DECLINE_URL = "https://checkout.sumup.com/pay/canned-decline";
 
@@ -54,50 +52,28 @@ const CANNED_CHECKOUT = `<!doctype html>
     });
 </script>`;
 
-/** Open the canned checkout on the SumUp origin and hand the page over. */
-const withCannedCheckout = async <T>(
-  browser: Browser,
-  run: (page: Page) => Promise<T>,
-): Promise<T> => {
-  const page = await browser.newPage();
-  withStrictBrowserTimeouts(page);
-  try {
-    await page.route("**/*", (route) =>
-      route.fulfill({ body: CANNED_CHECKOUT, contentType: "text/html" }),
-    );
-    await page.goto(DECLINE_URL);
-    return await run(page);
-  } finally {
-    await page.close();
-  }
-};
-
 describe("SumUp decline banner browser contract", () => {
-  let browser: Browser;
-
-  beforeAll(async () => {
-    browser = await chromium.launch(
-      browserLaunchOptions(true, config.chromiumExecutable),
-    );
-  });
-
-  afterAll(async () => {
-    await browser.close();
-  });
-
   test("fails at once with the true cause when the page declines", async () => {
-    await withCannedCheckout(browser, async (page) => {
-      const startedAt = Date.now();
-      const paying = sumup.payHostedCheckout(page, {
-        baseUrl: "http://127.0.0.1:1",
-        secrets: {},
-        serverLogPath: "unreached-by-the-decline-path.log",
-      });
+    await withContractBrowser((browser) =>
+      withRoutedCheckoutPage(
+        browser,
+        DECLINE_URL,
+        (route) =>
+          route.fulfill({ body: CANNED_CHECKOUT, contentType: "text/html" }),
+        async (page) => {
+          const startedAt = Date.now();
+          const paying = sumup.payHostedCheckout(page, {
+            baseUrl: "http://127.0.0.1:1",
+            secrets: {},
+            serverLogPath: "unreached-by-the-decline-path.log",
+          });
 
-      await expect(paying).rejects.toThrow(/says "Payment Declined"/);
-      // Well inside the 30-second watch window: the point is "at once",
-      // not another timeout.
-      expect(Date.now() - startedAt).toBeLessThan(10_000);
-    });
+          await expect(paying).rejects.toThrow(/says "Payment Declined"/);
+          // Well inside the 30-second watch window: the point is "at once",
+          // not another timeout.
+          expect(Date.now() - startedAt).toBeLessThan(10_000);
+        },
+      ),
+    );
   });
 });

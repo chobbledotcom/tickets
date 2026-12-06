@@ -6,7 +6,7 @@ import {
   getItemTargetsForReviews,
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   itemTargetOf,
   type WireItem,
@@ -63,9 +63,10 @@ const inputForCreate = (
     return errorResult(featureOffMessage("externalSources"));
   }
   const link = externalLinkReference(body);
-  return link.ok
-    ? okResult({ ...input.value, externalLink: link.value })
-    : link;
+  if (!link.ok) return link;
+  return link.value === undefined
+    ? input
+    : okResult({ ...input.value, externalLink: link.value });
 };
 
 export const reviewApiRoutes = recordApi<

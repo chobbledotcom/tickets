@@ -1,3 +1,4 @@
+// effects: pure
 import { reduce, requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import {

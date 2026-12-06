@@ -143,7 +143,7 @@ describe("TaxSaveFields", () => {
     expectIncludesAll(html, [
       'name="taxPreview"',
       'value="tok-1"',
-      "Your Tax settings changed. Save this attendee to apply them",
+      "Your Tax settings changed. Save this customer to apply them",
       "Amount",
       "Saved now",
       "After you save",
@@ -167,7 +167,7 @@ describe("TaxSaveFields", () => {
     );
     assertStringIncludes(
       html,
-      "This booking already uses your current Tax settings",
+      "This order already uses your current Tax settings",
     );
   });
 });

@@ -1,13 +1,10 @@
+// effects: pure
 /**
  * An attendee's answers as the admin reads them, with a note wherever an
  * answer or its wording differs from the booking.
  */
 
-import type {
-  BookedAnswer,
-  QuestionWithAnswers,
-  SelectedQuestionAnswers,
-} from "#db/question-types.ts";
+import type { BookedAnswer } from "#db/question-types.ts";
 import { t } from "#i18n";
 import { flatText } from "#shared/flat-text.ts";
 
@@ -100,36 +97,9 @@ const bookedRow = (row: BookedAnswer): AnswerRow[] => {
   ];
 };
 
-/** The answer an attendee with no record gives now, or null for none. */
-const currentAnswer = (
-  question: QuestionWithAnswers,
-  selected: SelectedQuestionAnswers,
-): string | null => {
-  if (question.displayType === "free_text") {
-    // A free-text question the attendee left blank has no entry.
-    return selected.selectedTextAnswers.get(question.id) ?? null;
-  }
-  const picks = question.answers.filter((answer) =>
-    selected.selectedAnswerIds.includes(answer.id),
-  );
-  return picks.length === 0 ? null : picks.map((a) => a.text).join(", ");
-};
-
-const currentRow =
-  (selected: SelectedQuestionAnswers) =>
-  (question: QuestionWithAnswers): AnswerRow[] => {
-    const answer = currentAnswer(question, selected);
-    return answer === null
-      ? []
-      : [{ answer, notes: [], question: flatText(question.text) }];
-  };
-
-/** Every answered question, and every answer that differs from the booking.
- * An attendee with no record of its booking shows its answers with no notes. */
-export const answerRows = (selected: SelectedQuestionAnswers): AnswerRow[] =>
-  selected.atBooking.length > 0
-    ? selected.atBooking.flatMap(bookedRow)
-    : selected.questions.flatMap(currentRow(selected));
+/** Every answered question, and every answer that differs from the booking. */
+export const answerRows = (atBooking: readonly BookedAnswer[]): AnswerRow[] =>
+  atBooking.flatMap(bookedRow);
 
 /** The line the edit form shows under each changed question, by question id. */
 export const atBookingHints = (

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The shape of the app prefix declaration, and the fold that turns it into
  * the maps the app reads.

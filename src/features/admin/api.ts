@@ -12,7 +12,7 @@ import { listingAttributeOptions } from "#db/attributes.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
 import { attributeApiRoutes } from "#routes/admin/api-attributes.ts";
@@ -29,7 +29,6 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
@@ -51,10 +50,9 @@ import type {
   HydratedRows,
 } from "#shared/rest/crud-api-types.ts";
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi, recordJsonDeletePolicy } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { AdminListing, Listing, ListingWithCount } from "#types";
+import type { AdminListing, ListingWithCount } from "#types";
 import { handleCreateAttendee, toApiAttendee } from "./api-attendees.ts";
 import { handleUpdateAttendee } from "./api-attendees-update.ts";
 import { bodyToCreateInput, bodyToUpdateInput } from "./api-listing-body.ts";
@@ -190,11 +188,7 @@ const prepareApiListingJoins: CrudSideEffectValidate<
   };
 };
 
-const listingApiRoutes = recordApi<
-  typeof ADMIN_API_RESOURCES.listings,
-  RecordShapeOf<Listing, ListingInput, ListingWithCount>,
-  PreparedListingJoins
->(listingRecord, {
+const listingApiRoutes = recordApi(listingRecord, {
   customHandlers: {
     attendees: handleListingAttendees,
     deactivate: toggleActiveRoute(false),

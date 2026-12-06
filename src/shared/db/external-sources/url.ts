@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The address a source's pattern gives one record.
  *

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Re-validate a signed order's package structure and per-line pricing against
  * the CURRENT database. A member added/removed, a price/quantity edited, or a
@@ -128,7 +129,6 @@ export const orderEdgeDriftedFromFacts = (
     childrenByParentId,
     listings: topLevel,
     packages,
-    slugs: [],
     standaloneListingIds,
   });
   return edgeDrifted(tree, intent.items, intent.allocations ?? []);

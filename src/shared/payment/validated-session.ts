@@ -5,12 +5,12 @@ import {
 } from "#payment/provider-reference.ts";
 import { isResourceId } from "#payment/resource-id.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { extractSessionMetadata } from "#shared/payment-helpers.ts";
 import type {
   PaymentProviderType,
   SessionMetadata,
   ValidatedPaymentSession,
 } from "#shared/payments.ts";
+import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import { isPaymentProvider, isRecord } from "#types";
 
 /**
@@ -19,24 +19,26 @@ import { isPaymentProvider, isRecord } from "#types";
  * to refund. Only it can carry an observed subscription. A paid subscription
  * session with no charge reference throws at the boundary.
  */
-export type SessionRejection = {
-  metadata: SessionMetadata;
-} & (
-  | {
-      createdAt?: string;
-      reason: "malformed_charge";
-      subscription?: ValidatedPaymentSession["subscription"];
-      paymentReference: string;
-      provider: PaymentProviderType;
-      refundable: boolean;
-      sessionId: string;
-    }
-  | {
-      provider: PaymentProviderType;
-      reason: "blank_reference";
-      sessionId: string;
-    }
-);
+export type SessionRejection = Pick<
+  ValidatedPaymentSession,
+  "metadata" | "replaceOrder"
+> &
+  (
+    | {
+        createdAt?: string;
+        reason: "malformed_charge";
+        subscription?: ValidatedPaymentSession["subscription"];
+        paymentReference: string;
+        provider: PaymentProviderType;
+        refundable: boolean;
+        sessionId: string;
+      }
+    | {
+        provider: PaymentProviderType;
+        reason: "blank_reference";
+        sessionId: string;
+      }
+  );
 
 /** A rejection that still names a real provider charge. */
 export type MalformedRejection = Extract<

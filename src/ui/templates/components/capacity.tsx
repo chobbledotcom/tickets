@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one shared capacity meter: "count / max — n remain", plus the single
  * place the 90% warning threshold and the seats-left maths live.

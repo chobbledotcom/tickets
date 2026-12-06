@@ -258,7 +258,6 @@ describe("two-worker claim ownership data", () => {
     expect(decideClaim(w2Claim, REQUEST, W2_WRITTEN)).toEqual({ kind: "held" });
     expect(decideClaim(w2Claim, REQUEST, FAR_FUTURE)).toEqual({
       kind: "resume",
-      resuming: w2Claim,
     });
   });
 });

@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * "The chosen address differs from what's typed" notice — when a postcode

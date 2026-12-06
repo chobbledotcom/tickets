@@ -12,6 +12,7 @@
  */
 
 import { settings } from "#db/settings.ts";
+import { isSupportEnabled } from "#shared/admin-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatTimeAgo } from "#shared/dates.ts";
 import { getEnv } from "#shared/env.ts";
@@ -20,8 +21,9 @@ import {
   resolveMessageEmailConfig,
 } from "#shared/inbound-message.ts";
 import { SUPPORT_FORM_NAG_DAYS } from "#shared/limits.ts";
-import { DAY_MS, nowMs } from "#shared/now.ts";
+import { nowMs } from "#shared/now.ts";
 import { getAdminEmailAddress } from "#shared/superuser.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 
 /**
@@ -41,9 +43,6 @@ export const getSupportPageText = (): string | null => {
   if (!legacy?.trim()) return null;
   return legacy.replace(/\\n/g, "\n");
 };
-
-/** The Support feature is available when ADMIN_EMAIL_ADDRESS is set and valid. */
-export const isSupportEnabled = (): boolean => getAdminEmailAddress() !== null;
 
 /**
  * Whether the support form can be shown and accept submissions: the feature is

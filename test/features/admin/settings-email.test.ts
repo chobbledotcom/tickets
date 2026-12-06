@@ -35,7 +35,9 @@ const TEST_FORM_URL =
  * The story owns what the owner is told; these own where they land. */
 const readyToSendATest = async (): Promise<void> => {
   const { settings } = await import("#db/settings.ts");
-  const { updateBusinessEmail } = await import("#shared/validation/email.ts");
+  const { updateBusinessEmail } = await import(
+    "#db/settings/business-email.ts"
+  );
   await settings.update.email.provider("resend");
   await settings.update.email.apiKey("re_test_key");
   await settings.update.email.fromAddress("from@test.com");

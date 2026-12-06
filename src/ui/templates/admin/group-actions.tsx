@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Form-page templates for the group-wide actions: Duplicate Group, Deactivate
  * Group, and Reactivate Group. The duplicate-group form embeds a JSON payload
@@ -6,7 +7,7 @@
  * preview as the user types.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";

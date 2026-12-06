@@ -31,6 +31,7 @@ const renderForm = (
   String(
     TicketPageForm({
       addOns: undefined,
+      answerLines: () => [],
       dates: undefined,
       dayCounts: [],
       durationDays: 1,
@@ -152,6 +153,7 @@ describe("ticketPage — fields & form", () => {
     ];
     const questions = [
       {
+        answerLevel: "booking" as const,
         answers: [
           {
             active: true,
@@ -319,7 +321,7 @@ describe("ticketPage — fields & form", () => {
     const html = ticketPage({ listings, slugs: ["ab12c"] });
     expect(hasInputWithValue(html, "quantity1", "1")).toBe(true);
     assert(!html.includes("<select"));
-    assert(!html.includes("Select Tickets"));
+    assert(!html.includes("Select items"));
   });
 
   test("shows quantity selector for single listing with max quantity above 1", () => {
@@ -333,11 +335,7 @@ describe("ticketPage — fields & form", () => {
       }),
     ];
     const html = ticketPage({ listings, slugs: ["ab12c"] });
-    expectIncludesAll(html, [
-      "<select",
-      'name="quantity1"',
-      "Number of Tickets",
-    ]);
+    expectIncludesAll(html, ["<select", 'name="quantity1"', "Quantity"]);
     expect(hasInputWithValue(html, "quantity1", "1")).toBe(false);
     assert(!html.includes("ticket-listings"));
   });
@@ -363,7 +361,7 @@ describe("ticketPage — fields & form", () => {
     expectIncludesAll(html, [
       "<select",
       '<form action="/ticket/ab12c+cd34e" autocomplete="off" method="POST">',
-      '<fieldset class="ticket-listings"><legend>Select Tickets</legend>',
+      '<fieldset class="ticket-listings"><legend>Select items</legend>',
       'formaction="/calculate/ab12c+cd34e"',
     ]);
   });
@@ -381,7 +379,7 @@ describe("ticketPage — fields & form", () => {
     ];
     const html = ticketPage({ listings, slugs: ["ab12c", "cd34e"] });
     expect(hasInputWithValue(html, "quantity1", "1")).toBe(true);
-    assert(!html.includes("Select Tickets"));
+    assert(!html.includes("Select items"));
   });
 
   test("does not group package rows as independent listings", () => {

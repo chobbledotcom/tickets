@@ -135,6 +135,16 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
   refuses an expiry outside that range. A value outside it stops the server at
   startup. SumUp closes its own hosted page after 30 minutes, so it reads
   nothing here.
+  A shorter window does not change the expiry of an existing Stripe checkout.
+  The site retains sealed Stripe orders for five days.
+  An interrupted refund can continue from the saved payment records.
+- `PRUNE_PAYMENTS_RETENTION_DAYS` - Optional positive whole number (default
+  `90`). The number of days that the prune task keeps a finished payment
+  record. A provider retries a payment callback for up to three days, so a
+  value below `3` stops the server at startup. A payment record must also
+  outlive the sealed Stripe order, which the site keeps for five days. Thus a
+  value of `3` or `4` runs as `5`. Earlier releases accepted `3` and `4`, so a
+  site that sets one of them still starts.
 - `DEBUG_KEY` - Optional diagnostic key. `GET /health` returns a plain `Up :)`
   by default; a request with a matching `X-Debug-Key` header instead returns
   JSON build diagnostics (commit, build timestamp, server time) — non-private

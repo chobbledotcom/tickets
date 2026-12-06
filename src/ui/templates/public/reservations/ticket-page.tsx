@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Ticket page — register for one or more listings.
  *
@@ -23,12 +24,14 @@ import {
   explicitStandaloneIds,
   type PagePackage,
 } from "#booking/page-packages.ts";
+import { shownListingIds } from "#booking/tree.ts";
+import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ctxStandInNames } from "#shared/package-privacy.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Layout } from "#templates/layout.tsx";
@@ -53,6 +56,7 @@ import {
   splitChildQuestions,
 } from "./day-config.ts";
 import { TicketPageForm, TicketPageHeader } from "./form.tsx";
+import { pageAnswerLines } from "./line-questions.tsx";
 import { buildPageListingRows } from "./listing-rows.ts";
 import { ticketPageHeadExtra } from "./og-tags.ts";
 import type { TicketPageOptions } from "./types.ts";
@@ -119,11 +123,11 @@ const cartConflicts = (
   cartDateItems: readonly CartDateItem[],
   listings: TicketListing[],
   packages: readonly PagePackage[],
-  childrenByParentId: Map<number, TicketListing[]> | undefined,
+  childrenByParentId: Map<number, TicketListing[]>,
   shownListingIds: ReadonlySet<number>,
 ): string[] => {
   const concealed = ctxStandInNames({
-    childrenByParentId: childrenByParentId ?? new Map(),
+    childrenByParentId,
     packages,
   }).byListingId;
   return cartConflictMessages({
@@ -165,7 +169,7 @@ export const ticketPage = ({
   addOns,
   promoCodesEnabled,
   renewal,
-  childrenByParentId,
+  childrenByParentId = new Map(),
   childDatesById,
   groupRemainingByGroupId = new Map(),
   groupIdsByListingId = new Map(),
@@ -183,7 +187,6 @@ export const ticketPage = ({
     childrenByParentId,
     listings,
     packages,
-    slugs,
     standaloneListingIds: explicitStandaloneIds(
       listings.map((info) => info.listing),
       packages,
@@ -254,7 +257,7 @@ export const ticketPage = ({
   // A package page shows one "number of packages" selector plus read-only member
   // rows (each ×its fixed quantity); a mixed page shows each package as a titled
   // section above the per-listing controls.
-  const listingRows = buildPageListingRows({
+  const listingArea = buildPageListingRows({
     attributesByListing,
     childCtx,
     hideQuantity,
@@ -314,16 +317,23 @@ export const ticketPage = ({
         <TicketPageForm
           actionUrl={actionUrl}
           addOns={addOns}
+          answerLines={once(() =>
+            pageAnswerLines({
+              childrenByParentId,
+              hideQuantity,
+              listings,
+              packageLimits,
+              prefill,
+              quantityMaxFor: listingArea.quantityMaxFor,
+              tree,
+            }),
+          )}
           cartConflicts={cartConflicts(
             cartDateItems,
             listings,
             packages,
             childrenByParentId,
-            new Set(
-              tree.nodes
-                .filter((node) => node.visibility === "SHOWN")
-                .map((node) => node.listingId),
-            ),
+            shownListingIds(tree.nodes),
           )}
           dates={dates}
           dayCountPriceFor={dayCountPriceFor}
@@ -335,7 +345,7 @@ export const ticketPage = ({
           hideQuantity={hideQuantity}
           isPackage={singlePackagePage}
           isSingleListing={isSingleListing}
-          listingRows={listingRows}
+          listingRows={listingArea.html}
           prefill={prefill}
           promoCodesEnabled={promoCodesEnabled}
           questionListingMap={questionListingMap}

@@ -168,7 +168,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
       attendee.id,
       "No Hook Press",
       "webhooks",
-      "This attendee has no webhook to send",
+      "This customer has no webhook to send",
     );
   });
 

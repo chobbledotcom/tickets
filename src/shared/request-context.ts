@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one request context. One AsyncLocalStorage frame carries the facts a
  * request sets once at the boundary and reads anywhere below it (#2280).
@@ -9,7 +10,7 @@
  * accessors fall back to the ambient default and mutators write nothing.
  */
 
-import type { QueryLogState } from "#db/query-log.ts";
+import type { QueryLogState } from "#db/query-log-read.ts";
 import type { AuditState } from "#db/settings-audit.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
@@ -205,6 +206,9 @@ export const getRequestTrace = requestField((store) => store.trace, null);
 
 /** Get the current request's iframe mode */
 export const getIframeMode = requestField((store) => store.iframe, false);
+
+/** Get the most recently generated CSRF token for synchronous JSX rendering. */
+export const getCurrentCsrfToken = requestField((store) => store.csrfToken, "");
 
 /** The live request's effective domain, or undefined when no request is being
  *  served or the request has not seeded its domain yet. */

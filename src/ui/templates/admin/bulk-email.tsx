@@ -302,7 +302,6 @@ export type BulkEmailPreviewState = {
   targetLabel: string;
   /** Audience description (omitted for single-listing sends). */
   audienceDescription?: string | undefined;
-  recipientCount: number;
   skippedCount: number;
   sendableCount: number;
   /** The exact addresses that will be emailed, for copying. */

@@ -8,7 +8,7 @@
  * deliver to the business email, reply to the submitter, anti-spoof — is here.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   deliverMessage,
@@ -19,13 +19,6 @@ import {
   parseEmail,
   type ValidEmail,
 } from "#shared/validation/email.ts";
-
-/**
- * Whether the public contact form should be rendered and accept submissions:
- * the owner enabled it and a business email is set. Botpoison is not required.
- */
-export const isContactFormActive = (): boolean =>
-  settings.contactFormEnabled && settings.businessEmail !== "";
 
 /** Warning prepended when the submitter claimed an address on the owner's own
  * business email host. */

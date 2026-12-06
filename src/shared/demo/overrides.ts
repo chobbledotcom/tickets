@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Demo-mode form overrides: which fields get sample values, and the helpers
  * that swap submitted values for samples when demo mode is on.

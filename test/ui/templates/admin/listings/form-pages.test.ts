@@ -44,6 +44,7 @@ describe("adminListingNewPage", () => {
       "Add Listing",
       'name="name"',
       'name="maxAttendees"',
+      'name="bookNowText"',
       'name="thankYouUrl"',
       'name="unitPrice"',
       // The generic form uses the neutral item vocabulary.
@@ -123,7 +124,7 @@ describe("adminListingNewPage", () => {
           "Tickets &amp; Pricing",
           "Ticket price",
           "Max tickets per purchase",
-          "Displayed to attendees on the ticket page",
+          "Displayed to customers on the ticket page",
         ],
         templateId: "one-off-event",
       },

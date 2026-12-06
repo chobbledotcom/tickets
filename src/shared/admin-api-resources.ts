@@ -12,7 +12,10 @@
 
 import * as v from "valibot";
 
-import { QuestionDisplayTypeSchema } from "#db/question-types.ts";
+import {
+  QuestionAnswerLevelSchema,
+  QuestionDisplayTypeSchema,
+} from "#db/question-types.ts";
 import {
   CreateExternalLinkBodySchema,
   ExternalSourceLinkRowSchema,
@@ -101,11 +104,12 @@ export const AttributeRowSchema = v.looseObject({
 
 export type AdminApiAttribute = v.InferOutput<typeof AttributeRowSchema>;
 
-/** One question as the admin API answers with it: the decrypted text, the
- *  display type, the assign-all switch, and its answers in display order. Each
- *  answer carries its selection total. A question's display name is its text,
- *  so the row carries no separate name. */
+/** One question as the admin API answers with it. The row holds the decrypted
+ *  text, the display type, the answer level, the assign-all switch, and the
+ *  answers in display order. Each answer carries its selection total. A
+ *  question's display name is its text, so the row has no separate name. */
 export const QuestionRowSchema = v.looseObject({
+  answer_level: QuestionAnswerLevelSchema,
   answers: v.array(AnswerRowSchema),
   assign_all: v.boolean(),
   display_type: QuestionDisplayTypeSchema,
@@ -194,7 +198,8 @@ export const AttendeeRowSchema = v.looseObject({
 export const OptionBodySchema = v.object({ text: v.string() });
 /** A question create requires the text and the display type, the same two
  *  fields the question form requires. The assign-all switch is optional and
- *  defaults to off. The docs of a question and of a source read these body
+ *  defaults to off. The answer level is optional and defaults to booking.
+ *  The docs of a question and of a source read these body
  *  schemas, because the docs of both do not know the viewer. */
 const questionApi = fieldBodySchemas(QUESTION_FIELDS);
 export type AdminApiCreateQuestionBody = ApiBody<
@@ -245,16 +250,17 @@ export type AdminApiChild = {
 
 /** The id param a resource's routes use: the label lowercased plus "Id"
  *  ("Attribute" answers "attributeId"). */
-export const adminApiIdParam = (label: string): string =>
-  `${label.toLowerCase()}Id`;
+export const adminApiIdParam = (label: string, idParam?: string): string =>
+  idParam ?? `${label.toLowerCase()}Id`;
 
 /** Whether a custom route's subpath names the resource's id param. A route
  *  without it ("lookup", "contact") is not about one row, so a call passes no
  *  id. */
 export const adminApiCustomRouteTakesId = (
-  entry: Pick<AdminApiResource, "label">,
+  entry: Pick<AdminApiResource, "label" | "idParam">,
   route: Pick<AdminApiCustomRoute, "subpath">,
-): boolean => route.subpath.includes(`:${adminApiIdParam(entry.label)}`);
+): boolean =>
+  route.subpath.includes(`:${adminApiIdParam(entry.label, entry.idParam)}`);
 
 /** A server-side custom route declared for the docs and the route keys. */
 export type AdminApiCustomRoute = {
@@ -293,8 +299,12 @@ export type AdminApiResource = {
   feature?: AdminFeatureKey;
   /** The write fields of a resource whose only write keys are its field list. */
   fields?: FieldSpecs;
+  /** The id param this resource's routes use. A resource whose display label
+   *  does not name its route param sets this. */
+  idParam?: string;
   /** The display name the server logs and confirms with ("Attribute"). The
-   *  single-envelope key and the id param name derive from it lowercased. */
+   *  single-envelope key and, without an override, the id param name derive
+   *  from it lowercased. */
   label: string;
   /** Absent on a create-only resource that serves no collection route. */
   listSchema?: v.GenericSchema;
@@ -341,10 +351,11 @@ export const ADMIN_API_RESOURCES = {
     updateBodySchema: attendeeStatusApi.bodies.update,
   },
   attendees: {
+    idParam: "attendeeId",
     // The create and the update are the standard routes this surface serves.
     // A booking needs the server's full validation, so the table declares no
     // client body schema. The server owns the request shape.
-    label: "Attendee",
+    label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),

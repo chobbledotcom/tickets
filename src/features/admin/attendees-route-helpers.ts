@@ -1,8 +1,4 @@
 import type { TicketPair } from "#booking/ticket-moves.ts";
-import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#db/attendees/notification-flags.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeOrNull, getFirstBooking } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
@@ -36,6 +32,10 @@ import { htmlResponse } from "#routes/response.ts";
 import { formGuardAt, formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
 import { findByIdThen } from "#shared/find-by-id.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
@@ -338,6 +338,7 @@ const defineAttendeeActions = <
  * once. Its route loader and page visibility then share that decision. */
 export const attendeeActions = defineAttendeeActions({
   delete: attendeeAction("delete"),
+  "delete-hidden-answers": attendeeAction("delete-hidden-answers"),
   "payment-review": scopedAction(
     "attendee",
     loadPaymentReviewActionData,

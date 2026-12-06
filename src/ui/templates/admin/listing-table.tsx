@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin listings tables: column definitions, cell renderers, and the
  * composition helpers the dashboard, listings index, and group detail page use.
@@ -11,7 +12,7 @@
  * because the detail page is staff-only.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";

@@ -1,3 +1,4 @@
+import { hiddenAnswersVerification } from "#scripts/verify-models/hidden-answers-registration.ts";
 import type { corruptSplitData } from "#scripts/verify-models/largest-remainder-split.ts";
 import { modalLifecycleVerification } from "#scripts/verify-models/modal-lifecycle-registration.ts";
 import {
@@ -9,8 +10,6 @@ import {
 } from "#scripts/verify-models/spec.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
-const vat = dataFrom(() => import("#scripts/verify-models/vat.ts"));
-const square = dataFrom(() => import("#scripts/verify-models/square.ts"));
 const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
 const review = dataFrom(() => import("#scripts/verify-models/review.ts"));
 const split = dataFrom(
@@ -72,6 +71,25 @@ const MODAL_FOCUS_CONTROLS = [
     "stuckFocusData",
   ],
 ] as const;
+const SQUARE_LINK_END_CONTROLS = [
+  ["a payable link without its handle", "step", "corruptSquareData"],
+  ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
+  [
+    "answers kept after the Square retry deadline",
+    "step",
+    "lateAnswerPruneData",
+  ],
+  [
+    "released text lost inside the retries after the link end",
+    "step",
+    "earlyTextPruneData",
+  ],
+  [
+    "released text kept after its retries and payments retention",
+    "step",
+    "lateTextPruneData",
+  ],
+] as const;
 /* jscpd:ignore-end */
 
 /** The source inventory, review context, and checks share this declaration. */
@@ -84,42 +102,39 @@ export const VERIFICATION_MODULES = [
     data: "modalFocusModelData",
     module: "ModalFocus",
   }),
-  {
+  modelFrom(() => import("#scripts/verify-models/vat.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/vat.ts",
       "src/shared/tax/assessment.ts",
       "src/shared/tax/machine-spec.ts",
+      "src/shared/tax/transitions.ts",
     ],
     controls: [
-      {
-        data: vat((m) => m.corruptVatData),
-        name: "a changed historical assessment",
-        phase: "step",
-      },
+      ["a changed historical assessment", "step", "corruptVatData"],
+      ["a charge change on a refunded sale", "step", "corruptVatChargeData"],
     ],
-    data: vat((m) => m.vatModelData),
-    kind: "model",
+    data: "vatModelData",
     module: "VatLedger",
-  },
-  {
+  }),
+  hiddenAnswersVerification,
+  modelFrom(() => import("#scripts/verify-models/square.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/square.ts",
+      "scripts/verify-models/square-answers.ts",
+      "src/shared/db/checkout-bundles.ts",
+      "src/shared/db/checkout-pending-answers.ts",
+      "src/shared/db/prune.ts",
+      "src/shared/db/square-link-ends.ts",
       "src/shared/payment/square-link-end-machine-spec.ts",
       "src/shared/square/link-end.ts",
+      "src/shared/square/link-expiry-run.ts",
     ],
-    controls: [
-      {
-        data: square((m) => m.corruptSquareData),
-        name: "a payable link without its handle",
-        phase: "step",
-      },
-    ],
-    data: square((m) => m.squareModelData),
-    kind: "model",
+    controls: SQUARE_LINK_END_CONTROLS,
+    data: "squareModelData",
     module: "SquareLinkEnd",
-  },
+  }),
   {
     context: [
       "verification/ModelRules.tla",
@@ -243,6 +258,60 @@ export const VERIFICATION_MODULES = [
     kind: "model",
     module: "BookingReplay",
   },
+  modelFrom(() => import("#scripts/verify-models/sealed-order.ts"), {
+    context: [
+      "verification/ModelRules.tla",
+      "scripts/verify-models/sealed-order.ts",
+      "scripts/verify-models/sealed-order-observed.ts",
+      "scripts/verify-models/sealed-order-receipts.ts",
+      "scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts",
+      "scripts/verify-models/subscriptions/environment.ts",
+      "src/features/api/payment-callback.ts",
+      "src/features/api/payment-processing/classify.ts",
+      "src/features/api/payment-processing/index.ts",
+      "src/features/api/payment-processing/lost-order.ts",
+      "src/features/api/payment-processing/missing-order.ts",
+      "src/features/api/payment-processing/placeholder-resume.ts",
+      "src/features/api/payment-processing/rejected-target.ts",
+      "src/features/api/payment-processing/session-standing.ts",
+      "src/features/api/payment-processing/settled-order.ts",
+      "src/shared/db/attendees/delete.ts",
+      "src/shared/db/checkout-bundles.ts",
+      "src/shared/db/listings/delete.ts",
+      "src/shared/db/processed-payments.ts",
+      "src/shared/db/prune.ts",
+      "src/shared/square/limits.ts",
+    ],
+    controls: [
+      ["a booking made from a receipt", "step", "receiptBooksData"],
+      ["a lost-order alarm for a settled session", "step", "settledAlarmData"],
+      ["a lost order that raises no alarm", "step", "missedAlarmData"],
+      ["a refund of a lost order", "step", "lostOrderRefundData"],
+      [
+        "a refund of a settled session with no order",
+        "step",
+        "recordedOrderRefundData",
+      ],
+      [
+        "an acknowledgement of a lost order with an alarm",
+        "step",
+        "lostOrderAckData",
+      ],
+      ["cleanup at the Stripe retry deadline", "step", "earlyBundlePruneData"],
+      [
+        "an acknowledgement of an unfinished refund",
+        "step",
+        "pendingRefundAckData",
+      ],
+      [
+        "a rejected charge receipt beside a racing hold",
+        "step",
+        "racingRejectedReceiptData",
+      ],
+    ],
+    data: "sealedOrderModelData",
+    module: "SealedOrder",
+  }),
   {
     context: [
       "scripts/verify-models/two-workers.ts",
@@ -264,6 +333,7 @@ export const VERIFICATION_MODULES = [
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/notification-flag-lease.ts",
+      "src/shared/attendees/notification-flags.ts",
       "src/shared/db/attendees/notification-flags.ts",
     ],
     controls: [

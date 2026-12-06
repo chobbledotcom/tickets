@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 // Browser-only code - bundled into /scanner.js by scripts/build-static-assets.ts
 //

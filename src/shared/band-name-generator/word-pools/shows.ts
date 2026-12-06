@@ -1,3 +1,4 @@
+// effects: pure
 /** Show items, prizes, rules, and the small filler pools (numbers, times, connectors). */
 
 /* jscpd:ignore-start -- a list of strings, not code */

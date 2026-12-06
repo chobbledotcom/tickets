@@ -12,7 +12,7 @@ import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
+  faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
@@ -21,17 +21,14 @@ import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
 const lockoutLength = <strong>{durationWords(LOGIN_LOCKOUT_MS / 1000)}</strong>;
 
 export const accountsSections = (): GuideSection[] => [
-  {
-    entries: [
-      faq("owner_vs_manager"),
-      faq("editor_role"),
-      faq("agent_role"),
-      faq("scanner_role"),
-      faq("invite_admin"),
-      faq("invite_link_expiry"),
-    ],
-    ...sectionHeading("user-classes"),
-  },
+  faqSection("user-classes", [
+    "owner_vs_manager",
+    "editor_role",
+    "agent_role",
+    "scanner_role",
+    "invite_admin",
+    "invite_link_expiry",
+  ]),
   {
     entries: [
       custom(
@@ -58,7 +55,7 @@ export const accountsSections = (): GuideSection[] => [
           <p>Wait {durationWords(LOGIN_LOCKOUT_MS / 1000)} and try again.</p>
         </>,
       ),
-      faq("is_there_a_way_to_recover_a"),
+      "is_there_a_way_to_recover_a",
       custom(
         "how_are_admin_sessions_secured",
         <>
@@ -78,21 +75,19 @@ export const accountsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("login-security"),
   },
+  faqSection("data-privacy", [
+    "attendee_data_protection",
+    "encryption_overview",
+    "privacy_first_by_default",
+    "checkout_details_kept",
+    "lost_password",
+    "export_attendee_data",
+    "reset_database",
+  ]),
   {
     entries: [
-      faq("attendee_data_protection"),
-      faq("encryption_overview"),
-      faq("privacy_first_by_default"),
-      faq("lost_password"),
-      faq("export_attendee_data"),
-      faq("reset_database"),
-    ],
-    ...sectionHeading("data-privacy"),
-  },
-  {
-    entries: [
-      faq("what_are_webhooks"),
-      faq("setup_webhook"),
+      "what_are_webhooks",
+      "setup_webhook",
       custom(
         "webhook_json_format",
         <>
@@ -125,8 +120,8 @@ export const accountsSections = (): GuideSection[] => [
           on the <strong>Sessions</strong> page.
         </p>,
       ),
-      faq("what_happens_when_i_change_my_password"),
-      faq("how_do_i_log_out_other_users"),
+      "what_happens_when_i_change_my_password",
+      "how_do_i_log_out_other_users",
       custom(
         "failed_login_attempts",
         <>
@@ -149,12 +144,6 @@ export const accountsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("login"),
   },
-  {
-    entries: [faq("what_is_calendar")],
-    ...sectionHeading("calendar"),
-  },
-  {
-    entries: [faq("what_is_activity_log")],
-    ...sectionHeading("activity-log"),
-  },
+  faqSection("calendar", ["what_is_calendar"]),
+  faqSection("activity-log", ["what_is_activity_log"]),
 ];

@@ -10,35 +10,27 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import type {
-  CreateAttendeeResult,
-  ListingBooking,
-} from "#db/attendee-types.ts";
+import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
 import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#db/attendees/notification-flags.ts";
+  type AttendeeCreationWork,
+  creationWorkInOrder,
+} from "#db/attendees/create-batch.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
-import { linkNewRecord } from "#db/external-sources/new-record-link.ts";
-import { externalLinkTargets } from "#db/external-sources/target.ts";
-import type { TextAnswer } from "#db/question-types.ts";
-import { recordAttendeeAnswersSql } from "#db/questions/attendee-answers/at-booking.ts";
-import {
-  type AttendeeAnswerSet,
-  bindPreparedSaveToAttendee,
-  prepareAttendeeAnswerSave,
-  saveAttendeeAnswersTx,
-} from "#db/questions/attendee-answers/save.ts";
-import { settings } from "#db/settings.ts";
+import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
+import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
 import { createdBookingEntries } from "#shared/booking.ts";
 import {
   apiCreateLedgerPoster,
@@ -55,30 +47,30 @@ import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
 import type { Attendee } from "#types";
-import { holderOfExternalLink } from "./api-attendees-external.ts";
 import {
-  type ApiAnswer,
+  type ApiExternalLink,
+  holderOfExternalLink,
+} from "./api-attendees-external.ts";
+import {
   type ApiLine,
   lineListingIds,
   type ParsedApiCreate,
   parseCreateBody,
 } from "./api-attendees-parse.ts";
-import {
-  type ApiExternalLink,
-  logLinkActivity,
-} from "./api-external-sources.ts";
+import { logLinkActivity } from "./api-external-sources.ts";
 
 /** One attendee booking row as the admin API answers with it: the decrypted
  * roster row minus the sealed PII blob and its blind index. Storage details go
  * the same way slug_index goes from listing responses. */
 export type AdminApiAttendee = Omit<
   Attendee,
-  "pii_blob" | "ticket_token_index"
+  "parent_listing_id" | "pii_blob" | "ticket_token_index"
 >;
 
 /** One attendee as the API answers with it. The answer leaves out the
  *  sealed fields, and each key whose feature is off. */
 export const toApiAttendee = ({
+  parent_listing_id: ___,
   pii_blob: _,
   ticket_token_index: __,
   ...attendee
@@ -113,46 +105,6 @@ const toLedgerOrder = (
     settings.tax,
     taxableChargeAmounts(adjustments),
   );
-
-/** The parsed answers reduced to the shape the answer save prepares: the
- *  chosen option ids and the free-text answers. A choice entry's question is
- *  implied by its answer. The question ids ride on the free-text entries. */
-export const toAnswerSet = (answers: ApiAnswer[]): AttendeeAnswerSet => {
-  const answerIds: number[] = [];
-  const textAnswers: TextAnswer[] = [];
-  for (const answer of answers) {
-    if ("answerId" in answer) answerIds.push(answer.answerId);
-    else
-      textAnswers.push({
-        questionId: answer.questionId,
-        text: answer.freeText,
-      });
-  }
-  return { answerIds, textAnswers };
-};
-
-/** The answer write for one created attendee rides the create transaction.
- *  It runs the answer save, then the answers-at-booking record. A failing
- *  answers write rolls the booking back. The save is prepared before the
- *  transaction opens and bound onto the attendee id the insert just made.
- *  An answerless body skips the save. The record still runs: the public
- *  checkout records the questions a booking was asked even when the buyer
- *  answered none. */
-const answersCreationWork = async (
-  answers: ApiAnswer[],
-  listingIds: number[],
-): Promise<AttendeeCreationWork> => {
-  const prepared = await prepareAttendeeAnswerSave(
-    new Map(answers.length === 0 ? [] : [[0, toAnswerSet(answers)]]),
-  );
-  return async (tx, attendeeId) => {
-    await saveAttendeeAnswersTx(
-      tx,
-      bindPreparedSaveToAttendee(prepared, attendeeId),
-      [recordAttendeeAnswersSql(attendeeId, listingIds)],
-    );
-  };
-};
 
 /** The answer for an attendee that already exists, as the API reads it now. */
 const existingAttendeeResponse = async (
@@ -194,11 +146,11 @@ const linkCreationWork =
   (externalLink: ApiExternalLink | undefined): AttendeeCreationWork =>
   async (tx, attendeeId) => {
     if (externalLink === undefined) return;
-    await linkNewRecord(
+    await linkNewAttendee(
       tx,
       externalLink.source.id,
       externalLink.externalId,
-      externalLinkTargets.of("attendee")(attendeeId),
+      attendeeId,
     );
   };
 
@@ -210,6 +162,7 @@ const linkCreationWork =
 const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   const {
     adjustments,
+    bookings,
     created,
     lines,
     notifications,
@@ -218,12 +171,6 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     ticketToken,
   } = parsed;
   const { externalLink } = parsed;
-  const bookings: ListingBooking[] = lines.map((line) => ({
-    date: line.date,
-    ...(line.date === null ? {} : { durationDays: line.durationDays }),
-    listingId: line.listing.id,
-    quantity: line.quantity,
-  }));
   const order = toLedgerOrder(lines, adjustments);
   const receipts = { adjustments, payments };
   // Admin manual add can deliberately overbook (a warning shows, the system
@@ -241,12 +188,11 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     parsed.answers,
     lineListingIds(lines),
   );
-  const linkWork = linkCreationWork(externalLink);
-  const creationWork: AttendeeCreationWork = async (tx, attendeeId) => {
-    await apiCreateLedgerPoster(order, receipts)(tx, attendeeId);
-    await answerWork(tx, attendeeId);
-    await linkWork(tx, attendeeId);
-  };
+  const creationWork = creationWorkInOrder(
+    apiCreateLedgerPoster(order, receipts),
+    answerWork,
+    linkCreationWork(externalLink),
+  );
   let result: CreateAttendeeResult;
   try {
     result = await attendeesApi.createAttendeeAtomic(
@@ -257,6 +203,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
         emailPending: notifications
           ? emailPendingFor(lines)
           : PENDING_NOTIFICATION.none,
+        orderParentsAnnotated: true,
         remainingBalance,
         source: "admin",
         statusId,
@@ -271,7 +218,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     throw error;
   }
   if (!result.success) {
-    return apiErrorResponse("The booking could not be created");
+    return apiErrorResponse("The order could not be created");
   }
   const attendee = result.attendees[0]!;
   const listingsById = byId(lines.map((line) => line.listing));
@@ -285,7 +232,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     );
   }
   await logActivity(
-    `Attendee '${parsed.name}' added via API`,
+    `Customer '${parsed.name}' added via API`,
     lines[0]!.listing.id,
     attendee.id,
   );

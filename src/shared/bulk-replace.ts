@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure string and date replacement logic for bulk actions.
  *
@@ -6,7 +7,7 @@
  * Shared module must be browser-compatible: no runtime-specific imports.
  */
 
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /** Inputs describing a single find/replace pass over a group's listings */
 export interface DuplicateReplacements {

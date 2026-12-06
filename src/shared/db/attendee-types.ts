@@ -1,12 +1,13 @@
+// effects: pure
 /**
  * Types for attendee operations
  */
 
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { AttendeeKind } from "#db/attendees/kind.ts";
-import type { PendingNotificationFlag } from "#db/attendees/notification-flags.ts";
 import type { BookingSource } from "#db/contact-tokens.ts";
 import type { AttendeeCreationFailureReason } from "#shared/attendee-failures.ts";
+import type { PendingNotificationFlag } from "#shared/attendees/notification-flags.ts";
 import type {
   RecurringIntervalChoice,
   SubscriptionPlan,
@@ -71,6 +72,7 @@ export type BuildAttendeeInput = ContactInfo & {
   statusId: number | null;
   /** Package group this booking row belongs to (0 = not a package). */
   packageGroupId: number;
+  parentListingId: number;
 };
 
 /** Result of atomic attendee creation. A failure carries the listings whose
@@ -124,6 +126,8 @@ export type AttendeeInput = ContactFields & {
   kind?: AttendeeKind;
   paymentId?: string;
   bookings: ListingBooking[];
+  /** The caller already resolved parents against these exact bookings. */
+  orderParentsAnnotated?: true;
   parentIdsByChild?: ReadonlyMap<number, readonly number[]>;
   /** Order-level remaining balance in minor units (plaintext). Defaults to 0. */
   remainingBalance?: number;
@@ -275,3 +279,9 @@ export type DesiredListingLine = {
    * folded-child rows. */
   parentListingId?: number;
 };
+
+/** The fields that name one booking line of an attendee. */
+export type BookingLine = Pick<
+  Attendee,
+  "date" | "listing_id" | "package_group_id" | "parent_listing_id" | "quantity"
+>;

@@ -1,6 +1,7 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-import { postForJson } from "#src/ui/client/dom.ts";
+import { postForJson, setButtonBusy } from "#src/ui/client/dom.ts";
 
 /** The answer a connection-test endpoint returns: whether the connection
  * passed, and the lines to show. These are words the server rendered from
@@ -38,7 +39,7 @@ const setupTestButton = (provider: string) => {
   // The page owns the button label, so keep its own words to put back.
   const label = button.textContent;
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    setButtonBusy(button, true);
     button.textContent = button.dataset.testing ?? label;
     resultDiv.classList.add("hidden");
     resultDiv.classList.remove("success", "error");
@@ -70,7 +71,7 @@ const setupTestButton = (provider: string) => {
         `${provider}-test-result`,
       );
     }
-    button.disabled = false;
+    setButtonBusy(button, false);
     button.textContent = label;
   });
 };

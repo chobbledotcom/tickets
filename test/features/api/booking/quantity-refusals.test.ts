@@ -187,7 +187,7 @@ describeWithEnv("Quantity refusal table", { db: true }, () => {
       );
       expect(below).toEqual({
         detail: undefined,
-        error: "Sorry, Last Stop sells at least 3 tickets per booking.",
+        error: "Sorry, Last Stop sells at least 3 per order.",
         refunded: true,
         status: 410,
         success: false,
@@ -206,7 +206,7 @@ describeWithEnv("Quantity refusal table", { db: true }, () => {
       );
       expect(above).toEqual({
         detail: undefined,
-        error: "Sorry, Last Stop sells at most 2 tickets per booking.",
+        error: "Sorry, Last Stop sells at most 2 per order.",
         refunded: true,
         status: 410,
         success: false,

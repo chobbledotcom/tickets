@@ -103,7 +103,7 @@ describe("orderGalleryPage packages", () => {
     expectIncludesAll(html, [
       "Frozen Bundle",
       'class="card order-card order-card--unavailable"',
-      "Registration Closed",
+      "Closed",
     ]);
     // No live booking affordance while the site is read-only: neither a
     // link nor a selectable checkbox.

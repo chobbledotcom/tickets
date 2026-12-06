@@ -1,6 +1,6 @@
 /**
  * Validation for the parsed attendee form: the attendee block, the shared
- * date, each editor line, and the submitted money. Pure data-in/data-out over
+ * date, and each editor line. Pure data-in/data-out over
  * a {@link ParsedAttendeeForm} — the routes own the writes, and the re-render
  * paths surface these refusals in place.
  */
@@ -13,22 +13,13 @@ import {
   isNoQuantityLine,
   isPaymentLockedLine,
   type ParsedAttendeeForm,
-  type SubmittedAdjustment,
 } from "#routes/admin/attendee-form-model.ts";
-import {
-  ADJUSTMENT_DESCRIPTION_LIMIT,
-  isValidAdjustmentAmount,
-  quantityOverCap,
-} from "#shared/booking-inputs.ts";
+import { quantityOverCap } from "#shared/booking-inputs.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
-import {
-  isPositiveSafeInteger,
-  parseNonNegativeInt,
-  parseSignedInt,
-} from "#shared/validation/number.ts";
+import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { contactValueError } from "#templates/fields/validators.ts";
 import type { ContactInfo } from "#types";
 
@@ -53,7 +44,6 @@ export type ValidationResult =
       /** Form-wide error surfaced at the top of the page, for example a paid
        * line marked no-quantity. A per-line error instead shows in the table. */
       formError: string | null;
-      lineErrors: Map<number, string>;
       values: ParsedAttendeeForm;
     };
 
@@ -73,13 +63,16 @@ export const validateAttendeeBlock = (
 
 /** True when a booked line targets a daily listing (needs the shared date). */
 const isBookedDaily = (line: AttendeeFormLine): boolean =>
-  isBookedLine(line) && countsPerDate(line.listing!.listingType);
+  isBookedLine(line) && countsPerDate(line.listing.listingType);
 
 /** Validate one line. Date/duration/overbooking concerns are surfaced as
  * non-blocking warnings elsewhere, not as errors. The paid-line no-quantity rule
  * is enforced form-wide ({@link validatePaidNoQuantity}) so its message lands at
  * the top of the page, not buried in the quantity table. */
 const validateLine = (line: AttendeeFormLine): string | null => {
+  if (line.priceRaw !== "" && parseOptionalMinorUnits(line.priceRaw) === null) {
+    return t("attendee_form.price_invalid");
+  }
   // A price on a row that books nothing is a mistake worth refusing: the
   // operator probably meant the quantity on this row.
   if (!isBookedLine(line)) {
@@ -87,13 +80,10 @@ const validateLine = (line: AttendeeFormLine): string | null => {
       ? null
       : t("attendee_form.price_without_quantity");
   }
-  if (line.priceRaw !== "" && parseNonNegativeInt(line.priceRaw) === null) {
-    return t("attendee_form.price_invalid");
-  }
   // isBookedLine already guarantees an integer quantity ≥ 1. The only quantity
   // error left is exceeding the listing's per-booking maximum.
-  if (quantityOverCap(line.quantity!, line.listing!.maxQuantity)) {
-    return t("attendee_form.qty_max", { max: line.listing!.maxQuantity });
+  if (quantityOverCap(line.quantity, line.listing.maxQuantity)) {
+    return t("attendee_form.qty_max", { max: line.listing.maxQuantity });
   }
   return null;
 };
@@ -106,49 +96,6 @@ const validatePaidNoQuantity = (parsed: ParsedAttendeeForm): string | null =>
   parsed.lines.some((l) => isNoQuantityLine(l) && isPaymentLockedLine(l))
     ? PAID_NO_QUANTITY_MESSAGE()
     : null;
-
-/** The first refusal on the submitted payment slots, or null when they all
- *  carry valid money. The message shows at the top of the page. */
-const paymentRefusal = (parsed: ParsedAttendeeForm): string | null => {
-  for (const raw of parsed.payments) {
-    if (raw === null) continue;
-    const amount = parseNonNegativeInt(raw);
-    if (amount === null || !isPositiveSafeInteger(amount)) {
-      return t("attendee_form.payment_invalid");
-    }
-  }
-  return null;
-};
-
-/** The refusal for one filled adjustment slot, or null when it carries valid
- *  money. */
-const adjustmentSlotRefusal = (slot: SubmittedAdjustment): string | null => {
-  if (slot.description === "") {
-    return t("attendee_form.adjustment_description_required");
-  }
-  if (slot.description.length > ADJUSTMENT_DESCRIPTION_LIMIT) {
-    return t("attendee_form.adjustment_description_long", {
-      limit: ADJUSTMENT_DESCRIPTION_LIMIT,
-    });
-  }
-  const amount = parseSignedInt(slot.amount);
-  if (amount === null || !isValidAdjustmentAmount(amount)) {
-    return t("attendee_form.adjustment_amount_invalid");
-  }
-  return slot.taxable === true && amount < 0
-    ? t("attendee_form.adjustment_taxable_writeoff")
-    : null;
-};
-
-/** The first refusal on the submitted adjustment slots, or null when they all
- *  carry valid money. The message shows at the top of the page. */
-const adjustmentRefusal = (parsed: ParsedAttendeeForm): string | null => {
-  for (const slot of parsed.adjustments) {
-    const refusal = slot === null ? null : adjustmentSlotRefusal(slot);
-    if (refusal !== null) return refusal;
-  }
-  return null;
-};
 
 /**
  * Validate the attendee block, the shared date, and each booked line. A daily
@@ -164,24 +111,19 @@ export const validateParsedForm = (
     hasDailyBooking && !isIsoDate(parsed.startDate)
       ? t("attendee_form.date_required")
       : null;
-  const formError =
-    validatePaidNoQuantity(parsed) ??
-    paymentRefusal(parsed) ??
-    adjustmentRefusal(parsed);
+  const formError = validatePaidNoQuantity(parsed);
 
-  const lineErrors = new Map<number, string>();
-  for (let i = 0; i < parsed.lines.length; i++) {
-    const error = validateLine(parsed.lines[i]!);
-    parsed.lines[i]!.error = error;
-    if (error) lineErrors.set(i, error);
-  }
+  const hasLineError = parsed.lines.reduce((failed, line) => {
+    const error = validateLine(line);
+    line.error = error;
+    return failed || error !== null;
+  }, false);
 
-  if (attendeeError || dateError || formError || lineErrors.size > 0) {
+  if (attendeeError || dateError || formError || hasLineError) {
     return {
       attendeeError,
       dateError,
       formError,
-      lineErrors,
       valid: false,
       values: parsed,
     };

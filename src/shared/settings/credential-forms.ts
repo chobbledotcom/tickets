@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The advanced settings forms that store a service's credentials: the two
  * wallets and the SMS gateway. `forms.ts` adds them to the form table.

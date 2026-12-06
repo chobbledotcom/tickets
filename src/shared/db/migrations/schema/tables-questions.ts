@@ -1,9 +1,13 @@
+// effects: pure
 /** Form tables: questions, answers, attributes, built sites, notes. */
 
 import { UPDATE_TIERS } from "#db/built-sites/types.ts";
 import { NOTE_ENTITIES } from "#db/notes/target.ts";
 import { SYSTEM_NOTE_TYPES } from "#db/notes/types.ts";
-import { QUESTION_DISPLAY_TYPES } from "#db/question-types.ts";
+import {
+  QUESTION_ANSWER_LEVELS,
+  QUESTION_DISPLAY_TYPES,
+} from "#db/question-types.ts";
 import { sql } from "#db/sql.ts";
 import { attendeeIdColumn, sortOrderColumn } from "./columns.ts";
 import {
@@ -21,7 +25,38 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import {
+  type Column,
+  declaredTables,
+  type Index,
+  plainIndex,
+} from "./types.ts";
+
+const answerLevelColumn = [
+  "answer_level",
+  oneOf("answer_level", QUESTION_ANSWER_LEVELS)(defaulted(text, "booking")),
+] as const satisfies Column;
+
+// The booking line an answer belongs to. NULL for an answer to the whole
+// booking, which is every row before this column.
+const bookingRowColumn = [
+  "booking_row_id",
+  wholeNumberOrNull,
+] as const satisfies Column;
+
+const bookingAnswerIndex = (name: string): Index => ({
+  columns: ["attendee_id", "question_id"],
+  name,
+  unique: true,
+  where: sql`booking_row_id IS NULL`,
+});
+
+const lineAnswerIndex = (name: string): Index => ({
+  columns: ["attendee_id", "question_id", "booking_row_id", "unit_index"],
+  name,
+  unique: true,
+  where: sql`booking_row_id IS NOT NULL`,
+});
 
 export const questionTables = declaredTables([
   [
@@ -39,6 +74,7 @@ export const questionTables = declaredTables([
           )(defaulted(text, "radio")),
         ],
         ["assign_all", wholeNumberStartingAtZero],
+        answerLevelColumn,
       ],
     },
   ],
@@ -73,7 +109,7 @@ export const questionTables = declaredTables([
         sortOrderColumn,
         // The price modifier this answer triggers (an "answer"-trigger
         // modifier), or NULL for an answer with no price effect. Many answers
-        // may point at one "pricing tier" modifier; an answer has at most one.
+        // may point at one tier. An answer has at most one modifier.
         ["modifier_id", wholeNumberOrNull],
         // Precomputed COUNT of attendee_answers rows for this answer,
         // maintained by the ANSWER_AGGREGATE_TRIGGERS so the question/answer
@@ -87,8 +123,8 @@ export const questionTables = declaredTables([
         ["active", wholeNumberStartingAtOne],
       ],
       indexes: [
-        { columns: ["question_id"], name: "idx_answers_question_id" },
-        { columns: ["modifier_id"], name: "idx_answers_modifier_id" },
+        plainIndex("idx_answers_question_id", "question_id"),
+        plainIndex("idx_answers_modifier_id", "modifier_id"),
       ],
     },
   ],
@@ -103,7 +139,7 @@ export const questionTables = declaredTables([
         sortOrderColumn,
       ],
       indexes: [
-        { columns: ["listing_id"], name: "idx_listing_questions_listing_id" },
+        plainIndex("idx_listing_questions_listing_id", "listing_id"),
         {
           columns: ["listing_id", "question_id"],
           name: "idx_listing_questions_unique",
@@ -120,7 +156,7 @@ export const questionTables = declaredTables([
     "attributes",
     {
       columns: [["id", rowId], ["name", text], sortOrderColumn],
-      indexes: [{ columns: ["sort_order"], name: "idx_attributes_sort_order" }],
+      indexes: [plainIndex("idx_attributes_sort_order", "sort_order")],
     },
   ],
 
@@ -133,9 +169,7 @@ export const questionTables = declaredTables([
         ["text", text],
         sortOrderColumn,
       ],
-      indexes: [
-        { columns: ["attribute_id"], name: "idx_attribute_options_attribute" },
-      ],
+      indexes: [plainIndex("idx_attribute_options_attribute", "attribute_id")],
     },
   ],
 
@@ -155,10 +189,7 @@ export const questionTables = declaredTables([
           name: "idx_listing_attribute_options_pair",
           unique: true,
         },
-        {
-          columns: ["option_id"],
-          name: "idx_listing_attribute_options_option",
-        },
+        plainIndex("idx_listing_attribute_options_option", "option_id"),
       ],
     },
   ],
@@ -193,15 +224,19 @@ export const questionTables = declaredTables([
           name: "idx_built_sites_renewal_token_index",
           unique: true,
         },
+        // An attendee list reads the sites of all its plan buyers at once.
+        plainIndex(
+          "idx_built_sites_buyer",
+          "assigned_attendee_id",
+          "assigned_listing_id",
+        ),
       ],
     },
   ],
 
   [
-    // The questions a booking asked and the answer to each, as the booking
-    // saved them. Admin edits change attendee_answers only, so the two compare.
-    // The texts are copied ciphertext, not links, so a later question, answer,
-    // or string delete cannot change what the booking recorded.
+    // The texts are copied ciphertext, not links. An original for a booking
+    // row keeps the row's identity and listing path even after the row is gone.
     "answers_at_booking",
     {
       columns: [
@@ -223,13 +258,17 @@ export const questionTables = declaredTables([
             textOrNull,
           ),
         ],
+        bookingRowColumn,
+        ["unit_index", wholeNumberStartingAtZero],
+        ["listing_id", wholeNumberStartingAtZero],
+        ["parent_listing_id", wholeNumberStartingAtZero],
+        ["package_group_id", wholeNumberStartingAtZero],
+        ["start_at", textStartingAtNull],
+        answerLevelColumn,
       ],
       indexes: [
-        {
-          columns: ["attendee_id", "question_id"],
-          name: "idx_answers_at_booking_unique",
-          unique: true,
-        },
+        bookingAnswerIndex("idx_answers_at_booking_unique"),
+        lineAnswerIndex("idx_line_answers_at_booking_unique"),
       ],
     },
   ],
@@ -243,25 +282,28 @@ export const questionTables = declaredTables([
         ["answer_id", wholeNumberOrNull],
         ["question_id", wholeNumberOrNull],
         ["string_id", wholeNumberOrNull],
+        bookingRowColumn,
+        // The ticket of the line, from 0. A question for each line, and an
+        // answer to the whole booking, keep 0.
+        ["unit_index", wholeNumberStartingAtZero],
       ],
       indexes: [
+        plainIndex("idx_attendee_answers_attendee_id", "attendee_id"),
         {
-          columns: ["attendee_id"],
-          name: "idx_attendee_answers_attendee_id",
+          columns: ["booking_row_id"],
+          name: "idx_attendee_answers_booking_row_id",
+          where: sql`booking_row_id IS NOT NULL`,
         },
-        { columns: ["answer_id"], name: "idx_attendee_answers_answer_id" },
-        { columns: ["question_id"], name: "idx_attendee_answers_question_id" },
-        { columns: ["string_id"], name: "idx_attendee_answers_string_id" },
+        plainIndex("idx_attendee_answers_answer_id", "answer_id"),
+        plainIndex("idx_attendee_answers_question_id", "question_id"),
+        plainIndex("idx_attendee_answers_string_id", "string_id"),
         {
           columns: ["attendee_id", "answer_id"],
           name: "idx_attendee_answers_unique",
           unique: true,
         },
-        {
-          columns: ["attendee_id", "question_id"],
-          name: "idx_attendee_string_answers_unique",
-          unique: true,
-        },
+        bookingAnswerIndex("idx_attendee_string_answers_unique"),
+        lineAnswerIndex("idx_attendee_line_answers_unique"),
       ],
     },
   ],
@@ -294,10 +336,7 @@ export const questionTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        {
-          columns: ["entity_type", "entity_id"],
-          name: "idx_system_notes_entity",
-        },
+        plainIndex("idx_system_notes_entity", "entity_type", "entity_id"),
         {
           columns: ["entity_type", "entity_id", "system_name"],
           name: "idx_system_notes_named_unique",

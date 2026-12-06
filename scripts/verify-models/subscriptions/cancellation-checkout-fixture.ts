@@ -10,7 +10,6 @@ import {
   parseSessionFailure,
 } from "#db/processed-payments.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
-import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
@@ -26,6 +25,7 @@ import {
   withRestoredProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
+  installPublicKey,
   MODEL_TIME,
   providerSubscription,
   seedBooking,
@@ -33,6 +33,7 @@ import {
 import { signPrice } from "#shared/payment-signature.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
 import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import {
   SUBSCRIPTION_NODE_OF,
@@ -55,8 +56,7 @@ export const CHECKOUT_SESSION = "cs_failed";
 export const checkoutPublicKey = async (): Promise<string> =>
   (await generateKeyPair()).publicKey;
 export const seedCheckout = async (publicKey: string): Promise<void> => {
-  await settings.setRaw(CONFIG_KEYS.PUBLIC_KEY, publicKey);
-  await settings.loadKeys(ALL_SETTINGS_KEYS);
+  await installPublicKey(publicKey);
   await ensureDefaultAttendeeStatus();
   await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 0 });
   await execute(sql`DELETE FROM listing_attendees WHERE id = 1`);
@@ -66,31 +66,30 @@ export const seedCheckout = async (publicKey: string): Promise<void> => {
 export const checkoutMetadata = (
   shape: "valid" | "unreadable" | "foreign",
 ): SessionMetadata => {
-  const metadata: SessionMetadata = {
-    _origin: "",
-    address: "",
-    allocations: "",
-    answer_ids: "",
-    balance_attendee_id: "",
-    date: "",
-    day_count: "",
+  const metadata: SessionMetadata = extractSessionMetadata({
     email: "model@example.invalid",
     items:
       shape === "unreadable" ? "{" : JSON.stringify([{ e: 1, p: 600, q: 1 }]),
-    modifiers: "",
     name: "Synthetic subscriber",
-    phone: "",
-    price_proof: "",
-    reservation_amount: "",
-    site_token_index: "",
-    special_instructions: "",
     tax_policy: JSON.stringify({ mode: "none" }),
-    text_answer_ids: "",
-    thank_you_url: "",
-  };
+  });
   metadata.price_proof = `600.${signPrice(metadata, 600)}`;
   if (shape === "foreign") metadata.price_proof = `600.${"A".repeat(44)}`;
   return metadata;
+};
+
+/** Record the sale for the synthetic checkout used by the replay models. */
+export const recordCheckoutBooking = async (): Promise<void> => {
+  const booking = await mapBooking({
+    amountPaid: 600,
+    attendeeId: 1,
+    bookingFee: 0,
+    eventId: CHECKOUT_SESSION,
+    lines: [{ gross: 600, listingId: 1 }],
+    modifiers: [],
+    occurredAt: MODEL_TIME,
+  });
+  await postTransferGroups([booking]);
 };
 
 /** A booked row or orphaned sale is durable evidence of a successful purchase. */
@@ -107,17 +106,7 @@ export const seedHonouredCheckout = async (
   await execute(
     sql`UPDATE listing_attendees SET ledger_event_group = ${await bookingEventGroup(CHECKOUT_SESSION)} WHERE id = 2`,
   );
-  await postTransferGroups([
-    await mapBooking({
-      amountPaid: 600,
-      attendeeId: 1,
-      bookingFee: 0,
-      eventId: CHECKOUT_SESSION,
-      lines: [{ gross: 600, listingId: 1 }],
-      modifiers: [],
-      occurredAt: MODEL_TIME,
-    }),
-  ]);
+  await recordCheckoutBooking();
   if (orphaned) await execute(sql`DELETE FROM listing_attendees WHERE id = 2`);
 };
 

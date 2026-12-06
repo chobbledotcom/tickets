@@ -10,7 +10,7 @@ import {
   getAllExternalSources,
   listExternalSourceLinks,
 } from "#db/external-sources/queries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { authResponsePage, pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";

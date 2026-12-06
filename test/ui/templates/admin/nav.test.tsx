@@ -64,7 +64,7 @@ describeWithEnv("AdminNav", {}, () => {
   });
 
   test("AdminNav links to the attendees browser for owners and managers", () => {
-    expectOwnerAndManagerLink("/admin/attendees", "Attendees");
+    expectOwnerAndManagerLink("/admin/attendees", "Customers");
   });
 
   test("AdminNav links to servicing for owners and managers", () => {

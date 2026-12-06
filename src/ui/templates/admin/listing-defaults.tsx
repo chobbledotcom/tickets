@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Listing Defaults settings page.
  *
@@ -8,6 +9,7 @@
 
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   listingDefaultInputName as inputName,
   LISTING_DEFAULT_FIELDS,
@@ -31,6 +33,22 @@ const hintFor = (field: ListingDefaultField): string =>
   t(listingDefaultHintKey(field));
 
 /** Label + control + hint wrapper shared by the single-input controls. */
+const LabeledBox = ({
+  children,
+  hint,
+  label,
+}: {
+  children: JSX.Element;
+  hint: string;
+  label: string;
+}): JSX.Element => (
+  <label>
+    {label}
+    {children}
+    <small>{hint}</small>
+  </label>
+);
+
 const LabeledInput = ({
   children,
   field,
@@ -38,11 +56,25 @@ const LabeledInput = ({
   children: JSX.Element;
   field: ListingDefaultField;
 }): JSX.Element => (
-  <label>
-    {labelFor(field)}
+  <LabeledBox hint={hintFor(field)} label={labelFor(field)}>
     {children}
-    <small>{hintFor(field)}</small>
-  </label>
+  </LabeledBox>
+);
+
+/** The site-wide fallback for a booking button that sets no text itself. */
+const BookNowTextControl = ({ value }: { value: string }): JSX.Element => (
+  <LabeledBox
+    hint={t("listing_defaults.book_now_text.hint")}
+    label={t("listing_defaults.book_now_text.label")}
+  >
+    <input
+      maxlength={MAX_INPUT_LENGTH}
+      name="bookNowText"
+      placeholder={t("listing_defaults.book_now_text.placeholder")}
+      type="text"
+      value={value}
+    />
+  </LabeledBox>
 );
 
 /** Number input; blank means no default. */
@@ -194,6 +226,7 @@ export const adminListingDefaultsPage = (
   session: AdminSession,
   defaults: ListingDefaults,
   hasLogistics: boolean,
+  bookNowText: string,
   error?: string,
   success?: string,
 ): string => {
@@ -214,6 +247,12 @@ export const adminListingDefaultsPage = (
           <h2>{t("listing_defaults.title")}</h2>
           <p>{t("listing_defaults.intro")}</p>
         </div>
+        <ListingSectionFieldset
+          legend={t("listing_defaults.book_now_text.title")}
+        >
+          <p>{t("listing_defaults.book_now_text.intro")}</p>
+          <BookNowTextControl value={bookNowText} />
+        </ListingSectionFieldset>
         {fields.map(renderField)}
       </SaveForm>
     ),

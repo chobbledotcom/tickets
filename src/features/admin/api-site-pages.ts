@@ -50,7 +50,6 @@ import {
   parseAndValidate,
   type RowBodyHandler,
 } from "#shared/rest/crud-parsers.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   apiHandlerSet,
   recordApi,
@@ -58,7 +57,7 @@ import {
 } from "#shared/rest/record-api.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import type { Result } from "#shared/result.ts";
-import type { SitePage, SitePageItem, SitePageNavRow } from "#types";
+import type { SitePage, SitePageItem } from "#types";
 import {
   planParentChange,
   toFixedPageContent,
@@ -325,10 +324,7 @@ const fixedPageHandlers = fixedPageRouteTable((page, method) =>
 
 // ─── Routes ─────────────────────────────────────────────────────
 
-export const sitePageApiRoutes = recordApi<
-  typeof ENTRY,
-  RecordShapeOf<SitePage, SitePageWriteInput, SitePage, never, SitePageNavRow>
->(
+export const sitePageApiRoutes = recordApi(
   { ...sitePageRecord, getAll: allPages },
   {
     customHandlers: fixedPageHandlers,

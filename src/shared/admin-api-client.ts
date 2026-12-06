@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The typed admin API client, built from the resource table
  * (src/shared/admin-api-resources.ts). One flat function per verb. Each takes
@@ -329,7 +330,7 @@ export const adminApiCustomRoute = async <E extends AdminApiResource>(
   }
   const queryString = new URLSearchParams(query).toString();
   const subpath = route.subpath.replace(
-    `:${adminApiIdParam(entry.label)}`,
+    `:${adminApiIdParam(entry.label, entry.idParam)}`,
     String(id),
   );
   return request(transport, entry.path, v.unknown(), {

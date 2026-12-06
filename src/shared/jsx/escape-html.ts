@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Escape the characters that are unsafe in HTML text and attribute values.
  *

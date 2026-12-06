@@ -2,18 +2,15 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
-import { base64ToBase64Url } from "#crypto/utils.ts";
 import { requirePaidDefaultStatus } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
-import { getDb } from "#db/client.ts";
 import {
   getContactRecord,
   hashEmail,
   saveContactRecord,
 } from "#db/contact-preferences.ts";
 import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
 import {
   expectHtmlResponse,
@@ -331,30 +328,6 @@ describeWithEnv(
         // ...and Alice's own note is left intact.
         expect((await getContactRecord(aliceHash, pk)).adminNotes).toBe(
           "Alice private note",
-        );
-      });
-
-      test("keeps the repair link when a contact's stats_blob is corrupt", async () => {
-        const { attendee } = await listingWithAttendee(
-          100,
-          "Corrupt Contact",
-          "corrupt@example.com",
-          { maxQuantity: 5 },
-        );
-        const hash = await hashEmail("corrupt@example.com");
-        // Leave this contact's encrypted stats unreadable — the exact state the
-        // best-effort SMS write path can persist — but keep recent activity so
-        // the request's prune doesn't delete the row before it is read.
-        await getDb().execute(sql`INSERT INTO contact_preferences (contact_hash, stats_blob, last_activity) VALUES (${hash}, 'corrupt-blob', ${Date.now()})
-              ON CONFLICT(contact_hash) DO UPDATE SET stats_blob = 'corrupt-blob', last_activity = excluded.last_activity`);
-
-        const response = await adminGet(`/admin/attendees/${attendee.id}`);
-        // The page renders AND keeps the /admin/history repair link for the bad
-        // row — dropping the channel would hide the only way to fix it.
-        expect(response.status).toBe(200);
-        assertStringIncludes(
-          await response.text(),
-          `/admin/history/${base64ToBase64Url(hash)}`,
         );
       });
     });

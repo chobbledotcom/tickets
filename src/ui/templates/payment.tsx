@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Payment page templates - success, cancel, error pages
  */

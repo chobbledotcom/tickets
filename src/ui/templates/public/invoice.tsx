@@ -1,3 +1,4 @@
+// effects: pure
 /** The public invoice page a share link opens. */
 
 import type { InvoiceRow } from "#db/invoices.ts";

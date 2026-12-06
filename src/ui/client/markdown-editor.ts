@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * Entry point for the rich markdown editor bundle (`/markdown-editor.js`).

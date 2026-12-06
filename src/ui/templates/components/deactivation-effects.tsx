@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The four-line deactivation effect list the listing lifecycle page and the
  * group bulk-action page both show. It lists three bullet effects, then the

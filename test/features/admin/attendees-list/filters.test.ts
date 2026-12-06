@@ -118,7 +118,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       assert(!html.includes("DailyGoer"));
       assert(!html.includes("MerchBuyer"));
       expectIncludesAll(html, [
-        "Showing 1 attendee for",
+        "Showing 1 customer for",
         "<strong>Standard</strong>",
       ]);
     });
@@ -131,7 +131,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       expectIncludesAll(html, ["DailyGoer", "DailyTwo"]);
       assert(!html.includes("StdGoer"));
       expectIncludesAll(html, [
-        "Showing 2 attendees for",
+        "Showing 2 customers for",
         "<strong>Daily</strong>",
       ]);
     });
@@ -186,7 +186,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       await createTestAttendeeDirect(listing.id, "Lonely", "l@example.com");
       const response = await adminGet("/admin/attendees?type=daily");
       const html = await response.text();
-      assertStringIncludes(html, "No attendees yet");
+      assertStringIncludes(html, "No customers yet");
       assert(!html.includes("Lonely"));
     });
   });
@@ -256,7 +256,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       const group = await createTestGroup({ name: "Empty group" });
       await seedListingFilterPair();
       await expectHtml(await adminGet(`/admin/attendees?group=${group.id}`), {
-        contains: ["No attendees yet"],
+        contains: ["No customers yet"],
         notContains: ["AliceOne"],
       });
     });
@@ -276,7 +276,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
         await adminGet(
           `/admin/attendees?group=${group.id}&listing=${outside.id}`,
         ),
-        { contains: ["No attendees yet"], notContains: ["OutsidePerson"] },
+        { contains: ["No customers yet"], notContains: ["OutsidePerson"] },
       );
     });
 

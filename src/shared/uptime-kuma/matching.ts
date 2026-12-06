@@ -1,3 +1,4 @@
+// effects: pure
 import { filter, pipe } from "#fp";
 import { t } from "#i18n";
 import { MAINTENANCE_REQUEST_DEADLINE_MS } from "#shared/maintenance/definition.ts";

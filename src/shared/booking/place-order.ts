@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one placement step that every booking surface runs, in one order:
  *

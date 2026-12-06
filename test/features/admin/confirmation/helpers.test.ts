@@ -70,7 +70,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
     });
 
     test("rebrands the confirm label through the catalog", () => {
-      using _env = withEnv({ I18N_REPLACEMENTS: "attendee|guest" });
+      using _env = withEnv({ I18N_REPLACEMENTS: "customer|guest" });
       resetI18nForTest();
       try {
         const result = verifyOrRedirect(

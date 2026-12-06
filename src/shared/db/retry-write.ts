@@ -1,3 +1,4 @@
+// effects: pure
 import { range } from "#fp";
 
 type WriteResult<T> = { value: T };

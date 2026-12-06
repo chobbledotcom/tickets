@@ -1,3 +1,4 @@
+// effects: pure
 /** Regular expressions built from text somebody else chose. */
 
 /**

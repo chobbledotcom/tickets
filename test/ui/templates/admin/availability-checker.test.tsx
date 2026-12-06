@@ -16,7 +16,7 @@ describe("AvailabilityChecker", () => {
     const html = render([], "2027-03-14");
 
     expect(html).toBe(
-      '<details class="availability-checker" data-availability-checker><summary>Check availability</summary><div class="availability-checker-body"><p><em>No bookable listings.</em></p></div></details>',
+      '<details class="availability-checker" data-availability-checker><summary>Check availability</summary><div class="availability-checker-body"><p><em>No available listings.</em></p></div></details>',
     );
   });
 
@@ -92,7 +92,7 @@ describe("AvailabilityChecker", () => {
       '<div class="order-actions">',
       '<button class="order-cart" type="submit">',
       '<button class="order-cart" formaction="/admin/servicing/new" type="submit">',
-      '<span class="order-cart-label">Create Attendee</span>',
+      '<span class="order-cart-label">Create Customer</span>',
       '<span class="order-cart-label">Create Service Event</span>',
     ]);
     expect(html.match(/class="order-cart-count"/g)).toHaveLength(2);

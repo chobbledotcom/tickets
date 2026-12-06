@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Provider-agnostic checkout pricing.
  *
@@ -8,7 +9,7 @@
  * providers in lock-step and gives later pricing features one place to plug in.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
@@ -25,7 +26,11 @@ import {
   allocateReservationDeposit,
   computeReservationDeposit,
 } from "#shared/reservation-amount.ts";
-import { assessTax, taxBasisLines } from "#shared/tax/assessment.ts";
+import {
+  assessListingGross,
+  assessTax,
+  taxBasisLines,
+} from "#shared/tax/assessment.ts";
 import type {
   TaxAssessment,
   TaxBasisInput,
@@ -139,19 +144,13 @@ export const listPriceOrder = (
     };
   }),
   modifierApplications: [],
-  tax: assessTax(
-    {
-      charges: taxableCharges.map((gross) => ({ gross })),
-      lines: taxBasisLines(
-        sumByKey(
-          (line: ListPriceLine) => line.listing.id,
-          (line: ListPriceLine) =>
-            (line.unitPrice ?? line.listing.unitPrice) * line.quantity,
-        )(lines),
-      ),
-      modifiers: [],
-    },
+  tax: assessListingGross(
+    lines.map((line) => ({
+      gross: (line.unitPrice ?? line.listing.unitPrice) * line.quantity,
+      listingId: line.listing.id,
+    })),
     taxPolicy,
+    taxableCharges,
   ),
   total: 0,
 });
@@ -173,7 +172,7 @@ export const taxBasisOfOrder = (
 const feeExtras = (fullSubtotal: number): ExtraLine[] => {
   const amount = getBookingFeeAmount(fullSubtotal);
   return amount > 0
-    ? [{ amount, key: "fee", name: "Booking fee", quantity: 1 }]
+    ? [{ amount, key: "fee", name: "Order fee", quantity: 1 }]
     : [];
 };
 

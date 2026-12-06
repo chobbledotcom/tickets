@@ -1,3 +1,4 @@
+// effects: pure
 /** Page-level availability and tree-shaping: the unavailability message, the
  * booking tree plus which listings get their own standalone row, the overall
  * sold-out check, and the lone header listing whose details head the page. */
@@ -18,7 +19,7 @@ import {
 } from "#booking/tree.ts";
 import { reduce, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { ListingWithCount } from "#types";
 
 /** Unavailability message shown when all listings are sold out or closed */

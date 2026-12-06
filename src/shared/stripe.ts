@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
 import type { Money } from "#payment/money.ts";
 import { askProvider, type ProviderCall } from "#payment/provider-call.ts";
@@ -60,6 +60,7 @@ import {
   recurringCharge,
 } from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 export const isoFromUnixSeconds = (seconds: unknown): string | undefined =>
   typeof seconds === "number"
@@ -80,7 +81,7 @@ export const detectStripeKeyMode = (key: string): StripeKeyMode | null => {
 export const CHECKOUT_EXPIRY_MARGIN_S = 60;
 
 /** Stripe's own ceiling for a checkout session's expiry: 24 hours. */
-const STRIPE_MAX_EXPIRY_S = 24 * 60 * 60;
+const STRIPE_MAX_EXPIRY_S = DAY_MS / 1000;
 
 /** A session's expiry: the configured window plus the latency margin, capped
  *  at Stripe's own 24-hour ceiling. */
@@ -118,17 +119,14 @@ const createCheckoutSession = async (
       }),
     },
   );
-  // Build the signed metadata before the expiry, so the window is measured
-  // from just before the request reaches Stripe.
+  // Set the expiry before the bundle write. The bundle age then bounds
+  // the time that Stripe can accept payment.
+  const expiresAt = checkoutExpiry(nowSeconds(), CHECKOUT_WINDOW_MINUTES);
   const metadata = await checkoutMetadata("stripe", intent, order, order.total);
   const subscription = subscriptionItemOrNull(intent);
   const params: StripeCheckoutSessionCreateParams = {
     cancel_url: `${baseUrl}/payment/cancel?session_id={CHECKOUT_SESSION_ID}`,
-    // Stripe ends its own page at this time, so no stored handle and no
-    // task are needed: the checkout window is the whole fact. A short margin
-    // keeps the window above Stripe's 30-minute floor once the request's own
-    // latency is counted. The ceiling keeps a full-day window inside it.
-    expires_at: checkoutExpiry(nowSeconds(), CHECKOUT_WINDOW_MINUTES),
+    expires_at: expiresAt,
     line_items: lineItems,
     mode: "payment",
     payment_method_types: ["card"],

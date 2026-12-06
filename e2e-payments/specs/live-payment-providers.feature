@@ -223,3 +223,128 @@ Feature: Real sandbox payments finish safely
         | Stripe   | live-payments.complex-stripe |
         | Square   | live-payments.complex-square |
         | SumUp    | live-payments.complex-sumup |
+
+  @rule:payments.live-stripe-subscription-lifecycle @surface:admin @surface:public @surface:return @surface:webhook
+  Rule: A Stripe subscription starts with a trial period and stops on owner cancel
+    A subscription listing charges the first payment today through Stripe
+    Checkout in subscription mode, holds the recurring charge behind a trial
+    for one period, bundles booked quantity into one recurring unit, blocks
+    attendee deletion while live, and stops future charges without refunding
+    when the owner cancels it.
+
+    @case:live-payments.stripe-subscription-lifecycle
+    Scenario: A visitor buys a subscription and the owner cancels it
+      Given Stripe is configured with dedicated test credentials
+      And the owner has published a monthly subscription listing
+      When a separate visitor buys two units of the subscription through Stripe Checkout
+      And Stripe's signed webhook confirms the payment
+      And the visitor retries the exact browser return
+      Then the owner sees one attendee and the captured income once
+      And the Subscriptions page shows the active trial subscription for two units
+      And Stripe shows the subscription trialing for two units
+      And deleting the subscriber is blocked while the subscription is live
+      When the owner cancels the subscription on the Subscriptions page
+      Then the Subscriptions page shows the subscription cancelled
+      And Stripe shows the subscription cancelled with no refund
+      And the owner sees one attendee and the captured income once
+      And the owner's system map answers clean
+
+  @rule:payments.live-stripe-subscription-invalidated @surface:admin @surface:public @surface:return @surface:webhook
+  Rule: An invalidated subscription checkout cancels the subscription and refunds today's charge
+    If a listing price changes while a visitor completes subscription checkout,
+    Stripe has already created a live subscription and charged the first
+    invoice. The site must cancel the subscription on Stripe first, refund the
+    first payment, and retain the zero-quantity booking.
+
+    @case:live-payments.stripe-subscription-invalidated
+    Scenario: The owner changes the price while a visitor pays for a subscription
+      Given Stripe is configured with dedicated test credentials
+      And a separate visitor has begun paying for a monthly subscription listing
+      When the owner changes the listing price in another browser
+      And the visitor completes Stripe Checkout
+      And Stripe's signed webhook processes the payment
+      Then the visitor is told their details were saved and payment refunded
+      And the owner sees one retained No quantity booking
+      And Stripe shows the subscription cancelled
+      And Stripe shows the exact captured amount returned
+      And the Subscriptions page shows the subscription cancelled
+      And Money shows the payment and one refund netting to zero
+      And Money shows no sale for the unfulfilled booking
+      And the retained booking shows the system reason
+      When the visitor retries the exact return
+      Then there is still one retained booking and one refund
+      And Stripe still shows only the original returned amount
+      And the owner's system map answers clean
+
+  @rule:payments.live-sealed-questions-and-receipt @surface:admin @surface:public @surface:return
+  Rule: Sealed checkouts carry per-line and per-ticket answers and strip PII on settlement
+    Booking, per-listing and per-ticket text answers travel inside the sealed
+    checkout order without leaking plaintext PII into storage. Settlement
+    reseals the row into a compact receipt while return replay keeps working,
+    and lowering quantity raises a hidden-answers warning until the owner
+    deletes those answers.
+
+    Scenario Outline: A visitor completes a sealed checkout with per-ticket questions using <provider>
+      Given <provider> is configured with dedicated sandbox credentials
+      And the owner has published a priced listing with booking, listing and per-ticket questions
+      When a separate visitor completes the two-ticket checkout with custom answers using <provider>
+      Then the owner sees one attendee and the captured income once
+      And the sealed checkout row was resealed into a receipt without buyer PII
+      And the attendee page shows the booking, listing and per-ticket answers
+      When the owner lowers the attendee's quantity to one
+      Then the hidden answers warning appears on the attendee and attendees list
+      When the owner deletes the hidden answers
+      Then the hidden answers warning is gone
+      And the owner's system map answers clean
+
+      Examples:
+        | provider | case_id |
+        | Stripe   | live-payments.sealed-questions-stripe |
+        | Square   | live-payments.sealed-questions-square |
+        | SumUp    | live-payments.sealed-questions-sumup |
+
+  @rule:payments.live-lost-sealed-order-reported @surface:admin @surface:public @surface:return @surface:webhook
+  Rule: A paid checkout whose sealed order is missing reports a lost order without refunding
+    When a sealed checkout bundle disappears before a paid checkout settles,
+    the site refuses to guess or auto-refund. It records one deduplicated
+    lost-order system note on the listing and keeps the callback retryable.
+
+    @case:live-payments.stripe-lost-sealed-order
+    Scenario: A Stripe checkout's sealed bundle is missing when the buyer pays
+      Given Stripe is configured with dedicated test credentials
+      And the owner has published a priced listing
+      When a separate visitor begins checkout and the sealed order is lost before payment
+      And the visitor completes the paid checkout after the sealed order is lost
+      Then the visitor sees the payment verification failure
+      And the listing carries one lost-order system note and no booking or refund was made
+      When the visitor retries the exact browser return
+      Then the listing still carries one lost-order system note and no refund
+      And the owner's system map answers clean
+
+    @case:live-payments.square-lost-sealed-order
+    Scenario: A Square checkout's sealed bundle is missing when the buyer pays
+      Given Square is configured with dedicated sandbox credentials
+      And the owner has published a priced listing
+      When a separate visitor begins checkout and the sealed order is lost before payment
+      And the visitor completes the paid checkout after the sealed order is lost
+      Then the visitor sees the payment verification failure
+      And the listing carries one lost-order system note and no booking or refund was made
+      When the visitor retries the exact payment return
+      Then the listing still carries one lost-order system note and no refund
+      And the owner's system map answers clean
+
+  @rule:payments.live-cancel-sealed-checkout @surface:public @surface:return
+  Rule: A cancelled sealed checkout offers a retry link only while its order exists
+    Cancelling before payment never books or charges. While the sealed bundle
+    still exists, the cancel page links back to the listing; once the bundle is
+    gone, the cancel page drops the retry link instead of rendering a dead one.
+
+    @case:live-payments.stripe-cancel-sealed-checkout
+    Scenario: A visitor cancels Stripe Checkout before and after the sealed bundle is gone
+      Given Stripe is configured with dedicated test credentials
+      And the owner has published a priced listing
+      When a separate visitor opens Stripe Checkout and cancels while the sealed order exists
+      Then the cancel page offers a working retry link and creates no booking
+      When the sealed order is removed and the visitor opens the same cancel link
+      Then the cancel page offers no dead retry link
+      And the owner's system map answers clean

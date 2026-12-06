@@ -214,6 +214,7 @@ const LISTING_KEYS = [
   "name",
   "nonTransferable",
   "purchaseOnly",
+  "bookNowText",
   "recurringInterval",
   "recurringPrice",
   "thankYouUrl",

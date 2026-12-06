@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Privacy page (owner-only).
  *

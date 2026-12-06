@@ -29,7 +29,7 @@ import {
   tabLinks,
   tabPath,
 } from "#shared/entity-pages/core.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -378,14 +378,8 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       session,
       tabHref: (slug) => path(id, slug),
     };
-    const sections = await loadPageSections(
-      tab.active,
-      entity,
-      ctx,
-      opts.panel,
-      def.recordId,
-    );
-    const [banner, proseExtra, titleNav] = await Promise.all([
+    const [sections, banner, proseExtra, titleNav] = await Promise.all([
+      loadPageSections(tab.active, entity, ctx, opts.panel, def.recordId),
       resolveSlot(def.banner, entity, ctx),
       resolveSlot(def.proseExtra, entity, ctx),
       def.titleNav?.(entity, ctx) ?? null,

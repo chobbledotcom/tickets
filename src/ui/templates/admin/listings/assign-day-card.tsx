@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The card a switch to booked-by-the-day serves while bookings without a day
  * remain. It names them and offers one date to move them all to. Saving the

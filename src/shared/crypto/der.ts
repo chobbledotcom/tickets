@@ -1,3 +1,4 @@
+// effects: pure
 /** Minimal DER TLV codec for the RSA, X.509, and CMS shapes used here. */
 
 import { concatBytes } from "#crypto/utils.ts";

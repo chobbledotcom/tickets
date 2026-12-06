@@ -1,9 +1,11 @@
 /** Isolated production-schema records for the subscription proof producers. */
 
 import { join } from "node:path";
+import { FakeTime } from "@std/testing/time";
 import { encrypt, setEncryptionKeyForTest } from "#crypto/encryption.ts";
 import { executeBatch, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
+import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { lazyRef } from "#fp";
 import { ensureMessageGroups } from "#i18n";
@@ -23,6 +25,34 @@ import { createTestDbClient } from "#test-utils/db-client.ts";
 import { maybeReclaimLeakedFds } from "#test-utils/reclaim-fds.ts";
 
 export const MODEL_TIME = "2026-03-01T00:00:00.000Z";
+
+/** Give one database observation its own clock. */
+export const withModelClock = <T>(
+  observe: (clock: FakeTime) => Promise<T>,
+): Promise<T> =>
+  withSubscriptionDb(async () => {
+    using clock = new FakeTime(MODEL_TIME);
+    return await observe(clock);
+  });
+
+/** Move the model clock forward to `time`. */
+export const moveClockTo = (clock: FakeTime, time: number): void => {
+  clock.tick(time - clock.now);
+};
+
+/** Observe each item in turn. An observation can move the clock and change
+ * the database that the next observation reads. */
+export const observeInOrder = <Item, Fact>(
+  items: readonly Item[],
+  observe: (item: Item) => Promise<Fact>,
+): Promise<Fact[]> =>
+  items.reduce(
+    async (earlier: Promise<Fact[]>, item) => [
+      ...(await earlier),
+      await observe(item),
+    ],
+    Promise.resolve<Fact[]>([]),
+  );
 
 /** A fixed synthetic key keeps local account references stable. */
 const MODEL_KEY = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
@@ -72,6 +102,12 @@ export const withSubscriptionDb = <Result>(
   })();
   setModelDbTail(queued);
   return queued;
+};
+
+/** Install an owner public key into settings and warm the settings cache. */
+export const installPublicKey = async (publicKey: string): Promise<void> => {
+  await settings.setRaw(CONFIG_KEYS.PUBLIC_KEY, publicKey);
+  await settings.loadKeys(ALL_SETTINGS_KEYS);
 };
 
 export type BookingSeed = {

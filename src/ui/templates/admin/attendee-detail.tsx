@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Read-only attendee views shown at the top of the edit attendee page.
  *
@@ -9,35 +10,21 @@
  * details/summary disclosure.
  */
 
-import type { SelectedQuestionAnswers } from "#db/question-types.ts";
+import type { BookedAnswer } from "#db/question-types.ts";
 import { compact, sumOf } from "#fp";
 import { t } from "#i18n";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
+import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { answerRows } from "#templates/admin/answer-rows.ts";
+import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
 import { Badge } from "#templates/components/badge.tsx";
-import { DetailTable } from "#templates/components/detail-table.tsx";
-import { HeaderRow } from "#templates/components/header-row.tsx";
-import { PageBlock } from "#templates/components/page-structure.tsx";
+import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-
-/** One key/value row of a detail table: a header cell plus a value cell. */
-const DetailTableRow = ({
-  label,
-  children,
-}: {
-  label: string;
-  children: Child;
-}): JSX.Element => (
-  <HeaderRow header={label}>
-    <td>{children}</td>
-  </HeaderRow>
-);
 
 /**
  * "Checked in" / "Refunded" status badges for a booking, or null when neither
@@ -97,9 +84,6 @@ export const InactiveNote = ({
 type BookingTableContext = {
   childNamesByParentId: Map<number, string[]>;
   nameByListingId: Map<number, string>;
-  /** True when a completed, unrefunded plan sale has no site for this
-   * buyer — the repair cue then shows on every plan row. */
-  planSaleMissingSite: boolean;
 };
 
 const bookingColumns: readonly TableColumn<
@@ -124,12 +108,6 @@ const bookingColumns: readonly TableColumn<
                 `#${booking.parentListingId}`,
             })}
           </div>
-        ) : null}
-        {booking.assignBuiltSite &&
-        booking.quantity >= 1 &&
-        !booking.refunded &&
-        context.planSaleMissingSite ? (
-          <div class="muted small">{t("attendee_detail.no_site_assigned")}</div>
         ) : null}
         {childNames ? (
           <div class="muted small">
@@ -174,12 +152,8 @@ const bookingsTable = defineTable(bookingColumns);
  */
 export const AttendeeBookingsTable = ({
   bookings,
-  planSaleMissingSite,
 }: {
   bookings: AttendeeBooking[];
-  /** One site serves every plan row this buyer holds, so the cue is a
-   * single buyer-level fact, not a per-row listing check. */
-  planSaleMissingSite: boolean;
 }): JSX.Element | null => {
   if (bookings.length === 0) return null;
   const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
@@ -199,13 +173,11 @@ export const AttendeeBookingsTable = ({
     }
   }
   return (
-    <PageBlock>
-      <h3>{t("terms.bookings")}</h3>
+    <Panel flush title={t("terms.bookings")}>
       {renderTable(bookingsTable, bookings, {
         context: {
           childNamesByParentId,
           nameByListingId,
-          planSaleMissingSite,
         },
         foot: (
           <tr>
@@ -217,26 +189,21 @@ export const AttendeeBookingsTable = ({
           </tr>
         ),
       })}
-    </PageBlock>
+    </Panel>
   );
 };
 
-/**
- * The attendee's answers to custom questions, one row per answered question,
- * with a note under any answer that differs from the booking. Returns null
- * when there is nothing to show, so the caller can drop the section.
- */
-export const AttendeeAnswersTable = (
-  selected: SelectedQuestionAnswers,
-): JSX.Element | null => {
-  const rows = answerRows(selected);
-  if (rows.length === 0) return null;
-  return (
-    <PageBlock>
-      <h3>{t("attendee_detail.answers")}</h3>
-      <DetailTable>
-        {rows.map((row) => (
-          <DetailTableRow label={row.question}>
+/** A headed card of answers, one row for each, with its notes under it. */
+const answersBlock = (
+  heading: string,
+  rows: readonly AnswerRow[],
+): JSX.Element => (
+  <Panel title={heading}>
+    <KeyValueList
+      items={rows.map((row) => ({
+        label: row.question,
+        value: (
+          <>
             {row.answer}
             {row.notes.map((note) => (
               <>
@@ -244,9 +211,39 @@ export const AttendeeAnswersTable = (
                 <small>{note}</small>
               </>
             ))}
-          </DetailTableRow>
-        ))}
-      </DetailTable>
-    </PageBlock>
-  );
+          </>
+        ),
+      }))}
+    />
+  </Panel>
+);
+
+/**
+ * The attendee's answers to custom questions, one row per answered question,
+ * with a note under any answer that differs from the booking. Returns null
+ * when there is nothing to show, so the caller can drop the section.
+ */
+export const AttendeeAnswersTable = (
+  atBooking: readonly BookedAnswer[],
+): JSX.Element | null => {
+  const rows = answerRows(atBooking);
+  return rows.length === 0
+    ? null
+    : answersBlock(t("attendee_detail.answers"), rows);
 };
+
+/** One row per listing answer, including originals for a question
+ * or line that was removed. */
+export const AttendeeLineAnswersTable = (
+  rows: readonly LineAnswerRow[],
+): JSX.Element | null =>
+  rows.length === 0
+    ? null
+    : answersBlock(
+        t("attendee_detail.line_answers"),
+        rows.map(({ answer, name, notes }) => ({
+          answer,
+          notes,
+          question: name,
+        })),
+      );

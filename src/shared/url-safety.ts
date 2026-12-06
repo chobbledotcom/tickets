@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * SSRF guard for admin-supplied URLs that the server fetches itself.
  *

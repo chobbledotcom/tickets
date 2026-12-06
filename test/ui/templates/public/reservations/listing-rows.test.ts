@@ -26,8 +26,8 @@ describe("soldOutLabel", () => {
   });
 
   test("shows the caller's copy when given", () => {
-    expect(soldOutLabel("Registration Closed")).toBe(
-      '<span class="sold-out-label">Registration Closed</span>',
+    expect(soldOutLabel("Closed")).toBe(
+      '<span class="sold-out-label">Closed</span>',
     );
   });
 });
@@ -88,7 +88,6 @@ const renderRows = ({
     {
       listings: rest.listings,
       packages,
-      slugs: rest.listings.map((info) => info.listing.slug),
       ...(rest.standaloneListingIds
         ? { standaloneListingIds: rest.standaloneListingIds }
         : {}),
@@ -109,7 +108,7 @@ const renderRows = ({
     rows,
     singlePackagePage,
     standaloneRowIds,
-  });
+  }).html;
 };
 
 const rowListing = (id: number, name: string, slug: string): TicketListing =>
@@ -150,7 +149,7 @@ describe("buildPageListingRows", () => {
       maxPurchasable: 0,
     };
     const html = renderRows({ listings: [closed] });
-    assertStringIncludes(html, "Registration Closed");
+    assertStringIncludes(html, "Closed");
     assert(!html.includes('name="quantity1"'));
   });
 
@@ -232,7 +231,7 @@ describe("buildPageListingRows", () => {
       prefill,
     });
     expectIncludesAll(html, [
-      '<label>Number of Tickets<select name="quantity1">',
+      '<label>Quantity<select name="quantity1">',
       '<option value="3" selected>',
     ]);
     assert(!html.includes("Listing A"));
@@ -288,7 +287,7 @@ describe("buildPageListingRows", () => {
       '<option value="2">6 months</option>',
       '<label>Number of months<select name="quantity1">',
     ]);
-    assert(!planHtml.includes("Number of Tickets"));
+    assert(!planHtml.includes("Quantity"));
     assert(!planHtml.includes('">2</option>'));
 
     const ordinaryHtml = renderRows({
@@ -296,7 +295,7 @@ describe("buildPageListingRows", () => {
       listings: [rowListing(1, "Listing A", "ab12c")],
     });
     expectIncludesAll(ordinaryHtml, [
-      '<label>Number of Tickets<select name="quantity1">',
+      '<label>Quantity<select name="quantity1">',
       '<option value="2">2</option>',
     ]);
     assert(!ordinaryHtml.includes("Number of months"));

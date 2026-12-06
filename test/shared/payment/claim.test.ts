@@ -79,7 +79,7 @@ describe("decideClaim", () => {
   test("a stale claim on our own attendee's set is resumed", () => {
     expect(
       decideClaim(attendeeClaim(CRASHED), ADMIN_RUN, STALE_BEFORE),
-    ).toEqual({ kind: "resume", resuming: attendeeClaim(CRASHED) });
+    ).toEqual({ kind: "resume" });
   });
 
   test("a stale claim on a different attendee's set is left alone", () => {
@@ -94,7 +94,7 @@ describe("holdsTheRow", () => {
     [{ kind: "foreign" }, false],
     [{ kind: "grant" }, true],
     [{ kind: "held" }, false],
-    [{ kind: "resume", resuming: attendeeClaim(CRASHED) }, true],
+    [{ kind: "resume" }, true],
   ];
   for (const [decision, expected] of HOLDS) {
     test(`${decision.kind} ${expected ? "holds" : "does not hold"} the row`, () => {
@@ -116,10 +116,7 @@ describe("saying why a run was turned away", () => {
   // Both of these mean the run HOLDS the row. Asking why it was refused is
   // the caller having lost track of its own answer, so it fails rather than
   // handing back words that would read as a refusal in a log.
-  const GRANTED: ClaimDecision[] = [
-    { kind: "grant" },
-    { kind: "resume", resuming: attendeeClaim(CRASHED) },
-  ];
+  const GRANTED: ClaimDecision[] = [{ kind: "grant" }, { kind: "resume" }];
   for (const decision of GRANTED) {
     test(`${decision.kind} has no refusal to give`, () => {
       expect(() => claimRefusal(decision)).toThrow(

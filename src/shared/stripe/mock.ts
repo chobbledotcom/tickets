@@ -1,3 +1,4 @@
+// effects: pure
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 const DEFAULT_PORT = 12111;

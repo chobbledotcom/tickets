@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin navigation: which sections the sidebar shows, and which routes sit
  * under each one, in the order a reader sees them.

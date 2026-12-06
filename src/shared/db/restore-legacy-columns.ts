@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Reconcile an older backup's dump with the current schema before it replays.
  * Pure. A restore rebuilds at the current schema, and the backup's

@@ -16,7 +16,6 @@ import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   ExampleCode,
-  faq,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 
@@ -51,7 +50,7 @@ const SmsGatewayAppLink = (): JSX.Element => (
 export const integrationsSections = (): GuideSection[] => [
   {
     entries: [
-      faq("listing_feeds"),
+      "listing_feeds",
       custom(
         "connect_to_mobilizon",
         <>
@@ -159,7 +158,7 @@ export const integrationsSections = (): GuideSection[] => [
   },
   {
     entries: [
-      faq("what_is_public_api"),
+      "what_is_public_api",
       custom(
         "available_endpoints",
         <>
@@ -261,20 +260,20 @@ export const integrationsSections = (): GuideSection[] => [
           </p>
         </>,
       ),
-      faq("api_data_exposure"),
-      faq("where_can_i_find_the_full_api"),
+      "api_data_exposure",
+      "where_can_i_find_the_full_api",
     ],
     ...sectionHeading("api"),
   },
   {
     entries: [
-      faq("what_is_the_admin_api"),
-      faq("how_do_i_create_an_api_key"),
-      faq("how_do_i_authenticate"),
-      faq("what_admin_endpoints_are_available"),
-      faq("how_do_i_read_groups_and_members"),
-      faq("how_do_i_revoke_an_api_key"),
-      faq("what_happens_to_api_keys_if_their"),
+      "what_is_the_admin_api",
+      "how_do_i_create_an_api_key",
+      "how_do_i_authenticate",
+      "what_admin_endpoints_are_available",
+      "how_do_i_read_groups_and_members",
+      "how_do_i_revoke_an_api_key",
+      "what_happens_to_api_keys_if_their",
     ],
     ...sectionHeading("admin-api"),
   },

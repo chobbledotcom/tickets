@@ -169,7 +169,7 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Select a date above to view attendees",
+          "Select a date above to view customers",
         );
       });
 

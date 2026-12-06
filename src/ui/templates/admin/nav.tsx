@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared admin navigation.
  *
@@ -9,9 +10,10 @@
  * renders through the shared `leveledNav` renderer the public nav uses.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { isSupportEnabled } from "#shared/admin-email.ts";
 import {
   type NavLink,
   type NavSection,
@@ -27,9 +29,8 @@ import {
   isReadOnly,
   isReadOnlyWarning,
   isUpdateInProgress,
-} from "#shared/env.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
-import { isSupportEnabled } from "#shared/support.ts";
+} from "#shared/read-only-mode.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import {

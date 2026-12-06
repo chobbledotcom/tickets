@@ -275,9 +275,8 @@ const ATTENDEE_STATUS_DOCS = {
  * with the attendee's contact fields and the status by name. The line carries
  * an agreed per-unit `price` (minor units), the body records a `payment`
  * already received, and a named `adjustment` bills the delivery. A `taxable`
- * adjustment counts in the order's tax. The buyer's
- * `answers` carry one entry per question: a choice answer names its answerId,
- * a free-text answer names its freeText. All amounts are minor units. An
+ * adjustment counts in the order's tax. `answers` names the chosen option
+ * or the free text and its booking row. All amounts are minor units. An
  * optional `created` stamps the business time the booking happened, for a
  * phone booking taken on an earlier day. When absent, the booking is stamped
  * now. */
@@ -287,6 +286,11 @@ const ADMIN_API_ATTENDEE_CREATE_BODY = {
   answers: [
     { answerId: 3, questionId: 2 },
     { freeText: "Vegetarian", questionId: 5 },
+    {
+      freeText: "Blue badge",
+      line: { listing_id: 4, ticket: 0 },
+      questionId: 6,
+    },
   ],
   created: "2026-06-01T09:00:00.000Z",
   email: "jane@example.com",
@@ -448,7 +452,7 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     ),
     {
       description:
-        "Create a booking. The answer is the stored attendee row. The body can carry the buyer's answers to the booking's questions: { questionId, answerId } for a choice, or { questionId, freeText } for free text. The create never emails the buyer; a caller-chosen ticketToken makes a retry a no-op. Set notifications to false for an imported booking: it owes no email and fires no webhook. When notifications is absent, the booking owes its email and fires the listing's webhooks. The body can name an external_source_id and an external_id, both or neither. The attendee and its link then save in one transaction, and a retry with the same external_id answers with the stored attendee. This needs the external sources feature. An optional created stamps the business time the booking happened. An adjustment with taxable: true is a charge that the tax counts, such as delivery. An update refuses taxable.",
+        "Create a booking. The answer is the stored attendee row. In answers, send { questionId, answerId } for a choice or { questionId, freeText } for free text. For a listing or ticket answer, add a line object with listing_id and ticket, which is 0 for a listing answer or the zero-based ticket number. Copy the line from the question's bookings endpoint, or add parent_listing_id, package_group_id, and start_at as needed to name one booked row. The create never emails the buyer; a caller-chosen ticketToken makes a retry a no-op. Set notifications to false for an imported booking: it owes no email and fires no webhook. When notifications is absent, the booking owes its email and fires the listing's webhooks. The body can name an external_source_id and an external_id, both or neither. The attendee and its link then save in one transaction, and a retry with the same external_id answers with the stored attendee. This needs the external sources feature. An optional created stamps the business time the booking happened. An adjustment with taxable: true is a charge that the tax counts, such as delivery. An update refuses taxable.",
       fields: ATTENDEE_FIELD_DOCS.create,
       method: "POST",
       path: "/api/admin/attendees",
@@ -457,7 +461,7 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     },
     {
       description:
-        "Update a booking. Every field is optional, and a field the body leaves out keeps its stored value. lines is the complete set of booking lines, and a stored line that no line names is removed. payments and adjustments are the complete lists, in the create's shape: a receipt that is already stored adds nothing, and a receipt already stored as different money is refused. A line change moves no money. The ticketToken and created fields name the booking, so an update refuses both.",
+        "Update a booking. Every field is optional, and a field the body leaves out keeps its stored value. Listing and ticket answers change only the rows and tickets named in answers. An empty freeText clears that answer. If you send booking answers, they replace the answers to questions the booking asks now. An empty answers list clears those booking answers only. lines is the complete set of booking lines, and a stored line that no line names is removed. A removed line takes its answers with it, so the update refuses to remove a line that holds answers unless deleteRemovedAnswers is true. payments and adjustments are the complete lists, in the create's shape: a receipt that is already stored adds nothing, and a receipt already stored as different money is refused. A line change moves no money. The ticketToken and created fields name the booking, so an update refuses both.",
       fields: ATTENDEE_FIELD_DOCS.update,
       method: "PUT",
       path: "/api/admin/attendees/:attendeeId",

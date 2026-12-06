@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { attendeeBookingsFromLines } from "#routes/admin/attendee-form-dates.ts";
+import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
 import {
   ATTENDEE_FORM_ID,
   parseAttendeeForm,
@@ -28,7 +28,7 @@ describe("toLedgerOrder", () => {
         }),
       ],
     });
-    const order = toLedgerOrder(parsed, []);
+    const order = toLedgerOrder(parsed);
     expect(order.lines[0]!.chargedUnitAmount).toBe(0);
     expect(order.lines[0]!.item.unitPrice).toBe(0);
   });
@@ -43,26 +43,27 @@ describe("ATTENDEE_FORM_ID", () => {
   });
 });
 
-describe("attendeeBookingsFromLines", () => {
-  test("projects a booked line's stored booking onto a summary row", () => {
-    const bookings = attendeeBookingsFromLines([
-      line({
-        existingBooking: bookingRow({
-          checked_in: 1,
-          end_at: "2026-06-03T00:00:00Z",
-          listing_id: 7,
-          quantity: 3,
-          refunded: 1,
-          start_at: "2026-06-01T00:00:00Z",
-        }),
-        listing: testListingWithCount({ active: false, id: 7, name: "Kayak" }),
-        listingId: 7,
-      }),
-    ]);
+describe("bookingsFromExisting", () => {
+  test("projects stored booking rows and listing metadata onto summary rows", () => {
+    const bookings = bookingsFromExisting(
+      [
+        {
+          booking: bookingRow({
+            checked_in: 1,
+            end_at: "2026-06-03T00:00:00Z",
+            listing_id: 7,
+            quantity: 3,
+            refunded: 1,
+            start_at: "2026-06-01T00:00:00Z",
+          }),
+          key: "7|||0",
+        },
+      ],
+      new Map([[7, { active: false, assignBuiltSite: false, name: "Kayak" }]]),
+    );
     // Every stored field is carried through, flags coerced, the count kept.
     expect(bookings).toEqual([
       {
-        assignBuiltSite: false,
         checkedIn: 1,
         endAt: "2026-06-03T00:00:00Z",
         listingActive: false,
@@ -75,42 +76,33 @@ describe("attendeeBookingsFromLines", () => {
       },
     ]);
   });
+
   test("carries a folded child row's parent listing id onto the summary", () => {
-    const bookings = attendeeBookingsFromLines([
-      line({
-        existingBooking: bookingRow({
-          listing_id: 8,
-          parent_listing_id: 7,
-        }),
-        listing: testListingWithCount({ id: 8, name: "Add-on" }),
-        listingId: 8,
-      }),
-    ]);
+    const bookings = bookingsFromExisting(
+      [
+        {
+          booking: bookingRow({
+            listing_id: 8,
+            parent_listing_id: 7,
+          }),
+          key: "8|||0",
+        },
+      ],
+      new Map([[8, { active: true, assignBuiltSite: false, name: "Add-on" }]]),
+    );
     expect(bookings[0]!.parentListingId).toBe(7);
   });
 
-  test("keeps only the lines that carry a saved booking", () => {
-    const bookings = attendeeBookingsFromLines([
-      line({
-        existingBooking: bookingRow({ listing_id: 1, quantity: 2 }),
-        listing: testListingWithCount({ id: 1, name: "Booked" }),
-      }),
-      // A not-yet-booked row (the quantity box left at 0) has no stored booking.
-      line({ existingBooking: null, listingId: 2 }),
-    ]);
-    expect(bookings.map((b) => b.listingName)).toEqual(["Booked"]);
-  });
-
-  test("drops a booking whose listing no longer resolves", () => {
-    // A hand-crafted POST can pair a real booking key with an unknown listing
-    // id; that bogus line is dropped rather than rendered with a null listing.
-    const bookings = attendeeBookingsFromLines([
-      line({
-        existingBooking: bookingRow({ listing_id: 99, quantity: 1 }),
-        listing: null,
-        listingId: 99,
-      }),
-    ]);
+  test("drops a booking whose listing metadata is missing", () => {
+    const bookings = bookingsFromExisting(
+      [
+        {
+          booking: bookingRow({ listing_id: 99, quantity: 1 }),
+          key: "99|||0",
+        },
+      ],
+      new Map(),
+    );
     expect(bookings).toEqual([]);
   });
 });

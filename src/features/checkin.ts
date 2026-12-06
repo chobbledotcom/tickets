@@ -15,7 +15,7 @@ import {
   getAgentRunSheetBookings,
   runSheetBookingKey,
 } from "#db/logistics-run-sheet.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { filter, map, requiredMapValue } from "#fp";
 import {
@@ -211,7 +211,7 @@ const commitDoorMoves = async (
       checkedIn ? "admit" : "release",
       moves,
       (move) =>
-        `Attendee checked ${checkedIn ? "in" : "out"} ${ticketsWord(move.count)} for '${listingName(move.listingId)}'`,
+        `Customer checked ${checkedIn ? "in" : "out"} ${ticketsWord(move.count)} for '${listingName(move.listingId)}'`,
     ),
   );
 };

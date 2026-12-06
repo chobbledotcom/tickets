@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Lightweight listing field parsing - no heavy dependencies.
  * Shared by client bundle (admin.ts) and server code.
