@@ -10,7 +10,7 @@
  * value is validated before storage, so the calculation path assumes it parses.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sumOf } from "#fp";
 import { getDecimalPlaces, toMinorUnits } from "#shared/currency.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
@@ -69,7 +69,7 @@ export const validateReservationAmount = (raw: string): string | null => {
   // The numeric part is match[1]; strip the trailing % / x suffix to count its
   // decimal places against the currency.
   const numStr = raw.trim().replace(/[%x]$/, "");
-  return decimalPlaces(numStr) > getDecimalPlaces(settings.currency)
+  return decimalPlaces(numStr) > getDecimalPlaces(settingsRead.currency)
     ? RESERVATION_AMOUNT_HINT
     : null;
 };

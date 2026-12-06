@@ -9,7 +9,7 @@
  * providers in lock-step and gives later pricing features one place to plug in.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
@@ -125,7 +125,7 @@ export type ListPriceLine = {
  *  reconciles any already-paid portion on top. */
 export const listPriceOrder = (
   lines: ListPriceLine[],
-  taxPolicy: TaxPolicy = settings.tax,
+  taxPolicy: TaxPolicy = settingsRead.tax,
   taxableCharges: readonly number[] = [],
 ): PricedOrder => ({
   extras: [],
@@ -415,7 +415,7 @@ export const priceCheckout = (intent: CheckoutIntent): PricedOrder => {
       lines: baseLines,
       modifierApplications: modifiers.applications,
     }),
-    intent.taxPolicy ?? settings.tax,
+    intent.taxPolicy ?? settingsRead.tax,
   );
   // The booking fee is charged on the full order plus any net modifier change.
   const fullSubtotal = feeSubtotalFor(intent) + modifiers.modifierTotal;

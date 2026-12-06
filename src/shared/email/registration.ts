@@ -1,5 +1,5 @@
 import { toBase64 } from "#crypto/utils.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type FreeTextAnswers,
   loadOrderAnswerLines,
@@ -57,7 +57,7 @@ export const registrationEmailDelivery = (
   if (!config) return null;
   const attendeeRaw = entries[0]?.attendee.email;
   const attendeeEmail = attendeeRaw ? parseEmail(attendeeRaw) : null;
-  const businessEmail = parseEmail(settings.businessEmail);
+  const businessEmail = parseEmail(settingsRead.businessEmail);
   return attendeeEmail || businessEmail
     ? { attendeeEmail, businessEmail, config }
     : null;

@@ -10,7 +10,7 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { packageDisplaysForRows } from "#db/groups/package-display.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   clearTokenAttempts,
   isTokenRateLimited,
@@ -66,7 +66,7 @@ export const buildWalletPassData = (
     ...listingDetails(listing),
     attendeeDate: attendee.date,
     checkinUrl: buildCheckinUrl(token),
-    currencyCode: settings.currency,
+    currencyCode: settingsRead.currency,
     organizationName: domain,
     pricePaid: Number(attendee.price_paid),
     quantity: attendee.quantity,

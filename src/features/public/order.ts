@@ -19,7 +19,7 @@ import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import {
@@ -56,8 +56,8 @@ import { publicNavProps } from "./site-nav.ts";
  * public pages do) and 404ing when only the order page is disabled.
  */
 const orderUnavailable = async (): Promise<Response | null> => {
-  if (!settings.features.site) return redirectResponse("/admin/login");
-  if (!settings.orderEnabled) return await notFoundResponse();
+  if (!settingsRead.features.site) return redirectResponse("/admin/login");
+  if (!settingsRead.orderEnabled) return await notFoundResponse();
   return null;
 };
 
@@ -245,7 +245,10 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
   // The gallery's intro text and the site footer can carry the editor's
   // img#N references. Both load after the redirect decision above, so a
   // redirected request runs no lookup.
-  await addPageImageUrls([settings.orderIntroText, settings.siteFooter]);
+  await addPageImageUrls([
+    settingsRead.orderIntroText,
+    settingsRead.siteFooter,
+  ]);
   return htmlResponse(
     orderGalleryPage(
       catalog.ticketListings,
@@ -256,8 +259,8 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
         labelFor: (key) => stateLabel(requiredMapValue(evaluation.states, key)),
       },
       await publicNavProps(null),
-      settings.websiteTitle,
-      settings.orderIntroText || null,
+      settingsRead.websiteTitle,
+      settingsRead.orderIntroText || null,
       attributesByListing,
     ),
   );

@@ -9,7 +9,7 @@
  * blank or reaches for the wrong hosts.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { PaymentProviderType } from "#types";
 
 /** Which of a provider's estates the stored credentials point at. A provider
@@ -19,7 +19,7 @@ export type PaymentProviderMode = "live" | "sandbox" | "test" | "unknown";
 
 const providerMode: Record<PaymentProviderType, () => PaymentProviderMode> = {
   square: () => (paymentProviderUsesSandbox("square") ? "sandbox" : "live"),
-  stripe: () => settings.stripe.keyMode ?? "unknown",
+  stripe: () => settingsRead.stripe.keyMode ?? "unknown",
   // A SumUp key starts `sup_sk_` whichever account it belongs to, so the key
   // cannot name its estate: SumUp separates test from live by merchant
   // account. The mode stays unknown for every SumUp credential.
@@ -42,7 +42,7 @@ const providerSandboxSwitch: Record<
   PaymentProviderType,
   (() => boolean) | null
 > = {
-  square: () => settings.square.sandbox,
+  square: () => settingsRead.square.sandbox,
   stripe: null,
   sumup: null,
 };
@@ -61,9 +61,9 @@ export const paymentProviderUsesSandbox = (
   providerSandboxSwitch[provider]?.() === true;
 
 const providerHasCredentials: Record<PaymentProviderType, () => boolean> = {
-  square: () => settings.square.hasToken,
-  stripe: () => settings.stripe.hasKey,
-  sumup: () => settings.sumup.hasKey,
+  square: () => settingsRead.square.hasToken,
+  stripe: () => settingsRead.stripe.hasKey,
+  sumup: () => settingsRead.sumup.hasKey,
 };
 
 /** Whether this provider has the stored credentials needed for an API read. */

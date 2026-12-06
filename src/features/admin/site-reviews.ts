@@ -2,7 +2,7 @@
  *  record pages own the writes. This module binds them to the Site routes. */
 
 import { getItemTargetsForReview } from "#db/reviews.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
@@ -51,8 +51,8 @@ const pages = recordPages(reviewRecord, {
   renderList: (rows, session, success) =>
     getReviewPages(
       reviewListIntro({
-        enabled: settings.reviewsEnabled,
-        introText: settings.reviewsIntroText,
+        enabled: settingsRead.reviewsEnabled,
+        introText: settingsRead.reviewsIntroText,
       }),
     ).listPage(rows, session, success),
   renderNew: async (session, error) =>

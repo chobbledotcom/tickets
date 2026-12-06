@@ -4,7 +4,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  * Admin guide route
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { contentPage } from "#routes/auth.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
@@ -22,13 +22,13 @@ const handleAdminGuideGet = authPageAt("/admin/guide")((session) => {
   return adminGuidePage(session, {
     builderEnabled: isBuilderEnabled(),
     hostAppleWalletPassTypeId:
-      settings.appleWallet.hostConfig?.passTypeId ?? null,
+      settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
     hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,
     hostEmailProvider: hostEmailConfig
       ? EMAIL_PROVIDER_LABELS[hostEmailConfig.provider]
       : null,
     hostGoogleWalletIssuerId:
-      settings.googleWallet.hostConfig?.issuerId ?? null,
+      settingsRead.googleWallet.hostConfig?.issuerId ?? null,
   });
 });
 

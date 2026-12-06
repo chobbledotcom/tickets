@@ -6,7 +6,7 @@
  */
 
 import type { AttendeeBalanceState } from "#db/attendees/balance.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 
@@ -25,7 +25,7 @@ export const canCreateInvoice = ({
   balance: AttendeeBalanceState | null;
   hasNewInvoice: boolean;
 }): boolean =>
-  settings.features.invoices &&
+  settingsRead.features.invoices &&
   !isReadOnly() &&
   !hasNewInvoice &&
   balance !== null &&

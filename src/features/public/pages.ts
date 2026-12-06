@@ -4,7 +4,7 @@
 
 import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
 import {
@@ -49,12 +49,12 @@ const renderPublicPage: ResponseHandler<
 > = (pageType, getContent) =>
   requirePublicSite(async () => {
     const content = getContent();
-    await addPageImageUrls([content, settings.siteFooter]);
+    await addPageImageUrls([content, settingsRead.siteFooter]);
     return htmlResponse(
       publicSitePage(
         pageType,
         await publicNavProps(null),
-        settings.websiteTitle,
+        settingsRead.websiteTitle,
         content,
       ),
     );
@@ -62,7 +62,7 @@ const renderPublicPage: ResponseHandler<
 
 /** Handle GET / (home page) - redirect to admin or show public site */
 export const handleHome: ResponseHandler = () =>
-  renderPublicPage("home", () => settings.homepageText);
+  renderPublicPage("home", () => settingsRead.homepageText);
 
 /** A package is bought as one whole bundle, so one member that cannot be booked
  * on the chosen date makes the whole bundle unbookable. The date availability
@@ -141,13 +141,13 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     await addPageImageUrls([
       ...homeListings.map((entry) => entry.listing.description),
       ...groups.map((group) => group.description),
-      settings.siteFooter,
+      settingsRead.siteFooter,
     ]);
-    const galleryView = settings.listingMode === "image";
+    const galleryView = settingsRead.listingMode === "image";
     return htmlResponse(
       homepagePage(
         homeListings,
-        settings.websiteTitle,
+        settingsRead.websiteTitle,
         groups,
         childCardState(
           classification.nonStandaloneChildIds,
@@ -166,14 +166,14 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
 /** Handle GET /terms - public terms and conditions page (404 when empty) */
 export const handlePublicTerms: ResponseHandler = () =>
   requirePublicSite(async () => {
-    if (!settings.terms) return notFoundResponse();
-    await addPageImageUrls([settings.terms, settings.siteFooter]);
+    if (!settingsRead.terms) return notFoundResponse();
+    await addPageImageUrls([settingsRead.terms, settingsRead.siteFooter]);
     return htmlResponse(
       publicSitePage(
         "terms",
         await publicNavProps(null),
-        settings.websiteTitle,
-        settings.terms,
+        settingsRead.websiteTitle,
+        settingsRead.terms,
       ),
     );
   });
@@ -183,16 +183,19 @@ export const handlePublicTerms: ResponseHandler = () =>
  * A fresh CSRF token is minted before rendering when the form is shown. */
 const renderContactPage = async (): Promise<Response> => {
   const formActive = isContactFormActive();
-  if (!settings.contactPageText && !formActive) return notFoundResponse();
+  if (!settingsRead.contactPageText && !formActive) return notFoundResponse();
   if (formActive) await signCsrfToken();
-  await addPageImageUrls([settings.contactPageText, settings.siteFooter]);
+  await addPageImageUrls([
+    settingsRead.contactPageText,
+    settingsRead.siteFooter,
+  ]);
   return htmlResponse(
     contactPage({
       botpoisonPublicKey: getBotpoisonPublicKey(),
-      content: settings.contactPageText || null,
+      content: settingsRead.contactPageText || null,
       formActive,
       nav: await publicNavProps(null),
-      websiteTitle: settings.websiteTitle,
+      websiteTitle: settingsRead.websiteTitle,
     }),
   );
 };

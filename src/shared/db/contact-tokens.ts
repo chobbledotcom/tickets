@@ -26,7 +26,7 @@ import {
 } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowMs } from "#shared/now.ts";
@@ -88,7 +88,7 @@ const encryptTokenEntry = async (
   const marker = await tokenMarkerFor(hash, token);
   const encrypted = await encryptWithOwnerKey(
     `${SOURCE_TAG[source]}${token}`,
-    settings.publicKey,
+    settingsRead.publicKey,
   );
   return `${marker}${TOKEN_LINE_SEPARATOR}${encrypted}\n`;
 };

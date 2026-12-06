@@ -11,7 +11,7 @@ import {
   getLogisticsAssignmentsForAttendees,
 } from "#db/logistics.ts";
 import { getNewsPostSummaries } from "#db/news-posts.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { identity, map, mapById, pipe } from "#fp";
 import type { CoreListingFields } from "#routes/api/public-listing.ts";
@@ -116,7 +116,7 @@ const loadFeedData = async (): Promise<FeedData> => {
         .map(listingFeedItem),
       ...packages,
     ],
-    title: settings.websiteTitle || "Listings",
+    title: settingsRead.websiteTitle || "Listings",
   };
 };
 
@@ -235,7 +235,7 @@ const buildRss = ({ items: feedItems, domain, title }: FeedData): string =>
 /** The news RSS document: every post, newest first, linking to `/news/:slug`
  * with the plain-text snippet as the description. */
 const buildNewsRss = (posts: NewsPostSummary[], domain: string): string => {
-  const title = settings.websiteTitle || "News";
+  const title = settingsRead.websiteTitle || "News";
   return buildRssDocument(
     {
       description: `News from ${title}`,
@@ -265,11 +265,11 @@ const buildVEvent = (opts: {
 }): string => {
   const { attendee, domain, dtstamp, listing } = opts;
   const summary =
-    settings.calendarFeedsGroupBy === "listings"
+    settingsRead.calendarFeedsGroupBy === "listings"
       ? listing.name
       : attendeeName(attendee);
   const description =
-    settings.calendarFeedsGroupBy === "listings"
+    settingsRead.calendarFeedsGroupBy === "listings"
       ? attendeeName(attendee)
       : listing.name;
   const lines = [
@@ -316,7 +316,7 @@ const filterCalendarFeedAttendees = async (
 
 /* jscpd:ignore-start */
 const buildCalendarFeed = async (request: Request): Promise<Response> => {
-  if (!settings.calendarFeedsEnabled) {
+  if (!settingsRead.calendarFeedsEnabled) {
     return new Response("Not found", { status: 404 });
   }
   return withAuth(
@@ -348,7 +348,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
           "BEGIN:VCALENDAR",
           "VERSION:2.0",
           "PRODID:-//Chobble Tickets//EN",
-          `X-WR-CALNAME:${escapeIcs(settings.websiteTitle || "Listings")}`,
+          `X-WR-CALNAME:${escapeIcs(settingsRead.websiteTitle || "Listings")}`,
           ...events,
           "END:VCALENDAR",
         ].join("\r\n"),

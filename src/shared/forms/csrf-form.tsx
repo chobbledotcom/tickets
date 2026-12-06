@@ -1,5 +1,5 @@
 // effects: pure
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import {
   flashConsumed,
@@ -33,7 +33,11 @@ export const CsrfForm = ({
     {(action.startsWith("/admin/settings") ||
       action.startsWith("/admin/features/") ||
       action === "/admin/listing-defaults") && (
-      <input name="settingsVersion" type="hidden" value={settings.version} />
+      <input
+        name="settingsVersion"
+        type="hidden"
+        value={settingsRead.version}
+      />
     )}
     {rest.id && rest.id === getFlashFormId() && !flashConsumed() && (
       <Flash error={getFlash().error} success={getFlash().success} />

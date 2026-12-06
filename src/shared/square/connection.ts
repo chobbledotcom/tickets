@@ -1,5 +1,5 @@
 // effects: pure
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type CredentialCheck,
   refusedCredential,
@@ -41,7 +41,7 @@ export const testSquareConnection = async (
   try {
     locations = (await client.locations.list()).locations;
     result.accessToken = {
-      mode: settings.square.sandbox ? "sandbox" : "production",
+      mode: settingsRead.square.sandbox ? "sandbox" : "production",
       valid: true,
     };
   } catch (error) {
@@ -49,7 +49,7 @@ export const testSquareConnection = async (
     return result;
   }
 
-  const locationId = settings.square.locationId;
+  const locationId = settingsRead.square.locationId;
   if (!locationId) {
     result.location = {
       configured: false,
@@ -71,7 +71,7 @@ export const testSquareConnection = async (
         };
   }
 
-  const webhookKey = settings.square.webhookSignatureKey;
+  const webhookKey = settingsRead.square.webhookSignatureKey;
   result.webhook = { configured: webhookKey !== "" };
   if (!webhookKey) {
     result.webhook.error = "No webhook signature key configured";

@@ -21,7 +21,7 @@ import { wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
@@ -53,7 +53,7 @@ export const redirects = requestCachedRows(tables.redirects, (rows) =>
 
 /** How many redirects exist, read from the settings that every request loads.
  *  A site that never saved one has no stored count, and that reads as 0. */
-export const redirectCount = (): number => Number(settings.redirectCount);
+export const redirectCount = (): number => Number(settingsRead.redirectCount);
 
 /** Set the stored count from the table, in the transaction of the write that
  *  changed the rows. */

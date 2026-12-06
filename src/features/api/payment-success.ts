@@ -3,7 +3,7 @@ import { getPackageDisplaysByIds } from "#db/groups/package-display.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { clearSessionTokens } from "#db/processed-payments.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
 import {
@@ -225,7 +225,7 @@ const waitingResponse = async (
     "Payment",
     `Payment not confirmed yet (session=${sessionId}, status=${session.paymentStatus})`,
   );
-  await addPageImageUrls([settings.siteFooter]);
+  await addPageImageUrls([settingsRead.siteFooter]);
   return htmlResponse(
     paymentWaitingPage({
       checkAgainHref: returnAgainHref(sessionId),

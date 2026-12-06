@@ -17,7 +17,7 @@ import {
   pruneProcessedSmsInboundBefore,
 } from "#db/processed-sms-inbound.ts";
 import { records } from "#db/record-table.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   getSmsMessageByProviderId,
   pruneSmsMessagesBefore,
@@ -66,7 +66,7 @@ const smsWebhookScheme: SignedWebhookScheme<SmsDelivery> = {
   encoding: "hex",
   message: ({ body }, { text }) => new TextEncoder().encode(body + text),
   parts: smsSignatureParts,
-  secret: () => settings.smsGatewayWebhookSecret,
+  secret: () => settingsRead.smsGatewayWebhookSecret,
   toleranceSeconds: SMS_WEBHOOK_TOLERANCE_SECONDS,
 };
 
@@ -121,7 +121,7 @@ const inboundWebhookId = (payload: Record<string, unknown>): string =>
 const handleReceived = async (
   payload: Record<string, unknown>,
 ): Promise<void> => {
-  const passphrase = settings.smsGatewayPassphrase;
+  const passphrase = settingsRead.smsGatewayPassphrase;
   if (!(await claimProcessedSmsInbound(inboundWebhookId(payload)))) return;
   const message = await tryDecrypt(asString(payload.message), passphrase);
   const sender = await tryDecrypt(asString(payload.sender), passphrase);

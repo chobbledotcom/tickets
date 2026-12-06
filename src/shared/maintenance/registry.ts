@@ -1,5 +1,5 @@
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   ACTIVITY_LOG_BACKFILL_BATCH,
   ACTIVITY_LOG_BACKFILL_INTERVAL_MS,
@@ -101,7 +101,7 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
       const { runActivityLogBackfill } = await import(
         "#db/activity-log-backfill.ts"
       );
-      const converted = await runActivityLogBackfill(settings.publicKey);
+      const converted = await runActivityLogBackfill(settingsRead.publicKey);
       if (converted < ACTIVITY_LOG_BACKFILL_BATCH) {
         setCheckpoint(ACTIVITY_LOG_BACKFILL_COMPLETE);
         completeTask();
@@ -114,7 +114,7 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
   providerTask(
     // A site with no SumUp key has no staged checkouts to ask about, and
     // syncMaintenanceTaskRows removes the task row while that is true.
-    () => settings.sumup.hasKey,
+    () => settingsRead.sumup.hasKey,
     [CONFIG_KEYS.SUMUP_API_KEY, CONFIG_KEYS.SUMUP_MERCHANT_CODE],
     {
       intervalMs: SUMUP_RECOVERY_INTERVAL_MS,
@@ -136,7 +136,7 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
   providerTask(
     // A site with no Square token has no payment links to end, and
     // syncMaintenanceTaskRows removes the task row while that is true.
-    () => settings.square.hasToken,
+    () => settingsRead.square.hasToken,
     [CONFIG_KEYS.SQUARE_ACCESS_TOKEN, CONFIG_KEYS.SQUARE_LOCATION_ID],
     {
       intervalMs: SQUARE_LINK_EXPIRY_INTERVAL_MS,
@@ -158,7 +158,7 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
     },
   ),
   providerTask(
-    () => settings.stripe.hasKey && settings.features.subscriptions,
+    () => settingsRead.stripe.hasKey && settingsRead.features.subscriptions,
     // The country sets the site currency that each invoice must match.
     [
       CONFIG_KEYS.STRIPE_SECRET_KEY,

@@ -12,7 +12,7 @@
  */
 
 import * as v from "valibot";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type BodyFault, defineApiClient } from "#shared/api-client.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
@@ -55,12 +55,12 @@ export type EncryptedMessagePayload = {
  * public cloud).
  */
 export const getSmsGatewayConfig = (): SmsGatewayConfig | null => {
-  const passphrase = settings.smsGatewayPassphrase;
-  const username = settings.smsGatewayUsername;
-  const password = settings.smsGatewayPassword;
+  const passphrase = settingsRead.smsGatewayPassphrase;
+  const username = settingsRead.smsGatewayUsername;
+  const password = settingsRead.smsGatewayPassword;
   if (!passphrase || !username || !password) return null;
   const baseUrl = normalizeBaseUrl(
-    settings.smsGatewayBaseUrl || DEFAULT_SMS_BASE_URL,
+    settingsRead.smsGatewayBaseUrl || DEFAULT_SMS_BASE_URL,
   );
   if (!isSafeServerFetchUrl(baseUrl)) return null;
   return {

@@ -8,7 +8,7 @@
  * an email per checkout — `withRequiredEmail` upgrades the parsed list.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { CONTACT_INFO_FIELDS, contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -122,7 +122,7 @@ const buildTicketField = (key: TicketFieldKey): Field => {
 };
 
 /** Stubbable API for testing */
-export const fieldsApi = { getSettingCached: settings.getCachedRaw };
+export const fieldsApi = { getSettingCached: settingsRead.getCachedRaw };
 
 /**
  * Give the address field its postcode search panel when a lookup provider is

@@ -1,5 +1,5 @@
 import { concatBytes } from "#crypto/utils.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import {
   type ProviderDelivery,
@@ -24,7 +24,7 @@ const squareWebhookScheme: ProviderWebhookScheme = {
   message: ({ bytes, url }) =>
     concatBytes([new TextEncoder().encode(url), bytes]),
   mismatchDetail,
-  secret: () => settings.square.webhookSignatureKey,
+  secret: () => settingsRead.square.webhookSignatureKey,
   signature: ({ signature }) => signature,
   toleranceSeconds: null,
   unconfigured: {

@@ -7,7 +7,7 @@
 
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites } from "#db/built-sites.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sumOf, unique } from "#fp";
 import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
@@ -219,7 +219,7 @@ const sendSiteAssignmentEmail = async (
     .map((a) => `- ${a.listingName}: ${siteSetupUrl(a.siteUrl)}`)
     .join("\n");
 
-  const replyTo = parseEmail(settings.businessEmail) ?? undefined;
+  const replyTo = parseEmail(settingsRead.businessEmail) ?? undefined;
   await sendEmail(config, {
     html: `<p>${greeting}</p><p>${activationNote}</p><ul>${htmlList}</ul>`,
     replyTo,

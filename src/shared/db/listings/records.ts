@@ -21,7 +21,7 @@ import {
   rowValuesOf,
 } from "#db/record-table.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { slugTakenIn } from "#db/slug-registry.ts";
 import { tableCache } from "#db/table-cache.ts";
 import { byId, mapParallel } from "#fp";
@@ -85,8 +85,8 @@ export const decryptListingWithCount = async (
 ): Promise<ListingWithCount> =>
   resolveListingDefaults(
     resolveListingDate(await decryptStoredListingWithCount(row)),
-    settings.listingDefaults,
-    settings.features.logistics,
+    settingsRead.listingDefaults,
+    settingsRead.features.logistics,
   );
 
 /** The listing rows that `query` reads, each opened by `decrypt`. */

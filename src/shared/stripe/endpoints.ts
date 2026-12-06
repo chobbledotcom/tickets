@@ -1,4 +1,4 @@
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type CredentialCheck,
   refusedCredential,
@@ -185,7 +185,7 @@ export const testStripeConnection =
       result.apiKey = refusedCredential(error);
       return result;
     }
-    result.ownEndpointId = settings.stripe.webhookEndpointId;
+    result.ownEndpointId = settingsRead.stripe.webhookEndpointId;
     try {
       const endpoints = await fetchWebhookEndpoints(client);
       result.webhooks = endpoints.map((endpoint) => ({
@@ -194,7 +194,7 @@ export const testStripeConnection =
         status: endpoint.status,
         url: endpoint.url,
       }));
-      const ownEndpointId = settings.stripe.webhookEndpointId;
+      const ownEndpointId = settingsRead.stripe.webhookEndpointId;
       const webhookUrl = getPaymentWebhookUrl();
       result.ok = endpoints.some((endpoint) =>
         isHealthyOwnEndpoint(endpoint, ownEndpointId, webhookUrl),

@@ -11,7 +11,7 @@ import {
 import { logActivity } from "#db/activity-log.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#db/built-sites.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sumOf } from "#fp";
 import { bookedSpanDays } from "#shared/dates.ts";
 import type { EmailEntry } from "#shared/email.ts";
@@ -167,7 +167,7 @@ export const buildWebhookPayload = (
     // Order-level balance — the same on every entry, so read it from the first
     // rather than summing (summing would multiply it per booking line).
     amount_owed: first.attendee.remaining_balance,
-    business_email: settings.businessEmail,
+    business_email: settingsRead.businessEmail,
     currency,
     email: first.attendee.email,
     name: first.attendee.name,

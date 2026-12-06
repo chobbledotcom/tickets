@@ -13,7 +13,7 @@ import {
   type LogisticsAssignment,
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import {
   type AttendeeFormLine,
@@ -180,7 +180,7 @@ export const buildAttendeeLogisticsData = async (
   lines: AttendeeFormLine[],
   attendee: Attendee | null,
 ): Promise<AttendeeLogisticsData | undefined> => {
-  if (!settings.features.logistics) return;
+  if (!settingsRead.features.logistics) return;
   const delivered = deliveredBookedLines(lines);
   if (delivered.length === 0) return;
   const agents = await logisticsAgents.getAll();

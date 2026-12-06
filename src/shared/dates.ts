@@ -4,7 +4,7 @@
  */
 
 import type { Holiday } from "#db/holidays.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { filter, once } from "#fp";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
@@ -117,7 +117,7 @@ interface BookingWindow {
 /** Compute bookable date range for a daily listing */
 const bookableRange = (listing: SortableListing): BookingWindow => {
   const today = parseDateStringOrThrow(
-    todayInTz(settings.timezone),
+    todayInTz(settingsRead.timezone),
     "the configured timezone's clock",
   );
   const start = addDays(today, listing.minimumDaysBefore);
@@ -235,7 +235,7 @@ export const getNextBookableDate = (
  */
 export const normalizeDatetime = (value: string, label: string): string => {
   try {
-    return localToUtc(value, settings.timezone);
+    return localToUtc(value, settingsRead.timezone);
   } catch {
     throw new Error(`Invalid ${label}: ${value}`);
   }
@@ -309,14 +309,14 @@ export const widestDatedEntry = <
  * Returns e.g. "Monday 15 June 2026 at 14:00 BST"
  */
 export const formatDatetimeLabel = (iso: string): string =>
-  formatDatetimeInTz(iso, settings.timezone);
+  formatDatetimeInTz(iso, settingsRead.timezone);
 
 /**
  * Compact ISO datetime formatter for table cells.
  * Returns e.g. "07/04/2026 14:00" in the configured timezone.
  */
 export const formatDatetimeShort = (iso: string): string =>
-  formatDatetimeShortInTz(iso, settings.timezone);
+  formatDatetimeShortInTz(iso, settingsRead.timezone);
 
 /**
  * Compute how many days ago an listing started, relative to today in the configured timezone.
@@ -327,7 +327,7 @@ export const daysAgo = (utcIso: string): number | null => {
   if (!utcIso) return null;
   const calDate = listingDateToCalendarDate(utcIso);
   if (!calDate) return null;
-  const todayStr = todayInTz(settings.timezone);
+  const todayStr = todayInTz(settingsRead.timezone);
   if (calDate >= todayStr) return null;
   return wholeDaysBetween(calDate, todayStr);
 };
@@ -375,7 +375,7 @@ export const formatTimeAgo = (
 export const listingDateToCalendarDate = (utcIso: string): string | null => {
   if (!utcIso) return null;
   try {
-    return utcToZoned(utcIso, settings.timezone).toPlainDate().toString();
+    return utcToZoned(utcIso, settingsRead.timezone).toPlainDate().toString();
   } catch {
     return null;
   }

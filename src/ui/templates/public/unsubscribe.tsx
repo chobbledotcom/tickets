@@ -7,7 +7,7 @@
  * contact state — link prefetchers and scanners follow GETs).
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
@@ -83,8 +83,8 @@ const ForgetSection = ({ hash }: { hash: string }): JSX.Element => (
 );
 
 export const unsubscribePage = (state: UnsubscribeState): string => {
-  const title = settings.websiteTitle
-    ? `${t("unsubscribe.email_preferences")} - ${settings.websiteTitle}`
+  const title = settingsRead.websiteTitle
+    ? `${t("unsubscribe.email_preferences")} - ${settingsRead.websiteTitle}`
     : t("unsubscribe.email_preferences");
   return String(
     <Layout contentClassName="public-page" family="public" title={title}>

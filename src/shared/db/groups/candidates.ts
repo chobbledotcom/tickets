@@ -5,7 +5,7 @@ import { readRows } from "#db/read.ts";
 import { equal, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   resolveListingDate,
   resolveListingDefaults,
@@ -61,8 +61,8 @@ export const getListingsNotInGroup = async (
     // candidate would invite a second, pointless overlay.
     const { useDefaults: _resolved, ...candidate } = resolveListingDefaults(
       resolveListingDate(row),
-      settings.listingDefaults,
-      settings.features.logistics,
+      settingsRead.listingDefaults,
+      settingsRead.features.logistics,
     );
     return candidate;
   });

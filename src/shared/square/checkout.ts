@@ -1,6 +1,6 @@
 import { linkCheckoutBundleToSessionStatement } from "#db/checkout-bundles.ts";
 import { executeBatch } from "#db/client.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { stageSquareLinkEndStatement } from "#db/square-link-ends.ts";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
@@ -54,12 +54,12 @@ const rethrowAsUserError = (error: unknown): never => {
 type PaymentLinkConfig = { locationId: string; currency: string };
 
 const getPaymentLinkConfig = (): PaymentLinkConfig | null => {
-  const locationId = settings.square.locationId;
+  const locationId = settingsRead.square.locationId;
   if (!locationId) {
     logDebug("Square", "No location ID configured");
     return null;
   }
-  return { currency: settings.currency.toUpperCase(), locationId };
+  return { currency: settingsRead.currency.toUpperCase(), locationId };
 };
 
 /** When a Square checkout link stops taking payment: creation plus the
@@ -109,7 +109,7 @@ const createPaymentLink = (
   );
 
 const checkoutPhone = (phone: string | undefined): string | undefined =>
-  phone ? normalizePhone(phone, settings.phonePrefix) : undefined;
+  phone ? normalizePhone(phone, settingsRead.phonePrefix) : undefined;
 
 /** Price an intent once, sign that price, and create its Square payment link. */
 export const createSquarePaymentLink = async (

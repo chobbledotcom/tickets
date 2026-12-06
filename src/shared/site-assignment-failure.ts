@@ -1,4 +1,4 @@
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { unique } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -80,7 +80,7 @@ export const reportOutOfStockBuyers = async (
   sendNtfyError(ErrorCode.SITE_ASSIGNMENT);
 
   const config = getActiveEmailConfig();
-  const to = parseEmail(settings.businessEmail);
+  const to = parseEmail(settingsRead.businessEmail);
   if (!config || !to) return;
   const sitesUrl = `https://${getEffectiveDomain()}/admin/built-sites`;
   const lines: string[] = missed.map(

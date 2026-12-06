@@ -6,7 +6,7 @@
  * the sensitive ones are stored encrypted in the database.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { getEnv, requireEnv } from "#shared/env.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import {
@@ -34,21 +34,21 @@ export const providerValue = <T>(
 
 /** Whether an active provider has the credentials a sale needs. */
 export const isPaymentsEnabled = (): boolean => {
-  const provider = settings.paymentProvider;
+  const provider = settingsRead.paymentProvider;
   return provider !== null && paymentProviderHasCredentials(provider);
 };
 
 /** The provider that takes payment for a sale, or null when the site takes no
  * payment. Null is the documented answer for a provider-less site. */
 export const saleProviderOrNull = (): PaymentProviderType | null =>
-  isPaymentsEnabled() ? settings.paymentProvider : null;
+  isPaymentsEnabled() ? settingsRead.paymentProvider : null;
 
 /**
  * Get booking fee percentage from database.
  * Returns 0 if not set.
  */
 export const getBookingFee = (): number =>
-  Number.parseFloat(settings.bookingFee) || 0;
+  Number.parseFloat(settingsRead.bookingFee) || 0;
 
 /**
  * The domain used before any request has resolved a real one — and the single
@@ -88,9 +88,9 @@ const isLocalDevelopmentHost = (domain: string): boolean =>
 /** Load the effective domain from DB, falling back to the request URL hostname. */
 export const loadEffectiveDomain = (requestUrl: URL): string => {
   const domain = effectiveDomainFromSettings(
-    settings.customDomain,
-    settings.bunnySubdomain,
-    settings.customDomainLastValidated,
+    settingsRead.customDomain,
+    settingsRead.bunnySubdomain,
+    settingsRead.customDomainLastValidated,
     requestUrl.hostname,
   );
   setRequestEffectiveDomain(domain);
@@ -161,7 +161,7 @@ export const setEffectiveDomainForTest = (domain: string): void => {
  * Returns empty array if not configured (embedding allowed from anywhere)
  */
 export const getEmbedHosts = async (): Promise<string[]> => {
-  const raw = settings.embedHosts;
+  const raw = settingsRead.embedHosts;
   if (!raw) return [];
   const { parseEmbedHosts } = await import("#shared/embed-hosts.ts");
   return parseEmbedHosts(raw);

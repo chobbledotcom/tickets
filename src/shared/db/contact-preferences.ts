@@ -15,7 +15,7 @@ import { execute, executeBatch, queryAll, queryOne } from "#db/client.ts";
 import { queryColumnSet } from "#db/query.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
@@ -34,7 +34,7 @@ export const isContactChannel = guardFor(ContactChannelSchema);
 const normalizeFor = (channel: ContactChannel, id: string): string =>
   channel === "email"
     ? id.trim().toLowerCase()
-    : normalizePhone(id, settings.phonePrefix.replace(/^\+/, ""));
+    : normalizePhone(id, settingsRead.phonePrefix.replace(/^\+/, ""));
 
 export const contactHash = (
   channel: ContactChannel,
@@ -299,7 +299,7 @@ const saveStats = async (
       lastActivity,
       statsBlob: await encryptWithOwnerKey(
         statsJson.write(statsToBlob(stats), "contact_preferences.stats_blob"),
-        settings.publicKey,
+        settingsRead.publicKey,
       ),
     },
     {
@@ -354,7 +354,7 @@ export const saveContactRecord = async (
 ): Promise<void> => {
   const blob = await encryptWithOwnerKey(
     statsJson.write(statsToBlob(record), "contact_preferences.stats_blob"),
-    settings.publicKey,
+    settingsRead.publicKey,
   );
   await execute(
     insertInto(

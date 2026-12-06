@@ -7,7 +7,7 @@
  * refresh.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { buildPkpassForToken } from "#routes/wallet/index.ts";
 import {
@@ -26,7 +26,7 @@ const withVerifiedPass =
     handler: ResponseHandler<[config: SigningCredentials]>,
   ): ResponseHandler<[passType: string]> =>
   (passType) => {
-    const config = settings.appleWallet.config;
+    const config = settingsRead.appleWallet.config;
     return config && passType === config.passTypeId
       ? handler(config)
       : new Response(null, { status: failStatus });

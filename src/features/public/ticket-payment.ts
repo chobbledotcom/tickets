@@ -28,7 +28,7 @@ import {
   hasPromoCodeModifiers,
 } from "#db/modifier-resolve.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
 import {
   type CheckoutOutcome,
@@ -344,7 +344,7 @@ export const getTicketContext = async (
     groupImage,
   ] = await Promise.all([
     dailyDateItems(activeListings),
-    Promise.resolve(settings.terms),
+    Promise.resolve(settingsRead.terms),
     getQuestionsWithListingIds(questionListingIds),
     hasPromoCodeModifiers(),
     getOptionalAddOns(listingIds),

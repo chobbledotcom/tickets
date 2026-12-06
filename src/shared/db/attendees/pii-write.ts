@@ -4,7 +4,7 @@ import type { AttendeePii } from "#db/attendee-types.ts";
 import { buildPiiBlob, encryptPiiBlob } from "#db/attendees/pii.ts";
 
 import { tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 
@@ -14,7 +14,7 @@ export const attendeePiiWriteStatements = async (
 ): Promise<SqlStatement[]> => {
   const encryptedPiiBlob = await encryptPiiBlob(
     buildPiiBlob(pii),
-    settings.publicKey,
+    settingsRead.publicKey,
   );
   return [
     update(tables.attendees, { piiBlob: encryptedPiiBlob }).where({

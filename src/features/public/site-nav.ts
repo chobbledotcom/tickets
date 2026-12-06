@@ -14,7 +14,7 @@ import { groups } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
 import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
 import { compact, filter, map, pipe, unique } from "#fp";
@@ -172,7 +172,7 @@ export const publicNavProps = async (
     ...navFlags(),
     hasNews: await hasNewsPosts(),
     hasReviews:
-      settings.reviewsEnabled && !getIframeMode() && (await hasReviews()),
+      settingsRead.reviewsEnabled && !getIframeMode() && (await hasReviews()),
     pages: await publicNavModel(current),
   };
 };

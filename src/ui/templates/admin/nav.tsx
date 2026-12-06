@@ -10,7 +10,7 @@
  * renders through the shared `leveledNav` renderer the public nav uses.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { isSupportEnabled } from "#shared/admin-email.ts";
@@ -133,7 +133,7 @@ const navCtx = (
   active,
   adminLevel,
   builder: isBuilderEnabled(),
-  enabledFeatures: settings.features,
+  enabledFeatures: settingsRead.features,
   isReadOnly: isReadOnly(),
   storage: isStorageEnabled(),
   support: isSupportEnabled(),

@@ -10,7 +10,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { insertingAll } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
@@ -29,7 +29,7 @@ export const prepareStringRows = async (
   const uniqueTexts = [...new Set(texts)];
   return Promise.all(
     uniqueTexts.map(async (text) => ({
-      encrypted: await encryptWithOwnerKey(text, settings.publicKey),
+      encrypted: await encryptWithOwnerKey(text, settingsRead.publicKey),
       text,
       textIndex: await hmacHash(text),
     })),

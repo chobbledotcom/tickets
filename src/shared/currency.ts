@@ -4,7 +4,7 @@
  * Reads the active site currency from the loaded settings snapshot.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   currencyFormat,
   formatMinorUnits,
@@ -23,7 +23,7 @@ export const getDecimalPlaces = (currencyCode: string): number =>
  */
 export const formatCurrency = (
   minorUnits: number | string,
-  currency: string = settings.currency,
+  currency: string = settingsRead.currency,
 ): string => formatMinorUnits(currency)(Number(minorUnits));
 
 /** Format a signed change in minor units. Positive value is added, negative
@@ -46,7 +46,7 @@ export const formatSignedCurrency = (
  */
 export const toMinorUnits = (
   majorUnits: number,
-  currency: string = settings.currency,
+  currency: string = settingsRead.currency,
 ): number => minorUnitsIn(currency)(majorUnits);
 
 /**
@@ -54,6 +54,6 @@ export const toMinorUnits = (
  * e.g. toMajorUnits(1050) → "10.50" (for GBP)
  */
 export const toMajorUnits = (minorUnits: number): string => {
-  const { divisor, places } = currencyFormat(settings.currency);
+  const { divisor, places } = currencyFormat(settingsRead.currency);
   return (minorUnits / divisor).toFixed(places);
 };

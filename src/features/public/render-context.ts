@@ -13,7 +13,7 @@ import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
 import { getReviewsForItem } from "#db/reviews.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";
@@ -59,7 +59,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     galleryRead(getImagesForItem),
     // The header entity's linked reviews, for the same render-only surface.
     // The reviews flag gates this section too.
-    settings.reviewsEnabled && !getIframeMode()
+    settingsRead.reviewsEnabled && !getIframeMode()
       ? galleryRead(getReviewsForItem)
       : Promise.resolve([]),
     getSelectedAttributesForListings([
@@ -70,7 +70,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     // the rest of the site. It is dropped in an embedded iframe and skipped
     // when the public site is off, so neither case builds a menu it does not
     // show. The header entity's chain highlights. A combo highlights nothing.
-    getIframeMode() || !settings.features.site
+    getIframeMode() || !settingsRead.features.site
       ? Promise.resolve(undefined)
       : publicNavProps(bookingNavKey(ctx.galleryTarget)),
     // The layout renders the site footer's markdown on the booking page, so
@@ -78,7 +78,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     // page shows no footer, so it runs no footer lookup.
     addTicketPageImageUrls({
       ...ctx,
-      footer: getIframeMode() ? null : settings.siteFooter,
+      footer: getIframeMode() ? null : settingsRead.siteFooter,
     }),
   ]);
   const caps = childCapacityInfo(childCaps, childOwnRemaining, membership);

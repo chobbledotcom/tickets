@@ -11,7 +11,7 @@ import {
   updateManualLedgerEntry,
 } from "#accounting/manual-entries.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { t } from "#i18n";
 import { verifyIdentifier } from "#routes/admin/confirmation.ts";
@@ -87,7 +87,7 @@ const shownAmount = (transfer: Transfer, charge: TaxedCharge | null): number =>
 const blankEntryValues = (options: LedgerEntryAddOption[]) => ({
   amount: "",
   entryType: options[0]!.type,
-  occurredAt: utcToLocalInput(nowIso(), settings.timezone),
+  occurredAt: utcToLocalInput(nowIso(), settingsRead.timezone),
 });
 
 const addOptions = (account: AccountRef): LedgerEntryAddOption[] =>
@@ -289,7 +289,10 @@ export const handleLedgerEntryEditGet: TypedRouteHandler<
           transfer,
           values: {
             amount: toMajorUnits(shownAmount(transfer, charge)),
-            occurredAt: utcToLocalInput(transfer.occurredAt, settings.timezone),
+            occurredAt: utcToLocalInput(
+              transfer.occurredAt,
+              settingsRead.timezone,
+            ),
           },
         });
       },

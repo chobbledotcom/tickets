@@ -4,7 +4,7 @@
  * session carries, before anything downstream processes or refunds it.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   readSessionOrder,
   requireSignedListingId,
@@ -83,7 +83,7 @@ export const classifySession = async (
   // A charge in a currency other than the site's cannot be honored at the
   // signed total — the amount is in the wrong unit. It is refused like any
   // other mismatch and refunded rather than dropped.
-  if (session.currency !== settings.currency.toUpperCase()) {
+  if (session.currency !== settingsRead.currency.toUpperCase()) {
     return { agreed: evaluation.total, verdict: "mismatch" };
   }
   return session.amountTotal === evaluation.total

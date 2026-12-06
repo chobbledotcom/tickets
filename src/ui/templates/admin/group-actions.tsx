@@ -7,7 +7,7 @@
  * preview as the user types.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -135,7 +135,7 @@ export const adminDuplicateGroupPage: GroupActionPage = (
   session,
   error,
 ) => {
-  const tz = settings.timezone;
+  const tz = settingsRead.timezone;
   // A failed duplicate restores the submitted replacements into the form.
   // The preview must open on those same values, not on empty ones.
   const restored = {

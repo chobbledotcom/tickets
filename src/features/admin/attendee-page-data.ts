@@ -28,7 +28,7 @@ import { addPageImageUrls } from "#db/image-urls.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { filter, identity, mapById, requiredMapValue } from "#fp";
 import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
@@ -397,7 +397,7 @@ const assembleTemplateData = (
       orderSummary?.fullPrice ?? 0,
       orderSummary?.depositPaid ?? 0,
     ),
-    currency: settings.currency,
+    currency: settingsRead.currency,
     dateError: opts.dateError ?? null,
     formError: opts.formError ?? null,
     // The shared date range only affects daily listings. The form's rendered
@@ -421,7 +421,7 @@ const assembleTemplateData = (
     selectedAnswerIds: opts.selectedAnswerIds ?? [],
     selectedTextAnswers: opts.selectedTextAnswers ?? new Map(),
     statuses,
-    taxPolicy: settings.tax,
+    taxPolicy: settingsRead.tax,
     topWarnings: warnings.top,
   };
 };
