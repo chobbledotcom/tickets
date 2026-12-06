@@ -6,7 +6,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  * First-class image library admin routes.
  */
 
-import { getAllImages, getImageUsesForImage } from "#db/images.ts";
+import { getImageUsesForImage } from "#db/images.ts";
 import { t } from "#i18n";
 import {
   CONTENT_FORM,
@@ -30,10 +30,7 @@ import { getSearchParam } from "#routes/url.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { logImageAction } from "#shared/images/activity.ts";
-import {
-  byNameThenUpload,
-  whenSiteContentBlocksManager,
-} from "#shared/images/library.ts";
+import { whenSiteContentBlocksManager } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
@@ -41,12 +38,10 @@ import {
   type ItemLinkTarget,
   isSiteContentItemLinkType,
 } from "#shared/item-links/target.ts";
-import { sortByName } from "#shared/name-order.ts";
-import { imageRecord } from "#shared/records/images.ts";
+import { deleteImageWithStorage, imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { deleteImageStorageFilesStrict } from "#shared/storage-cleanup.ts";
 
 import {
   adminImageDeletePage,
@@ -84,9 +79,7 @@ const imageHandlers = {
 const handleImagesListGet: TypedRouteHandler<"GET /admin/images"> = contentPage(
   async (session) =>
     getImagePages().listPage(
-      isStorageEnabled()
-        ? sortByName(await getAllImages(), byNameThenUpload)
-        : [],
+      isStorageEnabled() ? await imageRecord.getAll() : [],
       session,
     ),
 );
@@ -247,20 +240,10 @@ const handleImageDeletePost: TypedRouteHandler<"POST /admin/images/:id/delete"> 
     if (mismatch) {
       return imageRefusalRedirect("imageDelete", image.id, mismatch);
     }
-    // Delete the stored files first. If storage cleanup fails, keep the DB
-    // record so the admin can retry. Otherwise the files sit orphaned under
-    // a deleted record, with no library entry to delete them from.
-    try {
-      await deleteImageStorageFilesStrict(image);
-    } catch {
-      return adminRedirect(
-        "imageDelete",
-        { id: image.id },
-        t("images.delete.storage_failed"),
-        false,
-      );
+    const verdict = await deleteImageWithStorage(image);
+    if (verdict.kind === "storage-failed") {
+      return imageRefusalRedirect("imageDelete", image.id, verdict.message);
     }
-    const verdict = await imageRecord.remove(image.id);
     return answerImageWrite(
       verdict,
       notFoundResponse,
@@ -274,9 +257,8 @@ const handleImageDeletePost: TypedRouteHandler<"POST /admin/images/:id/delete"> 
  *  an inserted short-form img#id reference. */
 const handleImageOptionsGet: TypedRouteHandler<"GET /admin/images/options"> =
   contentResponsePage(async () => {
-    const images = isStorageEnabled() ? await getAllImages() : [];
-    const options = imageOptionsOf(sortByName(images, byNameThenUpload));
-    return jsonResponse({ images: options });
+    const images = isStorageEnabled() ? await imageRecord.getAll() : [];
+    return jsonResponse({ images: imageOptionsOf(images) });
   });
 
 /** Answer one image write: its success redirect, its refusal, or a 404. Each

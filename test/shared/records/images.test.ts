@@ -9,7 +9,6 @@ import { deleteImageRecord, getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import {
   imageMetadata,
-  imageMetadataOrError,
   imageRecord,
   insertUploadedImage,
   uploadImageFiles,
@@ -109,16 +108,13 @@ const METADATA_CASES: readonly [
 
 describe("the image metadata rule", () => {
   for (const [title, name, altText, answer] of METADATA_CASES) {
-    test(`${title}, through both doors`, () => {
+    test(title, () => {
       const expected =
         typeof answer === "string"
           ? { error: answer, ok: false }
           : { ok: true, value: answer };
 
-      expect([
-        imageMetadata(name, altText),
-        imageMetadataOrError(name, altText),
-      ]).toEqual([expected, expected]);
+      expect(imageMetadata(name, altText)).toEqual(expected);
     });
   }
 });
