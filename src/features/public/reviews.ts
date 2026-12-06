@@ -6,7 +6,7 @@
  *  entry appear only while the page has something to show. */
 
 import { getAllReviews } from "#db/reviews.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
@@ -15,15 +15,16 @@ import { reviewsPage } from "#templates/public/reviews.tsx";
 import { publicNavProps } from "./site-nav.ts";
 
 const handleReviews = async (): Promise<Response> => {
-  if (!settings.reviewsEnabled || getIframeMode()) return notFoundResponse();
+  if (!settingsRead.reviewsEnabled || getIframeMode())
+    return notFoundResponse();
   const reviews = await getAllReviews();
   if (reviews.length === 0) return notFoundResponse();
   return htmlResponse(
     reviewsPage(
       reviews,
       await publicNavProps(null),
-      settings.websiteTitle,
-      settings.reviewsIntroText || null,
+      settingsRead.websiteTitle,
+      settingsRead.reviewsIntroText || null,
     ),
   );
 };

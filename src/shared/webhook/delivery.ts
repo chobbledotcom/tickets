@@ -4,7 +4,7 @@ import {
   restoreClaimedNotificationFlags,
 } from "#db/attendees/notification-flags.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { flatMap, mapNotNullish, mapParallel, unique } from "#fp";
 import type { PendingNotificationSide } from "#shared/attendees/notification-flags.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
@@ -136,7 +136,7 @@ const deliverManualAddWebhooks = async (
   try {
     const { failed } = await sendRegistrationWebhooks(
       entries,
-      settings.currency,
+      settingsRead.currency,
       "admin",
     );
     if (failed) await recordRegistrationDeliveryFailure();
@@ -438,7 +438,7 @@ export const queueRegistrationSends: NotifyRegistration = async (
   entries,
   options,
 ) => {
-  const currency = settings.currency;
+  const currency = settingsRead.currency;
   addPendingWork(
     queueRegistrationNotifications(
       entries,

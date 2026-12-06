@@ -12,7 +12,7 @@
  * because the detail page is staff-only.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -236,7 +236,7 @@ export const configuredListingsTable = (
   listings: readonly ListingWithCount[],
   emptyText: string,
 ): JSX.Element => {
-  const { columnKeys, filters } = settings.listingColumnLayout;
+  const { columnKeys, filters } = settingsRead.listingColumnLayout;
   return renderListingsTableSection({
     columnKeys,
     emptyText,

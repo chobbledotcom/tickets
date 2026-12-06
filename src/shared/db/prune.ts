@@ -9,7 +9,7 @@ import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operation
 import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { userRemoval } from "#db/users.ts";
 import {
@@ -189,9 +189,9 @@ const pruneStatements = (): SqlStatement[] => [
 ];
 
 const orphanStatements = (): SqlStatement[] => {
-  if (!settings.autoPurgeOrphans) return [];
+  if (!settingsRead.autoPurgeOrphans) return [];
   const orphanIds = orphanIdsBatch(
-    orphanRetentionCutoffIso(settings.orphanPurgeRetention, nowMs()),
+    orphanRetentionCutoffIso(settingsRead.orphanPurgeRetention, nowMs()),
     MAINTENANCE_PRUNE_BATCH,
   );
   return [...attendeesRemoval(orphanIds)];

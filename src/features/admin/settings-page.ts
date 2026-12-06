@@ -6,7 +6,7 @@
 
 import { getAdminFeatureUsage } from "#db/admin-features.ts";
 import { redirectCount } from "#db/redirects.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { authPageAt } from "#routes/route-gates.ts";
@@ -49,7 +49,7 @@ const hostWalletLabel = (detail: string | undefined): string =>
 const shownPaymentProvider = (
   existing: PaymentProviderType | null,
 ): ShownPaymentProvider | null => {
-  const provider = settings.paymentProvider ?? existing;
+  const provider = settingsRead.paymentProvider ?? existing;
   return provider === null
     ? null
     : {
@@ -70,32 +70,35 @@ const getSettingsPageState = async () => {
     getAdminFeatureUsage(),
   ]);
   const existingPaymentProvider = existingPaymentProviderState();
-  const tax = settings.tax;
+  const tax = settingsRead.tax;
   return {
-    bookingFee: settings.bookingFee,
-    businessEmail: settings.businessEmail,
-    calendarFeedsEnabled: settings.calendarFeedsEnabled,
-    calendarFeedsGroupBy: settings.calendarFeedsGroupBy,
-    currency: settings.currency,
-    dashboardType: settings.dashboardType,
-    embedHosts: settings.embedHosts,
-    enabledFeatures: enabledFeaturesWithUsage(settings.features, featureUsage),
+    bookingFee: settingsRead.bookingFee,
+    businessEmail: settingsRead.businessEmail,
+    calendarFeedsEnabled: settingsRead.calendarFeedsEnabled,
+    calendarFeedsGroupBy: settingsRead.calendarFeedsGroupBy,
+    currency: settingsRead.currency,
+    dashboardType: settingsRead.dashboardType,
+    embedHosts: settingsRead.embedHosts,
+    enabledFeatures: enabledFeaturesWithUsage(
+      settingsRead.features,
+      featureUsage,
+    ),
     expectedTax: serializeTaxPolicy(tax),
-    headerImageUrl: settings.headerImageUrl,
-    paymentProvider: settings.paymentProvider,
+    headerImageUrl: settingsRead.headerImageUrl,
+    paymentProvider: settingsRead.paymentProvider,
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,
     shownPaymentProvider: shownPaymentProvider(
       existingPaymentProvider.provider,
     ),
-    siteFooter: settings.siteFooter,
-    squareWebhookConfigured: settings.square.webhookSignatureKey !== "",
+    siteFooter: settingsRead.siteFooter,
+    squareWebhookConfigured: settingsRead.square.webhookSignatureKey !== "",
     storageEnabled: isStorageEnabled(),
     superuser,
     taxMode: tax.mode,
     taxRate: taxRatePercent(tax),
-    termsAndConditions: settings.terms,
-    theme: settings.theme,
-    underlineLinks: settings.underlineLinks,
+    termsAndConditions: settingsRead.terms,
+    theme: settingsRead.theme,
+    underlineLinks: settingsRead.underlineLinks,
     webhookUrl: getPaymentWebhookUrl(),
   };
 };
@@ -113,38 +116,39 @@ const getAdvancedSettingsPageState = async (
 ) => {
   const bunnyCdnConfigured = isBunnyCdnEnabled();
   const bunnyDnsEnabled = isBunnyDnsEnabled();
-  const confirmationTemplates = settings.email.templateSet("confirmation");
-  const adminTemplates = settings.email.templateSet("admin");
+  const confirmationTemplates = settingsRead.email.templateSet("confirmation");
+  const adminTemplates = settingsRead.email.templateSet("admin");
   const cdnResult = bunnyCdnConfigured ? await getCdnHostname() : null;
   const existingPaymentProvider = existingPaymentProviderState();
   return {
-    addressLookupApiKeyConfigured: settings.addressLookup.hasKey,
-    addressLookupProvider: settings.addressLookup.provider,
+    addressLookupApiKeyConfigured: settingsRead.addressLookup.hasKey,
+    addressLookupProvider: settingsRead.addressLookup.provider,
     adminTemplates,
-    appleWalletConfigured: settings.appleWallet.hasDbConfig,
-    appleWalletPassTypeId: settings.appleWallet.passTypeId,
-    appleWalletTeamId: settings.appleWallet.teamId,
-    attendeeColumnOrder: settings.attendeeColumnOrder,
+    appleWalletConfigured: settingsRead.appleWallet.hasDbConfig,
+    appleWalletPassTypeId: settingsRead.appleWallet.passTypeId,
+    appleWalletTeamId: settingsRead.appleWallet.teamId,
+    attendeeColumnOrder: settingsRead.attendeeColumnOrder,
     bunnyCdnEnabled: bunnyCdnConfigured,
     bunnyDnsEnabled,
     bunnyDnsSubdomainSuffix: getBunnyDnsSubdomainSuffix(),
-    bunnySubdomain: settings.bunnySubdomain,
-    businessEmail: settings.businessEmail,
+    bunnySubdomain: settingsRead.bunnySubdomain,
+    businessEmail: settingsRead.businessEmail,
     cdnHostname: cdnResult?.ok ? cdnResult.hostname : "",
     confirmationTemplates,
-    customCss: settings.customCss,
-    customDomain: settings.customDomain,
-    customDomainLastValidated: settings.customDomainLastValidated,
-    emailApiKeyConfigured: settings.email.hasApiKey,
-    emailFromAddress: settings.email.fromAddress,
-    emailProvider: settings.email.provider,
+    customCss: settingsRead.customCss,
+    customDomain: settingsRead.customDomain,
+    customDomainLastValidated: settingsRead.customDomainLastValidated,
+    emailApiKeyConfigured: settingsRead.email.hasApiKey,
+    emailFromAddress: settingsRead.email.fromAddress,
+    emailProvider: settingsRead.email.provider,
     existingPaymentProvider: existingPaymentProvider.provider,
-    externalOrderEnabled: settings.externalOrderEnabled,
-    googleWalletConfigured: settings.googleWallet.hasDbConfig,
-    googleWalletIssuerId: settings.googleWallet.issuerId,
-    googleWalletServiceAccountEmail: settings.googleWallet.serviceAccountEmail,
+    externalOrderEnabled: settingsRead.externalOrderEnabled,
+    googleWalletConfigured: settingsRead.googleWallet.hasDbConfig,
+    googleWalletIssuerId: settingsRead.googleWallet.issuerId,
+    googleWalletServiceAccountEmail:
+      settingsRead.googleWallet.serviceAccountEmail,
     hostAppleWalletLabel: hostWalletLabel(
-      settings.appleWallet.hostConfig?.passTypeId,
+      settingsRead.appleWallet.hostConfig?.passTypeId,
     ),
     hostEmailLabel: (() => {
       const hostConfig = hostEmail.getHostConfig();
@@ -153,26 +157,26 @@ const getAdvancedSettingsPageState = async (
       return `Host ${label} (${hostConfig.fromAddress})`;
     })(),
     hostGoogleWalletLabel: hostWalletLabel(
-      settings.googleWallet.hostConfig?.issuerId,
+      settingsRead.googleWallet.hostConfig?.issuerId,
     ),
-    listingColumnOrder: settings.listingColumnOrder,
-    listingMode: settings.listingMode,
-    logisticsEnabled: settings.features.logistics,
-    logisticsRunSheetBody: settings.logisticsRunSheetBody,
-    logisticsRunSheetHeading: settings.logisticsRunSheetHeading,
+    listingColumnOrder: settingsRead.listingColumnOrder,
+    listingMode: settingsRead.listingMode,
+    logisticsEnabled: settingsRead.features.logistics,
+    logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
+    logisticsRunSheetHeading: settingsRead.logisticsRunSheetHeading,
     paymentProviderRecoveryNeeded:
       existingPaymentProvider.recoveryChoices.length > 0,
     redirectCount: redirectCount(),
     scheduledTaskKey: getEnv(SCHEDULED_TASK_KEY_ENV),
-    showPublicApi: settings.showPublicApi,
-    smsGatewayBaseUrl: settings.smsGatewayBaseUrl,
-    smsGatewayPassphraseConfigured: settings.smsGateway.hasPassphrase,
-    smsGatewayPasswordConfigured: settings.smsGateway.hasPassword,
-    smsGatewayUsername: settings.smsGatewayUsername,
-    smsGatewayWebhookConfigured: settings.smsGateway.hasWebhookSecret,
+    showPublicApi: settingsRead.showPublicApi,
+    smsGatewayBaseUrl: settingsRead.smsGatewayBaseUrl,
+    smsGatewayPassphraseConfigured: settingsRead.smsGateway.hasPassphrase,
+    smsGatewayPasswordConfigured: settingsRead.smsGateway.hasPassword,
+    smsGatewayUsername: settingsRead.smsGatewayUsername,
+    smsGatewayWebhookConfigured: settingsRead.smsGateway.hasWebhookSecret,
     subdomainPreview,
     subdomainPreviewFullDomain,
-    theme: settings.theme,
+    theme: settingsRead.theme,
   };
 };
 

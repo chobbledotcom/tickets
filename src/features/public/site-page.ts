@@ -13,7 +13,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
 import { getReviewsForItem } from "#db/reviews.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
@@ -57,13 +57,13 @@ export const renderContentPage = async <
   const [images, nav, , reviews] = await Promise.all([
     getImagesForItem(imageKind, item.id),
     publicNavProps(navTargetFor(item)),
-    addPageImageUrls([item.content, settings.siteFooter]),
-    settings.reviewsEnabled && !getIframeMode()
+    addPageImageUrls([item.content, settingsRead.siteFooter]),
+    settingsRead.reviewsEnabled && !getIframeMode()
       ? getReviewsForItem(imageKind, item.id)
       : Promise.resolve([]),
   ]);
   const response = htmlResponse(
-    render(item, images, nav, settings.websiteTitle, reviews),
+    render(item, images, nav, settingsRead.websiteTitle, reviews),
   );
   return noindexWhen?.(item) ? applyNoindex(response) : response;
 };

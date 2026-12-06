@@ -1,7 +1,7 @@
 // effects: pure
 /** Pure address-lookup provider metadata and active-provider reader. */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type {
   AddressLookupProvider,
   AddressLookupProviderDefinition,
@@ -39,6 +39,6 @@ export const ADDRESS_LOOKUP_PROVIDER_META: Record<
 
 /** The configured provider, or null when address lookup is off ("none"). */
 export const activeAddressLookupProvider = (): AddressLookupProvider | null => {
-  const provider = settings.addressLookup.provider;
+  const provider = settingsRead.addressLookup.provider;
   return provider === "none" ? null : provider;
 };

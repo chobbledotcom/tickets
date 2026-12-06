@@ -1,7 +1,7 @@
 // effects: pure
 import type { TicketListing } from "#booking/model.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
@@ -299,7 +299,7 @@ const galleryCardImageHtml = (listing: TicketListing["listing"]): string =>
   listing.imageUrl
     ? renderListingImage(listing, "card-image", { thumb: true })
     : renderListingImage(
-        { imageThumbUrl: "", imageUrl: settings.headerImageUrl },
+        { imageThumbUrl: "", imageUrl: settingsRead.headerImageUrl },
         "card-image card-image-placeholder",
       );
 
@@ -399,7 +399,7 @@ export const homepagePage = (
   // Packages are sold as bundles, so they lead the page under their own heading;
   // regular groups and individual listings follow together. Each set is sorted by
   // decrypted name in app code (SQL can't order the encrypted column).
-  const siteText = settings.listingDefaults.bookNowText ?? "";
+  const siteText = settingsRead.listingDefaults.bookNowText ?? "";
   const renderGroupCards = (gs: Group[]): string =>
     joinStrings(
       gs.map((g) => renderGroupCard(g, soldOutPackageIds.has(g.id), siteText)),

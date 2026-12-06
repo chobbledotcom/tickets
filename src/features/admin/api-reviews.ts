@@ -6,7 +6,7 @@ import {
   getItemTargetsForReviews,
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   itemTargetOf,
   type WireItem,
@@ -52,7 +52,7 @@ const withExternalLink = (
       "Only the owner can link a review to an external source.",
     );
   }
-  if (!settings.features.externalSources) {
+  if (!settingsRead.features.externalSources) {
     return errorResult(featureOffMessage("externalSources"));
   }
   return okResult({ ...input, externalLink: link });
@@ -83,7 +83,7 @@ export const reviewApiRoutes = recordApi<
   hydrateAfterWrite: (rows) =>
     reviewExtras(rows, getItemTargetsForReviewsOnPrimary),
   listExtras: ({ adminLevel }) =>
-    adminLevel === "owner" && settings.features.externalSources
+    adminLevel === "owner" && settingsRead.features.externalSources
       ? { external_ids_enabled: true }
       : {},
   stripKeys: ["url_index"],

@@ -1,4 +1,4 @@
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { ProviderTransportError } from "#payment/transport-error.ts";
@@ -71,7 +71,7 @@ const create = (secretKey: string, maxNetworkRetries?: number): StripeClient =>
  * "provider unconfigured" and skips client creation.
  */
 const runtimeConfigOrNull = (): StripeRuntimeConfig | null => {
-  const secretKey = settings.stripe.secretKey;
+  const secretKey = settingsRead.stripe.secretKey;
   if (!secretKey) return null;
   return {
     clientConfig: requestConfig(),

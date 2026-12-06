@@ -4,7 +4,7 @@
  * that names a handler for each prefix is `prefixes.ts`.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import {
@@ -94,7 +94,7 @@ export const ticketRoutes = routeFromModule(
 
 /** A gate that redirects a GET to login while the public site is off. */
 const disabledPublicSiteGet: PrefixGate = (_path, method) =>
-  method === "GET" && !settings.features.site
+  method === "GET" && !settingsRead.features.site
     ? redirectResponse("/admin/login")
     : null;
 
@@ -167,7 +167,7 @@ export const contactPrefixHandler: PathMethodRoute = async (
 };
 
 export const legacyEventsRedirectHandler = exactPathHandler("/events", () =>
-  settings.features.site ? redirectResponse("/listings") : null,
+  settingsRead.features.site ? redirectResponse("/listings") : null,
 );
 
 export const orderJsPrefixHandler = exactPathHandler(
@@ -197,7 +197,7 @@ export const apiPrefixHandler: PathMethodRoute = async (
       ),
     );
   }
-  return settings.showPublicApi
+  return settingsRead.showPublicApi
     ? withMessageGroups(PUBLIC_API_MESSAGE_GROUPS, async () =>
         (await import("#routes/api/index.ts")).routeApi(request, path, method),
       )

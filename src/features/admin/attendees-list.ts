@@ -10,7 +10,7 @@ import { getAttendeesPage } from "#db/attendees/queries.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
 import { loadNotesForAttendees } from "#db/notes/queries.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { fieldById, filter, unique } from "#fp";
 import { csvResponse } from "#routes/admin/actions.ts";
 import { loadAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
@@ -160,7 +160,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
           allowedDomain: getEffectiveDomain(),
           hasNext,
           names: fieldById("name")(decrypted),
-          phonePrefix: settings.phonePrefix,
+          phonePrefix: settingsRead.phonePrefix,
           rows: built,
           session,
           setup,
@@ -211,7 +211,7 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
       const csv = generateCalendarCsv(
         toCalendarAttendees(attendees, setup.listings),
         undefined,
-        settings.timezone,
+        settingsRead.timezone,
       );
       await logActivity("Customers CSV exported");
       return csvResponse(csv, "attendees.csv");

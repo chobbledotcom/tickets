@@ -14,7 +14,7 @@ import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { identity, mapById } from "#fp";
 import { t } from "#i18n";
 import { parseEditLineAnswers } from "#routes/admin/attendee-form-answers.ts";
@@ -286,7 +286,7 @@ const handleSubmitInner = async (
 
   // The logistics plan is read from the submitted agent selects (only when the
   // feature is on). It is applied after the booking rows exist.
-  const logisticsPlan = settings.features.logistics
+  const logisticsPlan = settingsRead.features.logistics
     ? parseLogisticsPlan(
         form,
         parsed.lines,

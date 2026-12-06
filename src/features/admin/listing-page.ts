@@ -5,7 +5,7 @@
  * this file owns only the GET surface.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import {
   type ActionDef,
@@ -146,7 +146,7 @@ const ownerFeatureWriteTab = (
     labelKey,
     load,
     (_entity, session) =>
-      isOwnerRole(session.adminLevel) && settings.features[feature],
+      isOwnerRole(session.adminLevel) && settingsRead.features[feature],
   );
 
 /** The listing's banner wiring comes from its note feature. The loader below

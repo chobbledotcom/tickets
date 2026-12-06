@@ -9,7 +9,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { packageDisplaysForRows } from "#db/groups/package-display.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getModifierNamesByIds } from "#db/modifiers.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
@@ -142,14 +142,14 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
     packageDisplaysForRows(entries),
     addPageImageUrls([
       ...entries.map((entry) => entry.listing.description),
-      settings.siteFooter,
+      settingsRead.siteFooter,
     ]),
   ]);
   return htmlResponse(
     ticketViewPage(
       cards,
-      settings.appleWallet.hasConfig,
-      settings.googleWallet.hasConfig,
+      settingsRead.appleWallet.hasConfig,
+      settingsRead.googleWallet.hasConfig,
       packageDisplays,
     ),
   );

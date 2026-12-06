@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import type { WebhookEvent } from "#shared/payments.ts";
 import type { SignatureParts } from "#shared/signed-webhook.ts";
@@ -60,7 +60,7 @@ const stripeWebhookScheme: ProviderWebhookScheme = {
     new TextEncoder().encode(`${seconds}.${payload}`),
   mismatchDetail: () => "mismatch",
   parts: stripeSignatureParts,
-  secret: () => settings.stripe.webhookSecret,
+  secret: () => settingsRead.stripe.webhookSecret,
   toleranceSeconds: 300,
   unconfigured: {
     detail: "webhook secret",

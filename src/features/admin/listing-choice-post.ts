@@ -1,5 +1,5 @@
 import { logActivity } from "#db/activity-log.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { IdRouteHandler } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
@@ -36,7 +36,7 @@ export const createListingChoicePost = ({
 }: ListingChoicePostConfig): IdRouteHandler =>
   listingWithCountHandler(formGuardAt(pattern))(
     async (listing, _session, form, _request, { id }) => {
-      if (!settings.features[feature]) return notFoundResponse();
+      if (!settingsRead.features[feature]) return notFoundResponse();
       const ids = readIds
         ? await readIds(form, fieldName)
         : form.getNumberArray(fieldName);

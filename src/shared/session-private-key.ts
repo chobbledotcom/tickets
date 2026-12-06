@@ -13,7 +13,7 @@
 import { getPrivateKeyFromSession } from "#crypto/hybrid.ts";
 
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { namedError } from "#shared/named-error.ts";
 import { getCachedSession } from "#shared/session-context.ts";
 
@@ -37,13 +37,13 @@ export const getSessionPrivateKey = async (
   session: KeyedSession,
 ): Promise<CryptoKey | null> => {
   if (!session.wrappedDataKey) return null;
-  if (!settings.wrappedPrivateKey) return null;
+  if (!settingsRead.wrappedPrivateKey) return null;
 
   try {
     return await getPrivateKeyFromSession(
       session.token,
       session.wrappedDataKey,
-      settings.wrappedPrivateKey,
+      settingsRead.wrappedPrivateKey,
     );
   } catch {
     return null;

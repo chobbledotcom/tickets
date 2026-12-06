@@ -11,7 +11,7 @@ import {
   type PaymentMoveSnapshot,
 } from "#db/payment-admit-move.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { once } from "#fp";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
@@ -276,7 +276,7 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
         attendee: entity.attendee,
         hasRealLine: hasBooking(entity),
         invoices: entity.invoices,
-        phonePrefix: settings.phonePrefix,
+        phonePrefix: settingsRead.phonePrefix,
       }),
     });
   }),

@@ -3,7 +3,7 @@
  */
 
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { filter } from "#fp";
 import type { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
@@ -26,7 +26,7 @@ export const holidays = requestCachedRows(tables.holidays, (rows) =>
  * "today" is computed in the configured timezone.
  */
 export const getActiveHolidays = async (): Promise<Holiday[]> => {
-  const today = todayInTz(settings.timezone);
+  const today = todayInTz(settingsRead.timezone);
   const all = await holidays.getAll();
   return filter((h: Holiday) => h.endDate >= today)(all);
 };

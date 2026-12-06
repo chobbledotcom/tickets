@@ -1,4 +1,4 @@
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
 import type { Money } from "#payment/money.ts";
 import { askProvider, type ProviderCall } from "#payment/provider-call.ts";
@@ -95,7 +95,7 @@ const createCheckoutSession = async (
   intent: CheckoutIntent,
   baseUrl: string,
 ): Promise<StripeCheckoutSession | null> => {
-  const currency = settings.currency.toLowerCase();
+  const currency = settingsRead.currency.toLowerCase();
   const order = priceCheckout(intent);
   const lineItems = buildProviderLineItems<StripeCheckoutLineItemParams>(
     order,

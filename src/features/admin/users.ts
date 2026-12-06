@@ -11,7 +11,7 @@ import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
   createInvitedUser,
@@ -76,7 +76,9 @@ const INVITE_EXPIRY_MS = 7 * DAY_MS;
 
 /** The logistics agents an owner can assign — only when logistics is enabled. */
 const loadAssignableAgents = (): Promise<LogisticsAgent[]> =>
-  settings.features.logistics ? logisticsAgents.getAll() : Promise.resolve([]);
+  settingsRead.features.logistics
+    ? logisticsAgents.getAll()
+    : Promise.resolve([]);
 
 /** Wrap the shared DATA_KEY under a new invitee's single-use invite code for the
  * keyed roles (owner/manager/agent). Returns an error Response when the inviting

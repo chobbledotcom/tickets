@@ -15,7 +15,7 @@ import {
   getAgentRunSheetBookings,
   runSheetBookingKey,
 } from "#db/logistics-run-sheet.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { filter, map, requiredMapValue } from "#fp";
 import { type AuthSession, DOOR_FORM, withAuth } from "#routes/auth.ts";
@@ -63,7 +63,7 @@ const decryptEntries = async (entries: TokenEntry[]): Promise<TokenEntry[]> => {
 
 const agentRunSheetDates = (): string[] => {
   const today = parseDateStringOrThrow(
-    todayInTz(settings.timezone),
+    todayInTz(settingsRead.timezone),
     "the configured timezone's clock",
   );
   return [today, addDays(today, 1)];
@@ -145,7 +145,7 @@ const renderAdminCheckin = async (
       checkinPath(tokens),
       message,
       getEffectiveDomain(),
-      settings.phonePrefix,
+      settingsRead.phonePrefix,
       page,
     ),
   );

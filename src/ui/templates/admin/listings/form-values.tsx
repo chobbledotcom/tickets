@@ -1,5 +1,5 @@
 // effects: pure
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
 import {
@@ -22,7 +22,7 @@ import { clampDurationDays, type ListingWithCount } from "#types";
 import { formatBookableDays } from "./helpers.ts";
 
 const formatDatetimeLocal = (iso: string | null): string | null =>
-  iso ? utcToLocalInput(iso, settings.timezone) : null;
+  iso ? utcToLocalInput(iso, settingsRead.timezone) : null;
 
 export const renderDayPricesFieldset = (listing?: ListingWithCount): string => {
   const max = listing ? clampDurationDays(listing.durationDays) : 1;

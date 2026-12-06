@@ -10,7 +10,7 @@
  * browser can only ever treat the body as a stylesheet.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { encodeBody } from "#routes/response.ts";
 
 export const CSS_CONTENT_TYPE = "text/css; charset=utf-8";
@@ -19,7 +19,7 @@ export const CSS_CONTENT_TYPE = "text/css; charset=utf-8";
 export const handleCustomCss = (): Response =>
   // Pre-encode to bytes: Bunny Edge intermittently fails to decode raw string
   // bodies, so all text responses go out as Uint8Array (see encodeBody).
-  new Response(encodeBody(settings.customCss), {
+  new Response(encodeBody(settingsRead.customCss), {
     headers: {
       "cache-control": "public, max-age=31536000, immutable",
       "content-type": CSS_CONTENT_TYPE,

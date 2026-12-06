@@ -4,7 +4,7 @@
  * with the group and add-attendee forms.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { formatCurrency, getDecimalPlaces } from "#shared/currency.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -380,7 +380,7 @@ const listingFields = (view: ListingFormView = openView()) => {
       // 100 currency units, formatted to the currency's decimals so the default
       // is valid for a zero-decimal currency (JPY "100") as well as GBP "100.00".
       // The box draws that value, and a cleared box is refused, not read as it.
-      defaultValue: (100).toFixed(getDecimalPlaces(settings.currency)),
+      defaultValue: (100).toFixed(getDecimalPlaces(settingsRead.currency)),
       hint: t("fields.listing.max_price_hint", {
         amount: formatCurrency(100),
         ...words,

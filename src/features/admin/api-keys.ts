@@ -8,7 +8,7 @@ import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
  * Admin API key management routes
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import {
@@ -131,7 +131,7 @@ const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
         PUBLIC_API_ENDPOINTS,
         adminApiEndpoints({
           access: writeAccessFor(session.adminLevel),
-          features: settings.features,
+          features: settingsRead.features,
         }),
       ),
     ),

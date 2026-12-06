@@ -2,7 +2,7 @@
  * Middleware functions for request processing
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
 import { encodeBody } from "#routes/response.ts";
@@ -114,7 +114,7 @@ export const getSecurityHeaders = (
   // read in applySecurityHeaders has no such gate: every page the layout
   // renders links /custom.css, so every routed response needs the same rule.
   const indexable =
-    embeddable || (PUBLIC_SITE_PATH.test(path) && settings.features.site);
+    embeddable || (PUBLIC_SITE_PATH.test(path) && settingsRead.features.site);
   return {
     ...BASE_SECURITY_HEADERS,
     ...(!embeddable && { "x-frame-options": "DENY" }),
@@ -212,7 +212,7 @@ export const applySecurityHeaders = async (
   path: string,
 ): Promise<Response> => {
   const embeddable = EMBEDDABLE_PATH.test(path);
-  const provider = settings.paymentProvider;
+  const provider = settingsRead.paymentProvider;
   const sandbox = provider !== null && paymentProviderUsesSandbox(provider);
   // Every page the layout renders links /custom.css, so the policy must
   // follow the stylesheet's saved flag on every routed response. The flag is
@@ -223,7 +223,7 @@ export const applySecurityHeaders = async (
     { provider, sandbox },
     isBotpoisonEnabled(),
     ASSET_CDN_ORIGIN,
-    settings.customCssBunnyFonts,
+    settingsRead.customCssBunnyFonts,
   );
   const frameAncestors = embeddable
     ? buildFrameAncestors(await getEmbedHosts())

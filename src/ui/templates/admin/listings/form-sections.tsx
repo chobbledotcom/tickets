@@ -1,5 +1,5 @@
 // effects: pure
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -282,12 +282,12 @@ export const listingFormState = (
   template: { id: string } | null,
   fields: ListingFieldsOptions = {},
 ): {
-  defaults: typeof settings.listingDefaults;
+  defaults: typeof settingsRead.listingDefaults;
   formSections: (props: ListingFormPageProps) => JSX.Element;
   showUseDefaults: boolean;
 } => {
   const isTemplated = template !== null;
-  const defaults = settings.listingDefaults;
+  const defaults = settingsRead.listingDefaults;
   const view = {
     ...listingFormView(session.adminLevel, template?.id),
     ...(fields.nameAutofocus ? { nameAutofocus: true } : {}),

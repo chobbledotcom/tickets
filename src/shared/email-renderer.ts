@@ -10,7 +10,7 @@ import {
   type PackageDisplay,
   packageDisplaysForRows,
 } from "#db/groups/package-display.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { map, mapNotNullish, requiredMapValue, sumOf } from "#fp";
 import { bookedRangeLabel } from "#shared/date-labels.ts";
 import { widestDatedEntry } from "#shared/dates.ts";
@@ -316,7 +316,7 @@ export const renderEmailContent = async (
   data: TemplateData,
 ): Promise<RenderedEmailContent> => {
   const defaults = defaultEmailTemplate(type);
-  const custom = settings.email.templateSet(type);
+  const custom = settingsRead.email.templateSet(type);
 
   const [subject, html, text] = await Promise.all([
     safeRender(

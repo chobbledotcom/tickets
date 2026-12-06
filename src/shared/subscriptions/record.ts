@@ -11,7 +11,7 @@
 
 import { mapRenewal } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type LiveRow,
   renewalBookingGuard,
@@ -38,7 +38,7 @@ const isRenewal = (invoice: StripePaidInvoice): boolean =>
  * another currency cannot post against those prices, so the owner records it
  * by hand. */
 const isInSiteCurrency = (invoice: StripePaidInvoice): boolean =>
-  invoice.currency === settings.currency.toLowerCase();
+  invoice.currency === settingsRead.currency.toLowerCase();
 
 const logForeignRenewal = (row: LiveRow, invoice: StripePaidInvoice): void =>
   logError({

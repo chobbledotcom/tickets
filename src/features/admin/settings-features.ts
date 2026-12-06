@@ -3,7 +3,7 @@ import {
   getAdminFeatureUsage,
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { pageGuardFor, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
@@ -61,7 +61,7 @@ export const handleFeatureGet: TypedRouteHandler<
     (session) =>
       withAdminFeature(slug, async (feature) => {
         const usage = await getAdminFeatureUsage();
-        const enabled = enabledFeaturesWithUsage(settings.features, usage)[
+        const enabled = enabledFeaturesWithUsage(settingsRead.features, usage)[
           feature.key
         ];
         const flash = applyFlash(request);
@@ -73,7 +73,7 @@ export const handleFeatureGet: TypedRouteHandler<
             inUse: usage[feature.key],
             session,
             success: flash.success,
-            theme: settings.theme,
+            theme: settingsRead.theme,
           }),
         );
       }),

@@ -4,7 +4,7 @@
  */
 
 import { mapValues } from "@std/collections";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
@@ -38,7 +38,7 @@ export const gatedByFeature = (
     routes,
     (handler): RouteHandlerFn =>
       (request, params) =>
-        settings.features[feature]
+        settingsRead.features[feature]
           ? handler(request, params)
           : featureOffResponse(feature),
   );

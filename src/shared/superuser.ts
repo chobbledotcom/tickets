@@ -1,6 +1,6 @@
 import { hashPassword } from "#crypto/hashing.ts";
 import { wrapDataKeyForPassword } from "#crypto/keys.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   createUser,
   getUserByUsername,
@@ -123,7 +123,7 @@ export const getSuperuserState = async (): Promise<SuperuserState> => {
 
   const { userExists, activated } = await getSuperuserAccount(username);
 
-  const choice = settings.superuserChoice;
+  const choice = settingsRead.superuserChoice;
 
   return {
     activated,

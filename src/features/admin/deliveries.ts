@@ -22,7 +22,7 @@ import {
   getAgentRunSheetDates,
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { fieldById, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
@@ -127,7 +127,7 @@ const buildGroups = (
 /** Where the owner edits the run-sheet templates. Null for every viewer who
  * cannot open advanced settings, so no forbidden link renders. */
 const editTemplateHref = (session: AuthSession): string | null =>
-  session.adminLevel === "owner" && settings.features.logistics
+  session.adminLevel === "owner" && settingsRead.features.logistics
     ? "/admin/settings-advanced#settings-logistics-run-sheet"
     : null;
 
@@ -188,7 +188,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   }
 
   const today = parseDateStringOrThrow(
-    todayInTz(settings.timezone),
+    todayInTz(settingsRead.timezone),
     "the configured timezone's clock",
   );
   // Only staff can open a different date. An agent's date and month params
@@ -207,9 +207,9 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const lookups = await loadLegLookups(legs, privateKey);
   const groups = buildGroups(legs, baseDate, tomorrow, lookups);
   const days = await renderRunSheetDays(groups, {
-    bodyTemplate: settings.logisticsRunSheetBody,
-    headingTemplate: settings.logisticsRunSheetHeading,
-    phonePrefix: settings.phonePrefix,
+    bodyTemplate: settingsRead.logisticsRunSheetBody,
+    headingTemplate: settingsRead.logisticsRunSheetHeading,
+    phonePrefix: settingsRead.phonePrefix,
     today,
   });
   const dateNav = staff
@@ -235,7 +235,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
 const markDateAllowed = (session: AuthSession, date: string): boolean => {
   if (isStaffRole(session.adminLevel)) return true;
   const today = parseDateStringOrThrow(
-    todayInTz(settings.timezone),
+    todayInTz(settingsRead.timezone),
     "the configured timezone's clock",
   );
   return date === today || date === addDays(today, 1);

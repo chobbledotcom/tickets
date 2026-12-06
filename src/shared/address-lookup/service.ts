@@ -14,7 +14,7 @@ import {
   getCachedAddresses,
   storeCachedAddresses,
 } from "#db/address-cache.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -36,7 +36,7 @@ export const lookupAddresses = async (
   if (cached !== null) return okResult(cached);
   const result = await definition.fetchAddresses(
     normalised,
-    settings.addressLookup.apiKey,
+    settingsRead.addressLookup.apiKey,
   );
   if (!result.ok) {
     logError({ code: ErrorCode.ADDRESS_LOOKUP, detail: result.error });

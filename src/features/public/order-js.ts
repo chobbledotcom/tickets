@@ -7,7 +7,7 @@
  */
 
 import { getCatalogListings } from "#db/listings/catalog.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { orderWidgetBody } from "#routes/assets.ts";
 import { encodeBody } from "#routes/response.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
@@ -53,7 +53,7 @@ const jsResponse = (
 
 /** Handle `GET /order.js`. */
 export const handleOrderJs = async (request: Request): Promise<Response> => {
-  if (!settings.externalOrderEnabled) {
+  if (!settingsRead.externalOrderEnabled) {
     return jsResponse(DISABLED_STUB_BODY, {
       "access-control-allow-origin": "*",
       "cache-control": "no-store",
@@ -62,7 +62,7 @@ export const handleOrderJs = async (request: Request): Promise<Response> => {
 
   const allowOrigin = resolveAllowOrigin(
     request.headers.get("origin"),
-    parseEmbedHosts(settings.embedHosts),
+    parseEmbedHosts(settingsRead.embedHosts),
   );
   // Disallowed (or missing) origin against a non-empty allow-list: don't build
   // or expose the catalog at all. Returning before the query both keeps the
@@ -76,7 +76,7 @@ export const handleOrderJs = async (request: Request): Promise<Response> => {
   // Parse the request URL once: it supplies both the catalog origin and the
   // `?debug=true` flag that turns on the widget's verbose console logging.
   const url = new URL(request.url);
-  const currency = settings.currency;
+  const currency = settingsRead.currency;
   const [listings, packageGroups] = await Promise.all([
     getCatalogListings(),
     loadBookablePackages(),

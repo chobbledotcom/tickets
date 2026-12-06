@@ -16,7 +16,7 @@ import type {
   ListingAttendeeRow,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
   type PackagePricesByListingId,
@@ -256,7 +256,7 @@ const ledgerLineOf = (line: BookedFormLine) => ({
 export const toLedgerOrder = (parsed: ParsedAttendeeForm): PricedOrder =>
   listPriceOrder(
     parsed.lines.filter(isBookedLine).map(ledgerLineOf),
-    settings.tax,
+    settingsRead.tax,
   );
 
 /**

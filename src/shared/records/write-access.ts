@@ -3,7 +3,7 @@
  *  and the writer's role. Every write and every page form reads this one
  *  answer. */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
@@ -18,10 +18,10 @@ import type { AdminLevel } from "#types";
 
 /** The features of this site that a field can need. */
 export const siteFeatures = (): WriteAccess["features"] => ({
-  attributes: settings.features.attributes,
+  attributes: settingsRead.features.attributes,
   builder: isBuilderEnabled(),
-  logistics: settings.features.logistics,
-  subscriptions: settings.features.subscriptions,
+  logistics: settingsRead.features.logistics,
+  subscriptions: settingsRead.features.subscriptions,
 });
 
 /** What a writer of this level can set on this site now. */

@@ -1,13 +1,13 @@
 // effects: pure
 import * as v from "valibot";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
 import { moneySchema, nonNegativeMinorUnitsOr } from "./money-schema.ts";
 import { parserFor } from "./parse.ts";
 
 /**
  * Currency-aware money validation: a major-unit `"90.00"` becomes safe-integer
- * minor units, with the decimal places read from `settings.currency` at parse
+ * minor units, with the decimal places read from `settingsRead.currency` at parse
  * time. The pattern rebuilds inside each callback for that reason, so the
  * schemas stay constants.
  *
@@ -15,7 +15,7 @@ import { parserFor } from "./parse.ts";
  * never truncates it to 1. A blank is `null`, never a real `0`.
  */
 
-const siteCurrency = (): string => settings.currency;
+const siteCurrency = (): string => settingsRead.currency;
 
 const PositiveMoneySchema = v.pipe(
   moneySchema(false, siteCurrency),
@@ -73,7 +73,7 @@ export const parseSignedMinorUnits = parserFor(SignedMoneySchema);
  */
 export const exceedsCurrencyPrecision = (
   value: number,
-  currency: string = settings.currency,
+  currency: string = settingsRead.currency,
 ): boolean => Number(value.toFixed(getDecimalPlaces(currency))) !== value;
 
 /** Result of validating a public/QR price against a min/max bound. */

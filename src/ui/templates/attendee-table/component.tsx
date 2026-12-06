@@ -1,6 +1,6 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
@@ -41,7 +41,7 @@ export const AttendeeTable = (options: AttendeeTableOptions): JSX.Element => {
     ? options.rows
     : sortAttendeeRows(options.rows);
   const layout: TableLayout<AttendeeColumnKey> =
-    options.columnLayout ?? settings.attendeeColumnLayout;
+    options.columnLayout ?? settingsRead.attendeeColumnLayout;
   return renderTable(attendeeTable, rows, {
     columnKeys: layout.columnKeys,
     context: buildColumnOptions(options),

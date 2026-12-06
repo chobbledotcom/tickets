@@ -3,7 +3,7 @@
  */
 
 import * as v from "valibot";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
@@ -62,10 +62,10 @@ export interface EmailConfig {
 }
 
 export const getEmailConfig = (): EmailConfig | null => {
-  const provider = settings.email.provider;
-  const apiKey = settings.email.apiKey;
+  const provider = settingsRead.email.provider;
+  const apiKey = settingsRead.email.apiKey;
   const fromAddress = parseEmail(
-    settings.email.fromAddress || settings.businessEmail || "",
+    settingsRead.email.fromAddress || settingsRead.businessEmail || "",
   );
   if (!provider) return null;
   if (!isEmailProvider(provider)) {

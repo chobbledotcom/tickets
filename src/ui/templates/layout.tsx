@@ -3,7 +3,7 @@
  * Base layout and common template utilities
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type Child, Raw, SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
   CSS_PATH,
@@ -55,8 +55,8 @@ export const Layout = ({
   imageStorageOff,
   theme,
 }: LayoutProps): SafeHtml => {
-  const resolvedTheme = theme ?? settings.theme;
-  const headerImage = settings.headerImageUrl;
+  const resolvedTheme = theme ?? settingsRead.theme;
+  const headerImage = settingsRead.headerImageUrl;
 
   return new SafeHtml(
     "<!DOCTYPE html>" +
@@ -64,7 +64,7 @@ export const Layout = ({
       <html
         data-image-storage={imageStorageOff ? "off" : undefined}
         data-theme={resolvedTheme}
-        data-underline-links={settings.underlineLinks}
+        data-underline-links={settingsRead.underlineLinks}
         lang="en"
       >
         <head>
@@ -79,7 +79,10 @@ export const Layout = ({
               route. Cache-busted by the settings version (bumped on every
               settings write) so the immutable response refreshes after an edit
               without reading the setting on every render. */}
-          <link href={`/custom.css?v=${settings.version}`} rel="stylesheet" />
+          <link
+            href={`/custom.css?v=${settingsRead.version}`}
+            rel="stylesheet"
+          />
           {headExtra && <Raw html={headExtra} />}
         </head>
         <body class={bodyClass || undefined} data-page-family={family}>
@@ -111,11 +114,13 @@ export const Layout = ({
           {/* Admin pages carry the admin footer below. Every other surface
               shows the operator's site footer. Empty copy renders nothing, and
               iframe embeds stay bare like the header image above. */}
-          {family !== "admin" && !getIframeMode() && settings.siteFooter && (
-            <footer class="site-footer">
-              <Raw html={renderMarkdown(settings.siteFooter)} />
-            </footer>
-          )}
+          {family !== "admin" &&
+            !getIframeMode() &&
+            settingsRead.siteFooter && (
+              <footer class="site-footer">
+                <Raw html={renderMarkdown(settingsRead.siteFooter)} />
+              </footer>
+            )}
           {bodyClass?.includes("iframe") && (
             <script src={IFRAME_RESIZER_CHILD_JS_PATH}></script>
           )}

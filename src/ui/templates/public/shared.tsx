@@ -1,5 +1,5 @@
 // effects: pure
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -98,9 +98,9 @@ export const PublicNav = (props: PublicNavProps): JSX.Element =>
  * whenever the owner has enabled the order page. The Reviews link follows its
  * page switch and shows only while a review is saved. */
 export const navFlags = () => ({
-  hasContact: !!settings.contactPageText || isContactFormActive(),
-  hasOrder: settings.orderEnabled,
-  hasTerms: !!settings.terms,
+  hasContact: !!settingsRead.contactPageText || isContactFormActive(),
+  hasOrder: settingsRead.orderEnabled,
+  hasTerms: !!settingsRead.terms,
 });
 
 /** The footer every public page ends with: the one admin-login link. */

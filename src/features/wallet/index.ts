@@ -4,7 +4,7 @@
  * CDN-cacheable — passes are deterministic for a given token + settings.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { notFoundResponse } from "#routes/response.ts";
 import {
   createTokenRoute,
@@ -32,9 +32,9 @@ const handleWalletGet: ResponseHandler<
   if (!raw.endsWith(PKPASS_EXT)) return notFoundResponse();
   const token = raw.slice(0, -PKPASS_EXT.length);
 
-  if (!settings.appleWallet.config) return notFoundResponse();
+  if (!settingsRead.appleWallet.config) return notFoundResponse();
 
-  return buildPkpassForToken(token, settings.appleWallet.config);
+  return buildPkpassForToken(token, settingsRead.appleWallet.config);
 };
 
 /** The pass data a single verified ticket token resolves to. */

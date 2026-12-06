@@ -3,7 +3,7 @@
  */
 
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type {
   AdminDestinationId,
   AdminPathParams,
@@ -72,7 +72,7 @@ export const publicPageResponse = async (
   status = 200,
 ): Promise<Response> => {
   try {
-    await addPageImageUrls([settings.siteFooter]);
+    await addPageImageUrls([settingsRead.siteFooter]);
   } catch {
     // The database is unavailable. The footer shows its alt text instead.
   }

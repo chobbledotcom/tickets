@@ -10,7 +10,7 @@ import {
 } from "#accounting/queries.ts";
 import type { LedgerRange } from "#accounting/range.ts";
 import { groupListings } from "#db/groups/table.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";
@@ -161,7 +161,7 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const params = url.searchParams;
       const from = dateParam(params, "from");
       const to = dateParam(params, "to");
-      const tz = settings.timezone;
+      const tz = settingsRead.timezone;
       const today = todayInTz(tz);
       const range = filterRange(from, to, tz);
 

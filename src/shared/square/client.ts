@@ -1,4 +1,4 @@
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sameOn } from "#fp";
 import type { FetchResult } from "#shared/fetch.ts";
 import { cachedClientFactory } from "#shared/payment-helpers.ts";
@@ -144,9 +144,9 @@ const clientCache = cachedClientFactory({
   createMessage: ({ sandbox }) =>
     `Creating new Square client (${sandbox ? "sandbox" : "production"})`,
   getConfig: () => {
-    const accessToken = settings.square.accessToken;
+    const accessToken = settingsRead.square.accessToken;
     if (!accessToken) return null;
-    return { accessToken, sandbox: settings.square.sandbox };
+    return { accessToken, sandbox: settingsRead.square.sandbox };
   },
   isSameConfig: sameOn("accessToken", "sandbox"),
   missingMessage: "No access token configured, cannot create client",

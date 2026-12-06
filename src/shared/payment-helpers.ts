@@ -6,7 +6,7 @@
 import { signedEdgeFor } from "#booking/signed-metadata.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { lazyRef, map } from "#fp";
 import type {
   BookingIntent,
@@ -201,7 +201,7 @@ const orderRecord = async (
   const record = buildMetadata({
     ...intentRest,
     items: toBookingItems(intent),
-    taxPolicy: intent.taxPolicy ?? settings.tax,
+    taxPolicy: intent.taxPolicy ?? settingsRead.tax,
     ...(thankYouUrl !== undefined ? { thankYouUrl } : {}),
     ...(modifiers !== undefined ? { modifiers } : {}),
     ...(siteTokenIndex !== undefined ? { siteTokenIndex } : {}),

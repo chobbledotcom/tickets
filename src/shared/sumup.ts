@@ -7,7 +7,7 @@
  * being unreachable.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { setSumupCheckoutId, storeSumupCheckout } from "#db/sumup-checkouts.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
@@ -104,7 +104,7 @@ const sumupDescription = (intent: CheckoutIntent): string => {
 
 /** Internal getSumupClient implementation — reads the current API key. */
 const getClientImpl = (): SumupTransport | null => {
-  const apiKey = settings.sumup.apiKey;
+  const apiKey = settingsRead.sumup.apiKey;
   if (!apiKey) {
     logDebug("SumUp", "No API key configured, cannot create client");
     return null;
@@ -120,7 +120,7 @@ const withCheckoutClient = createWithClient(() => sumupApi.getSumupClient(), {
 
 /** Resolve the configured merchant code, logging if absent. */
 const getMerchantCode = (): string | null => {
-  const merchantCode = settings.sumup.merchantCode;
+  const merchantCode = settingsRead.sumup.merchantCode;
   if (!merchantCode) {
     logError({ code: ErrorCode.CONFIG_MISSING, detail: "SumUp merchant code" });
     return null;
@@ -211,7 +211,7 @@ export const sumupApi: {
         await client.createCheckout({
           amount: Number(toMajorUnits(totalMinor)),
           checkout_reference: reference,
-          currency: settings.currency.toUpperCase(),
+          currency: settingsRead.currency.toUpperCase(),
           description: sumupDescription(intent),
           hosted_checkout: { enabled: true },
           merchant_code: merchantCode,
@@ -249,7 +249,7 @@ export const sumupApi: {
         classifySumupCheckout(body, {
           merchantCode: account.merchantCode,
           requestedId: id,
-          siteCurrency: settings.currency,
+          siteCurrency: settingsRead.currency,
         }),
     ),
 
@@ -288,7 +288,7 @@ export const sumupApi: {
 
   /** Test connection: verify API key + merchant code + currency support. */
   testSumupConnection: async (): Promise<SumupConnectionTestResult> => {
-    const currencyCode = settings.currency.toUpperCase();
+    const currencyCode = settingsRead.currency.toUpperCase();
     const result: SumupConnectionTestResult = {
       apiKey: { valid: false },
       currency: {
@@ -299,11 +299,11 @@ export const sumupApi: {
       ok: false,
     };
 
-    if (!settings.sumup.apiKey) {
+    if (!settingsRead.sumup.apiKey) {
       result.apiKey.error = "No SumUp API key configured";
       return result;
     }
-    const merchantCode = settings.sumup.merchantCode;
+    const merchantCode = settingsRead.sumup.merchantCode;
     if (!merchantCode) {
       result.apiKey.error = "Merchant code is required to verify the key";
       result.merchant.error = "No merchant code configured";

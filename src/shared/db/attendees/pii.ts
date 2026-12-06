@@ -20,7 +20,7 @@ import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { queryAll, queryOne } from "#db/client.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
 import { map } from "#fp";
 import {
@@ -179,7 +179,7 @@ export const encryptAttendeeFields = async (
 
   const [ticketTokenIndex, encryptedPiiBlob] = await Promise.all([
     hmacHash(ticketToken),
-    encryptPiiBlob(piiJson, settings.publicKey),
+    encryptPiiBlob(piiJson, settingsRead.publicKey),
   ]);
 
   return {

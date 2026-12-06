@@ -8,7 +8,7 @@ import {
 } from "#crypto/hybrid.ts";
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import {
@@ -73,7 +73,7 @@ export const storePaymentReference = async (
 ): Promise<StoredPaymentReference> => ({
   encrypted: await encryptWithOwnerKey(
     paymentReferenceIndexInput(reference),
-    settings.publicKey,
+    settingsRead.publicKey,
   ),
   index: await paymentReferenceIndex(reference),
 });

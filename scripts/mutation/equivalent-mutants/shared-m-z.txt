@@ -286,7 +286,7 @@ src/shared/db/modifier-resolve.ts::eligibleCandidates~1oaufcv  1 → 0 audited:1
 # payment-provider-status.ts: settings.stripe.keyMode ?? "unknown" — keyModeOf
 # returns "test" | "live" | null, so the only value ?? and || can disagree on,
 # "", is one the type does not allow.
-src/shared/payment-provider-status.ts::providerMode.stripe~0bfh0wn  ?? → || audited:0l52841 # keyMode is "test"|"live"|null; no falsy-non-null value exists
+src/shared/payment-provider-status.ts::providerMode.stripe~16nb303  ?? → || audited:1gw46nu # keyMode is "test"|"live"|null; no falsy-non-null value exists
 
 # refund-machine-spec.ts fixtures: the spec runs the machine at one instant
 # (NOW). Every replay-window comparison is strict (refund-authority.ts:54

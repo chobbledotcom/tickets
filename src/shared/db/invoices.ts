@@ -13,7 +13,7 @@ import { type Counted, desc, type Expr, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -101,7 +101,7 @@ export const createInvoice = async ({
   const bodyKey = await invoiceBodyKey(shareToken);
   const [body, sealedToken, shareTokenIndex] = await Promise.all([
     encryptWithKey(bodyHtml, bodyKey),
-    encryptWithOwnerKey(shareToken, settings.publicKey),
+    encryptWithOwnerKey(shareToken, settingsRead.publicKey),
     hmacHash(shareToken),
   ]);
   const invoice = await records.invoices.insert({

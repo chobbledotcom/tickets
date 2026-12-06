@@ -22,7 +22,7 @@ import {
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { loadAttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   fieldById,
   filter,
@@ -152,7 +152,7 @@ const attendeeIds = (attendees: CalendarAttendeeRow[]): number[] =>
 const resolveAgentFilter = async (
   request: Request,
 ): Promise<{ agents: LogisticsAgent[]; agentFilter: AgentFilter }> => {
-  const agents = settings.features.logistics
+  const agents = settingsRead.features.logistics
     ? await logisticsAgents.getAll()
     : [];
   const agentFilter = parseAgentFilter(
@@ -194,7 +194,7 @@ const buildLogisticsCsvContext = async (
   attendees: CalendarAttendeeRow[],
   agents: { id: number; name: string }[],
 ): Promise<CalendarLogisticsCsv | undefined> => {
-  if (!settings.features.logistics) return;
+  if (!settingsRead.features.logistics) return;
   const listingIds = new Set(
     listings.filter((l) => l.usesLogistics).map((l) => l.id),
   );
@@ -374,9 +374,9 @@ const handleAdminCalendarGet = (request: Request) =>
           session,
           dateFilter,
           availableDates,
-          todayInTz(settings.timezone),
+          todayInTz(settingsRead.timezone),
           getMonthFilter(request),
-          settings.phonePrefix,
+          settingsRead.phonePrefix,
           questionData,
           allListings.some(isPaidListing),
           availabilityRows,
@@ -438,7 +438,7 @@ const handleAdminCalendarExport = (request: Request) =>
       const csv = generateCalendarCsv(
         calendarAttendees,
         logisticsCsv,
-        settings.timezone,
+        settingsRead.timezone,
       );
       const filename = `calendar_${dateFilter}_attendees.csv`;
       await logActivity(`Calendar CSV exported for date ${dateFilter}`);

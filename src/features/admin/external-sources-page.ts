@@ -10,7 +10,7 @@ import {
   getAllExternalSources,
   listExternalSourceLinks,
 } from "#db/external-sources/queries.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { authResponsePage, pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
@@ -39,7 +39,7 @@ const loadDirectory = async (): Promise<ExternalSourceEntry[]> => {
 const handleExternalSourcesGet: TypedRouteHandler<"GET /admin/external-sources"> =
   authResponsePage(pageGuardFor(adminDestinationAt(LIST_PATH)))(
     async (session, _request, flash) =>
-      settings.features.externalSources
+      settingsRead.features.externalSources
         ? htmlResponse(
             adminExternalSourcesPage(
               session,

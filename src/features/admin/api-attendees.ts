@@ -20,7 +20,7 @@ import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
 import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -102,7 +102,7 @@ const toLedgerOrder = (
       quantity: line.quantity,
       ...(line.price === undefined ? {} : { unitPrice: line.price }),
     })),
-    settings.tax,
+    settingsRead.tax,
     taxableChargeAmounts(adjustments),
   );
 
@@ -253,7 +253,7 @@ export const handleCreateAttendee: RouteHandlerFn = (request) =>
     answerParsed(parseCreateBody(body), async (parsedValue) => {
       if (
         parsedValue.externalLink !== undefined &&
-        !settings.features.externalSources
+        !settingsRead.features.externalSources
       ) {
         return featureOffResponse("externalSources");
       }

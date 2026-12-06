@@ -10,7 +10,7 @@ import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 
 import { openEach } from "#crypto/open-each.ts";
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { SystemNote, SystemNoteRow, SystemNoteType } from "./types.ts";
 
 type SealedNote = OwnerKeyEncrypted | EnvKeyEncrypted;
@@ -18,7 +18,7 @@ type SealedNote = OwnerKeyEncrypted | EnvKeyEncrypted;
 /** How each kind of note is sealed. A new kind is a new entry here, and the
  *  compiler asks for it everywhere the kinds are handled. */
 const SEAL_AS: Record<SystemNoteType, (note: string) => Promise<SealedNote>> = {
-  owner: (note) => encryptWithOwnerKey(note, settings.publicKey),
+  owner: (note) => encryptWithOwnerKey(note, settingsRead.publicKey),
   system: (note) => encrypt(note),
 };
 

@@ -4,7 +4,7 @@
  * line, each a link to its page, until the owner dismisses it.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { ItemList } from "#templates/components/item-list.tsx";
@@ -42,7 +42,7 @@ const WelcomeStepLine = ({
   labelKey,
   needsSite,
 }: WelcomeStep): JSX.Element =>
-  needsSite && !settings.features.site ? (
+  needsSite && !settingsRead.features.site ? (
     <span>{t(labelKey)}</span>
   ) : (
     <a href={href}>{t(labelKey)}</a>

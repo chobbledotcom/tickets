@@ -12,7 +12,7 @@ import { listingAttributeOptions } from "#db/attributes.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
 import { attributeApiRoutes } from "#routes/admin/api-attributes.ts";
@@ -199,7 +199,7 @@ const listingApiRoutes = recordApi(listingRecord, {
   // The features tell a caller which listing keys this site takes.
   listExtras: (session) => ({
     admin_level: session.adminLevel,
-    currency: settings.currency,
+    currency: settingsRead.currency,
     features: siteFeatures(),
   }),
   /** The dashboard's editor table is money-free (listing-table.tsx), so the

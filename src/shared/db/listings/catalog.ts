@@ -13,7 +13,7 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { CatalogSourceListing } from "#shared/external-order.ts";
 import type { Listing } from "#types";
 
@@ -101,7 +101,7 @@ export const getCatalogListings = async (): Promise<CatalogSourceListing[]> => {
         // A built-site plan is booked on its own checkout page, so the external
         // order widget — which cannot carry the site-setup flow — never lists it.
         equal(LISTING_ROW.assignBuiltSite, literal(0)),
-        catalogVisible(settings.listingDefaults.hidden),
+        catalogVisible(settingsRead.listingDefaults.hidden),
         // A child listing is only offered on its own when it says it can be.
         or(
           equal(LISTING_ROW.bookableAlone, literal(1)),

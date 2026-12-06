@@ -27,7 +27,7 @@ import { getActiveHolidays } from "#db/holidays.ts";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { loadAttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   getVisibleGroupMembers,
   groupBookable,
@@ -187,7 +187,7 @@ export const loadGroupAttendeesPanel = rosterTab(async (group, roster) =>
   GroupAttendeesPanel({
     ...rosterPanelProps(group, roster),
     pairBookings: await getPairBookings(roster.attendees.map(linePair)),
-    phonePrefix: settings.phonePrefix,
+    phonePrefix: settingsRead.phonePrefix,
   }),
 );
 

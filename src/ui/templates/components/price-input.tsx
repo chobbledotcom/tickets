@@ -5,16 +5,16 @@
  * `0.001` for KWD, so a valid `1.005` can be typed.
  *
  * This is the browser-side twin of `validation/money.ts`. Both read the decimal
- * places from `settings.currency`, so both accept the same amounts. Use this
+ * places from `settingsRead.currency`, so both accept the same amounts. Use this
  * for every price field instead of a bare `<input step="0.01" type="number">`.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
 
 /** How many decimal places the active currency uses (0 for JPY, 2 for most). */
-const currencyPlaces = (): number => getDecimalPlaces(settings.currency);
+const currencyPlaces = (): number => getDecimalPlaces(settingsRead.currency);
 
 /** Build a currency-derived string: use `zeroDecimal` when the active currency
  *  has no fractional digits, otherwise build it from the place count. Shared by

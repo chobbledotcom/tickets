@@ -7,7 +7,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { csvResponse, listingAttendeesLoader } from "#routes/admin/actions.ts";
 import { generateAttendeesCsv } from "#routes/admin/attendees-csv.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -62,7 +62,7 @@ export const handleAdminListingExport: TypedRouteHandler<
             listingLocation: listing.location,
           },
           questionData,
-          settings.timezone,
+          settingsRead.timezone,
         );
         const sanitizedName = listing.name.replace(/[^a-zA-Z0-9]/g, "_");
         const filename = dateFilter

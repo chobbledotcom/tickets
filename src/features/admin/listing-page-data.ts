@@ -42,7 +42,7 @@ import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { getListingChoiceAnswerMap } from "#db/questions/attendee-answers/reads.ts";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { unique } from "#fp";
 import { loadAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
@@ -286,7 +286,7 @@ export const loadListingRosterPanel = async (
     listing,
     pairBookings,
     paymentReferenceAttendeeIds,
-    phonePrefix: settings.phonePrefix,
+    phonePrefix: settingsRead.phonePrefix,
     questionData,
     systemNotes,
     warnings,

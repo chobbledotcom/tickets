@@ -8,7 +8,7 @@
  * deliver to the business email, reply to the submitter, anti-spoof — is here.
  */
 
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   deliverMessage,
@@ -64,7 +64,7 @@ export const sendContactMessage = async (
 ): Promise<boolean> => {
   const config = await resolveMessageEmailConfig();
   if (!config) return false;
-  const business = parseEmail(settings.businessEmail);
+  const business = parseEmail(settingsRead.businessEmail);
   if (!business) return false;
   const { replyTo, warning } = chooseReplyTo(
     submitter,

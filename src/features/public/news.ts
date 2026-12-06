@@ -10,7 +10,7 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { getNewsPostBySlugIndex, getNewsPostCards } from "#db/news-posts.ts";
-import { settingsRead as settings } from "#db/settings/read.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
@@ -25,7 +25,7 @@ const handleNewsList = async (): Promise<Response> => {
   ]);
   if (posts.length === 0) return notFoundResponse();
   return publicPageResponse(() =>
-    newsListPage(posts, nav, settings.websiteTitle),
+    newsListPage(posts, nav, settingsRead.websiteTitle),
   );
 };
 
