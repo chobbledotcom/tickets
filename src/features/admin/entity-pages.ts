@@ -22,6 +22,7 @@ import {
   adminRecordPath,
 } from "#shared/admin-surface.ts";
 import {
+  type DangerTagged,
   type FlankingNav,
   resolveTabSlug,
   splitActions,
@@ -91,9 +92,7 @@ export interface AdminGatedItem<E> {
  * audience and its address. A route that narrows also hides its link, and a
  * dead or forbidden link cannot render. `visible` keeps only the
  * data-dependent gates the declaration cannot express. */
-export interface ActionDef<E> extends AdminGatedItem<E> {
-  /** Renders in the visually separated danger zone (delete, deactivate…). */
-  danger?: boolean;
+export interface ActionDef<E> extends AdminGatedItem<E>, DangerTagged {
   descriptionKey?: string;
   /** The route this action leads to. Its audience hides the link from a
    * viewer it refuses, and its path over the entity is the address. */
@@ -217,7 +216,6 @@ const resolveActions = <E>(
         ) && action.visible?.(entity, ctx.session) !== false,
     )
     .map((action) => ({
-      danger: action.danger === true,
       descriptionKey: action.descriptionKey,
       // `recordId` is set whenever a page carries actions: `defineEntityPage`
       // refuses an Actions tab without one, so this call always lands.
@@ -251,14 +249,14 @@ const loadSection = async <E>(
       const prepared = section.prepare
         ? await section.prepare(entity, ctx)
         : entity;
-      const { plain, danger } = splitActions(
-        resolveActions(section.actions, {
-          ctx,
-          entity: prepared,
-          recordId,
-        }),
-      );
-      return { danger, kind: "actions", plain, titleKey: section.titleKey };
+      const view = { ctx, entity: prepared, recordId };
+      const { plain, danger } = splitActions(section.actions);
+      return {
+        danger: resolveActions(danger, view),
+        kind: "actions",
+        plain: resolveActions(plain, view),
+        titleKey: section.titleKey,
+      };
     }
     case "custom":
       return { html: await section.load(entity, ctx), kind: "custom" };

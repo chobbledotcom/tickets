@@ -11,11 +11,6 @@ import { getEnv } from "#shared/env.ts";
 import { validateScheduledTaskKey } from "#shared/scheduled-keys.ts";
 import { validateUptimeKumaConfig } from "#shared/uptime-kuma/config.ts";
 
-export type BootCheck = {
-  name: string;
-  run: () => void;
-};
-
 const MAIN_INSTANCE_KEY_MIN_BYTES = 32;
 
 export const validateOptionalMainInstanceKey = (): void => {
@@ -34,13 +29,13 @@ export const validateOptionalMainInstanceKey = (): void => {
   }
 };
 
-export const BOOT_CHECKS: readonly BootCheck[] = [
-  { name: "DB_ENCRYPTION_KEY", run: validateEncryptionKey },
-  { name: "MAIN_INSTANCE_KEY", run: validateOptionalMainInstanceKey },
-  { name: "SCHEDULED_TASK_KEY", run: validateScheduledTaskKey },
-  { name: "UPTIME_KUMA", run: validateUptimeKumaConfig },
+const BOOT_CHECKS: readonly (() => void)[] = [
+  validateEncryptionKey,
+  validateOptionalMainInstanceKey,
+  validateScheduledTaskKey,
+  validateUptimeKumaConfig,
 ];
 
 export const validateBootChecks = (): void => {
-  for (const check of BOOT_CHECKS) check.run();
+  for (const run of BOOT_CHECKS) run();
 };

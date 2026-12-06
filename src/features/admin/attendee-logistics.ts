@@ -61,11 +61,9 @@ export type OtherAttendeeLine = {
 };
 
 /** Everything the Logistics tab panel renders. */
-export type AttendeeLogisticsTabData = {
+export type AttendeeLogisticsTabData = LogisticsFormErrors & {
   attendee: Attendee;
   values: LogisticsFormValues;
-  addressError: string | null;
-  locationError: string | null;
   /** Start/end selectors data, or undefined when logistics does not apply. */
   logistics: AttendeeLogisticsData | undefined;
   /** Other attendees booked on overlapping dates (empty ⇒ section hidden). */

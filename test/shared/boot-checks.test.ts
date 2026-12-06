@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  BOOT_CHECKS,
   validateBootChecks,
   validateOptionalMainInstanceKey,
 } from "#shared/boot-checks.ts";
@@ -9,15 +8,6 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { clearTestEncryptionKey, withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("boot checks", { encryptionKey: true }, () => {
-  it("lists the global checks run before serving requests", () => {
-    expect(BOOT_CHECKS.map((check) => check.name)).toEqual([
-      "DB_ENCRYPTION_KEY",
-      "MAIN_INSTANCE_KEY",
-      "SCHEDULED_TASK_KEY",
-      "UPTIME_KUMA",
-    ]);
-  });
-
   it("allows MAIN_INSTANCE_KEY to be absent", () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: undefined });
     expect(() => validateOptionalMainInstanceKey()).not.toThrow();

@@ -7,7 +7,10 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatLimitValue } from "#shared/format-units.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import type { DebugPageState } from "#templates/admin/debug-state.ts";
+import type {
+  DebugPageState,
+  WalletDebugConfig,
+} from "#templates/admin/debug-state.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { Badge, statusBadge } from "#templates/components/badge.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
@@ -100,11 +103,7 @@ const rowsTable = <T,>(
 );
 
 /** The three config-source rows shared by both wallet sections. */
-const walletConfigRows = (w: {
-  dbConfigured: boolean;
-  envConfigured: boolean;
-  source: string;
-}): RowSpec[] => [
+const walletConfigRows = (w: WalletDebugConfig): RowSpec[] => [
   statusRow(t("debug.field.db_config"), w.dbConfigured),
   statusRow(t("debug.field.env_var_config"), w.envConfigured),
   {

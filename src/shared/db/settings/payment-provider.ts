@@ -23,7 +23,10 @@ import {
 } from "#db/settings/raw-writes.ts";
 import { data } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
-import { PAYMENT_PROVIDER_IDS } from "#shared/payment-providers.ts";
+import {
+  PAYMENT_PROVIDER_IDS,
+  providerCredentialKey,
+} from "#shared/payment-providers.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   isPaymentProvider,
@@ -52,16 +55,8 @@ const syncLastActivePaymentProvider = (provider: string): void => {
   data.last_active_payment_provider = provider;
 };
 
-/** Where each provider keeps its own credential. An exhaustive record, so a
- * fourth provider is a compile error here rather than a silent miss. */
-const CREDENTIAL_KEY_OF: Record<PaymentProviderType, string> = {
-  square: CONFIG_KEYS.SQUARE_ACCESS_TOKEN,
-  stripe: CONFIG_KEYS.STRIPE_SECRET_KEY,
-  sumup: CONFIG_KEYS.SUMUP_API_KEY,
-};
-
 /** The credential key of every provider. */
-const CREDENTIAL_KEYS = PAYMENT_PROVIDER_IDS.map((id) => CREDENTIAL_KEY_OF[id]);
+const CREDENTIAL_KEYS = PAYMENT_PROVIDER_IDS.map(providerCredentialKey);
 
 /** What the two rows hold right now. A row that does not exist yet reads as
  * "no provider takes sales" and "none is remembered". */
@@ -176,7 +171,7 @@ const changePaymentProvider = async (
   const firstCredential = kind === "credentials" && first ? 1 : 0;
   // Empty only when the change names no provider, which is switching sales
   // off — and that path never reads the key.
-  const chosenCredentialKey = provider ? CREDENTIAL_KEY_OF[provider] : "";
+  const chosenCredentialKey = provider ? providerCredentialKey(provider) : "";
   const result = await executeWithoutCacheInvalidation(
     changeProviderStatement({
       chosen,

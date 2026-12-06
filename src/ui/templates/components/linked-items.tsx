@@ -8,6 +8,7 @@ import {
   CheckboxLabel,
   SectionFieldset,
 } from "#templates/components/aggregate-sections.tsx";
+import type { NamedRecord } from "#types";
 
 export type LinkedItemOption = {
   /** The refusal that blocks this item from joining, or null/absent when it
@@ -40,10 +41,13 @@ export type LinkedItemsGridLabels = {
   note: (count: number) => string;
 };
 
+/** A linkable record with its active flag (deactivated records render muted). */
+export type LinkableItem = NamedRecord & { active: boolean };
+
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
  * options — the shared shape every simple (id-valued) caller feeds the list. */
 export const toLinkedItemOptions = (
-  options: readonly { active: boolean; id: number; name: string }[],
+  options: readonly LinkableItem[],
   selectedIds: Iterable<number>,
 ): LinkedItemOption[] => {
   const selected = new Set(selectedIds);
