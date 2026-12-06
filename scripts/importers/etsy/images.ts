@@ -7,11 +7,9 @@
  */
 
 import type * as v from "valibot";
+import { attempt } from "#scripts/importers/command.ts";
 import { cleanListingName } from "#scripts/importers/etsy/match.ts";
-import {
-  attempt,
-  type RowImageReport,
-} from "#scripts/importers/etsy/report.ts";
+import type { RowImageReport } from "#scripts/importers/etsy/report.ts";
 import type { SiteImage } from "#scripts/importers/etsy/site.ts";
 import type { EtsySnapshotRow } from "#scripts/importers/etsy/snapshot.ts";
 import {

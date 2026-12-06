@@ -18,7 +18,7 @@ import {
 } from "#db/attendees/create-batch.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
-import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
+import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
 import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { byId } from "#fp";

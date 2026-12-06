@@ -89,6 +89,29 @@ export const requiredExternalId = (
   );
 };
 
+/** The external id and source id that one body names, or none. */
+export const externalLinkReference = (body: {
+  readonly external_id?: unknown;
+  readonly external_source_id?: unknown;
+}) => {
+  const { external_id: externalId, external_source_id: sourceId } = body;
+  if (externalId === undefined && sourceId === undefined) {
+    return okResult(undefined);
+  }
+  if (externalId === undefined || sourceId === undefined) {
+    return errorResult("external_source_id and external_id go together");
+  }
+  if (typeof sourceId !== "number" || !isPositiveSafeInteger(sourceId)) {
+    return errorResult(
+      "external_source_id must be a whole number of 1 or more",
+    );
+  }
+  const checked = requiredExternalId({ external_id: externalId });
+  return checked.ok
+    ? okResult({ externalId: checked.value, sourceId })
+    : checked;
+};
+
 /** One link write: the record's kind, which one, and its id at the source. An
  *  absent external id means the other system has not named the record yet. */
 const parseLinkWrite = (

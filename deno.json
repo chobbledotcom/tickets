@@ -88,7 +88,9 @@
     "etsy:scrape": "deno run --env-file --allow-env --allow-read --allow-write --allow-net scripts/importers/etsy/main.ts scrape",
     "etsy:import": "deno run --env-file --allow-env --allow-read --allow-net scripts/importers/etsy/main.ts import",
     "etsy:prices": "deno run --env-file --allow-env --allow-read --allow-net scripts/importers/etsy/main.ts prices",
-    "etsy:reviews": "deno run --env-file --allow-env --allow-read --allow-net scripts/importers/etsy/main.ts reviews",
+    "etsy:reviews": "deno run --env-file --allow-env --allow-read --allow-net scripts/importers/reviews/bin.ts etsy",
+    "google:reviews": "deno run --env-file --allow-env --allow-read --allow-net scripts/importers/reviews/bin.ts google",
+    "facebook:reviews": "deno run --env-file --allow-env --allow-read --allow-net scripts/importers/reviews/bin.ts facebook",
     "cli:import-frontmatter":
       "deno run --allow-env --allow-read --allow-write --allow-net --allow-run cli/import-frontmatter.ts",
     "test:quality-audit": "deno run --allow-read scripts/test-quality-audit.ts",

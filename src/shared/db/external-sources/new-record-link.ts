@@ -1,9 +1,4 @@
-/**
- * The link between a new attendee and its id at an external source.
- *
- * The attendee create writes this link in its own transaction. A retry with the
- * same external id finds the attendee that the first run stored.
- */
+/** Claim an external id inside the transaction that creates its record. */
 
 import { unclaimedIndexCondition } from "#db/blind-index-writes.ts";
 import type { TxScope } from "#db/client.ts";
@@ -17,6 +12,7 @@ import { insertInto } from "#db/write.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
 import { externalLinkIndex } from "./queries.ts";
+import { type ExternalLinkTarget, externalLinkTargets } from "./target.ts";
 import type { ExternalLinkKind } from "./types.ts";
 
 /** Another write linked a record to this external id first. */
@@ -39,15 +35,12 @@ export const holderOfExternalIdOrNull = async (
       .pick("linkId", "linkType"),
   );
 
-/** Link a new attendee to its external id in the create transaction. One
- *  statement stores the link only while no record holds the id, so two
- *  creates that race cannot both succeed. The loser throws and its whole
- *  create rolls back. */
-export const linkNewAttendee = async (
+/** The guard rolls back a new record if another write claims its id first. */
+export const linkNewRecord = async (
   tx: TxScope,
   sourceId: number,
   externalId: string,
-  attendeeId: number,
+  target: ExternalLinkTarget,
 ): Promise<void> => {
   const index = await externalLinkIndex(sourceId, externalId);
   const statement = insertInto(
@@ -56,8 +49,8 @@ export const linkNewAttendee = async (
       created: nowIso(),
       externalId,
       externalIdIndex: index,
-      linkId: attendeeId,
-      linkType: "attendee",
+      linkId: target.id,
+      linkType: target.kind,
       sourceId,
     }),
     {
@@ -70,3 +63,17 @@ export const linkNewAttendee = async (
   );
   if (!(await executeChangedRowIn(tx, statement))) throw new ExternalIdTaken();
 };
+
+/** Link a new attendee to its external id in the create transaction. */
+export const linkNewAttendee = (
+  tx: TxScope,
+  sourceId: number,
+  externalId: string,
+  attendeeId: number,
+): Promise<void> =>
+  linkNewRecord(
+    tx,
+    sourceId,
+    externalId,
+    externalLinkTargets.of("attendee")(attendeeId),
+  );

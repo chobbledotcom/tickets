@@ -32,6 +32,7 @@ const RECORD_KIND: Record<ExternalSourceLink["linkType"], string> = {
   attendee: "Customer",
   group: "Group",
   listing: "Listing",
+  review: "Review",
 };
 
 /** The admin page of the record a link names. */
@@ -41,6 +42,9 @@ const recordPath = (link: ExternalSourceLink): string => {
   }
   if (link.linkType === "group") {
     return adminPath("group", { id: link.linkId });
+  }
+  if (link.linkType === "review") {
+    return adminPath("reviewEdit", { id: link.linkId });
   }
   return adminPath("listing", { id: link.linkId });
 };

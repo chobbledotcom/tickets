@@ -6,6 +6,7 @@
  *  and description; it keeps its name, visibility and links.
  */
 
+import { attempt } from "#scripts/importers/command.ts";
 import type { ImportOptions } from "#scripts/importers/etsy/flags.ts";
 import { mirrorImages } from "#scripts/importers/etsy/images.ts";
 import {
@@ -15,7 +16,6 @@ import {
   type ListingRef,
 } from "#scripts/importers/etsy/match.ts";
 import {
-  attempt,
   emptyImageReport,
   type ImportReport,
   type RowImageReport,
@@ -31,12 +31,12 @@ import {
   resolveCurrency,
   type SiteImage,
   type SiteLink,
-  type SiteSource,
   siteImages,
   siteListings,
   sourceLinks,
 } from "#scripts/importers/etsy/site.ts";
 import type { EtsySnapshotRow } from "#scripts/importers/etsy/snapshot.ts";
+import type { SiteSource } from "#scripts/importers/site.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,

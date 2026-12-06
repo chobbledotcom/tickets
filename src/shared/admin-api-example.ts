@@ -475,7 +475,15 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       EXTERNAL_SOURCE_ENDPOINTS,
     ),
     ...IMAGE_ENDPOINTS,
-    ...recordDocs("reviews", "a review", REVIEW_DOCS),
+    ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>
+      doc.method === "POST"
+        ? {
+            ...doc,
+            description:
+              "Create a review. With External sources on, the owner can send external_source_id and external_id together to link the review to its source.",
+          }
+        : doc,
+    ),
     {
       description:
         "List the records a review or an image can link to: listings, groups, news posts, and pages.",

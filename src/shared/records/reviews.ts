@@ -5,6 +5,7 @@ import {
   deleteReview,
   getAllReviews,
   getReviewById,
+  type ReviewWriteError,
   reviewWrites,
 } from "#db/reviews.ts";
 import { t } from "#i18n";
@@ -31,6 +32,19 @@ const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
 };
 /* jscpd:ignore-end */
 
+const writeError = (error: ReviewWriteError | "notFound"): string => {
+  switch (error) {
+    case "externalIdTaken":
+      return "This source already links that external id to a record.";
+    case "externalSourceMissing":
+      return "Unknown external source";
+    case "itemsMissing":
+      return t("reviews.error.items_missing");
+    default:
+      return t("reviews.error.url_taken");
+  }
+};
+
 const rule = (input: ReviewInput) => {
   const result = reviewRule(input);
   return result.ok ? result : errorResult(t(REVIEW_ERROR_KEYS[result.error]));
@@ -49,10 +63,7 @@ export const reviewRecord = defineNamedRowRecord<
   surface: { deleteDestination: "reviewDelete", list: "siteReviews" },
   write: indexedResultWrites(reviewWrites, {
     destroy: (review) => deleteReview(review.id),
-    message: (error) =>
-      error === "itemsMissing"
-        ? t("reviews.error.items_missing")
-        : t("reviews.error.url_taken"),
+    message: writeError,
     takenKey: "reviews.error.url_taken",
     transaction: "own",
   }),

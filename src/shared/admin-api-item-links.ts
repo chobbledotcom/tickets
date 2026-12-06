@@ -7,6 +7,7 @@ import {
   type ItemLinkTarget,
   type ItemLinkType,
   ItemLinkTypeSchema,
+  itemLinkTargets,
 } from "#shared/item-links/target.ts";
 
 /** One malformed link answers the same sentence, whichever field names it. */
@@ -18,6 +19,8 @@ export const ItemRefSchema = v.object({
   item_id: v.number(ITEM_REFUSAL),
   item_type: v.picklist(ItemLinkTypeSchema.options, ITEM_REFUSAL),
 });
+
+export type WireItem = v.InferOutput<typeof ItemRefSchema>;
 
 /** One link option the admin can pick. */
 export const ItemLinkOptionSchema = v.object({
@@ -57,3 +60,9 @@ export const wireItemRefs = <T>(
 /** Map link targets into the wire shape. */
 export const wireItemTargets = (targets: readonly ItemLinkTarget[]) =>
   targets.map(({ id, kind }) => wireItemRef(id, kind));
+
+/** The link target one wire item names. */
+export const itemTargetOf = (item: {
+  readonly item_id: number;
+  readonly item_type: ItemLinkType;
+}): ItemLinkTarget => itemLinkTargets.of(item.item_type)(item.item_id);
