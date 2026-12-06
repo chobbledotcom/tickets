@@ -24,11 +24,7 @@
 import { expect } from "@std/expect";
 import { afterEach } from "@std/testing/bdd";
 import type { Stub } from "@std/testing/mock";
-import {
-  HTMLElement as HappyHTMLElement,
-  type HTMLVideoElement as HappyHTMLVideoElement,
-  Window,
-} from "happy-dom";
+import * as happyDom from "happy-dom";
 import { fromBase64Url } from "#crypto/utils.ts";
 import {
   type ScannerWords,
@@ -64,7 +60,7 @@ export interface ScannerModule {
   ) => void;
   showConfirm: (message: string) => Promise<boolean>;
   showStatus: (
-    el: HappyHTMLElement,
+    el: happyDom.HTMLElement,
     text: string,
     type: "success" | "warning" | "error",
   ) => void;
@@ -73,12 +69,12 @@ export interface ScannerModule {
 export interface ScannerHarness {
   cleanup(): Promise<void>;
   confirm: {
-    close: HappyHTMLElement;
-    message: HappyHTMLElement;
-    no: HappyHTMLElement;
-    yes: HappyHTMLElement;
+    close: happyDom.HTMLElement;
+    message: happyDom.HTMLElement;
+    no: happyDom.HTMLElement;
+    yes: happyDom.HTMLElement;
   };
-  document: Window["document"];
+  document: happyDom.Window["document"];
   module: ScannerModule;
   restore: () => void;
   /** Paint one outcome on the page's camera status. */
@@ -86,9 +82,9 @@ export interface ScannerHarness {
   /** The overwritten global scope, so a test can re-set the connection or
    * the local store before running the bundle again. */
   stash: GlobalStash;
-  statusEl: HappyHTMLElement;
-  video: HappyHTMLVideoElement;
-  window: Window;
+  statusEl: happyDom.HTMLElement;
+  video: happyDom.HTMLVideoElement;
+  window: happyDom.Window;
   wording: Wording;
 }
 
@@ -217,11 +213,11 @@ export const SCANNER_PAGE_WITHOUT_SCAN_PATH = SCANNER_PAGE.replace(
 /** One element of the installed scanner page by id — the fixture always
  * carries it, so a miss is a broken page, not an empty answer. */
 export const el = (
-  document: Window["document"],
+  document: happyDom.Window["document"],
   id: string,
-): HappyHTMLElement => {
+): happyDom.HTMLElement => {
   const found = document.getElementById(id);
-  if (!(found instanceof HappyHTMLElement)) {
+  if (!(found instanceof happyDom.HTMLElement)) {
     throw new Error(`The scanner page carries no ${id}`);
   }
   return found;
@@ -236,7 +232,7 @@ export const useScanner = (
   page: string = SCANNER_PAGE,
   globals: ScannerGlobals = {},
 ): ScannerHarness => {
-  const window = new Window({ url: "http://localhost/" });
+  const window = new happyDom.Window({ url: "http://localhost/" });
   const document = window.document;
   document.body.innerHTML = page;
   const stash = createGlobalStash();
@@ -327,7 +323,7 @@ export const useScannerSuite = (
  * microtasks until the text appears needs no clock. The bound turns text
  * that never shows into a failed assertion rather than a hung test. */
 export const whenTextShows = async (
-  target: HappyHTMLElement,
+  target: happyDom.HTMLElement,
   text: string,
 ): Promise<void> => {
   for (let hops = 0; hops < 100 && target.textContent !== text; hops++) {

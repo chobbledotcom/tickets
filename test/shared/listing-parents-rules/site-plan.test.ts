@@ -5,18 +5,18 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { edgeFieldError } from "#shared/listing-parents-rules.ts";
-import { edgeListing as listing } from "./helpers.ts";
+import { edgeListing } from "./helpers.ts";
 
 describe("edgeFieldError > built-site plans", () => {
   test("allows an edge where neither endpoint assigns a site", () => {
-    expect(edgeFieldError(listing(), listing())).toBeNull();
+    expect(edgeFieldError(edgeListing(), edgeListing())).toBeNull();
   });
 
   test("refuses a parent that assigns a site", () => {
     expect(
       edgeFieldError(
-        listing({ assignBuiltSite: true, name: "Website Plan" }),
-        listing({ name: "Child" }),
+        edgeListing({ assignBuiltSite: true, name: "Website Plan" }),
+        edgeListing({ name: "Child" }),
       ),
     ).toBe(
       t("listings_table.children_err_parent_site_plan", {
@@ -28,8 +28,8 @@ describe("edgeFieldError > built-site plans", () => {
   test("refuses a child that assigns a site", () => {
     expect(
       edgeFieldError(
-        listing({ name: "Parent" }),
-        listing({ assignBuiltSite: true, name: "Website Plan" }),
+        edgeListing({ name: "Parent" }),
+        edgeListing({ assignBuiltSite: true, name: "Website Plan" }),
       ),
     ).toBe(
       t("listings_table.children_err_child_site_plan", {
@@ -41,8 +41,8 @@ describe("edgeFieldError > built-site plans", () => {
   test("the parent rule wins when both endpoints assign a site", () => {
     expect(
       edgeFieldError(
-        listing({ assignBuiltSite: true, name: "Plan Parent" }),
-        listing({ assignBuiltSite: true, name: "Plan Child" }),
+        edgeListing({ assignBuiltSite: true, name: "Plan Parent" }),
+        edgeListing({ assignBuiltSite: true, name: "Plan Child" }),
       ),
     ).toBe(
       t("listings_table.children_err_parent_site_plan", {
@@ -56,8 +56,8 @@ describe("edgeFieldError > built-site plans", () => {
     // the site-plan rule is more fundamental, so its message is reported.
     expect(
       edgeFieldError(
-        listing({ name: "Parent" }),
-        listing({
+        edgeListing({ name: "Parent" }),
+        edgeListing({
           assignBuiltSite: true,
           durationDays: 5,
           listingType: "daily",

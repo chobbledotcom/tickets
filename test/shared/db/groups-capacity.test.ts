@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { checkListingAvailability as hasAvailableSpots } from "#db/attendees/capacity/checks.ts";
+import { checkListingAvailability } from "#db/attendees/capacity/checks.ts";
 import {
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
@@ -49,8 +49,8 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
     test("hasAvailableSpots checks group capacity", async () => {
       const { e2 } = await bookedCappedGroup(3, "spots", 2);
 
-      expect(await hasAvailableSpots(e2.id, 1)).toBe(true);
-      expect(await hasAvailableSpots(e2.id, 2)).toBe(false);
+      expect(await checkListingAvailability(e2.id, 1)).toBe(true);
+      expect(await checkListingAvailability(e2.id, 2)).toBe(false);
     });
 
     test("checkBatchAvailability checks group capacity", async () => {
@@ -109,7 +109,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       );
       await deleteTestGroup(group.id);
 
-      expect(await hasAvailableSpots(listing.id, 1)).toBe(true);
+      expect(await checkListingAvailability(listing.id, 1)).toBe(true);
     });
 
     test("max_attendees is per-date for daily listings", async () => {
@@ -140,9 +140,11 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
 
       await book(e1.id, 2, "2026-08-01");
 
-      expect(await hasAvailableSpots(e2.id, 1, "2026-08-01")).toBe(true);
-      expect(await hasAvailableSpots(e2.id, 2, "2026-08-01")).toBe(false);
-      expect(await hasAvailableSpots(e2.id, 3, "2026-08-02")).toBe(true);
+      expect(await checkListingAvailability(e2.id, 1, "2026-08-01")).toBe(true);
+      expect(await checkListingAvailability(e2.id, 2, "2026-08-01")).toBe(
+        false,
+      );
+      expect(await checkListingAvailability(e2.id, 3, "2026-08-02")).toBe(true);
     });
 
     test("checkBatchAvailability checks group capacity with date for daily listings", async () => {
@@ -200,7 +202,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       );
 
       await book(listing.id, 1);
-      expect(await hasAvailableSpots(listing.id, 1)).toBe(false);
+      expect(await checkListingAvailability(listing.id, 1)).toBe(false);
     });
 
     test("checkBatchAvailability rejects when one group is full and another has room", async () => {

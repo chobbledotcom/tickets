@@ -6,7 +6,7 @@ import {
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { buildTestData, describeEmailRenderer } from "./test-helpers.ts";
 
 describeEmailRenderer(() => {
@@ -32,11 +32,11 @@ describeEmailRenderer(() => {
         unitPrice: 500,
       });
       return [
-        makeEntry(
+        makeTestEntry(
           { id: tent.id, name: "Tent", unitPrice: 0 },
           { package_group_id: group.id, price_paid: "2000", quantity: 2 },
         ),
-        makeEntry(
+        makeTestEntry(
           { id: chair.id, name: "Chair", unitPrice: 500 },
           { package_group_id: group.id, price_paid: "3000", quantity: 6 },
         ),
@@ -82,11 +82,11 @@ describeEmailRenderer(() => {
       });
       const data = await buildTestData(
         [
-          makeEntry(
+          makeTestEntry(
             { id: memberA.id, name: "A", unitPrice: 0 },
             { package_group_id: group.id, price_paid: "1000", quantity: 1 },
           ),
-          makeEntry(
+          makeTestEntry(
             { id: memberB.id, name: "B", unitPrice: 0 },
             { package_group_id: group.id, price_paid: "0", quantity: 1 },
           ),
@@ -114,7 +114,7 @@ describeEmailRenderer(() => {
           unitPrice: 500,
         });
         entries.push(
-          makeEntry(
+          makeTestEntry(
             { id: listing.id, name, unitPrice: 500 },
             {
               date: "2026-08-01",
@@ -151,7 +151,7 @@ describeEmailRenderer(() => {
         unitPrice: 300,
       });
       entries.push(
-        makeEntry(
+        makeTestEntry(
           { id: lantern.id, name: "Lantern", unitPrice: 300 },
           { price_paid: "300", quantity: 1 },
         ),
@@ -177,7 +177,7 @@ describeEmailRenderer(() => {
         name: "Only Member",
         unitPrice: 500,
       });
-      const entry = makeEntry(
+      const entry = makeTestEntry(
         { id: only.id, name: "Only Member", unitPrice: 500 },
         { package_group_id: group.id, price_paid: "1500", quantity: 3 },
       );
@@ -204,7 +204,7 @@ describeEmailRenderer(() => {
       });
       const data = await buildTestData(
         [
-          makeEntry(
+          makeTestEntry(
             { id: widget.id, name: "Widget", unitPrice: 500 },
             { price_paid: "1500", quantity: 3 },
           ),

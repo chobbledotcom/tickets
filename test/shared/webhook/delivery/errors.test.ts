@@ -37,12 +37,12 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
 
 const registrationLogs = (
-  entries: ReturnType<typeof makeEntry>[],
+  entries: ReturnType<typeof makeTestEntry>[],
   packageFacts?: RegistrationPackageFacts,
 ) =>
   withErrorSpy(async (errorSpy) => {
@@ -80,7 +80,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
 
     await withRequestContext(() =>
       logAndNotifyRegistration(
-        [makeEntry({ webhookUrl: "https://failed-hook.com" })],
+        [makeTestEntry({ webhookUrl: "https://failed-hook.com" })],
         { source: "public" },
       ),
     );
@@ -94,7 +94,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
   test("reports an unexpected failure from pending registration work", async () => {
     fetchSpy.reply(() => Promise.reject(new Error("private failure detail")));
     const entries = [
-      makeEntry({ webhookUrl: "https://private-webhook.example.com" }),
+      makeTestEntry({ webhookUrl: "https://private-webhook.example.com" }),
     ];
 
     const logs = await registrationLogs(entries);
@@ -113,7 +113,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     );
 
     const logs = await registrationLogs([
-      makeEntry({ webhookUrl: "https://failed-hook.com" }),
+      makeTestEntry({ webhookUrl: "https://failed-hook.com" }),
     ]);
 
     expectOneError(logs, "E_REGISTRATION_DELIVERY");
@@ -124,7 +124,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await setBrokenConfirmationTemplate();
     fetchSpy.reply(() => new Response("{}"));
 
-    const logs = await registrationLogs([makeEntry()]);
+    const logs = await registrationLogs([makeTestEntry()]);
 
     expectOneError(logs, "E_REGISTRATION_DELIVERY");
     expect(fetchSpy.calls).toHaveLength(1);
@@ -139,7 +139,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     settings.invalidateCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
 
-    const logs = await registrationLogs([makeEntry()]);
+    const logs = await registrationLogs([makeTestEntry()]);
 
     expectOneError(logs, "E_REGISTRATION_DELIVERY");
     expect(fetchSpy.calls).toEqual([]);
@@ -194,7 +194,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
       const report = await requestErrorLogs(async () => {
         await logAndNotifyRegistration(
           [
-            makeEntry(
+            makeTestEntry(
               { webhookUrl: "https://hook.example.com/registration" },
               { email: attendee.email, id: attendee.id },
             ),
@@ -239,7 +239,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     };
 
     const logs = await registrationLogs(
-      [makeEntry({}, { package_group_id: 1 })],
+      [makeTestEntry({}, { package_group_id: 1 })],
       { displays, pricingByGroup: new Map() },
     );
 
@@ -262,7 +262,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await withErrorSpy(() =>
       withRequestContext(() =>
         logAndNotifyRegistration(
-          [makeEntry({ webhookUrl: "https://failed-hook.com" })],
+          [makeTestEntry({ webhookUrl: "https://failed-hook.com" })],
           { source: "public" },
         ),
       ),
@@ -284,8 +284,8 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
       withRequestContext(() =>
         logAndNotifyRegistration(
           [
-            makeEntry({ id: 1, webhookUrl: "https://refused-hook.com" }),
-            makeEntry({ id: 2, webhookUrl: "https://failed-hook.com" }),
+            makeTestEntry({ id: 1, webhookUrl: "https://refused-hook.com" }),
+            makeTestEntry({ id: 2, webhookUrl: "https://failed-hook.com" }),
           ],
           { source: "public" },
         ),
@@ -311,7 +311,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
 
     try {
       const logs = await registrationLogs([
-        makeEntry({ webhookUrl: "https://failed-hook.com" }),
+        makeTestEntry({ webhookUrl: "https://failed-hook.com" }),
       ]);
       const sentryCall = fetchSpy.calls.find(({ args }) =>
         String(args[0]).includes("bugs.example.test"),
@@ -357,8 +357,8 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
         : Promise.reject(unexpected),
     );
     const entries = [
-      makeEntry({ id: 1, webhookUrl: "https://failed-hook.com" }),
-      makeEntry({ id: 2, webhookUrl: "https://slow-hook.com" }),
+      makeTestEntry({ id: 1, webhookUrl: "https://failed-hook.com" }),
+      makeTestEntry({ id: 2, webhookUrl: "https://slow-hook.com" }),
     ];
 
     await withErrorSpy(async () => {
@@ -390,7 +390,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
   test("records one activity when webhook and both emails fail", async () => {
     await configureTestEmail({ businessEmail: "admin@example.com" });
     fetchSpy.reply(() => new Response("refused", { status: 503 }));
-    const entries = [makeEntry({ webhookUrl: "https://failed-hook.com" })];
+    const entries = [makeTestEntry({ webhookUrl: "https://failed-hook.com" })];
 
     const logs = await withErrorSpy(async (errorSpy) => {
       await withRequestContext(() =>
@@ -406,7 +406,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
 
   test("reports a failure-activity write error locally", async () => {
     const entries = [
-      makeEntry({ webhookUrl: "http://unsafe-webhook.example.com" }),
+      makeTestEntry({ webhookUrl: "http://unsafe-webhook.example.com" }),
     ];
 
     const logs = await withErrorSpy(async (errorSpy) => {
@@ -438,7 +438,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
     await execute(
       sql`INSERT INTO listing_prices (listing_id, price_type, price_id, unit_price) VALUES (${listing.id}, ${PRICE_TYPE_GROUP}, ${String(group.id)}, ${2500})`,
     );
-    const entry = makeEntry(
+    const entry = makeTestEntry(
       { id: listing.id, webhookUrl: "https://hook.example.com" },
       { package_group_id: group.id },
     );

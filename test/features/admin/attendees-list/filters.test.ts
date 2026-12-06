@@ -17,8 +17,8 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminGet } from "#test-utils/session.ts";
 import {
   makeListing,
+  seedGroupRoster,
   seedListingFilterPair,
-  seedGroupRoster as sharedSeedGroupRoster,
 } from "./helpers.ts";
 
 const expectFallsBackToAllListings = async (
@@ -192,8 +192,6 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
   });
 
   describe("the group filter", () => {
-    const seedGroupRoster = sharedSeedGroupRoster;
-
     test("offers a group dropdown with every stored group", async () => {
       await seedGroupRoster();
       const response = await adminGet("/admin/attendees");

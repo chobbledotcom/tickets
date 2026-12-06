@@ -4,7 +4,7 @@ import type {
   CreateAttendeeResult,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { dateToRange } from "#db/capacity.ts";
@@ -77,7 +77,7 @@ const bookRange = async (slot: {
     durationDays: slot.durationDays,
     maximumDaysAfter: slot.maximumDaysAfter,
   });
-  await createAttendeeAtomic({
+  await createAttendeeAtomicImpl({
     bookings: [
       datedLine(listing, slot.date, { durationDays: slot.durationDays }),
     ],
@@ -116,9 +116,9 @@ const setupBookedOutListing = async () => {
 const submitCart = (
   bookings: ListingBooking[],
   tag: string,
-  extra: Partial<Parameters<typeof createAttendeeAtomic>[0]> = {},
+  extra: Partial<Parameters<typeof createAttendeeAtomicImpl>[0]> = {},
 ) =>
-  createAttendeeAtomic({
+  createAttendeeAtomicImpl({
     bookings,
     email: `${tag}@example.com`,
     name: tag,

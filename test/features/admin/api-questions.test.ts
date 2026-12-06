@@ -15,7 +15,7 @@ import {
   assertJson,
   expectApiError,
 } from "#test-utils/assertions.ts";
-import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 import { apiRequest, testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 const QUESTIONS = "/api/admin/questions";
@@ -86,7 +86,7 @@ const expectChangeRefused = async (
 const expectCreateRefused = (body: JsonBody, message: string) =>
   expectApiError(postJson(QUESTIONS, body), 400, message);
 
-describeWithEnv("Admin API - Questions", { db: true }, () => {
+describeWithQuestions("Admin API - Questions", { db: true }, () => {
   describe("GET /api/admin/questions", () => {
     test("lists questions with their answers in display order", async () => {
       await createQuestionId("First?");

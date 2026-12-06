@@ -19,7 +19,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
@@ -41,7 +41,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
         webhookUrl: "https://example.com/hook",
       });
       entries.push(
-        makeEntry(
+        makeTestEntry(
           {
             id: listing.id,
             name: listing.name,
@@ -77,7 +77,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
         { listingId: member.id, price: 500 },
       ]);
       entries.push(
-        makeEntry(
+        makeTestEntry(
           {
             id: member.id,
             name: member.name,

@@ -3,15 +3,15 @@ import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { initChildRequired } from "#src/ui/client/admin/child-required.ts";
 import {
   byName,
-  childSelectorSpec as childSelector,
+  childHintSpec,
+  childPriceSpec,
+  childQtySpec,
+  childSelectorSpec,
   type FakeElement,
-  childHintSpec as hint,
   installFakeDom,
-  childPriceSpec as priceInput,
-  childQtySpec as qty,
-  quantitySpec as quantity,
+  quantitySpec,
   restoreDocument,
-  soleChildSpec as soleChild,
+  soleChildSpec,
 } from "#test-utils/fake-dom.ts";
 
 const byHint = (roots: FakeElement[], parentId: string): FakeElement =>
@@ -19,12 +19,12 @@ const byHint = (roots: FakeElement[], parentId: string): FakeElement =>
 
 const twoChoiceSetup = () =>
   installFakeDom([
-    quantity("101", "2"),
-    childSelector("101"),
-    qty("101", "202", "2"),
-    qty("101", "303", "0"),
-    priceInput("101", "202"),
-    priceInput("101", "303"),
+    quantitySpec("101", "2"),
+    childSelectorSpec("101"),
+    childQtySpec("101", "202", "2"),
+    childQtySpec("101", "303", "0"),
+    childPriceSpec("101", "202"),
+    childPriceSpec("101", "303"),
   ]);
 
 /** After init, only the chosen child (202) has a required price input; its
@@ -38,7 +38,7 @@ describe("child required toggling", () => {
   afterEach(restoreDocument);
 
   test("does nothing when there is no child selector on the page", () => {
-    installFakeDom([quantity("101", "1")]);
+    installFakeDom([quantitySpec("101", "1")]);
     // No throw, no listener wiring needed.
     expect(() => initChildRequired()).not.toThrow();
   });
@@ -54,10 +54,10 @@ describe("child required toggling", () => {
 
   test("relaxes all child price controls when the parent is at zero quantity", () => {
     const roots = installFakeDom([
-      quantity("101", "0"),
-      childSelector("101"),
-      qty("101", "202", "2"),
-      priceInput("101", "202"),
+      quantitySpec("101", "0"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "2"),
+      childPriceSpec("101", "202"),
     ]);
 
     initChildRequired();
@@ -84,10 +84,10 @@ describe("child required toggling", () => {
 
   test("requires no price input when an in-cart parent has no child chosen", () => {
     const roots = installFakeDom([
-      quantity("101", "1"),
-      childSelector("101"),
-      qty("101", "202", "0"),
-      priceInput("101", "202"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "0"),
+      childPriceSpec("101", "202"),
     ]);
 
     initChildRequired();
@@ -97,11 +97,11 @@ describe("child required toggling", () => {
 
   test("shows a live 'X of Q chosen' hint for an in-cart parent", () => {
     const roots = installFakeDom([
-      quantity("101", "3"),
-      childSelector("101"),
-      qty("101", "202", "1"),
-      qty("101", "303", "1"),
-      hint("101"),
+      quantitySpec("101", "3"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1"),
+      childQtySpec("101", "303", "1"),
+      childHintSpec("101"),
     ]);
 
     initChildRequired();
@@ -120,10 +120,10 @@ describe("child required toggling", () => {
     // collected and the server fold rejects a blank one, so it must be required
     // whenever the parent is in the cart.
     const roots = installFakeDom([
-      quantity("101", "2"),
-      childSelector("101"),
-      soleChild("101", "202"),
-      priceInput("101", "202"),
+      quantitySpec("101", "2"),
+      childSelectorSpec("101"),
+      soleChildSpec("101", "202"),
+      childPriceSpec("101", "202"),
     ]);
 
     initChildRequired();
@@ -133,10 +133,10 @@ describe("child required toggling", () => {
 
   test("does not require a sole pay-more child's price when the parent is at zero quantity", () => {
     const roots = installFakeDom([
-      quantity("101", "0"),
-      childSelector("101"),
-      soleChild("101", "202"),
-      priceInput("101", "202"),
+      quantitySpec("101", "0"),
+      childSelectorSpec("101"),
+      soleChildSpec("101", "202"),
+      childPriceSpec("101", "202"),
     ]);
 
     initChildRequired();
@@ -146,10 +146,10 @@ describe("child required toggling", () => {
 
   test("blanks the hint when the parent is at zero quantity", () => {
     const roots = installFakeDom([
-      quantity("101", "0"),
-      childSelector("101"),
-      qty("101", "202", "0"),
-      hint("101"),
+      quantitySpec("101", "0"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "0"),
+      childHintSpec("101"),
     ]);
 
     initChildRequired();

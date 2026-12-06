@@ -3,7 +3,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import {
-  treePackage as pkg,
+  treePackage,
   twoPackageCart,
 } from "#test-utils/package-cap-fixtures.ts";
 
@@ -15,7 +15,7 @@ describe("buildBookingTree — package members", () => {
       childrenByParentId: new Map([[7, [resolved({ id: 20, slug: "kid20" })]]]),
       listings: [resolved({ id: 7, slug: "tent1" })],
       packages: [
-        pkg(3, [7], {
+        treePackage(3, [7], {
           hideListings: hidePackageListings,
           quantities: new Map([[7, 1]]),
         }),
@@ -29,7 +29,7 @@ describe("buildBookingTree — package members", () => {
         resolved({ id: 8, slug: "chr12" }),
       ],
       packages: [
-        pkg(3, [7, 8], {
+        treePackage(3, [7, 8], {
           prices: new Map([[7, 1500]]),
           quantities: new Map([[8, 4]]),
         }),
@@ -46,7 +46,7 @@ describe("buildBookingTree — package members", () => {
   test("hide_package_listings makes every member HIDDEN", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 }), resolved({ id: 8 })],
-      packages: [pkg(3, [7, 8], { hideListings: true })],
+      packages: [treePackage(3, [7, 8], { hideListings: true })],
     });
     expect(tree.nodes.every((n) => n.visibility === "HIDDEN")).toBe(true);
   });
@@ -54,7 +54,7 @@ describe("buildBookingTree — package members", () => {
   test("shown by default when the package does not hide members", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 })],
-      packages: [pkg(3, [7])],
+      packages: [treePackage(3, [7])],
     });
     expect(tree.nodes[0]!.visibility).toBe("SHOWN");
   });

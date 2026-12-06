@@ -11,7 +11,7 @@ import {
   scopeReachesPage,
 } from "#shared/listing-parents-rules.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { edgeListing as listing } from "./listing-parents-rules/helpers.ts";
+import { edgeListing } from "./listing-parents-rules/helpers.ts";
 
 /** The i18n message a broken edge rule reports for the named listing — the
  * same key production formats, so tests assert WHICH rule won (and whose name
@@ -21,7 +21,7 @@ const ruleError = (messageKey: string, name: string): string =>
 
 /** The customisable child every duration-compatibility case pairs with. */
 const cabin = (over: Partial<EdgeListing> = {}): EdgeListing =>
-  listing({
+  edgeListing({
     customisableDays: true,
     dayPrices: { 2: 200 },
     durationDays: 5,
@@ -73,12 +73,12 @@ describe("scopeIsChildDeadEnd", () => {
 describe("durationsCompatible", () => {
   describe("both customisable", () => {
     test("compatible when their day-count ranges overlap", () => {
-      const parent = listing({
+      const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
         durationDays: 3,
       });
-      const child = listing({
+      const child = edgeListing({
         customisableDays: true,
         dayPrices: { 3: 300, 4: 400 },
         durationDays: 4,
@@ -87,12 +87,12 @@ describe("durationsCompatible", () => {
     });
 
     test("incompatible when their day-count ranges don't overlap", () => {
-      const parent = listing({
+      const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
         durationDays: 3,
       });
-      const child = listing({
+      const child = edgeListing({
         customisableDays: true,
         dayPrices: { 5: 500 },
         durationDays: 5,
@@ -103,8 +103,8 @@ describe("durationsCompatible", () => {
 
   describe("customisable child, fixed (non-daily) parent", () => {
     test("compatible when the child prices the parent's fixed 1-day span", () => {
-      const parent = listing({ listingType: "standard" });
-      const child = listing({
+      const parent = edgeListing({ listingType: "standard" });
+      const child = edgeListing({
         customisableDays: true,
         dayPrices: { 1: 100 },
         durationDays: 5,
@@ -113,8 +113,8 @@ describe("durationsCompatible", () => {
     });
 
     test("incompatible when the child has no price for that span", () => {
-      const parent = listing({ listingType: "standard" });
-      const child = listing({
+      const parent = edgeListing({ listingType: "standard" });
+      const child = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200 },
         durationDays: 5,
@@ -125,11 +125,11 @@ describe("durationsCompatible", () => {
 
   describe("customisable child, fixed daily parent", () => {
     test("compatible when the child prices the parent's own duration", () => {
-      const parent = listing({
+      const parent = edgeListing({
         durationDays: 4,
         listingType: "daily",
       });
-      const child = listing({
+      const child = edgeListing({
         customisableDays: true,
         dayPrices: { 4: 400 },
         durationDays: 5,
@@ -138,11 +138,11 @@ describe("durationsCompatible", () => {
     });
 
     test("incompatible when the child has no price for the parent's duration", () => {
-      const parent = listing({
+      const parent = edgeListing({
         durationDays: 4,
         listingType: "daily",
       });
-      const child = listing({
+      const child = edgeListing({
         customisableDays: true,
         dayPrices: { 3: 300 },
         durationDays: 5,
@@ -152,12 +152,12 @@ describe("durationsCompatible", () => {
   });
 
   test("a plain standard (non-daily, non-customisable) child fits under any parent", () => {
-    const child = listing({
+    const child = edgeListing({
       customisableDays: false,
       listingType: "standard",
     });
-    const dailyParent = listing({ durationDays: 10, listingType: "daily" });
-    const customisableParent = listing({
+    const dailyParent = edgeListing({ durationDays: 10, listingType: "daily" });
+    const customisableParent = edgeListing({
       customisableDays: true,
       dayPrices: { 1: 100 },
       durationDays: 1,
@@ -168,42 +168,42 @@ describe("durationsCompatible", () => {
 
   describe("fixed daily child, customisable parent", () => {
     test("compatible when the parent's range includes the child's duration", () => {
-      const parent = listing({
+      const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
         durationDays: 3,
       });
-      const child = listing({ durationDays: 3, listingType: "daily" });
+      const child = edgeListing({ durationDays: 3, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
     test("incompatible when the parent's range excludes the child's duration", () => {
-      const parent = listing({
+      const parent = edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
         durationDays: 3,
       });
-      const child = listing({ durationDays: 5, listingType: "daily" });
+      const child = edgeListing({ durationDays: 5, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(false);
     });
   });
 
   describe("fixed daily child, fixed parent", () => {
     test("compatible when the durations match exactly", () => {
-      const parent = listing({ durationDays: 3, listingType: "daily" });
-      const child = listing({ durationDays: 3, listingType: "daily" });
+      const parent = edgeListing({ durationDays: 3, listingType: "daily" });
+      const child = edgeListing({ durationDays: 3, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(true);
     });
 
     test("incompatible when the durations differ", () => {
-      const parent = listing({ durationDays: 3, listingType: "daily" });
-      const child = listing({ durationDays: 4, listingType: "daily" });
+      const parent = edgeListing({ durationDays: 3, listingType: "daily" });
+      const child = edgeListing({ durationDays: 4, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(false);
     });
 
     test("a non-daily parent's fixed duration is always 1, regardless of its own duration_days", () => {
-      const parent = listing({ durationDays: 10, listingType: "standard" });
-      const child = listing({ durationDays: 1, listingType: "daily" });
+      const parent = edgeListing({ durationDays: 10, listingType: "standard" });
+      const child = edgeListing({ durationDays: 1, listingType: "daily" });
       expect(durationsCompatible(parent, child)).toBe(true);
       expect(durationsCompatible(parent, { ...child, durationDays: 2 })).toBe(
         false,
@@ -214,8 +214,8 @@ describe("durationsCompatible", () => {
 
 describe("edgeFieldError", () => {
   test("null when the edge is fully compatible", () => {
-    const parent = listing({ name: "Parent" });
-    const child = listing({ name: "Child" });
+    const parent = edgeListing({ name: "Parent" });
+    const child = edgeListing({ name: "Child" });
     expect(edgeFieldError(parent, child)).toBeNull();
   });
 
@@ -227,26 +227,26 @@ describe("edgeFieldError", () => {
   const blamedNameCases: [string, EdgeListing, EdgeListing, string][] = [
     [
       "parent renewal",
-      listing({ monthsPerUnit: 1, name: "Membership" }),
-      listing(),
+      edgeListing({ monthsPerUnit: 1, name: "Membership" }),
+      edgeListing(),
       "Membership",
     ],
     [
       "child renewal",
-      listing(),
-      listing({ monthsPerUnit: 1, name: "Gold Tier" }),
+      edgeListing(),
+      edgeListing({ monthsPerUnit: 1, name: "Gold Tier" }),
       "Gold Tier",
     ],
     [
       "daily child under a non-daily parent",
-      listing(),
-      listing({ listingType: "daily", name: "Cabin" }),
+      edgeListing(),
+      edgeListing({ listingType: "daily", name: "Cabin" }),
       "Cabin",
     ],
     [
       "duration mismatch",
-      listing({ durationDays: 3, listingType: "daily" }),
-      listing({ durationDays: 5, listingType: "daily", name: "Bell Tent" }),
+      edgeListing({ durationDays: 3, listingType: "daily" }),
+      edgeListing({ durationDays: 5, listingType: "daily", name: "Bell Tent" }),
       "Bell Tent",
     ],
   ];
@@ -260,36 +260,36 @@ describe("edgeFieldError", () => {
   }
 
   test("the parent-renewal error when the parent is a renewal tier", () => {
-    const parent = listing({ monthsPerUnit: 1, name: "Membership" });
-    const child = listing({ name: "Child" });
+    const parent = edgeListing({ monthsPerUnit: 1, name: "Membership" });
+    const child = edgeListing({ name: "Child" });
     expect(edgeFieldError(parent, child)).toBe(
       ruleError("parent_renewal", "Membership"),
     );
   });
 
   test("the child-renewal error when the child is a renewal tier", () => {
-    const parent = listing({ name: "Parent" });
-    const child = listing({ monthsPerUnit: 1, name: "Membership" });
+    const parent = edgeListing({ name: "Parent" });
+    const child = edgeListing({ monthsPerUnit: 1, name: "Membership" });
     expect(edgeFieldError(parent, child)).toBe(
       ruleError("child_renewal", "Membership"),
     );
   });
 
   test("the daily error when a daily child sits under a non-daily parent", () => {
-    const parent = listing({ listingType: "standard", name: "Parent" });
-    const child = listing({ listingType: "daily", name: "Cabin" });
+    const parent = edgeListing({ listingType: "standard", name: "Parent" });
+    const child = edgeListing({ listingType: "daily", name: "Cabin" });
     expect(edgeFieldError(parent, child)).toBe(
       ruleError("child_daily", "Cabin"),
     );
   });
 
   test("a daily child under a daily parent passes the daily check", () => {
-    const parent = listing({
+    const parent = edgeListing({
       durationDays: 3,
       listingType: "daily",
       name: "Parent",
     });
-    const child = listing({
+    const child = edgeListing({
       durationDays: 3,
       listingType: "daily",
       name: "Cabin",
@@ -309,20 +309,20 @@ describe("edgeFieldError", () => {
   ][] = [
     [
       "a daily child's duration differs from the parent's fixed span",
-      listing({ durationDays: 3, listingType: "daily", name: "Parent" }),
-      listing({ durationDays: 5, listingType: "daily", name: "Cabin" }),
+      edgeListing({ durationDays: 3, listingType: "daily", name: "Parent" }),
+      edgeListing({ durationDays: 5, listingType: "daily", name: "Cabin" }),
       "3 days",
       "5 days",
     ],
     [
       "names the customisable parent's offered lengths",
-      listing({
+      edgeListing({
         customisableDays: true,
         dayPrices: { 2: 200, 3: 300 },
         durationDays: 3,
         name: "Festival",
       }),
-      listing({
+      edgeListing({
         customisableDays: true,
         dayPrices: { 5: 500 },
         durationDays: 5,
@@ -333,14 +333,14 @@ describe("edgeFieldError", () => {
     ],
     [
       "names the customisable child's priced lengths",
-      listing({ durationDays: 3, listingType: "daily", name: "Week" }),
+      edgeListing({ durationDays: 3, listingType: "daily", name: "Week" }),
       cabin(),
       "3 days",
       "2 days",
     ],
     [
       "names an unpriced customisable parent's empty offer",
-      listing({
+      edgeListing({
         customisableDays: true,
         dayPrices: {},
         durationDays: 3,
@@ -352,20 +352,20 @@ describe("edgeFieldError", () => {
     ],
     [
       "a fixed standard parent offers its single 1-day span",
-      listing({ listingType: "standard", name: "Quick Stop" }),
+      edgeListing({ listingType: "standard", name: "Quick Stop" }),
       cabin(),
       "1 day",
       "2 days",
     ],
     [
       "sorts and counts the parent's offered lengths, including one day",
-      listing({
+      edgeListing({
         customisableDays: true,
         dayPrices: { 1: 100, 2: 200, 3: 300 },
         durationDays: 3,
         name: "Mixed",
       }),
-      listing({
+      edgeListing({
         customisableDays: true,
         dayPrices: { 5: 500 },
         durationDays: 5,
@@ -389,8 +389,8 @@ describe("edgeFieldError", () => {
   }
 
   test("the parent-renewal check wins over every other violation", () => {
-    const parent = listing({ monthsPerUnit: 1, name: "Parent" });
-    const child = listing({
+    const parent = edgeListing({ monthsPerUnit: 1, name: "Parent" });
+    const child = edgeListing({
       listingType: "daily",
       monthsPerUnit: 1,
       name: "Child",
@@ -401,8 +401,8 @@ describe("edgeFieldError", () => {
   });
 
   test("the child-renewal check wins over the daily and duration checks", () => {
-    const parent = listing({ listingType: "standard", name: "Parent" });
-    const child = listing({
+    const parent = edgeListing({ listingType: "standard", name: "Parent" });
+    const child = edgeListing({
       listingType: "daily",
       monthsPerUnit: 1,
       name: "Child",
@@ -415,8 +415,8 @@ describe("edgeFieldError", () => {
   test("the daily check wins over the duration check", () => {
     // Also incompatible on duration (5 vs the non-daily parent's fixed 1),
     // but the daily mismatch is checked first.
-    const parent = listing({ listingType: "standard", name: "Parent" });
-    const child = listing({
+    const parent = edgeListing({ listingType: "standard", name: "Parent" });
+    const child = edgeListing({
       durationDays: 5,
       listingType: "daily",
       name: "Cabin",
@@ -429,7 +429,7 @@ describe("edgeFieldError", () => {
   /** The child that prices only day 2 — a customisable parent's selectable
    *  counts that miss it, a fixed daily parent whose span misses it, and an
    *  empty customisable parent — all refuse with the same priced side. */
-  const underpricingParent: EdgeListing = listing({
+  const underpricingParent: EdgeListing = edgeListing({
     customisableDays: true,
     dayPrices: { 2: 2000 },
     durationDays: 2,
@@ -446,7 +446,7 @@ describe("edgeFieldError", () => {
   for (const [description, parent, offered] of [
     [
       "names the parent's offered lengths sorted, joined by 'or'",
-      listing({
+      edgeListing({
         customisableDays: true,
         dayPrices: { 1: 1000, 3: 3000, 7: 7000 },
         durationDays: 7,
@@ -456,12 +456,12 @@ describe("edgeFieldError", () => {
     ],
     [
       "a fixed daily parent offers its one resolved span",
-      listing({ durationDays: 6, listingType: "daily", name: "Parent" }),
+      edgeListing({ durationDays: 6, listingType: "daily", name: "Parent" }),
       "6 days",
     ],
     [
       "a customisable parent pricing no counts offers nothing",
-      listing({ customisableDays: true, dayPrices: {}, name: "Parent" }),
+      edgeListing({ customisableDays: true, dayPrices: {}, name: "Parent" }),
       "",
     ],
   ] as const) {

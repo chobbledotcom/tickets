@@ -4,7 +4,7 @@ import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type * as Answers from "#shared/email/answers.ts";
 import type { EmailEntry } from "#shared/email.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { testAnswer } from "#test-utils/factories-questions.ts";
 
 type StagedAnswerHelpers = Pick<
@@ -72,7 +72,7 @@ export const registerStagedAnswerTests = ({
     });
 
     test("merges free-text answers with choice answers in question order", () => {
-      const entry = makeEntry({ id: 101 }, { id: 7 });
+      const entry = makeTestEntry({ id: 101 }, { id: 7 });
       const lines = orderAnswerLines(
         [entry],
         ctx(
@@ -91,7 +91,7 @@ export const registerStagedAnswerTests = ({
     });
 
     test("asks an assign-all question on every listing", () => {
-      const entry = makeEntry({ id: 999 }, { id: 7 });
+      const entry = makeTestEntry({ id: 999 }, { id: 7 });
       const lines = orderAnswerLines(
         [entry],
         ctx([
@@ -107,8 +107,8 @@ export const registerStagedAnswerTests = ({
     });
 
     test("shows each line answer under its listing's entry, named by its line and ticket", () => {
-      const discoA = makeEntry({ id: 101 }, { id: 7 });
-      const discoB = makeEntry({ id: 102 }, { id: 7 });
+      const discoA = makeTestEntry({ id: 101 }, { id: 7 });
+      const discoB = makeTestEntry({ id: 102 }, { id: 7 });
       const lines = orderAnswerLines(
         [discoA, discoB],
         ctx(
@@ -150,7 +150,7 @@ export const registerStagedAnswerTests = ({
     });
 
     test("omits a free-text question when no text was held for it", () => {
-      const entry = makeEntry({ id: 101 }, { id: 7 });
+      const entry = makeTestEntry({ id: 101 }, { id: 7 });
       const lines = orderAnswerLines(
         [entry],
         ctx([question(12, "Anything else?", [], { displayType: "free_text" })]),
@@ -182,7 +182,7 @@ export const registerStagedAnswerTests = ({
     };
 
     test("keeps a child's answers apart for its two parents", () => {
-      const entry = makeEntry({ id: 101 }, { id: 7 });
+      const entry = makeTestEntry({ id: 101 }, { id: 7 });
       const entries = [102, 103].map((parent_listing_id) => ({
         ...entry,
         attendee: { ...entry.attendee, parent_listing_id },
@@ -203,8 +203,8 @@ export const registerStagedAnswerTests = ({
     test("keeps a package row's answers apart from a plain row of the same listing", () => {
       const [plain, packaged] = pupilLines(
         [
-          makeEntry({ id: 101 }, { id: 7, package_group_id: 0 }),
-          makeEntry({ id: 101 }, { id: 7, package_group_id: 5 }),
+          makeTestEntry({ id: 101 }, { id: 7, package_group_id: 0 }),
+          makeTestEntry({ id: 101 }, { id: 7, package_group_id: 5 }),
         ],
         new Map([
           ["question13_line101_0_0_ticket0", "Sam"],
@@ -235,7 +235,7 @@ export const registerStagedAnswerTests = ({
 
     test("leaves a held booking text out of a line question's lines", () => {
       const [lines] = pupilLines(
-        [makeEntry({ id: 101 }, { id: 7 })],
+        [makeTestEntry({ id: 101 }, { id: 7 })],
         new Map([
           ["12", "Coming by bus"],
           ["question13_line101_0_0_ticket0", "Sam"],
@@ -262,8 +262,8 @@ export const registerStagedAnswerTests = ({
 
       const answered = pupilLines(
         [
-          makeEntry({ id: 101 }, { date: "2026-09-07", id: 7 }),
-          makeEntry({ id: 101 }, { date: "2026-09-08", id: 7 }),
+          makeTestEntry({ id: 101 }, { date: "2026-09-07", id: 7 }),
+          makeTestEntry({ id: 101 }, { date: "2026-09-08", id: 7 }),
         ],
         texts,
       ).map((lines) => lines?.map(({ text }) => text));
@@ -274,8 +274,8 @@ export const registerStagedAnswerTests = ({
     test("gives the answer of a row with no date to the entry with no date", () => {
       const answered = pupilLines(
         [
-          makeEntry({ id: 101 }, { date: "2026-09-07", id: 7 }),
-          makeEntry({ id: 101 }, { date: null, id: 7 }),
+          makeTestEntry({ id: 101 }, { date: "2026-09-07", id: 7 }),
+          makeTestEntry({ id: 101 }, { date: null, id: 7 }),
         ],
         heldFreeTexts([], [held(null, "Sam")]),
       ).map((lines) => lines?.map(({ text }) => text));

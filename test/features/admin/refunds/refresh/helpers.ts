@@ -18,8 +18,8 @@ import {
 } from "#shared/provider-refunds.ts";
 import type { RefundLedgerResult } from "#shared/refund-ledger/result.ts";
 import {
+  provider,
   type RecordingProvider,
-  provider as recordingProvider,
 } from "#test/features/admin/refunds/provider/helpers.ts";
 import {
   candidate,
@@ -117,8 +117,8 @@ export const runHarness = (values: HarnessValues = {}): RefreshHarness => {
   ];
   const references = observations.map(({ reference }) => reference);
   const source = candidate(ATTENDEE_ID, references);
-  const provider = recordingProvider();
-  const ready = readyResult(observations, provider);
+  const refundProvider = provider();
+  const ready = readyResult(observations, refundProvider);
   const existingReviews = new Map<string, PaymentReviewReason>();
   if (values.existingReview !== undefined) {
     existingReviews.set(REFERENCE_ROW_ID, values.existingReview);
@@ -183,7 +183,7 @@ export const runHarness = (values: HarnessValues = {}): RefreshHarness => {
     claim,
     dependencies,
     observed,
-    provider,
+    provider: refundProvider,
     ready,
     recorded,
     reference,

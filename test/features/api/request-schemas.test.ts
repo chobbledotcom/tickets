@@ -8,11 +8,9 @@ import {
   PackageChildrenSchema,
 } from "#routes/api/request-schemas.ts";
 
-type Schema = v.GenericSchema;
-
-const accepts = (schema: Schema, input: unknown): boolean =>
+const accepts = (schema: v.GenericSchema, input: unknown): boolean =>
   v.safeParse(schema, input).success;
-const outputOf = (schema: Schema, input: unknown): unknown =>
+const outputOf = (schema: v.GenericSchema, input: unknown): unknown =>
   v.parse(schema, input);
 
 /** The message the booking route answers for a body. */

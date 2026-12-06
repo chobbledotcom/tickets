@@ -18,7 +18,7 @@ import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { applyRenewalsForEntries } from "#shared/webhook.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import type { EmailEntry } from "#test-utils/internal.ts";
 
@@ -28,7 +28,7 @@ const tierEntry = (
   monthsPerUnit: number,
   quantity: number,
 ): EmailEntry =>
-  makeEntry(
+  makeTestEntry(
     {
       active: true,
       hidden: true,
@@ -157,7 +157,7 @@ describeWithEnv(
 
     test("refuses an order whose listing is not a renewal tier", async () => {
       const { tokenIndex } = await siteWithToken("Renew Wrong", "wrong-token");
-      const notATier = makeEntry(
+      const notATier = makeTestEntry(
         {
           active: true,
           hidden: false,
@@ -212,7 +212,7 @@ describeWithEnv(
 
     test("ignores a line that is not a renewal tier at all", async () => {
       const { tokenIndex } = await siteWithToken("Renew Skip", "skip-token");
-      const notATier = makeEntry(
+      const notATier = makeTestEntry(
         {
           active: true,
           hidden: false,

@@ -8,7 +8,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { validFeature } from "#test/scripts/specs/profile-fixture.ts";
 import {
   compileEvidenceFeature,
-  PAYMENT_RESULT_CAPTURE as declaration,
+  PAYMENT_RESULT_CAPTURE,
   PAYMENT_RESULT_PAGE,
 } from "./evidence-fixture.ts";
 
@@ -158,7 +158,7 @@ const captureFixture = (
       if (options.captureError) throw options.captureError;
       return { png: new Uint8Array([1, 2, 3]) };
     },
-    declarations: options.declarations ?? [declaration],
+    declarations: options.declarations ?? [PAYMENT_RESULT_CAPTURE],
     getCookie: () =>
       Promise.resolve(options.cookie ?? "session=secret; Path=/"),
     launchBrowser: () =>
@@ -205,7 +205,7 @@ const captureFixture = (
       },
       evidenceCookies: new Map(options.leftCookies),
       evidencePages: new Map(
-        options.leftPages ?? [[declaration.id, PAYMENT_RESULT_PAGE]],
+        options.leftPages ?? [[PAYMENT_RESULT_CAPTURE.id, PAYMENT_RESULT_PAGE]],
       ),
     },
   };
@@ -290,7 +290,10 @@ describe("Cucumber evidence capture", () => {
   test("applies the selected theme to an HTML data page", async () => {
     const { calls, capture, hook, world } = captureFixture({
       leftPages: [
-        [declaration.id, "data:text/html,%3Cmain%3ECSV%3C%2Fmain%3E"],
+        [
+          PAYMENT_RESULT_CAPTURE.id,
+          "data:text/html,%3Cmain%3ECSV%3C%2Fmain%3E",
+        ],
       ],
     });
 
@@ -302,7 +305,10 @@ describe("Cucumber evidence capture", () => {
   test("does not inject an empty default theme into an HTML data page", async () => {
     const { calls, capture, hook, world } = captureFixture({
       leftPages: [
-        [declaration.id, "data:text/html,%3Cmain%3ECSV%3C%2Fmain%3E"],
+        [
+          PAYMENT_RESULT_CAPTURE.id,
+          "data:text/html,%3Cmain%3ECSV%3C%2Fmain%3E",
+        ],
       ],
       theme: "",
     });
@@ -314,7 +320,7 @@ describe("Cucumber evidence capture", () => {
 
   test("uses the session the story left for a capture", async () => {
     const { calls, capture, hook, world } = captureFixture({
-      leftCookies: [[declaration.id, "session=editor; Path=/"]],
+      leftCookies: [[PAYMENT_RESULT_CAPTURE.id, "session=editor; Path=/"]],
     });
 
     await capture(world, hook);
@@ -351,7 +357,7 @@ describe("Cucumber evidence capture", () => {
 
   test("opens the address a fixed-path capture declares", async () => {
     const { calls, capture, hook, world } = captureFixture({
-      declarations: [{ ...declaration, path: "/admin/settings" }],
+      declarations: [{ ...PAYMENT_RESULT_CAPTURE, path: "/admin/settings" }],
       leftPages: [],
     });
 

@@ -14,7 +14,7 @@ import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import {
-  adminCheckinPost as checkIn,
+  adminCheckinPost,
   setupListingAndAttendee,
 } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -46,11 +46,11 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
       name: "Ada Lovelace",
     });
 
-    await checkIn(listing.id, attendee.id);
+    await adminCheckinPost(listing.id, attendee.id);
     const afterIn = await isCheckedIn(listing.id, attendee.id);
     // The roster's Check Out button names its direction, so a bare POST is
     // always a check-in now.
-    await checkIn(listing.id, attendee.id, { checkIn: "false" });
+    await adminCheckinPost(listing.id, attendee.id, { checkIn: "false" });
     const afterOut = await isCheckedIn(listing.id, attendee.id);
 
     expect(afterIn).toBe(true);
@@ -64,7 +64,7 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
       name: "Grace Hopper",
     });
 
-    const { response } = await checkIn(listing.id, attendee.id, {
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
       returnFilter: "out",
     });
 
@@ -79,7 +79,7 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
       name: "Alan Turing",
     });
 
-    const { response } = await checkIn(listing.id, attendee.id, {
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
       returnUrl: `/admin/listing/${listing.id}/scanner`,
     });
 

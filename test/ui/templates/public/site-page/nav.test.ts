@@ -4,10 +4,7 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { buildForest, buildNavModel } from "#shared/site-pages/core.ts";
 import { sitePagePage } from "#templates/public/site-page.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import {
-  navKey,
-  navPage as page,
-} from "#test-utils/site-pages/nav-fixtures.ts";
+import { navKey, navPage } from "#test-utils/site-pages/nav-fixtures.ts";
 import type { SitePage } from "#types";
 
 describe("sitePagePage (nav-model race)", () => {
@@ -27,7 +24,7 @@ describe("sitePagePage (nav-model race)", () => {
       sortOrder: 0,
     };
     const model = buildNavModel(
-      buildForest([page(1)], []),
+      buildForest([navPage(1)], []),
       new Map(),
       navKey("page", gone.id),
     );

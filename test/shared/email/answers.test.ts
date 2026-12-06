@@ -23,7 +23,7 @@ import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import { registerStagedAnswerTests } from "./answers-staged-spec.ts";
 
@@ -50,8 +50,6 @@ const seedChoiceQuestion = async (
   return { answerId: chosen.id, questionId: question.id };
 };
 
-type FreeTexts = FreeTextAnswers;
-
 describeWithEnv("order answer lines", { db: true }, () => {
   const bookedBuyer = async (listingName: string) => {
     const listing = await createTestListing({ name: listingName });
@@ -76,12 +74,12 @@ describeWithEnv("order answer lines", { db: true }, () => {
   const shownLines = async (
     attendeeId: number,
     listings: readonly { id: number; name: string }[],
-    freeTexts?: FreeTexts,
+    freeTexts?: FreeTextAnswers,
     packageGroupId = 0,
     parentListingId = 0,
   ) => {
     const entries = listings.map(({ id, name }) => {
-      const entry = makeEntry(
+      const entry = makeTestEntry(
         { id, name },
         {
           id: attendeeId,
@@ -167,7 +165,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     const first = "2027-01-02";
     const second = "2027-01-04";
     const entries = [first, second].map((date) =>
-      makeEntry(listing, { date, id: attendee.id }),
+      makeTestEntry(listing, { date, id: attendee.id }),
     );
     const field = (date: string): FreeTextKey =>
       `question${question.id}_line${listing.id}_0_0_ticket0_at${date}T00:00:00Z`;
@@ -271,23 +269,24 @@ describeWithEnv("order answer lines", { db: true }, () => {
   /** Orders that spend two reads: how many entries the order has, and the
    * free texts it holds. A free text that rests in no package reads no
    * package names. */
-  const TWO_READS: [string, number, (listingId: number) => FreeTexts][] = [
-    ["however many entries the order has", 2, () => new Map()],
+  const TWO_READS: [string, number, (listingId: number) => FreeTextAnswers][] =
     [
-      "with free texts that rest in no package",
-      1,
-      (listingId) =>
-        new Map<FreeTextKey, string>([
-          ["12", "Coming by bus"],
-          [`question13_line${listingId}_0_0_ticket0`, "Ava"],
-        ]),
-    ],
-  ];
+      ["however many entries the order has", 2, () => new Map()],
+      [
+        "with free texts that rest in no package",
+        1,
+        (listingId) =>
+          new Map<FreeTextKey, string>([
+            ["12", "Coming by bus"],
+            [`question13_line${listingId}_0_0_ticket0`, "Ava"],
+          ]),
+      ],
+    ];
 
   for (const [name, entryCount, freeTexts] of TWO_READS) {
     test(`spends fixed database reads ${name}`, async () => {
       const { attendee, listing } = await buyerWithChosenAnswer("Fete");
-      const entry = makeEntry({ id: listing.id }, { id: attendee.id });
+      const entry = makeTestEntry({ id: listing.id }, { id: attendee.id });
 
       const calls = await countDatabaseCalls(2, () =>
         loadOrderAnswerLines(
@@ -310,7 +309,7 @@ registerStagedAnswerTests({
 });
 
 describe("entryAnswerLines", () => {
-  const entry = makeEntry({ id: 3 }, { id: 9 });
+  const entry = makeTestEntry({ id: 3 }, { id: 9 });
   const line = { question: "Diet?", text: "Vegan" };
 
   test("reads one entry's lines", () => {

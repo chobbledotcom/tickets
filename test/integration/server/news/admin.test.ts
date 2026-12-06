@@ -5,7 +5,7 @@ import { getDb } from "#db/client.ts";
 import { getNewsPostCards } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
+import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -100,7 +100,7 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       expect(post.created).toMatch(/^\d{4}-\d{2}-\d{2}T/);
       // The permalink slug is auto-generated from the created date and name.
       expect(post.slug).toBe(`${post.created.slice(0, 10)}-launch`);
-      expect(await wasLogged("News post 'Launch' created")).toBe(true);
+      expect(await wasActivityLogged("News post 'Launch' created")).toBe(true);
     });
 
     test("stores omitted optional content fields as empty text", async () => {
@@ -229,7 +229,9 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       expect(updated?.content).toBe("new body");
       // The edited slug is persisted and now resolves the public page.
       expect(updated?.slug).toBe("my-new-slug");
-      expect(await wasLogged("News post 'After update' updated")).toBe(true);
+      expect(await wasActivityLogged("News post 'After update' updated")).toBe(
+        true,
+      );
     });
 
     /** Post a news edit that the form refuses. The answer is the edit page
@@ -317,7 +319,9 @@ describeWithEnv("server (admin news)", { db: true }, () => {
       });
       expectRedirectWithFlash(BASE, "News post deleted", true)(response);
       expect(await records.news_posts.find(post.id)).toBeNull();
-      expect(await wasLogged("News post 'Delete me' deleted")).toBe(true);
+      expect(await wasActivityLogged("News post 'Delete me' deleted")).toBe(
+        true,
+      );
     });
   });
 });

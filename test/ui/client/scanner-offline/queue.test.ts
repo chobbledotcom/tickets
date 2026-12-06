@@ -15,7 +15,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type { HTMLSelectElement as HappyHTMLSelectElement } from "happy-dom";
+import type * as happyDom from "happy-dom";
 import { whenStatusShows } from "#test/ui/client/scanner/camera-fakes.ts";
 import {
   el,
@@ -70,13 +70,13 @@ describe("scanner offline queue", {
 
     // The whole party is the common case, so it starts selected.
     expect(
-      (el(h.document, "scanner-quantity-select") as HappyHTMLSelectElement)
+      (el(h.document, "scanner-quantity-select") as happyDom.HTMLSelectElement)
         .value,
     ).toBe("3");
     const select = el(
       h.document,
       "scanner-quantity-select",
-    ) as HappyHTMLSelectElement;
+    ) as happyDom.HTMLSelectElement;
     select.value = "2";
     el(h.document, "scanner-quantity-confirm").click();
 

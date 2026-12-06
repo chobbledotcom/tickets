@@ -24,7 +24,7 @@ import {
   bookAsVisitor,
   bookingsOnRoster,
   gatherRefundPageFacts,
-  moneyRefundCount as moneyRefundCountOf,
+  moneyRefundCount,
   observeRefund,
   openAttendeePageIn,
   openAttendeeTabIn,
@@ -363,7 +363,7 @@ Then(
   "the provider's returned amount and Money refund count do not grow",
   async function (this: LiveWorld): Promise<void> {
     const after = await observeRefund(this);
-    const moneyAfter = await moneyRefundCountOf(this);
+    const moneyAfter = await moneyRefundCount(this);
     // A completed final observation must show EXACTLY the captured amount:
     // a partial return is as wrong as an excess one, so equality is
     // required here, not merely a no-growth ceiling.

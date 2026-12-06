@@ -6,12 +6,12 @@ import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import { runDeps } from "#test-utils/cli-table.ts";
-import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 /** The CLI drives the whole questions flow off the resource table: create a
  *  question, add its answers, read the shape back, then delete the answer and
  *  the question. One run per command, exactly as `deno task cli:api` runs. */
-describeWithEnv("CLI questions flow", { db: true }, () => {
+describeWithQuestions("CLI questions flow", { db: true }, () => {
   const run = (args: string[]) =>
     runApi(args, runDeps(ADMIN_API_RESOURCES, adminApiTestTransport));
 

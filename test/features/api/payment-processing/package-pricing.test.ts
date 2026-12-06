@@ -6,9 +6,9 @@ import {
   expectedItemPrice,
   packageBundleMismatch,
 } from "#routes/api/payment-processing/package-pricing.ts";
-import type { RegistrationPackagePricing as PackagePricing } from "#shared/registration-package-facts.ts";
+import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 
-const pkg: PackagePricing = {
+const pkg: RegistrationPackagePricing = {
   dayPriceMap: new Map([[2, new Map([[2, 700]])]]),
   memberIds: new Set([1, 2]),
   priceMap: new Map([[1, 1500]]),
@@ -42,7 +42,7 @@ const dayListing = (
 
 /** The checkout's non-customisable default: day count 1, no day pricing. */
 const price = (
-  p: PackagePricing | undefined,
+  p: RegistrationPackagePricing | undefined,
   lineGroupId: number | undefined,
   folded: Set<number>,
   line: { e: number; p: number; q: number },
@@ -117,7 +117,7 @@ describe("expectedItemPrice (package revalidation)", () => {
   });
 
   test("a flat override outranks a per-day override, mirroring the checkout", () => {
-    const flatAndDay: PackagePricing = {
+    const flatAndDay: RegistrationPackagePricing = {
       ...pkg,
       dayPriceMap: new Map([[1, new Map([[2, 700]])]]),
     };
@@ -142,7 +142,7 @@ describe("expectedItemPrice (package revalidation)", () => {
 
 describe("packageBundleMismatch (order-level revalidation)", () => {
   // Members 1 (×1 per package) and 2 (×2 per package).
-  const bundle: PackagePricing = {
+  const bundle: RegistrationPackagePricing = {
     dayPriceMap: new Map(),
     memberIds: new Set([1, 2]),
     priceMap: new Map([[1, 1500]]),
@@ -193,7 +193,7 @@ describe("packageBundleMismatch (order-level revalidation)", () => {
   });
 
   test("a member missing from the quantity map defaults to 1 per package", () => {
-    const noQty: PackagePricing = {
+    const noQty: RegistrationPackagePricing = {
       dayPriceMap: new Map(),
       memberIds: new Set([1]),
       priceMap: new Map(),
@@ -204,7 +204,7 @@ describe("packageBundleMismatch (order-level revalidation)", () => {
   });
 
   test("a zero-quantity line is a mismatch", () => {
-    const solo: PackagePricing = {
+    const solo: RegistrationPackagePricing = {
       dayPriceMap: new Map(),
       memberIds: new Set([1]),
       priceMap: new Map(),
@@ -217,7 +217,7 @@ describe("packageBundleMismatch (order-level revalidation)", () => {
 describe("anyPackageBundleMismatch (multi-group revalidation)", () => {
   // Group 10 bundles members 1 & 2 (one each per package); group 20 bundles
   // member 3. Each group is revalidated against only its own tagged lines.
-  const groupA: PackagePricing = {
+  const groupA: RegistrationPackagePricing = {
     dayPriceMap: new Map(),
     memberIds: new Set([1, 2]),
     priceMap: new Map(),
@@ -226,7 +226,7 @@ describe("anyPackageBundleMismatch (multi-group revalidation)", () => {
       [2, 1],
     ]),
   };
-  const groupB: PackagePricing = {
+  const groupB: RegistrationPackagePricing = {
     dayPriceMap: new Map(),
     memberIds: new Set([3]),
     priceMap: new Map(),

@@ -2,7 +2,7 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { listingIncomeDropFixture } from "#test-utils/db/legacy-aggregate-migration.ts";
 import {
-  readListingAggregates as listingAggregates,
+  readListingAggregates,
   runAggregateColumnDropTests,
 } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -24,7 +24,7 @@ describeWithEnv(
         getDb().execute(
           sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (${listingId}, 1, 3)`,
         ),
-      readAggregates: listingAggregates,
+      readAggregates: readListingAggregates,
       runMigration,
       targetTable: "listings",
       triggerStem: "trg_listing_attendees_aggregates",

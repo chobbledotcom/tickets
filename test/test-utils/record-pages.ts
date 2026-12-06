@@ -14,10 +14,7 @@ import {
   type RecordPagesConfig,
   recordPages,
 } from "#shared/rest/record-pages.ts";
-import {
-  expectRedirect as expectRedirectTo,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import * as redirectAssertions from "#test-utils/assertions/redirect.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { mockFormRequest } from "#test-utils/mocks.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
@@ -133,9 +130,10 @@ export const deleteAs = async (
 
 /** Assert the PRG answer a page gives after a write: a 302 to this path. */
 export const expectRedirect = (response: Response, path: string): void => {
-  expect(new URL(expectRedirectTo(response), "http://localhost").pathname).toBe(
-    path,
-  );
+  expect(
+    new URL(redirectAssertions.expectRedirect(response), "http://localhost")
+      .pathname,
+  ).toBe(path);
 };
 
 export const editUrl = "/admin/holidays/7/edit";
@@ -165,7 +163,7 @@ export const testLandings = (
 ): void => {
   for (const [name, [config, path, flash]] of Object.entries(rows)) {
     test(name, async () => {
-      expectRedirectWithFlash(
+      redirectAssertions.expectRedirectWithFlash(
         path,
         flash,
         group.succeeded,

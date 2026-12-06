@@ -19,7 +19,7 @@ import {
   seedAggregateRows,
   sharedAggregateTriggerCases,
 } from "#test-utils/db/aggregate-trigger-cases.ts";
-import { readModifierAggregates as aggregates } from "#test-utils/db/migration-test-helpers.ts";
+import { readModifierAggregates } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 
@@ -69,7 +69,7 @@ describeWithEnv(
     });
     const triggerFixture = {
       createParent: makeModifier,
-      readCounts: aggregates,
+      readCounts: readModifierAggregates,
       rows: usageRows,
     };
 
@@ -139,7 +139,7 @@ describeWithEnv(
 
       await modifierAggregates.reset(m.id, [...MODIFIER_AGGREGATE_FIELDS]);
 
-      expect(await aggregates(m.id)).toEqual({
+      expect(await readModifierAggregates(m.id)).toEqual({
         total_uses: 3,
         usage_count: 1,
       });
@@ -212,7 +212,7 @@ describeWithEnv(
         usageCount: 4,
       });
 
-      expect(await aggregates(m.id)).toEqual({
+      expect(await readModifierAggregates(m.id)).toEqual({
         total_uses: 8,
         usage_count: 4,
       });
@@ -237,7 +237,7 @@ describeWithEnv(
 
       await modifierAggregates.reset(m.id, ["totalUses"]);
 
-      expect(await aggregates(m.id)).toEqual({
+      expect(await readModifierAggregates(m.id)).toEqual({
         total_uses: 5,
         usage_count: 4,
       });
@@ -270,7 +270,7 @@ describeWithEnv(
       // Re-running up() recreates the triggers and recomputes the absolute totals.
       await migration.up();
 
-      expect(await aggregates(m.id)).toEqual({
+      expect(await readModifierAggregates(m.id)).toEqual({
         total_uses: 5,
         usage_count: 2,
       });

@@ -25,9 +25,9 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import {
-  makeTestAttendee as makeAttendee,
-  makeTestEntry as makeEntry,
-  makeTestListing as makeListing,
+  makeTestAttendee,
+  makeTestEntry,
+  makeTestListing,
 } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -36,8 +36,8 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 
   test("sends to all unique webhook URLs", async () => {
     const entries = [
-      makeEntry({ id: 1, webhookUrl: "https://hook-a.com" }),
-      makeEntry({ id: 2, webhookUrl: "https://hook-b.com" }),
+      makeTestEntry({ id: 1, webhookUrl: "https://hook-a.com" }),
+      makeTestEntry({ id: 2, webhookUrl: "https://hook-b.com" }),
     ];
 
     await sendRegistrationWebhooks(entries, "GBP", "public");
@@ -51,8 +51,8 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 
   test("deduplicates identical webhook URLs", async () => {
     const entries = [
-      makeEntry({ id: 1, webhookUrl: "https://same-hook.com" }),
-      makeEntry({ id: 2, webhookUrl: "https://same-hook.com" }),
+      makeTestEntry({ id: 1, webhookUrl: "https://same-hook.com" }),
+      makeTestEntry({ id: 2, webhookUrl: "https://same-hook.com" }),
     ];
 
     await sendRegistrationWebhooks(entries, "GBP", "public");
@@ -62,8 +62,8 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 
   test("skips entries with empty webhook URLs", async () => {
     const entries = [
-      makeEntry({ id: 1, webhookUrl: "" }),
-      makeEntry({ id: 2, webhookUrl: "https://hook.com" }),
+      makeTestEntry({ id: 1, webhookUrl: "" }),
+      makeTestEntry({ id: 2, webhookUrl: "https://hook.com" }),
     ];
 
     await sendRegistrationWebhooks(entries, "GBP", "public");
@@ -75,7 +75,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 
   test("does nothing when all webhook URLs are empty", async () => {
     await sendRegistrationWebhooks(
-      [makeEntry({ webhookUrl: "" })],
+      [makeTestEntry({ webhookUrl: "" })],
       "GBP",
       "public",
     );
@@ -87,7 +87,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     // A package member (package_group_id > 0) drives the override load; with no
     // override row for the member, its unit_price falls back to the base price.
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 1, unitPrice: 900, webhookUrl: "https://hook.com" },
         { package_group_id: 5 },
       ),
@@ -100,7 +100,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
   });
 
   test("reports how the booking was made", async () => {
-    const entries = [makeEntry({ id: 1, webhookUrl: "https://hook.com" })];
+    const entries = [makeTestEntry({ id: 1, webhookUrl: "https://hook.com" })];
 
     await sendRegistrationWebhooks(entries, "GBP", "admin");
 
@@ -109,7 +109,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 
   test("accepts 16 distinct webhook URLs", async () => {
     const entries = Array.from({ length: 16 }, (_, index) =>
-      makeEntry({ id: index + 1, webhookUrl: `https://hook-${index}.com` }),
+      makeTestEntry({ id: index + 1, webhookUrl: `https://hook-${index}.com` }),
     );
 
     await sendRegistrationWebhooks(entries, "GBP", "public");
@@ -119,7 +119,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 
   test("refuses 17 distinct webhook URLs before fetching", async () => {
     const entries = Array.from({ length: 17 }, (_, index) =>
-      makeEntry({ id: index + 1, webhookUrl: `https://hook-${index}.com` }),
+      makeTestEntry({ id: index + 1, webhookUrl: `https://hook-${index}.com` }),
     );
 
     const result = await sendRegistrationWebhooks(entries, "GBP", "public");
@@ -137,11 +137,11 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
       url: "private-url-value",
     };
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 1, webhookUrl: `https://${sentinels.url}-a.com` },
         { name: sentinels.attendee, special_instructions: sentinels.body },
       ),
-      makeEntry({
+      makeTestEntry({
         id: 2,
         webhookUrl: `https://${sentinels.url}-${sentinels.provider}.com`,
       }),
@@ -167,7 +167,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     test(`records exactly one failure activity for ${count} refused webhook sends`, async () => {
       fetchSpy.reply(() => new Response("refused", { status: 503 }));
       const entries = Array.from({ length: count }, (_, index) =>
-        makeEntry({
+        makeTestEntry({
           id: index + 1,
           webhookUrl: `https://failed-hook-${index}.com`,
         }),
@@ -193,13 +193,16 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     const dbListing = await createTestListing({
       webhookUrl: "https://example.com/hook",
     });
-    const listing = makeListing(
+    const listing = makeTestListing(
       listingFromDb(dbListing, "https://example.com/hook"),
     );
 
-    await logAndNotifyRegistration([{ attendee: makeAttendee(), listing }], {
-      source: "public",
-    });
+    await logAndNotifyRegistration(
+      [{ attendee: makeTestAttendee(), listing }],
+      {
+        source: "public",
+      },
+    );
     await flushAsync();
 
     expect(fetchSpy.calls.length).toBe(1);
@@ -217,11 +220,14 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
 
   test("does not send webhook when listing has no webhook_url", async () => {
     const dbListing = await createTestListing();
-    const listing = makeListing(listingFromDb(dbListing, ""));
+    const listing = makeTestListing(listingFromDb(dbListing, ""));
 
-    await logAndNotifyRegistration([{ attendee: makeAttendee(), listing }], {
-      source: "public",
-    });
+    await logAndNotifyRegistration(
+      [{ attendee: makeTestAttendee(), listing }],
+      {
+        source: "public",
+      },
+    );
     await flushAsync();
 
     expect(fetchSpy.calls.length).toBe(0);
@@ -229,10 +235,10 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
 
   test("records the attendee id on the registration activity log", async () => {
     const dbListing = await createTestListing();
-    const listing = makeListing(listingFromDb(dbListing, ""));
+    const listing = makeTestListing(listingFromDb(dbListing, ""));
 
     await logAndNotifyRegistration(
-      [{ attendee: makeAttendee({ id: 7 }), listing }],
+      [{ attendee: makeTestAttendee({ id: 7 }), listing }],
       { source: "public" },
     );
 
@@ -255,8 +261,8 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
       webhookUrl: "https://hook.com",
     });
     const entries = [
-      makeEntry(listingFromDb(dbListingA, "https://hook.com")),
-      makeEntry(listingFromDb(dbListingB, "https://hook.com")),
+      makeTestEntry(listingFromDb(dbListingA, "https://hook.com")),
+      makeTestEntry(listingFromDb(dbListingB, "https://hook.com")),
     ];
 
     await logAndNotifyRegistration(entries, { source: "public" });
@@ -272,8 +278,8 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     const dbListingA = await createTestListing();
     const dbListingB = await createTestListing();
     const entries = [
-      makeEntry(listingFromDb(dbListingA, "")),
-      makeEntry(listingFromDb(dbListingB, "")),
+      makeTestEntry(listingFromDb(dbListingA, "")),
+      makeTestEntry(listingFromDb(dbListingB, "")),
     ];
 
     await logAndNotifyRegistration(entries, { source: "public" });
@@ -285,7 +291,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
   test("still sends email when the webhook URL limit is exceeded", async () => {
     await configureTestEmail();
     const entries = Array.from({ length: 17 }, (_, index) =>
-      makeEntry({
+      makeTestEntry({
         id: index + 1,
         webhookUrl: `https://hook-${index}.com`,
       }),

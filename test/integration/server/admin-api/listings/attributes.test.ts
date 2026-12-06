@@ -8,7 +8,7 @@ import {
   createTestAttribute,
   createTestAttributeOption,
 } from "#test-utils/db-helpers/attributes.ts";
-import { describeWithAttributes as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 import {
   apiRequest,
   createTestManagerSession,
@@ -17,7 +17,7 @@ import {
   testCsrfToken,
 } from "#test-utils/session.ts";
 
-describeWithEnv("Admin API - Listings", { db: true }, () => {
+describeWithAttributes("Admin API - Listings", { db: true }, () => {
   describe("attribute_option_ids on listing writes", () => {
     test("creates a listing with its attribute selection", async () => {
       const attribute = await createTestAttribute("Player Count");

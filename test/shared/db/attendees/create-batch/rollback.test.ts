@@ -4,7 +4,7 @@ import { revenueAccount } from "#accounting/accounts.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
-  createAttendeeAtomicImpl as createAttendeeAtomic,
+  createAttendeeAtomicImpl,
   createBookingAtomic,
 } from "#db/attendees/create.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
@@ -240,10 +240,10 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
       [{ listingId: first.id, pricePaid: 0, quantity: 1 }],
       "stable-db-error",
     );
-    expect((await createAttendeeAtomic(stableInput)).success).toBe(true);
+    expect((await createAttendeeAtomicImpl(stableInput)).success).toBe(true);
 
     await expect(
-      createAttendeeAtomic({
+      createAttendeeAtomicImpl({
         ...stableInput,
         bookings: [{ listingId: second.id, pricePaid: 0, quantity: 1 }],
       }),

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import listingMinQuantity from "#db/migrations/2026-10-05_listing_min_quantity.ts";
-import { coreTables as listingsTable } from "#db/migrations/schema/tables-core.ts";
+import { coreTables } from "#db/migrations/schema/tables-core.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildMigrationContext } from "#test-utils/migrations.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
@@ -11,7 +11,7 @@ const migration = () => listingMinQuantity(buildMigrationContext());
 /** The exemplar pair (min_quantity beside max_quantity) inside the
  *  listings table declaration. */
 const listingsColumns = () =>
-  listingsTable
+  coreTables
     .filter((entry) => entry[0] === "listings")
     .flatMap((entry) => entry[1].columns);
 const minimumColumn = () =>

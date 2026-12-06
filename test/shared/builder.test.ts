@@ -3,9 +3,9 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builderApi } from "#shared/builder.ts";
-import { bunnyDbProvider as bunnyDbApi } from "#shared/bunny-db.ts";
+import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { okResult } from "#shared/result.ts";
-import { tursoDbProvider as tursoApi } from "#shared/turso-api.ts";
+import { tursoDbProvider } from "#shared/turso-api.ts";
 import {
   expectBuildError,
   expectSecret,
@@ -152,7 +152,7 @@ describeWithEnv(
       );
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error).toBeTruthy();
+        expect(result.error.length).toBeGreaterThan(0);
       }
     });
 
@@ -347,10 +347,10 @@ describeWithEnv(
       );
     }
 
-    test("createDatabase dispatches to tursoApi when provider is turso", () =>
+    test("createDatabase dispatches to tursoDbProvider when provider is turso", () =>
       withMocks(
         () =>
-          stub(tursoApi, "createDatabase", () =>
+          stub(tursoDbProvider, "createDatabase", () =>
             Promise.resolve(
               okResult({
                 dbId: "turso_db_123",
@@ -367,10 +367,10 @@ describeWithEnv(
         },
       ));
 
-    test("createDatabase dispatches to bunnyDbApi when provider is bunny", () =>
+    test("createDatabase dispatches to bunnyDbProvider when provider is bunny", () =>
       withMocks(
         () =>
-          stub(bunnyDbApi, "createDatabase", () =>
+          stub(bunnyDbProvider, "createDatabase", () =>
             Promise.resolve(
               okResult({
                 dbId: "bunny_db_456",
@@ -391,7 +391,7 @@ describeWithEnv(
       withMocks(
         () => ({
           ...stubBuildSiteApis(),
-          tursoStub: stub(tursoApi, "createDatabase", () =>
+          tursoStub: stub(tursoDbProvider, "createDatabase", () =>
             Promise.resolve(
               okResult({
                 dbId: "turso_auto",

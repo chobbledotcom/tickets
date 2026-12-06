@@ -1,8 +1,8 @@
 /** Group capacity fixtures: capped groups, their member listings, and the
  *  batch capacity question the capacity tests ask. */
 
-import { checkBatchAvailabilityImpl as checkBatchAvailability } from "#db/attendees/capacity/checks.ts";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { checkBatchAvailabilityImpl } from "#db/attendees/capacity/checks.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
@@ -33,7 +33,7 @@ export const createCappedGroupWithListings = async (
  *  email/name is keyed by `listingId`+`quantity` so distinct bookings
  *  within a test never collide. */
 export const book = (listingId: number, quantity: number, date?: string) =>
-  createAttendeeAtomic({
+  createAttendeeAtomicImpl({
     bookings: [
       { ...(date !== undefined ? { date } : {}), listingId, quantity },
     ],
@@ -77,7 +77,7 @@ export const batchFits = (
   entries: readonly (readonly [listing: { id: number }, quantity: number])[],
   date?: string,
 ) =>
-  checkBatchAvailability(
+  checkBatchAvailabilityImpl(
     entries.map(([listing, quantity]) => ({
       listingId: listing.id,
       quantity,

@@ -1,5 +1,5 @@
-import { Request as CrossFetchRequest } from "npm:cross-fetch@4.1.0";
-import { Request as NodeFetchRequest } from "npm:node-fetch@3.3.2";
+import * as crossFetch from "npm:cross-fetch@4.1.0";
+import * as nodeFetch from "npm:node-fetch@3.3.2";
 import type { Client } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
@@ -299,8 +299,8 @@ describe("database connection pool", () => {
         klass.prototype.arrayBuffer = original;
       };
     };
-    const restoreNode = holdRead(NodeFetchRequest);
-    const restoreCross = holdRead(CrossFetchRequest);
+    const restoreNode = holdRead(nodeFetch.Request);
+    const restoreCross = holdRead(crossFetch.Request);
     try {
       const pending = client.execute(sql`SELECT 1`);
       // The hold must gate the read. If the request settles first, the

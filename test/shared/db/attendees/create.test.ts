@@ -23,9 +23,9 @@ import {
   expectBookingOk,
   expectCapacityExceeded,
   expectNothingWritten,
-  pricedLine as line,
   OCCURRED_AT,
   paidInput,
+  pricedLine,
   storedEventGroup,
   surcharge,
 } from "#test-utils/db-helpers/attendee-creation.ts";
@@ -48,7 +48,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     });
     const { plan } = await buildPlan({
       eventId: "sess_batch_ok",
-      lines: [line(listing.id, 500, 1)],
+      lines: [pricedLine(listing.id, 500, 1)],
       sessionId: "sess_batch_ok",
       total: 600,
       usages: [surcharge(m.id, 100)],
@@ -92,7 +92,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     });
     const { plan } = await buildPlan({
       eventId: "sess_mismatched_payment",
-      lines: [line(listing.id, 500, 1)],
+      lines: [pricedLine(listing.id, 500, 1)],
       sessionId: "sess_mismatched_payment",
       total: 500,
     });
@@ -135,7 +135,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     });
     const { plan } = await buildPlan({
       eventId: "sess_batch_soldout",
-      lines: [line(listing.id, 500, 1)],
+      lines: [pricedLine(listing.id, 500, 1)],
       sessionId: "sess_batch_soldout",
       total: 600,
       usages: [surcharge(m.id, 100)],
@@ -165,7 +165,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     });
     const { plan } = await buildPlan({
       eventId: "sess_batch_full",
-      lines: [line(listing.id, 500, 1)],
+      lines: [pricedLine(listing.id, 500, 1)],
       total: 500,
     });
 
@@ -176,7 +176,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     const listing = await createTestListing({ maxAttendees: 5, unitPrice: 0 });
     const { plan } = await buildPlan({
       eventId: "free-1",
-      lines: [line(listing.id, 0, 1)],
+      lines: [pricedLine(listing.id, 0, 1)],
     });
     // A zero-everything order maps to no legs at all.
     expect(plan.legs.length).toBe(0);
@@ -204,7 +204,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     const listing = await createTestListing({ maxAttendees: 5, unitPrice: 0 });
     const { plan } = await buildPlan({
       eventId: "owed-stamp",
-      lines: [line(listing.id, 0, 1)],
+      lines: [pricedLine(listing.id, 0, 1)],
     });
     const result = await createBookingAtomic(
       {
@@ -236,7 +236,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     const listing = await createTestListing({ maxAttendees: 5, unitPrice: 0 });
     const { plan } = await buildPlan({
       eventId: "owed-empty",
-      lines: [line(listing.id, 0, 1)],
+      lines: [pricedLine(listing.id, 0, 1)],
     });
     const result = await createBookingAtomic(
       {
@@ -279,7 +279,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     ];
     const { plan } = await buildPlan({
       eventId: "sess_cap_with_stock",
-      lines: [line(listing.id, 500, 1)],
+      lines: [pricedLine(listing.id, 500, 1)],
       total: 800,
       usages,
     });
@@ -295,7 +295,7 @@ describeWithEnv("db > createBookingAtomic", { db: true }, () => {
     });
     const { plan } = await buildPlan({
       eventId: "sess_batch_existing_ledger",
-      lines: [line(listing.id, 500, 1)],
+      lines: [pricedLine(listing.id, 500, 1)],
       sessionId: "sess_batch_existing_ledger",
       total: 500,
     });

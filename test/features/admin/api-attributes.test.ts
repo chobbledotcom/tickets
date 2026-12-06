@@ -16,7 +16,7 @@ import {
   createTestAttribute,
   createTestAttributeOption,
 } from "#test-utils/db-helpers/attributes.ts";
-import { describeWithAttributes as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 import {
   apiRequest,
   createTestManagerSession,
@@ -25,7 +25,7 @@ import {
   testCsrfToken,
 } from "#test-utils/session.ts";
 
-describeWithEnv("Admin API - Attributes", { db: true }, () => {
+describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   describe("GET /api/admin/attributes", () => {
     test("lists attributes with their options", async () => {
       const attribute = await createTestAttribute("Guest Capacity");

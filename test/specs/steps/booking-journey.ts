@@ -3,11 +3,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import {
-  adminBrowser,
-  browserOf,
-  CUSTOMER as CUSTOMERS_OWN_BROWSER,
-} from "#test/specs/support/browser.ts";
+import { adminBrowser, browserOf } from "#test/specs/support/browser.ts";
 import {
   listingIdNamed,
   rememberListingById,
@@ -31,7 +27,7 @@ const CUSTOMER_EMAIL = "jane@example.com";
 /** The customer is a member of the public: their own browser, never signed in
  * as the organiser, so the journey proves what a real visitor can do. */
 const customerBrowser = (world: TicketsWorld): TestBrowser =>
-  browserOf(world, CUSTOMERS_OWN_BROWSER);
+  browserOf(world, CUSTOMER);
 
 const listingId = (world: TicketsWorld): number =>
   listingIdNamed(world, LISTING);

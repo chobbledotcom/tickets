@@ -2,10 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { bookingFactsFromOrder } from "#shared/checkout-ledger.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
-import {
-  pricedLine as line,
-  pricedOrder as order,
-} from "#test-utils/factories-pricing.ts";
+import { pricedLine, pricedOrder } from "#test-utils/factories-pricing.ts";
 
 const ctx = {
   attendeeId: 42,
@@ -16,9 +13,9 @@ const ctx = {
 describe("bookingFactsFromOrder", () => {
   test("maps listings, modifiers, fee, and cash taken now", () => {
     const facts = bookingFactsFromOrder(
-      order({
+      pricedOrder({
         extras: [{ amount: 300, key: "fee", name: "Order fee", quantity: 1 }],
-        lines: [line(1, 5000, 2)],
+        lines: [pricedLine(1, 5000, 2)],
         modifierApplications: [
           {
             amountApplied: 500,
@@ -48,7 +45,7 @@ describe("bookingFactsFromOrder", () => {
 
   test("gross is the full list price, not the deposit charged now", () => {
     const facts = bookingFactsFromOrder(
-      order({ lines: [line(1, 10000, 1, 3000)], total: 3000 }),
+      pricedOrder({ lines: [pricedLine(1, 10000, 1, 3000)], total: 3000 }),
       ctx,
     );
     expect(facts.lines).toEqual([{ gross: 10000, listingId: 1 }]);
@@ -57,8 +54,8 @@ describe("bookingFactsFromOrder", () => {
 
   test("sums discount-split lines of one listing; no fee means zero", () => {
     const facts = bookingFactsFromOrder(
-      order({
-        lines: [line(1, 5000, 3, 5000), line(1, 5000, 2, 4500)],
+      pricedOrder({
+        lines: [pricedLine(1, 5000, 3, 5000), pricedLine(1, 5000, 2, 4500)],
         total: 24000,
       }),
       ctx,
@@ -69,8 +66,8 @@ describe("bookingFactsFromOrder", () => {
 
   test("carries the booking's VAT facts", () => {
     const facts = bookingFactsFromOrder(
-      order({
-        lines: [line(1, 10000, 1)],
+      pricedOrder({
+        lines: [pricedLine(1, 10000, 1)],
         tax: assessTax(
           { lines: [{ gross: 10000, listingId: 1 }], modifiers: [] },
           { mode: "add_to_total", rateBasisPoints: 2000 },

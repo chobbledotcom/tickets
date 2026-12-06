@@ -16,7 +16,7 @@ import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
-import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 import {
   type QuestionBooking,
   questionBookingRow,
@@ -58,7 +58,7 @@ const questionBookings = async (
     )
   ).bookings;
 
-describeWithEnv(
+describeWithQuestions(
   "Admin API - question bookings and stats",
   { db: true, triggers: true },
   () => {

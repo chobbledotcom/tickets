@@ -9,7 +9,7 @@ import {
 } from "#routes/api/payment-processing/package-pricing.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
-import type { RegistrationPackagePricing as PackagePricing } from "#shared/registration-package-facts.ts";
+import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import {
   bookingIntent,
   buildBookingItems,
@@ -29,7 +29,7 @@ const loadedItem = async (item: BookingItem): Promise<ValidatedItem> => {
 const loadedItems = (items: BookingItem[]): Promise<ValidatedItem[]> =>
   Promise.all(items.map(loadedItem));
 
-const packagePricing = (memberIds: number[]): PackagePricing => ({
+const packagePricing = (memberIds: number[]): RegistrationPackagePricing => ({
   dayPriceMap: new Map(),
   memberIds: new Set(memberIds),
   priceMap: new Map(),
@@ -39,7 +39,7 @@ const packagePricing = (memberIds: number[]): PackagePricing => ({
 const edgeDrifted = async (
   items: BookingIntent["items"],
   allocations: NonNullable<BookingIntent["allocations"]> = [],
-  pricing: ReadonlyMap<number, PackagePricing> = new Map(),
+  pricing: ReadonlyMap<number, RegistrationPackagePricing> = new Map(),
 ): Promise<boolean> => {
   const intent = bookingIntent(
     items,

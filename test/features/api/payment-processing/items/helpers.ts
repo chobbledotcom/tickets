@@ -1,7 +1,7 @@
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { updateListing } from "#db/listings/records.ts";
-import { validateAllItems as validateSnapshotItems } from "#routes/api/payment-processing/items.ts";
+import * as itemsValidator from "#routes/api/payment-processing/items.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
@@ -10,10 +10,10 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 
 export const validateAllItems = async (
-  session: Parameters<typeof validateSnapshotItems>[0],
+  session: Parameters<typeof itemsValidator.validateAllItems>[0],
   intent: BookingIntent,
-): ReturnType<typeof validateSnapshotItems> =>
-  validateSnapshotItems(
+): ReturnType<typeof itemsValidator.validateAllItems> =>
+  itemsValidator.validateAllItems(
     session,
     intent,
     await loadPaidOrderSnapshot(session.id, intent),

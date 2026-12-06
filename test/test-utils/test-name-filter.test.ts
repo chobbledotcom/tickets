@@ -4,9 +4,13 @@ import { lazyRef } from "#fp";
 import {
   type BddFunctions,
   createTestNameFilter,
-  type FilteredBdd,
   parseNameFilter,
 } from "#test-utils/test-name-filter.ts";
+
+/** Read the current `Deno.test` registration hook (replaced by the filter
+ *  under test). Indirection keeps these synthetic registrations distinct from
+ *  real `Deno.test` cases in this file. */
+const registerDenoTest = (): typeof Deno.test => Deno.test;
 
 /** A context that records every step it entered, running the step's body.
  * It carries the members of Deno's TestContext the fake runners read, so
@@ -84,7 +88,7 @@ const fakeBdd = (): BddFunctions => {
     };
     if (parent === undefined) {
       runBody();
-      Deno.test({ fn: runSteps(suite), name: suiteName });
+      registerDenoTest()({ fn: runSteps(suite), name: suiteName });
     } else {
       parent.push({ fn: runSteps(suite), name: suiteName });
       runBody();
@@ -99,7 +103,7 @@ const fakeBdd = (): BddFunctions => {
       if (current === undefined) {
         // A top-level hook creates std's hidden suite; its registration is
         // what the filter must hold back, and the hook runs in the body.
-        Deno.test({
+        registerDenoTest()({
           fn: (t: Deno.TestContext): Promise<void> => {
             fn();
             return runSteps(globalSteps)(t);
@@ -114,7 +118,7 @@ const fakeBdd = (): BddFunctions => {
     }) as BddFunctions["beforeEach"],
     describe: registerSuite as BddFunctions["describe"],
     it: ((name: string, fn: () => void) => {
-      if (current === undefined) Deno.test({ fn, name });
+      if (current === undefined) registerDenoTest()({ fn, name });
       else current.push({ fn, name });
     }) as BddFunctions["it"],
     test: ((name: string, fn: () => void) => {
@@ -146,7 +150,7 @@ afterEach(() => {
  * register `(name, fn)`). */
 const installFilter = (
   spec: string,
-): { filtered: FilteredBdd; captured: RegistrationArgs[] } => {
+): { filtered: BddFunctions; captured: RegistrationArgs[] } => {
   const captured: RegistrationArgs[] = [];
   const realTest = ((...args: Parameters<typeof Deno.test>) => {
     captured.push(args);
@@ -210,7 +214,7 @@ describe("an unset filter spec", () => {
 describe("a leaf-name filter", () => {
   /** Registers a group whose leaves record their names when they run. */
   const recordingGroup = (
-    filtered: FilteredBdd,
+    filtered: BddFunctions,
     run: string[],
     name: string,
     leafNames: readonly string[],
@@ -225,7 +229,7 @@ describe("a leaf-name filter", () => {
   };
 
   /** Runs the first registered definition and asserts what ran. */
-  const runCaptured = async (
+  const expectCapturedRun = async (
     captured: readonly RegistrationArgs[],
     expectedNames: readonly string[],
     run: string[],
@@ -241,7 +245,7 @@ describe("a leaf-name filter", () => {
     const { filtered, captured } = installFilter("leaf alpha");
     recordingGroup(filtered, run, "outer group", ["leaf alpha", "leaf beta"]);
 
-    await runCaptured(captured, ["outer group"], run, ["leaf alpha"]);
+    await expectCapturedRun(captured, ["outer group"], run, ["leaf alpha"]);
   });
 
   test("runs a matched describe whole and drops sibling suites", async () => {
@@ -250,7 +254,7 @@ describe("a leaf-name filter", () => {
     recordingGroup(filtered, run, "outer group", ["leaf alpha", "leaf beta"]);
     recordingGroup(filtered, run, "other group", ["leaf gamma"]);
 
-    await runCaptured(captured, ["outer group"], run, [
+    await expectCapturedRun(captured, ["outer group"], run, [
       "leaf alpha",
       "leaf beta",
     ]);
@@ -265,7 +269,7 @@ describe("a leaf-name filter", () => {
       "leaf gamma",
     ]);
 
-    await runCaptured(captured, ["outer group"], run, [
+    await expectCapturedRun(captured, ["outer group"], run, [
       "leaf alpha",
       "leaf gamma",
     ]);
@@ -308,7 +312,7 @@ describe("a leaf-name filter", () => {
       });
     });
 
-    await runCaptured(captured, ["outer group"], run, [
+    await expectCapturedRun(captured, ["outer group"], run, [
       "leaf alpha",
       "leaf beta",
     ]);
@@ -327,7 +331,7 @@ describe("a leaf-name filter", () => {
       });
     });
 
-    await runCaptured(captured, ["outer group"], run, ["leaf alpha"]);
+    await expectCapturedRun(captured, ["outer group"], run, ["leaf alpha"]);
   });
 
   test("keeps an anonymous suite when a leaf below it matches", () => {
@@ -341,17 +345,21 @@ describe("a leaf-name filter", () => {
 
   test("drops plain and ignored Deno.test declarations that do not match", () => {
     const { captured } = installFilter("kept");
-    Deno.test("kept plain", () => {});
-    Deno.test("dropped plain", () => {});
-    Deno.test({ fn: () => {}, ignore: true, name: "kept ignored" });
-    Deno.test({ fn: () => {}, ignore: true, name: "dropped ignored" });
+    registerDenoTest()("kept plain", () => {});
+    registerDenoTest()("dropped plain", () => {});
+    registerDenoTest()({ fn: () => {}, ignore: true, name: "kept ignored" });
+    registerDenoTest()({
+      fn: () => {},
+      ignore: true,
+      name: "dropped ignored",
+    });
 
     expect(names(captured)).toEqual(["kept plain", "kept ignored"]);
   });
 
   test("drops a nameless plain test and a nameless it", () => {
     const { captured, filtered } = installFilter("kept");
-    Deno.test(() => {});
+    registerDenoTest()(() => {});
     filtered.it(() => {});
 
     expect(captured).toEqual([]);
@@ -372,7 +380,7 @@ describe("a leaf-name filter", () => {
 
     // After a top-level hook, the file's its join the hidden suite, so one
     // definition carries them and only the matching leaf stays a step.
-    await runCaptured(captured, ["global"], run, [
+    await expectCapturedRun(captured, ["global"], run, [
       "global hook",
       "standalone alpha",
     ]);
@@ -404,6 +412,9 @@ describe("a leaf-name filter", () => {
       });
     });
 
-    await runCaptured(captured, ["global"], run, ["global hook", "inner leaf"]);
+    await expectCapturedRun(captured, ["global"], run, [
+      "global hook",
+      "inner leaf",
+    ]);
   });
 });

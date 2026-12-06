@@ -16,7 +16,7 @@ import {
   runWithSubrequestBudget,
 } from "#shared/subrequest-budget.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { maintenanceDeclaration as declaration } from "./fixtures.ts";
+import { declaration } from "./fixtures.ts";
 
 const forceDue = (names: string[]): Promise<unknown> =>
   execute(

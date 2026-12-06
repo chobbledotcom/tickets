@@ -18,7 +18,7 @@ import {
 } from "#test/shared/db/questions/helpers.ts";
 import {
   browserSeenBy,
-  CUSTOMER as CUSTOMERS_BROWSER,
+  CUSTOMER,
   openAsNewcomer,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
@@ -311,11 +311,7 @@ When(
       { listing: listingNamed(this, "Choir") },
       { listing: listingNamed(this, "Pilates") },
     ];
-    rememberBrowser(
-      this,
-      CUSTOMERS_BROWSER,
-      await openAsNewcomer(combinedPath(lines)),
-    );
+    rememberBrowser(this, CUSTOMER, await openAsNewcomer(combinedPath(lines)));
   },
 );
 
@@ -431,7 +427,7 @@ Then(
 Then(
   "the customer is told no days are available",
   function (this: TicketsWorld): void {
-    const browser = browserSeenBy(this, CUSTOMERS_BROWSER);
+    const browser = browserSeenBy(this, CUSTOMER);
     assertStringIncludes(
       browser.pageText,
       t("public.ticket.no_dates_available"),
@@ -440,7 +436,7 @@ Then(
 );
 
 Then("the page offers no day to pick", function (this: TicketsWorld): void {
-  const { currentHtml } = browserSeenBy(this, CUSTOMERS_BROWSER);
+  const { currentHtml } = browserSeenBy(this, CUSTOMER);
   // A page that renders no date chooser at all offers no day either.
   const offered =
     chooserFor(currentHtml, "date") === null ? [] : daysOfferedOn(currentHtml);

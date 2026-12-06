@@ -22,7 +22,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
-import { describeWithSitePages as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithSitePages } from "#test-utils/feature-suites.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   apiRequest,
@@ -32,7 +32,7 @@ import {
 } from "#test-utils/session.ts";
 import type { SitePage } from "#types";
 
-describeWithEnv("Admin API - Site pages", { db: true }, () => {
+describeWithSitePages("Admin API - Site pages", { db: true }, () => {
   /** Load the stored row for `pageId` and check every field `expected` names,
    *  so a write test proves what reached the table, not only what the API
    *  echoed back. */

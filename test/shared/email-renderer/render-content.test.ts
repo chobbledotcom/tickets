@@ -7,7 +7,7 @@ import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { renderEmailContent } from "#shared/email-renderer.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { expectEmailParts } from "#test-utils/email-parts.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import {
   buildTestData,
   describeEmailRenderer,
@@ -69,7 +69,7 @@ describeEmailRenderer(() => {
     });
 
     test("renders admin notification defaults correctly", async () => {
-      const data = await buildTestData([makeEntry()]);
+      const data = await buildTestData([makeTestEntry()]);
       const result = await renderEmailContent("admin", data);
 
       expectIncludesAll(result.subject, ["Jane Doe", "Test Listing"]);
@@ -79,7 +79,7 @@ describeEmailRenderer(() => {
 
     test("renders admin notification with contact details", async () => {
       const data = await buildTestData([
-        makeEntry(
+        makeTestEntry(
           {},
           {
             address: "123 Main St",
@@ -99,7 +99,7 @@ describeEmailRenderer(() => {
 
     test("escapes HTML and script-like values in booking fields", async () => {
       const data = await buildTestData([
-        makeEntry(
+        makeTestEntry(
           {},
           {
             address: `7 <b>Elm</b> St & "Sign"`,
@@ -139,7 +139,7 @@ describeEmailRenderer(() => {
         "Booked for {{ attendee.name }} ({{ attendee.phone }})",
       );
       const data = await buildTestData([
-        makeEntry({}, { name: "<b>Hostile</b>", phone: "<i>555</i>" }),
+        makeTestEntry({}, { name: "<b>Hostile</b>", phone: "<i>555</i>" }),
       ]);
       const result = await renderEmailContent("admin", data);
 
@@ -155,7 +155,7 @@ describeEmailRenderer(() => {
         "{{ attendee.name | raw }}",
       );
       const data = await buildTestData([
-        makeEntry({}, { name: "<b>Hostile</b>" }),
+        makeTestEntry({}, { name: "<b>Hostile</b>" }),
       ]);
       const result = await renderEmailContent("admin", data);
 
@@ -166,7 +166,7 @@ describeEmailRenderer(() => {
 
     test("omits empty contact fields in admin notification", async () => {
       const data = await buildTestData([
-        makeEntry({}, { address: "", phone: "", special_instructions: "" }),
+        makeTestEntry({}, { address: "", phone: "", special_instructions: "" }),
       ]);
       const result = await renderEmailContent("admin", data);
 
@@ -177,7 +177,7 @@ describeEmailRenderer(() => {
 
     test("renders paid listing with currency in confirmation", async () => {
       const data = await buildTestData([
-        makeEntry({ unitPrice: 1000 }, { price_paid: "2000", quantity: 2 }),
+        makeTestEntry({ unitPrice: 1000 }, { price_paid: "2000", quantity: 2 }),
       ]);
       const result = await renderEmailContent("confirmation", data);
 
@@ -187,7 +187,7 @@ describeEmailRenderer(() => {
 
     test("shows the amount owed when a balance is outstanding", async () => {
       const data = await buildTestData([
-        makeEntry(
+        makeTestEntry(
           { unitPrice: 1000 },
           { price_paid: "0", remaining_balance: 2000 },
         ),
@@ -202,7 +202,7 @@ describeEmailRenderer(() => {
 
     test("omits the amount owed when the booking is fully paid", async () => {
       const data = await buildTestData([
-        makeEntry(
+        makeTestEntry(
           { unitPrice: 1000 },
           { price_paid: "1000", remaining_balance: 0 },
         ),
@@ -214,7 +214,9 @@ describeEmailRenderer(() => {
     });
 
     test("shows date when attendee has date", async () => {
-      const data = await buildTestData([makeEntry({}, { date: "2026-07-15" })]);
+      const data = await buildTestData([
+        makeTestEntry({}, { date: "2026-07-15" }),
+      ]);
       const result = await renderEmailContent("confirmation", data);
 
       assertStringIncludes(result.html, "2026-07-15");
@@ -257,7 +259,7 @@ describeEmailRenderer(() => {
         },
       );
       try {
-        const data = await buildTestData([makeEntry()]);
+        const data = await buildTestData([makeTestEntry()]);
         const result = await renderEmailContent("confirmation", data);
 
         expect(result.errors).toEqual(["string error value"]);

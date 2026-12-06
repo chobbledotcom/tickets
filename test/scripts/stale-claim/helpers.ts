@@ -6,7 +6,7 @@
 import { join } from "node:path";
 // Real time's setTimeout: node's own binding, which a fake clock stubbed onto
 // globalThis never touches.
-import { setTimeout as realSetTimeout } from "node:timers";
+import * as nodeTimers from "node:timers";
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
@@ -106,7 +106,7 @@ const countClaimReads = (
 /** A real-time pause, for waits a fake clock must not intercept — letting a
  * file write that has already started reach the disk. */
 const settle = (): Promise<void> =>
-  new Promise((resolve) => realSetTimeout(resolve, 5));
+  new Promise((resolve) => nodeTimers.setTimeout(resolve, 5));
 
 /** Step the fake clock, letting each touch settle before the next fires. */
 const tickBy = async (time: FakeTime, ...steps: number[]): Promise<void> => {

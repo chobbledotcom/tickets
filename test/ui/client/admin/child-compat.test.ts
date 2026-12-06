@@ -4,34 +4,36 @@ import { initChildCompat } from "#src/ui/client/admin/child-compat.ts";
 import { initChildRequired } from "#src/ui/client/admin/child-required.ts";
 import {
   byName,
-  childPriceSpec as childPrice,
-  childQtySpec as childQty,
-  childSelectorSpec as childSelector,
-  dateSpec as date,
-  dayCountSpec as dayCount,
+  childPriceSpec,
+  childQtySpec,
+  childSelectorSpec,
+  dateSpec,
+  dayCountSpec,
   type FakeElement,
-  hiddenQuantitySpec as hiddenQuantity,
+  hiddenQuantitySpec,
   installFakeDom,
-  quantitySpec as quantity,
+  quantitySpec,
   restoreDocument,
-  soleChildSpec as soleChild,
+  soleChildSpec,
 } from "#test-utils/fake-dom.ts";
 
 const twoChildDateSetup = () =>
   installFakeDom([
-    date("2026-06-08"),
-    quantity("101", "2"),
-    childSelector("101"),
-    childQty("101", "202", "1", false, { dates: ["2026-06-01", "2026-06-08"] }),
-    childQty("101", "303", "1", false, { dates: ["2026-06-01"] }),
+    dateSpec("2026-06-08"),
+    quantitySpec("101", "2"),
+    childSelectorSpec("101"),
+    childQtySpec("101", "202", "1", false, {
+      dates: ["2026-06-01", "2026-06-08"],
+    }),
+    childQtySpec("101", "303", "1", false, { dates: ["2026-06-01"] }),
   ]);
 
 const soleSetup = (hidden = false) =>
   installFakeDom([
-    date("2026-06-08"),
-    hidden ? hiddenQuantity("101") : quantity("101", "2"),
-    childSelector("101"),
-    soleChild("101", "202", { dates: ["2026-06-01"] }),
+    dateSpec("2026-06-08"),
+    hidden ? hiddenQuantitySpec("101") : quantitySpec("101", "2"),
+    childSelectorSpec("101"),
+    soleChildSpec("101", "202", { dates: ["2026-06-01"] }),
   ]);
 
 const switchDate = (roots: FakeElement[], val: string): void => {
@@ -54,13 +56,13 @@ const expectChildQty101202Enabled = (
 /** date=2026-06-08, day_count=2, an in-cart parent 101 and one child 202
  *  whose per-span availability is `config` — the shared arrange for the
  *  customisable-parent span cases. */
-const day2ChildSetup = (config: Parameters<typeof childQty>[4]) =>
+const day2ChildSetup = (config: Parameters<typeof childQtySpec>[4]) =>
   installFakeDom([
-    date("2026-06-08"),
-    dayCount("2"),
-    quantity("101", "1"),
-    childSelector("101"),
-    childQty("101", "202", "1", false, config),
+    dateSpec("2026-06-08"),
+    dayCountSpec("2"),
+    quantitySpec("101", "1"),
+    childSelectorSpec("101"),
+    childQtySpec("101", "202", "1", false, config),
   ]);
 
 /** Switch to the sole child's compatible date and assert the parent quantity
@@ -78,7 +80,7 @@ describe("child date/span compatibility", () => {
   afterEach(restoreDocument);
 
   test("does nothing when there is no child selector on the page", () => {
-    installFakeDom([date("2026-06-01"), quantity("101", "1")]);
+    installFakeDom([dateSpec("2026-06-01"), quantitySpec("101", "1")]);
     expect(() => initChildCompat()).not.toThrow();
   });
 
@@ -97,11 +99,11 @@ describe("child date/span compatibility", () => {
 
   test("disables a child the selected day-count can't serve", () => {
     const roots = installFakeDom([
-      dayCount("3"),
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "1", false, { spans: [1, 3] }),
-      childQty("101", "303", "1", false, { spans: [1] }),
+      dayCountSpec("3"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1", false, { spans: [1, 3] }),
+      childQtySpec("101", "303", "1", false, { spans: [1] }),
     ]);
 
     initChildCompat();
@@ -125,11 +127,11 @@ describe("child date/span compatibility", () => {
 
   test("never re-enables a server-disabled (sold-out) child", () => {
     const roots = installFakeDom([
-      date("2026-06-01"),
-      quantity("101", "1"),
-      childSelector("101"),
+      dateSpec("2026-06-01"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
       // Sold-out child: server-rendered disabled, no data-child-qty marker.
-      childQty("101", "202", "0", true),
+      childQtySpec("101", "202", "0", true),
     ]);
 
     initChildCompat();
@@ -149,11 +151,11 @@ describe("child date/span compatibility", () => {
     // drops the `required` flag — otherwise the hidden child's price input would
     // block submission.
     const roots = installFakeDom([
-      date("2026-06-08"),
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "1", false, { dates: ["2026-06-01"] }),
-      childPrice("101", "202"),
+      dateSpec("2026-06-08"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1", false, { dates: ["2026-06-01"] }),
+      childPriceSpec("101", "202"),
     ]);
     const price = byName(roots, "childPrice101_202");
 
@@ -174,10 +176,10 @@ describe("child date/span compatibility", () => {
     // An incompatible child whose quantity is already 0 must NOT fire a redundant
     // `change` (nothing was cleared), so a dependent listener stays unfired.
     const roots = installFakeDom([
-      date("2026-06-08"),
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "0", false, { dates: ["2026-06-01"] }),
+      dateSpec("2026-06-08"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "0", false, { dates: ["2026-06-01"] }),
     ]);
     let fired = false;
     byName(roots, "childQty101_202").addEventListener("change", () => {
@@ -192,12 +194,12 @@ describe("child date/span compatibility", () => {
 
   test("a child with no date/span constraint stays enabled for any selection", () => {
     const roots = installFakeDom([
-      date("2026-06-01"),
-      dayCount("2"),
-      quantity("101", "1"),
-      childSelector("101"),
+      dateSpec("2026-06-01"),
+      dayCountSpec("2"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
       // A standard child emits neither attribute (always compatible).
-      childQty("101", "202", "1", false, {}),
+      childQtySpec("101", "202", "1", false, {}),
     ]);
 
     initChildCompat();
@@ -308,13 +310,13 @@ describe("child date/span compatibility", () => {
 
   test("leaves a date/span-constrained child enabled until a date and day-count are chosen", () => {
     const roots = installFakeDom([
-      date(""),
-      dayCount(""),
-      quantity("101", "1"),
-      childSelector("101"),
+      dateSpec(""),
+      dayCountSpec(""),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
       // A daily customisable child constrained on BOTH dimensions; with neither
       // the date nor the day-count chosen yet, there is nothing to reject.
-      childQty("101", "202", "1", false, {
+      childQtySpec("101", "202", "1", false, {
         dates: ["2026-06-08"],
         spans: [3],
       }),
@@ -343,11 +345,13 @@ describe("child date/span compatibility", () => {
     // the date constraint can't be applied, so it stays enabled and the fold
     // decides at submit.
     const roots = installFakeDom([
-      date("2026-06-08"),
-      dayCount("3"),
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "1", false, { dates: { "1": ["2026-06-01"] } }),
+      dateSpec("2026-06-08"),
+      dayCountSpec("3"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1", false, {
+        dates: { "1": ["2026-06-01"] },
+      }),
     ]);
 
     initChildCompat();
@@ -359,11 +363,11 @@ describe("child date/span compatibility", () => {
     // Two span entries but no day-count chosen yet: the applicable date set is
     // ambiguous, so the date constraint is left un-applied (enabled).
     const roots = installFakeDom([
-      date("2026-06-08"),
-      dayCount(""),
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "1", false, {
+      dateSpec("2026-06-08"),
+      dayCountSpec(""),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1", false, {
         dates: { "1": ["2026-06-01"], "2": ["2026-06-02"] },
       }),
     ]);
@@ -377,9 +381,9 @@ describe("child date/span compatibility", () => {
     // A hidden-quantity page has no `quantity_<parent>` control, so an
     // incompatible sole child only flags its marker (nothing to disable).
     const roots = installFakeDom([
-      date("2026-06-08"),
-      childSelector("101"),
-      soleChild("101", "202", { dates: ["2026-06-01"] }),
+      dateSpec("2026-06-08"),
+      childSelectorSpec("101"),
+      soleChildSpec("101", "202", { dates: ["2026-06-01"] }),
     ]);
 
     expect(() => initChildCompat()).not.toThrow();

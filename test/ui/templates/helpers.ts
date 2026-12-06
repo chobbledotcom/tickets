@@ -2,7 +2,7 @@ import { buildTicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import { testListingWithCount } from "#test-utils/factories.ts";
-import { pagePackage as sharedPagePackage } from "#test-utils/package-cap-fixtures.ts";
+import * as packageCapFixtures from "#test-utils/package-cap-fixtures.ts";
 
 /** A ticket-page listing row built from column overrides (not hidden, no
  * per-attendee override) — the shape almost every ticketPage test needs. */
@@ -77,7 +77,7 @@ export const pagePackage = (
   memberListingIds: number[],
   overrides: Partial<PagePackage> = {},
 ): PagePackage =>
-  sharedPagePackage(groupId, memberListingIds, {
+  packageCapFixtures.pagePackage(groupId, memberListingIds, {
     name: "Package",
     ...overrides,
   });

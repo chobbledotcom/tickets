@@ -18,7 +18,7 @@ import {
   candidate,
   canonicalTagged,
   heldClaim,
-  provider as readyProvider,
+  provider,
   tagged,
 } from "#test/features/admin/refunds/readiness/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -84,7 +84,7 @@ const failedAlongside = (
 
 const requestAtStripe: RefundAuthorityRequest = (target) =>
   requestProviderRefund(target, {
-    loadProvider: () => Promise.resolve(readyProvider("stripe")),
+    loadProvider: () => Promise.resolve(provider("stripe")),
     now: () => Date.now(),
   });
 

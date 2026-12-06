@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { sitePages } from "#db/site-pages.ts";
-import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
+import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
   expectHtmlResponse,
@@ -38,7 +38,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       });
       expectRedirect(right.response);
       expect(await records.site_pages.find(page.id)).toBeNull();
-      expect(await wasLogged(`Page '${page.name}' deleted`)).toBe(true);
+      expect(await wasActivityLogged(`Page '${page.name}' deleted`)).toBe(true);
     });
   });
 

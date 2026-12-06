@@ -9,21 +9,21 @@ import {
   type SquareLinkEndNodeId,
 } from "#payment/square-link-end-machine-spec.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
-import { squareLinkEndAtlas as atlas } from "#shared/schema-atlas/square-link-end.ts";
+import { squareLinkEndAtlas } from "#shared/schema-atlas/square-link-end.ts";
 
 const stateById = (id: SquareLinkEndNodeId) => {
-  const state = atlas.states.find((one) => one.id === id);
+  const state = squareLinkEndAtlas.states.find((one) => one.id === id);
   if (!state) throw new Error(`The map has no ${id} state`);
   return state;
 };
 
 describe("square link ends atlas", () => {
   test("declares its identity and every node's place on the map", () => {
-    expect(atlas.id).toBe("square_link_ends");
-    expect(atlas.titleKey).toBe("schema.square_link_ends.title");
-    expect(atlas.introKey).toBe("schema.square_link_ends.intro");
+    expect(squareLinkEndAtlas.id).toBe("square_link_ends");
+    expect(squareLinkEndAtlas.titleKey).toBe("schema.square_link_ends.title");
+    expect(squareLinkEndAtlas.introKey).toBe("schema.square_link_ends.intro");
     expect(
-      atlas.states.map(({ id, labelKey, layout }) => ({
+      squareLinkEndAtlas.states.map(({ id, labelKey, layout }) => ({
         id,
         labelKey,
         layout,
@@ -53,14 +53,16 @@ describe("square link ends atlas", () => {
   });
 
   test("draws every node the machine declares, and no others", () => {
-    expect(atlas.states.map((state) => state.id).sort()).toEqual(
+    expect(squareLinkEndAtlas.states.map((state) => state.id).sort()).toEqual(
       LINK_END_NODES.map((node) => node.id).sort(),
     );
   });
 
   test("starts at the row before Square made the link", () => {
     expect(
-      atlas.states.filter((state) => state.start === true).map((s) => s.id),
+      squareLinkEndAtlas.states
+        .filter((state) => state.start === true)
+        .map((s) => s.id),
     ).toEqual(["unwritten"]);
   });
 

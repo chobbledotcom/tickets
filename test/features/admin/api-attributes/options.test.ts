@@ -23,7 +23,7 @@ import {
   createTestAttributeOption,
 } from "#test-utils/db-helpers/attributes.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { describeWithAttributes as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 
 const { attributes } = ADMIN_API_RESOURCES;
 
@@ -73,7 +73,7 @@ const expectRefusal = async (
   expect(failure.data).toEqual({ error });
 };
 
-describeWithEnv("Admin API - Attribute options", { db: true }, () => {
+describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
   describe("POST /api/admin/attributes/:attributeId/options", () => {
     test("appends an option and returns the attribute with it", async () => {
       const attribute = await createTestAttribute("Game Length");

@@ -54,7 +54,7 @@ const makeRenewalEntry = (
     { quantity },
   );
 
-type SecretStub = any;
+type SecretStub = { calls: readonly { args: readonly unknown[] }[] };
 
 type StubResult = { ok: true } | { ok: false; error: string };
 

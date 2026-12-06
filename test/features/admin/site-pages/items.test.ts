@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { addPageItem, getItemsForPage } from "#db/site-page-items.ts";
-import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
+import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
   expectFlash,
@@ -49,7 +49,9 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
         "group",
         "page",
       ]);
-      expect(await wasLogged("Item added to page 'Name host'")).toBe(true);
+      expect(await wasActivityLogged("Item added to page 'Name host'")).toBe(
+        true,
+      );
     });
 
     test("pickers omit items already on the page", async () => {
@@ -249,9 +251,9 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectRedirect(response);
       expectFlash(response, "Removed from page", true);
       expect(await ids()).toEqual([l2.id, l3.id]);
-      expect(await wasLogged("Item removed from page 'Name rmpage'")).toBe(
-        true,
-      );
+      expect(
+        await wasActivityLogged("Item removed from page 'Name rmpage'"),
+      ).toBe(true);
     });
 
     test("item move route 404s on a bad type", async () => {

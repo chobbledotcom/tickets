@@ -8,13 +8,13 @@ import {
   selectedListingIds,
 } from "#src/ui/client/admin/child-selection.ts";
 import {
-  childQtySpec as childQty,
-  childSelectorSpec as childSelector,
+  childQtySpec,
+  childSelectorSpec,
   installFakeDom,
-  packageSelectorSpec as packageSelector,
-  quantitySpec as quantity,
+  packageSelectorSpec,
+  quantitySpec,
   restoreDocument,
-  soleChildSpec as soleChild,
+  soleChildSpec,
 } from "#test-utils/fake-dom.ts";
 
 describe("child selection helpers", () => {
@@ -22,9 +22,9 @@ describe("child selection helpers", () => {
 
   test("selectedListingIds includes page listings with quantity > 0", () => {
     installFakeDom([
-      quantity("101", "2"),
-      quantity("102", "0"),
-      quantity("103", ""), // blank -> NaN -> treated as 0
+      quantitySpec("101", "2"),
+      quantitySpec("102", "0"),
+      quantitySpec("103", ""), // blank -> NaN -> treated as 0
       // Only shares the prefix: it names no listing.
       { name: "quantityNote", tag: "input", value: "4" },
     ]);
@@ -34,10 +34,10 @@ describe("child selection helpers", () => {
 
   test("selectedListingIds adds each positive-quantity child of an in-cart parent", () => {
     installFakeDom([
-      quantity("101", "2"),
-      childSelector("101"),
-      childQty("101", "202", "1"),
-      childQty("101", "303", "1"),
+      quantitySpec("101", "2"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1"),
+      childQtySpec("101", "303", "1"),
     ]);
 
     expect([...selectedListingIds()].sort()).toEqual(["101", "202", "303"]);
@@ -45,10 +45,10 @@ describe("child selection helpers", () => {
 
   test("selectedListingIds ignores a zero-quantity child of an in-cart parent", () => {
     installFakeDom([
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "1"),
-      childQty("101", "303", "0"),
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1"),
+      childQtySpec("101", "303", "0"),
     ]);
 
     expect([...selectedListingIds()].sort()).toEqual(["101", "202"]);
@@ -59,11 +59,11 @@ describe("child selection helpers", () => {
     // quantities (0), never a truncated number, so the child stays unselected —
     // matching the server's childQty parsing.
     installFakeDom([
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "2"), // valid -> selected
-      childQty("101", "303", "2.9"), // malformed -> ignored
-      childQty("101", "404", "1abc"), // malformed -> ignored
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "2"), // valid -> selected
+      childQtySpec("101", "303", "2.9"), // malformed -> ignored
+      childQtySpec("101", "404", "1abc"), // malformed -> ignored
     ]);
 
     expect([...selectedListingIds()].sort()).toEqual(["101", "202"]);
@@ -71,9 +71,9 @@ describe("child selection helpers", () => {
 
   test("selectedListingIds ignores children whose parent is not in the cart", () => {
     installFakeDom([
-      quantity("101", "0"),
-      childSelector("101"),
-      childQty("101", "202", "1"),
+      quantitySpec("101", "0"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1"),
     ]);
 
     expect([...selectedListingIds()]).toEqual([]);
@@ -81,9 +81,9 @@ describe("child selection helpers", () => {
 
   test("selectedListingIds ignores a disabled (sold-out) child control", () => {
     installFakeDom([
-      quantity("101", "1"),
-      childSelector("101"),
-      childQty("101", "202", "1", true), // disabled -> never selectable
+      quantitySpec("101", "1"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "1", true), // disabled -> never selectable
     ]);
 
     expect([...selectedListingIds()]).toEqual(["101"]);
@@ -95,9 +95,9 @@ describe("child selection helpers", () => {
     // in the cart. Without this the active set omits it and its required
     // question would be hidden/de-required, failing the server fold.
     installFakeDom([
-      quantity("101", "2"),
-      childSelector("101"),
-      soleChild("101", "202"),
+      quantitySpec("101", "2"),
+      childSelectorSpec("101"),
+      soleChildSpec("101", "202"),
     ]);
 
     expect([...selectedListingIds()].sort()).toEqual(["101", "202"]);
@@ -105,9 +105,9 @@ describe("child selection helpers", () => {
 
   test("selectedListingIds omits a sole auto-selected child when its parent is at zero quantity", () => {
     installFakeDom([
-      quantity("101", "0"),
-      childSelector("101"),
-      soleChild("101", "202"),
+      quantitySpec("101", "0"),
+      childSelectorSpec("101"),
+      soleChildSpec("101", "202"),
     ]);
 
     expect([...selectedListingIds()]).toEqual([]);
@@ -117,19 +117,19 @@ describe("child selection helpers", () => {
     // A package page renders only the `packageQuantity<groupId>` selector, so
     // each member is active purely because a package is chosen (the submit path
     // derives their quantities from the package count).
-    installFakeDom([packageSelector(["201:1", "202:1"], "2")]);
+    installFakeDom([packageSelectorSpec(["201:1", "202:1"], "2")]);
 
     expect([...selectedListingIds()].sort()).toEqual(["201", "202"]);
   });
 
   test("selectedListingIds excludes package members when no package is selected", () => {
-    installFakeDom([packageSelector(["201", "202"], "0")]);
+    installFakeDom([packageSelectorSpec(["201", "202"], "0")]);
 
     expect([...selectedListingIds()]).toEqual([]);
   });
 
   test("selectedListingIds tolerates a package selector with no member ids", () => {
-    installFakeDom([packageSelector([], "1")]);
+    installFakeDom([packageSelectorSpec([], "1")]);
 
     expect([...selectedListingIds()]).toEqual([]);
   });
@@ -141,7 +141,7 @@ describe("child selection helpers", () => {
   });
 
   test("parentInCart is false when the parent has no quantity control", () => {
-    installFakeDom([childSelector("101")]);
+    installFakeDom([childSelectorSpec("101")]);
 
     expect(parentInCart("101")).toBe(false);
     expect(childSelectorParentIds()).toEqual(["101"]);
@@ -152,9 +152,9 @@ describe("child selection helpers", () => {
     // parent's booked units come from its fixed per-package quantity × the
     // chosen package count — and its chosen children join the active set.
     installFakeDom([
-      packageSelector(["101:2"], "3"),
-      childSelector("101"),
-      childQty("101", "202", "6"),
+      packageSelectorSpec(["101:2"], "3"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "6"),
     ]);
 
     expect(parentInCart("101")).toBe(true);
@@ -164,16 +164,16 @@ describe("child selection helpers", () => {
 
   test("a package member parent's sole child activates with the package", () => {
     installFakeDom([
-      packageSelector(["101:1"], "1"),
-      childSelector("101"),
-      soleChild("101", "202"),
+      packageSelectorSpec(["101:1"], "1"),
+      childSelectorSpec("101"),
+      soleChildSpec("101", "202"),
     ]);
 
     expect([...selectedListingIds()].sort()).toEqual(["101", "202"]);
   });
 
   test("parentUnits is 0 for a parent with neither a control nor a fieldset", () => {
-    installFakeDom([packageSelector(["101"], "1")]);
+    installFakeDom([packageSelectorSpec(["101"], "1")]);
 
     expect(parentUnits("999")).toBe(0);
   });
@@ -182,9 +182,9 @@ describe("child selection helpers", () => {
     // A dual-path parent: its own standalone row (2 units) plus two bundles —
     // one booking ×2 per package at count 1, another ×1 at count 3.
     installFakeDom([
-      quantity("101", "2"),
-      packageSelector(["101:2", "555:1"], "1", "3"),
-      packageSelector(["101"], "3", "4"),
+      quantitySpec("101", "2"),
+      packageSelectorSpec(["101:2", "555:1"], "1", "3"),
+      packageSelectorSpec(["101"], "3", "4"),
     ]);
 
     expect(parentUnits("101")).toBe(2 + 2 * 1 + 1 * 3);
@@ -192,9 +192,9 @@ describe("child selection helpers", () => {
 
   test("a package member parent leaves the cart when no package is selected", () => {
     installFakeDom([
-      packageSelector(["101:2"], "0"),
-      childSelector("101"),
-      childQty("101", "202", "2"),
+      packageSelectorSpec(["101:2"], "0"),
+      childSelectorSpec("101"),
+      childQtySpec("101", "202", "2"),
     ]);
 
     expect(parentInCart("101")).toBe(false);
@@ -204,8 +204,8 @@ describe("child selection helpers", () => {
 
   test("onSelectionChange fires the listener for quantity and child-quantity changes", () => {
     const roots = installFakeDom([
-      quantity("101", "1"),
-      childQty("101", "202", "1"),
+      quantitySpec("101", "1"),
+      childQtySpec("101", "202", "1"),
     ]);
     let calls = 0;
 

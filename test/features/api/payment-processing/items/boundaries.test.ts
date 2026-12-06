@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
-import { validateAllItems as validateSnapshotItems } from "#routes/api/payment-processing/items.ts";
+import * as itemsValidator from "#routes/api/payment-processing/items.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import type { PaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
@@ -143,7 +143,7 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     using refund = stubRefundPayment("re_items_missing_package", 800);
 
     expect(
-      await validateSnapshotItems(session, intent, snapshot),
+      await itemsValidator.validateAllItems(session, intent, snapshot),
     ).toMatchObject({
       error: "Sorry, registration closed while you were completing payment.",
       success: false,
@@ -167,7 +167,7 @@ describeWithEnv("paid item validation boundaries", { db: true }, () => {
     using refund = stubRefundPayment("re_items_missing_inactive_package", 800);
 
     expect(
-      await validateSnapshotItems(session, intent, snapshot),
+      await itemsValidator.validateAllItems(session, intent, snapshot),
     ).toMatchObject({
       error: "This listing is no longer accepting registrations.",
       success: false,

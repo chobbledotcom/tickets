@@ -2,7 +2,7 @@
 
 import { expect } from "@std/expect";
 import type { Stub } from "@std/testing/mock";
-import type { HTMLElement as HappyHTMLElement } from "happy-dom";
+import type * as happyDom from "happy-dom";
 import { hmacHex } from "#shared/sha256.ts";
 import type { FetchResponder } from "#test-utils/fetch-stub.ts";
 import { DOOR_KEY, el, SCAN_PATH, type ScannerHarness } from "./fixture.ts";
@@ -58,7 +58,7 @@ const realSetTimeout = globalThis.setTimeout;
  * offline digest runs on the platform's own crypto promise, which no
  * microtask drain resolves. */
 export const whenStatusShows = async (
-  target: HappyHTMLElement,
+  target: happyDom.HTMLElement,
   text: string,
 ): Promise<void> => {
   for (let turns = 0; turns < 20 && target.textContent !== text; turns++) {

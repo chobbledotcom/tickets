@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import {
   answerLinesOf,
   buildTestData,
@@ -12,7 +12,7 @@ import {
 describeEmailRenderer(() => {
   describe("buildTemplateData", () => {
     test("builds correct data shape from single entry", async () => {
-      const data = await buildTestData([makeEntry()]);
+      const data = await buildTestData([makeTestEntry()]);
 
       expect(data.listing_names).toBe("Test Listing");
       expect(data.ticket_url).toBe(TICKET_URL);
@@ -26,7 +26,7 @@ describeEmailRenderer(() => {
     });
 
     test("carries each entry's answer lines into the attendee shape", async () => {
-      const entry = makeEntry();
+      const entry = makeTestEntry();
       const data = await buildTestData([entry], {
         answerLines: answerLinesOf([
           entry,
@@ -42,8 +42,8 @@ describeEmailRenderer(() => {
 
     test("lists each member's answers once on a collapsed hidden package's row", async () => {
       const diet = { question: "Diet?", text: "Vegan" };
-      const first = makeEntry({}, { package_group_id: 5 });
-      const member = makeEntry(
+      const first = makeTestEntry({}, { package_group_id: 5 });
+      const member = makeTestEntry(
         { id: 2, name: "Member" },
         { package_group_id: 5 },
       );
@@ -67,7 +67,7 @@ describeEmailRenderer(() => {
     });
 
     test("names the hidden package, not its member, on a collapsed row's answers", async () => {
-      const member = makeEntry(
+      const member = makeTestEntry(
         { id: 2, name: "Secret Member" },
         { package_group_id: 5 },
       );
@@ -101,8 +101,8 @@ describeEmailRenderer(() => {
 
     test("builds correct data shape from multiple entries", async () => {
       const data = await buildTestData([
-        makeEntry({ name: "Listing A" }),
-        makeEntry({ name: "Listing B" }),
+        makeTestEntry({ name: "Listing A" }),
+        makeTestEntry({ name: "Listing B" }),
       ]);
 
       expect(data.listing_names).toBe("Listing A and Listing B");
@@ -112,23 +112,23 @@ describeEmailRenderer(() => {
 
     test("formats three or more listing names with commas and 'and'", async () => {
       const data = await buildTestData([
-        makeEntry({ name: "Listing A" }),
-        makeEntry({ name: "Listing B" }),
-        makeEntry({ name: "Listing C" }),
+        makeTestEntry({ name: "Listing A" }),
+        makeTestEntry({ name: "Listing B" }),
+        makeTestEntry({ name: "Listing C" }),
       ]);
 
       expect(data.listing_names).toBe("Listing A, Listing B, and Listing C");
     });
 
     test("marks paid listings correctly", async () => {
-      const data = await buildTestData([makeEntry({ unitPrice: 1000 })]);
+      const data = await buildTestData([makeTestEntry({ unitPrice: 1000 })]);
 
       expect(data.entries[0]!.listing.is_paid).toBe(true);
     });
 
     test("marks can_pay_more listings as paid", async () => {
       const data = await buildTestData([
-        makeEntry({ canPayMore: true, unitPrice: 0 }),
+        makeTestEntry({ canPayMore: true, unitPrice: 0 }),
       ]);
 
       expect(data.entries[0]!.listing.is_paid).toBe(true);
@@ -137,24 +137,26 @@ describeEmailRenderer(() => {
     test("marks a free-base entry as paid from its booking price", async () => {
       // A package override can charge a member whose base listing is free.
       const data = await buildTestData([
-        makeEntry({ unitPrice: 0 }, { price_paid: "1" }),
+        makeTestEntry({ unitPrice: 0 }, { price_paid: "1" }),
       ]);
 
       expect(data.entries[0]!.listing.is_paid).toBe(true);
     });
 
     test("includes attendee date when present", async () => {
-      const data = await buildTestData([makeEntry({}, { date: "2026-04-15" })]);
+      const data = await buildTestData([
+        makeTestEntry({}, { date: "2026-04-15" }),
+      ]);
 
       expect(data.entries[0]!.attendee.date).toBe("2026-04-15");
     });
 
     const dateRangeLabelFor = async (
-      listing: Partial<Parameters<typeof makeEntry>[0]>,
-      attendee: Partial<Parameters<typeof makeEntry>[1]>,
+      listing: Partial<Parameters<typeof makeTestEntry>[0]>,
+      attendee: Partial<Parameters<typeof makeTestEntry>[1]>,
     ): Promise<string> =>
-      (await buildTestData([makeEntry(listing, attendee)])).entries[0]!.attendee
-        .date_range_label;
+      (await buildTestData([makeTestEntry(listing, attendee)])).entries[0]!
+        .attendee.date_range_label;
 
     test("date_range_label: single-day daily booking formats as a date", async () => {
       assertStringIncludes(

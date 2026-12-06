@@ -12,7 +12,7 @@ import {
   LISTING_FIELDS,
   SLUG_FIELD,
 } from "#test/ui/templates/fields/listing/expected-fields.ts";
-import { fieldShape as shape } from "#test-utils/field-shape.ts";
+import { fieldShape } from "#test-utils/field-shape.ts";
 
 // The builders resolve their copy while building, so the catalog must be in
 // place before any field list is read — as the admin shell guarantees.
@@ -60,7 +60,7 @@ const servedWith = (
       ...extra,
     ]),
     ...view,
-  }).fields.map(shape);
+  }).fields.map(fieldShape);
 
 const FEATURES_OFF: ClosedReason[] = ["builder", "logistics", "subscriptions"];
 
@@ -106,7 +106,7 @@ describe("listing field schemas", () => {
     expect(
       getListingEditForm({
         closed: new Map(FEATURE_BOXES),
-      }).fields.map(shape),
+      }).fields.map(fieldShape),
     ).toEqual([...LISTING_FIELDS, SLUG_FIELD]);
   });
 });
