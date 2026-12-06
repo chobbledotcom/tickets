@@ -4,15 +4,18 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
 import { fieldName } from "#shared/column-names.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { testListingInput } from "#test-utils/factories.ts";
+import {
+  type TestListingOverrides,
+  testListingInput,
+} from "#test-utils/factories.ts";
 import type { ListingWithCount } from "#types";
 
 /** Build a complete listing input from the fields a behavior test varies. */
-export const inputFor = (overrides: Partial<ListingInput>): ListingInput => ({
+export const inputFor = (overrides: TestListingOverrides): ListingInput => ({
   ...testListingInput(overrides),
+  ...(overrides.groupIds !== undefined ? { groupIds: overrides.groupIds } : {}),
   slug: "some-slug",
   slugIndex: "some-index" as BlindIndex,
-  ...overrides,
 });
 
 /** The input that a stored listing holds: each column except its id and its

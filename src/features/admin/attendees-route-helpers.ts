@@ -42,7 +42,12 @@ import { pairKey } from "#shared/keys.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import type {
+  AdminSession,
+  Attendee,
+  ListingFields,
+  ListingWithCount,
+} from "#types";
 
 /**
  * True when any no-quantity line satisfies a check, judged from the live DB (not
@@ -81,7 +86,7 @@ export const adminLineSend = (l: AttendeeFormLine) => ({
  * sends the email itself — a Re-send notification clears it. Webhooks are
  * never owed for a hand-added attendee. */
 export const emailPendingForAdminLines = (
-  lines: readonly { fields: string | undefined; isBooked: boolean }[],
+  lines: readonly { fields: ListingFields | undefined; isBooked: boolean }[],
 ): PendingNotificationFlag =>
   lines.some(
     (line) =>

@@ -29,12 +29,12 @@ export * from "#db/activity-log.ts";
 export type {
   ActiveListingStats,
   AttendeeInput,
+  AttendeePii,
   AttendeeWithBookings,
   BatchAvailabilityItem,
   CreateAttendeeResult,
   ListingAttendeeRow,
   ListingBooking,
-  UpdateAttendeePIIInput,
 } from "#db/attendee-types.ts";
 export * from "#db/attendees/api.ts";
 export {

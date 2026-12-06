@@ -7,18 +7,15 @@
 
 import { instantToEpochMs } from "#shared/validation/timestamp.ts";
 import { accountKey } from "./account.ts";
-import type { AccountRef } from "./types.ts";
+import type { TransferInput } from "./types.ts";
 
 /** The leg facts that the comparison reads. A new `TransferInput` and a
  * stored `Transfer` both carry them. */
-type LegFacts = {
-  readonly kind?: string;
-  readonly source: AccountRef;
-  readonly destination: AccountRef;
-  readonly amount: number;
-  readonly occurredAt: string;
+type LegFacts = Pick<
+  TransferInput,
+  "amount" | "destination" | "kind" | "occurredAt" | "reversesGroup" | "source"
+> & {
   readonly reversesId?: number | null;
-  readonly reversesGroup?: string;
 };
 
 /** The facts that define the money of a leg, in a fixed order. A change to

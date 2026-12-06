@@ -2,6 +2,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,
@@ -60,7 +61,10 @@ const fieldGroups: { label: string; fields: readonly Field[] }[] = [
   { fields: squareAccessTokenFields(), label: "squareToken" },
   { fields: getSquareWebhookFields(), label: "squareWebhook" },
   { fields: sumupFields(), label: "sumup" },
-  { fields: getTicketFields("phone", false), label: "ticket:phone" },
+  {
+    fields: getTicketFields(storedListingFields("phone"), false),
+    label: "ticket:phone",
+  },
 ];
 
 describe("HTML input pattern attributes compile under the RegExp `v` flag", () => {

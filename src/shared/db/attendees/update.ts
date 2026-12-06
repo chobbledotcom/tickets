@@ -9,7 +9,7 @@ import {
   type TicketMove,
   type TicketMoveAnswer,
 } from "#booking/ticket-moves.ts";
-import type { UpdateAttendeePIIInput } from "#db/attendee-types.ts";
+import type { AttendeePii } from "#db/attendee-types.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { ticketLinesQuery } from "#db/attendees/ticket-lines.ts";
 import {
@@ -78,7 +78,7 @@ export const incrementAttachmentDownloads = async (
 
 export const updateAttendeePII = async (
   attendeeId: number,
-  input: UpdateAttendeePIIInput,
+  input: AttendeePii,
   transaction?: TxScope,
 ): Promise<void> => {
   const statements = await attendeePiiWriteStatements(attendeeId, input);

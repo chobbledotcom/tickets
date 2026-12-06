@@ -37,21 +37,19 @@ import { DAY_MS } from "#shared/time-constants.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import type { User } from "#types";
 
-type PruneStatement = SqlStatement;
-
 export interface DatabasePruningResult {
   checkpoint: string | null;
   fullBatch: boolean;
 }
 
-const boundedDelete = (table: string, where: SqlStatement): PruneStatement =>
+const boundedDelete = (table: string, where: SqlStatement): SqlStatement =>
   sql`DELETE FROM ${sqlName(table)}
          WHERE rowid IN (
            SELECT rowid FROM ${sqlName(table)} WHERE ${where}
            ORDER BY rowid LIMIT ${MAINTENANCE_PRUNE_BATCH}
          )`;
 
-const paymentStatement = (): PruneStatement =>
+const paymentStatement = (): SqlStatement =>
   sql`DELETE FROM processed_payments
          WHERE rowid IN (
            SELECT payment.rowid
@@ -112,7 +110,7 @@ const loginAttemptsExpired = (): SqlStatement => {
         OR (locked_until IS NULL AND last_attempt < ${cutoff})`;
 };
 
-const pruneStatements = (): PruneStatement[] => [
+const pruneStatements = (): SqlStatement[] => [
   paymentStatement(),
   // Only the rows the machine says may go. A checkout that may be holding
   // money nobody has accounted for is kept however old it gets — deleting it
@@ -190,7 +188,7 @@ const pruneStatements = (): PruneStatement[] => [
   ),
 ];
 
-const orphanStatements = (): PruneStatement[] => {
+const orphanStatements = (): SqlStatement[] => {
   if (!settings.autoPurgeOrphans) return [];
   const orphanIds = orphanIdsBatch(
     orphanRetentionCutoffIso(settings.orphanPurgeRetention, nowMs()),
@@ -247,7 +245,7 @@ const expiredInvitePage = async (
   };
 };
 
-const inviteStatements = (ids: number[]): PruneStatement[] => {
+const inviteStatements = (ids: number[]): SqlStatement[] => {
   if (ids.length === 0) return [];
   return userRemoval(
     from(tables.users)
@@ -261,7 +259,7 @@ const inviteStatements = (ids: number[]): PruneStatement[] => {
   );
 };
 
-const lastResultIndexes = (batches: PruneStatement[][]): number[] =>
+const lastResultIndexes = (batches: SqlStatement[][]): number[] =>
   batches.reduce((indexes, batch) => {
     const previous = indexes[indexes.length - 1] ?? -1;
     indexes.push(previous + batch.length);

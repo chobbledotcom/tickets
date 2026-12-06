@@ -15,7 +15,11 @@ import {
   mapRefund,
 } from "#accounting/mappers.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
-import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import {
+  type AccountRef,
+  minorUnits,
+  type Transfer,
+} from "#shared/ledger/types.ts";
 import {
   asTransfer,
   facts,
@@ -218,7 +222,7 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
 
   test("prefixes an unrecognised kind and tolerates a missing one", async () => {
     const base: Transfer = {
-      amount: 100,
+      amount: minorUnits(100),
       destination: revenueAccount(1),
       eventGroup: "g",
       id: 1,

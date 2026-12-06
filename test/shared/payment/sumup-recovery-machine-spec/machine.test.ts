@@ -10,8 +10,8 @@ import {
   RECOVERY_PRUNABLE_NODES,
   RECOVERY_UNANSWERED_NODES,
   RECOVERY_UNANSWERED_WHEN_OLD_NODES,
-  type RecoveryNodeId,
   recoveryNodeOf,
+  type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import {
@@ -67,7 +67,7 @@ describe("sumup recovery machine", () => {
     for (const node of unaccountedNodes) {
       const closing = RECOVERY_EVENTS.filter((event) =>
         RECOVERY_TERMINAL.includes(
-          reader.expected(node.id, event.id, "") as RecoveryNodeId,
+          reader.expected(node.id, event.id, "") as SumupRecoveryState,
         ),
       );
       expect(closing.length, `${node.id} cannot be closed`).toBeGreaterThan(0);

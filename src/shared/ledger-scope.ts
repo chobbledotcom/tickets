@@ -1,6 +1,6 @@
 // effects: pure
 import { sortByName } from "#shared/name-order.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { NamedRecord } from "#types";
 
 /** The one selected ledger scope. A listing and group cannot both be active. */
@@ -17,7 +17,7 @@ const optionFromParam = (
   options: NamedRecord[],
 ): NamedRecord | undefined => {
   const raw = params.get(key);
-  const id = raw === null ? null : parsePositiveIntId(raw);
+  const id = raw === null ? null : parsePositiveInt(raw);
   return id === null ? undefined : options.find((option) => option.id === id);
 };
 

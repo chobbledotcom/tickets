@@ -11,10 +11,10 @@ import { insertInto } from "#db/write.ts";
 import { handleRequest } from "#routes";
 import { parseFlashValue } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
+import type { TestListingOverrides } from "#test-utils/factories.ts";
 import {
   awaitTestRequest,
   mockTicketFormRequest,
@@ -360,7 +360,7 @@ export const createMultiBookingAttendee = async (
 export const createTestAttendeeWithToken = async (
   name: string,
   email: string,
-  listingOverrides: Partial<Omit<ListingInput, "slug" | "slugIndex">> = {},
+  listingOverrides: TestListingOverrides = {},
   quantity = 1,
   phone = "",
 ): Promise<{ listing: Listing; attendee: Attendee; token: string }> => {
@@ -456,7 +456,7 @@ export const createDailyTestAttendee = async (
   name: string,
   email: string,
   date: string,
-  listingOverrides: Partial<Omit<ListingInput, "slug" | "slugIndex">> = {},
+  listingOverrides: TestListingOverrides = {},
 ): Promise<{ listing: Listing; attendee: Attendee; token: string }> => {
   const listing = await createDailyTestListing(listingOverrides);
   const result = await attendeesApi.createAttendeeAtomic({

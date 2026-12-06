@@ -17,7 +17,7 @@ import {
 import {
   type MachineEvent,
   type MachineNode,
-  machineRep as rep,
+  machineRep,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 /** The review slot of one payment row: undefined means no review is held. */
@@ -52,12 +52,15 @@ export type ReviewNode = MachineNode<ReviewSlot, ReviewNodeId>;
 /** Every node with the real slots behind it: one per declared reason for
  * the held states, and the one empty slot. */
 export const REVIEW_NODES: readonly ReviewNode[] = [
-  { id: "none", reps: [rep("empty", undefined)] },
-  { id: "open", reps: REVIEW_REASONS.map((kind) => rep(kind, openCase(kind))) },
+  { id: "none", reps: [machineRep("empty", undefined)] },
+  {
+    id: "open",
+    reps: REVIEW_REASONS.map((kind) => machineRep(kind, openCase(kind))),
+  },
   {
     id: "seen",
     reps: REVIEW_REASONS.map((kind) =>
-      rep(kind, acknowledgePaymentReview(openCase(kind), SEEN_AT)),
+      machineRep(kind, acknowledgePaymentReview(openCase(kind), SEEN_AT)),
     ),
   },
 ];

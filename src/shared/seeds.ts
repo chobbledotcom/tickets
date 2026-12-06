@@ -31,6 +31,7 @@ import {
   DEMO_SPECIAL_INSTRUCTIONS,
   randomChoice,
 } from "#shared/demo/samples.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { nowIso } from "#shared/now.ts";
 import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
 
@@ -106,7 +107,7 @@ const prepareListing = async (
     customisableDays: customisable ? 1 : 0,
     date: empty,
     description: encDesc,
-    fields: "email",
+    fields: storedListingFields("email"),
     listingType: "standard",
     location: encLoc,
     maxAttendees: maxAttendees,

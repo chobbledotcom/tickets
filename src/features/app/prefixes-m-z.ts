@@ -128,8 +128,8 @@ export const PREFIXES_M_Z = {
   renew: {
     handler: getPostRoute(
       () => import("#routes/public/renewal.ts"),
-      "handleRenewalGet",
-      "handleRenewalPost",
+      "handleRenewal",
+      "handleRenewal",
       "renew",
     ),
     messageGroups: publicMessageGroups(

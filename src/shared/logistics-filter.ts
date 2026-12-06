@@ -8,7 +8,7 @@
 
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { renderFilterBar } from "#shared/filter-bar.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { LogisticsAgent } from "#types";
 
 /** Filter value: "all", "none" (no agent assigned), or a specific agent id. */
@@ -20,7 +20,7 @@ export const parseAgentFilter = (
   agentIds: ReadonlySet<number>,
 ): AgentFilter => {
   if (raw === "none") return "none";
-  const n = parsePositiveIntId(raw ?? "");
+  const n = parsePositiveInt(raw ?? "");
   return n !== null && agentIds.has(n) ? n : "all";
 };
 

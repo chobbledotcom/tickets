@@ -16,11 +16,22 @@
  */
 export type AccountRef = { readonly type: string; readonly id: string };
 
+declare const minorUnitsBrand: unique symbol;
+
 /**
- * A positive integer amount in minor units (pence/cents). The ledger never
- * divides or formats — decimal places and rendering are the host's concern.
+ * A positive safe integer amount in minor units (pence/cents). The ledger
+ * never divides or formats — decimal places and rendering are the host's
+ * concern.
  */
-export type MinorUnits = number;
+export type MinorUnits = number & { readonly [minorUnitsBrand]: "MinorUnits" };
+
+/** Brand a positive safe integer amount in minor units. */
+export const minorUnits = (value: number): MinorUnits => {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`MinorUnits must be a positive safe integer: ${value}`);
+  }
+  return value as MinorUnits;
+};
 
 /**
  * The data needed to post one transfer. `occurredAt`, `reference`, and
@@ -32,7 +43,7 @@ export type TransferInput = {
   readonly source: AccountRef;
   readonly destination: AccountRef;
   /** Positive minor units. Direction is encoded by source/destination. */
-  readonly amount: MinorUnits;
+  readonly amount: number;
   /** ISO timestamp — the business time the money moved. */
   readonly occurredAt: string;
   /** Opaque, non-reversible, per-leg idempotency key. */
@@ -63,7 +74,8 @@ export type TransferInput = {
  * A persisted transfer: an input plus the assigned surrogate id and record
  * time. Projections operate on this shape.
  */
-export type Transfer = TransferInput & {
+export type Transfer = Omit<TransferInput, "amount"> & {
+  readonly amount: MinorUnits;
   readonly id: number;
   /** ISO timestamp the row was written (vs `occurredAt`, the business time). */
   readonly recordedAt: string;

@@ -5,6 +5,7 @@ import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import type { EmailEntry, EmailListing } from "#shared/email.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
@@ -20,67 +21,80 @@ import type {
   Modifier,
 } from "#types";
 
-export const testListing = (overrides: Partial<Listing> = {}): Listing => ({
-  active: true,
-  assignBuiltSite: false,
-  attachmentName: "",
-  attachmentUrl: "",
-  bookableAlone: false,
-  bookableDays: [...VALID_DAY_NAMES],
-  bookNowText: "",
-  canPayMore: false,
-  closesAt: null,
-  created: "2024-01-01T00:00:00Z",
-  customisableDays: false,
-  date: "",
-  dayPrices: {},
-  description: "",
-  durationDays: 1,
-  fields: "email",
-  hidden: false,
-  id: 1,
-  imageAltText: "",
-  imageThumbUrl: "",
-  imageUrl: "",
-  initialSiteMonths: 0,
-  listingType: "standard",
-  location: "",
-  maxAttendees: 100,
-  maximumDaysAfter: 0,
-  maxPrice: 0,
-  maxQuantity: 1,
-  minimumDaysBefore: 0,
-  minQuantity: 1,
-  monthsPerUnit: 0,
-  name: "Test Listing",
-  nonTransferable: false,
-  purchaseOnly: false,
-  recurringInterval: "",
-  recurringPrice: 0,
-  slug: "ab12c",
-  // Hand-crafted fixture stand-in for the stored blind index — test cast.
-  slugIndex: "test-listing-index" as BlindIndex,
-  sortOrder: 0,
-  thankYouUrl: "https://example.com/thanks",
-  ticketsCount: 0,
-  unitPrice: 0,
-  useDefaults: false,
-  usesLogistics: false,
-  webhookUrl: "",
-  ...overrides,
-});
+export const testListing = (
+  overrides: Omit<Partial<Listing>, "fields"> & {
+    fields?: string | undefined;
+  } = {},
+): Listing => {
+  const { fields = "email", ...rest } = overrides;
+  return {
+    active: true,
+    assignBuiltSite: false,
+    attachmentName: "",
+    attachmentUrl: "",
+    bookableAlone: false,
+    bookableDays: [...VALID_DAY_NAMES],
+    bookNowText: "",
+    canPayMore: false,
+    closesAt: null,
+    created: "2024-01-01T00:00:00Z",
+    customisableDays: false,
+    date: "",
+    dayPrices: {},
+    description: "",
+    durationDays: 1,
+    hidden: false,
+    id: 1,
+    imageAltText: "",
+    imageThumbUrl: "",
+    imageUrl: "",
+    initialSiteMonths: 0,
+    listingType: "standard",
+    location: "",
+    maxAttendees: 100,
+    maximumDaysAfter: 0,
+    maxPrice: 0,
+    maxQuantity: 1,
+    minimumDaysBefore: 0,
+    minQuantity: 1,
+    monthsPerUnit: 0,
+    name: "Test Listing",
+    nonTransferable: false,
+    purchaseOnly: false,
+    recurringInterval: "",
+    recurringPrice: 0,
+    slug: "ab12c",
+    // Hand-crafted fixture stand-in for the stored blind index — test cast.
+    slugIndex: "test-listing-index" as BlindIndex,
+    sortOrder: 0,
+    thankYouUrl: "https://example.com/thanks",
+    ticketsCount: 0,
+    unitPrice: 0,
+    useDefaults: false,
+    usesLogistics: false,
+    webhookUrl: "",
+    ...rest,
+    fields: storedListingFields(fields),
+  };
+};
 
 export const testListingWithCount = (
-  overrides: Partial<ListingWithCount> = {},
-): ListingWithCount => ({
-  ...testListing(overrides),
-  attendeeCount: 0,
-  cost: 0,
-  income: 0,
-  profit: 0,
-  ticketsCount: 0,
-  ...overrides,
-});
+  overrides: Omit<Partial<ListingWithCount>, "fields"> & {
+    fields?: string | undefined;
+  } = {},
+): ListingWithCount => {
+  const { fields, ...rest } = overrides;
+  return {
+    ...testListing(overrides),
+    attendeeCount: 0,
+    cost: 0,
+    income: 0,
+    profit: 0,
+    ticketsCount: 0,
+    ...rest,
+    ...(fields !== undefined ? { fields: storedListingFields(fields) } : {}),
+  };
+};
 
 /** A listing-attendee booking row on listing 1, overridable per test. */
 export const bookingRow = (
@@ -226,8 +240,12 @@ export const testBuiltSite = (
  * sites passing `{ groupId }` keep working while multi-group tests can pass
  * `{ groupIds }`. Membership is written via setListingGroups by the factory. */
 export type TestListingOverrides = Partial<
-  Omit<ListingInput, "slug" | "slugIndex" | "groupIds">
-> & { groupId?: number; groupIds?: number[] | undefined };
+  Omit<ListingInput, "fields" | "slug" | "slugIndex" | "groupIds">
+> & {
+  fields?: string | undefined;
+  groupId?: number;
+  groupIds?: number[] | undefined;
+};
 
 /** Resolve the group-id list a test override describes: explicit `groupIds`
  * wins; otherwise a positive `groupId` becomes a single-group list; `groupId: 0`
@@ -243,13 +261,14 @@ export const resolveTestGroupIds = (
 export const testListingInput = (
   overrides: TestListingOverrides = {},
 ): Omit<ListingInput, "slugIndex" | "slug"> => {
-  const { groupId: _groupId, groupIds: _groupIds, ...rest } = overrides;
+  const { fields, groupId: _groupId, groupIds: _groupIds, ...rest } = overrides;
   return {
     maxAttendees: 100,
     maxPrice: 10000,
     name: generateTestListingName(),
     thankYouUrl: "https://example.com/thanks",
     ...rest,
+    ...(fields !== undefined ? { fields: storedListingFields(fields) } : {}),
   };
 };
 

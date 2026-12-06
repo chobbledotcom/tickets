@@ -1,8 +1,8 @@
 import { beforeEach } from "@std/testing/bdd";
 import type {
+  AttendeePii,
   CreateAttendeeResult,
   ListingBooking,
-  UpdateAttendeePIIInput,
 } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
@@ -31,7 +31,7 @@ export const bookedAttendee = (result: CreateAttendeeResult): Attendee => {
 };
 
 /** The editable contact fields from a loaded attendee. */
-export const attendeePiiOf = (attendee: Attendee): UpdateAttendeePIIInput => ({
+export const attendeePiiOf = (attendee: Attendee): AttendeePii => ({
   address: attendee.address,
   email: attendee.email,
   lat: attendee.lat,

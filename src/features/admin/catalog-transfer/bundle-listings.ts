@@ -7,7 +7,7 @@ import { getListingsByGroupIds } from "#db/groups.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
 import type { ListingBody } from "#shared/catalog-transfer/schema.ts";
-import { matchKey as nameKey } from "#shared/keys.ts";
+import { matchKey } from "#shared/keys.ts";
 import { dayPriceFieldsFromInput } from "#shared/listing-edge.ts";
 import {
   childAddOnError,
@@ -63,7 +63,7 @@ export const validateListings = async (
       "",
       siteIdsOf(refs.groups),
     );
-    plans.push({ input, parentKeys: body.parents.map(nameKey) });
+    plans.push({ input, parentKeys: body.parents.map(matchKey) });
     if (fail.hasFailed(item)) continue;
     fail.failIf(
       item,
@@ -111,7 +111,7 @@ const checkSitePackageJoins = (
   item: string,
   fail: FailureCollector,
 ): void => {
-  for (const pair of pairs.byListing.get(nameKey(item))?.values() ?? []) {
+  for (const pair of pairs.byListing.get(matchKey(item))?.values() ?? []) {
     if (!("siteId" in pair.group)) continue;
     // The group a resolved reference names was loaded with the context, so
     // the row is present.
@@ -204,7 +204,7 @@ const joinsAnyPackage = (
 ): boolean =>
   joinsGroupWhere(
     pairs,
-    nameKey(listingName),
+    matchKey(listingName),
     context,
     (group) => groupViewOf(group, context).isPackage,
   );
@@ -318,7 +318,7 @@ const edgeRefusal = (
   return childAddOnDeadEndError(
     deps,
     plan,
-    nameKey(body.listing.name),
+    matchKey(body.listing.name),
     resolved,
   );
 };
@@ -344,7 +344,7 @@ const validateItemEdges = (
       fail.failItem(item, refusal);
       break;
     }
-    edges.push({ child: { bundleKey: nameKey(item) }, parent: resolved });
+    edges.push({ child: { bundleKey: matchKey(item) }, parent: resolved });
   }
   return edges;
 };

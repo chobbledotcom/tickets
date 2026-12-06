@@ -246,9 +246,6 @@ export type AttendeePii = ContactInfo & {
   lng: string;
 };
 
-/** Input for updating attendee PII (shared across listings) */
-export type UpdateAttendeePIIInput = AttendeePii;
-
 /**
  * A desired final-state listing line for the atomic attendee edit path.
  * One per listing registration the operator wants the attendee to end up with.

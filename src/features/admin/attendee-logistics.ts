@@ -22,7 +22,7 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { Attendee, LogisticsAgent } from "#types";
 
 /** Checkbox field: when "1", each logistics listing carries its own agents. */
@@ -130,7 +130,7 @@ export const parseLogisticsPlan = (
 ): { split: boolean; perListing: Map<number, LogisticsAssignment> } => {
   const split = form.getFlag(SPLIT_AGENTS_FIELD);
   const valid = (raw: string): number | null => {
-    const n = parsePositiveIntId(raw);
+    const n = parsePositiveInt(raw);
     return n !== null && agentIds.has(n) ? n : null;
   };
   const perListing = new Map<number, LogisticsAssignment>();

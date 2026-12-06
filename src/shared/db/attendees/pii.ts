@@ -15,7 +15,6 @@ import type {
   AttendeePii,
   EncryptedAttendeeData,
   EncryptInput,
-  UpdateAttendeePIIInput,
 } from "#db/attendee-types.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { DayRange } from "#db/capacity.ts";
@@ -89,7 +88,7 @@ export const decryptPiiBlob = async (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
   paidListing: boolean,
-): Promise<UpdateAttendeePIIInput> => {
+): Promise<AttendeePii> => {
   const json = await decryptWithOwnerKey(encrypted, privateKey);
   const blob = parsePiiBlob(json);
   return {

@@ -26,7 +26,6 @@ import { reportRefundProblem } from "./report.ts";
 import { combineRefundOutcomes, type RefundOutcome } from "./waves.ts";
 
 type TaggedRefundReference = ReadyRefundReference["reference"];
-type ObservedWithheldRefund = WithheldRefund;
 type RefundReportFacts = {
   readonly attendeeId: number;
   readonly listingId: number;
@@ -77,7 +76,7 @@ const answeredOnce = <TAnswer>(
 };
 
 const withheldResult = (
-  admission: ObservedWithheldRefund,
+  admission: WithheldRefund,
   report: RefundReportFacts,
 ): ReferenceStandDown => {
   if (admission.kind === "already_returned") return { outcome: "refunded" };

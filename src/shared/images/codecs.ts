@@ -12,22 +12,22 @@
  * jSquash's own selection so the glue code and the wasm module always agree.
  */
 
-import jpegDecode, { init as jpegInit } from "@jsquash/jpeg/decode.js";
-import pngDecode, { init as pngInit } from "@jsquash/png/decode.js";
-import pngEncode, { init as pngEncodeInit } from "@jsquash/png/encode.js";
-import webpDecode, { init as webpDecInit } from "@jsquash/webp/decode.js";
-import webpEncode, { init as webpEncInit } from "@jsquash/webp/encode.js";
+import * as jpegDecode from "@jsquash/jpeg/decode.js";
+import * as pngDecode from "@jsquash/png/decode.js";
+import * as pngEncode from "@jsquash/png/encode.js";
+import * as webpDecode from "@jsquash/webp/decode.js";
+import * as webpEncode from "@jsquash/webp/encode.js";
 import { simd } from "wasm-feature-detect";
 import { onceSuccessful } from "#shared/once-successful.ts";
 import { applyExifOrientation, readJpegOrientation } from "./exif.ts";
 import type { DecodableMime } from "./formats.ts";
 import type { RawImage } from "./types.ts";
 import {
-  jpegDec as jpegDecBytes,
-  pngDec as pngDecBytes,
-  webpDec as webpDecBytes,
-  webpEnc as webpEncBytes,
-  webpEncSimd as webpEncSimdBytes,
+  jpegDec,
+  pngDec,
+  webpDec,
+  webpEnc,
+  webpEncSimd,
 } from "./wasm-bytes.ts";
 
 /** Compile package codec bytes into a WebAssembly.Module. */
@@ -42,7 +42,7 @@ const compileWasm = async (
  * to force `simd()`'s result. */
 export const pickEncoderBytes = async (
   useSimd: boolean,
-): Promise<Uint8Array> => (useSimd ? webpEncSimdBytes() : webpEncBytes());
+): Promise<Uint8Array> => (useSimd ? webpEncSimd() : webpEnc());
 
 /** One encoder over RGBA pixels. The PNG encoder ignores the quality option. */
 type PixelEncoder = (
@@ -61,17 +61,17 @@ interface Codecs {
 const ensureCodecs = onceSuccessful(async (): Promise<Codecs> => {
   const encBytes = await pickEncoderBytes(await simd());
   const [pngMod, jpegMod, webpDecMod, webpEncMod] = await Promise.all([
-    compileWasm(pngDecBytes()),
-    compileWasm(jpegDecBytes()),
-    compileWasm(webpDecBytes()),
+    compileWasm(pngDec()),
+    compileWasm(jpegDec()),
+    compileWasm(webpDec()),
     compileWasm(encBytes),
   ]);
   await Promise.all([
-    pngInit(pngMod),
-    pngEncodeInit(pngMod),
-    jpegInit(jpegMod),
-    webpDecInit(webpDecMod),
-    webpEncInit(webpEncMod),
+    pngDecode.init(pngMod),
+    pngEncode.init(pngMod),
+    jpegDecode.init(jpegMod),
+    webpDecode.init(webpDecMod),
+    webpEncode.init(webpEncMod),
   ]);
   return {
     decode: DECODERS,
@@ -85,20 +85,20 @@ const DECODERS: Record<
   DecodableMime,
   (data: ArrayBuffer) => Promise<ImageData>
 > = {
-  "image/jpeg": jpegDecode,
-  "image/png": pngDecode,
-  "image/webp": webpDecode,
+  "image/jpeg": jpegDecode.default,
+  "image/png": pngDecode.default,
+  "image/webp": webpDecode.default,
 };
 
 /** jSquash types its encoder against the full DOM `ImageData` but only ever
  * reads the pixels `RawImage` carries, so pin that honest shape once here. */
-const encodeWebpPixels = webpEncode as PixelEncoder;
+const encodeWebpPixels = webpEncode.default as PixelEncoder;
 
 /** The PNG encoder types its input as DOM `ImageData`, which adds only the
  * colour space tag to the pixels `RawImage` carries. The array buffer is a
  * plain `ArrayBuffer` here, as every decoded image is. */
 const encodePngPixels: PixelEncoder = (image) =>
-  pngEncode({
+  pngEncode.default({
     colorSpace: "srgb",
     data: image.data as Uint8ClampedArray<ArrayBuffer>,
     height: image.height,

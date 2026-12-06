@@ -1,6 +1,6 @@
 /** One atomic attendee PII save. */
 
-import type { UpdateAttendeePIIInput } from "#db/attendee-types.ts";
+import type { AttendeePii } from "#db/attendee-types.ts";
 import { buildPiiBlob, encryptPiiBlob } from "#db/attendees/pii.ts";
 
 import { tables } from "#db/select/tables.ts";
@@ -10,7 +10,7 @@ import { update } from "#db/write.ts";
 
 export const attendeePiiWriteStatements = async (
   attendeeId: number,
-  pii: UpdateAttendeePIIInput,
+  pii: AttendeePii,
 ): Promise<SqlStatement[]> => {
   const encryptedPiiBlob = await encryptPiiBlob(
     buildPiiBlob(pii),

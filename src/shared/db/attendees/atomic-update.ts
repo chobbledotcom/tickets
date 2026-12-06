@@ -12,9 +12,9 @@
  */
 
 import type {
+  AttendeePii,
   DesiredListingLine,
   ListingAttendeeRow,
-  UpdateAttendeePIIInput,
 } from "#db/attendee-types.ts";
 import { bookingRowDelete, inBookingSlot } from "#db/attendees/booking-rows.ts";
 import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
@@ -410,7 +410,7 @@ export const answeredListingIds = async (
  */
 export const applyAttendeeAtomicEdit = async (
   attendeeId: number,
-  pii: UpdateAttendeePIIInput,
+  pii: AttendeePii,
   desired: DesiredListingLine[],
   {
     allowOverbook = false,
@@ -487,4 +487,4 @@ export const applyAttendeeAtomicEdit = async (
 
 /** Re-export so route handlers can build the input type without importing
  * the DB layer's internal module path. */
-export type { UpdateAttendeePIIInput };
+export type { AttendeePii };

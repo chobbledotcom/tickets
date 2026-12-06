@@ -6,7 +6,7 @@ import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import {
   RECOVERY_NODES,
-  type RecoveryNodeId,
+  type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import { PRUNE_SUMUP_RETENTION_MS } from "#shared/limits.ts";
 import { isoBefore } from "#shared/now.ts";
@@ -26,9 +26,9 @@ describeWithEnv("server > SumUp recovery pruning", { db: true }, () => {
     }
   };
 
-  const survivingStates = async (): Promise<RecoveryNodeId[]> =>
+  const survivingStates = async (): Promise<SumupRecoveryState[]> =>
     (
-      await queryAll<{ recovery_state: RecoveryNodeId }>(
+      await queryAll<{ recovery_state: SumupRecoveryState }>(
         sql`SELECT recovery_state FROM sumup_checkouts ORDER BY recovery_state`,
       )
     ).map((row) => row.recovery_state);

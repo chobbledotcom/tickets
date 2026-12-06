@@ -48,11 +48,11 @@ src/shared/webhook/delivery.ts::queueRegistrationSends~18zsvut  ?? → || audite
 
 # The SumUp machine has no split move. Representative tags label only the test
 # matrix, and `expected` ignores its tag for every plain or absent cell.
-src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~143s0gl  no_checkout_id → "" audited:0zyut9s # tag labels one conformance case; production reads only the representative state
-src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~1li3bw3  live_checkout → "" audited:0zyut9s # tag labels one conformance case; production reads only the representative state
-src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~0om8fcb  never_paid → "" audited:0zyut9s # tag labels one conformance case; production reads only the representative state
-src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~08wuvsv  accounted_for → "" audited:0zyut9s # tag labels one conformance case; production reads only the representative state
-src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~1qx9w2z  unaccounted_for → "" audited:0zyut9s # tag labels one conformance case; production reads only the representative state
+src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~14js3la  no_checkout_id → "" audited:1ue9zqm # tag labels one conformance case; production reads only the representative state
+src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~032dd88  live_checkout → "" audited:1ue9zqm # tag labels one conformance case; production reads only the representative state
+src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~1119440  never_paid → "" audited:1ue9zqm # tag labels one conformance case; production reads only the representative state
+src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~15ck99i  accounted_for → "" audited:1ue9zqm # tag labels one conformance case; production reads only the representative state
+src/shared/payment/sumup-recovery-machine-spec.ts::RECOVERY_NODES.reps~1nfwxke  unaccounted_for → "" audited:1ue9zqm # tag labels one conformance case; production reads only the representative state
 
 # admit-move.ts declares every lifecycle rank in the closed 0/1/2 order.
 # Array.sort observes only the comparator's sign, so subtraction and division
@@ -302,13 +302,13 @@ src/shared/payment/refund-machine-spec.ts::armedPastWindow~0fsqlbf 3600000→0 a
 # production reads only the representative state. (The tags that split
 # cells DO name sit on send_armed/observing and are killed by the table
 # checks.)
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~1wbd2os keyed→"" audited:1n1486k # tag labels one conformance case; no split names it
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~0z99ikg keyless→"" audited:1n1486k # tag labels one conformance case; no split names it
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~10afzhu keyed_expired→"" audited:1n1486k # tag labels one conformance case; no split names it
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~122j3pc keyless_possibly_sent→"" audited:1n1486k # tag labels one conformance case; no split names it
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~1nd1r6c keyed_rejected→"" audited:1n1486k # tag labels one conformance case; no split names it
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~0ktfgvw keyed_unreadable→"" audited:1n1486k # tag labels one conformance case; no split names it
-src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~1hsgkm2 keyed_window_expired→"" audited:1n1486k # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~0gah8fj keyed→"" audited:1xh1dsf # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~1i1r53f keyless→"" audited:1xh1dsf # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~1d3hqyd keyed_expired→"" audited:1xh1dsf # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~0c5obcn keyless_possibly_sent→"" audited:1xh1dsf # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~0yl2si5 keyed_rejected→"" audited:1xh1dsf # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~1q4catd keyed_unreadable→"" audited:1xh1dsf # tag labels one conformance case; no split names it
+src/shared/payment/refund-machine-spec.ts::REFUND_NODES.reps~0bqu9ar keyed_window_expired→"" audited:1xh1dsf # tag labels one conformance case; no split names it
 
 # refund-provider-authorization.ts: the permit is the symbol's identity;
 # the description only names it in debugger output.
@@ -340,10 +340,10 @@ src/shared/square/link-end.ts::jsonOrNull~06gum1e  && → || audited:0icyc17 # J
 
 # Each node has one representative. Its tag only labels graph cases and proof
 # identities. Plain moves ignore it. All proof joins use that same label.
-src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~1jt9shd  row_deleted → "" audited:1v2pwty # This opaque label stays the same on both sides of each proof join.
-src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~0g7esyv  lease_held → "" audited:1v2pwty # This opaque label stays the same on both sides of each proof join.
-src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~1toq277  unclaimed → "" audited:1v2pwty # This opaque label stays the same on both sides of each proof join.
-src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~1fvh6yn  no_row_yet → "" audited:1v2pwty # This opaque label stays the same on both sides of each proof join.
+src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~0d31yr8  row_deleted → "" audited:0c93z0k # This opaque label stays the same on both sides of each proof join.
+src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~00dgw2o  lease_held → "" audited:0c93z0k # This opaque label stays the same on both sides of each proof join.
+src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~1j7v7to  unclaimed → "" audited:0c93z0k # This opaque label stays the same on both sides of each proof join.
+src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~0onteea  no_row_yet → "" audited:0c93z0k # This opaque label stays the same on both sides of each proof join.
 
 # machine-spec.ts's moveOrRefuse passes "" as the split-shape tag on purpose:
 # a split cell is looked up per rep tag, and every rep tag the machines

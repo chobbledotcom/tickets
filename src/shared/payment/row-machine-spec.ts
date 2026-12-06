@@ -26,7 +26,7 @@ import { requireValue } from "#shared/required-value.ts";
 import {
   type MachineEvent,
   type MachineNode,
-  machineRep as rep,
+  machineRep,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 const COMMAND = "spec-row-command";
@@ -139,35 +139,38 @@ export type RowNode = MachineNode<PaymentRowState, RowNodeId>;
  * production transitions, so a shape can never be one the code cannot
  * reach. Review-bearing nodes carry an unseen and a seen shape. */
 export const ROW_NODES: readonly RowNode[] = [
-  { id: "free", reps: [rep("empty", {})] },
-  { id: "claim", reps: [rep("held", held({}))] },
+  { id: "free", reps: [machineRep("empty", {})] },
+  { id: "claim", reps: [machineRep("held", held({}))] },
   {
     id: "review",
-    reps: [rep("open", reviewOpen), rep("seen", reviewSeen)],
+    reps: [machineRep("open", reviewOpen), machineRep("seen", reviewSeen)],
   },
-  { id: "unrecorded", reps: [rep("marked", unrecordedOnly)] },
+  { id: "unrecorded", reps: [machineRep("marked", unrecordedOnly)] },
   {
     id: "claim_review",
-    reps: [rep("open", held(reviewOpen)), rep("seen", held(reviewSeen))],
+    reps: [
+      machineRep("open", held(reviewOpen)),
+      machineRep("seen", held(reviewSeen)),
+    ],
   },
-  { id: "claim_unrecorded", reps: [rep("held", held(unrecordedOnly))] },
+  { id: "claim_unrecorded", reps: [machineRep("held", held(unrecordedOnly))] },
   {
     id: "review_unrecorded",
     reps: [
-      rep("open", reviewUnrecordedOpen),
-      rep("seen", reviewUnrecordedSeen),
+      machineRep("open", reviewUnrecordedOpen),
+      machineRep("seen", reviewUnrecordedSeen),
     ],
   },
   {
     id: "claim_review_unrecorded",
     reps: [
-      rep("open", held(reviewUnrecordedOpen)),
-      rep("seen", held(reviewUnrecordedSeen)),
+      machineRep("open", held(reviewUnrecordedOpen)),
+      machineRep("seen", held(reviewUnrecordedSeen)),
     ],
   },
   {
     id: "settled",
-    reps: [rep("ended", withOutcome({}, { error: "Card declined" }))],
+    reps: [machineRep("ended", withOutcome({}, { error: "Card declined" }))],
   },
 ];
 

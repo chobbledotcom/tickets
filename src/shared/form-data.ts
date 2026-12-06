@@ -6,7 +6,7 @@
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   parseNonNegativeInt,
-  parsePositiveInt as parsePositiveIntId,
+  parsePositiveInt,
 } from "#shared/validation/number.ts";
 
 /**
@@ -42,7 +42,7 @@ export class FormParams extends URLSearchParams {
   /** All repeated values parsed as strict positive decimal ids, dropping invalid values. */
   getNumberArray(key: string): number[] {
     return this.getAll(key)
-      .map(parsePositiveIntId)
+      .map(parsePositiveInt)
       .filter((n) => n !== null);
   }
 
@@ -55,7 +55,7 @@ export class FormParams extends URLSearchParams {
     const ids: number[] = [];
     for (const value of this.getAll(key)) {
       if (value.trim() === "") continue;
-      const id = parsePositiveIntId(value);
+      const id = parsePositiveInt(value);
       if (id === null) return errorResult(value);
       ids.push(id);
     }

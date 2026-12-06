@@ -3,7 +3,7 @@ import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   parseNonNegativeInt,
-  parsePositiveInt as parsePositiveIntId,
+  parsePositiveInt,
 } from "#shared/validation/number.ts";
 
 /** Per-line hidden field carrying the line's listing id: `lineListing<i>`.
@@ -43,7 +43,7 @@ const resolveNewLinePackage = (
   listingId: number,
   packagesByListingId: PackagePricesByListingId,
 ): number => {
-  const groupId = parsePositiveIntId(raw);
+  const groupId = parsePositiveInt(raw);
   return groupId !== null &&
     packagesByListingId.get(listingId)?.has(groupId) === true
     ? groupId
@@ -61,7 +61,7 @@ const submittedLines = (form: FormParams): SubmittedLine[] => {
     const index = parseNonNegativeInt(field.slice(LINE_LISTING_PREFIX.length));
     if (index === null || seen.has(index)) continue;
     seen.add(index);
-    const listingId = parsePositiveIntId(raw);
+    const listingId = parsePositiveInt(raw);
     if (listingId === null) continue;
     lines.push({ index, listingId });
   }

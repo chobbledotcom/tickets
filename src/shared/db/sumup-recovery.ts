@@ -19,9 +19,9 @@ import {
   RECOVERY_UNANSWERED_NODES,
   RECOVERY_UNANSWERED_WHEN_OLD_NODES,
   type RecoveryEventId,
-  type RecoveryNodeId,
   recoveryMoveTo,
   recoveryNodeOf,
+  type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import {
   SUMUP_RECHECK_MS,
@@ -38,7 +38,7 @@ export type DueSumupCheckout = {
   /** The row's own index — the primary key, so a write can never name two
    * rows even if the provider reused a checkout id. */
   readonly referenceIndex: string;
-  readonly state: RecoveryNodeId;
+  readonly state: SumupRecoveryState;
   readonly sumupId: string;
 };
 
@@ -83,7 +83,7 @@ export const getDueSumupCheckouts = async (): Promise<DueSumupCheckout[]> => {
  * row. */
 const moveSumupRecoveryRow = (
   checkout: DueSumupCheckout,
-  recoveryState: RecoveryNodeId,
+  recoveryState: SumupRecoveryState,
   nextCheckAt: string | null,
 ): Promise<number> =>
   changeSumupCheckouts(
@@ -138,7 +138,7 @@ export const delaySumupRecoveryCheck = async (
 export type UnansweredSumupRow = {
   readonly createdAt: string;
   readonly referenceIndex: string;
-  readonly state: RecoveryNodeId;
+  readonly state: SumupRecoveryState;
 };
 
 /** Every checkout that may be holding money nobody has answered for: the

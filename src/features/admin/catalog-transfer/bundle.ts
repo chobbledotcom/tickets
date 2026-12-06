@@ -35,7 +35,7 @@ import { insertingAll } from "#db/write.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
-import { matchKey as nameKey } from "#shared/keys.ts";
+import { matchKey } from "#shared/keys.ts";
 import { generateSlug } from "#shared/slug.ts";
 import type { AdminLevel } from "#types";
 import {
@@ -130,7 +130,7 @@ const plannedIdsOf = <Plan>(
   ids: readonly number[],
   nameOf: (plan: Plan) => string,
 ): ReadonlyMap<string, number> =>
-  new Map(plans.map((plan, index) => [nameKey(nameOf(plan)), ids[index]!]));
+  new Map(plans.map((plan, index) => [matchKey(nameOf(plan)), ids[index]!]));
 
 /** Create every planned row in one transaction. Before the edges commit,
  *  re-run the single import's own write guards against the transaction's

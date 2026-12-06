@@ -17,7 +17,6 @@ import {
   pagePaid,
 } from "#templates/public/reservations/contact-fields.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
-import type { ListingWithCount } from "#types";
 
 /** Run `fn` as though Square is the payment provider, the only provider that
  * imposes an email field on a paid order. */
@@ -32,7 +31,7 @@ const underSquare = <T>(fn: () => T): T => {
 
 /** A listing on the page, carrying the fields its row names. */
 const pageListing = (
-  overrides: Partial<ListingWithCount>,
+  overrides: Parameters<typeof testListingWithCount>[0],
 ): ReturnType<typeof buildTicketListing> =>
   buildTicketListing(testListingWithCount(overrides), false, undefined);
 

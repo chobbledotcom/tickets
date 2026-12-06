@@ -11,7 +11,10 @@ import {
   PACKAGE_BOOKING_FIELDS,
 } from "#routes/api/request-schemas.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { mergeListingFields } from "#shared/listing-fields.ts";
+import {
+  mergeListingFields,
+  storedListingFields,
+} from "#shared/listing-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { byFieldKey } from "#shared/rest/field-specs.ts";
 import { fieldValueSchema } from "#shared/rest/field-values.ts";
@@ -260,7 +263,9 @@ const PackageMemberSchema = v.strictObject({
  * this is a list it could have produced. */
 const MergedContactFields = v.pipe(
   v.string(),
-  v.check((fields) => mergeListingFields([fields]) === fields),
+  v.check(
+    (fields) => mergeListingFields([storedListingFields(fields)]) === fields,
+  ),
 );
 
 const packageBundleEntries = {

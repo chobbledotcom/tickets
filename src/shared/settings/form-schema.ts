@@ -32,8 +32,6 @@ export type FieldFormCopy = FormCopyBase & {
   footerText?: () => string;
 };
 
-type BooleanFormCopy = FormCopyBase;
-
 /** What every settings form declares, whatever its shape: the endpoint that
  *  it posts to, and its heading copy. The endpoint gives its page and id. */
 type SettingsFormIdentity<Copy extends FormCopyBase> = {
@@ -69,7 +67,7 @@ export type TextareaSettingsFormConfig = SettingsFormBase<FieldFormCopy> & {
   markdownPreview?: true;
 };
 
-export type BooleanSettingsFormConfig = SettingsFormBase<BooleanFormCopy> & {
+export type BooleanSettingsFormConfig = SettingsFormBase<FormCopyBase> & {
   kind: "boolean";
 };
 

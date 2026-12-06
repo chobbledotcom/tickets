@@ -7,7 +7,11 @@
  */
 
 import { account } from "#shared/ledger/account.ts";
-import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
+import {
+  minorUnits,
+  type Transfer,
+  type TransferInput,
+} from "#shared/ledger/types.ts";
 
 /** A {@link TransferInput} with sensible defaults; override any field. */
 export const tx = (overrides: Partial<TransferInput> = {}): TransferInput => ({
@@ -21,15 +25,20 @@ export const tx = (overrides: Partial<TransferInput> = {}): TransferInput => ({
 });
 
 /** Build a {@link Transfer} for tests with sensible defaults; override any field. */
-export const makeTransfer = (overrides: Partial<Transfer> = {}): Transfer => ({
-  ...tx({
-    amount: 1000,
-    eventGroup: "evt",
-    occurredAt: "2026-01-01T00:00:00.000Z",
-    reference: "ref",
-  }),
-  id: 1,
-  postedBy: "system",
-  recordedAt: "2026-01-01T00:00:00.000Z",
-  ...overrides,
-});
+export const makeTransfer = (
+  overrides: Partial<Omit<Transfer, "amount">> & { amount?: number } = {},
+): Transfer => {
+  const { amount = 1000, ...rest } = overrides;
+  return {
+    ...tx({
+      eventGroup: "evt",
+      occurredAt: "2026-01-01T00:00:00.000Z",
+      reference: "ref",
+    }),
+    id: 1,
+    postedBy: "system",
+    recordedAt: "2026-01-01T00:00:00.000Z",
+    ...rest,
+    amount: minorUnits(amount),
+  };
+};

@@ -20,7 +20,7 @@ const StripePaymentStatuses = [
 ] as const satisfies readonly Stripe.Checkout.Session["payment_status"][];
 const StripePaymentStatusSchema = v.picklist(StripePaymentStatuses);
 
-type StripeCheckoutSessionFields = {
+export type StripeCheckoutSession = {
   amount_total: number | null;
   created: number;
   /** Stripe always sends a currency on a real session; the schema leaves it
@@ -69,9 +69,7 @@ export const StripeCheckoutSessionSchema = v.object({
   status: v.picklist(StripeSessionStatuses),
   subscription: NonEmptyNullableStringSchema,
   url: NonEmptyNullableStringSchema,
-}) as v.GenericSchema<unknown, StripeCheckoutSessionFields>;
-
-export type StripeCheckoutSession = StripeCheckoutSessionFields;
+}) as v.GenericSchema<unknown, StripeCheckoutSession>;
 
 /** A subscription. The site starts each subscription with one item, so the
  * item's price is the charge each period. */
@@ -131,7 +129,7 @@ export type StripePaidInvoice = v.InferOutput<
   typeof StripePaidInvoiceListSchema
 >["data"][number];
 
-type StripeExpandedPaymentIntentFields = Pick<Stripe.PaymentIntent, "id"> & {
+export type StripeExpandedPaymentIntent = Pick<Stripe.PaymentIntent, "id"> & {
   latest_charge: null | Pick<
     Stripe.Charge,
     | "amount_captured"
@@ -154,7 +152,7 @@ const StripeChargeStatusSchema = v.picklist([
  * how much can safely go back. */
 export const StripeExpandedPaymentIntentSchema: v.GenericSchema<
   unknown,
-  StripeExpandedPaymentIntentFields
+  StripeExpandedPaymentIntent
 > = v.object({
   id: NonEmptyTextSchema,
   latest_charge: v.nullable(
@@ -169,8 +167,6 @@ export const StripeExpandedPaymentIntentSchema: v.GenericSchema<
   ),
 });
 
-export type StripeExpandedPaymentIntent = StripeExpandedPaymentIntentFields;
-
 const StripeRefundStatuses = [
   "canceled",
   "failed",
@@ -179,12 +175,12 @@ const StripeRefundStatuses = [
   "succeeded",
 ] as const satisfies readonly NonNullable<Stripe.Refund["status"]>[];
 
-type StripeRefundFields = Pick<Stripe.Refund, "amount" | "currency" | "id"> & {
+export type StripeRefund = Pick<Stripe.Refund, "amount" | "currency" | "id"> & {
   payment_intent: string;
   status: (typeof StripeRefundStatuses)[number] | null;
 };
 
-export const StripeRefundSchema: v.GenericSchema<unknown, StripeRefundFields> =
+export const StripeRefundSchema: v.GenericSchema<unknown, StripeRefund> =
   v.object({
     amount: v.number(),
     currency: NonEmptyTextSchema,
@@ -193,29 +189,24 @@ export const StripeRefundSchema: v.GenericSchema<unknown, StripeRefundFields> =
     status: v.nullable(v.picklist(StripeRefundStatuses)),
   });
 
-export type StripeRefund = StripeRefundFields;
+export type StripeBalance = Pick<Stripe.Balance, "livemode">;
 
-type StripeBalanceFields = Pick<Stripe.Balance, "livemode">;
-
-export const StripeBalanceSchema: v.GenericSchema<
-  unknown,
-  StripeBalanceFields
-> = v.object({ livemode: v.boolean() });
-export type StripeBalance = StripeBalanceFields;
+export const StripeBalanceSchema: v.GenericSchema<unknown, StripeBalance> =
+  v.object({ livemode: v.boolean() });
 
 const StripeWebhookEndpointStatuses = [
   "disabled",
   "enabled",
 ] as const satisfies readonly Stripe.WebhookEndpoint["status"][];
 
-type StripeWebhookEndpointFields = Pick<
+export type StripeWebhookEndpoint = Pick<
   Stripe.WebhookEndpoint,
   "enabled_events" | "id" | "url"
 > & { status: (typeof StripeWebhookEndpointStatuses)[number] };
 
 export const StripeWebhookEndpointSchema: v.GenericSchema<
   unknown,
-  StripeWebhookEndpointFields
+  StripeWebhookEndpoint
 > = v.object({
   enabled_events: v.array(v.string()),
   id: NonEmptyTextSchema,
@@ -223,36 +214,33 @@ export const StripeWebhookEndpointSchema: v.GenericSchema<
   url: NonEmptyTextSchema,
 });
 
-export type StripeWebhookEndpoint = StripeWebhookEndpointFields;
-
-type StripeCreatedWebhookEndpointFields = Pick<Stripe.WebhookEndpoint, "id"> & {
+export type StripeCreatedWebhookEndpoint = Pick<
+  Stripe.WebhookEndpoint,
+  "id"
+> & {
   secret: string;
 };
 
 export const StripeCreatedWebhookEndpointSchema: v.GenericSchema<
   unknown,
-  StripeCreatedWebhookEndpointFields
+  StripeCreatedWebhookEndpoint
 > = v.object({
   id: NonEmptyTextSchema,
   secret: NonEmptyTextSchema,
 });
 
-export type StripeCreatedWebhookEndpoint = StripeCreatedWebhookEndpointFields;
-
-type StripeDeletedWebhookEndpointFields = Pick<
+export type StripeDeletedWebhookEndpoint = Pick<
   Stripe.DeletedWebhookEndpoint,
   "deleted" | "id"
 >;
 
 export const StripeDeletedWebhookEndpointSchema: v.GenericSchema<
   unknown,
-  StripeDeletedWebhookEndpointFields
+  StripeDeletedWebhookEndpoint
 > = v.object({
   deleted: v.literal(true),
   id: NonEmptyTextSchema,
 });
-
-export type StripeDeletedWebhookEndpoint = StripeDeletedWebhookEndpointFields;
 
 export const StripeWebhookEndpointListSchema = v.object({
   data: v.array(StripeWebhookEndpointSchema),

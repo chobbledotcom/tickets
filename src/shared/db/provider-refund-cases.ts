@@ -30,15 +30,13 @@ import { isPaymentProvider, type PaymentProviderType } from "#types";
 const PAGE_SIZE = 20;
 const CASE_SQL = refundAuthorityWorkSql("charge.");
 
-type ProviderRefundCaseState = RefundAuthorityStateName;
-
 export interface ProviderRefundCaseSummary {
   readonly captured: Money;
   readonly id: number;
   readonly provider: PaymentProviderType;
   readonly refunded: Money;
   readonly revision: number;
-  readonly state: ProviderRefundCaseState;
+  readonly state: RefundAuthorityStateName;
   readonly updatedAt: number;
 }
 
@@ -65,7 +63,7 @@ interface AutomaticProviderRefundCase extends ProviderRefundCaseDetail {
   readonly decision: null;
   readonly reason: null;
   readonly state: Exclude<
-    ProviderRefundCaseState,
+    RefundAuthorityStateName,
     "needs_owner_choice" | "needs_provider_check"
   >;
 }
@@ -103,7 +101,7 @@ interface SummaryRow {
   readonly provider: string;
   readonly refunded_amount: Whole;
   readonly revision: Whole;
-  readonly state: ProviderRefundCaseState;
+  readonly state: RefundAuthorityStateName;
   readonly updated_at: Whole;
 }
 

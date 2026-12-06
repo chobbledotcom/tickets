@@ -14,7 +14,7 @@ import {
 } from "#shared/log-settings.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
 import { redactPath } from "#shared/redact-path.ts";
-import { getRequestId as requestIdOfCurrentRequest } from "#shared/request-context.ts";
+import { getRequestId } from "#shared/request-context.ts";
 import { createScope, type ScopeRunner } from "#shared/request-scoped.ts";
 
 /** Error fan-out held until a critical command has completely unwound. */
@@ -37,7 +37,7 @@ const shouldSuppressRequestLogs = (): boolean => requestLogFlag.isSuppressed();
 
 /** The log-line prefix carrying the current request's correlation id. */
 const getLogPrefix = (): string => {
-  const id = requestIdOfCurrentRequest();
+  const id = getRequestId();
   return id ? `[${id}] ` : "";
 };
 

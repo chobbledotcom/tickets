@@ -32,7 +32,7 @@ import {
 } from "#shared/sms/gateway.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import { computePhoneIndex } from "#shared/sms/phone-index.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type SmsHistoryItem, smsPage } from "#templates/admin/sms.tsx";
 import { withAttendee } from "./attendees-route-helpers.ts";
 
@@ -51,8 +51,8 @@ const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
   pageGuardFor(adminDestinationAt("/admin/sms"))(request, async (session) => {
-    const listingId = parsePositiveIntId(getSearchParam(request, "listing"));
-    const attendeeId = parsePositiveIntId(getSearchParam(request, "attendee"));
+    const listingId = parsePositiveInt(getSearchParam(request, "listing"));
+    const attendeeId = parsePositiveInt(getSearchParam(request, "attendee"));
     const flash = getFlash();
     const queueCount = await countRows("sms_messages");
     const configured = getSmsGatewayConfig() !== null;
@@ -84,8 +84,8 @@ const sendSms = (
   _session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
-  const listingId = parsePositiveIntId(form.getString("listing"));
-  const attendeeId = parsePositiveIntId(form.getString("attendee"));
+  const listingId = parsePositiveInt(form.getString("listing"));
+  const attendeeId = parsePositiveInt(form.getString("attendee"));
   if (listingId === null || attendeeId === null) {
     return Promise.resolve(
       redirect("/admin/sms", t("sms.error.invalid_target"), false),

@@ -27,7 +27,7 @@ const resolveRenewalSite = async (token: string | null) => {
 };
 
 /** Shared handler for GET and POST: resolve token, build context, hand off to handleTicket. */
-const handleRenewal = async (request: Request): Promise<Response> => {
+export const handleRenewal = async (request: Request): Promise<Response> => {
   const token = new URL(request.url).searchParams.get("t");
   const site = await resolveRenewalSite(token);
   if (!site || !token) return notFoundResponse();
@@ -58,9 +58,4 @@ const handleRenewal = async (request: Request): Promise<Response> => {
       },
     })(tiers),
   );
-};
-
-export {
-  handleRenewal as handleRenewalGet,
-  handleRenewal as handleRenewalPost,
 };
