@@ -14,7 +14,7 @@
 import { makeIpRateLimiter } from "#db/login-attempts.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { getAuthenticatedSession } from "#routes/auth.ts";
+import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import { jsonResponse, notFoundResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
