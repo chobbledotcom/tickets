@@ -53,8 +53,12 @@ export type ContactField = v.InferOutput<typeof ContactFieldSchema>;
 export const CONTACT_FIELDS = ContactFieldSchema.options;
 export const isContactField = guardFor(ContactFieldSchema);
 
+declare const listingFieldsBrand: unique symbol;
+
 /** Comma-separated ContactField names, or empty for name only. */
-export type ListingFields = string;
+export type ListingFields = string & {
+  readonly [listingFieldsBrand]: "ListingFields";
+};
 
 /** Attendee contact details: name plus each optional contact field. */
 export type ContactInfo = Record<"name" | ContactField, string>;

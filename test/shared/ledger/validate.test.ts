@@ -2,7 +2,11 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { account } from "#shared/ledger/account.ts";
-import type { LedgerError, TransferInput } from "#shared/ledger/types.ts";
+import {
+  type LedgerError,
+  minorUnits,
+  type TransferInput,
+} from "#shared/ledger/types.ts";
 import {
   assertValidTransfer,
   validateTransfer,
@@ -128,5 +132,27 @@ describe("assertValidTransfer", () => {
     expect(() =>
       assertValidTransfer({ ...base, amount: 0, reference: "" }, "test post"),
     ).toThrow("test post: non_positive_amount, empty_reference");
+  });
+});
+
+describe("minorUnits", () => {
+  it("accepts positive safe integers", () => {
+    expect(minorUnits(1)).toBe(1);
+    expect(minorUnits(5000)).toBe(5000);
+  });
+
+  it("refuses zero, negative, fractional, and unsafe numbers", () => {
+    for (const bad of [
+      0,
+      -1,
+      10.5,
+      2 ** 53,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
+      expect(() => minorUnits(bad)).toThrow(
+        `MinorUnits must be a positive safe integer: ${bad}`,
+      );
+    }
   });
 });

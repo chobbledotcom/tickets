@@ -3,7 +3,10 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { mergeListingFields } from "#shared/listing-fields.ts";
+import {
+  mergeListingFields,
+  storedListingFields,
+} from "#shared/listing-fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   extractContact,
@@ -24,7 +27,7 @@ import { expectInvalid, expectValid } from "#test-utils/validation.ts";
 
 // Helper: get the names of fields in order
 const fieldNames = (setting: string, isPaid = false): string[] =>
-  getTicketFields(setting, isPaid).map((f) => f.name);
+  getTicketFields(storedListingFields(setting), isPaid).map((f) => f.name);
 
 describe("getTicketFields — field composition", () => {
   test("includes the correct contact fields in order for each setting", () => {
@@ -54,7 +57,7 @@ describe("getTicketFields — field composition", () => {
   });
 
   test("pins the name and email field definitions", () => {
-    expect(getTicketFields("email", false)).toEqual([
+    expect(getTicketFields(storedListingFields("email"), false)).toEqual([
       {
         autocomplete: "name",
         label: "Your Name",
@@ -77,7 +80,7 @@ describe("getTicketFields — field composition", () => {
   });
 
   test("pins the phone field's pattern and tooltip", () => {
-    const phone = getTicketFields("phone", false)[1]!;
+    const phone = getTicketFields(storedListingFields("phone"), false)[1]!;
     expect(phone.pattern).toBe("[+\\d][\\d\\s\\-\\(\\)]{5,}");
     expect(phone.title).toBe(
       "Phone number (digits, spaces, hyphens, parentheses, optional leading +)",
@@ -92,14 +95,21 @@ describe("getTicketFields — field composition", () => {
 
   test("attaches the lookup panel to the address field only when a provider is set", async () => {
     await withSetting({ address_lookup_provider: "none" }, () => {
-      expect(getTicketFields("address", false)[1]!.beforeHtml).toBe(undefined);
+      expect(
+        getTicketFields(storedListingFields("address"), false)[1]!.beforeHtml,
+      ).toBe(undefined);
     });
     await withSetting({ address_lookup_provider: "easypostcodes" }, () => {
-      const withPanel = getTicketFields("address", false)[1]!;
+      const withPanel = getTicketFields(
+        storedListingFields("address"),
+        false,
+      )[1]!;
       expect(typeof withPanel.beforeHtml).toBe("string");
       assertStringIncludes(withPanel.beforeHtml ?? "", "<fieldset");
       // The panel never attaches to a non-address field.
-      expect(getTicketFields("email", false)[1]!.beforeHtml).toBe(undefined);
+      expect(
+        getTicketFields(storedListingFields("email"), false)[1]!.beforeHtml,
+      ).toBe(undefined);
     });
   });
 });
@@ -145,10 +155,10 @@ describe("extractContact", () => {
 describe("getTicketFields — field validation", () => {
   test("email field validates format and is required", () => {
     expectInvalid("Please enter a valid email address")(
-      getTicketFields("email", false),
+      getTicketFields(storedListingFields("email"), false),
       { email: "not-an-email", name: "Jane" },
     );
-    expectValid(getTicketFields("email", false), {
+    expectValid(getTicketFields(storedListingFields("email"), false), {
       email: "jane@example.com",
       name: "Jane",
     });
@@ -156,14 +166,14 @@ describe("getTicketFields — field validation", () => {
 
   test("phone field validates format and is required", () => {
     expectInvalid("Please enter a valid phone number")(
-      getTicketFields("phone", false),
+      getTicketFields(storedListingFields("phone"), false),
       { name: "Jane", phone: "abc" },
     );
     expectInvalid("Your Phone Number is required")(
-      getTicketFields("phone", false),
+      getTicketFields(storedListingFields("phone"), false),
       { name: "Jane", phone: "" },
     );
-    expectValid(getTicketFields("phone", false), {
+    expectValid(getTicketFields(storedListingFields("phone"), false), {
       name: "Jane",
       phone: "+1 555 123 4567",
     });
@@ -171,10 +181,10 @@ describe("getTicketFields — field validation", () => {
 
   test("address field is required and validates length", () => {
     expectInvalid("Your Address is required")(
-      getTicketFields("address", false),
+      getTicketFields(storedListingFields("address"), false),
       { address: "", name: "Jane" },
     );
-    expectValid(getTicketFields("address", false), {
+    expectValid(getTicketFields(storedListingFields("address"), false), {
       address: "123 Main St",
       name: "Jane",
     });
@@ -182,13 +192,15 @@ describe("getTicketFields — field validation", () => {
 
   test("special_instructions field is required", () => {
     expectInvalid("Special Instructions is required")(
-      getTicketFields("special_instructions", false),
+      getTicketFields(storedListingFields("special_instructions"), false),
       { name: "Jane", specialInstructions: "" },
     );
   });
 
   test("renders with correct autocomplete attributes for HTML", () => {
-    const html = renderFields(getTicketFields("email,phone,address", false));
+    const html = renderFields(
+      getTicketFields(storedListingFields("email,phone,address"), false),
+    );
     expectIncludesAll(html, [
       'autocomplete="name"',
       'autocomplete="email"',
@@ -203,7 +215,10 @@ describe("getAddAttendeeFields — autocomplete", () => {
     // Admin enters another person's PII here; the browser must not store or
     // suggest it, so every contact field is forced to autocomplete="off"
     // (unlike the public ticket form, which keeps semantic autocomplete).
-    const fields = getAddAttendeeFields("email,phone,address", false);
+    const fields = getAddAttendeeFields(
+      storedListingFields("email,phone,address"),
+      false,
+    );
     const contactFields = fields.filter((f) =>
       ["name", "email", "phone", "address"].includes(f.name),
     );
@@ -263,26 +278,46 @@ describe("getTicketFields — Square payment provider", () => {
 describe("mergeListingFields", () => {
   test("returns empty string for empty input", () => {
     expect(mergeListingFields([])).toBe("");
-    expect(mergeListingFields(["", ""])).toBe("");
+    expect(
+      mergeListingFields([storedListingFields(""), storedListingFields("")]),
+    ).toBe("");
   });
 
   test("returns the single setting unchanged", () => {
-    expect(mergeListingFields(["phone"])).toBe("phone");
-    expect(mergeListingFields(["email,phone"])).toBe("email,phone");
+    expect(mergeListingFields([storedListingFields("phone")])).toBe("phone");
+    expect(mergeListingFields([storedListingFields("email,phone")])).toBe(
+      "email,phone",
+    );
   });
 
   test("returns the union of all fields across listings", () => {
-    expect(mergeListingFields(["email", "phone"])).toBe("email,phone");
-    expect(mergeListingFields(["email", "phone,address"])).toBe(
-      "email,phone,address",
-    );
-    expect(mergeListingFields(["email,special_instructions", "phone"])).toBe(
-      "email,phone,special_instructions",
-    );
+    expect(
+      mergeListingFields([
+        storedListingFields("email"),
+        storedListingFields("phone"),
+      ]),
+    ).toBe("email,phone");
+    expect(
+      mergeListingFields([
+        storedListingFields("email"),
+        storedListingFields("phone,address"),
+      ]),
+    ).toBe("email,phone,address");
+    expect(
+      mergeListingFields([
+        storedListingFields("email,special_instructions"),
+        storedListingFields("phone"),
+      ]),
+    ).toBe("email,phone,special_instructions");
   });
 
   test("sorts output in canonical CONTACT_FIELDS order", () => {
-    expect(mergeListingFields(["address", "email"])).toBe("email,address");
+    expect(
+      mergeListingFields([
+        storedListingFields("address"),
+        storedListingFields("email"),
+      ]),
+    ).toBe("email,address");
   });
 });
 

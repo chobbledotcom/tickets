@@ -11,6 +11,7 @@ import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField, renderFields } from "#shared/forms/rendering.tsx";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { renderAddressLookupPanel } from "#templates/components/address-lookup.tsx";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
@@ -88,24 +89,33 @@ describe("address field panel threading", () => {
 
   test("public ticket fields attach the panel to the address field", () => {
     enableProviderForTest();
-    const field = addressField(getTicketFields("address", false));
+    const field = addressField(
+      getTicketFields(storedListingFields("address"), false),
+    );
     assertStringIncludes(field.beforeHtml ?? "", "data-address-lookup");
   });
 
   test("admin add-attendee fields attach the panel to the address field", () => {
     enableProviderForTest();
-    const field = addressField(getAddAttendeeFields("address", false));
+    const field = addressField(
+      getAddAttendeeFields(storedListingFields("address"), false),
+    );
     assertStringIncludes(field.beforeHtml ?? "", "data-address-lookup");
   });
 
   test("no provider means the plain field, with no panel attached", () => {
-    const field = addressField(getTicketFields("address", false));
+    const field = addressField(
+      getTicketFields(storedListingFields("address"), false),
+    );
     expect(field.beforeHtml).toBe(undefined);
   });
 
   test("other contact fields never carry the panel", () => {
     enableProviderForTest();
-    const fields = getTicketFields("email,phone,address", false);
+    const fields = getTicketFields(
+      storedListingFields("email,phone,address"),
+      false,
+    );
     for (const field of fields.filter((f) => f.name !== "address")) {
       expect(field.beforeHtml).toBe(undefined);
     }
@@ -113,7 +123,9 @@ describe("address field panel threading", () => {
 
   test("renderFields emits the panel directly before the address label", () => {
     enableProviderForTest();
-    const html = renderFields(getTicketFields("address", false));
+    const html = renderFields(
+      getTicketFields(storedListingFields("address"), false),
+    );
     const panelAt = html.indexOf("data-address-lookup");
     const labelAt = html.indexOf('name="address"');
     expect(panelAt).toBeGreaterThan(-1);

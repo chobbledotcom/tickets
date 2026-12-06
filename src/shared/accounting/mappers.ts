@@ -21,10 +21,11 @@ import {
 } from "#accounting/manual-entries.ts";
 import { eventGroup, legReference, type RefPart } from "#accounting/refs.ts";
 import { sumByKey } from "#fp";
-import type {
-  AccountRef,
-  Transfer,
-  TransferInput,
+import {
+  type AccountRef,
+  minorUnits,
+  type Transfer,
+  type TransferInput,
 } from "#shared/ledger/types.ts";
 import { assessTax, taxBasisLines } from "#shared/tax/assessment.ts";
 import { NO_TAX, type TaxPolicy, TaxPolicySchema } from "#shared/tax/types.ts";
@@ -332,7 +333,13 @@ export type RefundFacts = {
 export const asOrderLegs = (
   inputs: TransferInput[],
   recordedAt: string,
-): Transfer[] => inputs.map((leg) => ({ ...leg, id: 0, recordedAt }));
+): Transfer[] =>
+  inputs.map((leg) => ({
+    ...leg,
+    amount: minorUnits(leg.amount),
+    id: 0,
+    recordedAt,
+  }));
 
 /**
  * The booking legs are read from the ledger, so the reversal matches exactly

@@ -11,12 +11,12 @@ import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
-  listingDefaultInputName as inputName,
   LISTING_DEFAULT_FIELDS,
   type ListingDefaultField,
   type ListingDefaultKind,
   type ListingDefaults,
   listingDefaultHintKey,
+  listingDefaultInputName,
   listingDefaultLabelKey,
 } from "#shared/listing-defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -95,7 +95,7 @@ const InputControl = ({
 }): JSX.Element => (
   <LabeledInput field={field}>
     <input
-      name={inputName(field)}
+      name={listingDefaultInputName(field)}
       type={type}
       value={value}
       {...(min !== undefined ? { min } : {})}
@@ -155,7 +155,7 @@ const DaysControl = ({
       <CheckboxLabel
         checked={value?.includes(day) ?? false}
         label={day}
-        name={inputName(field)}
+        name={listingDefaultInputName(field)}
         value={day}
       />
     ))}
@@ -194,7 +194,7 @@ const KIND_CONTROLS: Record<
   bool: (field, value) => (
     <LabeledInput field={field}>
       <SelectField
-        name={inputName(field)}
+        name={listingDefaultInputName(field)}
         options={[
           { label: t("listing_defaults.no_default"), value: "" },
           { label: t("listing_defaults.bool_yes"), value: "1" },

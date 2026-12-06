@@ -11,6 +11,7 @@ import {
   type PublicListing,
   toPublicListing,
 } from "#routes/api/public-listing.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { EXAMPLE_LISTING } from "#shared/webhook-example.ts";
 import type { ListingWithCount } from "#types";
 
@@ -34,7 +35,7 @@ export const API_EXAMPLE_LISTING: ListingWithCount = {
   description:
     "A hands-on workshop covering watercolours and sketching techniques. All materials provided.",
   durationDays: 1,
-  fields: "email",
+  fields: storedListingFields("email"),
   hidden: false,
   id: 1,
   imageAltText: "",

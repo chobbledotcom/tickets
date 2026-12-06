@@ -1,6 +1,6 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { AttendeeLinkRefs } from "#shared/attendee-links.ts";
-import type { Transfer } from "#shared/ledger/types.ts";
+import { minorUnits, type Transfer } from "#shared/ledger/types.ts";
 import {
   adminLedgerPage,
   type LedgerNames,
@@ -27,9 +27,12 @@ export const names = (overrides: Partial<LedgerNames> = {}): LedgerNames => ({
 });
 
 /** A persisted transfer with the original template-test defaults. */
-export const transfer = (overrides: Partial<Transfer> = {}): Transfer => {
+export const transfer = (
+  overrides: Partial<Omit<Transfer, "amount">> & { amount?: number } = {},
+): Transfer => {
+  const { amount = 5000, ...rest } = overrides;
   const { postedBy: _postedBy, ...defaults } = makeTransfer({
-    amount: 5000,
+    amount,
     destination: { id: "1", type: "revenue" },
     eventGroup: "evt-1",
     id: 1,
@@ -38,7 +41,7 @@ export const transfer = (overrides: Partial<Transfer> = {}): Transfer => {
     reference: "ref-1",
     source: { id: "1", type: "attendee" },
   });
-  return { ...defaults, ...overrides };
+  return { ...defaults, ...rest, amount: minorUnits(amount) };
 };
 
 export const renderLedger = (

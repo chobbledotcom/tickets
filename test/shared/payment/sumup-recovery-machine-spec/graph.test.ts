@@ -4,10 +4,10 @@ import {
   RECOVERY_EVENTS,
   RECOVERY_MOVES,
   RECOVERY_NODES,
-  type RecoveryNodeId,
   recoveryMoveTo,
   recoveryNodeOf,
   recoveryRowAfter,
+  type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
@@ -108,7 +108,7 @@ describe("recoveryMoveTo", () => {
   });
 
   test("keeps the checkout id on every later move", () => {
-    const moved: RecoveryNodeId = recoveryMoveTo(
+    const moved: SumupRecoveryState = recoveryMoveTo(
       "waiting",
       "read_paid_unsettled",
     );

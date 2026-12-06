@@ -11,9 +11,9 @@ import {
   derivedNodeIds,
   type MachineMoves,
   type MachineNode,
+  machineRep,
   moveOrRefuse,
   movesIn,
-  machineRep as rep,
 } from "#shared/schema-atlas/machine-spec.ts";
 import {
   SUBSCRIPTION_NODE_OF,
@@ -37,14 +37,14 @@ const statusNode = (
   id: StatusNodeId,
 ): MachineNode<SubscriptionRow, SubscriptionNodeId> => ({
   id,
-  reps: statusesOn(id).map((status) => rep(status, { status })),
+  reps: statusesOn(id).map((status) => machineRep(status, { status })),
 });
 
 export const SUBSCRIPTION_NODES: readonly MachineNode<
   SubscriptionRow,
   SubscriptionNodeId
 >[] = [
-  { id: "none", reps: [rep("no_subscription", { status: "" })] },
+  { id: "none", reps: [machineRep("no_subscription", { status: "" })] },
   statusNode("live"),
   statusNode("ended"),
 ];

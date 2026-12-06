@@ -62,8 +62,6 @@ export type SumupConnectionTestResult = {
   currency: { code: string; supported: boolean };
 };
 
-type SumupClient = SumupTransport;
-
 /** The SumUp checkout description, built from the intent's own items: ×N
  *  beside a site plan or renewal tier buys N terms of one site, so such a
  *  line names the listing and states the months its units buy; plain ticket
@@ -105,7 +103,7 @@ const sumupDescription = (intent: CheckoutIntent): string => {
 };
 
 /** Internal getSumupClient implementation — reads the current API key. */
-const getClientImpl = (): SumupClient | null => {
+const getClientImpl = (): SumupTransport | null => {
   const apiKey = settings.sumup.apiKey;
   if (!apiKey) {
     logDebug("SumUp", "No API key configured, cannot create client");
@@ -130,7 +128,7 @@ const getMerchantCode = (): string | null => {
   return merchantCode;
 };
 
-type SumupAccount = { client: SumupClient; merchantCode: string };
+type SumupAccount = { client: SumupTransport; merchantCode: string };
 
 /** Resolve the two account facts every authenticated SumUp call needs. */
 const configuredSumupAccount = (): SumupAccount | null => {
@@ -174,7 +172,7 @@ const sumupKeyError = (err: unknown): string =>
  * adapter and tests can mock these methods directly.
  */
 export const sumupApi: {
-  getSumupClient: () => SumupClient | null;
+  getSumupClient: () => SumupTransport | null;
   createCheckout: (
     intent: CheckoutIntent,
     baseUrl: string,

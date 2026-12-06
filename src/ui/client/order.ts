@@ -18,7 +18,7 @@
 // browser bundle while keeping the catalog shape in one place.
 import type {
   Catalog,
-  CatalogListing as CatalogEntry,
+  CatalogListing,
   CatalogPackage,
 } from "#shared/external-order.ts";
 import {
@@ -51,7 +51,7 @@ interface CartLine {
 /** One cart line with its catalog entry: a priced listing, or a whole package
  *  whose count and price its own page owns. */
 type ResolvedLine =
-  | { entry: CatalogEntry; kind: "listing"; quantity: number }
+  | { entry: CatalogListing; kind: "listing"; quantity: number }
   | { entry: CatalogPackage; kind: "package"; quantity: number };
 
 /** Type guard for a stored cart line — used to reject corrupt/foreign values
@@ -130,7 +130,7 @@ const resolveEntry = <TEntry>(
 /** A package entry carries no listing id: its count and price belong to its
  * own page, so the cart treats it as one bundle. */
 const isPackageEntry = (
-  entry: CatalogEntry | CatalogPackage,
+  entry: CatalogListing | CatalogPackage,
 ): entry is CatalogPackage => !("id" in entry);
 
 /** Explain why a `data-add-listing` value can't be enhanced, so the skip log
@@ -246,7 +246,7 @@ class CartController {
     return [...merged].map(([slug, quantity]) => ({ quantity, slug }));
   }
 
-  add(entry: CatalogEntry | CatalogPackage, quantity = 1): void {
+  add(entry: CatalogListing | CatalogPackage, quantity = 1): void {
     const existing = this.lines.find((line) => line.slug === entry.slug);
     // A package is one bundle per line — its own page owns the count — so its
     // quantity stays at one however often its link is clicked.

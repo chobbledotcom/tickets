@@ -21,7 +21,7 @@ import type {
   ListingBody,
   ListingMembership,
 } from "#shared/catalog-transfer/schema.ts";
-import { matchKey as nameKey } from "#shared/keys.ts";
+import { matchKey } from "#shared/keys.ts";
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group, ListingWithCount, NamedRecord } from "#types";
@@ -272,8 +272,8 @@ const mergePair = (
   blamedItem: string,
   fail: FailureCollector,
 ): void => {
-  const listingKey = nameKey(listingName);
-  const groupKey = nameKey(groupName);
+  const listingKey = matchKey(listingName);
+  const groupKey = matchKey(groupName);
   const existing = pairs.byGroup.get(groupKey)?.get(listingKey);
   const pair = { group, listing, spec };
   if (existing === undefined) {
@@ -370,7 +370,7 @@ export const collectPairs = (
         isPackage: groupViewOf(resolved, context).isPackage,
         item: body.listing.name,
         listing: body.listing.name,
-        listingRef: { bundleKey: nameKey(body.listing.name) },
+        listingRef: { bundleKey: matchKey(body.listing.name) },
       });
     }
   }
@@ -388,7 +388,7 @@ export const collectPairs = (
           quantity: member.quantity,
         },
         group: body.group.name,
-        groupRef: { bundleKey: nameKey(body.group.name) },
+        groupRef: { bundleKey: matchKey(body.group.name) },
         isPackage: body.group.isPackage ?? false,
         item: body.group.name,
         listing: member.listing,
@@ -406,6 +406,6 @@ export const specOfPair = (
   groupName: string,
 ): PlannedMembership =>
   requireValue(
-    pairs.byGroup.get(nameKey(groupName))?.get(nameKey(listingName)),
+    pairs.byGroup.get(matchKey(groupName))?.get(matchKey(listingName)),
     `Membership pair missing for "${listingName}" in "${groupName}"`,
   ).spec;

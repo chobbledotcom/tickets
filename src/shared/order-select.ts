@@ -14,7 +14,7 @@
 import { listingNodeKey } from "#booking/tree.ts";
 import { packageOptionKey } from "#shared/order/options.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 
 export const SELECT_PREFIX = "select_";
 export const PACKAGE_SELECT_PREFIX = "select_package_";
@@ -35,7 +35,7 @@ const parseSelectedIds = (
   for (const [key, value] of params) {
     if (!key.startsWith(prefix) || value !== "1") continue;
     if (exclude !== undefined && key.startsWith(exclude)) continue;
-    const id = parsePositiveIntId(key.slice(prefix.length));
+    const id = parsePositiveInt(key.slice(prefix.length));
     if (id !== null) ids.add(id);
   }
   return [...ids].sort((a, b) => a - b);

@@ -18,7 +18,7 @@ import { emailTemplateRecord } from "#shared/records/email-templates.ts";
 import { ok } from "#shared/response.ts";
 import type { Missing, Written } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { bulkEmailTemplateDeletePage } from "#templates/admin/bulk-email.tsx";
 
 /** Flash back to the compose page with the saved template selected. */
@@ -52,7 +52,7 @@ export const handleTemplateSavePost = validatedEmailPost(
     const updateExisting = form.getFlag("updateExisting");
     const templateIdParam = form.get("templateId");
     const templateId = templateIdParam
-      ? parsePositiveIntId(templateIdParam)
+      ? parsePositiveInt(templateIdParam)
       : null;
 
     if (updateExisting && templateId !== null) {

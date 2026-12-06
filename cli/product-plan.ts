@@ -7,6 +7,7 @@ import {
 } from "#shared/catalog-transfer/schema.ts";
 import { frontmatterBlock } from "#shared/frontmatter.ts";
 import { matchKey } from "#shared/keys.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import type { CatalogProduct } from "./product-catalog/parse.ts";
 import type { CategoryEntry } from "./product-catalog.ts";
 
@@ -163,7 +164,7 @@ export const listingData = (product: CatalogProduct): ListingData => {
     dayPrices,
     description: composeDescription(product),
     durationDays: maxDays,
-    fields: "email,phone,address",
+    fields: storedListingFields("email,phone,address"),
     hidden: true,
     listingType: "daily",
     maxAttendees: maxQuantity,

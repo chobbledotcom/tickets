@@ -2,11 +2,16 @@
 
 import { expect } from "@std/expect";
 import type { BookingFacts } from "#accounting/mappers.ts";
-import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
+import {
+  minorUnits,
+  type Transfer,
+  type TransferInput,
+} from "#shared/ledger/types.ts";
 
 // balanceOf ignores id, so a constant id keeps these as plain value assertions.
 export const asTransfer = (t: TransferInput): Transfer => ({
   ...t,
+  amount: minorUnits(t.amount),
   id: 0,
   recordedAt: "2026-06-21T00:00:00.000Z",
 });

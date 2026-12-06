@@ -1,6 +1,6 @@
 import { assert, assertExists } from "@std/assert";
 import { expect } from "@std/expect";
-import type { UpdateAttendeePIIInput } from "#db/attendee-types.ts";
+import type { AttendeePii } from "#db/attendee-types.ts";
 import {
   type applyAttendeeAtomicEdit,
   loadExistingLines,
@@ -26,7 +26,7 @@ type TestListing = Awaited<ReturnType<typeof createTestListing>>;
 
 interface EditFixture {
   attendee: TestAttendee;
-  blob: UpdateAttendeePIIInput;
+  blob: AttendeePii;
   existing: ExistingLines;
 }
 
@@ -89,7 +89,7 @@ const testPii = (
   email: string,
   ticketToken: string,
   paymentId: string,
-): UpdateAttendeePIIInput => ({
+): AttendeePii => ({
   address: "",
   email,
   lat: "",

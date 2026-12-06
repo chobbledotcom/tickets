@@ -34,8 +34,8 @@ import {
   type MachineMovesReader,
   type MachineNode,
   type MachineRepresentative,
+  machineRep,
   movesIn,
-  machineRep as rep,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 const NOW = 1_750_000_000_000;
@@ -148,16 +148,16 @@ const armedPastWindow = armRefundSend(
 const armedKeyed = armRefundSend(readyKeyed, NOW, NEXT);
 const armedKeyless = armRefundSend(readyKeyless, NOW, NEXT);
 const armedStates = [
-  rep("keyed", armedKeyed),
-  rep("keyless", armedKeyless),
-  rep("keyed_expired", armedPastWindow),
+  machineRep("keyed", armedKeyed),
+  machineRep("keyless", armedKeyless),
+  machineRep("keyed_expired", armedPastWindow),
 ];
 
 /** The three capability families, built through the same transition. */
 const family = (
   run: (state: RefundAuthorityState) => RefundAuthorityState,
 ): readonly RefundRepresentative[] =>
-  armedStates.map(({ state, tag }) => rep(tag, run(state)));
+  armedStates.map(({ state, tag }) => machineRep(tag, run(state)));
 const providerConflictRun =
   (evidence: RefundConflictDecision) => (state: RefundAuthorityState) =>
     markRefundProviderConflict(state, NOW, evidence);
@@ -177,11 +177,14 @@ export const REFUND_NODES: readonly RefundNode[] = [
   {
     id: "ready",
     reps: [
-      rep("keyed", readyKeyed),
-      rep("keyless", readyKeyless),
+      machineRep("keyed", readyKeyed),
+      machineRep("keyless", readyKeyless),
       // Proof of not-sent can hand back a keyed request whose window has
       // already closed. The machine must still answer for that shape.
-      rep("keyed_expired", returnRefundToReady(armedPastWindow, 2, NOW, NEXT)),
+      machineRep(
+        "keyed_expired",
+        returnRefundToReady(armedPastWindow, 2, NOW, NEXT),
+      ),
     ],
   },
   { id: "send_armed", reps: armedStates },
@@ -199,19 +202,19 @@ export const REFUND_NODES: readonly RefundNode[] = [
   {
     id: "choice_open",
     reps: [
-      rep(
+      machineRep(
         "keyless_possibly_sent",
         markRefundOwnerChoiceNeeded(armedKeyless, NOW, "possibly_sent"),
       ),
-      rep(
+      machineRep(
         "keyed_rejected",
         markRefundOwnerChoiceNeeded(armedKeyed, NOW, "provider_rejected"),
       ),
-      rep(
+      machineRep(
         "keyed_unreadable",
         markRefundOwnerChoiceNeeded(readyKeyed, NOW, "provider_unreadable"),
       ),
-      rep(
+      machineRep(
         "keyed_window_expired",
         markRefundOwnerChoiceNeeded(
           armedPastWindow,

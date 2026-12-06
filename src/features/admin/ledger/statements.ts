@@ -15,7 +15,7 @@ import { pageTypeRefHtml } from "#routes/admin/ledger/route-helpers.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { statementFor } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   type AccountLedgerData,
   adminAccountStatementPage,
@@ -27,7 +27,7 @@ export const accountFromRoute = (
 ): AccountRef | null => {
   if (isSingletonAccountType(type)) return SINGLETON_ACCOUNTS[type];
   if (!isRowAccountType(type)) return null;
-  const id = parsePositiveIntId(ref);
+  const id = parsePositiveInt(ref);
   return id === null ? null : ROW_ACCOUNT_CONSTRUCTORS[type](id);
 };
 

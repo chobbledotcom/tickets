@@ -17,7 +17,7 @@ import {
   applySchemaChanges,
   backfillListingAggregates,
   recreateTable,
-  syncCurrentSchema as syncCurrentSchemaBase,
+  syncCurrentSchema,
   syncIndexes,
   syncTriggers,
   tableExists,
@@ -38,8 +38,8 @@ export const renameEventsToListings = async (): Promise<void> => {
   await syncIndexes();
 };
 
-const syncCurrentSchema = async (): Promise<void> => {
-  await syncCurrentSchemaBase(() =>
+const syncCurrentSchemaForMigration = async (): Promise<void> => {
+  await syncCurrentSchema(() =>
     repairLegacyRenames(EVENT_TO_LISTING_RENAME_PLAN),
   );
 };
@@ -64,7 +64,7 @@ const migrationContext: MigrationContext = {
   getDb,
   recreateTable,
   renameEventsToListings,
-  syncCurrentSchema,
+  syncCurrentSchema: syncCurrentSchemaForMigration,
   syncIndexes,
   syncTriggers,
   tableExists,

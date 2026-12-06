@@ -9,7 +9,7 @@
  */
 
 import { matchName, type NameIndex } from "#db/name-registry.ts";
-import { matchKey as nameKey } from "#shared/keys.ts";
+import { matchKey } from "#shared/keys.ts";
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";
 import { seenBefore } from "#shared/seen-before.ts";
 import type { BundleRef } from "./bundle-plan.ts";
@@ -52,7 +52,7 @@ export const resolveReferences = (
   const resolved = new Map<string, Resolved>();
   const isRepeat = seenBefore();
   for (const name of names) {
-    const key = nameKey(name);
+    const key = matchKey(name);
     if (isRepeat(key)) {
       resolved.set(name, {
         error: `The ${noun} "${name}" is referenced more than once — remove the duplicate.`,

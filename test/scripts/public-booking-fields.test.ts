@@ -20,6 +20,7 @@ import {
   PACKAGE_BOOKING_FIELDS,
   PackageBookingBodySchema,
 } from "#routes/api/request-schemas.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { CONTACT_FIELDS } from "#types";
 
@@ -47,7 +48,7 @@ const documentedContactKeys = (fields: Record<string, unknown>): string[] =>
 /** The contact field names the ticket validator asks for. Only the required
  *  ones need a documented key. */
 const validatorContactKeys = (requiredOnly = false): string[] =>
-  getTicketFields(CONTACT_FIELDS.join(","), false)
+  getTicketFields(storedListingFields(CONTACT_FIELDS.join(",")), false)
     .filter((field) => !requiredOnly || field.required)
     .map((field) => field.name)
     .sort();
@@ -79,7 +80,7 @@ const routeRequiredKeys = (
   fields: Record<string, { required?: boolean; value: unknown }>,
 ): string[] => {
   const validatorRequired = new Set(
-    getTicketFields("", false)
+    getTicketFields(storedListingFields(""), false)
       .filter((field) => field.required)
       .map((field) => field.name),
   );

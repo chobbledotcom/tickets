@@ -14,11 +14,11 @@ import {
   type MachineEvent,
   type MachineMoves,
   type MachineNode,
+  machineRep,
   moveOrRefuse,
   movesIn,
   nodeIdsWhere,
   parseMachineState,
-  machineRep as rep,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 /** The word stored in `sumup_checkouts.recovery_state`. It is also the node
@@ -40,8 +40,6 @@ export const RECOVERY_STATE_WITHOUT_CHECKOUT_ID: SumupRecoveryState = "staged";
 export const parseSumupRecoveryState = (word: string): SumupRecoveryState =>
   parseMachineState(SumupRecoveryStateSchema, word, "sumup_checkouts");
 
-export type RecoveryNodeId = SumupRecoveryState;
-
 /** The two stored columns that decide which node a row sits on. */
 export type SumupRecoveryRow = {
   readonly recoveryState: SumupRecoveryState;
@@ -54,7 +52,7 @@ export type SumupRecoveryRow = {
  * whole harm this machine exists to close. */
 export type RecoveryOwesMoney = "no" | "unknown" | "yes";
 
-export type RecoveryNode = MachineNode<SumupRecoveryRow, RecoveryNodeId> & {
+export type RecoveryNode = MachineNode<SumupRecoveryRow, SumupRecoveryState> & {
   readonly owesMoney: RecoveryOwesMoney;
   /** Whether pruning can delete this row once it is old enough. */
   readonly prunable: boolean;
@@ -77,31 +75,31 @@ export const RECOVERY_NODES: readonly RecoveryNode[] = [
     id: "staged",
     owesMoney: "no",
     prunable: true,
-    reps: [rep("no_checkout_id", rowIn("staged"))],
+    reps: [machineRep("no_checkout_id", rowIn("staged"))],
   },
   {
     id: "waiting",
     owesMoney: "unknown",
     prunable: false,
-    reps: [rep("live_checkout", rowIn("waiting"))],
+    reps: [machineRep("live_checkout", rowIn("waiting"))],
   },
   {
     id: "unpaid",
     owesMoney: "no",
     prunable: true,
-    reps: [rep("never_paid", rowIn("unpaid"))],
+    reps: [machineRep("never_paid", rowIn("unpaid"))],
   },
   {
     id: "finished",
     owesMoney: "no",
     prunable: true,
-    reps: [rep("accounted_for", rowIn("finished"))],
+    reps: [machineRep("accounted_for", rowIn("finished"))],
   },
   {
     id: "owed",
     owesMoney: "yes",
     prunable: false,
-    reps: [rep("unaccounted_for", rowIn("owed"))],
+    reps: [machineRep("unaccounted_for", rowIn("owed"))],
   },
 ];
 
@@ -139,7 +137,7 @@ export const recoveryCheckoutIdAgrees = (row: SumupRecoveryRow): boolean =>
 /** The node one stored row sits on. Total: a state word and a checkout id
  * that disagree are a combination no writer can produce. It is raised
  * rather than normalised. The live check is what finds those. */
-export const recoveryNodeOf = (row: SumupRecoveryRow): RecoveryNodeId => {
+export const recoveryNodeOf = (row: SumupRecoveryRow): SumupRecoveryState => {
   if (!recoveryCheckoutIdAgrees(row)) {
     throw new Error(
       `A sumup_checkouts row cannot be ${row.recoveryState} with ` +
@@ -152,9 +150,9 @@ export const recoveryNodeOf = (row: SumupRecoveryRow): RecoveryNodeId => {
 /** Where one event moves a row, and the refusal when the table has no cell
  * for it. */
 export const recoveryMoveTo = (
-  from: RecoveryNodeId,
+  from: SumupRecoveryState,
   event: RecoveryEventId,
-): RecoveryNodeId =>
+): SumupRecoveryState =>
   moveOrRefuse(
     RECOVERY_MOVES_READER,
     from,
@@ -233,29 +231,30 @@ export const RECOVERY_EVENTS: readonly RecoveryMachineEvent[] =
  * table. `owed` refuses `read_pending` and `read_expired_or_failed`, because
  * every `owed` row got there from a read that said PAID and a checkout never
  * moves back off it. */
-export const RECOVERY_MOVES: MachineMoves<RecoveryNodeId, RecoveryEventId> = {
-  finished: {},
-  owed: {
-    read_paid_booked: "finished",
-    read_paid_contradiction: "owed",
-    read_paid_settled: "finished",
-    read_paid_unreadable: "owed",
-    read_paid_unsettled: "owed",
-    read_unavailable: "owed",
-  },
-  staged: { checkout_created: "waiting" },
-  unpaid: {},
-  waiting: {
-    read_expired_or_failed: "unpaid",
-    read_paid_booked: "finished",
-    read_paid_contradiction: "owed",
-    read_paid_settled: "finished",
-    read_paid_unreadable: "waiting",
-    read_paid_unsettled: "owed",
-    read_pending: "waiting",
-    read_unavailable: "waiting",
-  },
-};
+export const RECOVERY_MOVES: MachineMoves<SumupRecoveryState, RecoveryEventId> =
+  {
+    finished: {},
+    owed: {
+      read_paid_booked: "finished",
+      read_paid_contradiction: "owed",
+      read_paid_settled: "finished",
+      read_paid_unreadable: "owed",
+      read_paid_unsettled: "owed",
+      read_unavailable: "owed",
+    },
+    staged: { checkout_created: "waiting" },
+    unpaid: {},
+    waiting: {
+      read_expired_or_failed: "unpaid",
+      read_paid_booked: "finished",
+      read_paid_contradiction: "owed",
+      read_paid_settled: "finished",
+      read_paid_unreadable: "waiting",
+      read_paid_unsettled: "owed",
+      read_pending: "waiting",
+      read_unavailable: "waiting",
+    },
+  };
 
 /** The one reader over the declared table, built once. */
 const RECOVERY_MOVES_READER = movesIn(RECOVERY_MOVES);
@@ -272,15 +271,13 @@ const RECOVERY_DERIVED = derivedNodeIds({
  * check time exactly when its state is on this list. The queue reads the
  * time, the writers set it, and the live check reports a row that breaks
  * the rule. */
-export const RECOVERY_CHECKABLE_NODES: readonly RecoveryNodeId[] =
+export const RECOVERY_CHECKABLE_NODES: readonly SumupRecoveryState[] =
   RECOVERY_DERIVED.movedBy((event) => event.kind === "check");
 
 /** The nodes pruning can delete on age alone. Everything else is kept until
  * it has a definitive answer, however old it gets. */
-export const RECOVERY_PRUNABLE_NODES: readonly RecoveryNodeId[] = nodeIdsWhere(
-  RECOVERY_NODES,
-  (node) => node.prunable,
-);
+export const RECOVERY_PRUNABLE_NODES: readonly SumupRecoveryState[] =
+  nodeIdsWhere(RECOVERY_NODES, (node) => node.prunable);
 
 /** When the operator hears about a state's rows, keyed by the money answer
  * itself. Money known to be unaccounted for is always listed. Money nobody
@@ -297,18 +294,18 @@ const OPERATOR_LISTING_OF: {
 
 const nodesHeardOf = (
   listing: "always" | "when_old",
-): readonly RecoveryNodeId[] =>
+): readonly SumupRecoveryState[] =>
   nodeIdsWhere(
     RECOVERY_NODES,
     (node) => OPERATOR_LISTING_OF[node.owesMoney] === listing,
   );
 
 /** The nodes whose rows the operator always sees as unanswered money. */
-export const RECOVERY_UNANSWERED_NODES: readonly RecoveryNodeId[] =
+export const RECOVERY_UNANSWERED_NODES: readonly SumupRecoveryState[] =
   nodesHeardOf("always");
 
 /** The nodes whose rows the operator sees once they are old. A young row
  * here is normal: the task did not settle it yet. An old one
  * means the task cannot get an answer, or cannot run at all. */
-export const RECOVERY_UNANSWERED_WHEN_OLD_NODES: readonly RecoveryNodeId[] =
+export const RECOVERY_UNANSWERED_WHEN_OLD_NODES: readonly SumupRecoveryState[] =
   nodesHeardOf("when_old");

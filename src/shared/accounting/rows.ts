@@ -23,10 +23,11 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { type InsertOptions, insertInto, type NewValues } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { account } from "#shared/ledger/account.ts";
-import type {
-  AccountRef,
-  Transfer,
-  TransferInput,
+import {
+  type AccountRef,
+  minorUnits,
+  type Transfer,
+  type TransferInput,
 } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -66,7 +67,7 @@ const COLUMNS = sql`id, source_type, source_id, dest_type, dest_id, amount, occu
  *  back to an *omitted* `kind`, mirroring `reverses_id`, so a stored transfer
  *  and a never-stored {@link TransferInput} agree on what "no kind" looks like. */
 const rowToTransfer = (row: TransferRow): Transfer => ({
-  amount: Number(row.amount),
+  amount: minorUnits(Number(row.amount)),
   destination: account(row.dest_type, row.dest_id),
   eventGroup: row.event_group,
   id: Number(row.id),

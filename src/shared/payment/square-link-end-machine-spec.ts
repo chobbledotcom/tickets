@@ -17,10 +17,10 @@ import {
   type MachineEvent,
   type MachineMoves,
   type MachineNode,
+  machineRep,
   moveOrRefuse,
   movesIn,
   parseMachineState,
-  machineRep as rep,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 /** The words a `square_link_ends.state` column can hold. */
@@ -56,24 +56,24 @@ export type SquareLinkEndNode = MachineNode<
 export const LINK_END_NODES: readonly SquareLinkEndNode[] = [
   {
     id: "unwritten",
-    reps: [rep("no_row_yet", { state: "unwritten" })],
+    reps: [machineRep("no_row_yet", { state: "unwritten" })],
     takesPayment: "no",
   },
   {
     id: "pending",
-    reps: [rep("unclaimed", { state: "pending" })],
+    reps: [machineRep("unclaimed", { state: "pending" })],
     takesPayment: "yes",
   },
   {
     // A worker holds the lease and asked Square to end the link. Until
     // Square answers, the page behind it can still be paid.
     id: "ending",
-    reps: [rep("lease_held", { state: "ending" })],
+    reps: [machineRep("lease_held", { state: "ending" })],
     takesPayment: "until_square_answers",
   },
   {
     id: "gone",
-    reps: [rep("row_deleted", { state: "gone" })],
+    reps: [machineRep("row_deleted", { state: "gone" })],
     takesPayment: "no",
   },
 ];

@@ -15,7 +15,7 @@ import type {
   QuestionWithAnswers,
 } from "#db/question-types.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 
 export const findAnswerById = (
   question: QuestionWithAnswers,
@@ -39,9 +39,9 @@ export const readQuestionAnswer = (
   if (!raw) return { status: "missing" };
   // Parse a strict positive-integer id: `Number.parseInt("12xyz", 10)` would
   // return `12` and silently match answer id 12, so a malformed submission
-  // could select a real answer by accident. `parsePositiveIntId` rejects any
+  // could select a real answer by accident. `parsePositiveInt` rejects any
   // non-digit input (the repo's shared Valibot helper) before coercing.
-  const answerId = parsePositiveIntId(raw);
+  const answerId = parsePositiveInt(raw);
   if (answerId === null) return { status: "invalid" };
   const answer = findAnswerById(question, answerId);
   if (!answer || (activeOnly && !answer.active)) {

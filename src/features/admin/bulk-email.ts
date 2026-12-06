@@ -69,7 +69,7 @@ import {
 import { renderMarkdown } from "#shared/markdown.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   bulkEmailComposePage,
   bulkEmailPreviewPage,
@@ -206,7 +206,7 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
 
     const templateParam = params.get("template");
     const selectedTemplateId = templateParam
-      ? parsePositiveIntId(templateParam)
+      ? parsePositiveInt(templateParam)
       : null;
     let draft = await parseSavedDraft(privateKey);
 

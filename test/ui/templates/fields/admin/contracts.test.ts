@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   getChangePasswordForm,
@@ -62,7 +63,7 @@ describe("fields contracts", () => {
   });
 
   describe("getAddAttendeeFields", () => {
-    const fields = "email,phone";
+    const fields = storedListingFields("email,phone");
 
     test("quantity is a required number of at least 1", () => {
       const quantity = byName(getAddAttendeeFields(fields, false), "quantity");

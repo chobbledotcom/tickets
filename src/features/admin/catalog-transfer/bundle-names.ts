@@ -11,7 +11,7 @@ import {
 } from "#db/name-registry.ts";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
-import { matchKey as nameKey } from "#shared/keys.ts";
+import { matchKey } from "#shared/keys.ts";
 import {
   fieldsTooLongErrorOrNull,
   NAME_FIELD,
@@ -69,7 +69,7 @@ export const checkItemNames = async (
     own: Map<string, number>,
     other: Map<string, number>,
   ): void => {
-    const key = nameKey(name);
+    const key = matchKey(name);
     if (own.has(key) || other.has(key)) {
       fail.failItem(name, duplicateNameMessage(name));
       return;

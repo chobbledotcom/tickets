@@ -7,10 +7,10 @@
 import { KIND } from "#accounting/kinds.ts";
 import type {
   AttendeeInput,
+  AttendeePii,
   DesiredListingLine,
   ListingAttendeeRow,
   ListingBooking,
-  UpdateAttendeePIIInput,
 } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
@@ -169,7 +169,7 @@ export const desiredLinesFromExisting = (
 export const servicingPii = (
   name: string,
   ticketToken: string,
-): UpdateAttendeePIIInput => ({
+): AttendeePii => ({
   ...BLANK_CONTACT_INFO,
   lat: "",
   lng: "",

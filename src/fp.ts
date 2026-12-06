@@ -7,14 +7,7 @@
  * actual work to the standard library.
  */
 
-import {
-  chunk as stdChunk,
-  distinct as stdDistinct,
-  distinctBy as stdDistinctBy,
-  mapNotNullish as stdMapNotNullish,
-  partition as stdPartition,
-  sumOf as stdSumOf,
-} from "@std/collections";
+import * as collections from "@std/collections";
 
 // Explicit arity overloads let TypeScript thread stage types left-to-right and
 // reject mismatched chains at compile time.
@@ -106,13 +99,13 @@ export const flatMap =
 export const partition =
   <T>(predicate: (item: T) => boolean) =>
   (array: T[]): [T[], T[]] =>
-    stdPartition(array, predicate);
+    collections.partition(array, predicate);
 
 /** Curried map that drops null/undefined results in one pass. */
 export const mapNotNullish =
   <T, U>(fn: (item: T) => U | null | undefined) =>
   (array: Iterable<T>): U[] =>
-    stdMapNotNullish(array, fn);
+    collections.mapNotNullish(array, fn);
 
 /** Check items in order and stop at the first reported problem. */
 export const firstProblem =
@@ -146,13 +139,13 @@ export const sortedNumbers = (array: readonly number[]): number[] =>
   unique([...array]).sort((a: number, b: number) => a - b);
 
 /** Remove duplicates, keeping first occurrences in order. */
-export const unique = <T>(array: T[]): T[] => stdDistinct(array);
+export const unique = <T>(array: T[]): T[] => collections.distinct(array);
 
 /** Remove duplicates by key function, keeping first occurrences in order. */
 export const uniqueBy =
   <T>(fn: (item: T) => unknown) =>
   (array: T[]): T[] =>
-    stdDistinctBy(array, fn);
+    collections.distinctBy(array, fn);
 
 /** Group rows by key into a Map, keeping first-occurrence and input order. */
 export const groupToMap =
@@ -317,7 +310,7 @@ export const joinStrings = reduce((acc: string, s: string) => acc + s, "");
 export const sumOf =
   <T>(selector: (item: T) => number) =>
   (array: Iterable<T>): number =>
-    stdSumOf(array, selector);
+    collections.sumOf(array, selector);
 
 /** Sum an array of numbers. */
 export const sum = sumOf((n: number) => n);
@@ -369,7 +362,7 @@ export const extendedBy =
 export const chunk =
   (size: number) =>
   <T>(array: T[]): T[][] =>
-    stdChunk(array, size);
+    collections.chunk(array, size);
 
 /** Whole numbers from `start` up to (excluding) `end`. */
 export const range = (start: number, end: number): number[] =>

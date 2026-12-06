@@ -14,6 +14,7 @@ import {
 } from "#routes/admin/attendees-route-helpers.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { setupRefundTest } from "#test/features/admin/refunds-helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
@@ -174,16 +175,22 @@ test("anyNoQuantityLineMatches checks only the ticked quantity-0 lines", async (
 test("emailPendingForAdminLines flags only a booked line collecting email", () => {
   const { admin, none } = PENDING_NOTIFICATION;
   // A booked line whose listing collects an email owes the admin send.
-  expect(emailPendingForAdminLines([{ fields: "email", isBooked: true }])).toBe(
-    admin,
-  );
+  expect(
+    emailPendingForAdminLines([
+      { fields: storedListingFields("email"), isBooked: true },
+    ]),
+  ).toBe(admin);
   // A booked line without an email field owes nothing.
-  expect(emailPendingForAdminLines([{ fields: "phone", isBooked: true }])).toBe(
-    none,
-  );
+  expect(
+    emailPendingForAdminLines([
+      { fields: storedListingFields("phone"), isBooked: true },
+    ]),
+  ).toBe(none);
   // An unbooked line never owes a send, even when it collects an email.
   expect(
-    emailPendingForAdminLines([{ fields: "email", isBooked: false }]),
+    emailPendingForAdminLines([
+      { fields: storedListingFields("email"), isBooked: false },
+    ]),
   ).toBe(none);
   // A line with no resolved listing fields owes nothing.
   expect(

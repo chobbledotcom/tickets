@@ -61,7 +61,7 @@ import {
 } from "#shared/order-select.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 
 const createPrefillFromRequest = (request: Request): ServicingPrefill => {
@@ -152,7 +152,7 @@ const handleCostPost = async (
 ): Promise<Response | null> => {
   if (!form.has("amount")) return null;
   const amount = parsePositiveMinorUnits(form.getString("amount"));
-  const listingId = parsePositiveIntId(form.getString("targetListingId"));
+  const listingId = parsePositiveInt(form.getString("targetListingId"));
   if (amount === null || listingId === null) {
     return adminRedirect(
       "servicingEdit",

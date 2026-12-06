@@ -9,6 +9,7 @@ import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { requireEnv } from "#shared/env.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { expectHtmlEscaped, rejectionMessage } from "#test-utils/assertions.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import {
@@ -168,7 +169,7 @@ describe("test-utils — stubs, caches & request mocks", () => {
       await getDb().execute(
         insertInto(tables.listings, {
           created: "2024-01-01",
-          fields: "email",
+          fields: storedListingFields("email"),
           maxAttendees: 10,
           slug: await encrypt("old"),
           slugIndex: await hmacHash("old"),

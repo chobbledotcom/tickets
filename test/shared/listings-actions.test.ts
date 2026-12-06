@@ -194,8 +194,9 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  const customisableInput = (overrides: Partial<ListingInput>): ListingInput =>
-    sluggedInput({ customisableDays: true, ...overrides });
+  const customisableInput = (
+    overrides: Parameters<typeof testListingInput>[0],
+  ): ListingInput => sluggedInput({ customisableDays: true, ...overrides });
 
   test("rejects customisable days combined with pay-more", async () => {
     const input = customisableInput({

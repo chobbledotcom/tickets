@@ -6,6 +6,7 @@ import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { validateForm } from "#shared/forms/validation.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   getBuiltSiteForm,
@@ -22,7 +23,9 @@ import {
 import { byName } from "#test-utils/fields.ts";
 
 describe("form length boundaries", () => {
-  const contactFields = "email,phone,address,special_instructions";
+  const contactFields = storedListingFields(
+    "email,phone,address,special_instructions",
+  );
   const expectAccepts = (field: Field, value: string): void => {
     expect(
       validateForm(new FormParams({ [field.name]: value }), [field]),

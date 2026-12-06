@@ -16,6 +16,7 @@ import {
   type GroupTransfer,
   type ListingTransfer,
 } from "#shared/catalog-transfer/schema.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 
 /**
  * A listing export/import blob. Shows the listing's own transferable columns
@@ -34,7 +35,7 @@ export const CATALOG_LISTING_EXAMPLE: ListingTransfer = {
   kind: "listing",
   listing: {
     description: "A hands-on watercolours and sketching workshop.",
-    fields: "email,phone",
+    fields: storedListingFields("email,phone"),
     listingType: "standard",
     location: "Village Hall",
     maxAttendees: 20,

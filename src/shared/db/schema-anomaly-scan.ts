@@ -10,12 +10,10 @@ import {
   SumupRecoveryStateSchema,
 } from "#payment/sumup-recovery-machine-spec.ts";
 
-type SumupAnomalyKey =
+export type SchemaAnomalyKey =
   | "sumup_checkout_id_mismatch"
   | "sumup_check_time_mismatch"
   | "sumup_unknown_state";
-
-export type SchemaAnomalyKey = SumupAnomalyKey;
 
 /** One stored row that breaks a declared rule: the rule's key, the record,
  * and the stored state word beside it. The state word is included when the
@@ -42,7 +40,7 @@ interface SumupScanRow {
  * broke one, so a row whose word and checkout id agree is here for its
  * check time. */
 const sumupAnomaly = (row: SumupScanRow): SchemaAnomaly => {
-  let key: SumupAnomalyKey = "sumup_unknown_state";
+  let key: SchemaAnomalyKey = "sumup_unknown_state";
   if (v.is(SumupRecoveryStateSchema, row.recovery_state)) {
     key = recoveryCheckoutIdAgrees({
       recoveryState: row.recovery_state,

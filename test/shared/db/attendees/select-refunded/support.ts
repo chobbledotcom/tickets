@@ -13,7 +13,11 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { postBookingLegsTx } from "#shared/checkout-complete.ts";
-import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
+import {
+  minorUnits,
+  type Transfer,
+  type TransferInput,
+} from "#shared/ledger/types.ts";
 import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -30,6 +34,7 @@ export const REVERSED_AT = "2026-08-11T00:00:00.000Z";
  *  wherever a reversal's stored legs are expected. */
 export const asTransfer = (input: TransferInput): Transfer => ({
   ...input,
+  amount: minorUnits(input.amount),
   id: 0,
   recordedAt: REVERSED_AT,
 });

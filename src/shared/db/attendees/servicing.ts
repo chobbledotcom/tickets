@@ -82,8 +82,6 @@ export type ServicingEventSummary = {
 
 type ServicingRow = Attendee & { kind: string };
 
-type ServicingSummaryRow = AttendeeRowFor;
-
 const joinedListingNames = async (ids: number[]): Promise<string> => {
   const names = await listingNamesByIds(ids);
   return ids
@@ -180,7 +178,7 @@ export const createServicingEvent = async (
 };
 
 const servicingEventRowsToSummaries = async (
-  rows: ServicingSummaryRow[],
+  rows: AttendeeRowFor[],
   privateKey: CryptoKey,
 ): Promise<ServicingEventSummary[]> => {
   const byAttendee = Map.groupBy(rows, (row) => row.id);
@@ -204,9 +202,7 @@ const servicingEventRowsToSummaries = async (
   );
 };
 
-const getServicingEventRows = (
-  today?: string,
-): Promise<ServicingSummaryRow[]> =>
+const getServicingEventRows = (today?: string): Promise<AttendeeRowFor[]> =>
   getAttendees({
     fields: [],
     order: "upcoming",

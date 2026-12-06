@@ -3,12 +3,12 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
   RECOVERY_NODES,
-  type RecoveryNodeId,
+  type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
 import { sumupRecoveryAtlas as atlas } from "#shared/schema-atlas/sumup-recovery.ts";
 
-const stateById = (id: RecoveryNodeId) => {
+const stateById = (id: SumupRecoveryState) => {
   const state = atlas.states.find((one) => one.id === id);
   if (!state) throw new Error(`The map has no ${id} state`);
   return state;

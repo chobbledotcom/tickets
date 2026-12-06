@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { resetI18nForTest } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import {
   getBuiltSiteForm,
   getLogisticsAgentForm,
@@ -188,7 +189,7 @@ describe("fields behaviour", () => {
       expectRejects(byName(getGroupCreateForm().fields, "maxAttendees"), "1.5");
     });
     test("ticket name and email fields are required", () => {
-      const fields = getTicketFields("email", false);
+      const fields = getTicketFields(storedListingFields("email"), false);
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "email").required).toBe(true);
     });

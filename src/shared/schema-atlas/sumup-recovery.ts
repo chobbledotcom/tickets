@@ -11,8 +11,8 @@
 import {
   RECOVERY_EVENTS,
   RECOVERY_NODES,
-  type RecoveryNodeId,
   recoveryNodeOf,
+  type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import {
   atlasMachineFrom,
@@ -23,7 +23,7 @@ import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 
 /** Where each node sits on the map: creation on the left, the two closed
  * answers on the right, and the state that still owes somebody below. */
-const LAYOUTS: MachineLayouts<RecoveryNodeId> = {
+const LAYOUTS: MachineLayouts<SumupRecoveryState> = {
   finished: { x: 820, y: 80 },
   owed: { x: 820, y: 400 },
   staged: { x: 140, y: 240 },

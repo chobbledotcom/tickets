@@ -10,7 +10,7 @@ import { dateToRange } from "#db/capacity.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
-import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   BULK_COMPOSE_COPY,
   fixedControl,
@@ -25,7 +25,7 @@ import {
 const listingTargetFromRaw = async (
   raw: string,
 ): Promise<ListingTarget | null> => {
-  const id = parsePositiveIntId(raw);
+  const id = parsePositiveInt(raw);
   if (id === null) return null;
   const listing = await getListingWithCount(id);
   return listing ? { kind: "listing", listingId: id } : null;
@@ -92,7 +92,7 @@ const listingDayTargetFrom = async (
   const rawDay = params.get("day");
   if (rawDay === null) return;
   const day = rawDay.trim();
-  const id = parsePositiveIntId((params.get(listingKey) ?? "").trim());
+  const id = parsePositiveInt((params.get(listingKey) ?? "").trim());
   if (id === null || !isIsoDate(day)) return null;
   const listing = await getListingWithCount(id);
   return listing ? { day, kind: "listing-day", listingId: id } : null;

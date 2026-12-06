@@ -311,11 +311,10 @@ const writeCreateListingJoins: (
 };
 
 /** One listing write's answer: the row, or the text that refused it. */
-type ListingWriteResult =
+export type ListingWriteResult =
   | { ok: true; row: ListingWithCount }
   | { ok: false; error: string };
 
-export type ListingCreateResult = ListingWriteResult;
 export type ListingUpdateResult =
   | ListingWriteResult
   | { ok: false; notFound: true };
@@ -343,7 +342,7 @@ export const buildCreateListingResource = (
   view: ListingFormView,
   imageIds: readonly number[] = [],
 ) => ({
-  create: async (submitted: FormParams): Promise<ListingCreateResult> => {
+  create: async (submitted: FormParams): Promise<ListingWriteResult> => {
     const parsed = await extractListingInput(view, submitted);
     if (!parsed.ok) return parsed;
     const input = parsed.value;
