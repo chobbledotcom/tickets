@@ -33,7 +33,7 @@ describe("the answers a record declares", () => {
   test("each command answers only what its declaration can give", () => {
     const answers: [
       Same<AnswerOf<typeof holidayRecord.remove>, Deleted | Missing>,
-      Same<AnswerOf<typeof imageRecord.remove>, Deleted | Missing>,
+      Same<AnswerOf<typeof imageRecord.remove>, DeleteVerdict>,
       Same<AnswerOf<typeof groupRecord.remove>, DeleteVerdict>,
       Same<AnswerOf<typeof holidayRecord.create>, WriteVerdict<Holiday>>,
       Same<

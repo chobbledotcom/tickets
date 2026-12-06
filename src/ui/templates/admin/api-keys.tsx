@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin API keys page template
  */
@@ -55,15 +56,14 @@ const OptsFlash = ({
 
 const apiKeyColumns: readonly TableColumn<ApiKeyDisplay>[] = [
   translatedTableColumn(
-    "name",
     "common.name",
     linkCell(
       (apiKey: ApiKeyDisplay) => `/admin/api-keys/${apiKey.id}`,
       (apiKey) => apiKey.name,
     ),
   ),
-  translatedTableColumn("created", "common.created", createdCell),
-  translatedTableColumn("last_used", "api_keys.col.last_used", lastUsedCell),
+  translatedTableColumn("common.created", createdCell),
+  translatedTableColumn("api_keys.col.last_used", lastUsedCell),
 ];
 
 const apiKeyTable = defineTable(apiKeyColumns);
@@ -151,10 +151,16 @@ const EndpointEntry = ({ endpoint }: { endpoint: EndpointDoc }): string =>
         &mdash; {endpoint.description}
       </summary>
       {endpoint.request && (
-        <ExampleCode code={endpoint.request} label="Request:" />
+        <ExampleCode
+          code={endpoint.request}
+          label={t("api_keys.request_label")}
+        />
       )}
       {endpoint.fields && <FieldTable rows={endpoint.fields} />}
-      <ExampleCode code={endpoint.response} label="Response:" />
+      <ExampleCode
+        code={endpoint.response}
+        label={t("api_keys.response_label")}
+      />
     </details>,
   );
 

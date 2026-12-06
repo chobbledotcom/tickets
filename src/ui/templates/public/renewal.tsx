@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Renewal-specific page templates. The picker itself is rendered by
  * `ticketPage` (shared with /ticket and /g/<slug>). This file only holds

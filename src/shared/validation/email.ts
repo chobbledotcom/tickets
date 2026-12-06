@@ -1,5 +1,5 @@
+// effects: pure
 import * as v from "valibot";
-import { settings } from "#db/settings.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 
 /**
@@ -71,24 +71,4 @@ export function emailHost(email: ValidEmail): string {
 /** Local part (everything before the last `@`) of a validated address. */
 export function emailLocalPart(email: ValidEmail): string {
   return email.slice(0, email.lastIndexOf("@"));
-}
-
-/**
- * Updates the business email in the database.
- * Pass empty string to clear the business email.
- * Email is encrypted at rest.
- */
-export async function updateBusinessEmail(email: string): Promise<void> {
-  if (email.trim() === "") {
-    await settings.update.businessEmail("");
-    return;
-  }
-
-  const parsed = parseEmail(email);
-
-  if (!parsed) {
-    throw new Error("Invalid business email format");
-  }
-
-  await settings.update.businessEmail(parsed);
 }

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin user management page template
  */
@@ -72,7 +73,6 @@ const usersTable = defineTable<DisplayUser>([
       (user) => user.username,
     ),
     header: () => t("common.username"),
-    key: "username",
   },
   {
     cell: (user) => (
@@ -87,12 +87,10 @@ const usersTable = defineTable<DisplayUser>([
       </>
     ),
     header: () => t("users.col.role"),
-    key: "role",
   },
   {
     cell: userStatus,
     header: () => t("common.status"),
-    key: "status",
   },
 ]);
 

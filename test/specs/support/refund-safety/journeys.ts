@@ -44,7 +44,7 @@ const HOSTED_CHECKOUT_URL = "https://provider.test/checkout";
 
 export const openAttendeeAsOwner: OwnerJourney = async (world, who) => {
   const browser = await adminBrowser(world);
-  await browser.clickLink("Attendees");
+  await browser.clickLink("Customers");
   await browser.clickLink(who);
   return browser;
 };
@@ -338,13 +338,13 @@ function submitOwnerAction(form: OwnerActionForm): OwnerJourney {
 /** Submit the rendered owner refund form and keep the page it leads to. */
 export const ownerRefunds: OwnerJourney = submitOwnerAction({
   action: "Refund",
-  button: "Refund Attendee",
+  button: "Refund Customer",
 });
 
 /** Submit the real attendee deletion form after payment work has finished. */
 export const ownerDeletesAttendee: OwnerJourney = submitOwnerAction({
   action: "Delete",
-  button: "Delete Attendee",
+  button: "Delete Customer",
 });
 
 /** Press the attendee overview's rendered provider refresh button. */

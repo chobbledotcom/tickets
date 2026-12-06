@@ -28,12 +28,11 @@ const ITEMS: Item[] = [
 ];
 
 const COLUMNS: readonly TableColumn<Item>[] = [
-  { cell: (item) => item.name, header: "Name", key: "name" },
+  { cell: (item) => item.name, header: "Name" },
   {
     cell: (item) => item.count,
     class: "quantity",
     header: "Uses",
-    key: "uses",
   },
 ];
 
@@ -132,7 +131,7 @@ describe("reorder list components", () => {
       "Add thing",
       "<p><em>Nothing here</em></p>",
       'href="/admin/guide#questions"',
-      "<span>Booking questions guide</span>",
+      "<span>Checkout questions guide</span>",
     ]);
   });
 
@@ -154,7 +153,7 @@ describe("reorder list components", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = listPage([ITEMS[0]!]);
 
-    expectIncludesAll(html, ["<td>First</td>", "Booking questions guide"]);
+    expectIncludesAll(html, ["<td>First</td>", "Checkout questions guide"]);
     assert(!html.includes('id="new-thing"'));
     assert(!html.includes("Add thing"));
     assert(!html.includes('class="col-reorder"'));

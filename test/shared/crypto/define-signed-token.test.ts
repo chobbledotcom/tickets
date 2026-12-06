@@ -19,7 +19,7 @@ const toy = defineSignedToken<ToyPayload, string>({
   message: (context, encoded) => `toy:${context}:${encoded}`,
   parse: (parsed) =>
     typeof parsed.x === "number" && typeof parsed.e === "number"
-      ? (parsed as unknown as ToyPayload)
+      ? { e: parsed.e, x: parsed.x }
       : null,
   prefix: "toy1.",
 });

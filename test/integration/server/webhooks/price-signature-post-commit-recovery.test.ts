@@ -13,7 +13,6 @@ import {
 } from "#db/checkout-bundles.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
-import { getRecentBookingTokens } from "#db/contact-tokens.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import { decryptSessionTokens } from "#db/processed-payments.ts";
 import { getBookedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
@@ -28,6 +27,7 @@ import {
 } from "#test/integration/webhook-price-signature/helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { assertJson, expectIncludesAll } from "#test-utils/assertions.ts";
+import { readRecentBookingTokens } from "#test-utils/contact-tokens.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -81,10 +81,10 @@ const expectContactActivity = async (
   expect(await phoneContactCounts(phone)).toEqual(expectedCounts);
   const expectedTokens = [{ source: "public" as const, token: ticketToken }];
   expect(
-    await getRecentBookingTokens(await hashEmail(email), privateKey, 10),
+    await readRecentBookingTokens(await hashEmail(email), privateKey, 10),
   ).toEqual(expectedTokens);
   expect(
-    await getRecentBookingTokens(await hashPhone(phone), privateKey, 10),
+    await readRecentBookingTokens(await hashPhone(phone), privateKey, 10),
   ).toEqual(expectedTokens);
 };
 
@@ -223,7 +223,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
           expect(
             messages.filter(
               (message) =>
-                message === `Attendee registered for '${listing.name}'`,
+                message === `Customer registered for '${listing.name}'`,
             ),
           ).toHaveLength(1);
           expect(

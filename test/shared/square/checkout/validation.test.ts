@@ -120,14 +120,14 @@ describeSquare(() => {
           expectOrderLines(args.order, [
             {
               amount: 1500,
-              name: "Ticket: Workshop A",
-              note: "Tickets (x2)",
+              name: "Item: Workshop A",
+              note: "Items (x2)",
               quantity: "2",
             },
             {
               amount: 3000,
-              name: "Ticket: Gala Dinner",
-              note: "Tickets (x1)",
+              name: "Item: Gala Dinner",
+              note: "Items (x1)",
               quantity: "1",
             },
           ]);

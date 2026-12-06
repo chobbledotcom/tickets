@@ -16,7 +16,7 @@ import { step, type TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const expectNoBookingWarnings = (page: string): void => {
-  assert(!page.includes("no longer booked. Raise the quantity"));
+  assert(!page.includes("no longer in the order. Raise the quantity"));
   assert(!page.includes("needs one of its child listings booked too"));
 };
 
@@ -31,11 +31,8 @@ const expectOnlyTicketOne = async (
     ? page.slice(page.indexOf("Answers for each listing"))
     : page;
   const question = askedQuestion(world).text;
-  assertStringIncludes(
-    scope,
-    `${question} (${listingName}, ticket 1) ${first}`,
-  );
-  assert(!scope.includes(`${question} (${listingName}, ticket 2)`));
+  assertStringIncludes(scope, `${question} (${listingName}, item 1) ${first}`);
+  assert(!scope.includes(`${question} (${listingName}, item 2)`));
 };
 
 When(
@@ -65,7 +62,7 @@ Then(
   step(async (world, listingName: string, count: number) => {
     assertStringIncludes(
       await answersOnTheBookingPage(world, listingName),
-      `${count} answer is for a ticket that is no longer booked. Raise the quantity to show them again, or delete them.`,
+      `${count} answer is for an item that is no longer in the order. Raise the quantity to show them again, or delete them.`,
     );
   }),
 );
@@ -111,11 +108,11 @@ Then(
 for (const [phrase, expected] of [
   [
     "the organiser is told the attendee name does not match",
-    "Attendee name does not match.",
+    "Customer name does not match.",
   ],
   [
     "the organiser is told the hidden answers were deleted",
-    "Deleted the answers for tickets that are no longer booked.",
+    "Deleted the answers for items that are no longer in the order.",
   ],
 ] as const) {
   Then(
@@ -130,7 +127,7 @@ Then(
   "the attendees list shows a warning summary naming {string}",
   step(async (world, name: string) => {
     expectIncludesAll(await normalisedAttendeesList(world), [
-      "1 attendee on this page has warnings about their whole booking",
+      "1 customer on this page has warnings about their whole order",
       name,
     ]);
   }),
@@ -141,7 +138,7 @@ Then(
   step(async (world) => {
     assert(
       !(await normalisedAttendeesList(world)).includes(
-        "has warnings about their whole booking",
+        "has warnings about their whole order",
       ),
     );
   }),

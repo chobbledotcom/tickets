@@ -1,3 +1,4 @@
+// effects: pure
 import { map } from "#fp";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";

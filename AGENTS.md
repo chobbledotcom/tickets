@@ -356,6 +356,11 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   route other than setup, the setup step has already created the owner and the
   public key. Do not check either key in request code, and do not test states
   that only corrupt setup can make.
+- **Trust stored encryption**: Values that the app seals under
+  `DB_ENCRYPTION_KEY` or the owner keypair open with that key. Let decryption
+  throw instead of catching it or adding repair fallbacks. Catch decryption
+  failure only when the key or ciphertext comes from outside the app (such as a
+  share token, a checkout bundle token, or an inbound encrypted message).
 - **New tables and new columns are a last resort**: Make the fact fit the schema
   you have. A review that asks for one must name the fact and say why no current
   column can hold it.
@@ -760,10 +765,8 @@ automatic.
   base on `origin/main`. Pass `--update` after a split. The update refuses a
   rise. The 400-line aim is policy, not a gate: a file
   slightly over it owes a splitting issue
-- `deno task check:double-casts` — fail every `as unknown as` cast above the
-  count its baseline entry holds, and hold the baseline to the merge base on
-  `origin/main`. Pass `--update` after removing casts. The update refuses a
-  rise
+- `deno task check:double-casts` — fail every `as unknown as` cast across every
+  source tree. Nothing is accepted
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
   place of the chain. Nothing is accepted

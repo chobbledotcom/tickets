@@ -42,7 +42,7 @@ const REFUSALS: Record<AttendeeEditFailure, string> = {
   subscription_live:
     "A line with a running subscription cannot be removed. Cancel the subscription first.",
   tax_changed:
-    "The tax on this booking has changed. Confirm the new tax on the attendee page, then send the update again.",
+    "The tax on this order has changed. Confirm the new tax on the customer page, then send the update again.",
 };
 
 /** The attendee with its decrypted contact fields and its stored lines, or
@@ -68,7 +68,7 @@ const updateFromParsed = async (
   const taxPlan = await confirmedTaxSavePlanOrNull(attendee.id, null);
   if (taxPlan === null) return apiErrorResponse(REFUSALS.tax_changed);
   const saved = await saveAttendeeEdit({
-    activity: `Attendee '${parsed.contact.name}' updated via API`,
+    activity: `Customer '${parsed.contact.name}' updated via API`,
     answers: parsed.answers,
     attendee,
     contact: parsed.contact,
@@ -82,12 +82,12 @@ const updateFromParsed = async (
   if (!saved.ok) return apiErrorResponse(REFUSALS[saved.reason]);
   const stored = requireValue(
     await loadAttendeeToUpdate(attendee.id),
-    "Attendee vanished after its update",
+    "Customer vanished after its update",
   );
   return jsonResponse({ attendee: toApiAttendee(stored.attendee) });
 };
 
-const attendeeGate = apiEntityGate(loadAttendeeToUpdate, "Attendee", ADMIN_API);
+const attendeeGate = apiEntityGate(loadAttendeeToUpdate, "Customer", ADMIN_API);
 
 /** Handle PUT /api/admin/attendees/:attendeeId. Staff-only, like the create. */
 export const handleUpdateAttendee: RouteHandlerFn = (request, { attendeeId }) =>

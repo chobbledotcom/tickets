@@ -10,10 +10,8 @@ import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import type { Trigger } from "#db/migrations/schema/types.ts";
 import { assertLiveTableColumns } from "#db/migrations/schema-assertions.ts";
-import {
-  currentSchemaColumnsPresentIn,
-  runMigration,
-} from "#db/migrations/schema-sync.ts";
+import { currentSchemaColumnsPresentIn } from "#db/migrations/schema-sql.ts";
+import { runMigration } from "#db/migrations/schema-sync.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import {
   additiveMigrations,
@@ -89,8 +87,11 @@ describeWithEnv(
       // padding migration is data-only and covered by its own migration test.
       // The custom CSS Bunny fonts backfill is data-only and covered by its
       // own migration test. The listing-fields trim backfill is data-only and
-      // covered by its own migration test.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 28);
+      // covered by its own migration test. The answers-at-booking backfill is
+      // data-only and covered by its own migration test. The external review
+      // links migration recreates external_source_links to widen its kind
+      // check, and it has its own migration test.
+      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 30);
     });
 
     test("restores triggers attached to a dropped table", async () => {

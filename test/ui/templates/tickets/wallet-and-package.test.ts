@@ -110,14 +110,11 @@ describe("ticketViewPage wallet links and package cards", () => {
     expectExcludesAll(html, ["mutated"]);
   });
 
-  test("heads and titles a purchase-only page Your Purchase", () => {
+  test("heads and titles a purchase-only page Your order", () => {
     const html = ticketViewPage([
       cardFromEntry({ listing: { purchaseOnly: true } }, token),
     ]);
-    expectIncludesAll(html, [
-      "<h1>Your Purchase</h1>",
-      "<title>Your Purchase</title>",
-    ]);
+    expectIncludesAll(html, ["<h1>1 item</h1>", "<title>Your order</title>"]);
   });
 
   test("names every member of a package on one card", () => {
@@ -135,7 +132,7 @@ describe("ticketViewPage wallet links and package cards", () => {
       "Spa Day",
       "Meal For Two",
       "</li><li>",
-      "1 Ticket",
+      "1 item",
     ]);
     expect(html.split("Welcome Pack").length - 1).toBe(1);
     expectExcludesAll(html, ["mutated"]);
@@ -181,7 +178,7 @@ describe("ticketViewPage wallet links and package cards", () => {
     ]);
   });
 
-  test("shows the Booking Date: on a dated package", () => {
+  test("shows the Date: on a dated package", () => {
     const html = ticketViewPage(
       [
         packageMember(
@@ -193,7 +190,7 @@ describe("ticketViewPage wallet links and package cards", () => {
       false,
       packageDisplays(false),
     );
-    assertStringIncludes(html, "Booking Date: Monday 15 June 2026");
+    assertStringIncludes(html, "Date: Monday 15 June 2026");
   });
 
   test("keeps wallet links off a card whose token also carries a package", () => {

@@ -3,9 +3,9 @@
  * What the external sources directory stores.
  *
  * A source is a place this site's records also appear: an invoice system, an
- * import, a carrier. A link points one attendee, listing, or group at its id
- * there. The source name, its URL pattern, and every external id are sealed
- * with the owner key, so only an admin session reads them.
+ * import, a carrier. A link points one attendee, listing, group, or review at
+ * its id there. The source name, its URL pattern, and every external id are
+ * sealed with the owner key, so only an admin session reads them.
  */
 
 import * as v from "valibot";
@@ -15,15 +15,16 @@ import type { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fie
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 
 /** The kinds of record a link can point at. */
-export const ExternalLinkKindSchema = v.picklist([
+export const EXTERNAL_LINK_KINDS = [
   "attendee",
   "listing",
   "group",
-]);
+  "review",
+] as const;
+
+export const ExternalLinkKindSchema = v.picklist(EXTERNAL_LINK_KINDS);
 
 export type ExternalLinkKind = v.InferOutput<typeof ExternalLinkKindSchema>;
-
-export const EXTERNAL_LINK_KINDS = ExternalLinkKindSchema.options;
 
 /** The values a source's URL pattern can hold. A pattern with no placeholder
  *  is a plain destination address, such as a hand-off that creates the record

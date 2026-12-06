@@ -162,7 +162,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     // is valid under any parent — including a fixed 3-day daily base.
     await expectEdgeAccepted(
       { durationDays: 3, listingType: "daily", name: "3-day base" },
-      { name: "Booking fee" },
+      { name: "Order fee" },
     );
   });
 

@@ -54,9 +54,9 @@ describeWithEnv(
         const html = await expectHtmlResponse(
           response,
           200,
-          "Add new attendee",
-          "Listing Registrations",
-          "Create Attendee",
+          "Add new customer",
+          "Listings",
+          "Create Customer",
           "Pick Me",
         );
         // A quantity box per listing, and no add-line button (fixed table).

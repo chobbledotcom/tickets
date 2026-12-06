@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Typed globals that bundles share. The bundles that read or write them share
  * this module. Two are on the embed surface. One is the resize function that

@@ -44,7 +44,7 @@ export const statusRule = (
 export const statusRecord = defineNamedRowRecord<
   RecordShapeOf<AttendeeStatus, AttendeeStatusWriteInput>
 >()({
-  activityName: "Attendee status",
+  activityName: "Customer status",
   api: ADMIN_API_RESOURCES["attendee-statuses"],
   fields: STATUS_FIELDS,
   getAll: attendeeStatuses.getAll,

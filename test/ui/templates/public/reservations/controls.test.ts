@@ -83,7 +83,7 @@ describe("renderDayCountSelector", () => {
 
   test("offers the error copy when no booking lengths remain", () => {
     expect(renderDayCountSelector([])).toBe(
-      '<div class="error">No booking lengths are currently available.</div>',
+      '<div class="error">No lengths are currently available.</div>',
     );
   });
 });
@@ -128,13 +128,13 @@ describe("renderPayMoreInput", () => {
 
   test("states the months each priced unit buys on a site plan", () => {
     expectPriceWording(paidSitePlan, "Price per 3 months (£5 minimum)", [
-      "Price per ticket",
+      "Price per item",
     ]);
   });
 
   test("prices an ordinary listing per ticket", () => {
     const html = renderPayMoreInput(listing);
-    assertStringIncludes(html, "Price per ticket (£5 minimum)");
+    assertStringIncludes(html, "Price per item (£5 minimum)");
   });
 
   test("names the optional ceiling in months on a free site plan", () => {
@@ -146,7 +146,7 @@ describe("renderPayMoreInput", () => {
   });
 
   test("per ticket stays the wording on an optional ordinary listing", () => {
-    expectPriceWording(freeTicket, "Price per ticket (optional, up to £100)", [
+    expectPriceWording(freeTicket, "Price per item (optional, up to £100)", [
       "required",
     ]);
   });
@@ -159,10 +159,7 @@ describe("renderPayMoreInput", () => {
   test("treats even one minor unit as a priced minimum", () => {
     const smallest = { ...listing, unitPrice: 1 };
     const html = renderPayMoreInput(smallest);
-    expectIncludesAll(html, [
-      "Price per ticket (£0.01 minimum)",
-      " required />",
-    ]);
+    expectIncludesAll(html, ["Price per item (£0.01 minimum)", " required />"]);
   });
 
   test("prefills the entered value when it is at or above the minimum", () => {

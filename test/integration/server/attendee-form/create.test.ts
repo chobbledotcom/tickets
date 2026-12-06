@@ -409,7 +409,7 @@ describeWithEnv(
           (await getListingActivityLog(listing.id))
             .map(({ message }) => message)
             .filter((message) => message.includes("added manually")),
-        ).toEqual(["Attendee 'Failing Hook' added manually"]);
+        ).toEqual(["Customer 'Failing Hook' added manually"]);
         assertArrayIncludes(await activityMessages(), [
           "Registration notification delivery failed.",
         ]);

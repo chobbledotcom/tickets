@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The run sheet's Liquid template boxes in advanced settings.
  *

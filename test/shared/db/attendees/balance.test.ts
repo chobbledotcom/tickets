@@ -25,7 +25,8 @@ import {
 } from "#db/invoices.ts";
 import { balanceFinalizeStatements } from "#db/payment-finalize.ts";
 import { reserveSession } from "#db/processed-payments.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
@@ -279,7 +280,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     await expect(
       settleAttendeeBalance(attendeeId, 1500, settle()),
     ).rejects.toThrow(
-      "No attendee status has the required is_paid_default flag",
+      "No customer status has the required is_paid_default flag",
     );
     const state = await getAttendeeBalanceState(attendeeId);
     expect(state?.remainingBalance).toBe(1500);

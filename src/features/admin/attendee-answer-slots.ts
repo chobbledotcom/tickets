@@ -1,6 +1,6 @@
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { getGroupNamesByIds } from "#db/groups/names.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { listingNamesByIds } from "#db/listings/records.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
@@ -14,7 +14,7 @@ import {
   getQuestionsWithListingIds,
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
-import { fieldById, unique } from "#fp";
+import { unique } from "#fp";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { flatText } from "#shared/flat-text.ts";
 
@@ -44,24 +44,34 @@ export const questionsForAnswerSlots = (
 ) =>
   getQuestionsWithListingIds(unique(slots.map(({ listingId }) => listingId)));
 
-/** Names of the listings, parents and packages that an answer refers to. */
+/** Names of the listings, parents and packages that an answer refers to.
+ * Reuses already-loaded listing names and queries only missing ids. */
 export const loadAnswerLineNames = async (
   slots: readonly LineSlot[],
+  knownListingNames: ReadonlyMap<number, string> = new Map(),
 ): Promise<LineNames> => {
-  const packageIds = slots.map(({ packageGroupId }) => packageGroupId);
-  // getAllListings is the listing cache that also serves one-listing reads.
-  const [listings, packages] = await Promise.all([
-    getAllListings(),
-    getGroupNamesByIds(packageIds.filter((id) => id !== 0)),
+  const packageIds = unique(
+    slots.map(({ packageGroupId }) => packageGroupId).filter((id) => id !== 0),
+  );
+  const referencedListingIds = unique(
+    slots
+      .flatMap(({ listingId, parentListingId }) => [listingId, parentListingId])
+      .filter((id) => id !== 0),
+  );
+  const missingListingIds = referencedListingIds.filter(
+    (id) => !knownListingNames.has(id),
+  );
+  const [fetchedListings, packages] = await Promise.all([
+    missingListingIds.length > 0
+      ? listingNamesByIds(missingListingIds)
+      : Promise.resolve(new Map<number, string>()),
+    packageIds.length > 0
+      ? getGroupNamesByIds(packageIds)
+      : Promise.resolve(new Map<number, string>()),
   ]);
+  const allListingNames = new Map([...knownListingNames, ...fetchedListings]);
   return {
-    listings: namesWithMissing(
-      fieldById("name")(listings),
-      slots.flatMap(({ listingId, parentListingId }) => [
-        listingId,
-        parentListingId,
-      ]),
-    ),
+    listings: namesWithMissing(allListingNames, referencedListingIds),
     packages: namesWithMissing(packages, packageIds),
   };
 };

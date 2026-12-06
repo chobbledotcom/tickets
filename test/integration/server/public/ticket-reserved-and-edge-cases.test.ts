@@ -59,7 +59,7 @@ describeWithEnv(
         await assertPublicHtml(
           `/ticket/reserved?tokens=${token}`,
           `href="/t/${token}"`,
-          "View your ticket",
+          "View your order",
         );
       });
 

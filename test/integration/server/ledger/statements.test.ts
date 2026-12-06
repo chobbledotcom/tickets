@@ -104,7 +104,7 @@ describeWithEnv(
       const response = await adminGet("/admin/ledger/fee_income/booking");
       expect(response.status).toBe(200);
       const html = await response.text();
-      assertStringIncludes(html, "Booking fees");
+      assertStringIncludes(html, "Order fees");
     });
 
     test("renders the writeoff contra-revenue statement", async () => {

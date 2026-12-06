@@ -297,7 +297,7 @@ describeWithEnv(
         ).value = value;
       };
       const field = (ticket: number, value: string, taken: boolean) => [
-        `Disco A, ticket ${ticket}`,
+        `Disco A, item ${ticket}`,
         fieldFor(shop.question, shop.discoA, { ticket }),
         value,
         !taken,
@@ -342,7 +342,7 @@ describeWithEnv(
         changeSelect(window, `[name="packageQuantity${pack.id}"]`, value);
       expect(visibleLabels(setPacks("2"))).toEqual(
         [1, 2, 3, 4].map((ticket) => [
-          `Disco A in Party Pack, ticket ${ticket}`,
+          `Disco A in Party Pack, item ${ticket}`,
           fieldFor(shop.question, shop.discoA, { packageId: pack.id, ticket }),
           false,
         ]),
@@ -367,7 +367,7 @@ describeWithEnv(
 
       expect(visibleLabels(setParent("2"))).toEqual(
         [1, 2].map((ticket) => [
-          `Glow Pack with Disco A, ticket ${ticket}`,
+          `Glow Pack with Disco A, item ${ticket}`,
           fieldFor(shop.question, glow!, { parent: shop.discoA, ticket }),
           false,
         ]),

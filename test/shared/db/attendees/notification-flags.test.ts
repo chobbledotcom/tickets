@@ -9,7 +9,6 @@ import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   clearPendingFlagStatement,
   countAttendeesWithPendingFlags,
-  emailBadgePendingOrNull,
   pendingFlagsCountStatement,
 } from "#db/attendees/notification-flags.ts";
 import {
@@ -20,6 +19,7 @@ import {
 import { execute, executeBatch, queryAll } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { sql } from "#db/sql.ts";
+import { emailBadgePendingOrNull } from "#shared/attendees/notification-flags.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

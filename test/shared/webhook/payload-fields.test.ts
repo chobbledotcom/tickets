@@ -342,7 +342,9 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
   });
 
   test("includes business_email when set", async () => {
-    const { updateBusinessEmail } = await import("#shared/validation/email.ts");
+    const { updateBusinessEmail } = await import(
+      "#db/settings/business-email.ts"
+    );
     await updateBusinessEmail("contact@example.com");
 
     const payload = await buildWebhookPayload(

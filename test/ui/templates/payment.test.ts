@@ -65,21 +65,18 @@ describe("successPage", () => {
     assert(!html.includes("redirected"));
   });
 
-  test("renders ticket link with plural text for multiple tickets", () => {
+  test("renders the order link for multiple listings", () => {
     const html = successPage({ paid: true, ticketUrl: "/t/abc123+def456" });
     expectIncludesAll(html, [
       'href="/t/abc123+def456"',
       'target="_blank"',
-      "View your tickets",
+      "View your order",
     ]);
   });
 
-  test("renders ticket link with singular text for single ticket", () => {
+  test("renders the order link for one listing", () => {
     const html = successPage({ paid: true, ticketUrl: "/t/abc123" });
-    expectIncludesAll(html, ['href="/t/abc123"', "View your ticket"]);
-    // The plural link text contains the singular as a prefix, so the exact
-    // plural words are what proves this one-token link reads as singular.
-    assert(!html.includes("View your tickets"));
+    expectIncludesAll(html, ['href="/t/abc123"', "View your order"]);
   });
 
   test("renders both ticket link and redirect when both provided", () => {
@@ -90,7 +87,7 @@ describe("successPage", () => {
     });
     expectIncludesAll(html, [
       'href="/t/abc123"',
-      "View your ticket",
+      "View your order",
       "https://example.com/thanks",
       'http-equiv="refresh"',
     ]);
@@ -261,7 +258,7 @@ describe("paymentWaitingPage", () => {
     expectIncludesAll(html, [
       "Payment not confirmed yet",
       "We have not received your payment yet",
-      "your ticket will be sent to you by email",
+      "your order confirmation will be sent to you by email",
       "Check again",
       'href="/payment/success?session_id=cs_1"',
       'class="prose"',

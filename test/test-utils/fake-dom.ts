@@ -27,6 +27,8 @@ export type FakeElement = {
   children: FakeElement[];
   replaceChildren: (...next: FakeElement[]) => void;
   getAttribute: (name: string) => string | null;
+  setAttribute: (name: string, value: string) => void;
+  removeAttribute: (name: string) => void;
   /** Add (force=true) or remove (force=false) a boolean-ish attribute, mirroring
    * the DOM `Element.toggleAttribute(name, force)` the scripts use to flag a
    * sole-child block incompatible. */
@@ -132,20 +134,33 @@ const matchesSelector = (el: FakeElement, selector: string): boolean => {
 const datasetKey = (attr: string): string =>
   attr.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
-const makeAttributeToggle =
-  (
-    attrs: Map<string, string>,
-    dataset: Record<string, string>,
-  ): FakeElement["toggleAttribute"] =>
-  (name, force) => {
-    if (force) {
-      attrs.set(name, "");
-      if (name.startsWith("data-")) dataset[datasetKey(name)] = "";
-      return;
-    }
+const makeAttributeOps = (
+  attrs: Map<string, string>,
+  dataset: Record<string, string>,
+): Pick<
+  FakeElement,
+  "removeAttribute" | "setAttribute" | "toggleAttribute"
+> => {
+  const setAttribute: FakeElement["setAttribute"] = (name, value) => {
+    attrs.set(name, value);
+    if (name.startsWith("data-")) dataset[datasetKey(name)] = value;
+  };
+  const removeAttribute: FakeElement["removeAttribute"] = (name) => {
     attrs.delete(name);
     if (name.startsWith("data-")) delete dataset[datasetKey(name)];
   };
+  return {
+    removeAttribute,
+    setAttribute,
+    toggleAttribute: (name, force) => {
+      if (force) {
+        setAttribute(name, "");
+        return;
+      }
+      removeAttribute(name);
+    },
+  };
+};
 
 const makeElementData = (
   spec: ElementSpec,
@@ -168,6 +183,10 @@ const makeElement = (spec: ElementSpec): FakeElement => {
   const listeners = new Map<string, ((event?: unknown) => void)[]>();
   const { attrs, dataset } = makeElementData(spec);
   const children = (spec.children ?? []).map(makeElement);
+  const { removeAttribute, setAttribute, toggleAttribute } = makeAttributeOps(
+    attrs,
+    dataset,
+  );
   const el: FakeElement = {
     addEventListener: (event, listener) => {
       const list = listeners.get(event) ?? [];
@@ -195,14 +214,16 @@ const makeElement = (spec: ElementSpec): FakeElement => {
     querySelectorAll: (selector) =>
       collect(children).filter((c) => matchesSelector(c, selector)),
     readOnly: false,
+    removeAttribute,
     replaceChildren: (...next) => {
       children.length = 0;
       children.push(...next);
     },
     required: spec.required ?? false,
+    setAttribute,
     tag: spec.tag ?? "input",
     textContent: "",
-    toggleAttribute: makeAttributeToggle(attrs, dataset),
+    toggleAttribute,
     type: spec.type,
     value: spec.value ?? "",
   };
@@ -397,7 +418,7 @@ export const installFakeDom = (specs: ElementSpec[]): FakeElement[] => {
         all.find((el) => matchesSelector(el, selector)) ?? null,
       querySelectorAll: (selector: string) =>
         all.filter((el) => matchesSelector(el, selector)),
-    } as unknown as Document,
+    },
   });
   return roots;
 };

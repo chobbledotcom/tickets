@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Postcode address search — progressive enhancement for address textareas.
@@ -16,6 +17,7 @@
 // Type-only: erased at bundle time, so the server module never ships to the
 // browser — the client just shares the endpoint's AddressMatch shape.
 import type { AddressMatch } from "#shared/address-lookup/types.ts";
+import { setButtonBusy } from "#src/ui/client/dom.ts";
 import { renderAddressDiff } from "./address-diff.ts";
 import { findPinInputs } from "./pin-inputs.ts";
 
@@ -87,11 +89,12 @@ const showResults = (parts: PanelParts, data: LookupResponse): void => {
 
 /** Run one search against the lookup endpoint. */
 const search = async (parts: PanelParts): Promise<void> => {
-  const { panel, resultsLabel, searchInput, status } = parts;
+  const { findButton, panel, resultsLabel, searchInput, status } = parts;
   const query = searchInput.value.trim();
   if (!query) return;
   resultsLabel.hidden = true;
   setStatus(status, panelText(panel, "searching"));
+  setButtonBusy(findButton, true);
   try {
     const response = await fetch(
       `${ENDPOINT}?search=${encodeURIComponent(query)}`,
@@ -105,6 +108,8 @@ const search = async (parts: PanelParts): Promise<void> => {
     showResults(parts, data);
   } catch {
     setStatus(status, panelText(panel, "error"));
+  } finally {
+    setButtonBusy(findButton, false);
   }
 };
 

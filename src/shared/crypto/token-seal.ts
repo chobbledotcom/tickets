@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A string record sealed under a fresh data key that a token wraps. The row
  * rests under the HMAC of the token, so only the token opens the record.

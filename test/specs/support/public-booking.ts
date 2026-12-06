@@ -70,7 +70,7 @@ export interface BookingAttempt {
 export const THANK_YOU = "Thank you for your order";
 
 /** The ticket code the site hands the visitor on the page their booking lands
- * on: the one "View your ticket" link they leave with. A page without one is
+ * on: the one "View your order" link they leave with. A page without one is
  * a broken hand-over, not an empty answer. */
 export const ticketTheirBookingHandsOver = (booking: TestBrowser): string => {
   const link = booking.currentHtml.match(/href="\/t\/([^"]+)"/);

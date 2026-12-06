@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Read-only mode, site update lock, and pre-expiry warning checks.
  *
@@ -8,7 +9,6 @@
  */
 
 import { getEnv } from "#shared/env.ts";
-import { withLazyLogger } from "#shared/lazy-logger.ts";
 import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
 
 /** Parse a string into a positive integer for warning days. Returns defaultVal on bad input. */
@@ -51,22 +51,18 @@ export const isUpdateInProgress = (): boolean => {
   return value !== undefined && value !== "";
 };
 
+/** Return an unparseable READ_ONLY_FROM value, or null when unset or valid. */
+export const invalidReadOnlyCutoffOrNull = (): string | null => {
+  const cutoff = getEnv("READ_ONLY_FROM");
+  return cutoff && parseDateMs(cutoff) === null ? cutoff : null;
+};
+
 /** Check if the system is read-only: an update is running, or the
  * READ_ONLY_FROM cutoff is in the past. */
 export const isReadOnly = (): boolean => {
   if (isUpdateInProgress()) return true;
   const cutoff = getEnv("READ_ONLY_FROM");
-  if (!cutoff) return false;
-  if (parseDateMs(cutoff) === null) {
-    void withLazyLogger(({ ErrorCode, logError }) =>
-      logError({
-        code: ErrorCode.DATA_INVALID,
-        detail: `READ_ONLY_FROM unparseable: ${cutoff}`,
-      }),
-    );
-    return false;
-  }
-  return isReadOnlyFromCutoff(Date.now(), cutoff);
+  return cutoff ? isReadOnlyFromCutoff(Date.now(), cutoff) : false;
 };
 
 /** Check if the site shows a pre-expiry warning banner. */

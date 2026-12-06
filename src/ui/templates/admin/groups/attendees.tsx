@@ -1,3 +1,4 @@
+// effects: pure
 import type { PairBookings } from "#booking/ticket-moves.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";

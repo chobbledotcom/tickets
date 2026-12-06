@@ -77,7 +77,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     const below = await apiBookPackage(group.slug, { quantity: 1 });
     expect(below.response.status).toBe(400);
     expect(below.body.error).toBe(
-      "Sorry, Floor Kit A sells at least 3 tickets per booking.",
+      "Sorry, Floor Kit A sells at least 3 per order.",
     );
   });
 

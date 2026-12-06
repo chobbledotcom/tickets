@@ -2,8 +2,8 @@ import { countRows, getDb } from "#db/client.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
 import { liveIndexRows, pragmaRows } from "./live-schema.ts";
+import { currentSchemaColumnsPresentIn } from "./schema-sql.ts";
 import {
-  currentSchemaColumnsPresentIn,
   getExistingColumns,
   rebuildTableWithColumns,
   runMigration,

@@ -1,3 +1,4 @@
+// effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { attendeeAdminPath } from "#shared/attendee-links.ts";
@@ -23,10 +24,7 @@ import {
 import { tableColumnText } from "#templates/components/table.tsx";
 import { hasTicketQuantity } from "#types";
 
-type AttendeeRenderer = Omit<
-  TableColumn<AttendeeTableRow, AttendeeColumnOpts, AttendeeColumnKey>,
-  "key"
->;
+type AttendeeRenderer = TableColumn<AttendeeTableRow, AttendeeColumnOpts>;
 
 const attendeeColumnText = tableColumnText("admin.attendee_table.column");
 

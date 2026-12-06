@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * Logistics map loader: injects the separate `/logistics-map.js` bundle (and

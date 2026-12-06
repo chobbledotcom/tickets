@@ -1,3 +1,4 @@
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { logActivity } from "#db/activity-log.ts";
@@ -9,43 +10,47 @@ import {
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
-import {
-  loadAttendeeActivity,
-  loadAttendeeActivityPreview,
-} from "#routes/admin/attendee-page-data.ts";
+import { loadAttendeeActivity } from "#routes/admin/attendee-page-data.ts";
 import {
   emptySelectedQuestionAnswers,
   loadQuestionsForExisting,
 } from "#routes/admin/attendee-questions.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { withTestSession } from "#test-utils/session.ts";
+import { adminGet, withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("attendee page activity and questions", { db: true }, () => {
   test("the overview returns three recent activities while the full tab returns all", async () => {
     const listing = await createTestListing({ name: "Activity listing" });
     const attendee = await bookTestAttendee([listing.id], "Activity attendee");
-    for (const message of ["First", "Second", "Third", "Fourth"]) {
+    for (const message of [
+      "First activity",
+      "Second activity",
+      "Third activity",
+      "Fourth activity",
+    ]) {
       await logActivity(message, listing, attendee.id);
     }
 
-    const preview = await withTestSession(() =>
-      loadAttendeeActivityPreview(attendee.id),
-    );
+    const overviewHtml = await (
+      await adminGet(`/admin/attendees/${attendee.id}`)
+    ).text();
     const full = await withTestSession(() => loadAttendeeActivity(attendee.id));
 
-    expect(preview.map((entry) => entry.message)).toEqual([
-      "Fourth",
-      "Third",
-      "Second",
+    expectIncludesAll(overviewHtml, [
+      "Fourth activity",
+      "Third activity",
+      "Second activity",
     ]);
+    assert(!overviewHtml.includes("First activity"));
     expect(full.map((entry) => entry.message)).toEqual([
-      "Fourth",
-      "Third",
-      "Second",
-      "First",
+      "Fourth activity",
+      "Third activity",
+      "Second activity",
+      "First activity",
     ]);
   });
 

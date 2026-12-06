@@ -40,7 +40,7 @@ Feature: Other organiser actions wait while a refund is moving
       And opens Alice's delete confirmation in the second browser
       And types Alice's exact name into both rendered forms
       When the first browser submits and Stripe pauses before answering
-      And the second browser presses Delete Attendee while Stripe is still paused
+      And the second browser presses Delete Customer while Stripe is still paused
       Then the second browser is told Alice cannot be deleted yet
       And Alice's booking and payment are still present
       When Stripe finishes accepting the refund
@@ -61,7 +61,7 @@ Feature: Other organiser actions wait while a refund is moving
       And opens the rendered merge choices in the second browser
       And chooses to keep every paid Alice detail in the merge form
       When the first browser submits and Stripe pauses before answering
-      And the second browser presses Merge and delete source attendee
+      And the second browser presses Merge and delete source customer
       Then the second browser is told the bookings cannot be merged yet
       And both Alices and both bookings are still present
       And Money still shows the paid Alice's 45.00 payment

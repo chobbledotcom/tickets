@@ -1,6 +1,6 @@
 {
-  "terms.attendee": "Attendee",
-  "terms.attendees": "Attendees",
+  "terms.attendee": "Customer",
+  "terms.attendees": "Customers",
   "terms.listing": "Listing",
   "terms.listings": "Listings",
   "terms.attributes": "Attributes",
@@ -8,16 +8,16 @@
   "terms.groups": "Groups",
   "terms.images": "Images",
   "terms.modifiers": "Modifiers",
-  "terms.ticket": "Ticket",
+  "terms.ticket": "Order",
   "terms.question": "Question",
   "terms.questions": "Questions",
   "terms.answers": "Answers",
   "terms.holidays": "Holidays",
   "terms.redirects": "Redirects",
   "terms.logistics": "Logistics",
-  "terms.statuses": "Attendee statuses",
+  "terms.statuses": "Customer statuses",
   "terms.users": "Users",
-  "terms.bookings": "Bookings",
+  "terms.bookings": "Orders",
   "terms.news": "News",
   "terms.site.pages": "Pages"
 }

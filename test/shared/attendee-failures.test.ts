@@ -66,7 +66,7 @@ const FORMAT_CASES = [
   },
   {
     expected:
-      "This booking has a subscription that still charges. Cancel the subscription first.",
+      "This order has a subscription that still charges. Cancel the subscription first.",
     listingName: "My Listing",
     name: "asks to cancel a live subscription whatever the surface says",
     reason: "subscription_live",

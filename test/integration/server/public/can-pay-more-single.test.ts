@@ -54,7 +54,7 @@ describeWithEnv(
         expect(html).toMatch(/name="customPrice(\d+)?"/);
 
         expectIncludesAll(html, [
-          "Price per ticket (£10 minimum)",
+          "Price per item (£10 minimum)",
           'value="10.00"',
           "required",
         ]);
@@ -75,7 +75,7 @@ describeWithEnv(
         expect(html).toMatch(/name="customPrice(\d+)?"/);
 
         expectIncludesAll(html, [
-          "Price per ticket (optional, up to £100)",
+          "Price per item (optional, up to £100)",
           'min="0.00"',
         ]);
       });
@@ -86,7 +86,7 @@ describeWithEnv(
         expect(html).toMatch(/name="customPrice(\d+)?"/);
 
         expectIncludesAll(html, [
-          "Price per ticket (optional, up to £100)",
+          "Price per item (optional, up to £100)",
           'value="0.00" min="0.00" max="100.00"',
         ]);
       });

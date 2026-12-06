@@ -289,7 +289,6 @@ const coreColumns = (
   sql`attendee.email_pending`,
   sql`attendee.webhooks_pending`,
   emailOwedColumn(
-    "attendee",
     owedScope === "booking" ? sql`listingAttendee.listing_id` : undefined,
   ),
   listingIntColumn(join, "listing_id"),

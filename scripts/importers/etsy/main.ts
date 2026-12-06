@@ -3,8 +3,12 @@
 /** Scrape an Etsy shop and import its listings into a Tickets site. */
 
 import { dirname } from "@std/path";
-import { loadConfig } from "#cli/config.ts";
-import { fetchTransport } from "#cli/fetch-transport.ts";
+import {
+  commandDeps,
+  printReport,
+  readToken,
+  siteTransport,
+} from "#scripts/importers/command.ts";
 import { scrapeEtsyShop } from "#scripts/importers/etsy/apify.ts";
 import {
   ETSY_USAGE,
@@ -16,43 +20,14 @@ import {
 } from "#scripts/importers/etsy/flags.ts";
 import { runImport } from "#scripts/importers/etsy/listings.ts";
 import { refreshPrices } from "#scripts/importers/etsy/prices.ts";
-import { printReport } from "#scripts/importers/etsy/report.ts";
-import { refreshReviews } from "#scripts/importers/etsy/reviews.ts";
-import {
-  type CommandDeps,
-  freshReads,
-  siteListings,
-} from "#scripts/importers/etsy/site.ts";
+import { siteListings } from "#scripts/importers/etsy/site.ts";
 import {
   type EtsySnapshotRow,
   normalizeActorRows,
   parseSnapshotText,
   snapshotText,
 } from "#scripts/importers/etsy/snapshot.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { errorMessage } from "#shared/error-message.ts";
-
-/** The admin API for this repository checkout, with a fresh query on every
- *  read. */
-const siteTransport = async (): Promise<AdminApiTransport> =>
-  freshReads(fetchTransport(await loadConfig(Deno.cwd())));
-
-const readToken = async ({
-  tokenFile,
-}: {
-  readonly tokenFile: string | null;
-}): Promise<string> => {
-  const token =
-    tokenFile === null
-      ? (Deno.env.get("APIFY_TOKEN") ?? Deno.env.get("APIFY_API_TOKEN"))
-      : (await Deno.readTextFile(tokenFile)).trim();
-  if (token === undefined || token.trim() === "") {
-    throw new EtsyUsageError(
-      "Set APIFY_TOKEN or APIFY_API_TOKEN, or pass --token-file.",
-    );
-  }
-  return token.trim();
-};
 
 const writeSnapshot = async (
   path: string,
@@ -95,15 +70,6 @@ const importSnapshot = async (options: ImportOptions): Promise<number> => {
   return printReport(report, report.summary.errors);
 };
 
-/** The handles one site command uses. */
-const commandDeps = async (options: {
-  readonly tokenFile: string | null;
-}): Promise<CommandDeps> => ({
-  fetch,
-  token: await readToken(options),
-  transport: await siteTransport(),
-});
-
 /** Report a failed command and return its exit code. */
 const fail = (error: unknown): number => {
   console.error(errorMessage(error));
@@ -127,12 +93,6 @@ export const main = async (args: readonly string[]): Promise<number> => {
     if (options.command === "scrape") return await scrape(options);
     if (options.command === "prices") {
       return await refreshPrices(options, await commandDeps(options));
-    }
-    if (options.command === "reviews") {
-      return await refreshReviews({
-        deps: await commandDeps(options),
-        options,
-      });
     }
     return await importSnapshot(options);
   } catch (error) {

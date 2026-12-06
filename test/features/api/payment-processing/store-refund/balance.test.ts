@@ -72,7 +72,7 @@ describeWithEnv(
           900,
         );
         expect((result as { error: string }).error).toBe(
-          "The outstanding balance for this booking changed while you were paying.",
+          "The outstanding balance for this order changed while you were paying.",
         );
       });
 

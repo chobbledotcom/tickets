@@ -1,3 +1,4 @@
+// effects: pure
 /** The review editor form: the reviewer, the optional score, the date, the words,
  *  and the optional public review address. */
 

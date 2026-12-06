@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { extractUpdateColumns } from "#db/client.ts";
+import { extractUpdateColumns } from "#db/update-columns.ts";
 
 /**
  * The SET-clause column sniff: a write invalidates a cache keyed on the columns
@@ -86,6 +86,10 @@ describe("extractUpdateColumns", () => {
     [
       "returns null when SET clause has no parseable assignments",
       "UPDATE t SET WHERE true",
+    ],
+    [
+      "returns null when an assignment has no column name before =",
+      "UPDATE t SET = 1",
     ],
   ];
 

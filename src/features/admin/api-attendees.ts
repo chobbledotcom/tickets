@@ -16,13 +16,9 @@ import {
   type AttendeeCreationWork,
   creationWorkInOrder,
 } from "#db/attendees/create-batch.ts";
-import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#db/attendees/notification-flags.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
-import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
+import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
 import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { byId } from "#fp";
@@ -31,6 +27,10 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
 import { createdBookingEntries } from "#shared/booking.ts";
 import {
   apiCreateLedgerPoster,
@@ -218,7 +218,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     throw error;
   }
   if (!result.success) {
-    return apiErrorResponse("The booking could not be created");
+    return apiErrorResponse("The order could not be created");
   }
   const attendee = result.attendees[0]!;
   const listingsById = byId(lines.map((line) => line.listing));
@@ -232,7 +232,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     );
   }
   await logActivity(
-    `Attendee '${parsed.name}' added via API`,
+    `Customer '${parsed.name}' added via API`,
     lines[0]!.listing.id,
     attendee.id,
   );

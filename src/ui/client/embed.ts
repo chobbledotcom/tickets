@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Embed loader: creates an iframe and wires iframe-resizer. */
@@ -8,7 +9,7 @@ export const initEmbed = (script: HTMLScriptElement): void => {
   const listings = script.dataset.listings!.split(/[+,]/);
   const origin = new URL(script.src).origin;
   const iframeSrc = `${origin}/ticket/${listings.join("+")}?iframe=true`;
-  const title = script.dataset.title ?? "Tickets";
+  const title = script.dataset.title ?? "Listings";
 
   const iframe = document.createElement("iframe");
   iframe.src = iframeSrc;

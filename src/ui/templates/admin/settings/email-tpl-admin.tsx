@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin Notification Email Template form for advanced settings
  */
@@ -7,7 +8,7 @@ import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { emailTemplateFields } from "#templates/components/email-template-fields.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
-import { DEFAULT_TEMPLATES } from "#templates/email/defaults.ts";
+import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 
 export const AdminEmailTemplateForm: AdvancedSettingsSection = (s) => (
   <SettingsSection
@@ -23,6 +24,9 @@ export const AdminEmailTemplateForm: AdvancedSettingsSection = (s) => (
     submitLabel={t("settings.advanced.save_admin_notification_template")}
     title={t("settings.advanced.admin_notification_email")}
   >
-    {emailTemplateFields("admin")(s.adminTemplates, DEFAULT_TEMPLATES.admin)}
+    {emailTemplateFields("admin")(
+      s.adminTemplates,
+      defaultEmailTemplate("admin"),
+    )}
   </SettingsSection>
 );

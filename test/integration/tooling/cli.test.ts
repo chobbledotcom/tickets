@@ -19,6 +19,7 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   type AdminApiServes,
+  adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
 import { runDeps, testTable } from "#test-utils/cli-table.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -278,8 +279,7 @@ describe("CLI curl", () => {
     await server.shutdown();
     const failure = await curlJsonFailure(port);
     expect(failure).toBeInstanceOf(CliError);
-    expect((failure as CliError).kind).toBe("server");
-    expect((failure as CliError).status).toBeUndefined();
+    expect(failure).toMatchObject({ kind: "server", status: undefined });
   });
 });
 
@@ -292,7 +292,7 @@ const resourceServes = (
 /** The standard routes a resource serves, one per verb it declares. */
 const standardRoutesFor = (entry: AdminApiResource): string[] => {
   const root = `/api/admin/${entry.path}`;
-  const idParam = `:${entry.label.toLowerCase()}Id`;
+  const idParam = `:${adminApiIdParam(entry.label, entry.idParam)}`;
   const routes: string[] = [];
   if (resourceServes(entry, "list")) routes.push(`GET ${root}`);
   if (resourceServes(entry, "get")) routes.push(`GET ${root}/${idParam}`);
@@ -306,7 +306,7 @@ const standardRoutesFor = (entry: AdminApiResource): string[] => {
  *  routes, and its custom routes. */
 const resourceRoutes = (entry: AdminApiResource): string[] => {
   const root = `/api/admin/${entry.path}`;
-  const idParam = `:${entry.label.toLowerCase()}Id`;
+  const idParam = `:${adminApiIdParam(entry.label, entry.idParam)}`;
   const children = Object.entries(entry.children ?? {}).flatMap(([, child]) => [
     `POST ${root}/${idParam}/${child.path}`,
     `PUT ${root}/${idParam}/${child.path}/:${child.idParam}`,

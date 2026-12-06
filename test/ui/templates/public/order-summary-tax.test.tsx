@@ -52,7 +52,7 @@ describe("checkout tax display", () => {
       const html = orderSummary(order, true);
       expect(html).toContain("£1.20");
       expect(html).toContain(
-        "Full booking total: £12, including £2 tax. The balance is paid later.",
+        "Full order total: £12, including £2 tax. The balance is paid later.",
       );
     },
   );

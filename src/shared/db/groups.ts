@@ -6,10 +6,19 @@ import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
+import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
 import {
-  membershipDiff,
-  validateListingGroupMembershipTx,
-} from "#db/groups/membership.ts";
+  clearMembersStatement,
+  copyPackageOverridesStatement,
+  copyPackagePricesStatement,
+  groupFlatPriceSubquery,
+  listingGroupDiffStatements,
+  memberQuantityStatement,
+  type PackageMemberPricing,
+  packageMemberMaps,
+  setGroupListingsActiveStatement,
+  validMembers,
+} from "#db/groups/statements.ts";
 import { groupListings, listingGroups } from "#db/groups/table.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
@@ -21,24 +30,15 @@ import {
 } from "#db/listing-prices.ts";
 import { decryptListingWithCount } from "#db/listings/records.ts";
 import { type ListingRecordRow, listingReader } from "#db/listings/select.ts";
-import { PRICE_TYPE_GROUP, PRICE_TYPE_GROUP_DAY } from "#db/price-types.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { type NewRecord, newRecordOf } from "#db/record-table.ts";
-import {
-  among,
-  type Expr,
-  equal,
-  inQuery,
-  valued,
-  when,
-} from "#db/select/expression.ts";
+import { among, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { slugTakenIn } from "#db/slug-registry.ts";
-import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { tableCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
-import { deleteFrom, insertInto, insertingAll, update } from "#db/write.ts";
 import {
   flatMap,
   identity,
@@ -58,13 +58,10 @@ import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import type { Group, GroupListing, ListingWithCount } from "#types";
 
-/** Groups are few, so the cache loads the whole set and answers by-id / by-slug
- * reads from it — same isolate-level TTL as the listings cache. */
 const GROUPS_CACHE_TTL_MS = 30_000;
 const groupIdsJson = defineStoredJson(v.array(integerAtLeast(1)));
 
-/** Every group, keyed by id and by slug index. The codecs decrypt each
- * group. */
+/** Every group, keyed by id and by slug index. */
 export const groups = tableCache(
   tables.groups,
   createKeyedCache<Group>({
@@ -79,14 +76,11 @@ export const groups = tableCache(
 export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
   newRecordOf(tables.groups, GROUP_FIELDS);
 
-/** Every group keyed by id, from the request-cached set — the batched
- * alternative to one read per id when resolving or validating many groups
- * without tripping the N+1 read guard. */
+/** Every group keyed by id from the request-cached set. */
 export const getGroupsById = async (): Promise<Map<number, Group>> =>
   mapById(identity<Group>)(await groups.getAll());
 
-/** Narrow id → name map for every group (selects + decrypts only the name), for
- * pickers/labels that must not load the whole groups cache. */
+/** Narrow id to name map for every group without loading the full cache. */
 export const getAllGroupNames = async (): Promise<Map<number, string>> =>
   new Map(
     (await readRows(from(tables.groups).sortedBy("id").pick("id", "name"))).map(
@@ -94,10 +88,7 @@ export const getAllGroupNames = async (): Promise<Map<number, string>> =>
     ),
   );
 
-/** Groups by id in one query, read straight from the table: a group about to be
- * shown, edited or acted on must be the stored row, not a cached copy that
- * another edge may already have changed. An id with no row is simply absent
- * from the map. */
+/** Read groups by id straight from the table. */
 export const getGroupsByIds = async (
   ids: readonly number[],
 ): Promise<Map<number, Group>> =>
@@ -111,35 +102,22 @@ export const getGroupsByIds = async (
         ),
       );
 
-/** One stored group, through the shared many-group read. Null when no group has
- * that id. */
+/** Read one stored group by id, or null when missing. */
 export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;
 
-/**
- * Get a single group by slug_index (from cache)
- */
+/** Get a single group by slug_index from cache. */
 export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>
   groups.getByKey(slugIndex);
 
-/** Check if a group slug is already in use — across listings and groups. */
+/** Check whether a group slug is already in use across listings and groups. */
 export const isGroupSlugTaken = slugTakenIn("groups");
 
 /** Generate a unique group slug, retrying on collision. */
 export const generateUniqueGroupSlug = (): Promise<SlugWithIndex<BlindIndex>> =>
   generateUniqueSlug(hmacHash, isGroupSlugTaken);
 
-/**
- * Members of SEVERAL groups at once, keyed by group id — the batched form of the
- * single-group loaders for a multi-group surface. A page with many group leaves
- * would otherwise run one member query per group; this loads the join once and
- * the member listings once, then assembles each group's list in memory. Every
- * requested group id maps to an entry (empty when it has no matching member).
- * `activeOnly` keeps just active members (the site-page nav's liveness gate); the
- * default includes inactive members (the validators' group-compatibility read
- * for a listing that joins many groups, kept batched to stay under the N+1
- * guard).
- */
+/** Load members of several groups in one batched query, keyed by group id. */
 export const getListingsByGroupIds = async (
   groupIds: readonly number[],
   activeOnly = false,
@@ -175,13 +153,7 @@ export const getListingsByGroupIds = async (
   );
 };
 
-/** Read several groups' members together with one more thing about the SAME
- * groups — their prices, their full membership, whatever the caller needs — in
- * one round of reads. A page hydrating many packages would otherwise pay a pair
- * of reads per package and eat the request's subrequest budget. `activeOnly`
- * has the meaning {@link getListingsByGroupIds} gives it, and is spelled out at
- * every call site — whether inactive members count is the caller's decision,
- * never a default. */
+/** Read several groups' members alongside one extra group-keyed read. */
 export const readGroupMembersWith = async <Extra>(
   groupList: readonly Group[],
   readMore: (groupIds: number[]) => Promise<Extra>,
@@ -195,20 +167,15 @@ export const readGroupMembersWith = async <Extra>(
   return { members, more };
 };
 
-/** One group's members, with attendee counts, inactive ones included: the
- * one-group reading of the shared one-or-many membership query. */
+/** Load one group's members with attendee counts, including inactive rows. */
 export const getListingsByGroupId = async (
   groupId: number,
 ): Promise<ListingWithCount[]> =>
   requiredMapValue(await getListingsByGroupIds([groupId], false), groupId);
 
-/** A question about some of these ids. No id gives false, with no query. */
 type AnyOf = (ids: readonly number[]) => Promise<boolean>;
 
-/** Whether any of the given group ids names a HIDDEN package group
- * (`hide_package_listings`). A hidden package collapses its members to the
- * package name on every buyer surface, so a member there can never gate its own
- * add-on children — the selector would name them. */
+/** True when any of `groupIds` names a hidden package group. */
 export const anyHiddenPackageGroup: AnyOf = (groupIds) =>
   readExists(
     from(tables.groups).where({
@@ -218,9 +185,7 @@ export const anyHiddenPackageGroup: AnyOf = (groupIds) =>
     }),
   );
 
-/** Whether any of the given listings is a member of a package group. A
- *  package member cannot become the required child of another listing, because
- *  a package page cannot render child edges. */
+/** True when any of `listingIds` belongs to a package group. */
 export const anyListingInPackageGroup: AnyOf = (listingIds) =>
   readExists(
     from(tables.group_listings, { group: {} }).where((member) => [
@@ -229,14 +194,7 @@ export const anyListingInPackageGroup: AnyOf = (listingIds) =>
     ]),
   );
 
-/** The member-naming package error for the first listing in `listings` that
- * can't be a package member (pay-what-you-want, an add-on of another listing,
- * or — on a hidden package — a member gating its own children), or null when
- * every listing is a valid member. Judged against ONE batched edge load (two
- * queries for the whole member list, never one per member); the rules and
- * their messages live in the shared {@link packageMemberError}. The one place
- * every package save (group form, add-listings, listing form/API, catalog
- * import) turns an unpackageable member into its user-facing message. */
+/** Return the first package membership error across `listings`, or null. */
 export const packageMembersError = async (
   listings: readonly { id: number; canPayMore: boolean; name: string }[],
   hideListings: boolean | undefined,
@@ -259,82 +217,6 @@ export const packageMembersError = async (
   return blocked[0] ?? null;
 };
 
-/** One group_listings row for a DUPLICATED group, resolving both the new group
- * and the cloned listing by the slug_index each was just inserted with, so the
- * whole clone (group + listings + memberships) runs as one batch — one
- * round-trip, atomic, and clear of the interactive-transaction round-trip guard.
- * Carries the source member's per-package `quantity`; the flat price override
- * lives in `listing_prices` and is copied separately (keyed to the new group). */
-export const cloneGroupMembershipStatement = (member: {
-  groupSlugIndex: BlindIndex;
-  listingSlugIndex: BlindIndex;
-  quantity: number;
-}): SqlStatement =>
-  insertInto(tables.group_listings, {
-    groupId: idOfSlug(tables.groups, member.groupSlugIndex),
-    listingId: idOfSlug(tables.listings, member.listingSlugIndex),
-    quantity: member.quantity,
-  });
-
-/** The id of the row that the same batch inserted with this slug index. The
- *  row is always there, and the NOT NULL column refuses a missing one. */
-const idOfSlug = (
-  table: typeof tables.groups | typeof tables.listings,
-  slugIndex: BlindIndex,
-): Expr<number> =>
-  valued(
-    from(table)
-      .where((row) => equal(row.slugIndex, slugIndex))
-      .scalar((row) => row.id),
-  );
-
-/**
- * Replace a listing's full set of group memberships (the listing-form
- * checkboxes). Rows for groups that remain are left untouched so their per-package
- * `quantity` (and the listing's `group`/`group_day` price overrides in
- * `listing_prices`, keyed by listing + group) survive; only newly-ticked groups
- * are inserted and unticked ones removed.
- */
-/** The DELETE/INSERT statements that move a listing from `current` to
- * `desired`. Rows and price overrides for groups in both stay. Shared by
- * {@link setListingGroups} and {@link setListingGroupsTx} so they cannot
- * drift. */
-const listingGroupDiffStatements = (
-  listingId: number,
-  current: Set<number>,
-  desired: Set<number>,
-) => {
-  const { added: toAdd, removed: toRemove } = membershipDiff(current, desired);
-  const statements: SqlStatement[] = [];
-  // At most three statements however many groups change, so the transactional
-  // path stays under the interactive round-trip guard.
-  if (toRemove.length > 0) {
-    statements.push(
-      deleteFrom(tables.group_listings).where({
-        groupId: toRemove,
-        listingId,
-      }),
-    );
-    // Drop the listing's package price overrides for the groups it is leaving —
-    // they live in listing_prices, not on the membership row, so they'd otherwise
-    // outlive the removal and resurrect on a re-add. Non-null: toRemove is
-    // non-empty inside this branch.
-    statements.push(removeGroupPricesStatement([listingId], toRemove)!);
-  }
-  statements.push(
-    ...insertingAll(
-      tables.group_listings,
-      toAdd.map((groupId) => ({ groupId, listingId })),
-      { or: "IGNORE" },
-    ),
-  );
-  return statements;
-};
-
-/** Read the listing's current group set, diff it against the wanted
- * `groupIds`, and run the change statements — through the caller's transaction
- * when given, else as its own batch — so the batch and transactional variants
- * can't drift. */
 const applyListingGroupDiff = async (
   listingId: number,
   groupIds: number[],
@@ -344,25 +226,23 @@ const applyListingGroupDiff = async (
     listingId,
     new Set(await listingGroups.getIds(listingId, tx)),
     new Set(groupIds),
+    removeGroupPricesStatement,
   );
   if (statements.length === 0) return;
   if (tx === undefined) await executeBatch(statements);
   else for (const statement of statements) await tx.execute(statement);
 };
 
-/** Replace a listing's whole group set (the listing-form checkboxes). */
 type SetListingGroups = (
   listingId: number,
   groupIds: number[],
 ) => Promise<void>;
 
+/** Replace a listing's whole group set in its own batch. */
 export const setListingGroups: SetListingGroups = (listingId, groupIds) =>
   applyListingGroupDiff(listingId, groupIds);
 
-/** Replace a listing's group memberships inside an existing write transaction,
- * so the change commits atomically with the listing row write (the admin API
- * create/update path). Mirrors {@link setListingGroups} but reads the current
- * set and runs each statement on the caller's `tx`. */
+/** Replace a listing's group memberships inside an open write transaction. */
 export const setListingGroupsTx = async (
   tx: TxScope,
   listingId: number,
@@ -379,11 +259,7 @@ export const setListingGroupsTx = async (
   await applyListingGroupDiff(listingId, groupIds, tx);
 };
 
-/**
- * Remove every listing from a group (used when the group is deleted), along with
- * the group's package price overrides — its flat `group` and per-day `group_day`
- * price rows key on the group id, so they'd otherwise outlive the deletion.
- */
+/** Remove every listing from a group and clear its package price overrides. */
 export const resetGroupListings = async (groupId: number): Promise<void> => {
   await groupListings.clear(groupId);
   for (const stmt of [
@@ -394,72 +270,13 @@ export const resetGroupListings = async (groupId: number): Promise<void> => {
   }
 };
 
-/** Correlated subquery projecting a membership row's flat package override from
- * the `group` dimension of `listing_prices` (the source of truth since the
- * `group_listings.package_price` column was retired). NULL when the member has no
- * override — exactly the old NULLable column's "charge the listing's own price".
- * `groupIdExpr` is the outer group id column (a `groupListing` alias is assumed). */
-const groupFlatPriceSubquery = (groupIdExpr: SqlStatement): SqlStatement =>
-  sql`(SELECT listingPrice.unit_price FROM listing_prices AS listingPrice
-      WHERE listingPrice.listing_id = groupListing.listing_id
-        AND listingPrice.price_type = ${sqlLiteral(PRICE_TYPE_GROUP)}
-        AND listingPrice.price_id = CAST(${groupIdExpr} AS TEXT)) AS packagePrice`;
-
-/**
- * Every membership row for a group, carrying its `packagePrice` override and
- * per-package `quantity`. A `null` `packagePrice` means "no override — use the
- * listing's own price", `0` means explicitly free in this package, and a
- * positive value overrides the price; `quantity` defaults to 1. The override is
- * read from the `group` dimension of `listing_prices`; `quantity` from the
- * membership row.
- */
+/** Read every membership row for one group with its package price override. */
 export const getGroupPackagePrices = async (
   groupId: number,
 ): Promise<GroupListing[]> =>
-  // A single group is the batched read with one id — a group with no
-  // membership rows is absent from the map, i.e. it has no member rows.
   (await getGroupPackagePricesByGroupIds([groupId])).get(groupId) ?? [];
 
-/** A package group's member rows projected into the two maps every consumer
- * needs (the booking flow, the webhook revalidation, the bookability gate, and
- * the test harness): `prices` keeps only members with a real override — a
- * positive price OR an explicit free `0`, dropping a `null` "no override" — while
- * `quantities` covers every member (default 1). Owning both here keeps the "what
- * counts as an override" rule in one place; callers destructure what they use. */
-export const packageMemberMaps = (
-  rows: readonly GroupListing[],
-): { prices: Map<number, number>; quantities: Map<number, number> } => ({
-  prices: new Map(
-    rows.flatMap((row) =>
-      row.packagePrice === null
-        ? []
-        : [[row.listingId, row.packagePrice] as const],
-    ),
-  ),
-  quantities: new Map(rows.map((row) => [row.listingId, row.quantity])),
-});
-
-/** What a package charges for its members: the flat override + quantity maps
- * ({@link packageMemberMaps}) and each customisable member's per-day overrides.
- * The shape the booking page, the webhook payload, and the payment
- * revalidation all price from. */
-export interface PackagePrices {
-  dayPrices: Map<number, Map<number, number>>;
-  prices: Map<number, number>;
-  quantities: Map<number, number>;
-}
-
-/** A package group's full pricing state: what it charges, plus the membership
- * rows those charges were read from (which listings are in the bundle). */
-export interface PackageMemberPricing extends PackagePrices {
-  rows: GroupListing[];
-}
-
-/** The full pricing state of SEVERAL package groups, keyed by group id, in two
- * reads however many groups are asked for — an order that books many packages
- * would otherwise spend two round-trips per package and eat the request's
- * subrequest budget. Every requested group is present; one with no membership
- * rows reads as empty maps. */
+/** Load full package pricing state for several groups in two queries. */
 export const loadPackageMemberPricingByGroupIds = async (
   groupIds: number[],
 ): Promise<Map<number, PackageMemberPricing>> => {
@@ -482,9 +299,7 @@ export const loadPackageMemberPricingByGroupIds = async (
   );
 };
 
-/** The membership rows for several groups in one query, keyed by group id, so a
- * list endpoint can hydrate every group's package members without a per-group
- * round-trip. Groups with no membership rows are absent from the map. */
+/** Load package membership rows for several groups in one query. */
 export const getGroupPackagePricesByGroupIds = async (
   groupIds: number[],
 ): Promise<Map<number, GroupListing[]>> =>
@@ -502,51 +317,7 @@ export const getGroupPackagePricesByGroupIds = async (
         (row) => row.groupId,
       );
 
-/** The statement that copies a source listing's per-package `quantity` onto a
- * freshly-duplicated listing's membership rows, for every package group they
- * share. Without this a duplicated package member would join with quantity 1,
- * silently changing the bundle's contents. The flat price override lives in
- * `listing_prices` and is copied by {@link copyPackageMemberOverridesTx}.
- * Regular (non-package) shared groups carry no override, so they are untouched. */
-const copyPackageOverridesStatement = (
-  sourceListingId: number,
-  newListingId: number,
-): SqlStatement => {
-  const sourceMemberships = () =>
-    from(tables.group_listings)
-      .as("sourceMembership")
-      .where({ listingId: sourceListingId });
-  return update(tables.group_listings, (clone) => ({
-    // The WHERE keeps only groups that the source is in, so one row is there.
-    quantity: valued<number>(
-      sourceMemberships()
-        .where((source) => equal(source.groupId, clone.groupId))
-        .scalar((source) => source.quantity),
-    ),
-  })).where((clone) => [
-    equal(clone.listingId, newListingId),
-    inQuery(
-      clone.groupId,
-      sourceMemberships().values((source) => source.groupId),
-    ),
-    inQuery(
-      clone.groupId,
-      from(tables.groups)
-        .where({ isPackage: 1 })
-        .values((group) => group.id),
-    ),
-  ]);
-};
-
-/** Copy the source's package overrides onto the duplicate's membership rows in
- * the SAME transaction that inserted them (the create write's `afterWrite`), so a
- * failure rolls the whole duplicate back rather than leaving a live member at the
- * default price. The flat `group` and per-day `group_day` price rows are copied
- * only for package groups the NEW listing actually joined (the duplicate form may
- * untick some of the source's groups) — scoping each source row's encoded group
- * to the clone's `group_listings`, exactly as the quantity copy does. Otherwise a
- * copied override for a non-joined group would lurk invisibly and resurrect the
- * source's price if the clone were later added to that package. */
+/** Copy package quantities and price overrides onto a duplicated listing. */
 export const copyPackageMemberOverridesTx = async (
   tx: TxScope,
   sourceListingId: number,
@@ -555,73 +326,9 @@ export const copyPackageMemberOverridesTx = async (
   await tx.execute(
     copyPackageOverridesStatement(sourceListingId, newListingId),
   );
-  await tx.execute(
-    sql`INSERT INTO listing_prices (listing_id, price_type, price_id, unit_price)
-          SELECT ${newListingId}, sourcePrice.price_type, sourcePrice.price_id, sourcePrice.unit_price
-            FROM listing_prices AS sourcePrice
-           WHERE sourcePrice.listing_id = ${sourceListingId}
-             AND sourcePrice.price_type IN (${PRICE_TYPE_GROUP}, ${PRICE_TYPE_GROUP_DAY})
-              AND EXISTS (
-                SELECT 1 FROM group_listings AS groupListing
-                 WHERE groupListing.listing_id = ${newListingId}
-                   AND ((sourcePrice.price_type = ${PRICE_TYPE_GROUP}
-                           AND sourcePrice.price_id = CAST(groupListing.group_id AS TEXT))
-                     OR (sourcePrice.price_type = ${PRICE_TYPE_GROUP_DAY}
-                           AND sourcePrice.price_id LIKE (groupListing.group_id || '/%')))
-              )`,
-  );
+  await tx.execute(copyPackagePricesStatement(sourceListingId, newListingId));
 };
 
-/** Reset-every-member-to-default-quantity statement (quantity 1). The flat price
- * overrides are cleared separately via {@link groupFlatPriceStatements}. */
-const clearMembersStatement = (groupId: number) =>
-  update(tables.group_listings, { quantity: 1 }).where({ groupId });
-
-/** The single CASE-UPDATE that applies each valid member's `quantity`, resetting
- * every other member to the default (quantity 1) via the ELSE branch. One
- * statement regardless of size, staying clear of the round-trip guard. The flat
- * price overrides ride {@link groupFlatPriceStatements}, per-day overrides
- * {@link groupDayPriceStatements}. */
-const memberQuantityStatement = (
-  groupId: number,
-  valid: PackageMemberInput[],
-): SqlStatement =>
-  update(tables.group_listings, (member) => ({
-    quantity: when(
-      valid.map(({ listingId, quantity }) => [
-        equal(member.listingId, listingId),
-        quantity ?? 1,
-      ]),
-      1,
-    ),
-  })).where({ groupId });
-
-/** Keep only the submitted members that are CURRENT members of the group, so a
- * stale or crafted id is ignored rather than wiping real overrides, and collapse
- * duplicate `listing_id` entries (last one wins). The JSON API accepts an array,
- * so a client can send the same member twice; the price-row builders emit one row
- * per entry, and two rows for the same (listing, group) would abort on the unique
- * index (the retired CASE-update `package_price` path silently took the last). */
-const validMembers = (
-  members: PackageMemberInput[],
-  currentIds: Set<number>,
-): PackageMemberInput[] => [
-  ...new Map(
-    members
-      .filter((m) => currentIds.has(m.listingId))
-      .map((m) => [m.listingId, m] as const),
-  ).values(),
-];
-
-/**
- * Apply package-member overrides via the caller-supplied reader and runner, so
- * the batch and transactional variants share one decision tree. An explicit
- * empty array clears all overrides; a non-empty list that matches no current
- * member is a no-op (it isn't treated as "clear all"). Both the flat `group` and
- * per-day `group_day` price rows are full-replaced in the same pass
- * ({@link groupFlatPriceStatements} / {@link groupDayPriceStatements}) so the
- * price table always matches the members it was saved with.
- */
 const applyPackageMembers = async (
   groupId: number,
   members: PackageMemberInput[],
@@ -649,12 +356,7 @@ const applyPackageMembers = async (
   await applyMembers(memberQuantityStatement(groupId, valid), valid);
 };
 
-/** Set a group's package member overrides — the flat `group` price rows in
- * `listing_prices` plus the per-package `quantity` on the membership rows. Pass
- * `tx` to run inside an existing write transaction (the admin API update path, so the
- * overrides commit atomically with the group row write); omit it to run as the
- * function's own statements. See {@link applyPackageMembers} for the
- * partial-update rules. */
+/** Set a group's package member quantities and price overrides. */
 export const setGroupPackageMembers = (
   groupId: number,
   members: PackageMemberInput[],
@@ -669,22 +371,13 @@ export const setGroupPackageMembers = (
     tx ? (stmt) => tx.execute(stmt) : (stmt) => execute(stmt),
   );
 
-/** Set the `active` flag on every listing in a group, optionally inside an
- * existing write transaction. Returns the number of listings affected. */
+/** Set the `active` flag on every listing in `groupId`, returning affected rows. */
 export const setGroupListingsActive = async (
   groupId: number,
   active: boolean,
   tx?: TxScope,
 ): Promise<number> => {
-  const statement = update(tables.listings, { active: active ? 1 : 0 }).where(
-    (listing) =>
-      inQuery(
-        listing.id,
-        from(tables.group_listings)
-          .where({ groupId })
-          .values((member) => member.listingId),
-      ),
-  );
+  const statement = setGroupListingsActiveStatement(groupId, active);
   const result =
     tx === undefined ? await execute(statement) : await tx.execute(statement);
   return result.rowsAffected;

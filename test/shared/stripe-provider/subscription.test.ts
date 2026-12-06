@@ -117,8 +117,8 @@ describeStripe("Stripe subscription checkout", () => {
             price_data: {
               currency: "gbp",
               product_data: {
-                description: "Tickets (x2)",
-                name: "Ticket: Club",
+                description: "Items (x2)",
+                name: "Item: Club",
               },
               recurring: { interval: "month" },
               unit_amount: 1200,

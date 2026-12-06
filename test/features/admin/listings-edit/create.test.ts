@@ -25,7 +25,7 @@ import {
   testCsrfToken,
 } from "#test-utils/session.ts";
 
-const DATE_REQUIRED = "A date is required for one-off events";
+const DATE_REQUIRED = "A date is required for one-off listings";
 
 const oneOffForm = (name: string, date: string) => ({
   ...buildCreateListingForm(

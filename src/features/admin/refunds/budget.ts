@@ -1,4 +1,4 @@
-import { DATABASE_MAX_ATTEMPTS } from "#db/client.ts";
+import { DATABASE_MAX_ATTEMPTS } from "#db/busy-error.ts";
 import {
   paymentReferencesByIndex,
   type TaggedRefundPaymentReference,
@@ -20,13 +20,13 @@ export type RefundBudgetAudience = "bulk" | "single";
 export type RefundReadinessAction = "refund" | "refresh";
 
 export const REFUND_BUDGET_MESSAGES = {
-  bulk: "This run has too many payments to refund at once. Refund fewer attendees at a time.",
+  bulk: "This run has too many payments to refund at once. Refund fewer customers at a time.",
   single:
-    "This attendee has too many payments to refund in one go. Refund them from the provider dashboard.",
+    "This customer has too many payments to refund in one go. Refund them from the provider dashboard.",
 } satisfies Record<RefundBudgetAudience, string>;
 
 export const REFRESH_BUDGET_MESSAGE =
-  "This attendee has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.";
+  "This customer has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.";
 
 type ProviderCallPlan = {
   readonly judgmentReads: number;

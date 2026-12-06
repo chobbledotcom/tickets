@@ -233,6 +233,7 @@ describe("the image picker template", () => {
 
     await submit(picker);
     expect(picker.submit.disabled).toBe(true);
+    expect(picker.submit.getAttribute("aria-busy")).toBe("true");
     closeControl(dialog).click();
     expect(dialog.open).toBe(true);
     pressEscape(dialog);
@@ -245,6 +246,7 @@ describe("the image picker template", () => {
     expect(changes).toBe(1);
     expect(nameInput(picker).value).toBe("");
     expect(picker.submit.disabled).toBe(false);
+    expect(picker.submit.getAttribute("aria-busy")).toBeNull();
     closeControl(dialog).click();
     expect(dialog.open).toBe(false);
   });

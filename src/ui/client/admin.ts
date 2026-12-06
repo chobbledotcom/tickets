@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Admin page behaviors - bundled by build-static-assets.ts for strict CSP.
@@ -20,7 +21,10 @@ import { initQuestionVisibility } from "./admin/custom-question-visibility.ts";
 import { initDuplicatePreview } from "./admin/duplicate-preview.ts";
 import { initDurationWarning } from "./admin/duration-warning.ts";
 import { initFillDefaultTemplate } from "./admin/fill-default-template.ts";
-import { initFormSubmitDisable } from "./admin/form-submit-disable.ts";
+import {
+  initFormSubmitDisable,
+  initNavigationLoading,
+} from "./admin/form-submit-disable.ts";
 import { initGuideVideoLinks } from "./admin/guide-video.ts";
 import { initIframeScrollIntoView } from "./admin/iframe-scroll-into-view.ts";
 import { initImageLibrary } from "./admin/image-library.ts";
@@ -69,6 +73,7 @@ initMarkdownPreview();
 initMarkdownEditorLoader();
 initLogisticsMapLoader();
 initFormSubmitDisable();
+initNavigationLoading();
 initLogoutDataClear();
 initQuestionVisibility();
 initChildRequired();

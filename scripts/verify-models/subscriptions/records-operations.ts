@@ -24,10 +24,12 @@ import { t } from "#i18n";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
-  conflictBookingEntries,
-  validateAttendeeMergeDecision,
 } from "#shared/merge/attendee-merge.ts";
 import type { AttendeeMergeDecisionInput } from "#shared/merge/attendee-merge-types.ts";
+import {
+  conflictBookingEntries,
+  validateAttendeeMergeDecision,
+} from "#shared/merge/diff-rules.ts";
 import {
   type SubscriptionPlan,
   SubscriptionStatusSchema,

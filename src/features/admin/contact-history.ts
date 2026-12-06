@@ -14,7 +14,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import {
   type ContactRecord,
   fromContactHashParam,
-  getContactRecordOrRepair,
+  getContactRecord,
   saveContactRecord,
 } from "#db/contact-preferences.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
@@ -35,11 +35,6 @@ import {
   ContactHistoryForm,
   ContactHistoryProse,
 } from "#templates/admin/contact-history.tsx";
-
-/** Load the record for the editor, tolerating a corrupt stats blob. This
- * editor is the repair path, so a decryption failure must not lock the
- * operator out. */
-const loadForRepair = getContactRecordOrRepair("contact history editor");
 
 /** Read one editable counter as a non-negative integer (blank/garbage → 0). */
 const nonNegativeInt = (form: FormParams, field: string): number =>
@@ -71,7 +66,7 @@ const loadContactHistoryEntity = async (
   hmac: string,
 ): Promise<ContactHistoryEntity> => ({
   hmac,
-  record: await loadForRepair(
+  record: await getContactRecord(
     fromContactHashParam(hmac),
     await requireRequestPrivateKey(),
   ),
@@ -118,7 +113,7 @@ const handleContactHistoryPost: TypedRouteHandler<
     async (session, form) => {
       const pk = await requireRequestPrivateKey();
       const hash = fromContactHashParam(hmac);
-      const current = await loadForRepair(hash, pk);
+      const current = await getContactRecord(hash, pk);
       const updated = recordFromForm(form, current);
       if (updated.adminNotes.length > MAX_TEXTAREA_LENGTH) {
         await addPageImageUrls([updated.adminNotes]);

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure validators and small field builders shared across the form-field modules.
  *

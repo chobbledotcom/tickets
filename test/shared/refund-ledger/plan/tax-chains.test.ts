@@ -342,7 +342,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     );
     await expectFlashRedirect(
       `/admin/ledger/entries/${charge.id}/edit?return_url=%2Fadmin%2Fledger`,
-      "This booking was refunded, so its taxed charges cannot change.",
+      "This order was refunded, so its taxed charges cannot change.",
       false,
     )(response);
     expect(

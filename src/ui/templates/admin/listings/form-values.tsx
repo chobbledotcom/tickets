@@ -1,6 +1,6 @@
+// effects: pure
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import {
   booleanToCheckbox,
@@ -27,27 +27,34 @@ const formatDatetimeLocal = (iso: string | null): string | null =>
 export const renderDayPricesFieldset = (listing?: ListingWithCount): string => {
   const max = listing ? clampDurationDays(listing.durationDays) : 1;
   const prices = listing?.dayPrices ?? {};
-  const rows = Array.from({ length: max }, (_, i) => i + 1)
-    .map((n) => {
-      const stored = prices[n];
-      const value = stored !== undefined ? toMajorUnits(stored) : "";
-      return (
-        `<label>${t("listings_table.day_price_row_label", { n })}` +
-        `<input type="text" inputmode="decimal" name="dayPrice${n}" ` +
-        `value="${escapeHtml(value)}" pattern="${moneyPattern()}" ` +
-        `placeholder="${t("listings_table.day_price_placeholder")}" title="${t(
-          "listings_table.day_price_input_title",
-        )}" />` +
-        "</label>"
-      );
-    })
-    .join("");
-  return (
-    `<fieldset data-day-prices id="day-prices">` +
-    `<legend>${t("listings_table.day_prices_legend")}</legend>` +
-    `<p><small>${t("listings_table.day_prices_help")}</small></p>` +
-    rows +
-    "</fieldset>"
+  const pattern = moneyPattern();
+  const placeholder = t("listings_table.day_price_placeholder");
+  const title = t("listings_table.day_price_input_title");
+  return String(
+    <fieldset data-day-prices id="day-prices">
+      <legend>{t("listings_table.day_prices_legend")}</legend>
+      <p>
+        <small>{t("listings_table.day_prices_help")}</small>
+      </p>
+      {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
+        const stored = prices[n];
+        const value = stored !== undefined ? toMajorUnits(stored) : "";
+        return (
+          <label>
+            {t("listings_table.day_price_row_label", { n })}
+            <input
+              inputmode="decimal"
+              name={`dayPrice${n}`}
+              pattern={pattern}
+              placeholder={placeholder}
+              title={title}
+              type="text"
+              value={value}
+            />
+          </label>
+        );
+      })}
+    </fieldset>,
   );
 };
 

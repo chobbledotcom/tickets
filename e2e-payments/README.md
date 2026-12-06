@@ -42,7 +42,8 @@ runner (`runSpecs`). Each scenario in the Feature file gets:
 
 1. a fresh file-backed app database;
 2. a new real `src/index.ts` child process;
-3. a new tunnel for paid providers (or the local URL for free);
+3. a route on the job's shared tunnel for paid providers, or the local URL for
+   free.
 4. one browser process with separate authenticated owner and cookie-free visitor
    browser contexts (a second owner context for the stale-form race);
 5. a unique run identity (booker email, listing names, owner credentials — never
@@ -58,7 +59,7 @@ Given/When steps rather than disappearing into hooks.
 `e2e-payments/specs/live-payment-providers.feature` is the human contract: each
 Rule names one safe-durable result, and every step states a visible outcome.
 
-The nine scenarios:
+The fourteen rules:
 
 - **free-booking-once** — the no-provider journey proves setup, the public form
   and the admin assertions work before a third-party provider is involved.
@@ -89,6 +90,23 @@ The nine scenarios:
   owner's log records no assignment incident.
 - **complex-order-<provider>** — a package, member, and plain listing booked in
   one order, with per-listing income verified.
+- **stripe-subscription-lifecycle** — a visitor buys two units of a monthly
+  subscription through Stripe Checkout in subscription mode. The app records
+  the trial subscription for two units, blocks attendee deletion while live,
+  and cancels the subscription on Stripe without refunding when the owner
+  cancels it.
+- **stripe-subscription-invalidated** — the owner changes the price while a
+  visitor pays for a subscription. The webhook cancels the live Stripe
+  subscription first, refunds today's charge, and retains a zero-quantity row.
+- **sealed-questions-<provider>** — booking, listing, and per-ticket free-text
+  answers travel through a sealed checkout order without plaintext PII in
+  storage. Settlement reseals the row into a compact receipt while replay still
+  works, and lowering quantity raises a hidden-answers warning until deleted.
+- **stripe-lost-sealed-order / square-lost-sealed-order** — a paid checkout
+  whose sealed bundle disappears before settlement refuses to auto-refund and
+  records one deduplicated lost-order system note on the listing.
+- **stripe-cancel-sealed-checkout** — cancelling before payment offers a retry
+  link while the sealed bundle exists and drops it once the bundle is gone.
 
 Square's sandbox has no hosted buyer card page, so its driver completes the
 payment through the Payments API before the browser follows the real app return

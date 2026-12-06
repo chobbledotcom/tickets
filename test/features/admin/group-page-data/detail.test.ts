@@ -159,7 +159,7 @@ describeWithEnv(
         );
 
         const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
-        assertStringIncludes(html, "isn't currently bookable");
+        assertStringIncludes(html, "isn't currently for sale");
         assert(!html.includes("/ticket/sold-out-pkg"));
       });
 
@@ -290,7 +290,7 @@ describeWithEnv(
         const html = await expectHtmlResponse(
           response,
           200,
-          "isn't currently bookable",
+          "isn't currently for sale",
         );
         assert(!html.includes(`/ticket/${group.slug}`));
         assert(!html.includes(`embed-script-${group.id}`));

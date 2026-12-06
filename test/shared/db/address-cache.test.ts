@@ -51,9 +51,10 @@ describeWithEnv("address cache", { db: true }, () => {
   test("rejects invalid address shapes before storing them", async () => {
     const index = await computeAddressSearchIndex("easypostcodes", "BAD");
     await expect(
-      storeCachedAddresses(index, [
-        { lat: "1", line: "Missing longitude" },
-      ] as unknown as Parameters<typeof storeCachedAddresses>[1]),
+      storeCachedAddresses(
+        index,
+        JSON.parse('[{"lat":"1","line":"Missing longitude"}]'),
+      ),
     ).rejects.toThrow("Invalid value for stored JSON in address_cache.results");
   });
 
@@ -95,9 +96,7 @@ describeWithEnv("address cache", { db: true }, () => {
     // nothing for up to the whole cache window, so the next lookup re-fetches
     // the postcode with coordinates and overwrites the row instead.
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
-    await storeCachedAddresses(index, [
-      "Legacy Address Line",
-    ] as unknown as Parameters<typeof storeCachedAddresses>[1]);
+    await storeCachedAddresses(index, JSON.parse('["Legacy Address Line"]'));
     expect(await getCachedAddresses(index)).toBeNull();
   });
 

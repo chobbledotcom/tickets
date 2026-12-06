@@ -95,7 +95,7 @@ describe("adminQuestionsPage", () => {
       '<a class="guide-link" href="/admin/guide#questions">',
       // The label is the guide section heading, in its own <span> after the
       // icon. A blank label would still leave the anchor above.
-      "<span>Booking questions guide</span>",
+      "<span>Checkout questions guide</span>",
     ]);
   });
 

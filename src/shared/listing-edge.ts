@@ -11,7 +11,7 @@ import { clampDurationDays, type DayPricedListing } from "#types";
  *  defaulted the way the form layer does. Shared by the edge-compatibility shape
  *  and the catalog import's member-price check so the defaults never drift. */
 export const dayPriceFieldsFromInput = (
-  input: ListingInput,
+  input: Pick<ListingInput, "customisableDays" | "dayPrices" | "durationDays">,
 ): DayPricedListing => ({
   customisableDays: input.customisableDays ?? false,
   dayPrices: input.dayPrices ?? {},
@@ -22,7 +22,17 @@ export const dayPriceFieldsFromInput = (
  *  shape for the row it becomes. Default each optional field as the form layer
  *  does. */
 export const listingInputToEdge = (
-  input: ListingInput,
+  input: Pick<
+    ListingInput,
+    | "assignBuiltSite"
+    | "customisableDays"
+    | "dayPrices"
+    | "durationDays"
+    | "listingType"
+    | "minQuantity"
+    | "monthsPerUnit"
+    | "name"
+  >,
   id: number,
 ): EdgeListing => ({
   ...dayPriceFieldsFromInput(input),

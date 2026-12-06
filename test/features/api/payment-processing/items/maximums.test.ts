@@ -112,7 +112,7 @@ describeWithEnv("paid item validation — maximums", { db: true }, () => {
     );
     expect(failureResult(result)).toEqual({
       detail: undefined,
-      error: "Sorry, Two paths sells at most 3 tickets per booking.",
+      error: "Sorry, Two paths sells at most 3 per order.",
       refunded: true,
       status: 410,
       success: false,
@@ -168,7 +168,7 @@ describeWithEnv("paid item validation — maximums", { db: true }, () => {
     );
     expect(failureResult(result)).toEqual({
       detail: undefined,
-      error: "Sorry, Side Sale sells at most 1 ticket per booking.",
+      error: "Sorry, Side Sale sells at most 1 per order.",
       refunded: true,
       status: 410,
       success: false,

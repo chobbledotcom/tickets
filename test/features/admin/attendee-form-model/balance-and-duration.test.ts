@@ -50,7 +50,7 @@ describe("attendeeBalanceNotice", () => {
 
   test("warns when a paid status still owes money", () => {
     expect(attendeeBalanceNotice(paid, 500, 1000, 500)).toEqual({
-      message: "This attendee is in a paid status but still owes £5.",
+      message: "This customer is in a paid status but still owes £5.",
       tone: "warning",
     });
   });
@@ -90,7 +90,7 @@ describe("attendeeBalanceNotice", () => {
 
   test("warns when a paid status owes a single unit", () => {
     expect(attendeeBalanceNotice(paid, 1, 1000, 999)).toEqual({
-      message: "This attendee is in a paid status but still owes £0.01.",
+      message: "This customer is in a paid status but still owes £0.01.",
       tone: "warning",
     });
   });

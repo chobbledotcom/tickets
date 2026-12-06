@@ -391,7 +391,10 @@ Then(
     original: string,
   ) {
     return checkMergedListing(this, listingName, kept, (page, prefix) =>
-      assertStringIncludes(page, `${prefix} ${original} No longer booked`),
+      assertStringIncludes(
+        page,
+        `${prefix} ${original} No longer in the order`,
+      ),
     );
   },
 );

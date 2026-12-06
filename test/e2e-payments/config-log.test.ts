@@ -175,6 +175,13 @@ const SNAPSHOT_FIELDS: readonly SnapshotField[] = [
     unset: 45_000,
   },
   {
+    field: "ntfyUrl",
+    key: "NTFY_URL",
+    kind: "text",
+    probe: "probe-ntfy",
+    unset: undefined,
+  },
+  {
     field: "paymentConfirmTimeoutMs",
     key: "E2E_PAYMENT_CONFIRM_TIMEOUT_MS",
     kind: "num",

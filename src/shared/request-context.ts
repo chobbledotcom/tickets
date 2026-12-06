@@ -10,7 +10,7 @@
  * accessors fall back to the ambient default and mutators write nothing.
  */
 
-import type { QueryLogState } from "#db/query-log.ts";
+import type { QueryLogState } from "#db/query-log-read.ts";
 import type { AuditState } from "#db/settings-audit.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
@@ -61,7 +61,7 @@ export type RequestStore = {
   adminFooter?: AdminFooterState;
   /** Promises that must settle before the response is sent, allocated by the
    * first queue call (src/shared/pending-work.ts). */
-  pending?: Promise<unknown>[];
+  pending?: PromiseLike<unknown>[];
   /** This request's effective domain, written by the pipeline's domain
    * seeding (src/shared/config.ts). Unset until the request seeds it, so
    * reads fall back instead of carrying another request's domain. */

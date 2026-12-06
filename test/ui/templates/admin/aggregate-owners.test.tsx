@@ -51,7 +51,7 @@ describe("aggregateRecalculatePage", () => {
         "Recalculate: Workshop",
         `action="/admin/listings/recalculate/${listing.id}"`,
         "Current",
-        "From attendee data",
+        "From customer data",
         "Compare the stored listing totals",
         "Save recalculated totals",
         'class="table-scroll"',
@@ -125,7 +125,7 @@ describe("aggregateRecalculatePage", () => {
         'class="active" href="/admin/questions"',
         "Compare the stored selection total",
         '<div class="table-scroll">',
-        // Current (stored) and recalculated (from attendee answers) columns.
+        // Current (stored) and recalculated (from customer answers) columns.
         "<td>7</td>",
         "<td>5</td>",
         'name="recalculateFields"',
@@ -167,7 +167,7 @@ describe("RunningTotalsSection", () => {
         'value="7"',
         'name="usageCount"',
         'value="3"',
-        '<a href="/admin/modifiers/recalculate/1">Recalculate from attendee data</a>',
+        '<a href="/admin/modifiers/recalculate/1">Recalculate from customer data</a>',
       ]);
       // The money total is projected from the ledger, not a running-totals field.
       assert(!html.includes('name="totalRevenue"'));
@@ -190,13 +190,13 @@ describe("RunningTotalsSection", () => {
       );
       expectIncludesAll(html, [
         '<fieldset class="listing-section">',
-        "Listing running totals do not match attendee rows.",
-        "Expected values come from attendee rows.",
+        "Listing running totals do not match customer records.",
+        "Expected values come from customer records.",
         '<a href="/admin/listings/recalculate/4">Review and recalculate totals</a>',
         // booked_quantity drifted (expected 4, got 9); tickets_count matched.
-        "<strong>Total attendees ever</strong>: expected <strong>4</strong>, got <strong>9</strong>",
+        "<strong>Total quantity ever</strong>: expected <strong>4</strong>, got <strong>9</strong>",
       ]);
-      assert(!html.includes("<strong>Total ticket records</strong>"));
+      assert(!html.includes("<strong>Total sales records</strong>"));
     });
   });
 
@@ -216,8 +216,8 @@ describe("RunningTotalsSection", () => {
       );
       expectIncludesAll(html, [
         "<legend>Selection total</legend>",
-        "Answer selection total does not match attendee answers.",
-        "Recalculate from attendee data",
+        "Answer selection total does not match customer answers.",
+        "Recalculate from customer data",
       ]);
       assert(!html.includes("Review and recalculate total"));
       assert(!html.includes("/recalculate"));
@@ -237,10 +237,10 @@ describe("AggregateMismatchRow", () => {
 
     expectIncludesAll(html, [
       "<th>Running total check</th>",
-      "Listing running totals do not match attendee rows.",
+      "Listing running totals do not match customer records.",
       `/admin/listings/recalculate/${listing.id}`,
       "Review and recalculate totals",
-      "<strong>Total attendees ever</strong>: expected <strong>4</strong>, got <strong>9</strong>",
+      "<strong>Total quantity ever</strong>: expected <strong>4</strong>, got <strong>9</strong>",
     ]);
   });
 

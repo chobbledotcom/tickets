@@ -37,13 +37,6 @@
     "wordy": 1,
     "participle": 1
   },
-  "src/features/auth.ts": {
-    "long-sentence": 10,
-    "wordy": 4,
-    "semicolon": 3,
-    "contraction": 2,
-    "banned-modal": 5
-  },
   "src/features/checkin.ts": {
     "long-sentence": 3,
     "banned-modal": 3,
@@ -205,9 +198,8 @@
     "semicolon": 1
   },
   "src/shared/address-lookup/easypostcodes.ts": {
-    "long-sentence": 2,
+    "long-sentence": 1,
     "semicolon": 1,
-    "contraction": 1,
     "wordy": 1
   },
   "src/shared/admin-surface.ts": {
@@ -349,7 +341,6 @@
     "wordy": 2
   },
   "src/shared/contact-form.ts": {
-    "banned-modal": 1,
     "contraction": 1,
     "long-sentence": 1,
     "semicolon": 1
@@ -481,13 +472,6 @@
     "semicolon": 4,
     "contraction": 1
   },
-  "src/shared/db/attendees/servicing.ts": {
-    "long-sentence": 17,
-    "semicolon": 6,
-    "contraction": 6,
-    "banned-modal": 6,
-    "participle": 1
-  },
   "src/shared/db/attendees/update.ts": {
     "long-sentence": 2,
     "semicolon": 2
@@ -532,18 +516,10 @@
     "semicolon": 1,
     "banned-modal": 1
   },
-  "src/shared/db/client.ts": {
-    "semicolon": 8,
-    "long-sentence": 11,
-    "contraction": 1,
-    "banned-modal": 7,
-    "present-perfect": 1
-  },
   "src/shared/db/contact-preferences.ts": {
     "semicolon": 2,
-    "long-sentence": 4,
-    "participle": 1,
-    "wordy": 1
+    "long-sentence": 2,
+    "participle": 1
   },
   "src/shared/db/contact-tokens.ts": {
     "long-sentence": 1
@@ -552,14 +528,6 @@
     "long-sentence": 2,
     "banned-modal": 2,
     "semicolon": 1
-  },
-  "src/shared/db/groups.ts": {
-    "long-sentence": 22,
-    "banned-modal": 9,
-    "present-perfect": 1,
-    "wordy": 1,
-    "semicolon": 12,
-    "contraction": 5
   },
   "src/shared/db/groups/candidates.ts": {
     "long-sentence": 2,
@@ -651,13 +619,6 @@
   "src/shared/db/migrations/runner.ts": {
     "long-sentence": 7,
     "semicolon": 2
-  },
-  "src/shared/db/migrations/schema-sync.ts": {
-    "long-sentence": 5,
-    "contraction": 3,
-    "banned-modal": 3,
-    "semicolon": 4,
-    "participle": 1
   },
   "src/shared/db/migrations/schema/listing-aggregates.ts": {
     "long-sentence": 2,
@@ -781,10 +742,9 @@
     "present-perfect": 1
   },
   "src/shared/db/query-log.ts": {
-    "long-sentence": 8,
-    "banned-modal": 7,
-    "semicolon": 4,
-    "contraction": 1,
+    "long-sentence": 5,
+    "banned-modal": 5,
+    "semicolon": 3,
     "wordy": 1
   },
   "src/shared/db/query.ts": {
@@ -1016,12 +976,6 @@
   "src/shared/merge/attendee-merge-types.ts": {
     "long-sentence": 1,
     "semicolon": 3
-  },
-  "src/shared/merge/attendee-merge.ts": {
-    "long-sentence": 15,
-    "semicolon": 4,
-    "banned-modal": 3,
-    "participle": 1
   },
   "src/shared/order-select.ts": {
     "contraction": 2,
@@ -1327,8 +1281,8 @@
     "contraction": 3
   },
   "src/shared/tables/column.ts": {
-    "long-sentence": 2,
     "banned-modal": 1,
+    "long-sentence": 1,
     "semicolon": 2,
     "wordy": 5
   },
@@ -1560,7 +1514,7 @@
     "banned-modal": 2
   },
   "src/ui/templates/admin/entity-pages.tsx": {
-    "long-sentence": 3,
+    "long-sentence": 2,
     "banned-modal": 1,
     "semicolon": 2,
     "contraction": 1,
@@ -1574,9 +1528,6 @@
   "src/ui/templates/admin/group-actions.tsx": {
     "long-sentence": 4,
     "semicolon": 2
-  },
-  "src/ui/templates/admin/guide/tickets.tsx": {
-    "long-sentence": 1
   },
   "src/ui/templates/admin/ledger.tsx": {
     "long-sentence": 6,

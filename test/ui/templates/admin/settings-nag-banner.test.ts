@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { getSettingsNagItems } from "#shared/settings-nags.ts";
+import { getSettingsNagItems } from "#shared/settings/nags.ts";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

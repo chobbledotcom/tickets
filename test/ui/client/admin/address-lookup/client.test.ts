@@ -155,8 +155,9 @@ describe("address lookup client", () => {
     expect(status.hidden).toBe(true);
   });
 
-  test("shows the searching message while the lookup is in flight", async () => {
-    using _fetch = stubFetch(() => new Promise<Response>(() => {}));
+  test("shows the searching message and busy button while the lookup is in flight", async () => {
+    const hold = Promise.withResolvers<Response>();
+    using _fetch = stubFetch(() => hold.promise);
     const { findButton, searchInput, status } = setup();
     searchInput.value = "SW1A 2AA";
 
@@ -165,6 +166,14 @@ describe("address lookup client", () => {
 
     expect(status.textContent).toBe("Searching…");
     expect(status.hidden).toBe(false);
+    expect(findButton.disabled).toBe(true);
+    expect(findButton.getAttribute("aria-busy")).toBe("true");
+
+    hold.resolve(jsonResponse({ addresses: ["10 Downing Street"] }));
+    await flush();
+
+    expect(findButton.disabled).toBe(false);
+    expect(findButton.getAttribute("aria-busy")).toBeNull();
   });
 
   test("an error response that still carries addresses is an error", async () => {

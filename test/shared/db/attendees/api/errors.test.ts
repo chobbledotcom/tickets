@@ -34,7 +34,7 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Book at least one listing",
+          "Add at least one listing",
           "No Lines",
         );
       });
@@ -64,7 +64,7 @@ describeWithEnv(
           ]),
         });
         // "abc" parses to no quantity, so nothing is booked.
-        await expectHtmlResponse(response, 200, "Book at least one listing");
+        await expectHtmlResponse(response, 200, "Add at least one listing");
         expect((await getAttendeesRaw(event.id)).length).toBe(0);
       });
 
@@ -150,7 +150,7 @@ describeWithEnv(
             ]),
           },
         );
-        await expectHtmlResponse(response, 200, "Book at least one listing");
+        await expectHtmlResponse(response, 200, "Add at least one listing");
         // The existing booking is untouched (no_lines short-circuits the diff).
         expect((await getAttendeesRaw(event.id)).length).toBe(1);
       });
@@ -193,7 +193,7 @@ describeWithEnv(
       test("GET edit page for attendee with no bookings renders with no questions", async () => {
         const { attendee } = await attendeeWithoutBookings("Orphan");
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
-        await expectHtmlResponse(response, 200, "Attendee: Orphan");
+        await expectHtmlResponse(response, 200, "<h1>Orphan</h1>");
       });
 
       test("POST edit for attendee with no bookings re-renders with no_lines error", async () => {
@@ -202,7 +202,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           { name: "Orphan" },
         );
-        await expectHtmlResponse(response, 200, "Book at least one listing");
+        await expectHtmlResponse(response, 200, "Add at least one listing");
       });
     });
   },

@@ -125,7 +125,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
 
     const body = await fetchTicketBody(`${tokenA}+${tokenB}`);
     expectIncludesAll(body, [
-      "2 Tickets",
+      "2 items",
       `/t/${tokenA}/svg`,
       `/t/${tokenB}/svg`,
       "Kit Bag",

@@ -1,8 +1,10 @@
 import { readFile } from "node:fs/promises";
 import {
   After,
+  AfterAll,
   AfterStep,
   Before,
+  BeforeAll,
   type ITestCaseHookParameter,
   setDefaultTimeout,
   setWorldConstructor,
@@ -23,13 +25,56 @@ import { config, needsTunnel, providerSecrets } from "#e2e/config.ts";
 import { log, warn } from "#e2e/log.ts";
 import { providers } from "#e2e/providers/index.ts";
 import { startAppServer } from "#e2e/server.ts";
-import { CANNED_BUNNY_CASES, type LiveCaseId } from "#e2e/targets.ts";
-import { noTunnel, startTunnel } from "#e2e/tunnel.ts";
+import {
+  CANNED_BUNNY_CASES,
+  type LiveCaseId,
+  parseLiveTarget,
+} from "#e2e/targets.ts";
+import {
+  noTunnel,
+  type SharedTunnel,
+  startSharedTunnel,
+  type Tunnel,
+} from "#e2e/tunnel.ts";
 import { LiveWorld } from "./world.ts";
 
 setDefaultTimeout(config.stepTimeoutMs);
 
 setWorldConstructor(LiveWorld);
+
+/** One shared cloudflared tunnel for all paid scenarios in this job. */
+// single-assignment-ignore: holds job-wide shared tunnel across hooks
+let sharedTunnel: SharedTunnel | null = null;
+
+BeforeAll({ timeout: config.startupTimeoutMs }, async () => {
+  const target = parseLiveTarget(process.env.E2E_PROVIDER);
+  if (needsTunnel(target)) {
+    sharedTunnel = await startSharedTunnel();
+  }
+});
+
+AfterAll({ timeout: config.teardownTimeoutMs }, async () => {
+  const active = sharedTunnel;
+  sharedTunnel = null;
+  if (active) await active.stop();
+});
+
+/** Attach this scenario's server to the job-wide shared tunnel. */
+const attachScenarioTunnel = async (serverPort: number): Promise<Tunnel> => {
+  if (sharedTunnel === null) {
+    throw new Error("shared tunnel was not started before the scenario ran");
+  }
+  const active = sharedTunnel;
+  await active.attach(serverPort);
+  return {
+    isAlive: () => true,
+    publicBaseUrl: active.publicBaseUrl(),
+    stop: () => {
+      active.detach();
+      return Promise.resolve();
+    },
+  };
+};
 
 /** The `@case:<id>` tag of the scenario being run, when it carries one. */
 const caseIdFromTag = (pickle: Pickle): string | null => {
@@ -105,7 +150,7 @@ const acquireInfra = async (
     );
     acquired.push({ name: "app server", run: () => server.stop() });
     const tunnel = needsTunnel(world.target)
-      ? await startTunnel(server.port)
+      ? await attachScenarioTunnel(server.port)
       : noTunnel(server.localBaseUrl);
     acquired.push({ name: "tunnel", run: () => tunnel.stop() });
     const browser = await launchAppBrowser(tunnel.publicBaseUrl);
@@ -234,7 +279,12 @@ After(
               name: `${this.target} provider resources`,
               run: () =>
                 paid.provider.cleanup(
-                  { publicBaseUrl: infra.tunnel.publicBaseUrl },
+                  {
+                    publicBaseUrl: infra.tunnel.publicBaseUrl,
+                    ...(this.createdSubscriptionId === undefined
+                      ? {}
+                      : { subscriptionId: this.createdSubscriptionId }),
+                  },
                   paid.secrets,
                 ),
             },

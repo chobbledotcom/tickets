@@ -307,7 +307,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
 
       await expectDeleteRefused(
         status,
-        "Choose another status for its attendees before deleting",
+        "Choose another status for its customers before deleting",
       );
     });
   });

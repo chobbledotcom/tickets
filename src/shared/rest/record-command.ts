@@ -111,12 +111,23 @@ export const removeRow =
       log: (row) => record.log(row, "deleted"),
     });
 
-/** A delete that can refuse: it reads the input the door sent, and answers a
- *  code for each refusal. */
+/** A delete that can refuse: it reads the input and actor the door sent, and
+ *  answers a code for each refusal. */
 type RefusableDelete<Row, RemoveError extends string> = {
-  destroy: (row: Row, input: unknown) => Promise<Result<unknown, RemoveError>>;
+  destroy: (
+    row: Row,
+    input: unknown,
+    actor?: RecordActor,
+  ) => Promise<Result<unknown, RemoveError>>;
   message: (error: RemoveError) => string;
+  status?: (error: RemoveError) => number | undefined;
 };
+
+/** Build a refusal verdict, attaching an HTTP status only when one is set. */
+const refusedVerdict = (message: string, status?: number): Refused =>
+  status === undefined
+    ? { kind: "refused", message }
+    : { kind: "refused", message, status };
 
 /** The door's arguments to one command on a stored row. */
 type RowCall<Input> = {
@@ -133,9 +144,12 @@ const removeOrRefuse = async <Row, RemoveError extends string>(
 ): Promise<DeleteVerdict> => {
   const row = await record.load(call.id, call.actor);
   if (row === null) return { kind: "not-found" };
-  const removed = await step.destroy(row, call.input);
+  const removed = await step.destroy(row, call.input, call.actor);
   if (!removed.ok) {
-    return { kind: "refused", message: step.message(removed.error) };
+    return refusedVerdict(
+      step.message(removed.error),
+      step.status?.(removed.error),
+    );
   }
   await record.log(row, "deleted");
   return { kind: "deleted" };
@@ -172,6 +186,11 @@ type ResultWritesConfig<
   Error extends string,
   Remove extends DeleteVerdict,
 > = SaveWords<Error> & {
+  readonly authorizeUpdate?: (
+    stored: Row,
+    input: Input,
+    actor: RecordActor | undefined,
+  ) => Promise<Refused | null>;
   readonly create: ResultWrite<Row, [input: Input], Error>;
   /** The verb of the create line. It is "created" by default. */
   readonly createVerb?: string;
@@ -182,6 +201,11 @@ type ResultWritesConfig<
 
 /** What one save reads: the record's facts and its write words. */
 type SaveContext<Row, Input, Error extends string> = {
+  authorizeUpdate?: (
+    stored: Row,
+    input: Input,
+    actor: RecordActor | undefined,
+  ) => Promise<Refused | null>;
   record: RecordWriteFacts<Input, Row>;
   words: SaveWords<Error>;
 };
@@ -238,6 +262,10 @@ const updateRow = async <Row, Input, Error extends string>(
 ): Promise<WriteVerdict<Row>> => {
   const stored = await context.record.load(call.id, call.actor);
   if (stored === null) return { kind: "not-found" };
+  const refusal = context.authorizeUpdate
+    ? await context.authorizeUpdate(stored, call.input, call.actor)
+    : null;
+  if (refusal !== null) return refusal;
   const step = {
     input: call.input,
     stored,
@@ -266,7 +294,13 @@ export const resultWrites =
     RecordWrites<Input, Row, WriteVerdict<Row>, WriteVerdict<Row>, Remove>
   > =>
   (record) => {
-    const context = { record, words: config };
+    const context: SaveContext<Row, Input, Error> = {
+      ...(config.authorizeUpdate === undefined
+        ? {}
+        : { authorizeUpdate: config.authorizeUpdate }),
+      record,
+      words: config,
+    };
     const update = config.update;
     const create = {
       stored: null,

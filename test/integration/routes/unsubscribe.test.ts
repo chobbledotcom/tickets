@@ -61,7 +61,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
         "Unsubscribe",
         "Delete my data",
         "one-way code",
-        "Other contact details from past bookings",
+        "Other contact details from past orders",
       );
     });
 

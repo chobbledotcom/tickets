@@ -13,9 +13,8 @@
  * Exit codes: 0 = executed (legs sent or skipped), 1 = failed.
  */
 
-import { failRun, runHarness } from "#e2e/entry.ts";
+import { failRun, runHarness, sandboxAlerts } from "#e2e/entry.ts";
 import { log, step, warn } from "#e2e/log.ts";
-import { crashReporter } from "#e2e/sentry.ts";
 import {
   appendStepSummary,
   publishExecutedResult,
@@ -31,6 +30,7 @@ import {
 import { type EmailLegOutcome, runEmailLeg } from "./run.ts";
 
 const requestedTarget = (): string => process.argv[2] ?? "all";
+const alerts = sandboxAlerts("email sandbox e2e", requestedTarget);
 
 const run = async (): Promise<void> => {
   const providers = parseEmailTarget(requestedTarget());
@@ -51,7 +51,11 @@ const run = async (): Promise<void> => {
 
   const failed = failedProviders(outcomes);
   if (failed.length > 0) {
-    await failRun(`FAIL — ${failed.join(", ")}: see the leg lines above`);
+    const message = `FAIL — ${failed.join(", ")}: see the leg lines above`;
+    const details = outcomes
+      .filter((outcome) => outcome.state === "failed")
+      .map((outcome) => outcomeLine(outcome));
+    await failRun(message, () => alerts.onFailure(message, details));
     return;
   }
   log("RESULT: executed");
@@ -63,7 +67,7 @@ const run = async (): Promise<void> => {
   );
 };
 
-runHarness(run, crashReporter("email sandbox e2e", requestedTarget)).then(() =>
+runHarness(run, alerts.onCrash).then(() =>
   // A provider socket a timed-out leg left stalled must not hold the
   // finished process open, so leave explicitly once the report is out.
   process.exit(),

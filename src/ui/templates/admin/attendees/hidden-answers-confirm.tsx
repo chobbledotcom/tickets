@@ -1,3 +1,4 @@
+// effects: pure
 /** The page that deletes the answers no booked ticket shows. */
 
 import { t } from "#i18n";

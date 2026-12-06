@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * The Logistics tab's latitude/longitude pin inputs — the one pair the map

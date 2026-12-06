@@ -78,7 +78,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
 
     expectIncludesAll(html, [
       "Saturday Gig",
-      "Warning: Each listing keeps its bookings and its money.",
+      "Warning: Each listing keeps its orders and its money.",
       `value="${listing.id}"`,
     ]);
   });

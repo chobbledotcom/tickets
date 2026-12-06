@@ -294,7 +294,7 @@ Then(
     const page = await adminPageHtml(
       `/admin/attendees/${theBooking(this)}/ledger`,
     );
-    assertStringIncludes(page, "This booking is fully paid");
+    assertStringIncludes(page, "This order is fully paid");
   },
 );
 

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin guide — Import & Export (catalog transfer) section.
  *

@@ -110,9 +110,7 @@ describeWithEnv(
         ).text();
         assertStringIncludes(body, `/ticket/${child.slug}`);
         assert(
-          !body.includes(
-            "it has no standalone booking link, embed, or QR code",
-          ),
+          !body.includes("it has no standalone order link, embed, or QR code"),
         );
       });
     });

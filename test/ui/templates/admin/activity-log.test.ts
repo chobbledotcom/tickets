@@ -171,7 +171,7 @@ describe("activity log templates", () => {
         emptyRefs(),
       );
       expectIncludesAll(html, [
-        "<th>Attendee</th>",
+        "<th>Customer</th>",
         "<th>Listing</th>",
         // The empty-state row spans all four columns.
         'colspan="4"',
@@ -235,7 +235,7 @@ describe("activity log templates", () => {
 
     test("renders no link when the referenced attendee no longer exists", () => {
       const entries = [
-        logEntry({ attendeeId: 42, message: "Attendee deleted" }),
+        logEntry({ attendeeId: 42, message: "Customer deleted" }),
       ];
       // Attendee 42 is absent from refs — a deleted attendee keeps its log rows.
       const html = adminGlobalActivityLogPage(
@@ -245,7 +245,7 @@ describe("activity log templates", () => {
         emptyRefs(),
       );
       assert(!html.includes('href="/admin/attendees/42"'));
-      assertStringIncludes(html, "Attendee deleted");
+      assertStringIncludes(html, "Customer deleted");
     });
 
     // Render the global log with one attendee-referencing entry and return just

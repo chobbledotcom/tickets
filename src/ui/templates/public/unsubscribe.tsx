@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Public contact-preferences (unsubscribe / resubscribe / forget) page.
  *

@@ -70,7 +70,7 @@ describe("adminSettingsPage > SuperuserForm", () => {
     test("renders the self-managed choice with the correct wording", () => {
       const html = renderSuperuser(availableSuperuser());
       expectIncludesAll(html, [
-        "I understand that my attendee information cannot be decrypted without my password, and that I am responsible for storing my password securely. If I forget it, I will be locked out of my attendee records.",
+        "I understand that my customer information cannot be decrypted without my password, and that I am responsible for storing my password securely. If I forget it, I will be locked out of my customer records.",
         "responsible",
       ]);
       assert(!html.includes("responsiblity"));
@@ -85,7 +85,7 @@ describe("adminSettingsPage > SuperuserForm", () => {
       );
       expectIncludesAll(html, [
         "I wish to enable a &quot;super user&quot; account on this platform for my admin, myadmin@example.com.",
-        "This user will be able to log in, decrypt attendee data, and invite a replacement owner account if I lose access.",
+        "This user will be able to log in, decrypt customer data, and invite a replacement owner account if I lose access.",
       ]);
     });
   });

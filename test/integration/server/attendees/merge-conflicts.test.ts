@@ -69,7 +69,7 @@ describeWithEnv(
         expect(response.status).toBe(302);
         expectFlash(
           response,
-          expect.stringContaining("1 booking(s) skipped"),
+          expect.stringContaining("1 order(s) skipped"),
           true,
         );
       });

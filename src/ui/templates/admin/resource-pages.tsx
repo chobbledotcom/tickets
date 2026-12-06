@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Resource-level admin page factory: one config object becomes a list page and
  * a create page. A resource declares only the pages it has. The delete pages
@@ -113,7 +114,6 @@ export const writableNameColumn = <TEntity,>(
     <WritableLink href={editHref(entity)}>{name(entity)}</WritableLink>
   ),
   header: translatedTableHeader("common.name"),
-  key: "name",
 });
 
 /** A "Name" column whose text links to the row's edit page at `route`. The
@@ -124,7 +124,7 @@ export const editNameColumn = <
 >(
   route: Id,
 ): TableColumn<TEntity> =>
-  translatedTableColumn("name", "common.name", (entity) =>
+  translatedTableColumn("common.name", (entity) =>
     isReadOnly() ? (
       entity.name
     ) : (
@@ -138,7 +138,7 @@ export const editNameColumn = <
 export const deleteLinkColumn = <TEntity,>(
   href: (entity: TEntity) => string,
 ): TableColumn<TEntity> =>
-  translatedTableColumn("actions", "common.actions", (entity) => (
+  translatedTableColumn("common.actions", (entity) => (
     <WritableLink href={href(entity)}>{t("common.delete")}</WritableLink>
   ));
 

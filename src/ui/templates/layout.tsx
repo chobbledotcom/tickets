@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Base layout and common template utilities
  */

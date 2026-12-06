@@ -1,4 +1,4 @@
-import { packageMemberMaps } from "#db/groups.ts";
+import { packageMemberMaps } from "#db/groups/statements.ts";
 import { byId } from "#fp";
 import type {
   PaidOrderSnapshot,
@@ -102,7 +102,7 @@ export const buildPaidOrderSnapshot = (
   const publicStatusId = rows.publicStatusIds[0];
   if (publicStatusId === undefined) {
     throw new Error(
-      "No attendee status has the required is_public_default flag",
+      "No customer status has the required is_public_default flag",
     );
   }
   const visits = Math.max(0, ...rows.visitCounts);

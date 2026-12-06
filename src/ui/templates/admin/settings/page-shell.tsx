@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared opener for the settings-family pages (settings, advanced settings,
  * debug). Each one is a themed admin page that always closes with the settings

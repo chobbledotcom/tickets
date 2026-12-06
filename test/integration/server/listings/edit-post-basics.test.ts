@@ -84,7 +84,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
       await expectHtmlResponse(
         response,
         400,
-        "Total attendees ever must be 0 or greater",
+        "Total quantity ever must be 0 or greater",
       );
     });
 

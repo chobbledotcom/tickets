@@ -292,6 +292,54 @@ code.
   `group_ids`, or which groups include hidden ones — are answered in the
   built-in admin guide's Admin API section (`/admin/guide`)
 
+### Import Google, Facebook, and Etsy reviews
+
+Set `API_HOSTNAME` and `API_KEY` in the environment or the repo `.env` file.
+Use an owner API key for a site with External Sources on and a Reviews API
+that can save external IDs. The scraper also needs `APIFY_TOKEN` or
+`APIFY_API_TOKEN`. Pass `--token-file <file>` to read that token from a file.
+
+```sh
+deno task google:reviews --place-id ChIJ_your_place_id --max-reviews 100 --plan
+deno task facebook:reviews --page https://www.facebook.com/your-page --max-reviews 100 --plan
+deno task etsy:reviews --shop https://www.etsy.com/shop/your-shop --max-reviews 500 --plan
+```
+
+`--plan` runs the Apify scrape and reads Tickets, but makes no changes to
+Tickets. Remove it to apply the plan using a fresh scrape. Google and Facebook
+ask for up to 100 reviews by default, and Etsy asks for up to 500. Google and
+Facebook accept `--max-reviews` from 1 to 10000, and Etsy accepts 20 to
+10000. Each scrape has an Apify charge cap of $5, including a plan. The import
+does not enable reviews on the site or delete records that are missing from a
+scrape.
+
+The JSON report lists reviews that the import creates, updates, skips, or
+leaves unchanged. The import skips ratings without text and keeps written
+reviews with low ratings. Facebook recommendations have no star rating
+unless Facebook supplies one.
+
+The import uses the **Google reviews**, **Facebook reviews**, and **Etsy
+reviews** external sources. Run one import at a time per site. An existing
+source must point to the same Google place, Facebook page, or Etsy shop.
+Google supplies a review ID. Facebook supplies an ID in a post or
+recommendation permalink (including `pfbid`), or in a review, recommendation,
+or post ID field. A profile URL or profile ID does not identify a review. Etsy
+supplies its own review ID. The import skips reviews without a reliable ID and
+leaves the display URL blank if there is no review permalink. When a new
+review's permalink is already in use, the import skips the row instead of
+changing the existing review. When an imported review's permalink changes to
+one already in use, the import keeps its saved link.
+
+Etsy reviews also link to the listing, its groups, and the page or news post
+that the review text names. The shop must already have an Etsy listing source.
+The first run links reviews that the old Etsy importer saved by their Etsy
+review URL.
+
+Google, Facebook, and Etsy records stay separate even when the names and words
+match. The providers do not give the import a shared review ID. The import
+matches updates by the external source and review ID only. It keeps manual
+item links and does not change a review with more than one external link.
+
 ### Webhooks
 
 - Outbound POST on every registration (free or paid) to per-listing and/or

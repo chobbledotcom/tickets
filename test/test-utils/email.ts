@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { type Stub, stub } from "@std/testing/mock";
+import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import {
@@ -9,11 +10,7 @@ import {
   hostEmail,
   sendEmail,
 } from "#shared/email.ts";
-import {
-  parseEmail,
-  updateBusinessEmail,
-  type ValidEmail,
-} from "#shared/validation/email.ts";
+import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type EnvScope, withEnv } from "./env.ts";
 
 /**

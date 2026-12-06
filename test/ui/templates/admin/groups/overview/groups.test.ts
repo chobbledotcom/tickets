@@ -52,7 +52,7 @@ describe("group admin panels", () => {
   beforeAll(setupAdminPageTest);
 
   describe("GroupOverviewPanel", () => {
-    test("shows Group Attendees row with cap, count, and remaining", () => {
+    test("shows Group Customers row with cap, count, and remaining", () => {
       const group = testGroup({ maxAttendees: 50, name: "Summer Festival" });
       const html = overviewHtml({
         group,
@@ -62,21 +62,21 @@ describe("group admin panels", () => {
         ],
       });
       expectIncludesAll(html, [
-        "Group Attendees",
+        "Group Customers",
         "20 / 50",
         "30 remain",
         "across all listings",
       ]);
     });
 
-    test("Group Attendees row drops cap fragment when group is uncapped", () => {
+    test("Group Customers row drops cap fragment when group is uncapped", () => {
       const group = testGroup({ maxAttendees: 0, name: "Open Group" });
       const html = overviewHtml({
         group,
         listings: [testListingWithCount({ attendeeCount: 5 })],
       });
       const groupRow = html.match(
-        /<th>Group Attendees<\/th><td>([\s\S]*?)<\/td>/,
+        /<th>Group Customers<\/th><td>([\s\S]*?)<\/td>/,
       );
       expect(groupRow).not.toBeNull();
       const groupCell = groupRow![1] ?? "";
@@ -117,7 +117,7 @@ describe("group admin panels", () => {
       assert(!html.includes(t("listings_table.yes_not_shown_in_public_list")));
     });
 
-    test("Group Attendees row gets danger-text when at cap", () => {
+    test("Group Customers row gets danger-text when at cap", () => {
       const group = testGroup({ maxAttendees: 10 });
       const html = overviewHtml({
         group,
@@ -301,7 +301,7 @@ describe("group admin panels", () => {
       const unshareable = overviewHtml({ group, listings, shareable: false });
       assert(!unshareable.includes(`localhost/ticket/${group.slug}`));
       assert(!unshareable.includes(`embed-script-${group.id}`));
-      assertStringIncludes(unshareable, "isn't currently bookable");
+      assertStringIncludes(unshareable, "isn't currently for sale");
     });
 
     test("shows the check-in, revenue, and answer rows the shared stats build", () => {

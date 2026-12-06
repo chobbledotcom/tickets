@@ -50,7 +50,6 @@ const config = {
       {
         cell: ({ code }) => code,
         header: "Code",
-        key: "code",
       },
     ],
     empty: <p>No synthetic widgets.</p>,
@@ -93,7 +92,6 @@ describe("admin resource page factory", () => {
     const column = deleteLinkColumn<SyntheticResource>(
       ({ id }) => `/delete/${id}`,
     );
-    expect(column.key).toBe("actions");
     expect(
       String(typeof column.header === "function" ? column.header() : ""),
     ).toBe("Actions");
@@ -102,21 +100,20 @@ describe("admin resource page factory", () => {
     );
   });
 
-  test("the writable name column keys itself as the row's name", () => {
+  test("the writable name column links to the row's edit page", () => {
     const column = writableNameColumn<SyntheticResource>(
       (item) => `/edit/${item.id}`,
       (item) => item.name,
     );
-    // The key names the column in the table's identity checks (uniqueness,
-    // hidden keys, filters), so an empty key would break those silently.
-    expect(column.key).toBe("name");
+    expect(typeof column.header === "function" ? column.header() : "").toBe(
+      "Name",
+    );
     const cell = String(column.cell(entity, undefined, 0, [entity]));
     expectIncludesAll(cell, ["/edit/17", "Widget &amp; One"]);
   });
 
   test("the edit name column links staff and shows bare text when read-only", () => {
     const column = editNameColumn<"imageEdit", SyntheticResource>("imageEdit");
-    expect(column.key).toBe("name");
     expect(typeof column.header === "function" ? column.header() : "").toBe(
       "Name",
     );
@@ -144,12 +141,12 @@ describe("admin resource page factory", () => {
       "<td>W-17</td>",
       'action="/admin/widgets/17/move-after"',
       'action="/admin/widgets/18/move-before"',
-      "<title>Attendee statuses",
+      "<title>Customer statuses",
       '<a class="btn" href="/admin/widgets/new">',
       "<span>Add status</span>",
       '<p class="guide-footer">',
       'href="/admin/guide#attendee-statuses"',
-      "Attendee statuses guide",
+      "Customer statuses guide",
     ]);
   });
 
@@ -169,7 +166,7 @@ describe("admin resource page factory", () => {
     assert(!html.includes('href="/admin/widgets/new"'));
     assert(!html.includes('class="col-reorder"'));
     assert(!html.includes("/move-"));
-    assertStringIncludes(html, "Attendee statuses guide");
+    assertStringIncludes(html, "Customer statuses guide");
   });
 
   test("renders the create form from the synthetic field callback", () => {
@@ -178,8 +175,8 @@ describe("admin resource page factory", () => {
     expectIncludesAll(html, [
       'action="/admin/widgets"',
       "Widget name is required.",
-      "<title>Add attendee status",
-      "<h1>Add attendee status</h1>",
+      "<title>Add customer status",
+      "<h1>Add customer status</h1>",
       '<input name="widgetName" type="text" value="new widget">',
       "Create status",
       "/icons.svg#plus",

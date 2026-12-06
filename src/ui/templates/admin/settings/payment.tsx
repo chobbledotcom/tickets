@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The payment-provider choice, the one credentials form every provider uses,
  * and Square's separate webhook-key form.
@@ -218,30 +219,11 @@ export const SquareWebhookForm = (s: SettingsPageState): JSX.Element | null => {
       <article>
         <aside>
           <p>{t("settings.square.webhook_instructions")}</p>
-          <ol>
-            <li>
-              Go to your <strong>Square Developer Dashboard</strong> and select
-              your application
-            </li>
-            <li>
-              Navigate to <strong>Webhooks</strong> in the left sidebar
-            </li>
-            <li>
-              Click <strong>Add Subscription</strong>
-            </li>
-            <li>
-              Set the <strong>Notification URL</strong> to:
-              <br />
-              <code>{s.webhookUrl}</code>
-            </li>
-            <li>
-              Subscribe to the <strong>payment.updated</strong> event
-            </li>
-            <li>
-              Save the subscription and copy the <strong>Signature Key</strong>
-            </li>
-            <li>Paste the signature key below</li>
-          </ol>
+          <Raw
+            html={t("settings.square.webhook_steps_html", {
+              webhookUrl: escapeHtml(s.webhookUrl),
+            })}
+          />
         </aside>
       </article>
       <p>

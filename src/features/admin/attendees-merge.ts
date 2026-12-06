@@ -31,13 +31,15 @@ import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
-  conflictBookingEntries,
-  validateAttendeeMergeDecision,
 } from "#shared/merge/attendee-merge.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
 } from "#shared/merge/attendee-merge-types.ts";
+import {
+  conflictBookingEntries,
+  validateAttendeeMergeDecision,
+} from "#shared/merge/diff-rules.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeMergePanel } from "#templates/admin/attendees/merge-panel.tsx";
@@ -181,8 +183,8 @@ const mergeCountParts = (fields: [number, string][]): string[] =>
  *  surface adds its own (the log is fuller, and the flash is a short
  *  confirmation). */
 const bookingMoveParts = (summary: MergeSummary): [number, string][] => [
-  [summary.bookingsMoved, "booking(s) moved"],
-  [summary.bookingsSkipped, "booking(s) skipped"],
+  [summary.bookingsMoved, "order(s) moved"],
+  [summary.bookingsSkipped, "order(s) skipped"],
 ];
 
 /** Build a merge message's parts: a lead line, then the changed-count phrases
@@ -204,9 +206,9 @@ const mergeMessageParts =
 /** Build activity log message parts for a merge summary */
 const buildMergeLogParts = mergeMessageParts(
   (sourceName, mergedPiiName) =>
-    `Attendee '${sourceName}' merged into '${mergedPiiName}'`,
+    `Customer '${sourceName}' merged into '${mergedPiiName}'`,
   (summary) => [
-    [summary.bookingsReplacedTarget, "booking(s) replaced"],
+    [summary.bookingsReplacedTarget, "order(s) replaced"],
     [summary.bookingsCredited, "payment(s) kept as credit"],
     [summary.bookingsWrittenOff, "payment(s) written off"],
     [summary.answersTakenFromSource, "answer(s) from source"],
@@ -419,14 +421,14 @@ export const loadMergePanel = async (
   if (!token) return AttendeeMergePanel(target, null, null);
   const source = await loadMergeSource(token);
   if (!source) {
-    return AttendeeMergePanel(target, null, token, "Ticket token not found");
+    return AttendeeMergePanel(target, null, token, "Order token not found");
   }
   if (source.id === target.id) {
     return AttendeeMergePanel(
       target,
       null,
       token,
-      "Cannot merge an attendee with themselves",
+      "Cannot merge a customer with themselves",
     );
   }
   const admission = (await loadPaymentMoveSnapshot([target.id, source.id]))

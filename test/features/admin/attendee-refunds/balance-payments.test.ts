@@ -206,7 +206,7 @@ describeWithEnv("server (admin balance-payment refunds)", { db: true }, () => {
         const response = await postRefundAll(ctx.listing);
         await expectFlashRedirect(
           `/admin/listing/${ctx.listing.id}`,
-          "All attendees refunded",
+          "All customers refunded",
         )(response);
         expect(
           mockRefund.calls.map((call) => call.args[0].paymentReference),

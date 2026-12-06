@@ -60,7 +60,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       const entries = await withTestSession(() => getAllActivityLog());
       assertArrayIncludes(
         entries.map((entry) => entry.message),
-        ["Attendee status 'Invited' created"],
+        ["Customer status 'Invited' created"],
       );
     });
 

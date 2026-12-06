@@ -38,7 +38,7 @@ Feature: The owner cancels a subscription
     @case:payments.the-delete-page-refuses-a-live-booking
     Scenario: The owner tries to delete a subscriber
       When the owner opens the delete page of the customer
-      Then the owner is told "This booking has a subscription that still charges. Cancel the subscription first."
+      Then the owner is told "This order has a subscription that still charges. Cancel the subscription first."
 
   @rule:payments.only-the-owner-cancels
   @surface:admin

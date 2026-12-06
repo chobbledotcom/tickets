@@ -138,8 +138,8 @@ describeSquare(() => {
       expectOrderLines(args.order, [
         {
           amount: 2500,
-          name: "Ticket: Concert",
-          note: "Tickets (x3)",
+          name: "Item: Concert",
+          note: "Items (x3)",
           quantity: "3",
         },
       ]);
@@ -187,7 +187,7 @@ describeSquare(() => {
 
       expect(args.order.lineItems).toHaveLength(2);
       const feeItem = args.order.lineItems[1]!;
-      expect(feeItem.name).toBe("Booking fee");
+      expect(feeItem.name).toBe("Order fee");
       // 2.5% of 2000 (2 × 1000) = 50
       expect(feeItem.basePriceMoney.amount).toBe(BigInt(50));
     });
@@ -204,7 +204,7 @@ describeSquare(() => {
         false,
       );
       expect(Object.hasOwn(args.order.metadata, "phone")).toBe(false);
-      expect(args.order.lineItems[0]!.note).toBe("Tickets (x1)");
+      expect(args.order.lineItems[0]!.note).toBe("Items (x1)");
     });
 
     test("stages the sealed cancel handle for the link it made", async () => {

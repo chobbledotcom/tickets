@@ -274,7 +274,7 @@ describe("admin group action templates", () => {
     expectIncludesAll(html, [
       'action="/admin/groups/17/reactivate"',
       "1 listing in <strong>Summer &lt;Crew&gt;</strong>.",
-      "public ticket pages will be accessible",
+      "public listing pages will be accessible",
     ]);
     assert(!html.includes("Warning:"));
     assert(!html.includes('<button class="danger" type="submit">'));

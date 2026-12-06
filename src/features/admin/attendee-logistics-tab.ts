@@ -46,7 +46,15 @@ export const storedFormLines = async (entity: LoadedAttendee) => {
 };
 
 /** The attendee's real dated booking windows (quantity > 0 only). */
-export const bookedIntervals = (entity: LoadedAttendee): DayRange[] =>
+export const bookedIntervals = (entity: {
+  existing: readonly {
+    booking: {
+      end_at: string | null;
+      quantity: number;
+      start_at: string | null;
+    };
+  }[];
+}): DayRange[] =>
   entity.existing
     .map(({ booking }) => booking)
     .filter((booking) => booking.quantity > 0 && booking.start_at !== null)

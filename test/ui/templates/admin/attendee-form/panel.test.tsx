@@ -25,9 +25,9 @@ describe("attendee form panel", () => {
     expectIncludesAll(html, [
       'id="attendee-form"',
       '<form action="/admin/attendees/new"',
-      "<h1>Add new attendee</h1>",
-      "<legend>Attendee Details</legend>",
-      "<legend>Listing Registrations</legend>",
+      "<h1>Add new customer</h1>",
+      "<legend>Customer Details</legend>",
+      "<legend>Listings</legend>",
     ]);
     assert(!html.includes("<legend>Dates</legend>"));
     assert(!html.includes("<legend>Custom Questions</legend>"));
@@ -101,7 +101,7 @@ describe("attendee form panel", () => {
   test("labels the contact fields, the date fields, and their hints", () => {
     const html = render({ hasDailyListings: true });
     expectIncludesAll(html, [
-      "<legend>Attendee Details</legend>",
+      "<legend>Customer Details</legend>",
       "<legend>Dates</legend>",
       "Start date",
       "Length",
@@ -114,7 +114,7 @@ describe("attendee form panel", () => {
   test("renders the status select with the public default selected", () => {
     const html = render({ statuses: statuses() });
     expectIncludesAll(html, [
-      "<legend>Attendee Details</legend>",
+      "<legend>Customer Details</legend>",
       '<option selected value="4">Confirmed</option>',
       '<option value="9">Cancelled</option>',
     ]);
@@ -144,13 +144,13 @@ describe("attendee form panel", () => {
   test("shows the balance notice with its tone", () => {
     const html = render({
       balanceNotice: {
-        message: "This attendee is in a paid status but still owes £5.00.",
+        message: "This customer is in a paid status but still owes £5.00.",
         tone: "warning",
       },
     });
     assertStringIncludes(
       html,
-      '<output class="warning">This attendee is in a paid status but still owes £5.00.</output>',
+      '<output class="warning">This customer is in a paid status but still owes £5.00.</output>',
     );
   });
 
@@ -328,9 +328,9 @@ describe("attendee form panel", () => {
       statuses: statuses(),
     });
     assertStringIncludes(html, '<form action="/admin/attendees/42"');
-    assert(!html.includes("<h1>Add new attendee</h1>"));
-    assertStringIncludes(html, "Save Attendee");
-    assert(!html.includes("Create Attendee"));
+    assert(!html.includes("<h1>Add new customer</h1>"));
+    assertStringIncludes(html, "Save Customer");
+    assert(!html.includes("Create Customer"));
   });
 });
 
@@ -341,8 +341,8 @@ describe("attendee form page shells", () => {
     const html = attendeeFormPage(data(), OWNER_SESSION);
     expectIncludesAll(html, [
       '<a class="active" href="/admin/attendees/new">',
-      "<title>Add new attendee</title>",
-      "<h1>Add new attendee</h1>",
+      "<title>Add new customer</title>",
+      "<h1>Add new customer</h1>",
     ]);
   });
 });

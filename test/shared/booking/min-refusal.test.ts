@@ -65,7 +65,7 @@ describe("packageBundleMinError", () => {
     // One bundle gives a fixed-1 member 1 unit against a minimum of 2.
     assertStringIncludes(
       packageBundleMinError([member(1, 2), member(3, 3)], 1) ?? "",
-      "Member 1 sells at least 2 tickets per booking.",
+      "Member 1 sells at least 2 per order.",
     );
   });
 
@@ -75,7 +75,7 @@ describe("packageBundleMinError", () => {
     expect(packageBundleMinError([member(3, 2)], 2)).toBeNull();
     assertStringIncludes(
       packageBundleMinError([member(3, 7)], 2) ?? "",
-      "Member 3 sells at least 7 tickets per booking.",
+      "Member 3 sells at least 7 per order.",
     );
   });
 

@@ -10,8 +10,9 @@
  */
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type { ExistingLine } from "#db/attendees/atomic-update.ts";
+import type { BookedListingMeta } from "#db/attendees/page-read.ts";
 import { mapNotNullish } from "#fp";
-import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 
 /**
@@ -53,31 +54,28 @@ export const bookingDurationDays = (booking: ListingAttendeeRow): number => {
 };
 
 /**
- * Project the form's listing lines into read-only booking summaries: one per
- * line that carries a saved booking (the attendee's current registrations),
- * dropping not-yet-booked rows. A booked line always resolves its listing.
- * The `listing` guard only keeps a hand-crafted POST — one pairing a saved
- * booking key with an unknown listing id — from throwing by dropping that
- * bogus line.
+ * Project stored booking rows and their listing metadata into read-only
+ * Overview booking summaries without loading the full listings catalog.
  */
-export const attendeeBookingsFromLines = (
-  lines: AttendeeFormLine[],
+export const bookingsFromExisting = (
+  existing: readonly ExistingLine[],
+  bookedListings: ReadonlyMap<number, BookedListingMeta>,
 ): AttendeeBooking[] =>
-  mapNotNullish((line: AttendeeFormLine): AttendeeBooking | null => {
-    const { existingBooking: booking, listing } = line;
-    if (!booking || !listing) return null;
+  mapNotNullish(({ booking }: ExistingLine): AttendeeBooking | null => {
+    const meta = bookedListings.get(booking.listing_id);
+    if (meta === undefined) return null;
     return {
       checkedIn: booking.checked_in,
       endAt: booking.end_at,
-      listingActive: listing.active,
-      listingId: line.listingId,
-      listingName: listing.name,
+      listingActive: meta.active,
+      listingId: booking.listing_id,
+      listingName: meta.name,
       parentListingId: booking.parent_listing_id,
       quantity: booking.quantity,
       refunded: Boolean(booking.refunded),
       startAt: booking.start_at,
     };
-  })(lines);
+  })([...existing]);
 
 /**
  * Derive the shared date range from an attendee's existing bookings. Only dated

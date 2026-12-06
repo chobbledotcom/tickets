@@ -87,7 +87,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         l.message.includes("checked in"),
       );
       expect(log?.message).toBe(
-        `Attendee checked in 1 ticket for '${listing.name}'`,
+        `Customer checked in 1 ticket for '${listing.name}'`,
       );
     });
 

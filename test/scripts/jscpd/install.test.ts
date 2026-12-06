@@ -72,30 +72,12 @@ const tarWith = (specs: readonly TarSpec[]): Uint8Array => {
   return archive;
 };
 
-const gzipOf = async (bytes: Uint8Array): Promise<ArrayBuffer> => {
-  const parts: Uint8Array[] = [];
-  // TS types CompressionStream's writable as BufferSource, which pipeThrough's
-  // generics reject; the bytes are Uint8Array at runtime, so the cast is
-  // types-only.
-  const gzip = new CompressionStream("gzip") as unknown as TransformStream<
-    Uint8Array<ArrayBufferLike>,
-    Uint8Array<ArrayBuffer>
-  >;
-  const reader = ReadableStream.from([bytes]).pipeThrough(gzip).getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-  }
-  const total = parts.reduce((sum, part) => sum + part.length, 0);
-  const joined = new Uint8Array(total);
-  let at = 0;
-  for (const part of parts) {
-    joined.set(part, at);
-    at += part.length;
-  }
-  return joined.buffer as ArrayBuffer;
-};
+const gzipOf = (bytes: Uint8Array): Promise<ArrayBuffer> =>
+  new Response(
+    new Blob([bytes as BlobPart])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip")),
+  ).arrayBuffer();
 
 const tempPaths = async (): Promise<
   JscpdPaths & { cleanup: () => Promise<void> }

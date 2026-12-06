@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Public template for a user-created content page (`/page/:slug`). It carries
  * the SEO meta (title from meta_title, and an escaped description tag that no

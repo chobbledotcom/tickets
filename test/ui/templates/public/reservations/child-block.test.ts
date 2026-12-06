@@ -191,13 +191,10 @@ describeWithEnv(
       );
       assertStringIncludes(optionsA, 'value="2"');
       assert(!optionsA.includes('value="3"'));
-      assertStringIncludes(
-        html,
-        "Choose add-ons to match your ticket quantity",
-      );
+      assertStringIncludes(html, "Choose add-ons to match your quantity");
       assert(!html.includes("Choose 2 add-ons in total"));
       expectIncludesAll(html, [
-        `<p class="child-total-note" data-child-total="${parent.id}">Choose add-ons to match your ticket quantity. <span class="child-total-hint" data-child-hint="${parent.id}"></span></p>`,
+        `<p class="child-total-note" data-child-total="${parent.id}">Choose add-ons to match your quantity. <span class="child-total-hint" data-child-hint="${parent.id}"></span></p>`,
         "<legend>Choose an option for Parent</legend>",
       ]);
     });
@@ -231,7 +228,7 @@ describeWithEnv(
         "Includes",
         "one per booking",
         "Choose an option for",
-        "Choose add-ons to match your ticket quantity",
+        "Choose add-ons to match your quantity",
         "(£0",
       ]);
     });
@@ -259,7 +256,7 @@ describeWithEnv(
 
       const html = await renderHidingChildName(parent, child);
       expectIncludesAll(html, [
-        `<p class="child-option child-sole" data-sole-parent="${parent.id}" data-sole-child="${child.id}"></p><label>Price per ticket`,
+        `<p class="child-option child-sole" data-sole-parent="${parent.id}" data-sole-child="${child.id}"></p><label>Price per item`,
         "</label></fieldset>",
       ]);
       expectExcludesAll(html, ["Includes", "Choose an option for"]);

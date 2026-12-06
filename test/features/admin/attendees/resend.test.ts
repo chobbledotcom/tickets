@@ -66,7 +66,7 @@ const expectResendLeavesSiteUnclaimed = async (
 /** How many "registered" entries the re-send wrote — one per line it notified. */
 const registeredEntries = async (): Promise<number> =>
   (await activityMessages()).filter((one) =>
-    one.startsWith("Attendee registered for"),
+    one.startsWith("Customer registered for"),
   ).length;
 
 describeWithEnv("re-sending a standalone booking", { db: true }, () => {

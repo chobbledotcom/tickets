@@ -19,7 +19,6 @@ import {
 import {
   isI18nScanTarget,
   isTsModule,
-  leftoverBudget,
   leftoverLiterals,
 } from "#scripts/check-i18n/rules.ts";
 import { type Alias, findImportIssues } from "#scripts/check-imports/rules.ts";
@@ -282,20 +281,12 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
         };
       }
       const hits = leftoverLiterals(facts.content, isTsModule(facts.file));
-      const budget = leftoverBudget(facts.file);
       if (hits.length === 0) {
         return { goodness: 1, note: "no hard-coded strings", status: "PASS" };
       }
-      if (hits.length <= budget) {
-        return {
-          goodness: 0.5,
-          note: `${hits.length} hard-coded strings, accepted debt (budget ${budget})`,
-          status: "WARN",
-        };
-      }
       return {
         goodness: 0,
-        note: `${hits.length} hard-coded strings over the budget of ${budget}: ${firstNotes(hits, (hit) => hit)}`,
+        note: `${hits.length} hard-coded strings: ${firstNotes(hits, (hit) => hit)}`,
         status: "FAIL",
       };
     },

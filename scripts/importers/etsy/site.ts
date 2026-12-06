@@ -1,19 +1,19 @@
-/** The site side of the Etsy import: the source, link, image, and listing
- *  lookups, and the fresh-read transport.
- */
+/** The site side of the Etsy import: the source, link, image, and listing lookups. */
 
-import * as v from "valibot";
+import type * as v from "valibot";
+import {
+  createSource,
+  type SiteSource,
+  siteSources,
+  sourceLinkRows,
+} from "#scripts/importers/site.ts";
 import {
   AdminApiError,
   type AdminApiTransport,
-  adminApiCustomRoute,
   adminApiList,
-  adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import { ExternalSourceLinkRowSchema } from "#shared/admin-api-external-sources.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { parseOrThrow } from "#shared/validation/parse.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
 
@@ -31,11 +31,6 @@ export type SiteListing = {
 export type SiteListings = {
   readonly currency: string | null;
   readonly listings: readonly SiteListing[];
-};
-export type SiteSource = {
-  readonly id: number;
-  readonly name: string;
-  readonly urlPattern: string;
 };
 export type SiteImage = {
   readonly id: number;
@@ -156,33 +151,6 @@ export const resolveCurrency = (
   return currency;
 };
 
-/** Add a unique query value to every GET. The Bunny CDN can serve a stale
- *  admin API read, and a stale read is what makes an import duplicate data. */
-export const freshReads =
-  (
-    transport: AdminApiTransport,
-    nonce: () => string = () => crypto.randomUUID(),
-  ): AdminApiTransport =>
-  (request) => {
-    if (request.method !== "GET") return transport(request);
-    const separator = request.path.includes("?") ? "&" : "?";
-    return transport({
-      ...request,
-      path: `${request.path}${separator}_=${nonce()}`,
-    });
-  };
-
-export const siteSources = async (
-  transport: AdminApiTransport,
-): Promise<SiteSource[]> =>
-  (await adminApiList(transport, ADMIN_API_RESOURCES["external-sources"]))[
-    "external-sources"
-  ].map((source) => ({
-    id: source.id,
-    name: source.name,
-    urlPattern: source.url_pattern,
-  }));
-
 /** The image library, or the reason why the site cannot accept images. */
 export const siteImages = async (
   transport: AdminApiTransport,
@@ -239,33 +207,17 @@ export const listingGroups = async (
     ]),
   );
 
-const SourceLinksSchema = v.object({
-  links: v.array(ExternalSourceLinkRowSchema),
-});
-
 /** One source's links, read through its custom route. */
 export const siteLinks = async (
   transport: AdminApiTransport,
   sourceId: number,
-): Promise<SiteLink[]> => {
-  const raw = await adminApiCustomRoute(
-    transport,
-    ADMIN_API_RESOURCES["external-sources"],
-    "links",
-    sourceId,
-  );
-  const { links } = parseOrThrow(
-    SourceLinksSchema,
-    raw,
-    () => new Error("The site's external link answer is invalid."),
-  );
-  return links.map((link) => ({
+): Promise<SiteLink[]> =>
+  (await sourceLinkRows(transport, sourceId)).map((link) => ({
     externalId: link.external_id,
     linkId: link.link_id,
     linkType: link.link_type,
     sourceName: ETSY_SOURCE_NAME,
   }));
-};
 
 /** The Etsy links keyed by their external id. More than one link for one id
  *  is a conflict for the operator. */
@@ -290,16 +242,8 @@ export const etsySourceOrNull = async (
 
 export const createEtsySource = async (
   transport: AdminApiTransport,
-): Promise<SiteSource> => {
-  const { source } = await adminApiWrite(
-    transport,
-    ADMIN_API_RESOURCES["external-sources"],
-    "create",
-    undefined,
-    { name: ETSY_SOURCE_NAME, url_pattern: ETSY_URL_PATTERN },
-  );
-  return { id: source.id, name: source.name, urlPattern: source.url_pattern };
-};
+): Promise<SiteSource> =>
+  createSource(transport, ETSY_SOURCE_NAME, ETSY_URL_PATTERN);
 
 /** The Etsy listing links, or a refusal when the site has no Etsy source. */
 export const etsyListingLinks = async (
@@ -307,11 +251,4 @@ export const etsyListingLinks = async (
 ): Promise<EtsyListingLink[]> => {
   const source = requiredEtsySource(await etsySourceOrNull(transport));
   return etsyListingLinksOf(await siteLinks(transport, source.id));
-};
-
-/** The handles a command uses: the network, its token, and the admin API. */
-export type CommandDeps = {
-  readonly fetch: typeof fetch;
-  readonly token: string;
-  readonly transport: AdminApiTransport;
 };

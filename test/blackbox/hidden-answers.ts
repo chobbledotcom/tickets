@@ -15,10 +15,10 @@ import {
 
 /** The words of the warning about hidden answers. */
 export const hidden = (count: number) =>
-  `${count === 1 ? "1 answer is for a ticket that is" : `${count} answers are for tickets that are`} no longer booked. Raise the quantity to show them again, or delete them.`;
+  `${count === 1 ? "1 answer is for an item that is" : `${count} answers are for items that are`} no longer in the order. Raise the quantity to show them again, or delete them.`;
 
 /** Words that any warning about hidden answers holds. */
-export const HIDDEN = "no longer booked. Raise the quantity";
+export const HIDDEN = "no longer in the order. Raise the quantity";
 
 export type Shop = Discos & { readonly question: number };
 

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin calendar view template - shows attendees across all daily listings by date
  */

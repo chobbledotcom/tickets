@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Public "pay your remaining balance" page. PII-free: it recaps the booked
  * products and the amount due (read from plaintext data), never the customer's
@@ -24,13 +25,11 @@ const orderSummaryTable = defineTable<LineItem>([
   {
     cell: (line) => line.name,
     header: () => t("public_balance.item"),
-    key: "item",
   },
   {
     cell: (line) => line.quantity,
     class: "quantity",
     header: () => t("common.qty"),
-    key: "quantity",
   },
 ]);
 

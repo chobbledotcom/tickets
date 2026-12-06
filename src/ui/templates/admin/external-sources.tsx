@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The owner's read-only view of the external sources directory: every source,
  * the pattern it stores, and every link it holds.
@@ -28,9 +29,10 @@ export type ExternalSourceEntry = {
 
 /** The site's word for each kind of record a link can name. */
 const RECORD_KIND: Record<ExternalSourceLink["linkType"], string> = {
-  attendee: "Attendee",
+  attendee: "Customer",
   group: "Group",
   listing: "Listing",
+  review: "Review",
 };
 
 /** The admin page of the record a link names. */
@@ -40,6 +42,9 @@ const recordPath = (link: ExternalSourceLink): string => {
   }
   if (link.linkType === "group") {
     return adminPath("group", { id: link.linkId });
+  }
+  if (link.linkType === "review") {
+    return adminPath("reviewEdit", { id: link.linkId });
   }
   return adminPath("listing", { id: link.linkId });
 };
@@ -63,23 +68,15 @@ const addressCell = ({ link, source }: ExternalLinkMatch): Child => {
 };
 
 const linkColumns: TableColumn<ExternalLinkMatch>[] = [
-  translatedTableColumn(
-    "record",
-    "features.external_sources.record",
-    ({ link }) => recordLink(link),
+  translatedTableColumn("features.external_sources.record", ({ link }) =>
+    recordLink(link),
   ),
   translatedTableColumn(
-    "external_id",
     "features.external_sources.external_id",
     ({ link }) => link.externalId ?? t("features.external_sources.not_named"),
   ),
+  translatedTableColumn("features.external_sources.address", addressCell),
   translatedTableColumn(
-    "address",
-    "features.external_sources.address",
-    addressCell,
-  ),
-  translatedTableColumn(
-    "created",
     "features.external_sources.created",
     ({ link }) => link.created,
   ),

@@ -168,7 +168,7 @@ export const withInstallLockWriteFailure = async (
     close: () => {
       lockClosed = true;
     },
-  } as unknown as Deno.FsFile;
+  } as Deno.FsFile;
   await withDenoMethodStub(
     "open",
     (open) => async (path, options) => {

@@ -137,7 +137,7 @@ describeWithEnv("adding to a listing with no dates", { db: true }, () => {
     });
 
     assertArrayIncludes(await activityMessages(), [
-      "Attendee 'Written Down' added manually",
+      "Customer 'Written Down' added manually",
     ]);
   });
 });

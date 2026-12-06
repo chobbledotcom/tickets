@@ -1,3 +1,4 @@
+// effects: pure
 /** The quantity page a roster Check In / Check Out link opens for a booking
  * line that holds more than one ticket. Pick how many tickets to admit or
  * release, then submit. The check-in select offers what the line still owes.

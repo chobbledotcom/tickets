@@ -5,6 +5,7 @@
  * redirect (see `settings-form-handler.ts`).
  */
 
+import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { addressLookupSaver } from "#routes/admin/settings-address-lookup.ts";
@@ -30,7 +31,7 @@ import {
   type SettingsFormName,
 } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
-import { isValidEmail, updateBusinessEmail } from "#shared/validation/email.ts";
+import { isValidEmail } from "#shared/validation/email.ts";
 
 type SettingsForms = typeof SETTINGS_FORMS;
 
@@ -80,7 +81,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     "settings.column_order.attendee_updated",
   ),
   bookingFee: {
-    log: (value) => `Booking fee set to ${bookingFeeOf(value)}%`,
+    log: (value) => `Order fee set to ${bookingFeeOf(value)}%`,
     save: (value) => settings.update.bookingFee(String(bookingFeeOf(value))),
     // The declared 0..10 bounds refuse an out-of-range number before this
     // check. This check refuses the blank.

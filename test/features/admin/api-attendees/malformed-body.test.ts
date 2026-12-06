@@ -333,7 +333,7 @@ describeWithEnv(
         ],
         [
           { answers: [{ answerId: veggie.id, questionId: 99999 }] },
-          "answers[0] names a question this booking does not ask",
+          "answers[0] names a question this order does not ask",
         ],
         [
           {
@@ -341,7 +341,7 @@ describeWithEnv(
               { answerId: otherAnswer.id, questionId: otherQuestion.id },
             ],
           },
-          "answers[0] names a question this booking does not ask",
+          "answers[0] names a question this order does not ask",
         ],
         [
           { answers: [{ answerId: 0, questionId: meal.id }] },
@@ -413,7 +413,7 @@ describeWithEnv(
           createBooking(listing.id, { name: "Refused" }),
           400,
           (parsed) =>
-            expect(parsed.error).toBe("The booking could not be created"),
+            expect(parsed.error).toBe("The order could not be created"),
         );
       });
     });

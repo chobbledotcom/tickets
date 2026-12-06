@@ -131,7 +131,7 @@ describe("AttendeeNotesSummary", () => {
     );
     expectIncludesAll(html, [
       "<details",
-      "2 attendees have notes",
+      "2 customers have notes",
       'href="/admin/attendees/5"',
       "Alice",
       "first",

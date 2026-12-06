@@ -237,7 +237,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     );
 
     const entry = (await getAllActivityLog()).find((e) =>
-      e.message.startsWith("Attendee registered for"),
+      e.message.startsWith("Customer registered for"),
     );
     expect(entry?.attendeeId).toBe(7);
     expect(entry?.listingId).toBe(listing.id);

@@ -54,8 +54,8 @@ export const handleAttendeeDelete = attendeeActions.delete.verified(
       listing?.id ?? null,
       "/admin/attendees",
       listing
-        ? `Attendee deleted from '${listing.name}'`
-        : `Attendee '${attendee.name}' deleted`,
+        ? `Customer deleted from '${listing.name}'`
+        : `Customer '${attendee.name}' deleted`,
       t("success.attendee_deleted"),
       { form },
       form.getFlag("releaseBookings"),

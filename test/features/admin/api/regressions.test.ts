@@ -100,7 +100,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
         name: "Standard Parent",
       }),
       400,
-      "'Daily Child' is a daily listing, so it can only be a child of another daily listing — a daily add-on takes its date and length from the parent it is booked under, and only a daily listing supplies them.",
+      "'Daily Child' is a daily listing, so it can only be a child of another daily listing — a daily add-on takes its date and length from the parent it is ordered under, and only a daily listing supplies them.",
     );
   });
 

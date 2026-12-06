@@ -21,7 +21,6 @@ import {
   bookedIntervals,
   overlapsAnyInterval,
 } from "#routes/admin/attendee-logistics-tab.ts";
-import type { LoadedAttendee } from "#routes/admin/attendee-page-data.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_ADDRESSES } from "#shared/demo/samples.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -149,7 +148,7 @@ describeWithEnv(
 );
 
 describeWithEnv(
-  "attendee Logistics tab — Other attendees",
+  "attendee Logistics tab — Other customers",
   { db: true },
   () => {
     test("lists overlapping attendees with links to their Logistics tabs", async () => {
@@ -166,7 +165,7 @@ describeWithEnv(
 
       const html = await logisticsTabHtml(current);
       expectIncludesAll(html, [
-        "Other attendees",
+        "Other customers",
         "Overlap Person",
         `/admin/attendees/${overlapping}/logistics`,
       ]);
@@ -236,7 +235,7 @@ describeWithEnv(
         { date: "2030-01-10", durationDays: 1, listingId: daily.id },
       ]);
       const html = await logisticsTabHtml(alone);
-      assert(!html.includes("Other attendees"));
+      assert(!html.includes("Other customers"));
     });
 
     test("the section is hidden for a date-less booking", async () => {
@@ -249,7 +248,7 @@ describeWithEnv(
         { listingId: listing.id },
       ]);
       const html = await logisticsTabHtml(dateless);
-      assert(!html.includes("Other attendees"));
+      assert(!html.includes("Other customers"));
     });
   },
 );
@@ -261,14 +260,9 @@ describe("bookedIntervals and overlapsAnyInterval", () => {
       end_at: string | null;
       quantity: number;
     }>,
-  ): LoadedAttendee =>
-    ({
-      attendee: { id: 1 },
-      existing: bookings.map((booking, index) => ({
-        booking,
-        key: String(index),
-      })),
-    }) as unknown as LoadedAttendee;
+  ) => ({
+    existing: bookings.map((booking) => ({ booking })),
+  });
 
   test("collects one window per real dated booking", () => {
     const intervals = bookedIntervals(

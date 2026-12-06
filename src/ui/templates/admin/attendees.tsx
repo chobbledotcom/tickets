@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin attendee page templates
  */
@@ -15,26 +16,35 @@ import { atBookingHints } from "#templates/admin/answer-rows.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { Badge } from "#templates/components/badge.tsx";
-import { LabelledBlock } from "#templates/components/labelled-block.tsx";
 import {
-  type LabelledLine,
-  LabelledParas,
-} from "#templates/components/labelled-para.tsx";
-import { PageBlock } from "#templates/components/page-structure.tsx";
+  type KeyValueItem,
+  KeyValueList,
+  Panel,
+} from "#templates/components/dashboard.tsx";
+import { LabelledBlock } from "#templates/components/labelled-block.tsx";
+import { LabelledParas } from "#templates/components/labelled-para.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { questionControl } from "#templates/components/question-controls.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import type { AdminSession, Attendee, ListingWithCount } from "#types";
 
-/** The "Amount paid: £X" paragraph, rendered when the attendee paid > 0. */
-const amountPaidPara = (attendee: Attendee): JSX.Element | null =>
-  Number.parseInt(attendee.price_paid, 10) > 0 ? (
-    <p>
-      <strong>{t("admin.attendees.amount_paid")}</strong>{" "}
-      {formatCurrency(attendee.price_paid)}
-    </p>
-  ) : null;
+/** Render the alert "Refunded" badge when refunded, or the caller's fallback. */
+export const refundedOr = (refunded: boolean, fallback: Child): Child =>
+  refunded ? (
+    <Badge variant="alert">{t("admin.attendees.refunded")}</Badge>
+  ) : (
+    fallback
+  );
+
+/** The "Amount Paid: £X" label/value row, or null when nothing was paid. */
+const amountPaidItem = (attendee: Attendee): KeyValueItem | null =>
+  Number.parseInt(attendee.price_paid, 10) > 0
+    ? {
+        label: t("admin.attendees.amount_paid"),
+        value: formatCurrency(attendee.price_paid),
+      }
+    : null;
 
 /**
  * The prose "attendee details" block shared by attendee confirmation pages:
@@ -49,42 +59,31 @@ const AttendeeDetails = ({
   attendee: Attendee;
   showAmountPaid?: boolean;
   children?: Child;
-}): JSX.Element => {
-  // Only shown when the caller asked for it and the person actually paid,
-  // matching the old `showAmountPaid && amountPaidPara(...)` guard.
-  const amountPaidLine: LabelledLine | null =
-    showAmountPaid && Number.parseInt(attendee.price_paid, 10) > 0
-      ? {
-          label: t("admin.attendees.amount_paid"),
-          value: formatCurrency(attendee.price_paid),
-        }
-      : null;
-  return (
-    <ProseSection title={t("admin.attendees.details")}>
-      <LabelledParas
-        items={compact([
-          {
-            label: t("admin.attendees.name"),
-            value: (
-              <span>
-                {attendee.name}
-                {pendingNotificationBadges(attendee)}
-              </span>
-            ),
-          },
-          { label: t("admin.attendees.email"), value: attendee.email },
-          { label: t("admin.attendees.quantity"), value: attendee.quantity },
-          amountPaidLine,
-          {
-            label: t("admin.attendees.registered"),
-            value: formatDatetimeShort(attendee.created),
-          },
-        ])}
-      />
-      {children}
-    </ProseSection>
-  );
-};
+}): JSX.Element => (
+  <ProseSection title={t("admin.attendees.details")}>
+    <LabelledParas
+      items={compact([
+        {
+          label: t("admin.attendees.name"),
+          value: (
+            <span>
+              {attendee.name}
+              {pendingNotificationBadges(attendee)}
+            </span>
+          ),
+        },
+        { label: t("admin.attendees.email"), value: attendee.email },
+        { label: t("admin.attendees.quantity"), value: attendee.quantity },
+        showAmountPaid ? amountPaidItem(attendee) : null,
+        {
+          label: t("admin.attendees.registered"),
+          value: formatDatetimeShort(attendee.created),
+        },
+      ])}
+    />
+    {children}
+  </ProseSection>
+);
 
 type AttendeeConfirmConfig = {
   action: string;
@@ -173,10 +172,10 @@ const refundConfirm: Omit<AttendeeConfirmConfig, "action"> = {
   buttonText: t("admin.attendees.refund_submit"),
   confirmKey: "admin.attendees.refund_confirm",
   showAmountPaid: true,
-  titleAction: "Refund Attendee",
+  titleAction: "Refund Customer",
   warningPrefix: "Warning",
   warningText:
-    "This will issue a full refund for this attendee's payment. The attendee will remain registered.",
+    "This will issue a full refund for this customer's payment. The customer will remain on the list.",
 };
 
 export const adminRefundAttendeePage = attendeeRouteConfirm(
@@ -330,53 +329,64 @@ export const PaymentDetails = ({
    * on the viewer's role (never render a forbidden link). */
   showBalanceLink: boolean;
 }): JSX.Element | null => {
-  if (!attendee.payment_id && refresh.kind === "none") return null;
-  const isRefunded = attendee.refunded;
+  if (
+    !attendee.payment_id &&
+    attendee.remaining_balance <= 0 &&
+    refresh.kind === "none"
+  ) {
+    return null;
+  }
+  const footer =
+    refresh.kind === "available" ? (
+      <SaveForm
+        action={refresh.url}
+        class="inline"
+        submitIcon="rotate-ccw"
+        submitLabel={t("admin.attendees.refresh_payment")}
+      />
+    ) : refresh.kind === "unavailable" ? (
+      <p class="muted small">{refresh.message}</p>
+    ) : undefined;
 
   return (
-    <PageBlock>
-      <div class="prose">
-        <h3>{t("admin.attendees.payment_details")}</h3>
-        {attendee.payment_id && (
-          <p>
-            <strong>{t("admin.attendees.payment_id")}</strong>{" "}
-            {attendee.payment_id}
-          </p>
-        )}
-        {amountPaidPara(attendee)}
-        <p>
-          <strong>{t("admin.attendees.refund_status")}</strong>{" "}
-          {isRefunded ? (
-            <Badge variant="alert">{t("admin.attendees.refunded")}</Badge>
-          ) : (
-            t("admin.attendees.not_refunded")
-          )}
-        </p>
-        {attendee.remaining_balance > 0 && (
-          <p>
-            <strong>{t("admin.attendees.balance_outstanding")}</strong>{" "}
-            {formatCurrency(attendee.remaining_balance)}
-            {showBalanceLink && (
-              <>
-                {" — "}
-                <a href={`/admin/attendees/${attendee.id}/ledger`}>
-                  {t("admin.attendees.view_ledger_payment_link")}
-                </a>
-              </>
-            )}
-          </p>
-        )}
-      </div>
-      {refresh.kind === "unavailable" && <p>{refresh.message}</p>}
-      {refresh.kind === "available" && (
-        <SaveForm
-          action={refresh.url}
-          class="inline"
-          submitIcon="rotate-ccw"
-          submitLabel={t("admin.attendees.refresh_payment")}
-        />
-      )}
-    </PageBlock>
+    <Panel footer={footer} title={t("admin.attendees.payment_details")}>
+      <KeyValueList
+        items={[
+          attendee.payment_id
+            ? {
+                label: t("admin.attendees.payment_id"),
+                value: attendee.payment_id,
+              }
+            : null,
+          amountPaidItem(attendee),
+          {
+            label: t("admin.attendees.refund_status"),
+            value: refundedOr(
+              attendee.refunded,
+              t("admin.attendees.not_refunded"),
+            ),
+          },
+          attendee.remaining_balance > 0
+            ? {
+                label: t("admin.attendees.balance_outstanding"),
+                value: (
+                  <>
+                    {formatCurrency(attendee.remaining_balance)}
+                    {showBalanceLink && (
+                      <>
+                        {" — "}
+                        <a href={`/admin/attendees/${attendee.id}/ledger`}>
+                          {t("admin.attendees.view_ledger_payment_link")}
+                        </a>
+                      </>
+                    )}
+                  </>
+                ),
+              }
+            : null,
+        ]}
+      />
+    </Panel>
   );
 };
 

@@ -95,7 +95,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     const warned = await doorPage(door.group.id);
     expectIncludesAll(warned, [
       'role="alert"',
-      "Scanning a ticket in this group will check in ALL of the attendee's booked listings in that group",
+      "Scanning a ticket in this group will check in ALL of the listings in the customer's order in that group",
     ]);
 
     // One listing left that a scan can span: the warning would say "ALL"

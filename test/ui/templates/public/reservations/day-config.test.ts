@@ -58,7 +58,7 @@ describe("ticketPage day-count selector", () => {
       slug: "cd34e",
     });
     const html = ticketPage({ listings: [a, b], slugs: ["ab12c", "cd34e"] });
-    assertStringIncludes(html, "No booking lengths are currently available.");
+    assertStringIncludes(html, "No lengths are currently available.");
     assert(!html.includes('<option value="1">1 day'));
   });
 

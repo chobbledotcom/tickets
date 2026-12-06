@@ -51,7 +51,7 @@ describe("temporaryErrorPage", () => {
     assert(!html.includes("your submission was not saved"));
     expectIncludesAll(html, [
       "Your changes may already be saved.",
-      "Check the existing records or your booking before you submit again.",
+      "Check the existing records before you submit again.",
       "font-family:system-ui",
       'href="https://status.bunny.net/"',
     ]);
@@ -77,14 +77,14 @@ describe("qrBookErrorPage", () => {
     expectIncludesAll(html, [
       "<h1>QR code expired or invalid</h1>",
       "This QR code has expired",
-      '<a href="/ticket/summer-fete">Go to booking page</a>',
+      '<a href="/ticket/summer-fete">Go to the listing page</a>',
     ]);
   });
 
   test("omits the booking link when there is no standalone page", () => {
     const html = qrBookErrorPage(null);
     assertStringIncludes(html, "This QR code has expired");
-    assert(!html.includes("Go to booking page"));
+    assert(!html.includes("Go to the listing page"));
     assert(!html.includes('href="/ticket/'));
   });
 });
@@ -97,7 +97,7 @@ describe("rateLimitedPage", () => {
     const html = rateLimitedPage();
     expectIncludesAll(html, [
       "<h1>Too Many Requests</h1>",
-      "You've hit too many invalid ticket links.",
+      "You've hit too many invalid order links.",
     ]);
   });
 });

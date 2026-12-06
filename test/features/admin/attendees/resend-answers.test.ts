@@ -93,8 +93,8 @@ describeWithEnv(
 
       await expectOwedResend(attendee.id, "Ticket Buyer");
       expectIncludesAll(buyerEmailTexts("tickets@example.com").at(-1) ?? "", [
-        "Pupil name (Disco A, ticket 1): Ava",
-        "Pupil name (Disco A, ticket 2): Amy",
+        "Pupil name (Disco A, item 1): Ava",
+        "Pupil name (Disco A, item 2): Amy",
       ]);
     });
 
@@ -109,7 +109,7 @@ describeWithEnv(
 
       await expectOwedResend(attendee.id, "Fewer Tickets");
       const resent = buyerEmailTexts("fewer@example.com").at(-1) ?? "";
-      assertStringIncludes(resent, "Pupil name (Disco A, ticket 1): Ava");
+      assertStringIncludes(resent, "Pupil name (Disco A, item 1): Ava");
       assert(!resent.includes("Amy"));
     });
   },

@@ -208,7 +208,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       // Rendering the page reads every row, and a missing key throws there, so
       // a 200 with this wording is proof the whole table resolved.
       expectIncludesAll(html, [
-        "Link to view the tickets",
+        "Link to view the order",
         "Picks the singular or plural word for a number",
       ]);
     });

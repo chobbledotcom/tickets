@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The question detail page's content panels, rendered inside the entity-page
  * frame at /admin/questions/:id: the edit form, the answers section, and the

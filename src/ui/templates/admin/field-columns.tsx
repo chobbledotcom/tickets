@@ -1,3 +1,4 @@
+// effects: pure
 /** The list column of every declared field, in declaration order. A name
  *  links to its record. Any other field shows its stored text. */
 
@@ -27,10 +28,12 @@ type EditLink<Fields extends readonly ShownField[]> =
     : [editHref: EditHref];
 
 /** The column that shows the stored text of a field. */
-const textColumn = (field: ShownField, text: RowText) => ({
+const textColumn = (
+  field: ShownField,
+  text: RowText,
+): TableColumn<StoredRow> => ({
   cell: text,
   header: translatedTableHeader(field.header),
-  key: field.key,
 });
 
 const KIND_COLUMNS: Record<

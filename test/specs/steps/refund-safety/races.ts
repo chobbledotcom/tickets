@@ -127,7 +127,7 @@ When(
 );
 
 When(
-  "the second browser presses Delete Attendee while Stripe is still paused",
+  "the second browser presses Delete Customer while Stripe is still paused",
   function (this: TicketsWorld): Promise<unknown> {
     return submitSecond(windowsFor(this));
   },
@@ -218,7 +218,7 @@ Given(
 );
 
 When(
-  "the second browser presses Merge and delete source attendee",
+  "the second browser presses Merge and delete source customer",
   function (this: TicketsWorld): Promise<unknown> {
     return submitKeptMerge(this, windowsFor(this));
   },

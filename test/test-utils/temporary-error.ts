@@ -7,7 +7,7 @@ const automaticMessages = [
 ];
 const manualMessages = [
   "Your changes may already be saved.",
-  "Check the existing records or your booking before you submit again.",
+  "Check the existing records before you submit again.",
 ];
 
 export const expectTemporaryError =

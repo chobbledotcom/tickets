@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
 import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { commentSteRatchet } from "#scripts/check-comments/ste-run.ts";
-import { doubleCastsRatchet } from "#scripts/check-double-casts/run.ts";
 import { fileLengthRatchet } from "#scripts/check-file-lengths/run.ts";
 import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
 import { steRatchetAt } from "#scripts/check-ste/run.ts";
@@ -64,17 +63,6 @@ const CASES: Record<RegistryName, CheckCase> = {
       return commentSteRatchet(join(root, "src"));
     },
     rule: "[contraction]",
-  },
-  "double-casts": {
-    clean: (root, write) => {
-      write("src/a.ts", "export const x = 1;\n");
-      return Promise.resolve(doubleCastsRatchet([root]));
-    },
-    dirty: (root, write) => {
-      write("src/a.ts", "export const x = 1 as unknown as string;\n");
-      return Promise.resolve(doubleCastsRatchet([root]));
-    },
-    rule: "[double-cast]",
   },
   "file-lengths": {
     clean: (root, write) => {

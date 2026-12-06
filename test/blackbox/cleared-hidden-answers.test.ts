@@ -38,7 +38,7 @@ const CLEARED_THEN_UNBOOKED: [
     2,
     { ticket: 2 },
     { qty0: "1" },
-    "Pupil name (Disco A, ticket 2) No answer Changed. At booking: &quot;Amy&quot;.",
+    "Pupil name (Disco A, item 2) No answer Changed. At order: &quot;Amy&quot;.",
   ],
   [
     "a listing answer",
@@ -46,7 +46,7 @@ const CLEARED_THEN_UNBOOKED: [
     1,
     { ticket: 1 },
     { noqty0: "1", qty0: "0" },
-    "Pupil name (Disco A) No answer Changed. At booking: &quot;Ava&quot;.",
+    "Pupil name (Disco A) No answer Changed. At order: &quot;Ava&quot;.",
   ],
 ];
 

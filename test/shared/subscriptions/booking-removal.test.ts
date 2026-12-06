@@ -24,7 +24,7 @@ import { rejection } from "#test-utils/ledger.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
 
 const LIVE_REFUSAL =
-  "This booking has a subscription that still charges. Cancel the subscription first.";
+  "This order has a subscription that still charges. Cancel the subscription first.";
 
 const ENDED = { ...MONTHLY, status: "canceled" };
 

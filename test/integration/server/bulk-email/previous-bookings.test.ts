@@ -34,7 +34,7 @@ describeWithEnv("server previous bookings", { db: true }, () => {
     }
 
     const html = await (await adminGet(`/admin/attendees/${viewer.id}`)).text();
-    assertStringIncludes(html, "Previous bookings shown:</strong> 100");
+    assertStringIncludes(html, "<dt>Previous orders shown</dt><dd>100</dd>");
     // The oldest booking falls outside the cap window and is not linked.
     assert(
       !html.includes(`href="/admin/attendees/${previous[0]!.attendee.id}"`),

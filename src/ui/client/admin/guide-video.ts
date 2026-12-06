@@ -1,3 +1,4 @@
+// effects: pure
 /** The camera link plays the CDN guide video in the admin modal. The recordings
  * are silent, so the player autoplays muted. Without this script, the link still
  * opens the MP4 in a new tab. */

@@ -77,16 +77,16 @@ describe("AttendeesSection", () => {
 
   test("heads the section and omits the listing column it cannot need", () => {
     const html = sectionHtml(undefined);
-    assertStringIncludes(html, '<h2 id="attendees">Attendees</h2>');
+    assertStringIncludes(html, '<h2 id="attendees">Customers</h2>');
     // The page is already one listing's roster, so no Listings column.
     assert(!html.includes("<th>Listings</th>"));
   });
 
   test("renders the email action only when the compose page would open", () => {
-    assert(!sectionHtml(undefined).includes("Email this date's attendees"));
+    assert(!sectionHtml(undefined).includes("Email this date's customers"));
     assertStringIncludes(
       sectionHtml("/admin/emails?mock"),
-      '<a href="/admin/emails?mock">Email this date\'s attendees</a>',
+      '<a href="/admin/emails?mock">Email this date\'s customers</a>',
     );
   });
 });
@@ -102,7 +102,7 @@ describe("FailedPaymentsSection", () => {
   test("heads the section and counts the unresolved rows", () => {
     expectIncludesAll(html, [
       '<h2 id="failed-payments">Failed Payments</h2>',
-      "<p>1 attendee(s) with unresolved payments</p>",
+      "<p>1 customer(s) with unresolved payments</p>",
     ]);
   });
 
@@ -110,7 +110,7 @@ describe("FailedPaymentsSection", () => {
     expectIncludesAll(html, [
       "<th>Name</th>",
       '<th class="col-quantity">Qty</th>',
-      "<th>Registered</th>",
+      "<th>Ordered</th>",
       "<td>John Doe</td>",
       '<td class="col-quantity">2</td>',
       `<td>${formatDatetimeShort(attendee.created)}</td>`,
@@ -139,10 +139,10 @@ describe("AddAttendeeSection", () => {
       }),
     );
     expectIncludesAll(html, [
-      '<h2 id="add-attendee">Add Attendee</h2>',
-      '<p class="notice">This listing requires a child listing (Kayak Hire, Wetsuit Hire) when booked publicly.',
+      '<h2 id="add-attendee">Add Customer</h2>',
+      '<p class="notice">This listing requires a child listing (Kayak Hire, Wetsuit Hire) when ordered publicly.',
       'action="/admin/listing/7/attendee"',
-      "<span>Add Attendee</span>",
+      "<span>Add Customer</span>",
     ]);
   });
 
@@ -155,7 +155,7 @@ describe("AddAttendeeSection", () => {
     );
     assertStringIncludes(
       html,
-      "requires a child listing (Kayak Hire) when booked publicly",
+      "requires a child listing (Kayak Hire) when ordered publicly",
     );
   });
 

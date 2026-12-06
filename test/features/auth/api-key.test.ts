@@ -10,29 +10,12 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import {
-  ADMIN_API,
-  type AuthPolicy,
-  type AuthSession,
-  getAuthenticatedApiKey,
-  withAuth,
-} from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
+import { getAuthenticatedApiKey } from "#routes/auth-session.ts";
 import { MAX_APIKEY_ATTEMPTS } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
-import { createTestApiKeyToken, requestAsApiKey } from "#test-utils/session.ts";
-import { CONTENT_ADMIN_LEVELS } from "#types";
-
-const contentApi: AuthPolicy<"json"> = {
-  allowApiKey: true,
-  body: "json",
-  roles: CONTENT_ADMIN_LEVELS,
-};
-const ownerApi: AuthPolicy<"json"> = {
-  allowApiKey: true,
-  body: "json",
-  role: "owner",
-};
+import { createTestApiKeyToken } from "#test-utils/session.ts";
 
 /** A request carrying whatever the caller wants in the Authorization header. */
 const withAuthorization = (value: string): Request =>
@@ -125,28 +108,4 @@ describeWithEnv("refusing a Bearer token", { db: true }, () => {
       execute(sql`UPDATE api_keys SET user_id = 9999 WHERE user_id = 1`),
     );
   });
-});
-
-describeWithEnv("which JSON policies accept a key", { db: true }, () => {
-  const answerRole = (policy: typeof ADMIN_API) => async (request: Request) =>
-    await withAuth(request, policy, (session) =>
-      Promise.resolve(new Response(session.adminLevel)),
-    );
-
-  for (const [name, policy] of [
-    ["admin API", ADMIN_API],
-    ["owner API", ownerApi],
-    ["content API", contentApi],
-  ] as const) {
-    test(`the ${name} does`, async () => {
-      const apiKey = await createTestApiKeyToken();
-
-      const response = await answerRole(policy)(
-        requestAsApiKey("/api/admin/x", apiKey),
-      );
-
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe("owner");
-    });
-  }
 });

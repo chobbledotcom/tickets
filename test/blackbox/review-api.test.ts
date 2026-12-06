@@ -4,9 +4,16 @@ import * as v from "valibot";
 import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
 import { ReviewRowSchema } from "#shared/admin-api-reviews.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withExternalLinkWriteFault } from "#test-utils/db-fault.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createTestEditorSession,
+  requestAsSession,
+  testCsrfToken,
+} from "#test-utils/session.ts";
+import type { Api } from "./api.ts";
 import { createApp, inProcess } from "./driver.ts";
-import { openApi } from "./seed.ts";
+import { createdId, loggedInWithFeatures, openApi } from "./seed.ts";
 
 const reviewBody = (listingId: number) => ({
   date: "2026-11-01",
@@ -31,12 +38,46 @@ const setupListing = async (name: string) => ({
 const reviewFrom = (body: unknown) =>
   v.parse(v.object({ review: ReviewRowSchema }), body).review;
 
+const REVIEWS = "/api/admin/reviews";
+const SOURCES = "/api/admin/external-sources";
+
+const addSource = (api: Api, name: string) =>
+  createdId(api, SOURCES, "source", {
+    name,
+    url_pattern: "https://example.com/reviews",
+  });
+
+const importedReview = {
+  date: "2026-11-02",
+  external_id: "provider-review-1",
+  name: "Grace",
+  text: "Lovely service.",
+};
+
+const listedReviews = async (api: Api) =>
+  v.parse(
+    v.object({ reviews: v.array(ReviewRowSchema) }),
+    (await api.get(REVIEWS)).body,
+  ).reviews;
+
 describeWithEnv("review admin API", { db: true }, () => {
   test("lists no reviews on a site with none", async () => {
     const api = await apiFor();
     const listed = await api.get("/api/admin/reviews");
     expect(listed.status).toBe(200);
     expect(listed.body).toEqual({ reviews: [] });
+  });
+
+  test("refuses a review body that the rule rejects", async () => {
+    const api = await apiFor();
+    const refused = await api.post(REVIEWS, {
+      date: "2026-11-01",
+      name: "Ada",
+      text: "Lovely",
+      url: "not a web address",
+    });
+    expect(refused.status).toBe(400);
+    expect(await listedReviews(api)).toEqual([]);
   });
 
   test("creates a review with item links and lists it", async () => {
@@ -120,6 +161,127 @@ describeWithEnv("review admin API", { db: true }, () => {
       rating: null,
       url: null,
     });
+  });
+
+  test("claims one external id per source and releases it on delete", async () => {
+    const api = await openApi(await loggedInWithFeatures());
+    expect((await api.get(REVIEWS)).body).toEqual({
+      external_ids_enabled: true,
+      reviews: [],
+    });
+    const google = await addSource(api, "Google reviews");
+    const facebook = await addSource(api, "Facebook reviews");
+    const body = { ...importedReview, external_source_id: google };
+    const created = await api.post(REVIEWS, body);
+    expect(created.status).toBe(201);
+    const { id } = reviewFrom(created.body);
+    const links = `${SOURCES}/${google}/links`;
+    expect((await api.get(links)).body).toMatchObject({
+      links: [
+        {
+          external_id: body.external_id,
+          link_id: id,
+          link_type: "review",
+        },
+      ],
+    });
+
+    const duplicate = await api.post(REVIEWS, { ...body, name: "Duplicate" });
+    expect(duplicate.status).toBe(400);
+    const otherSource = await api.post(REVIEWS, {
+      ...body,
+      external_source_id: facebook,
+      name: "Other source",
+    });
+    expect(otherSource.status).toBe(201);
+    expect((await listedReviews(api)).map(({ name }) => name)).toEqual([
+      "Other source",
+      "Grace",
+    ]);
+
+    // single-assignment-ignore: Send the HTTP delete request.
+    const removed = await api.delete(`${REVIEWS}/${id}`, {
+      confirm_identifier: body.name,
+    });
+    expect(removed.status).toBe(200);
+    expect((await api.get(links)).body).toEqual({ links: [] });
+    const recreated = await api.post(REVIEWS, body);
+    expect(recreated.status).toBe(201);
+    expect(reviewFrom(recreated.body).name).toBe(body.name);
+  });
+
+  test("rolls the review back when the external link write fails", async () => {
+    const api = await openApi(await loggedInWithFeatures());
+    const source = await addSource(api, "Google reviews");
+    const body = { ...importedReview, external_source_id: source };
+    await expect(
+      withExternalLinkWriteFault(() => api.post(REVIEWS, body)),
+    ).rejects.toThrow("external link write refused");
+    expect(await listedReviews(api)).toEqual([]);
+    const retry = await api.post(REVIEWS, body);
+    expect(retry.status).toBe(201);
+    expect((await api.get(`${SOURCES}/${source}/links`)).body).toMatchObject({
+      links: [{ link_id: reviewFrom(retry.body).id }],
+    });
+  });
+
+  test("refuses an incomplete or unknown external identity without saving a review", async () => {
+    const api = await openApi(await loggedInWithFeatures());
+    expect((await api.post(REVIEWS, importedReview)).status).toBe(400);
+    expect(
+      (await api.post(REVIEWS, { ...importedReview, external_source_id: 999 }))
+        .status,
+    ).toBe(400);
+    expect(await listedReviews(api)).toEqual([]);
+  });
+
+  test("cannot add an external review with External sources off", async () => {
+    const api = await apiFor();
+    const refused = await api.post(REVIEWS, {
+      ...importedReview,
+      external_source_id: 1,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({
+      error: expect.stringContaining("external sources feature is disabled"),
+    });
+    expect(await listedReviews(api)).toEqual([]);
+  });
+
+  test("allows an editor to add a review but not to claim an external id", async () => {
+    const api = await openApi(await loggedInWithFeatures());
+    const source = await addSource(api, "Google reviews");
+    const { cookie } = await createTestEditorSession();
+    const csrfToken = await testCsrfToken();
+    const postAsEditor = (body: object) =>
+      inProcess(
+        requestAsSession(
+          REVIEWS,
+          { cookie, csrfToken },
+          {
+            body: JSON.stringify(body),
+            headers: { "content-type": "application/json" },
+            method: "POST",
+          },
+        ),
+      );
+    const refused = await postAsEditor({
+      ...importedReview,
+      external_source_id: source,
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: "Only the owner can link a review to an external source.",
+    });
+    const created = await postAsEditor({
+      date: importedReview.date,
+      name: importedReview.name,
+      text: importedReview.text,
+    });
+    expect(created.status).toBe(201);
+    expect((await listedReviews(api)).map(({ name }) => name)).toEqual([
+      "Grace",
+    ]);
   });
 
   test("offers the linked records as choices", async () => {

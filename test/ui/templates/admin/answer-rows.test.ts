@@ -1,10 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type {
-  BookedAnswer,
-  QuestionWithAnswers,
-  SelectedQuestionAnswers,
-} from "#db/question-types.ts";
+import type { BookedAnswer } from "#db/question-types.ts";
 import {
   answerNote,
   answerRows,
@@ -13,41 +9,6 @@ import {
 } from "#templates/admin/answer-rows.ts";
 import { AttendeeAnswersTable } from "#templates/admin/attendee-detail.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import {
-  testFreeTextQuestion,
-  testQuestion,
-} from "#test-utils/factories-questions.ts";
-
-const questions: QuestionWithAnswers[] = [
-  testQuestion({
-    answers: [
-      { active: true, id: 10, questionId: 1, sortOrder: 0, text: "Small" },
-      { active: true, id: 11, questionId: 1, sortOrder: 1, text: "Large" },
-    ],
-    displayType: "radio",
-    id: 1,
-    text: "Shirt size?",
-  }),
-  testQuestion({
-    answers: [
-      { active: true, id: 20, questionId: 2, sortOrder: 0, text: "Vegan" },
-    ],
-    displayType: "radio",
-    id: 2,
-    text: "Meal?",
-  }),
-  testFreeTextQuestion(3, "Allergies?"),
-];
-
-const selected = (
-  overrides: Partial<SelectedQuestionAnswers> = {},
-): SelectedQuestionAnswers => ({
-  atBooking: [],
-  questions,
-  selectedAnswerIds: [],
-  selectedTextAnswers: new Map(),
-  ...overrides,
-});
 
 const booked = (overrides: Partial<BookedAnswer> = {}): BookedAnswer => ({
   answer: "Large",
@@ -114,20 +75,20 @@ describe("noteLines", () => {
   test("names the answer at booking", () => {
     expect(
       noteLines({ atBooking: "Large", changesPrice: false, kind: "changed" }),
-    ).toEqual(['Changed. At booking: "Large".']);
+    ).toEqual(['Changed. At order: "Large".']);
   });
 
   test("says the booking left the question blank", () => {
     expect(
       noteLines({ atBooking: null, changesPrice: false, kind: "changed" }),
-    ).toEqual(["Changed. At booking: no answer."]);
+    ).toEqual(["Changed. At order: no answer."]);
   });
 
   test("warns that the price was not updated", () => {
     expect(
       noteLines({ atBooking: "Large", changesPrice: true, kind: "changed" }),
     ).toEqual([
-      'Changed. At booking: "Large".',
+      'Changed. At order: "Large".',
       "Warning: This answer changes the price. The price was not updated.",
     ]);
   });
@@ -136,21 +97,21 @@ describe("noteLines", () => {
     expect(
       noteLines({ answer: "Big", kind: "reworded", question: "Size?\nPick" }),
     ).toEqual([
-      'When they booked, the question said: "Size? / Pick".',
-      'When they booked, the answer said: "Big".',
+      'When they ordered, the question said: "Size? / Pick".',
+      'When they ordered, the answer said: "Big".',
     ]);
   });
 
   test("quotes only the old question wording when the answer kept its words", () => {
     expect(
       noteLines({ answer: null, kind: "reworded", question: "Size?" }),
-    ).toEqual(['When they booked, the question said: "Size?".']);
+    ).toEqual(['When they ordered, the question said: "Size?".']);
   });
 
   test("quotes only the old answer wording when the question kept its words", () => {
     expect(
       noteLines({ answer: "Big", kind: "reworded", question: null }),
-    ).toEqual(['When they booked, the answer said: "Big".']);
+    ).toEqual(['When they ordered, the answer said: "Big".']);
   });
 
   test("names a deleted question", () => {
@@ -164,52 +125,22 @@ describe("noteLines", () => {
   });
 });
 
-describe("answerRows without a record of the booking", () => {
-  test("lists only the answered questions, free text included", () => {
-    expect(
-      answerRows(
-        selected({
-          selectedAnswerIds: [11],
-          selectedTextAnswers: new Map([[3, "Peanuts"]]),
-        }),
-      ),
-    ).toEqual([
-      { answer: "Large", notes: [], question: "Shirt size?" },
-      { answer: "Peanuts", notes: [], question: "Allergies?" },
-    ]);
-  });
-
-  test("joins every chosen answer of one question with a comma", () => {
-    expect(answerRows(selected({ selectedAnswerIds: [10, 11] }))).toEqual([
-      { answer: "Small, Large", notes: [], question: "Shirt size?" },
-    ]);
-  });
-});
-
-describe("answerRows with a record of the booking", () => {
+describe("answerRows", () => {
   test("puts the note under a changed answer", () => {
-    expect(
-      answerRows(
-        selected({ atBooking: [booked({ answer: "Small", changed: true })] }),
-      ),
-    ).toEqual([
+    expect(answerRows([booked({ answer: "Small", changed: true })])).toEqual([
       {
         answer: "Small",
-        notes: ['Changed. At booking: "Large".'],
+        notes: ['Changed. At order: "Large".'],
         question: "Shirt size?",
       },
     ]);
   });
 
   test("shows an answer an admin cleared as no answer", () => {
-    expect(
-      answerRows(
-        selected({ atBooking: [booked({ answer: null, changed: true })] }),
-      ),
-    ).toEqual([
+    expect(answerRows([booked({ answer: null, changed: true })])).toEqual([
       {
         answer: "No answer",
-        notes: ['Changed. At booking: "Large".'],
+        notes: ['Changed. At order: "Large".'],
         question: "Shirt size?",
       },
     ]);
@@ -217,11 +148,7 @@ describe("answerRows with a record of the booking", () => {
 
   test("shows a deleted question with its wording and answer at booking", () => {
     expect(
-      answerRows(
-        selected({
-          atBooking: [booked({ answer: null, changed: true, question: null })],
-        }),
-      ),
+      answerRows([booked({ answer: null, changed: true, question: null })]),
     ).toEqual([
       {
         answer: "Large",
@@ -233,33 +160,21 @@ describe("answerRows with a record of the booking", () => {
 
   test("leaves out a question blank at booking and blank now", () => {
     expect(
-      answerRows(
-        selected({
-          atBooking: [booked({ answer: null, answerAtBooking: null })],
-        }),
-      ),
+      answerRows([booked({ answer: null, answerAtBooking: null })]),
     ).toEqual([]);
   });
 
   test("leaves out a deleted question the booking left blank", () => {
     expect(
-      answerRows(
-        selected({
-          atBooking: [
-            booked({ answer: null, answerAtBooking: null, question: null }),
-          ],
-        }),
-      ),
+      answerRows([
+        booked({ answer: null, answerAtBooking: null, question: null }),
+      ]),
     ).toEqual([]);
   });
 
   test("throws when a row has no wording at all", () => {
     expect(() =>
-      answerRows(
-        selected({
-          atBooking: [booked({ askedAs: null, changed: true, question: null })],
-        }),
-      ),
+      answerRows([booked({ askedAs: null, changed: true, question: null })]),
     ).toThrow("Question 1 has no wording now or at booking");
   });
 });
@@ -275,8 +190,8 @@ describe("atBookingHints", () => {
       ]),
     ).toEqual(
       new Map([
-        [1, 'Changed. At booking: "Large".'],
-        [3, "Changed. At booking: no answer."],
+        [1, 'Changed. At order: "Large".'],
+        [3, "Changed. At order: no answer."],
       ]),
     );
   });
@@ -285,25 +200,21 @@ describe("atBookingHints", () => {
 describe("AttendeeAnswersTable", () => {
   test("renders each answer and its notes", () => {
     const html = String(
-      AttendeeAnswersTable(
-        selected({
-          atBooking: [
-            booked({ answer: "Small", changed: true, changesPrice: true }),
-          ],
-        }),
-      ),
+      AttendeeAnswersTable([
+        booked({ answer: "Small", changed: true, changesPrice: true }),
+      ]),
     );
     expectIncludesAll(html, [
       "Answers",
       "Shirt size?",
       ">Small<br>",
-      "<small>Changed. At booking: &quot;Large&quot;.</small>",
+      "<small>Changed. At order: &quot;Large&quot;.</small>",
       "<small>Warning: This answer changes the price. The price was not updated.</small>",
     ]);
   });
 
   test("returns null when the attendee answered no questions", () => {
     // Null lets the caller drop the section entirely (JSX renders it as empty).
-    expect(AttendeeAnswersTable(selected())).toBeNull();
+    expect(AttendeeAnswersTable([])).toBeNull();
   });
 });

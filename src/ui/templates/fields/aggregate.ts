@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Aggregate fields — read-only counter columns trigger-maintained on listings,
  * modifiers, and answers. They surface on admin edit pages so an operator can

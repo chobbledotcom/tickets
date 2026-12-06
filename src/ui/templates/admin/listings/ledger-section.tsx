@@ -1,3 +1,4 @@
+// effects: pure
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";

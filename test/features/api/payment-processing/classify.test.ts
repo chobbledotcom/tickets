@@ -311,7 +311,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
     expect(response.status).toBe(404);
     assertStringIncludes(
       await response.text(),
-      "We could not find the tickets you were booking.",
+      "We could not find your order.",
     );
   });
 

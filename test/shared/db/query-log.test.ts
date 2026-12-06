@@ -6,15 +6,17 @@ import {
   enableFooterDebug,
   enableQueryLog,
   enforceTransactionRoundTripGuard,
-  getQueryLog,
-  getQueryLogStartTime,
-  isFooterDebugEnabled,
   N_PLUS_ONE_THRESHOLD,
   setN1GuardNotifyOnly,
-  sqlWallClockMs,
   TRANSACTION_ROUNDTRIP_THRESHOLD,
   trackSql,
 } from "#db/query-log.ts";
+import {
+  getQueryLog,
+  getQueryLogStartTime,
+  isFooterDebugEnabled,
+  sqlWallClockMs,
+} from "#db/query-log-read.ts";
 // Importing logger eagerly also preloads it, so the dynamic
 // `import("#shared/logger.ts")` in the N+1 guard and the SQL system-log
 // mirror is a cache hit — keeping their fire-and-forget flush deterministic
@@ -415,9 +417,11 @@ describe("query-log", () => {
 
     test("allows up to the threshold of statements in a transaction", async () => {
       await withRequestContext(async () => {
-        for (let i = 1; i <= TRANSACTION_ROUNDTRIP_THRESHOLD; i++) {
-          enforceTransactionRoundTripGuard(i, "INSERT INTO t VALUES (1)");
-        }
+        expect(() => {
+          for (let i = 1; i <= TRANSACTION_ROUNDTRIP_THRESHOLD; i++) {
+            enforceTransactionRoundTripGuard(i, "INSERT INTO t VALUES (1)");
+          }
+        }).not.toThrow();
       });
     });
 
@@ -448,10 +452,12 @@ describe("query-log", () => {
     test("does not enforce outside a request scope (migrations exempt)", () => {
       // No runWithQueryLogContext: a startup migration rebuilding a table in one
       // big transaction must not trip the guard.
-      enforceTransactionRoundTripGuard(
-        TRANSACTION_ROUNDTRIP_THRESHOLD + 1,
-        "CREATE TABLE t (x)",
-      );
+      expect(() =>
+        enforceTransactionRoundTripGuard(
+          TRANSACTION_ROUNDTRIP_THRESHOLD + 1,
+          "CREATE TABLE t (x)",
+        ),
+      ).not.toThrow();
     });
 
     test("notify mode reports the violation instead of throwing", async () => {

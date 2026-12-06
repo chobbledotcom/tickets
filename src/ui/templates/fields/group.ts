@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Group form fields — create (no slug, auto-generated) and edit (slug added
  * after the name). The field facts come from GROUP_FIELDS. This module adds

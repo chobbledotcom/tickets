@@ -1,22 +1,18 @@
-import { assertExists, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
 import { base64ToBase64Url } from "#crypto/utils.ts";
-import { execute } from "#db/client.ts";
 import {
   getContactRecord,
   hashEmail,
   saveContactRecord,
 } from "#db/contact-preferences.ts";
-import { sql } from "#db/sql.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import {
   expectFlashRedirect,
   expectHtml,
   expectIncludesAll,
-  expectRedirect,
 } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -194,58 +190,6 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       assertStringIncludes(await response.text(), "characters or fewer");
       // The rejected submission wrote nothing.
       expect((await getContactRecord(hash, pk)).publicBookingCount).toBe(0);
-    });
-  });
-
-  describe("corrupt record repair", () => {
-    test("opens the editor and overwrites a row with an unreadable stats blob", async () => {
-      const pk = await getTestPrivateKey();
-      const hash = await hashEmail("repair@example.com");
-      const param = base64ToBase64Url(hash);
-      // A row whose encrypted note is corrupt, but whose plaintext counts are
-      // intact — the exact state the best-effort SMS path can leave behind.
-      await execute(
-        sql`INSERT INTO contact_preferences (contact_hash, visits, public_booking_count, admin_booking_count, stats_blob, last_activity) VALUES (${hash}, ${9}, ${5}, ${2}, ${"not-valid-ciphertext"}, ${Date.now()})`,
-      );
-
-      // The editor still renders (not a 500), and crucially pre-fills every
-      // surviving plaintext count — a fallback that blanked them would let a
-      // blind save zero a contact's real booking history.
-      // The repair logs the reader by name, so an operator can tell which
-      // editor hit the corrupt row.
-      const errorLines: string[] = [];
-      using _loggedErrors = stub(console, "error", (line: unknown) => {
-        errorLines.push(String(line));
-      });
-      const html = await expectHtml(await adminGet(`/admin/history/${param}`), {
-        status: 200,
-      });
-      const decryptFailure = errorLines.find((line) =>
-        line.includes("DECRYPT_FAILED"),
-      );
-      assertExists(decryptFailure);
-      assertStringIncludes(decryptFailure, 'detail="contact history editor ');
-      expect(html).toMatch(/name="visits"[^>]*value="9"/);
-      expect(html).toMatch(/name="publicBookingCount"[^>]*value="5"/);
-      expect(html).toMatch(/name="adminBookingCount"[^>]*value="2"/);
-
-      // Saving (resubmitting the pre-filled counts) overwrites the corrupt
-      // blob with a fresh, readable note while keeping the counts intact.
-      const { response } = await adminFormPost(`/admin/history/${param}`, {
-        adminBookingCount: "2",
-        adminNotes: "Repaired",
-        lastSubject: "",
-        messages: "0",
-        publicBookingCount: "5",
-        visits: "9",
-      });
-      expectRedirect(response, `/admin/history/${param}`);
-
-      const record = await getContactRecord(hash, pk);
-      expect(record.adminNotes).toBe("Repaired");
-      expect(record.visits).toBe(9);
-      expect(record.publicBookingCount).toBe(5);
-      expect(record.adminBookingCount).toBe(2);
     });
   });
 });

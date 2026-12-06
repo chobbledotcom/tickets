@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Postcode search panel, directly above an address textarea.
  *
@@ -9,10 +10,10 @@
 
 import { t } from "#i18n";
 import {
-  ADDRESS_LOOKUP_PROVIDERS,
+  ADDRESS_LOOKUP_PROVIDER_META,
+  type AddressLookupProviderMeta,
   activeAddressLookupProvider,
-} from "#shared/address-lookup/providers.ts";
-import type { AddressLookupProviderDefinition } from "#shared/address-lookup/types.ts";
+} from "#shared/address-lookup/meta.ts";
 
 /**
  * Pull a search value out of an existing address so the box starts pre-filled.
@@ -20,7 +21,7 @@ import type { AddressLookupProviderDefinition } from "#shared/address-lookup/typ
  * trailing postcode is offered to the search box. Otherwise "".
  */
 const initialSearchFrom = (
-  definition: AddressLookupProviderDefinition,
+  definition: AddressLookupProviderMeta,
   address: string,
 ): string => {
   const idx = address.lastIndexOf(", ");
@@ -37,7 +38,7 @@ const initialSearchFrom = (
 export const renderAddressLookupPanel = (address = ""): string => {
   const provider = activeAddressLookupProvider();
   if (!provider) return "";
-  const definition = ADDRESS_LOOKUP_PROVIDERS[provider];
+  const definition = ADDRESS_LOOKUP_PROVIDER_META[provider];
   const initialSearch = initialSearchFrom(definition, address);
   return String(
     <fieldset

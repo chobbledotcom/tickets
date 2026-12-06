@@ -1,3 +1,4 @@
+// effects: pure
 /** The Subscriptions page: every booking that started a Stripe subscription. */
 
 import { ATTENDEE } from "#accounting/accounts.ts";
@@ -48,34 +49,27 @@ export type SubscriberRow = {
 
 const subscriberTable = defineTable<SubscriberRow>([
   translatedTableColumn(
-    "subscriber",
     "subscriptions.column.subscriber",
     linkCell(
       (row) => adminPath("attendee", { attendeeId: row.attendeeId }),
       (row) => row.name,
     ),
   ),
-  translatedTableColumn(
-    "ticket",
-    "subscriptions.column.ticket",
-    (row) => row.ticket,
-  ),
-  translatedTableColumn("charge", "subscriptions.column.charge", (row) =>
+  translatedTableColumn("subscriptions.column.ticket", (row) => row.ticket),
+  translatedTableColumn("subscriptions.column.charge", (row) =>
     t(RECURRING_CHARGE_KEYS[row.interval], {
       amount: formatCurrency(row.price),
     }),
   ),
-  translatedTableColumn("tax", "subscriptions.column.tax", (row) =>
+  translatedTableColumn("subscriptions.column.tax", (row) =>
     formatCurrency(row.tax),
   ),
   labelColumn(
-    "status",
     "subscriptions.column.status",
     SUBSCRIPTION_STATUS_LABEL_KEYS,
     (row) => row.status,
   ),
   translatedTableColumn(
-    "stripe_id",
     "subscriptions.column.stripe_id",
     (row) => row.stripeId,
   ),
@@ -85,7 +79,6 @@ const subscriberTable = defineTable<SubscriberRow>([
  * count links to the subscriber's ledger statement. */
 const paymentTable = defineTable<SubscriberRow>([
   translatedTableColumn(
-    "payments",
     "subscriptions.column.payments",
     linkCell(
       (row) =>
@@ -96,13 +89,10 @@ const paymentTable = defineTable<SubscriberRow>([
       (row) => String(row.payments.count),
     ),
   ),
-  translatedTableColumn(
-    "total_paid",
-    "subscriptions.column.total_paid",
-    (row) => formatCurrency(row.payments.total),
+  translatedTableColumn("subscriptions.column.total_paid", (row) =>
+    formatCurrency(row.payments.total),
   ),
   translatedTableColumn(
-    "last_payment",
     "subscriptions.column.last_payment",
     ({ payments: { lastPaidAt } }) =>
       lastPaidAt === null
@@ -113,7 +103,7 @@ const paymentTable = defineTable<SubscriberRow>([
 
 /** A subscription that ended has nothing left to cancel. */
 const cancelTable = defineTable<SubscriberRow>([
-  translatedTableColumn("cancel", "subscriptions.column.cancel", (row) =>
+  translatedTableColumn("subscriptions.column.cancel", (row) =>
     isCancellable(row.status) ? (
       <InlineFormButton
         action={adminRecordPath("subscriptionCancel", row.bookingId)}

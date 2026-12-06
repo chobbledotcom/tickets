@@ -133,7 +133,7 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
     const response = await previewInvoice(999_999, 1);
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "That attendee does not exist.",
+      "That customer does not exist.",
       false,
     )(response);
   });
@@ -145,7 +145,7 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
     const response = await previewInvoice(Number(inserted.lastInsertRowid), 1);
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "That attendee does not exist.",
+      "That customer does not exist.",
       false,
     )(response);
   });
@@ -159,7 +159,7 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
     const response = await previewInvoice(attendeeId, 1);
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "This booking has no outstanding balance to invoice.",
+      "This order has no outstanding balance to invoice.",
       false,
     )(response);
   });
@@ -168,7 +168,7 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
     const response = await adminFormPost("/admin/invoices/preview", {});
     await expectFlashRedirect(
       "/admin/invoices/new",
-      "Enter the attendee number.",
+      "Enter the customer number.",
       false,
     )(response.response);
   });

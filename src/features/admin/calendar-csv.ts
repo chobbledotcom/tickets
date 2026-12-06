@@ -103,12 +103,12 @@ const logisticsColumns = (
 };
 
 /** The row's type label for the calendar CSV: "Service event" for a servicing
- *  hold, "Attendee" for a real customer. Servicing rows carry blank contact
- *  fields, and no followable ticket URL. The Type column is what makes a hold
+ *  hold, "Customer" for a real customer. Servicing rows carry blank contact
+ *  fields, and no followable order URL. The Type column is what makes a hold
  *  readable in the run sheet instead of looking like a customer with missing
  *  data. */
 const typeLabel = (a: CalendarAttendee): string =>
-  isServicing(a.kind) ? "Service event" : "Attendee";
+  isServicing(a.kind) ? "Service event" : "Customer";
 
 /** The ordered calendar columns. Type and Listing name come first, then
  * optional listing date/location, the booking Date, and the standard attendee

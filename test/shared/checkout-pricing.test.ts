@@ -174,7 +174,7 @@ describe("priceCheckout", () => {
       const order = priceCheckout(intentWith([item({ quantity: 2 })]));
       // 5% of the £20 subtotal = £1 fee, as a single extra line.
       expect(order.extras).toEqual([
-        { amount: 100, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 100, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(2100);
     },
@@ -263,7 +263,7 @@ describe("priceCheckout", () => {
         intentWith([item({ quantity: 3 })], { reservationAmount: "10" }),
       );
       expect(order.extras).toEqual([
-        { amount: 150, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 150, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(1150);
     },
@@ -295,7 +295,7 @@ describe("priceCheckout", () => {
       // Tickets 2 × £10 = £20; +£5 parking; fee is 10% of (£20 + £5) = £2.50.
       expect(order.extras).toEqual([
         { amount: 500, key: "mod:1", name: "Parking", quantity: 1 },
-        { amount: 250, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 250, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(2750);
     },
@@ -315,7 +315,7 @@ describe("priceCheckout", () => {
         { chargedUnitAmount: 900, item: item({ quantity: 2 }), quantity: 2 },
       ]);
       expect(order.extras).toEqual([
-        { amount: 180, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 180, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(1980);
     },
@@ -357,7 +357,7 @@ describe("priceCheckout", () => {
         { chargedUnitAmount: 50, item: item(), quantity: 1 },
       ]);
       expect(order.extras).toEqual([
-        { amount: 50, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 50, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(100);
 
@@ -386,7 +386,7 @@ describe("priceCheckout", () => {
         { chargedUnitAmount: 150, item: item(), quantity: 1 },
       ]);
       expect(order.extras).toEqual([
-        { amount: 150, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 150, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(300);
 

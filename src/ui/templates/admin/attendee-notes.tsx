@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Templates for per-attendee operator notes (the `system_notes` feature).
  *

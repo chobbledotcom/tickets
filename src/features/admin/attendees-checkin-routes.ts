@@ -115,7 +115,7 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
         direction === "true" ? "admit" : "release",
         [{ attendeeId, count, listingId }],
         (move) =>
-          `Attendee checked ${status} ${ticketsWord(move.count)} for '${data.listing.name}'`,
+          `Customer checked ${status} ${ticketsWord(move.count)} for '${data.listing.name}'`,
       ),
     );
     // Another request moved every ticket first, so this one changed nothing:

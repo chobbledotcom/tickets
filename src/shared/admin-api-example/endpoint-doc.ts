@@ -64,7 +64,7 @@ export const childDocBase = <Children extends Record<string, AdminApiChild>>(
   ...[entry, childKey]: ChildRef<Children>
 ): string => {
   const child = entry.children[childKey];
-  return `/api/admin/${entry.path}/:${adminApiIdParam(entry.label)}/${child.path}`;
+  return `/api/admin/${entry.path}/:${adminApiIdParam(entry.label, entry.idParam)}/${child.path}`;
 };
 
 /** One documented write that carries a body and names the body's fields. */
@@ -275,7 +275,7 @@ export const crudDocsFor =
   (access?: WriteAccess) =>
   (c: CrudDocsParts): EndpointDoc[] => {
     const base = `/api/admin/${c.entry.path}`;
-    const byId = `${base}/:${adminApiIdParam(c.entry.label)}`;
+    const byId = `${base}/:${adminApiIdParam(c.entry.label, c.entry.idParam)}`;
     const singular = c.entry.label.toLowerCase();
     const { closed, hidden } = docKeysOf(c.entry, access);
     const example = withoutKeys(hidden)(c.example);

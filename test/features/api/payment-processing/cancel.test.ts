@@ -244,10 +244,7 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
       const { html, logged, status } = await renderCancelPage(items);
 
       expect(status).toBe(404);
-      assertStringIncludes(
-        html,
-        "We could not find the tickets you were booking.",
-      );
+      assertStringIncludes(html, "We could not find your order.");
       expect(logged).toEqual([
         `Listing not found (session=cs_cancelled, listingId=${listingId})`,
       ]);

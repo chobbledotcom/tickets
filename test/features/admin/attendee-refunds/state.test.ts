@@ -78,7 +78,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       const response = await awaitTestRequest(refundAllUrl(listing.id), {
         cookie: await testCookie(),
       });
-      await expectHtmlResponse(response, 200, "1 attendee(s) with payments");
+      await expectHtmlResponse(response, 200, "1 customer(s) with payments");
     });
 
     // The fault this closes: a run refunded the money, marked the charge and
@@ -155,7 +155,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       });
 
       const html = await expectHtmlResponse(response, 400, "still settling");
-      assert(!html.includes("Refund Attendee</button>"));
+      assert(!html.includes("Refund Customer</button>"));
     });
 
     test("admits one canonical charge, records it, and refuses a second send", async () => {

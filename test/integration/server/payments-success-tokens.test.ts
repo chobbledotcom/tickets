@@ -87,7 +87,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
 
         // Should have ticket link with verified token
         expectIncludesAll(html, [
-          "View your ticket",
+          "View your order",
           'target="_blank"',
           "/t/",
           // Should have thank_you_url for single-listing purchase

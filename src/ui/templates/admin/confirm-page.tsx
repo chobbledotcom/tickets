@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared confirm-page scaffolding for admin "type the name to confirm" pages.
  *

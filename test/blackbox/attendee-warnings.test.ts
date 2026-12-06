@@ -112,14 +112,14 @@ const STALE_DELETES: [string, number, number, string, string][] = [
     "an answer that is booked again",
     1,
     2,
-    "Answers for each listing Pupil name (Disco A, ticket 1) Ava Pupil name (Disco A, ticket 2) Amy",
+    "Answers for each listing Pupil name (Disco A, item 1) Ava Pupil name (Disco A, item 2) Amy",
     "Abe",
   ],
   [
     "an answer that was hidden after the page opened",
     2,
     1,
-    `${hidden(1)} Pupil name (Disco A, ticket 2) Amy Delete these answers`,
+    `${hidden(1)} Pupil name (Disco A, item 2) Amy Delete these answers`,
     "Abe",
   ],
 ];
@@ -130,7 +130,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
 
     await setQuantity(shop, 2);
 
-    const warning = `Warning ${hidden(1)} Pupil name (Disco A, ticket 3) Abe Delete these answers`;
+    const warning = `Warning ${hidden(1)} Pupil name (Disco A, item 3) Abe Delete these answers`;
     expect(await tabText(shop)).toContain(warning);
     expect(await tabText(shop, "/edit")).toContain(warning);
     expect(await tabText(shop, "/actions")).toContain(warning);
@@ -172,7 +172,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     const page = await shop.owner.get(`/admin/attendees/${shop.id}`);
 
     expect(textOf(page.html)).toContain(
-      `Warning ${hidden(1)} Pupil name (Disco A, ticket 3) Abe`,
+      `Warning ${hidden(1)} Pupil name (Disco A, item 3) Abe`,
     );
     expect(page.html).not.toContain(deletePath(shop.id));
   });
@@ -234,7 +234,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
       ["scanner", 403, true, 403, true],
     ]);
     expect(await tabText(shop)).toContain(
-      `${hidden(2)} Pupil name (Disco A, ticket 2) Amy Pupil name (Disco A, ticket 3) Abe`,
+      `${hidden(2)} Pupil name (Disco A, item 2) Amy Pupil name (Disco A, item 3) Abe`,
     );
     const manager = createApp(inProcess, await createTestManagerSession());
     const control = await postConfirmation(manager, path, confirmation);
@@ -305,7 +305,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     const page = await tabText(shop);
     expect(page).toContain(hidden(1));
     expect(page).toContain(
-      "Pupil name (Disco A, ticket 2) Bea Changed. At booking: &quot;Amy&quot;.",
+      "Pupil name (Disco A, item 2) Bea Changed. At order: &quot;Amy&quot;.",
     );
     expect(page).not.toContain("Abe");
   });
@@ -340,7 +340,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
 
     expect(page.status).toBe(400);
     expect(textOf(page.html)).toContain(
-      "This booking has no answers for tickets that are no longer booked.",
+      "This order has no answers for items that are no longer in the order.",
     );
     expect(page.html).not.toContain('name="answer_ids"');
   });
@@ -354,7 +354,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     });
 
     expect(await tabText(shop)).toContain(
-      `${hidden(2)} Pupil name (Disco A, ticket 2) Amy Pupil name (Disco A, ticket 3) Abe`,
+      `${hidden(2)} Pupil name (Disco A, item 2) Amy Pupil name (Disco A, item 3) Abe`,
     );
   });
 

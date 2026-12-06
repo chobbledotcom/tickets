@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared admin navigation.
  *
@@ -12,6 +13,7 @@
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { isSupportEnabled } from "#shared/admin-email.ts";
 import {
   type NavLink,
   type NavSection,
@@ -29,7 +31,6 @@ import {
   isUpdateInProgress,
 } from "#shared/read-only-mode.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { isSupportEnabled } from "#shared/support.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import {

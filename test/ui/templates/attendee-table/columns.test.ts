@@ -63,13 +63,13 @@ attendeeTableSuite(() => {
     test("renders Ticket column with link", () => {
       const html = render(makeOpts());
       expectIncludesAll(html, [
-        "<th>Ticket</th>",
+        "<th>Order</th>",
         `<a href="https://${ALLOWED_DOMAIN}/t/test-token-1">test-token-1</a>`,
       ]);
     });
 
     test("renders Registered column", () => {
-      assertStringIncludes(render(makeOpts()), "<th>Registered</th>");
+      assertStringIncludes(render(makeOpts()), "<th>Ordered</th>");
     });
 
     test("does not render the moved Actions column", () => {
@@ -110,8 +110,8 @@ attendeeTableSuite(() => {
       "Address",
       "Special instructions",
       "Qty",
-      "Ticket",
-      "Registered",
+      "Order",
+      "Ordered",
     ]);
   });
 

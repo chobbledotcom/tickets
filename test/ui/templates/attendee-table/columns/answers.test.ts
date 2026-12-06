@@ -80,7 +80,7 @@ attendeeTableSuite(() => {
     const html = render(makeOpts({ questionData, rows: [] }));
     expectIncludesAll(html, [
       "<th>Answers</th>",
-      "No attendees yet",
+      "No customers yet",
       'colspan="6"',
     ]);
   });

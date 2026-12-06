@@ -1,7 +1,8 @@
 import type { BrowserSession } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { log } from "#e2e/log.ts";
-import { clickFirst, fillFirst } from "./card.ts";
+import { STRIPE_API_VERSION } from "#shared/stripe/request.ts";
+import { clickFirst, fillCard, uncheckFirst } from "./card.ts";
 import {
   awaitReturnToApp,
   configureProvider,
@@ -21,7 +22,10 @@ const stripeApi = <T>(
   method?: string,
 ): Promise<T> =>
   providerFetch("stripe", `https://api.stripe.com${path}`, {
-    headers: { Authorization: `Bearer ${secretKey}` },
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Stripe-Version": STRIPE_API_VERSION,
+    },
     ...(method === undefined ? {} : { method }),
   }) as Promise<T>;
 
@@ -68,20 +72,156 @@ const sessionFromUrl = (url: string): string => {
   return id;
 };
 
-/** The PaymentIntent a paid checkout session names. */
-const paymentIntentOf = async (
+/** The Stripe Checkout Session shape the harness reads back after payment. */
+type StripeCheckoutSessionResponse = {
+  invoice?: string | null;
+  mode?: string;
+  payment_intent?: string | null;
+  subscription?: string | null;
+};
+
+/** The expanded Invoice payments shape Stripe returns on subscription mode. */
+type StripeInvoicePaymentsResponse = {
+  payments?: {
+    data?: {
+      payment?: { payment_intent?: string | null; type?: string };
+      status?: string;
+    }[];
+  };
+};
+
+/** The Stripe Subscription shape read for live assertions and cleanup. */
+type StripeSubscriptionResponse = {
+  id?: string;
+  items?: {
+    data?: {
+      price?: { recurring?: { interval?: string }; unit_amount?: number };
+      quantity?: number;
+    }[];
+  };
+  status?: string;
+  trial_end?: number | null;
+};
+
+/** Observed Stripe subscription facts from an independent Stripe API read. */
+export interface ObservedStripeSubscription {
+  id: string;
+  interval: string;
+  recurringUnitAmount: number;
+  status: string;
+  trialEnd: number | null;
+}
+
+const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
+
+/** Read one Stripe subscription directly from Stripe without modifying it. */
+export const observeStripeSubscription = async (
+  secretKey: string,
+  subscriptionId: string,
+): Promise<ObservedStripeSubscription> => {
+  const raw = await stripeApi<StripeSubscriptionResponse>(
+    secretKey,
+    `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+  );
+  const id = requiredField(raw.id, "stripe", "id on subscription");
+  const status = requiredField(raw.status, "stripe", "status on subscription");
+  const items = requiredField(
+    raw.items?.data,
+    "stripe",
+    "items.data on subscription",
+  );
+  const [firstItem] = items;
+  const unitAmount = requiredField(
+    firstItem?.price?.unit_amount,
+    "stripe",
+    "price.unit_amount on subscription item",
+  );
+  const interval = requiredField(
+    firstItem?.price?.recurring?.interval,
+    "stripe",
+    "price.recurring.interval on subscription item",
+  );
+  const quantity = firstItem?.quantity ?? 1;
+  return {
+    id,
+    interval,
+    recurringUnitAmount: unitAmount * quantity,
+    status,
+    trialEnd: raw.trial_end ?? null,
+  };
+};
+
+/** Extract the paid PaymentIntent id from a subscription checkout's invoice. */
+const invoicePaymentIntentOf = async (
+  secretKey: string,
+  invoiceId: string,
+): Promise<string> => {
+  const invoice = await stripeApi<StripeInvoicePaymentsResponse>(
+    secretKey,
+    `/v1/invoices/${encodeURIComponent(invoiceId)}?expand[]=payments`,
+  );
+  const payments = requiredField(
+    invoice.payments?.data,
+    "stripe",
+    `payments.data on invoice ${invoiceId}`,
+  );
+  const paidIntent = payments.find(
+    (entry) =>
+      entry.status === "paid" && entry.payment?.type === "payment_intent",
+  )?.payment?.payment_intent;
+  return requiredField(
+    paidIntent,
+    "stripe",
+    `paid payment_intent on invoice ${invoiceId}`,
+  );
+};
+
+/** The PaymentIntent (and optional Subscription) a paid checkout session names. */
+const paymentDetailsOf = async (
   secretKey: string,
   checkoutSessionId: string,
-): Promise<string> => {
-  const session = await stripeApi<{ payment_intent?: string }>(
+): Promise<{ paymentIntentId: string; subscriptionId?: string }> => {
+  const session = await stripeApi<StripeCheckoutSessionResponse>(
     secretKey,
     `/v1/checkout/sessions/${encodeURIComponent(checkoutSessionId)}`,
   );
-  return requiredField(
-    session.payment_intent,
-    "stripe",
-    `payment_intent on checkout session ${checkoutSessionId}`,
+  if (session.mode === "subscription") {
+    const subscriptionId = requiredField(
+      session.subscription,
+      "stripe",
+      `subscription on checkout session ${checkoutSessionId}`,
+    );
+    const invoiceId = requiredField(
+      session.invoice,
+      "stripe",
+      `invoice on checkout session ${checkoutSessionId}`,
+    );
+    const paymentIntentId = await invoicePaymentIntentOf(secretKey, invoiceId);
+    return { paymentIntentId, subscriptionId };
+  }
+  return {
+    paymentIntentId: requiredField(
+      session.payment_intent,
+      "stripe",
+      `payment_intent on checkout session ${checkoutSessionId}`,
+    ),
+  };
+};
+
+/** Cancel a scenario-owned subscription in teardown if it is still live so
+ * failed runs do not leak active test subscriptions in the sandbox account. */
+const cleanupSubscription = async (
+  secretKey: string,
+  subscriptionId: string,
+): Promise<void> => {
+  const current = await observeStripeSubscription(secretKey, subscriptionId);
+  if (ENDED_SUBSCRIPTION_STATUSES.has(current.status)) return;
+  await stripeApi(
+    secretKey,
+    `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    "DELETE",
   );
+  log(`  cancelled leaked Stripe subscription ${subscriptionId} in teardown`);
 };
 
 type StripeRefund = {
@@ -139,6 +279,9 @@ export const stripe: PaymentProvider = {
     if (deleted === 0) {
       log("  no Stripe webhook endpoints to clean for this URL");
     }
+    if (owned.subscriptionId) {
+      await cleanupSubscription(secretKey, owned.subscriptionId);
+    }
   },
 
   configure: configureProvider("stripe", async (session, secrets) => {
@@ -195,79 +338,58 @@ export const stripe: PaymentProvider = {
     "Filling Stripe Checkout hosted page…",
     async (page, ctx): Promise<PaidSandboxCheckout> => {
       const checkoutSessionId = sessionFromUrl(page.url());
-      // Stripe Checkout renders the card fields at the top level with stable ids
-      // (#cardNumber/#cardExpiry/#cardCvc/#billingName/#billingPostalCode). Email
-      // is prefilled from the booking. US ZIP (42424) to match the account's
-      // billing country — a UK postcode gets its letters stripped to a too-short
-      // ZIP ("SW1A 1AA" → "11", "incomplete").
-      await fillFirst(
+      // Stripe Checkout renders either inside a cross-origin Habanero Elements
+      // iframe (`/g/pay/...`) or at the top level (`/c/pay/...`). `fillCard`
+      // searches the page and every child frame via standard autocomplete and
+      // classic fallback selectors. Email is prefilled from the booking; US ZIP
+      // (42424) matches the account's billing country.
+      await fillCard(
         page,
-        "card number",
-        ["#cardNumber", 'input[name="cardNumber"]'],
-        "4242424242424242",
+        {
+          cvc: "123",
+          expiry: "1234",
+          name: "E2E Tester",
+          number: "4242424242424242",
+          postal: "42424",
+        },
+        { type: true },
       );
-      await fillFirst(
-        page,
-        "expiry",
-        ["#cardExpiry", 'input[name="cardExpiry"]'],
-        "12 / 34",
-      );
-      await fillFirst(
-        page,
-        "cvc",
-        ["#cardCvc", 'input[name="cardCvc"]'],
-        "123",
-      );
-      await fillFirst(
-        page,
-        "name on card",
-        ["#billingName", 'input[name="billingName"]'],
-        "E2E Tester",
-        { required: false },
-      );
-      await fillFirst(
-        page,
-        "postal code",
-        ["#billingPostalCode", 'input[name="billingPostalCode"]'],
-        "42424",
-        { required: false },
-      );
-      // Stripe pre-checks "Save my information for faster checkout" (Link), which
-      // makes the phone number field required — leaving it empty blocks Pay with a
-      // "Required" error and the submit button stuck "incomplete". Uncheck it so
-      // no phone number is needed.
-      const linkOptIn = page
-        .locator('#enableStripePass, input[name="enableStripePass"]')
-        .first();
-      try {
-        if (await linkOptIn.isChecked({ timeout: 3_000 })) {
-          await linkOptIn.uncheck({ timeout: 5_000 });
-          log("  unchecked Link 'save my information' opt-in");
-        }
-      } catch {
-        // opt-in not shown on this variant — nothing to do
-      }
+      // Stripe can pre-check Link opt-in ("Save my information for faster
+      // checkout"), which makes a phone number required and blocks Pay.
+      await uncheckFirst(page, "Link 'save my information' opt-in", [
+        'input[name="linkOptIn"]',
+        'button[role="switch"][aria-labelledby="Field-linkOptInLabel"]',
+        "#enableStripePass",
+        'input[name="enableStripePass"]',
+        'input[name="linkSignUpOptIn"]',
+      ]);
       await clickFirst(page, "pay button", [
+        'button[data-testid="payment-form-submit-button"]',
         'button[data-testid="hosted-payment-submit-button"]',
         ".SubmitButton",
+        'button[type="submit"]',
+        'button:has-text("Subscribe")',
         'button:has-text("Pay")',
       ]);
 
       // The browser is heading back to the app's return URL (held or real —
       // a held route still commits to that URL).
       const returnUrl = await awaitReturnToApp("stripe", page, ctx.baseUrl);
-      const paymentIntentId = await paymentIntentOf(
+      const { paymentIntentId, subscriptionId } = await paymentDetailsOf(
         ctx.secrets.secretKey,
         checkoutSessionId,
       );
       log(
-        `  Stripe checkout ${checkoutSessionId} paid (PaymentIntent ${paymentIntentId})`,
+        `  Stripe checkout ${checkoutSessionId} paid (PaymentIntent ${paymentIntentId}` +
+          (subscriptionId ? `, Subscription ${subscriptionId}` : "") +
+          ")",
       );
       return {
         checkoutSessionId,
         paymentIntentId,
         provider: "stripe",
         returnUrl,
+        ...(subscriptionId === undefined ? {} : { subscriptionId }),
       };
     },
   ),

@@ -152,7 +152,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
           ctx,
           tree,
         ),
-      ).toBe("Sorry, Mystery Box sells at least 3 tickets per booking.");
+      ).toBe("Sorry, Mystery Box sells at least 3 per order.");
       expect(
         validateFormState(
           quantityForm({}, { [ctx.packages[0]!.groupId]: 3 }),
@@ -179,7 +179,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
 
       expect(
         validateFormState(quantityForm({}, { [groupId]: 2 }), packageCtx, tree),
-      ).toBe("Sorry, Mystery Box sells at least 3 tickets per booking.");
+      ).toBe("Sorry, Mystery Box sells at least 3 per order.");
       expect(
         validateFormState(quantityForm({}, { [groupId]: 3 }), packageCtx, tree),
       ).toBe(null);

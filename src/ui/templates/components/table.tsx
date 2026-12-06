@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Render typed table definitions through the shared scrolling table shell.
  * The renderer resolves requested and hidden columns, passes table context to
@@ -12,6 +13,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
+  KeyedTableColumn,
   ReorderColumnOptions,
   TableAttrs,
   TableColumn,
@@ -19,8 +21,10 @@ import type {
 import {
   columnOrThrow,
   defineTable,
+  type KeyedTableDefinition,
   type TableDefinition,
 } from "#shared/tables/definition.ts";
+import type { TableLayoutSelection } from "#shared/tables/layout.ts";
 import {
   neighbourAnchors,
   ReorderArrows,
@@ -49,12 +53,7 @@ type TableRenderShell<TRow, TContext> = {
     | undefined;
 };
 
-type TableRenderFrame<TRow, TContext, TKey extends string> = TableRenderShell<
-  TRow,
-  TContext
-> & {
-  /** Saved Liquid expressions keyed by configurable column key. */
-  readonly filters?: ReadonlyMap<TKey, string> | undefined;
+type TableRenderFrame<TRow, TContext> = TableRenderShell<TRow, TContext> & {
   /** Add the standard reorder column when the site is writable. */
   readonly reorder?: ReorderColumnOptions<TRow> | undefined;
 };
@@ -66,20 +65,30 @@ export type TableContextOptions<TContext> = [TContext] extends [undefined]
   ? { readonly context?: undefined }
   : { readonly context: TContext };
 
-/** Per-render options for column selection, context, row state, and framing. */
-type TableRenderOptions<TRow, TContext, TKey extends string> = TableRenderFrame<
+/** Per-render options for fixed tables. */
+type TableRenderOptions<TRow, TContext> = TableRenderFrame<TRow, TContext> &
+  TableContextOptions<TContext>;
+
+/** Per-render options for keyed tables: column selection, filters, context, and framing. */
+type KeyedTableRenderOptions<
   TRow,
   TContext,
-  TKey
-> & {
-  /** The column keys to render, in order. Defaults to the table's declared
-   *  columns. Pass a parsed layout's keys to honour a configured order. */
-  readonly columnKeys?: readonly TKey[] | undefined;
-  /** Column keys that should NOT render even when listed in `columnKeys`.
-   *  The attendee table uses this to hide columns whose data is entirely
-   *  absent in the visible rows (e.g. email when no attendee has one). */
-  readonly hiddenKeys?: ReadonlySet<TKey> | undefined;
-} & TableContextOptions<TContext>;
+  TKey extends string,
+> = TableRenderOptions<TRow, TContext> &
+  TableLayoutSelection<TKey> & {
+    /** Column keys that should NOT render even when listed in `columnKeys`.
+     *  The attendee table uses this to hide columns whose data is entirely
+     *  absent in the visible rows (e.g. email when no attendee has one). */
+    readonly hiddenKeys?: ReadonlySet<TKey> | undefined;
+  };
+
+type AnyTableDefinition<TRow, TContext, TKey extends string> =
+  | TableDefinition<TRow, TContext>
+  | KeyedTableDefinition<TRow, TContext, TKey>;
+
+type RenderOptionArgs<TContext, TOptions> = [TContext] extends [undefined]
+  ? [options?: TOptions]
+  : [options: TOptions];
 
 /** Combine a column's class kind (e.g. "amount"), a column's free-form
  *  className (e.g. "actions-col"), and a cell's own class attribute (from
@@ -137,7 +146,17 @@ const splitCellAttrs = (
   return { class: customClass, rest };
 };
 
-const TableCell = <TRow, TContext, TKey extends string>({
+type CellFilter = {
+  readonly expression: string;
+  readonly key: string;
+};
+
+type RenderedColumn<TRow, TContext> = {
+  readonly column: TableColumn<TRow, TContext>;
+  readonly filter?: CellFilter | undefined;
+};
+
+const TableCell = <TRow, TContext>({
   column,
   row,
   ctx,
@@ -145,18 +164,22 @@ const TableCell = <TRow, TContext, TKey extends string>({
   rows,
   filter,
 }: {
-  column: TableColumn<TRow, TContext, TKey>;
+  column: TableColumn<TRow, TContext>;
   row: TRow;
   ctx: TContext;
   index: number;
   rows: readonly TRow[];
-  filter: string | undefined;
+  filter: CellFilter | undefined;
 }): JSX.Element => {
   const attrs = splitCellAttrs(column.cellAttrs?.(row, ctx));
   const className = combineClasses(column.class, column.className, attrs.class);
   const content =
     filter !== undefined && column.rawValue !== undefined
-      ? renderFilteredValue(filter, column.rawValue(row, ctx), column.key)
+      ? renderFilteredValue(
+          filter.expression,
+          column.rawValue(row, ctx),
+          filter.key,
+        )
       : column.cell(row, ctx, index, rows);
   const cellAttrs =
     className === "" ? attrs.rest : { class: className, ...attrs.rest };
@@ -169,8 +192,8 @@ const TableCell = <TRow, TContext, TKey extends string>({
   );
 };
 
-const headerCell = <TRow, TContext, TKey extends string>(
-  column: TableColumn<TRow, TContext, TKey>,
+const headerCell = <TRow, TContext>(
+  column: TableColumn<TRow, TContext>,
 ): JSX.Element => {
   const header = resolveColumnText(column.header);
   const className = combineClasses(column.class, column.headerClassName);
@@ -182,40 +205,56 @@ const headerCell = <TRow, TContext, TKey extends string>(
 };
 
 /** Build the column list to actually render: from `columnKeys` (or the
- *  table's default), minus any hidden keys. Validates that each requested
- *  key is in the table's set so a misconfiguration surfaces loudly. */
+ *  table's default), minus any hidden keys, with any saved filters attached. */
 const resolveColumns = <TRow, TContext, TKey extends string>(
-  table: TableDefinition<TRow, TContext, TKey>,
-  columnKeys: readonly TKey[] | undefined,
-  hiddenKeys: ReadonlySet<TKey> | undefined,
-): readonly TableColumn<TRow, TContext, TKey>[] => {
-  const columns =
+  table: AnyTableDefinition<TRow, TContext, TKey>,
+  options: KeyedTableRenderOptions<TRow, TContext, TKey> | undefined,
+): readonly RenderedColumn<TRow, TContext>[] => {
+  const columnKeys = options?.columnKeys;
+  const hiddenKeys = options?.hiddenKeys;
+  const filters = options?.filters;
+  if (
+    columnKeys === undefined &&
+    hiddenKeys === undefined &&
+    filters === undefined
+  ) {
+    return map((column: TableColumn<TRow, TContext>) => ({ column }))(
+      table.columns,
+    );
+  }
+  const keyedTable = table as KeyedTableDefinition<TRow, TContext, TKey>;
+  const selected =
     columnKeys === undefined
-      ? table.columns
-      : map((key: TKey) => columnOrThrow(table, key))(columnKeys);
-  return filter(
-    (column: TableColumn<TRow, TContext, TKey>) => !hiddenKeys?.has(column.key),
-  )(columns);
+      ? keyedTable.columns
+      : map((key: TKey) => columnOrThrow(keyedTable, key))(columnKeys);
+  const visible =
+    hiddenKeys === undefined
+      ? selected
+      : filter(
+          (column: KeyedTableColumn<TRow, TContext, TKey>) =>
+            !hiddenKeys.has(column.key),
+        )(selected);
+  return map((column: KeyedTableColumn<TRow, TContext, TKey>) => {
+    const expression = filters?.get(column.key);
+    return {
+      column,
+      filter:
+        expression === undefined ? undefined : { expression, key: column.key },
+    };
+  })(visible);
 };
 
-/** Render the table from a fixed column list, rows, and framing options. */
-const renderColumns = <TRow, TContext, TKey extends string>(
+/** Render the table from a resolved column list, rows, and framing options. */
+const renderColumns = <TRow, TContext>(
   rows: readonly TRow[],
-  columns: readonly TableColumn<TRow, TContext, TKey>[],
+  dataColumns: readonly RenderedColumn<TRow, TContext>[],
   ctx: TContext,
-  options: TableRenderFrame<TRow, TContext, TKey>,
+  options: TableRenderFrame<TRow, TContext>,
 ): JSX.Element => {
   const reorder =
     options.reorder === undefined || isReadOnly()
       ? undefined
       : reorderColumn<TRow, TContext>(options.reorder);
-  const dataColumns: {
-    column: TableColumn<TRow, TContext>;
-    filter: string | undefined;
-  }[] = map((column: TableColumn<TRow, TContext, TKey>) => ({
-    column,
-    filter: options.filters?.get(column.key),
-  }))(columns);
   const renderedColumns =
     reorder === undefined
       ? dataColumns
@@ -268,26 +307,33 @@ const renderColumns = <TRow, TContext, TKey extends string>(
 
 /** Render the table from its definition + rows + options. Returns the full
  *  `<div class="table-scroll"><table>…</table></div>` shell. */
-export const renderTable = <TRow, TKey extends string, TContext = undefined>(
-  table: TableDefinition<TRow, TContext, TKey>,
+export function renderTable<TRow, TKey extends string, TContext = undefined>(
+  table: KeyedTableDefinition<TRow, TContext, TKey>,
   rows: readonly TRow[],
-  ...optionArgs: [TContext] extends [undefined]
-    ? [options?: TableRenderOptions<TRow, TContext, TKey>]
-    : [options: TableRenderOptions<TRow, TContext, TKey>]
-): JSX.Element => {
+  ...optionArgs: RenderOptionArgs<
+    TContext,
+    KeyedTableRenderOptions<TRow, TContext, TKey>
+  >
+): JSX.Element;
+export function renderTable<TRow, TContext = undefined>(
+  table: TableDefinition<TRow, TContext>,
+  rows: readonly TRow[],
+  ...optionArgs: RenderOptionArgs<TContext, TableRenderOptions<TRow, TContext>>
+): JSX.Element;
+export function renderTable<TRow, TKey extends string, TContext = undefined>(
+  table: AnyTableDefinition<TRow, TContext, TKey>,
+  rows: readonly TRow[],
+  ...optionArgs: [options?: KeyedTableRenderOptions<TRow, TContext, TKey>]
+): JSX.Element {
   const options = optionArgs[0];
-  const columns = resolveColumns(
-    table,
-    options?.columnKeys,
-    options?.hiddenKeys,
-  );
+  const columns = resolveColumns(table, options);
   return renderColumns(
     rows,
     columns,
     (options?.context ?? undefined) as TContext,
     options ?? {},
   );
-};
+}
 
 /** Render a list part's table: the definition built from its columns, with
  *  the part's reorder controls and table context. Beside renderTable so the
@@ -299,7 +345,7 @@ export const renderListPartTable = <TItem, TContext = undefined>(
   context: TContext | undefined,
 ): JSX.Element => {
   const table = defineTable(columns);
-  const resolved = resolveColumns(table, undefined, undefined);
+  const resolved = resolveColumns(table, undefined);
   return renderColumns(items, resolved, (context ?? undefined) as TContext, {
     ...(reorder !== undefined ? { reorder } : {}),
   });
@@ -320,7 +366,6 @@ const reorderColumn = <TRow, TContext = undefined>(
   ),
   class: "reorder",
   header: () => "",
-  key: "__reorder__",
 });
 
 /** Convenience: render the column-reference table shown in the admin guide.
@@ -328,7 +373,7 @@ const reorderColumn = <TRow, TContext = undefined>(
  *  with one row per column showing its `{{key}}` tag, label, and description. */
 type ColumnReferenceSource = {
   readonly columns: readonly Pick<
-    TableColumn<never, never>,
+    KeyedTableColumn<never, never>,
     "description" | "key" | "label"
   >[];
 };
@@ -343,17 +388,14 @@ const columnReferenceTable = defineTable<ColumnReferenceRow>([
   {
     cell: (row) => <code>{`{{${row.key}}}`}</code>,
     header: () => t("guide.table_reference.tag"),
-    key: "tag",
   },
   {
     cell: (row) => row.label,
     header: () => t("guide.table_reference.label"),
-    key: "label",
   },
   {
     cell: (row) => row.description,
     header: () => t("guide.table_reference.description"),
-    key: "description",
   },
 ]);
 

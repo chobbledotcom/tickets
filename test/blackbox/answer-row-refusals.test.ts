@@ -97,7 +97,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(
       await editReply(owner, id, { [field]: "Do not file this answer" }),
     ).toContain(
-      "This attendee has no booked listing that asks this question: Listing note. Reload the page and try again.",
+      "This customer has no booked listing that asks this question: Listing note. Reload the page and try again.",
     );
     expect((await owner.get(`/admin/attendees/${id}/edit`)).html).toContain(
       "Keep this booking",
@@ -109,7 +109,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     const field = `${fieldFor(999_999, discoA)}_at`;
     const reply = await editReply(owner, id, { [field]: "Not asked" });
     expect(reply).toContain(
-      "One answer is for a question that this attendee is not asked. Reload the page and try again.",
+      "One answer is for a question that this customer is not asked. Reload the page and try again.",
     );
     expect(reply).not.toContain(field);
   });
@@ -228,7 +228,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(
       await editReply(owner, id, { qty0: "1", [secondTicket]: "Bea" }),
     ).toContain(
-      "Ticket note (Daily Fair, Saturday 2 January 2027, ticket 2) is for a ticket that you removed.",
+      "Ticket note (Daily Fair, Saturday 2 January 2027, item 2) is for an item that you removed.",
     );
   });
 });

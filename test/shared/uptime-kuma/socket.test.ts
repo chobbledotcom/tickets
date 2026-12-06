@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { UptimeKumaError } from "#shared/uptime-kuma/error.ts";
 import {
@@ -13,30 +12,28 @@ describe("Uptime Kuma native Socket.IO transport", () => {
   test("creates a platform WebSocket for the transport URL", () => {
     const raw = new FakeWebSocket();
     const urls: string[] = [];
-    const webSocketConstructor = function (
-      this: WebSocket,
-      url: string | URL,
-    ): FakeWebSocket {
-      urls.push(String(url));
-      return raw;
-    } as unknown as typeof WebSocket;
-    const target = globalThis as unknown as {
-      WebSocket: (url: string | URL) => WebSocket;
-    };
-    using _webSocket = stub(
-      target,
-      "WebSocket",
-      webSocketConstructor as unknown as (url: string | URL) => WebSocket,
-    );
+    const originalWebSocket = globalThis.WebSocket;
+    class StubWebSocket {
+      constructor(url: string | URL) {
+        urls.push(String(url));
+        // biome-ignore lint/correctness/noConstructorReturn: stub returns the test FakeWebSocket instance
+        return raw;
+      }
+    }
+    Reflect.set(globalThis, "WebSocket", StubWebSocket);
 
-    expect(
-      uptimeKumaWebSocketFactory.create(
+    try {
+      expect(
+        uptimeKumaWebSocketFactory.create(
+          "wss://kuma.example.test/socket.io/?EIO=4&transport=websocket",
+        ),
+      ).toBe(raw);
+      expect(urls).toEqual([
         "wss://kuma.example.test/socket.io/?EIO=4&transport=websocket",
-      ),
-    ).toBe(raw);
-    expect(urls).toEqual([
-      "wss://kuma.example.test/socket.io/?EIO=4&transport=websocket",
-    ]);
+      ]);
+    } finally {
+      Reflect.set(globalThis, "WebSocket", originalWebSocket);
+    }
   });
 
   test("uses a safe connection error for a non-error value", () => {

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin SMS page — queue summary plus, when an attendee is targeted, a compose
  * form and the conversation history.
@@ -32,14 +33,10 @@ type SmsPageOptions = {
 };
 
 const historyColumns: readonly TableColumn<SmsHistoryItem>[] = [
-  translatedTableColumn("when", "sms.contact.col_when", (item) =>
+  translatedTableColumn("sms.contact.col_when", (item) =>
     formatDatetimeShort(item.created),
   ),
-  translatedTableColumn(
-    "message",
-    "sms.contact.col_message",
-    (item) => item.message,
-  ),
+  translatedTableColumn("sms.contact.col_message", (item) => item.message),
 ];
 
 const smsHistoryTable = defineTable(historyColumns);

@@ -137,7 +137,7 @@ describe("the admin scanner page template", () => {
     );
     expectIncludesAll(warned, [
       'role="alert"',
-      "Scanning a ticket in this group will check in ALL of the attendee's booked listings in that group",
+      "Scanning a ticket in this group will check in ALL of the listings in the customer's order in that group",
     ]);
     // The warning states the rule; it must not offer to change it at the door.
     assert(!warned.includes('name="scanChecksInAllListings"'));

@@ -176,10 +176,21 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   ),
   // A review can name the product, category, news post, or page it is about.
   entry("2026-11-30_review_uses", () => import("./2026-11-30_review_uses.ts")),
+  // An external source can link to a review as well as an attendee.
+  entry(
+    "2026-12-03_external_review_links",
+    () => import("./2026-12-03_external_review_links.ts"),
+  ),
   // The optional words on a listing's public booking button.
   entry(
     "2026-12-04_listing_book_now_text",
     () => import("./2026-12-04_listing_book_now_text.ts"),
+  ),
+  // Backfill booking-level answer snapshots for bookings made before
+  // answers_at_booking existed, so reads need no legacy fallback.
+  entry(
+    "2026-12-05_backfill_answers_at_booking",
+    () => import("./2026-12-05_backfill_answers_at_booking.ts"),
   ),
 ];
 /* jscpd:ignore-end */

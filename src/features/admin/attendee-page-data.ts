@@ -1,4 +1,3 @@
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
 /**
  * Data loaders for the attendee entity page — everything the
  * tabs and the create form need, factored so each tab loads only its own
@@ -13,21 +12,21 @@ import {
   answeredListingIds,
   type ExistingLine,
   existingListingIds,
-  loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
 import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
 import {
+  type AttendeeCoreBundle,
+  loadAttendeeCoreBatch,
+} from "#db/attendees/page-read.ts";
+import { packageMemberMaps } from "#db/groups/statements.ts";
+import {
   getGroupPackagePricesByGroupIds,
   groups,
-  packageMemberMaps,
   readGroupMembersWith,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import {
-  getRefundPaymentReferencesForAttendee,
-  type RefundPaymentReferenceSet,
-} from "#db/payment-references.ts";
+import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { filter, identity, mapById, requiredMapValue } from "#fp";
@@ -39,37 +38,23 @@ import type {
 } from "#routes/admin/attendee-form-model.ts";
 import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts";
 import { buildAttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts";
-import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { computeWarnings } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
-/** An attendee plus its listing_attendees rows — the entity the whole page
- * loads once and every tab shares. */
-export type LoadedAttendee = {
-  attendee: Attendee;
-  canRefund: boolean;
-  existing: ExistingLine[];
-  paymentReferences: RefundPaymentReferenceSet;
+/** An attendee plus its booking rows, booked listing metadata, payment
+ * references, and invoices — loaded in one round trip and shared by all tabs. */
+export type LoadedAttendee = AttendeeCoreBundle & {
+  readonly canRefund: boolean;
 };
 
-/** Load one bounded, typed payment set for both display and refund admission. */
-const attendeePaymentReferences = async (
-  attendee: Attendee,
-): Promise<RefundPaymentReferenceSet> =>
-  getRefundPaymentReferencesForAttendee(
-    { currentPaymentId: attendee.payment_id, id: attendee.id },
-    await requireRequestPrivateKey(),
-  );
-
 /** Whether the attendee still holds a real (quantity > 0) booking on this exact
- * listing. Read from the lines the page has already loaded: asking the database
- * again answers the same question the same way. A no-quantity line does
- * not count, so a line marked no-quantity stops offering the refund. */
+ * listing. Read from the lines the page has already loaded. */
 const holdsRealLineOn = (
   existing: readonly ExistingLine[],
   listingId: number,
@@ -90,23 +75,25 @@ const refundIsOffered = (
   refundWorkRemains(attendee, paymentReferences.references) &&
   holdsRealLineOn(existing, attendee.listing_id);
 
-/** Load an attendee + all its lines, or null (→ 404) when it does not exist. */
-export const loadAttendeeForEdit: (
+/** Load an attendee + all its lines, payment references, and invoices in one
+ * batched round trip, or null (→ 404) when it does not exist. */
+export const loadAttendeeForEdit = async (
   attendeeId: number,
-) => Promise<LoadedAttendee | null> = withDecryptedAttendee(
-  async (attendee) => {
-    const [paymentReferences, existing] = await Promise.all([
-      attendeePaymentReferences(attendee),
-      loadExistingLines(attendee.id),
-    ]);
-    return {
-      attendee,
-      canRefund: refundIsOffered(attendee, paymentReferences, existing),
-      existing,
-      paymentReferences,
-    };
-  },
-);
+): Promise<LoadedAttendee | null> => {
+  const bundle = await loadAttendeeCoreBatch(
+    attendeeId,
+    await requireRequestPrivateKey(),
+  );
+  if (bundle === null) return null;
+  return {
+    ...bundle,
+    canRefund: refundIsOffered(
+      bundle.attendee,
+      bundle.paymentReferences,
+      bundle.existing,
+    ),
+  };
+};
 
 /** Listings to render rows for: every active listing, plus any inactive listing
  * the attendee already books. The existing inactive registration then still
@@ -316,26 +303,11 @@ export const buildEditFormFromAttendee = (
 const ATTENDEE_LOG_LIMIT = 1000;
 
 /** How many entries the Overview preview shows before "view all". */
-const ATTENDEE_LOG_PREVIEW = 3;
-
-/** An activity log reader: one attendee's log, capped at the limit. */
-type AttendeeActivityLoader = (
-  attendeeId: number,
-) => ReturnType<typeof getAttendeeActivityLog>;
-
-/** Read the attendee's activity log capped at the given entry count. */
-const attendeeActivityCappedAt =
-  (limit: number): AttendeeActivityLoader =>
-  (attendeeId) =>
-    getAttendeeActivityLog(attendeeId, limit);
+export const ATTENDEE_LOG_PREVIEW = 3;
 
 /** Load the full activity log for the Activity tab. */
-export const loadAttendeeActivity: AttendeeActivityLoader =
-  attendeeActivityCappedAt(ATTENDEE_LOG_LIMIT);
-
-/** Load the short Overview preview of the activity log. */
-export const loadAttendeeActivityPreview: AttendeeActivityLoader =
-  attendeeActivityCappedAt(ATTENDEE_LOG_PREVIEW);
+export const loadAttendeeActivity = (attendeeId: number) =>
+  getAttendeeActivityLog(attendeeId, ATTENDEE_LOG_LIMIT);
 
 interface BuildTemplateDataOpts {
   atBooking?: BookedAnswer[] | undefined;

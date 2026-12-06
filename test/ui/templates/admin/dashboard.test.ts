@@ -40,7 +40,7 @@ describe("adminDashboardPage", () => {
       'href="/admin/listing/new"',
       "Add Listing",
       'href="/admin/attendees/new"',
-      "Add Attendee",
+      "Add Customer",
     ]);
   });
 
@@ -50,7 +50,7 @@ describe("adminDashboardPage", () => {
       testListingWithCount({ active: true, id: 2, slug: "cd34e" }),
     ];
     const html = adminDashboardPage(listings, OWNER_SESSION);
-    assert(!html.includes("Multi-booking link"));
+    assert(!html.includes("Combined order link"));
     assert(!html.includes("data-multi-booking-slug"));
   });
 
@@ -73,7 +73,7 @@ describe("adminDashboardPage", () => {
       undefined,
       attendees,
     );
-    expectIncludesAll(html, ["<details open", "Newest 2 Attendees"]);
+    expectIncludesAll(html, ["<details open", "Newest 2 Customers"]);
   });
 
   test("newest attendees section not shown when no attendees", () => {
@@ -160,7 +160,7 @@ describe("adminDashboardPage", () => {
       undefined,
       attendees,
     );
-    assertStringIncludes(html, "Newest 1 Attendee</summary>");
+    assertStringIncludes(html, "Newest 1 Customer</summary>");
   });
 
   test("newest attendees shows the Listings column", () => {
@@ -193,7 +193,7 @@ describe("adminDashboardPage", () => {
       attendees,
     );
     expectIncludesAll(html, [
-      "Newest 1 Attendee</summary>",
+      "Newest 1 Customer</summary>",
       '<span class="listings-cell" title="Gala, Workshop">' +
         '<a href="/admin/listing/1">Gala</a>, ' +
         '<a href="/admin/listing/2">Workshop</a></span>',
@@ -227,7 +227,7 @@ describe("adminDashboardPage", () => {
     );
     assertStringIncludes(html, "Valid");
     assert(!html.includes("Orphan"));
-    assertStringIncludes(html, "Newest 1 Attendee</summary>");
+    assertStringIncludes(html, "Newest 1 Customer</summary>");
   });
 });
 
@@ -295,8 +295,8 @@ describe("activeListingStatsSection", () => {
     expectIncludesAll(html, [
       "Active Listing Statistics",
       "<strong>Income:</strong>",
-      "<strong>Tickets:</strong>",
-      "<strong>Attendees:</strong>",
+      "<strong>Orders:</strong>",
+      "<strong>Quantity:</strong>",
       "30",
       "52",
     ]);
@@ -309,8 +309,8 @@ describe("activeListingStatsSection", () => {
       tickets: 0,
     });
     expectIncludesAll(html, [
-      "<strong>Tickets:</strong> 0",
-      "<strong>Attendees:</strong> 0",
+      "<strong>Orders:</strong> 0",
+      "<strong>Quantity:</strong> 0",
     ]);
   });
 

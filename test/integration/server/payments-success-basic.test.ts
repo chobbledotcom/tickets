@@ -93,7 +93,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
           response,
           200,
           "Thank you for your order",
-          "View your ticket",
+          "View your order",
         );
 
         // Verify attendees created for both listings

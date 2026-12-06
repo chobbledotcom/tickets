@@ -255,8 +255,8 @@ describe("CSV with custom questions", () => {
 
   test("omits question columns entirely when questionData is not provided", () => {
     const [header, row] = generateAttendeesCsv([testAttendee()]).split("\n");
-    // The header should end with "Ticket URL" — no trailing question columns
-    expect(header!.endsWith("Ticket URL")).toBe(true);
+    // The header should end with "Order URL" — no trailing question columns
+    expect(header!.endsWith("Order URL")).toBe(true);
     // And the data row should have the same number of cells (commas) as the header
     expect(row!.split(",").length).toBe(header!.split(",").length);
   });
@@ -301,7 +301,7 @@ describe("CSV with custom questions", () => {
         ],
         [2, [lineAnswer(4, "Ben"), lineAnswer(4, "Bea", { unit: 2 })]],
       ],
-      ",Pupil name (ticket 1),Pupil name (ticket 2),Pupil name (ticket 3),Pupil name (ticket 4)",
+      ",Pupil name (item 1),Pupil name (item 2),Pupil name (item 3),Pupil name (item 4)",
       [",Ava,,Amy,", ",Ben,,,"],
     ],
     [
@@ -309,7 +309,7 @@ describe("CSV with custom questions", () => {
       TICKET_Q,
       1,
       [[1, [lineAnswer(4, "Ava"), lineAnswer(4, "Amy", { unit: 1 })]]],
-      ",Pupil name (ticket 1)",
+      ",Pupil name (item 1)",
       [",Ava", ","],
     ],
     [
@@ -317,7 +317,7 @@ describe("CSV with custom questions", () => {
       TICKET_Q,
       2,
       [],
-      ",Pupil name (ticket 1),Pupil name (ticket 2)",
+      ",Pupil name (item 1),Pupil name (item 2)",
       [",,", ",,"],
     ],
   ];
@@ -448,9 +448,9 @@ describe("CSV with custom questions", () => {
       },
     ).split("\n");
 
-    expect(
-      lines[0]!.endsWith(",Pupil name (ticket 1),Pupil name (ticket 2)"),
-    ).toBe(true);
+    expect(lines[0]!.endsWith(",Pupil name (item 1),Pupil name (item 2)")).toBe(
+      true,
+    );
     expect(lines[1]!.endsWith(",Ava,Amy")).toBe(true);
     expect(lines[2]!.endsWith(",,")).toBe(true);
   });

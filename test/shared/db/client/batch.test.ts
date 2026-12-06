@@ -11,11 +11,8 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import {
-  enableQueryLog,
-  getQueryLog,
-  N_PLUS_ONE_THRESHOLD,
-} from "#db/query-log.ts";
+import { enableQueryLog, N_PLUS_ONE_THRESHOLD } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";

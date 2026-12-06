@@ -13,13 +13,13 @@ import {
   type ListingState,
   listingStatesTx,
   memberCapErrorTx,
-  membershipDiff,
   packageMembersErrorTx,
   sitePlanMemberErrorTx,
   storedPlanMemberErrorTx,
   submittedMembersCapErrorTx,
 } from "#db/groups/membership.ts";
 import { hasPackageBookingsTx } from "#db/groups/package-display.ts";
+import { membershipDiff } from "#db/groups/statements.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { removeGroupPricesStatement } from "#db/listing-prices.ts";

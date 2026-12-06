@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin guide — Domains sections.
  */
@@ -10,6 +11,7 @@ import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
+  faqWith,
   type GuideHostConfig,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -38,30 +40,9 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
     {
       entries: [
         "available_settings",
-        custom(
-          "how_does_the_header_image_work",
-          <>
-            <p>
-              Upload a logo or banner from <strong>Settings</strong> and it
-              appears at the top of every page.
-            </p>
-            <p>
-              When your booking form is shown inside another website, the image
-              is hidden. That website already shows its own branding.
-            </p>
-            <p>
-              You can use JPEG, PNG, or WebP pictures, up to{" "}
-              {formatBytes(MAX_IMAGE_SIZE)} in size. Uploading a new image
-              replaces the old one, and the <strong>Remove Image</strong> button
-              clears it completely. The picture is stored scrambled, and each
-              visitor's browser keeps a copy so it only downloads once.
-            </p>
-            <p>
-              If the section is missing, your host has not turned on image
-              storage. Ask them to set up a Bunny storage zone for your site.
-            </p>
-          </>,
-        ),
+        faqWith("how_does_the_header_image_work", {
+          maxSize: formatBytes(MAX_IMAGE_SIZE),
+        }),
         "advanced_settings",
         custom("turn_reviews_on", <Raw html={t("reviews.guide_answer")} />),
         "what_are_redirects",

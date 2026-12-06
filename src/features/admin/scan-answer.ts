@@ -164,7 +164,7 @@ const performCheckIns = async ({
       listingId: listingOf(unit).id,
     })),
     (move) =>
-      `Attendee checked in ${ticketsWord(move.count)} via scanner for '${requiredMapValue(
+      `Customer checked in ${ticketsWord(move.count)} via scanner for '${requiredMapValue(
         listingNames,
         move.listingId,
       )}'`,

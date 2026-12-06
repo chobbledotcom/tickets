@@ -144,7 +144,7 @@ describeWithEnv(
         });
         await assertPublicHtml(
           `/ticket/${near.slug}+${far.slug}`,
-          "'Near Window' and 'Far Window' do not share an available date. Book them separately.",
+          "'Near Window' and 'Far Window' do not share an available date. Order them separately.",
         );
       });
 
@@ -168,7 +168,7 @@ describeWithEnv(
         const open = await createDailyListing({ name: "Always Open" });
         await assertPublicHtml(
           `/ticket/${dateless.slug}+${open.slug}`,
-          "'Never Open' has no dates available. Book the others without it.",
+          "'Never Open' has no dates available. Order the others without it.",
         );
       });
 
@@ -189,7 +189,7 @@ describeWithEnv(
         });
         await assertPublicHtml(
           `/ticket/${short.slug}+${long.slug}`,
-          "'Short Stay' and 'Long Stay' do not share a booking length. Book them separately.",
+          "'Short Stay' and 'Long Stay' do not share a length. Order them separately.",
         );
       });
 

@@ -2,6 +2,7 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { runAliasExportCheck } from "#scripts/check-alias-exports/run.ts";
+import { runDoubleCastsCheck } from "#scripts/check-double-casts/run.ts";
 import { runEmptyCatchCheck } from "#scripts/check-empty-catch/run.ts";
 import { fileLengthRatchet } from "#scripts/check-file-lengths/run.ts";
 import { countsByPath, countsRose } from "#scripts/check-runner.ts";
@@ -104,6 +105,31 @@ describe("the per-file check runners", () => {
       assertArrayIncludes(out, [
         "Every catch block says what it does with the error.",
       ]);
+    });
+  });
+
+  describe("double casts", () => {
+    test("fails naming the cast through unknown", async () => {
+      const { code, errors } = await check(
+        runDoubleCastsCheck,
+        "cast.ts",
+        "export const x = 1 as unknown as string;\n",
+      );
+      expect(code).toBe(1);
+      assertStringIncludes(
+        errors[0] ?? "",
+        `${dir.path}/src/cast.ts:1 [double-cast]`,
+      );
+    });
+
+    test("passes a tree with no cast through unknown", async () => {
+      const { code, out } = await check(
+        runDoubleCastsCheck,
+        "clean.ts",
+        "export const x = 1;\n",
+      );
+      expect(code).toBe(0);
+      assertArrayIncludes(out, ["No file casts through `unknown`."]);
     });
   });
 

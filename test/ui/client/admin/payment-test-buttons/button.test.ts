@@ -65,12 +65,14 @@ describe("pressing a payment test-connection button", () => {
     open.button.click();
     await settle();
     expect(open.button.disabled).toBe(true);
+    expect(open.button.getAttribute("aria-busy")).toBe("true");
     expect(open.button.textContent).toBe("Testing...");
     expect(open.result.classList.contains("hidden")).toBe(true);
 
     hold.resolve();
     await settle();
     expect(open.button.disabled).toBe(false);
+    expect(open.button.getAttribute("aria-busy")).toBeNull();
     expect(open.button.textContent).toBe(SAVE_LABEL);
   });
 
@@ -147,7 +149,7 @@ describe("pressing a payment test-connection button", () => {
 
   test("says so when the failure carries no message of its own", async () => {
     const { lines } = await page.press("stripe", {
-      throws: "not an error" as unknown as Error,
+      throws: "not an error",
     });
     expect(lines).toEqual(["Connection test failed: Unknown error"]);
   });

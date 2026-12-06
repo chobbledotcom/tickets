@@ -4,15 +4,17 @@
  * stays testable.
  */
 
-import { fileCountRatchet } from "#scripts/registry-ratchet/file-counts.ts";
+import { perFileCheck } from "#scripts/check-runner.ts";
 import { collectGateScriptFiles } from "#scripts/walk-files.ts";
-import { countDoubleCasts, findIssues } from "./rules.ts";
+import { findIssues } from "./rules.ts";
 
-/** Check every source tree for `as unknown as` casts against the accepted
- * counts in the baseline. */
-export const doubleCastsRatchet = fileCountRatchet({
-  collect: collectGateScriptFiles,
-  countOf: countDoubleCasts,
-  name: "double-casts",
-  rule: findIssues,
-});
+/** Check every source tree for `as unknown as` casts. */
+export const runDoubleCastsCheck = perFileCheck(
+  collectGateScriptFiles,
+  findIssues,
+  {
+    guide: '"Offensive Programming" in AGENTS.md',
+    noun: "double-cast",
+    success: "No file casts through `unknown`.",
+  },
+);

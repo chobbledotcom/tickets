@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { toMajorUnits } from "#shared/currency.ts";
@@ -80,7 +81,7 @@ type PackageMembersProps = {
 };
 
 const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
-  translatedTableColumn("name", "common.name", (listing) => listing.name),
+  translatedTableColumn("common.name", (listing) => listing.name),
   {
     cell: (listing, members) => {
       const member = members.get(listing.id);
@@ -105,7 +106,6 @@ const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
       );
     },
     header: () => t("fields.group.package_price"),
-    key: "price",
   },
   {
     cell: (listing, members) => (
@@ -118,7 +118,6 @@ const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
       />
     ),
     header: () => t("fields.group.package_quantity"),
-    key: "quantity",
   },
 ]);
 

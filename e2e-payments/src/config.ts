@@ -80,6 +80,7 @@ export interface HarnessConfig {
   headless: boolean;
   hostedPaymentStepTimeoutMs: number;
   navTimeoutMs: number;
+  ntfyUrl: string | undefined;
   paymentConfirmTimeoutMs: number;
   sentryUrl: string | undefined;
   serverBootTimeoutMs: number;
@@ -134,6 +135,8 @@ export const readConfig = (lookup: EnvLookup): HarnessConfig => {
       240_000,
     ),
     navTimeoutMs: env.num("E2E_NAV_TIMEOUT_MS", 45_000),
+    /** Optional ntfy topic URL pinged when a sandbox e2e run fails. */
+    ntfyUrl: env.text("NTFY_URL"),
     paymentConfirmTimeoutMs: env.num("E2E_PAYMENT_CONFIRM_TIMEOUT_MS", 90_000),
 
     /** Sentry DSN for the operator's bug catcher; a harness crash reports there. */
