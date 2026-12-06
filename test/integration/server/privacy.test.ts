@@ -22,6 +22,7 @@ import {
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
+  attendeeExists,
   createTestAttendeeDirect,
   insertOrphanAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
@@ -58,9 +59,6 @@ const insertPaymentWorkOrphan = async (): Promise<number> => {
   );
   return attendeeId;
 };
-
-const attendeeExists = async (id: number): Promise<boolean> =>
-  attendeeExists(id);
 
 const preferenceExists = async (hash: string): Promise<boolean> =>
   (await queryOne<{ one: number }>(

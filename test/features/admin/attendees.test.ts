@@ -50,9 +50,7 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
     const afterIn = await isCheckedIn(listing.id, attendee.id);
     // The roster's Check Out button names its direction, so a bare POST is
     // always a check-in now.
-    await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "false",
-    });
+    await adminCheckinPost(listing.id, attendee.id, { checkIn: "false" });
     const afterOut = await isCheckedIn(listing.id, attendee.id);
 
     expect(afterIn).toBe(true);

@@ -9,8 +9,9 @@ import type {
 } from "#shared/merge/attendee-merge-types.ts";
 import { MergeDecisionTables } from "#templates/admin/attendees/merge-tables.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { bookingRow } from "#test-utils/factories.ts";
 
-const bookingRow = (
+const listingBookingRow = (
   overrides: Partial<ListingAttendeeRow> = {},
 ): ListingAttendeeRow => bookingRow({ listing_id: 7, ...overrides });
 
@@ -21,10 +22,10 @@ const bookingItem = (
   listingId: 7,
   packageGroupId: 0,
   parentListingId: 0,
-  sourceBooking: bookingRow(),
+  sourceBooking: listingBookingRow(),
   sourceSaleAmount: 0,
   startAt: null,
-  targetBooking: bookingRow(),
+  targetBooking: listingBookingRow(),
   targetSaleAmount: 0,
   ...overrides,
 });
@@ -162,26 +163,26 @@ describe("MergeDecisionTables", () => {
           bookingItem({
             packageGroupId: 4,
             parentListingId: 3,
-            sourceBooking: bookingRow({
+            sourceBooking: listingBookingRow({
               end_at: "2027-02-04T00:00:00.000Z",
               quantity: 2,
               start_at: paidStart,
             }),
             sourceSaleAmount: 1234,
             startAt: paidStart,
-            targetBooking: bookingRow({ quantity: 5 }),
+            targetBooking: listingBookingRow({ quantity: 5 }),
             targetSaleAmount: 567,
           }),
           bookingItem({
             conflictClass: "conflicting_metadata",
             listingId: 8,
-            sourceBooking: bookingRow({ listing_id: 8, quantity: 3 }),
-            targetBooking: bookingRow({ listing_id: 8 }),
+            sourceBooking: listingBookingRow({ listing_id: 8, quantity: 3 }),
+            targetBooking: listingBookingRow({ listing_id: 8 }),
           }),
           bookingItem({
             conflictClass: "moveable",
             listingId: 9,
-            sourceBooking: bookingRow({ listing_id: 9 }),
+            sourceBooking: listingBookingRow({ listing_id: 9 }),
             targetBooking: null,
           }),
         ],
@@ -221,7 +222,7 @@ describe("MergeDecisionTables", () => {
           bookingItem({
             conflictClass: "moveable",
             listingId: 15,
-            sourceBooking: bookingRow({ listing_id: 15, quantity: 4 }),
+            sourceBooking: listingBookingRow({ listing_id: 15, quantity: 4 }),
             targetBooking: null,
           }),
         ],

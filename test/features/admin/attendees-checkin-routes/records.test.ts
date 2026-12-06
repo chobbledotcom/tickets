@@ -22,12 +22,8 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       name: "Ada Lovelace",
     });
 
-    await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "true",
-    });
-    await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "false",
-    });
+    await adminCheckinPost(listing.id, attendee.id, { checkIn: "true" });
+    await adminCheckinPost(listing.id, attendee.id, { checkIn: "false" });
 
     const history = await activityMessages();
     assertArrayIncludes(history, [
@@ -44,10 +40,10 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
     });
 
     const { response: went } = await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "true",
+      checkIn: "true",
     });
     const { response: came } = await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "false",
+      checkIn: "false",
     });
 
     expectRedirectWithFlash(
@@ -66,7 +62,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
     });
 
     const { response } = await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "sideways",
+      checkIn: "sideways",
     });
 
     expectRedirectWithFlash(
@@ -85,12 +81,10 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       listing: { name: "Quiet Door" },
       name: "Twice Told",
     });
-    await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "true",
-    });
+    await adminCheckinPost(listing.id, attendee.id, { checkIn: "true" });
 
     const { response } = await adminCheckinPost(listing.id, attendee.id, {
-      adminCheckinPost: "true",
+      checkIn: "true",
     });
 
     expectRedirectWithFlash(
