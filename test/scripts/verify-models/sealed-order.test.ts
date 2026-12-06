@@ -108,12 +108,22 @@ const ROW_DECIDES = ROW_ANSWERS.flatMap(([row, answer]) =>
   ),
 );
 
-/** Every delivery that reads an order or a receipt. With no row, a ledger
- * leg heals the row. A receipt with no row shows the settle by itself. */
-const READABLE = [
+/** The deliveries that find no row. A ledger leg heals the row, and a
+ * receipt with no leg shows the settle by itself. */
+const READABLE_HEAD = [
   fact("receipt", "none", "unrecorded", "settled"),
   fact("order", "none", "recorded", "booked", HEALED_BOOKED),
   fact("order", "none", "recorded", "settled", HEALED_FAILED),
+  fact("receipt", "none", "recorded", "settled"),
+];
+
+/** Every delivery that reads an order or a receipt. */
+const READABLE = [...READABLE_HEAD, ...ROW_DECIDES];
+
+/** The observed deliveries repeat the receipt with no row and a recorded
+ * ledger, because an orphaned sale and a live booking both answer it. */
+const OBSERVED_READABLE = [
+  ...READABLE_HEAD,
   fact("receipt", "none", "recorded", "settled"),
   ...ROW_DECIDES,
 ];
@@ -152,14 +162,7 @@ describe("sealed order checker data", () => {
   });
 
   test("real callbacks observe every readable order and receipt delivery", async () => {
-    expect(await observeReadableDeliveries()).toEqual([
-      fact("receipt", "none", "unrecorded", "settled"),
-      fact("order", "none", "recorded", "booked", HEALED_BOOKED),
-      fact("order", "none", "recorded", "settled", HEALED_FAILED),
-      fact("receipt", "none", "recorded", "settled"),
-      fact("receipt", "none", "recorded", "settled"),
-      ...ROW_DECIDES,
-    ]);
+    expect(await observeReadableDeliveries()).toEqual(OBSERVED_READABLE);
   });
 
   test("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {
@@ -170,7 +173,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("writes a receipt only after a final row", async () => {
+  test("writes each observed receipt only after the rows that its writer accepts", async () => {
     const receipts = await observeReceipts();
     expect(receipts.settledCases).toEqual([
       { row: "finalized", wroteReceipt: true },
@@ -187,10 +190,6 @@ describe("sealed order checker data", () => {
       { rowBefore: "finalized" },
       { rowBefore: "failed" },
     ]);
-  });
-
-  test("writes a rejected charge receipt only after a durable ghost or a released row, never beside a racing hold", async () => {
-    const receipts = await observeReceipts();
     expect(receipts.rejectedCases).toEqual([
       { row: "failed", wroteReceipt: true },
       { row: "none", wroteReceipt: true },
