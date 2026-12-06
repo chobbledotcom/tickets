@@ -42,18 +42,11 @@ const reviewExtras = (
     items: wireItemTargets(targets ?? []),
   }));
 
-const inputForCreate = (
-  body: CreateReviewBody,
-  _existing: null,
+const withExternalLink = (
+  input: ReviewInput,
+  link: { readonly externalId: string; readonly sourceId: number },
   session?: AdminSession,
 ): Result<ReviewInput> => {
-  const input = createReviewInput(body, targetsOf(body.items));
-  if (!input.ok) return input;
-  const externalId = body.external_id;
-  const sourceId = body.external_source_id;
-  const link = externalLinkReference(externalId, sourceId);
-  if (!link.ok) return link;
-  if (link.value === undefined) return input;
   if (session?.adminLevel !== "owner") {
     return errorResult(
       "Only the owner can link a review to an external source.",
@@ -62,7 +55,24 @@ const inputForCreate = (
   if (!settings.features.externalSources) {
     return errorResult(featureOffMessage("externalSources"));
   }
-  return okResult({ ...input.value, externalLink: link.value });
+  return okResult({ ...input, externalLink: link });
+};
+
+const inputForCreate = (
+  body: CreateReviewBody,
+  _existing: null,
+  session?: AdminSession,
+): Result<ReviewInput> => {
+  const input = createReviewInput(body, targetsOf(body.items));
+  if (!input.ok) return input;
+  const link = externalLinkReference({
+    external_id: body.external_id,
+    external_source_id: body.external_source_id,
+  });
+  if (!link.ok) return link;
+  return link.value === undefined
+    ? input
+    : withExternalLink(input.value, link.value, session);
 };
 
 export const reviewApiRoutes = recordApi<

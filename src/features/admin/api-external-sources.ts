@@ -90,10 +90,11 @@ export const requiredExternalId = (
 };
 
 /** The external id and source id that one body names, or none. */
-export const externalLinkReference = (
-  externalId: unknown,
-  sourceId: unknown,
-) => {
+export const externalLinkReference = (body: {
+  readonly external_id?: unknown;
+  readonly external_source_id?: unknown;
+}) => {
+  const { external_id: externalId, external_source_id: sourceId } = body;
   if (externalId === undefined && sourceId === undefined) {
     return okResult(undefined);
   }

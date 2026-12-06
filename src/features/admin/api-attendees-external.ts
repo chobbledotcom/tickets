@@ -25,7 +25,7 @@ export type ApiExternalLink = { externalId: string; source: ExternalSource };
 export const parseExternalLink = async (
   body: AttendeeBody,
 ): Promise<Result<ApiExternalLink | undefined>> => {
-  const link = externalLinkReference(body.external_id, body.external_source_id);
+  const link = externalLinkReference(body);
   if (!link.ok) return link;
   if (link.value === undefined) return okResult(undefined);
   const source = await records.external_sources.findPrimary(
