@@ -3,7 +3,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sitePages } from "#db/site-pages.ts";
 import { sql } from "#db/sql.ts";
-import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
+import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
   expectFlash,
@@ -21,7 +21,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectRedirect(response);
       expectFlash(response, "Page created", true);
       expect((await findPage("about")).slug).toBe("about");
-      expect(await wasLogged("Page 'Name about' created")).toBe(true);
+      expect(await wasActivityLogged("Page 'Name about' created")).toBe(true);
     });
 
     test("rolls back the page when activity logging fails", async () => {

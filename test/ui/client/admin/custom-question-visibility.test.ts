@@ -8,7 +8,7 @@ import {
   type FakeElement,
   installFakeDom,
   packageSelectorSpec,
-  quantitySpec as quantity,
+  quantitySpec,
   restoreDocument,
   soleChildSpec,
 } from "#test-utils/fake-dom.ts";
@@ -39,7 +39,7 @@ describe("custom question visibility", () => {
 
   test("does not attach change listeners when there are no scoped questions", () => {
     let listenerAttached = false;
-    const roots = installFakeDom([quantity("101", "1")]);
+    const roots = installFakeDom([quantitySpec("101", "1")]);
     roots[0]!.addEventListener = () => {
       listenerAttached = true;
     };
@@ -71,7 +71,7 @@ describe("custom question visibility", () => {
   /** Each place a line's quantity comes from, the page controls that give it
    * two tickets, and the source the field names. */
   const LINE_SOURCES: [string, string, ElementSpec[]][] = [
-    ["its own quantity", "q:101", [quantity("101", "2")]],
+    ["its own quantity", "q:101", [quantitySpec("101", "2")]],
     [
       "a package count times the member's fixed quantity",
       "p:3:2",
@@ -81,7 +81,7 @@ describe("custom question visibility", () => {
       "a child's quantity under one parent in the cart",
       "c:101:301",
       [
-        quantity("101", "1"),
+        quantitySpec("101", "1"),
         childSelectorSpec("101"),
         childQtySpec("101", "301", "2"),
       ],
@@ -89,7 +89,7 @@ describe("custom question visibility", () => {
     [
       "a sole child, which takes all of its parent's tickets",
       "c:101:301",
-      [quantity("101", "2"), soleChildSpec("101", "301")],
+      [quantitySpec("101", "2"), soleChildSpec("101", "301")],
     ],
   ];
 
@@ -125,14 +125,14 @@ describe("custom question visibility", () => {
       "a child's ticket field stays hidden, disabled and optional while its parent is not in the cart",
       [
         ticketField("c:101:301", 0),
-        quantity("101", "0"),
+        quantitySpec("101", "0"),
         childSelectorSpec("101"),
         childQtySpec("101", "301", "2"),
       ],
     ],
     [
       "ignores an unknown data-source prefix by keeping the field hidden",
-      [ticketField("x:101", 0), quantity("101", "2")],
+      [ticketField("x:101", 0), quantitySpec("101", "2")],
     ],
   ];
 
@@ -155,7 +155,7 @@ describe("custom question visibility", () => {
     const control = textControl();
     const roots = installFakeDom([
       question("101", control),
-      quantity("101", "0"),
+      quantitySpec("101", "0"),
     ]);
     const text = findControl(roots, "text");
 
@@ -168,7 +168,7 @@ describe("custom question visibility", () => {
     const control = textControl();
     const roots = installFakeDom([
       question("202", control), // 202 is the child listing id
-      quantity("101", "2"), // parent in cart
+      quantitySpec("101", "2"), // parent in cart
       parentBlock("101", "202"), // child 202 chosen (qty 1)
     ]);
     const text = findControl(roots, "text");
@@ -185,7 +185,7 @@ describe("custom question visibility", () => {
     const roots = installFakeDom([
       question("202", firstQ),
       question("303", siblingQ),
-      quantity("101", "1"),
+      quantitySpec("101", "1"),
       childSelectorSpec("101"),
       childQtySpec("101", "202", "1"),
       childQtySpec("101", "303", "0"),
@@ -212,7 +212,7 @@ describe("custom question visibility", () => {
     const roots = installFakeDom([
       question("202", firstQ),
       question("303", siblingQ),
-      quantity("101", "2"),
+      quantitySpec("101", "2"),
       childSelectorSpec("101"),
       childQtySpec("101", "202", "1"),
       childQtySpec("101", "303", "1"),
@@ -228,7 +228,7 @@ describe("custom question visibility", () => {
     const control = textControl();
     const roots = installFakeDom([
       question("202", control),
-      quantity("101", "0"), // parent not in cart
+      quantitySpec("101", "0"), // parent not in cart
       parentBlock("101", "202"), // child chosen, but parent qty 0
     ]);
     const text = findControl(roots, "text");

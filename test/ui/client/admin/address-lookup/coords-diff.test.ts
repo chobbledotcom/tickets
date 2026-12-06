@@ -11,7 +11,7 @@ import { forEachMatch } from "#src/ui/client/dom.ts";
 import {
   addressFormSpec,
   diffSpec,
-  flushLookup as flush,
+  flushLookup,
   oneIn,
 } from "#test-utils/address-lookup-dom.ts";
 import {
@@ -57,7 +57,7 @@ describe("address lookup fills the pin inputs", () => {
     one("textarea").value = typed;
     one("[data-address-search]").value = "SW1A 2AA";
     one("[data-address-find]").dispatch("click");
-    await flush();
+    await flushLookup();
     const select = one("[data-address-results]");
     select.value = "10 Downing Street, LONDON";
     select.dispatch("change");

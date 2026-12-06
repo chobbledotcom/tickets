@@ -14,7 +14,7 @@ import {
   expectAdminApiError,
   expectTextChildCreateRefusals,
 } from "#test-utils/admin-api-transport.ts";
-import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 const { questions } = ADMIN_API_RESOURCES;
 
@@ -64,7 +64,7 @@ const createQuestion = (
   displayType: "free_text" | "radio" = "radio",
 ) => records.questions.insert({ displayType, text });
 
-describeWithEnv("Admin API - Question answers", { db: true }, () => {
+describeWithQuestions("Admin API - Question answers", { db: true }, () => {
   describe("POST /api/admin/questions/:questionId/answers", () => {
     test("appends an answer and returns the question with it", async () => {
       const question = await createQuestion("Game length?");

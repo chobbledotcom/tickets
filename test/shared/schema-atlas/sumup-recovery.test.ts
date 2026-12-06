@@ -6,21 +6,21 @@ import {
   type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
-import { sumupRecoveryAtlas as atlas } from "#shared/schema-atlas/sumup-recovery.ts";
+import { sumupRecoveryAtlas } from "#shared/schema-atlas/sumup-recovery.ts";
 
 const stateById = (id: SumupRecoveryState) => {
-  const state = atlas.states.find((one) => one.id === id);
+  const state = sumupRecoveryAtlas.states.find((one) => one.id === id);
   if (!state) throw new Error(`The map has no ${id} state`);
   return state;
 };
 
 describe("sumup recovery atlas", () => {
   test("declares its identity, keys, and every node's place on the map", () => {
-    expect(atlas.id).toBe("sumup_recovery");
-    expect(atlas.titleKey).toBe("schema.sumup_recovery.title");
-    expect(atlas.introKey).toBe("schema.sumup_recovery.intro");
+    expect(sumupRecoveryAtlas.id).toBe("sumup_recovery");
+    expect(sumupRecoveryAtlas.titleKey).toBe("schema.sumup_recovery.title");
+    expect(sumupRecoveryAtlas.introKey).toBe("schema.sumup_recovery.intro");
     expect(
-      atlas.states.map(({ id, labelKey, layout }) => ({
+      sumupRecoveryAtlas.states.map(({ id, labelKey, layout }) => ({
         id,
         labelKey,
         layout,
@@ -55,14 +55,16 @@ describe("sumup recovery atlas", () => {
   });
 
   test("draws every node the machine declares, and no others", () => {
-    expect(atlas.states.map((state) => state.id).sort()).toEqual(
+    expect(sumupRecoveryAtlas.states.map((state) => state.id).sort()).toEqual(
       RECOVERY_NODES.map((node) => node.id).sort(),
     );
   });
 
   test("starts at the row a staging write makes", () => {
     expect(
-      atlas.states.filter((state) => state.start === true).map((s) => s.id),
+      sumupRecoveryAtlas.states
+        .filter((state) => state.start === true)
+        .map((s) => s.id),
     ).toEqual(["staged"]);
   });
 

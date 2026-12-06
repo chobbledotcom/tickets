@@ -3,7 +3,7 @@ import { it as test } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { withMessageGroups } from "#i18n";
-import { validateAllItems as validateSnapshotItems } from "#routes/api/payment-processing/items.ts";
+import * as itemsValidator from "#routes/api/payment-processing/items.ts";
 import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import type { PaymentResult } from "#routes/api/webhook-types.ts";
@@ -218,7 +218,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
     using refund = stubRefundPayment("re_items_hidden_maximum", amount);
 
     const result = await withMessageGroups(["payment"], () =>
-      validateSnapshotItems(
+      itemsValidator.validateAllItems(
         paymentSession("cs_items_hidden_maximum", amount, intent),
         intent,
         snapshot,

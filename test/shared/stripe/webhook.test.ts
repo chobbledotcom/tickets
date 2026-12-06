@@ -3,10 +3,7 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it as test } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
-import {
-  type StripeWebhookEvent,
-  verifyWebhookSignature as verifyDelivery,
-} from "#shared/stripe/webhook.ts";
+import * as stripeWebhook from "#shared/stripe/webhook.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { activateStripe } from "#test-utils/settings.ts";
 import { signedHeader, signedWebhook } from "#test-utils/stripe/fixtures.ts";
@@ -14,7 +11,12 @@ import { describeStripe } from "#test-utils/stripe/harness.ts";
 
 /** Stripe signs only the header time and the body text. */
 const verifyWebhookSignature = (payload: string, signature: string) =>
-  verifyDelivery(payload, signature, "", new Uint8Array());
+  stripeWebhook.verifyWebhookSignature(
+    payload,
+    signature,
+    "",
+    new Uint8Array(),
+  );
 
 describeStripe("stripe", () => {
   test("logs when the webhook secret is missing", async () => {
@@ -61,7 +63,7 @@ describeStripe("stripe", () => {
       await activateStripe(TEST_SECRET, "we_test_ts");
 
       // Create listing with proper signature
-      const listing: StripeWebhookEvent = {
+      const listing: stripeWebhook.StripeWebhookEvent = {
         data: { object: { id: "cs_test" } },
         id: "evt_ts_test",
         type: "checkout.session.completed",

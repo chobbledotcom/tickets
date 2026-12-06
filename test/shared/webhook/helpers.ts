@@ -10,12 +10,12 @@ import { spy } from "@std/testing/mock";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { bracket, map } from "#fp";
 import type { WebhookListing, WebhookPayload } from "#shared/webhook.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { stubFetchEachTest, type TestFetch } from "#test-utils/fetch-stub.ts";
 import type { EmailEntry } from "#test-utils/internal.ts";
 
 /** One registration line: a free listing booked by the default attendee. */
-export const defaultEntries = (): EmailEntry[] => [makeEntry()];
+export const defaultEntries = (): EmailEntry[] => [makeTestEntry()];
 
 /** The first argument of each recorded call, as a string. */
 export const spyFirstArgs = map(

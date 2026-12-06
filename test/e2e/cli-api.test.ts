@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { describeWithRecordFeatures as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithRecordFeatures } from "#test-utils/feature-suites.ts";
 import { createTestApiKeyToken } from "#test-utils/session.ts";
 
 // Absolute project root, derived from this file's location rather than the
@@ -164,7 +164,7 @@ describe("CLI API without configuration", () => {
   });
 });
 
-describeWithEnv("CLI API e2e", { db: true }, () => {
+describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
   describe("list listings", () => {
     test("reads listings from a served site API", async () => {
       const first = await createTestListing({ name: "CLI Matinee" });

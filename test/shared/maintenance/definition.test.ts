@@ -12,12 +12,12 @@ import {
   TASK_RUNNER_CALL_RESERVE,
 } from "#shared/maintenance/definition.ts";
 import { BUNNY_SUBREQUEST_LIMIT } from "#shared/subrequest-budget.ts";
-import { maintenanceDeclaration } from "./fixtures.ts";
+import { declaration } from "./fixtures.ts";
 
 const task = (
-  overrides: Parameters<typeof maintenanceDeclaration>[2] = {},
+  overrides: Parameters<typeof declaration>[2] = {},
 ): MaintenanceTaskDeclaration =>
-  maintenanceDeclaration("test_task", () => Promise.resolve(), {
+  declaration("test_task", () => Promise.resolve(), {
     maxDatabaseCalls: 1,
     ...overrides,
   });

@@ -9,11 +9,10 @@ import type {
 } from "#shared/merge/attendee-merge-types.ts";
 import { MergeDecisionTables } from "#templates/admin/attendees/merge-tables.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { bookingRow as storedBookingRow } from "#test-utils/factories.ts";
 
 const bookingRow = (
   overrides: Partial<ListingAttendeeRow> = {},
-): ListingAttendeeRow => storedBookingRow({ listing_id: 7, ...overrides });
+): ListingAttendeeRow => bookingRow({ listing_id: 7, ...overrides });
 
 const bookingItem = (
   overrides: Partial<AttendeeMergeDiffBookingItem> = {},

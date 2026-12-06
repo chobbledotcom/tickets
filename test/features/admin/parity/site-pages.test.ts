@@ -13,7 +13,7 @@ import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
-import { describeWithSitePages as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithSitePages } from "#test-utils/feature-suites.ts";
 import {
   createTestEditorSession,
   createTestManagerSession,
@@ -31,7 +31,7 @@ import {
   pagePostAs,
 } from "./helpers.ts";
 
-describeWithEnv("Site page parity pins", { db: true }, () => {
+describeWithSitePages("Site page parity pins", { db: true }, () => {
   const pageBySlug = async (slug: string) => {
     const row = await getSitePageBySlugIndex(await hmacHash(slug));
     if (!row) throw new Error(`no page was stored for slug ${slug}`);

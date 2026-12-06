@@ -4,7 +4,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { records } from "#db/record-table.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
-import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
+import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
   expectHtmlResponse,
@@ -118,7 +118,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectRedirect(response);
       expectFlash(response, "Page updated", true);
       expect((await records.site_pages.find(page.id))?.name).toBe("Renamed");
-      expect(await wasLogged("Page 'Renamed' updated")).toBe(true);
+      expect(await wasActivityLogged("Page 'Renamed' updated")).toBe(true);
       // The blind index is recomputed, so the new slug is findable and the
       // old one is freed (both key off slug_index).
       const byNew = await getSitePageBySlugIndex(await hmacHash("renamed"));

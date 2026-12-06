@@ -17,14 +17,11 @@
  */
 
 import { encrypt } from "#crypto/encryption.ts";
-import {
-  type ActivityLogEntry,
-  type ListingWithActivityLog,
-  getAllActivityLog as realGetAllActivityLog,
-  getAttendeeActivityLog as realGetAttendeeActivityLog,
-  getListingActivityLog as realGetListingActivityLog,
-  getListingWithActivityLogOrNull as realGetListingWithActivityLogOrNull,
+import type {
+  ActivityLogEntry,
+  ListingWithActivityLog,
 } from "#db/activity-log.ts";
+import * as activityLogDb from "#db/activity-log.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -55,25 +52,29 @@ export const rawActivityMessage = async (id: number): Promise<string> => {
 export const getAllActivityLog = (
   limit?: number,
 ): Promise<ActivityLogEntry[]> =>
-  withTestSession(() => realGetAllActivityLog(limit));
+  withTestSession(() => activityLogDb.getAllActivityLog(limit));
 
 export const getListingActivityLog = (
   listingId: number,
   limit?: number,
 ): Promise<ActivityLogEntry[]> =>
-  withTestSession(() => realGetListingActivityLog(listingId, limit));
+  withTestSession(() => activityLogDb.getListingActivityLog(listingId, limit));
 
 export const getAttendeeActivityLog = (
   attendeeId: number,
   limit?: number,
 ): Promise<ActivityLogEntry[]> =>
-  withTestSession(() => realGetAttendeeActivityLog(attendeeId, limit));
+  withTestSession(() =>
+    activityLogDb.getAttendeeActivityLog(attendeeId, limit),
+  );
 
 export const getListingWithActivityLogOrNull = (
   listingId: number,
   limit?: number,
 ): Promise<ListingWithActivityLog | null> =>
-  withTestSession(() => realGetListingWithActivityLogOrNull(listingId, limit));
+  withTestSession(() =>
+    activityLogDb.getListingWithActivityLogOrNull(listingId, limit),
+  );
 
 /** True when the activity log holds an entry whose message equals `message`. */
 export const wasActivityLogged = async (message: string): Promise<boolean> =>

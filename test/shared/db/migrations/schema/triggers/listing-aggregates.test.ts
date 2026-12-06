@@ -29,7 +29,7 @@ import {
   seedAggregateRows,
   sharedAggregateTriggerCases,
 } from "#test-utils/db/aggregate-trigger-cases.ts";
-import { readListingAggregates as aggregates } from "#test-utils/db/migration-test-helpers.ts";
+import { readListingAggregates } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
@@ -178,7 +178,7 @@ describeWithEnv(
     describeAggregateTriggerCases(
       {
         createParent: () => createTestListing({ maxAttendees: 50 }),
-        readCounts: aggregates,
+        readCounts: readListingAggregates,
         rows: ATTENDEE_ROWS,
       },
       [
@@ -215,7 +215,7 @@ describeWithEnv(
         "bookedQuantity",
         "ticketsCount",
       ]);
-      expect(await aggregates(listing.id)).toEqual({
+      expect(await readListingAggregates(listing.id)).toEqual({
         booked_quantity: 3,
         tickets_count: 1,
       });
@@ -328,7 +328,7 @@ describeWithEnv(
         ticketsCount: 4,
       });
 
-      expect(await aggregates(listing.id)).toEqual({
+      expect(await readListingAggregates(listing.id)).toEqual({
         booked_quantity: 8,
         tickets_count: 4,
       });
@@ -353,7 +353,7 @@ describeWithEnv(
 
       await listingAggregates.reset(listing.id, ["bookedQuantity"]);
 
-      expect(await aggregates(listing.id)).toEqual({
+      expect(await readListingAggregates(listing.id)).toEqual({
         booked_quantity: 5,
         tickets_count: 4,
       });
@@ -386,7 +386,7 @@ describeWithEnv(
       // Re-running up() recreates the triggers and recomputes the absolute totals.
       await migration.up();
 
-      expect(await aggregates(listing.id)).toEqual({
+      expect(await readListingAggregates(listing.id)).toEqual({
         booked_quantity: 5,
         tickets_count: 2,
       });

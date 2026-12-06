@@ -17,7 +17,7 @@ import {
   quantityFieldName,
 } from "#booking/tree.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
-import { treePackage as pkg } from "#test-utils/package-cap-fixtures.ts";
+import { treePackage } from "#test-utils/package-cap-fixtures.ts";
 import type { ListingWithCount } from "#types";
 
 const resolved = (
@@ -103,7 +103,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
   test("a package member has no per-member quantity field (uses its package's count)", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7, slug: "ab12c" })],
-      packages: [pkg(3, [7], { quantities: new Map([[7, 2]]) })],
+      packages: [treePackage(3, [7], { quantities: new Map([[7, 2]]) })],
     });
     expect(qtyField(tree.nodes[0]!)).toBeNull();
   });
@@ -196,7 +196,7 @@ describe("buildBookingTree — price rule precedence", () => {
     expect(
       priceOf({
         listings: [resolved({ canPayMore: true, id: 7, maxPrice: 9000 })],
-        packages: [pkg(3, [7], { prices: new Map([[7, 500]]) })],
+        packages: [treePackage(3, [7], { prices: new Map([[7, 500]]) })],
       }),
     ).toEqual({ amountMinor: 500, kind: "OVERRIDE" });
   });

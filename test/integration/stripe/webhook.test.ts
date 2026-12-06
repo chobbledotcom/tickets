@@ -1,16 +1,18 @@
 import { expect } from "@std/expect";
 import { beforeEach, describe, it as test } from "@std/testing/bdd";
-import {
-  type StripeWebhookEvent,
-  verifyWebhookSignature as verifyDelivery,
-} from "#shared/stripe/webhook.ts";
+import * as stripeWebhook from "#shared/stripe/webhook.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { activateStripe } from "#test-utils/settings.ts";
 import { signedHeader, signedWebhook } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
 
 const verifyWebhookSignature = (payload: string, signature: string) =>
-  verifyDelivery(payload, signature, "", new Uint8Array());
+  stripeWebhook.verifyWebhookSignature(
+    payload,
+    signature,
+    "",
+    new Uint8Array(),
+  );
 
 describeStripe("stripe", () => {
   describe("verifyWebhookSignature", () => {
@@ -104,7 +106,7 @@ describeStripe("stripe", () => {
     });
 
     test("verifies valid signature successfully", async () => {
-      const listing: StripeWebhookEvent = {
+      const listing: stripeWebhook.StripeWebhookEvent = {
         data: {
           object: {
             expires_at: 456,

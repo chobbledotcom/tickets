@@ -6,7 +6,7 @@ import {
   evidencePagePath,
   leaveEvidencePage,
 } from "#scripts/specs/evidence/pages.ts";
-import { PAYMENT_RESULT_CAPTURE as declaration } from "#test/scripts/specs/evidence-fixture.ts";
+import { PAYMENT_RESULT_CAPTURE } from "#test/scripts/specs/evidence-fixture.ts";
 
 const emptyWorld = (): EvidencePages => ({
   evidenceCookies: new Map<EvidenceCaptureId, string>(),
@@ -73,8 +73,8 @@ describe("Evidence pages a story leaves", () => {
   test("opens the address the declaration fixes, ignoring what was left", () => {
     expect(
       evidencePagePath(
-        { ...declaration, path: "/admin/settings" },
-        new Map([[declaration.id, "/admin/payments/42"]]),
+        { ...PAYMENT_RESULT_CAPTURE, path: "/admin/settings" },
+        new Map([[PAYMENT_RESULT_CAPTURE.id, "/admin/payments/42"]]),
       ),
     ).toBe("/admin/settings");
   });
@@ -82,14 +82,14 @@ describe("Evidence pages a story leaves", () => {
   test("opens the page the story left when the declaration fixes none", () => {
     expect(
       evidencePagePath(
-        declaration,
-        new Map([[declaration.id, "/admin/payments/42"]]),
+        PAYMENT_RESULT_CAPTURE,
+        new Map([[PAYMENT_RESULT_CAPTURE.id, "/admin/payments/42"]]),
       ),
     ).toBe("/admin/payments/42");
   });
 
   test("fails when the story reached no page for the capture", () => {
-    expect(() => evidencePagePath(declaration, new Map())).toThrow(
+    expect(() => evidencePagePath(PAYMENT_RESULT_CAPTURE, new Map())).toThrow(
       "The story left no page for the payment-result capture",
     );
   });

@@ -9,10 +9,7 @@ import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import type { HeldRefundClaim } from "#routes/admin/refunds/claim.ts";
 import type { RefundReadinessDependencies } from "#routes/admin/refunds/readiness.ts";
 import type { RefundProviderCapability } from "#shared/payment-providers.ts";
-import {
-  type RecordingProvider,
-  provider as recordingProvider,
-} from "#test/features/admin/refunds/provider/helpers.ts";
+import * as providerHelpers from "#test/features/admin/refunds/provider/helpers.ts";
 import type { PaymentProviderType } from "#types";
 
 export const charge = (): ChargeMoney => ({
@@ -85,8 +82,8 @@ export const heldClaim: HeldRefundClaim = {
 export const provider = (
   type: PaymentProviderType,
   refundCapability: RefundProviderCapability = "keyed",
-): RecordingProvider =>
-  recordingProvider({ paymentProvider: type, refundCapability });
+): providerHelpers.RecordingProvider =>
+  providerHelpers.provider({ paymentProvider: type, refundCapability });
 
 export const stripeReadiness = (
   readCharge: (reference: string) => Promise<ProviderRead<ChargeMoney>>,

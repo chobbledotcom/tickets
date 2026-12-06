@@ -9,7 +9,7 @@
 
 import { expect } from "@std/expect";
 import type { Stub } from "@std/testing/mock";
-import type { HTMLElement as HappyHTMLElement } from "happy-dom";
+import type * as happyDom from "happy-dom";
 import { hmacHex } from "#shared/sha256.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
@@ -120,7 +120,7 @@ export const queueSummary = (h: ScannerHarness): string | null =>
  * each named by the ticket digest it carried. */
 export const expectSyncSettled = async (
   h: ScannerHarness,
-  wait: (target: HappyHTMLElement, text: string) => Promise<void>,
+  wait: (target: happyDom.HTMLElement, text: string) => Promise<void>,
   fetchStub: Stub,
   postedTokens: string[],
 ): Promise<void> => {

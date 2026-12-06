@@ -11,7 +11,7 @@ import {
   type TemplateData,
 } from "#shared/email-renderer.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { useSetting } from "#test-utils/settings.ts";
 
 export const TICKET_URL = "https://example.com/t/ABC";
@@ -26,14 +26,14 @@ export const describeEmailRenderer = (tests: () => void): void => {
 /** Answer lines that a test supplies by hand, each for the booking row of its
  * entry. */
 export const answerLinesOf = (
-  ...rows: [ReturnType<typeof makeEntry>, AnswerLine[]][]
+  ...rows: [ReturnType<typeof makeTestEntry>, AnswerLine[]][]
 ): OrderAnswerLines =>
   new Map(rows.map(([entry, lines]) => [entryKey(entry), lines]));
 
 /** Template data as the registration email builds it: the answer lines load
  * from the database unless the test supplies its own. */
 export const buildTestData = async (
-  entries: ReturnType<typeof makeEntry>[],
+  entries: ReturnType<typeof makeTestEntry>[],
   options: Partial<Parameters<typeof buildTemplateData>[3]> = {},
 ): Promise<TemplateData> =>
   buildTemplateData(entries, "GBP", TICKET_URL, {
@@ -47,7 +47,7 @@ export const renderConfirmation = async (): Promise<{
 }> => {
   settings.invalidateCache();
   await settings.loadKeys(ALL_SETTINGS_KEYS);
-  const data = await buildTestData([makeEntry()]);
+  const data = await buildTestData([makeTestEntry()]);
   const result = await renderEmailContent("confirmation", data);
   return { data, result };
 };

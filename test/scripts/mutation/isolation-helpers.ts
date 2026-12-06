@@ -10,11 +10,11 @@ import {
   runClaimPath,
   runRoot,
 } from "#scripts/mutation/isolation-state.ts";
-import { withTempDir as withSharedTempDir } from "#test-utils/files.ts";
+import * as files from "#test-utils/files.ts";
 
 export const withTempDir = <Result>(
   run: (dir: string) => Promise<Result>,
-): Promise<Result> => withSharedTempDir(run, { prefix: "mutation-isolation-" });
+): Promise<Result> => files.withTempDir(run, { prefix: "mutation-isolation-" });
 
 /**
  * A run id of the shape `createRunId` really makes, named after what the test

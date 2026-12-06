@@ -16,10 +16,7 @@ import {
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
-import {
-  navKey,
-  navPage as page,
-} from "#test-utils/site-pages/nav-fixtures.ts";
+import { navKey, navPage } from "#test-utils/site-pages/nav-fixtures.ts";
 
 /** Which surface each page family covers: admin pages and public pages that
  * share the navigation, the guide's own selector examples, and the setup and
@@ -89,7 +86,7 @@ const adminDocument = () =>
 
 /** A public page with the shared navigation. */
 const publicDocument = () => {
-  const forest = buildForest([page(1)], []);
+  const forest = buildForest([navPage(1)], []);
   const nav: PublicNavProps = {
     hasContact: false,
     hasNews: false,

@@ -2,11 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeAll, describe, it as test } from "@std/testing/bdd";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
-import {
-  type Flash as FlashMessage,
-  setFlashContext,
-  setFlashFormId,
-} from "#shared/flash-context.ts";
+import * as flashContext from "#shared/flash-context.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash, requestFlash } from "#shared/forms/flash.tsx";
 import { detectIframeMode } from "#shared/request-context.ts";
@@ -19,12 +15,12 @@ import { withRequestContext } from "#test-utils/request-context.ts";
  *  inline-flash branch (id === target form) can be exercised. */
 const csrfFormInFlash = (
   props: { action: string; id?: string },
-  flash: FlashMessage,
+  flash: flashContext.Flash,
   formId: string | null,
 ): Promise<string> =>
   withRequestContext(() => {
-    setFlashContext(flash);
-    setFlashFormId(formId);
+    flashContext.setFlashContext(flash);
+    flashContext.setFlashFormId(formId);
     return String(CsrfForm(props));
   });
 
@@ -94,7 +90,11 @@ describe("Flash", () => {
 
 test("requestFlash renders every message from the request context", async () => {
   const html = await withRequestContext(() => {
-    setFlashContext({ error: "Bad", info: "Notice", success: "Saved" });
+    flashContext.setFlashContext({
+      error: "Bad",
+      info: "Notice",
+      success: "Saved",
+    });
     return String(requestFlash());
   });
   expectIncludesAll(html, ["Bad", "Notice", "Saved"]);

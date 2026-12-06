@@ -19,7 +19,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { describeWithRecordFeatures as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithRecordFeatures } from "#test-utils/feature-suites.ts";
 import {
   expectFormStoresMarkdown,
   MARKDOWN_BOX,
@@ -95,7 +95,7 @@ const SETTINGS_TEXTS = [
   ["site footer", "/admin/settings/site-footer", "siteFooter", "siteFooter"],
 ] as const;
 
-describeWithEnv("Markdown content whitespace", { db: true }, () => {
+describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
   for (const [label, path, field, setting] of SETTINGS_TEXTS) {
     test(`the ${label} setting keeps the indentation of a code block`, () =>
       expectFormStoresMarkdown(

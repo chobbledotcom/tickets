@@ -15,7 +15,7 @@ import { t } from "#i18n";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
-import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 import {
   ownerApiGet,
   ownerApiPost,
@@ -23,7 +23,7 @@ import {
   ownerPagePost,
 } from "./helpers.ts";
 
-describeWithEnv("Question parity pins", { db: true }, () => {
+describeWithQuestions("Question parity pins", { db: true }, () => {
   const maxLengthMessage = (label: string, max: number): string =>
     t("fields.validation.max_length", { label, max });
 

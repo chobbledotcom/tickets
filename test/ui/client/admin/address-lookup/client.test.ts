@@ -11,7 +11,7 @@ import { setupPanel } from "#src/ui/client/admin/address-lookup.ts";
 import { forEachMatch } from "#src/ui/client/dom.ts";
 import {
   addressFormSpec,
-  flushLookup as flush,
+  flushLookup,
   oneIn,
   panelSpec,
 } from "#test-utils/address-lookup-dom.ts";
@@ -140,7 +140,7 @@ describe("address lookup client", () => {
     searchInput.value = "sw1a 2aa";
 
     findButton.dispatch("click");
-    await flush();
+    await flushLookup();
 
     expect(requested).toBe("/address-lookup?search=sw1a%202aa");
     expect(credentials).toBe("same-origin");
@@ -162,7 +162,7 @@ describe("address lookup client", () => {
     searchInput.value = "SW1A 2AA";
 
     findButton.dispatch("click");
-    await flush();
+    await flushLookup();
 
     expect(status.textContent).toBe("Searching…");
     expect(status.hidden).toBe(false);
@@ -170,7 +170,7 @@ describe("address lookup client", () => {
     expect(findButton.getAttribute("aria-busy")).toBe("true");
 
     hold.resolve(jsonResponse({ addresses: ["10 Downing Street"] }));
-    await flush();
+    await flushLookup();
 
     expect(findButton.disabled).toBe(false);
     expect(findButton.getAttribute("aria-busy")).toBeNull();
@@ -185,7 +185,7 @@ describe("address lookup client", () => {
     searchInput.value = "SW1A 2AA";
 
     findButton.dispatch("click");
-    await flush();
+    await flushLookup();
 
     expect(status.textContent).toBe("Lookup failed");
     expect(select.children.length).toBe(0);
@@ -197,7 +197,7 @@ describe("address lookup client", () => {
     searchInput.value = "   ";
 
     findButton.dispatch("click");
-    await flush();
+    await flushLookup();
 
     expect(fetchStub.calls.length).toBe(0);
   });
@@ -214,7 +214,7 @@ describe("address lookup client", () => {
         prevented = true;
       },
     });
-    await flush();
+    await flushLookup();
 
     expect(prevented).toBe(true);
     expect(select.children.length).toBe(2);
@@ -226,7 +226,7 @@ describe("address lookup client", () => {
     searchInput.value = "SW1A 2AA";
 
     searchInput.dispatch("keydown", { key: "a", preventDefault: () => {} });
-    await flush();
+    await flushLookup();
 
     expect(fetchStub.calls.length).toBe(0);
   });
@@ -237,7 +237,7 @@ describe("address lookup client", () => {
     searchInput.value = "ZZ99 9ZZ";
 
     findButton.dispatch("click");
-    await flush();
+    await flushLookup();
 
     expect(status.textContent).toBe("No addresses found");
     expect(status.hidden).toBe(false);
@@ -253,7 +253,7 @@ describe("address lookup client", () => {
     searchInput.value = "SW1A 2AA";
 
     findButton.dispatch("click");
-    await flush();
+    await flushLookup();
 
     return { hidden: status.hidden, text: status.textContent };
   };
@@ -298,7 +298,7 @@ describe("address lookup client", () => {
     searchInput.value = "SW1A 2AA";
 
     form!.querySelector("[data-address-find]")!.dispatch("click");
-    await flush();
+    await flushLookup();
 
     const status = form!.querySelector("[data-address-status]")!;
     expect(status.textContent).toBe("");

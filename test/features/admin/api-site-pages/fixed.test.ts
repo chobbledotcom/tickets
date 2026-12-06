@@ -12,11 +12,11 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { objectEntries } from "#shared/rest/api-body-fields.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import { assertJson } from "#test-utils/assertions.ts";
-import { describeWithSitePages as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithSitePages } from "#test-utils/feature-suites.ts";
 import { apiRequest } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 
-describeWithEnv("Admin API - Site pages fixed", { db: true }, () => {
+describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
   describe("the fixed pages (home, contact, terms)", () => {
     test("reads the home page content the settings store", async () => {
       await settings.update.homepageText("Welcome to the hut.");

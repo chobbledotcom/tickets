@@ -5,7 +5,7 @@ import {
   type applyAttendeeAtomicEdit,
   loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -142,11 +142,11 @@ export const twoListings = async (
 });
 
 export const setupMulti = async (
-  bookings: Parameters<typeof createAttendeeAtomic>[0]["bookings"],
+  bookings: Parameters<typeof createAttendeeAtomicImpl>[0]["bookings"],
   createPii: { name: string; email?: string },
   blobPii: { name: string; email?: string } = createPii,
 ): Promise<EditFixture> => {
-  const result = await createAttendeeAtomic({
+  const result = await createAttendeeAtomicImpl({
     bookings,
     email: createPii.email ?? "",
     name: createPii.name,

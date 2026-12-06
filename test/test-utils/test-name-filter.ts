@@ -49,10 +49,6 @@ export interface BddFunctions {
   test: typeof import("jsr:@std/testing/bdd").test;
 }
 
-/** The bdd export set a test isolate uses: the real functions when the run
- * carries no filter, pruned wrappers when it does. */
-export type FilteredBdd = BddFunctions;
-
 type HookFn = BddFunctions["beforeAll"];
 
 /** A `describe` body on the registration stack. `args` is the definition the
@@ -91,7 +87,7 @@ export const createTestNameFilter = (
   spec: string | undefined,
   bdd: BddFunctions,
   realTest: typeof Deno.test,
-): FilteredBdd => {
+): BddFunctions => {
   if (spec === undefined) return { ...bdd };
   const matches = parseNameFilter(spec);
 

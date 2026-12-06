@@ -14,7 +14,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type { HTMLSelectElement as HappyHTMLSelectElement } from "happy-dom";
+import type * as happyDom from "happy-dom";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
   el,
@@ -227,7 +227,7 @@ describe("scanner confirmations", {
     }
     expect(quantity.classList.contains("hidden")).toBe(false);
     (
-      el(h.document, "scanner-quantity-select") as HappyHTMLSelectElement
+      el(h.document, "scanner-quantity-select") as happyDom.HTMLSelectElement
     ).value = "2";
     el(h.document, "scanner-quantity-confirm").click();
     await done;

@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { getAllAttributesWithOptions } from "#db/attributes.ts";
 import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
-import { describeWithAttributes as describeWithEnv } from "#test-utils/feature-suites.ts";
+import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 import {
   apiPostAs,
@@ -15,7 +15,7 @@ import {
   pagePostAs,
 } from "./helpers.ts";
 
-describeWithEnv("Attribute parity pins", { db: true }, () => {
+describeWithAttributes("Attribute parity pins", { db: true }, () => {
   const storedAttribute = async (name: string) => {
     const all = await getAllAttributesWithOptions();
     const row = all.find((a) => a.name === name);

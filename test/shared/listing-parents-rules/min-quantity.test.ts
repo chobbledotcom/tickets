@@ -8,7 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { edgeFieldError } from "#shared/listing-parents-rules.ts";
-import { edgeListing as listing } from "./helpers.ts";
+import { edgeListing } from "./helpers.ts";
 
 /** The i18n message a broken edge rule reports for the named listing — the
  *  same key production formats, so tests assert WHICH rule won without
@@ -19,8 +19,8 @@ const ruleError = (messageKey: string, name: string): string =>
 describe("edgeFieldError minimum quantity", () => {
   test("the child-minimum error resolves to real copy naming the child, not a raw key", () => {
     const message = edgeFieldError(
-      listing(),
-      listing({ minQuantity: 2, name: "Bundled" }),
+      edgeListing(),
+      edgeListing({ minQuantity: 2, name: "Bundled" }),
     );
     assertStringIncludes(message ?? "", "'Bundled'");
     assert(!(message ?? "").includes("children_err"));
@@ -28,21 +28,27 @@ describe("edgeFieldError minimum quantity", () => {
 
   test("refuses a child whose minimum is above one", () => {
     expect(
-      edgeFieldError(listing(), listing({ minQuantity: 2, name: "Bundled" })),
+      edgeFieldError(
+        edgeListing(),
+        edgeListing({ minQuantity: 2, name: "Bundled" }),
+      ),
     ).toBe(ruleError("child_min_quantity", "Bundled"));
   });
 
   test("a child with the default minimum of one passes", () => {
     expect(
-      edgeFieldError(listing(), listing({ minQuantity: 1, name: "Child" })),
+      edgeFieldError(
+        edgeListing(),
+        edgeListing({ minQuantity: 1, name: "Child" }),
+      ),
     ).toBeNull();
   });
 
   test("a parent may carry a minimum", () => {
     expect(
       edgeFieldError(
-        listing({ minQuantity: 5, name: "Parent" }),
-        listing({ name: "Child" }),
+        edgeListing({ minQuantity: 5, name: "Parent" }),
+        edgeListing({ name: "Child" }),
       ),
     ).toBeNull();
   });
@@ -50,12 +56,12 @@ describe("edgeFieldError minimum quantity", () => {
   test("the duration rule still wins on a pairing that breaks both", () => {
     // The minimum rule sits last, so the more fundamental span clash is
     // reported first.
-    const parent = listing({
+    const parent = edgeListing({
       durationDays: 3,
       listingType: "daily",
       name: "Parent",
     });
-    const child = listing({
+    const child = edgeListing({
       durationDays: 5,
       listingType: "daily",
       minQuantity: 2,

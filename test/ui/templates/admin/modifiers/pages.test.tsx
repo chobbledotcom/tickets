@@ -14,8 +14,6 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testModifier } from "#test-utils/factories.ts";
 
-const mod = testModifier;
-
 const setupModifierPageTest = setupFeaturePageTest("modifiers");
 
 describe("modifierPages list page", () => {
@@ -25,14 +23,14 @@ describe("modifierPages list page", () => {
   test("renders a rule summary and edit link for each modifier", () => {
     const html = modifierPages.listPage(
       [
-        mod({ calcKind: "percent", direction: "discount", id: 1 }),
-        mod({
+        testModifier({ calcKind: "percent", direction: "discount", id: 1 }),
+        testModifier({
           calcKind: "fixed",
           calcValue: 500,
           direction: "charge",
           id: 2,
         }),
-        mod({ calcKind: "multiply", calcValue: 1.5, id: 3 }),
+        testModifier({ calcKind: "multiply", calcValue: 1.5, id: 3 }),
       ],
       OWNER_SESSION,
     );
@@ -48,7 +46,14 @@ describe("modifierPages list page", () => {
 
   test("shows the trigger-maintained usage figures", () => {
     const html = modifierPages.listPage(
-      [mod({ id: 1, totalRevenue: 2500, totalUses: 7, usageCount: 3 })],
+      [
+        testModifier({
+          id: 1,
+          totalRevenue: 2500,
+          totalUses: 7,
+          usageCount: 3,
+        }),
+      ],
       OWNER_SESSION,
     );
     expectIncludesAll(html, [
@@ -70,7 +75,7 @@ describe("modifierPages list page", () => {
 
   test("hides create and edit actions in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = modifierPages.listPage([mod()], OWNER_SESSION);
+    const html = modifierPages.listPage([testModifier()], OWNER_SESSION);
     assert(!html.includes("Add Modifier"));
     assert(!html.includes("/admin/modifiers/1/edit"));
     assertStringIncludes(html, "Modifier");
@@ -103,7 +108,7 @@ describe("adminModifierDeletePage", () => {
 
   test("renders a confirmation form keyed on the modifier name", () => {
     const html = adminModifierDeletePage(
-      mod({ name: "Loyalty" }),
+      testModifier({ name: "Loyalty" }),
       OWNER_SESSION,
     );
     expectIncludesAll(html, [

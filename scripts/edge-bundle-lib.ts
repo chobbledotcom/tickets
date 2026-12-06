@@ -37,7 +37,7 @@ import {
 import { ASSET_DEFS, buildCdnAssets } from "./edge-cdn-assets.ts";
 import {
   buildRemoteModule,
-  createPlugin as createWasmPlugin,
+  createPlugin,
   inlineWasmPlugin,
 } from "./inline-jsquash-wasm.ts";
 import { publishStaticCdnAssets, type StaticCdnConfig } from "./static-cdn.ts";
@@ -206,7 +206,7 @@ export const buildEdgeBundle = async (
       )
     : undefined;
   const wasmPlugin = published
-    ? createWasmPlugin(() => buildRemoteModule(ASSETS, published.urls))
+    ? createPlugin(() => buildRemoteModule(ASSETS, published.urls))
     : inlineWasmPlugin;
 
   // Build timestamp — always the current time. Used both as BUILD_TIMESTAMP

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -10,7 +10,7 @@ describeWithEnv("db > attendees > creation work", { db: true }, () => {
     const listing = await createTestListing({ maxAttendees: 1 });
     let workAttendeeId = 0;
 
-    const result = await createAttendeeAtomic(
+    const result = await createAttendeeAtomicImpl(
       {
         bookings: [{ listingId: listing.id, quantity: 1 }],
         email: "work@example.com",
@@ -32,7 +32,7 @@ describeWithEnv("db > attendees > creation work", { db: true }, () => {
     const listing = await createTestListing({ maxAttendees: 0 });
     let workRan = false;
 
-    const result = await createAttendeeAtomic(
+    const result = await createAttendeeAtomicImpl(
       {
         bookings: [{ listingId: listing.id, quantity: 1 }],
         email: "full@example.com",

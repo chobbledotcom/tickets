@@ -9,7 +9,7 @@ import { it as test } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import {
-  adminCheckinPost as checkIn,
+  adminCheckinPost,
   emptyBookingLine,
   setupListingAndAttendee,
 } from "#test-utils/attendees/helpers.ts";
@@ -22,8 +22,12 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       name: "Ada Lovelace",
     });
 
-    await checkIn(listing.id, attendee.id, { checkIn: "true" });
-    await checkIn(listing.id, attendee.id, { checkIn: "false" });
+    await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "true",
+    });
+    await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "false",
+    });
 
     const history = await activityMessages();
     assertArrayIncludes(history, [
@@ -39,11 +43,11 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       name: "Grace Hopper",
     });
 
-    const { response: went } = await checkIn(listing.id, attendee.id, {
-      checkIn: "true",
+    const { response: went } = await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "true",
     });
-    const { response: came } = await checkIn(listing.id, attendee.id, {
-      checkIn: "false",
+    const { response: came } = await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "false",
     });
 
     expectRedirectWithFlash(
@@ -61,8 +65,8 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       name: "Mangled Form",
     });
 
-    const { response } = await checkIn(listing.id, attendee.id, {
-      checkIn: "sideways",
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "sideways",
     });
 
     expectRedirectWithFlash(
@@ -81,10 +85,12 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       listing: { name: "Quiet Door" },
       name: "Twice Told",
     });
-    await checkIn(listing.id, attendee.id, { checkIn: "true" });
+    await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "true",
+    });
 
-    const { response } = await checkIn(listing.id, attendee.id, {
-      checkIn: "true",
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
+      adminCheckinPost: "true",
     });
 
     expectRedirectWithFlash(
@@ -105,7 +111,7 @@ describeWithEnv("where a check-in lands", { db: true }, () => {
       name: "Filtered",
     });
 
-    const { response } = await checkIn(listing.id, attendee.id, {
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
       returnFilter: "in",
     });
 
@@ -120,7 +126,7 @@ describeWithEnv("where a check-in lands", { db: true }, () => {
       name: "Unfiltered",
     });
 
-    const { response } = await checkIn(listing.id, attendee.id, {
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
       returnFilter: "sideways",
     });
 
@@ -137,7 +143,7 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
     });
     await emptyBookingLine(listing.id, attendee.id);
 
-    const { response } = await checkIn(listing.id, attendee.id);
+    const { response } = await adminCheckinPost(listing.id, attendee.id);
 
     expectRedirectWithFlash(
       `/admin/listing/${listing.id}`,
@@ -152,7 +158,7 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
     });
     await emptyBookingLine(listing.id, attendee.id);
 
-    const { response } = await checkIn(listing.id, attendee.id, {
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
       returnUrl: `/admin/listing/${listing.id}/scanner`,
     });
 
@@ -170,7 +176,7 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
     });
     await emptyBookingLine(listing.id, attendee.id);
 
-    await checkIn(listing.id, attendee.id);
+    await adminCheckinPost(listing.id, attendee.id);
 
     // No check-in line at all, whatever count it would name.
     expect(

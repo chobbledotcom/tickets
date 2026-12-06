@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { beforeEach, it as test } from "@std/testing/bdd";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -15,7 +15,7 @@ import type { ListingWithCount } from "#types";
  * creation work on the interactive transaction, or tail statements on the
  * plain batch — never both (no production caller combines them). */
 describeWithEnv(
-  "db > attendees > createAttendeeAtomic caller writes",
+  "db > attendees > createAttendeeAtomicImpl caller writes",
   { db: true },
   () => {
     /** The listing each case books one of. */
@@ -33,7 +33,7 @@ describeWithEnv(
     });
 
     test("runs caller creation work inside the create transaction", async () => {
-      const result = await createAttendeeAtomic(
+      const result = await createAttendeeAtomicImpl(
         oneTicket("work@example.com", "Work User"),
         async (tx, attendeeId) => {
           await tx.execute(
@@ -56,7 +56,7 @@ describeWithEnv(
 
     test("rolls the booking and the creation work back when the work fails", async () => {
       await expect(
-        createAttendeeAtomic(
+        createAttendeeAtomicImpl(
           oneTicket("work-fail@example.com", "Work Fail"),
           async (tx) => {
             // A write the caller makes before its failure must not survive.
@@ -79,7 +79,7 @@ describeWithEnv(
     });
 
     test("commits caller tail statements with the booking batch", async () => {
-      const result = await createAttendeeAtomic(
+      const result = await createAttendeeAtomicImpl(
         oneTicket("tail@example.com", "Tail User"),
         undefined,
         (tokenIndex) => [
@@ -99,7 +99,7 @@ describeWithEnv(
 
     test("rolls the whole booking back when a tail statement fails", async () => {
       await expect(
-        createAttendeeAtomic(
+        createAttendeeAtomicImpl(
           oneTicket("tail-fail@example.com", "Tail Fail"),
           undefined,
           () => [

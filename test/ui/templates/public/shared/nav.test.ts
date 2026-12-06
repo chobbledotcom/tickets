@@ -11,9 +11,9 @@ import {
 } from "#templates/public/shared.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
-  navEdge as edge,
+  navEdge,
   navKey,
-  navPage as page,
+  navPage,
 } from "#test-utils/site-pages/nav-fixtures.ts";
 
 // ---------------------------------------------------------------------------
@@ -27,8 +27,8 @@ import {
 /** A tree: page 1 (root) contains page 2; page 2 contains listing 7. */
 const props = (live: boolean): PublicNavProps => {
   const forest = buildForest(
-    [page(1), page(2)],
-    [edge(1, "page", 2), edge(2, "listing", 7)],
+    [navPage(1), navPage(2)],
+    [navEdge(1, "page", 2), navEdge(2, "listing", 7)],
   );
   const targets: TargetMap = new Map([
     [

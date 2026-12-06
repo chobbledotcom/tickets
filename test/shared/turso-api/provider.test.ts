@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { tursoDbProvider as tursoApi } from "#shared/turso-api.ts";
+import { tursoDbProvider } from "#shared/turso-api.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { expectCreateDatabaseErrorOn403 } from "#test-utils/builder-mocks.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -56,7 +56,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
           fetchCalls.push(url),
         ),
       async () => {
-        const result = await tursoApi.createDatabase("My Site");
+        const result = await tursoDbProvider.createDatabase("My Site");
 
         expect(result.ok).toBe(true);
         if (result.ok) {
@@ -75,7 +75,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     await withMocks(
       () => stubTursoFetch("x", "db_x", "j", captureCreateBody(out)),
       async () => {
-        await tursoApi.createDatabase("x");
+        await tursoDbProvider.createDatabase("x");
         expect(out.body).toEqual({ group: "default", name: "x" });
       },
     );
@@ -86,7 +86,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     await withMocks(
       () => stubTursoFetch("my-site", "db_slug", "j", captureCreateBody(slug)),
       async () => {
-        await tursoApi.createDatabase("My Site");
+        await tursoDbProvider.createDatabase("My Site");
         expect(slug.body).toEqual({ group: "default", name: "my-site" });
       },
     );
@@ -102,7 +102,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
           if (auth) authHeaders.push(auth);
         }),
       async () => {
-        await tursoApi.createDatabase("h");
+        await tursoDbProvider.createDatabase("h");
         expect(authHeaders.every((h) => h === "Bearer test-turso-token")).toBe(
           true,
         );
@@ -120,7 +120,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
           fetchedUrls.push(url),
         ),
       async () => {
-        await tursoApi.createDatabase("url-db");
+        await tursoDbProvider.createDatabase("url-db");
         expect(fetchedUrls.some((u) => u.includes("/myorg/"))).toBe(true);
         expect(fetchedUrls.some((u) => u.includes("/url-db/"))).toBe(true);
         expect(
@@ -131,7 +131,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
   });
 
   test("createDatabase returns error when create endpoint fails", async () => {
-    await expectCreateDatabaseErrorOn403(tursoApi);
+    await expectCreateDatabaseErrorOn403(tursoDbProvider);
   });
 
   test("createDatabase returns error when create endpoint fails with JSON error", async () => {
@@ -143,7 +143,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
           }),
         ),
       async () => {
-        const result = await tursoApi.createDatabase("Bad");
+        const result = await tursoDbProvider.createDatabase("Bad");
         expect(result.ok).toBe(false);
         if (!result.ok) {
           expectIncludesAll(result.error, [
@@ -176,7 +176,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
           });
         }),
       async () => {
-        const result = await tursoApi.createDatabase("t");
+        const result = await tursoDbProvider.createDatabase("t");
         expect(result.ok).toBe(false);
         if (!result.ok) {
           expectIncludesAll(result.error, [
@@ -192,7 +192,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     await withMocks(
       () => stubTursoFetch("my-app", "db_turso123", "jwt_abc123"),
       async () => {
-        const result = await tursoApi.createDatabase("My App");
+        const result = await tursoDbProvider.createDatabase("My App");
         expect(result.ok).toBe(true);
         if (result.ok) {
           expect(result.value.dbUrl).toMatch(/^libsql:\/\//);
@@ -222,7 +222,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
             ),
           ),
         async () => {
-          const result = await tursoApi.createDatabase("Ported");
+          const result = await tursoDbProvider.createDatabase("Ported");
           expect(result.ok, hostname).toBe(false);
           if (!result.ok) {
             assertStringIncludes(
@@ -245,7 +245,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
           ),
         ),
       async () => {
-        const result = await tursoApi.createDatabase("HalfBroken");
+        const result = await tursoDbProvider.createDatabase("HalfBroken");
         expect(result.ok).toBe(false);
         if (!result.ok) {
           assertStringIncludes(

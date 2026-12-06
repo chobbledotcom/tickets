@@ -19,7 +19,7 @@ import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendeeWithFlags } from "#test-utils/db-helpers/attendees.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
@@ -73,7 +73,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
     await configureTestEmail();
     const { attendee } = await bookTestAttendeeWithFlags("Starved Buyer", 1, 1);
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: attendee.listing_id, webhookUrl: "" },
         {
           email: attendee.email,
@@ -129,7 +129,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
       withRequestContext(() =>
         logAndNotifyRegistration(
           [
-            makeEntry(
+            makeTestEntry(
               { webhookUrl: "https://refused-hook.example.com" },
               { email: attendee.email, id: attendee.id },
             ),
@@ -168,7 +168,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
             withRequestContext(() =>
               logAndNotifyRegistration(
                 [
-                  makeEntry(
+                  makeTestEntry(
                     { webhookUrl: "" },
                     { email: attendee.email, id: attendee.id },
                   ),
@@ -199,7 +199,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
     await withRequestContext(() =>
       logAndNotifyRegistration(
         [
-          makeEntry(
+          makeTestEntry(
             { webhookUrl: "https://owner-only-hook.example.com" },
             { email: "", id: attendee.id },
           ),

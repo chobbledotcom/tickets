@@ -39,49 +39,50 @@ import type { Attendee, Listing, ListingWithCount } from "#types";
 
 // ─── Production API re-exports (see contract above) ────────────────────────
 
-import {
-  createServicingEvent as createServicingEventImpl,
-  deleteServicingEvent as deleteServicingEventImpl,
-  duplicateServicingEvent as duplicateServicingEventImpl,
-  editServiceCost,
-  getServicingEvent as getServicingEventImpl,
-  recordServiceCost,
-  type ServicingEvent,
-  type ServicingEventInput,
-  updateServicingEvent as updateServicingEventImpl,
-} from "#db/attendees/servicing.ts";
+import * as servicingDb from "#db/attendees/servicing.ts";
 import { buildDuplicateServicingInput } from "#db/attendees/servicing-rules.ts";
 import { sql, sqlName } from "#db/sql.ts";
 
-export type { ServicingEvent, ServicingEventInput };
-export { buildDuplicateServicingInput, editServiceCost, recordServiceCost };
+export type {
+  ServicingEvent,
+  ServicingEventInput,
+} from "#db/attendees/servicing.ts";
+export {
+  editServiceCost,
+  recordServiceCost,
+} from "#db/attendees/servicing.ts";
+export { buildDuplicateServicingInput };
 
 export const createServicingEvent = (
-  input: ServicingEventInput,
-): Promise<ServicingEvent> =>
-  withTestSession(() => createServicingEventImpl(input));
+  input: servicingDb.ServicingEventInput,
+): Promise<servicingDb.ServicingEvent> =>
+  withTestSession(() => servicingDb.createServicingEvent(input));
 
 export const updateServicingEvent = (
   id: number,
-  input: ServicingEventInput,
-): Promise<ServicingEvent> =>
-  withTestSession(() => updateServicingEventImpl(id, input));
+  input: servicingDb.ServicingEventInput,
+): Promise<servicingDb.ServicingEvent> =>
+  withTestSession(() => servicingDb.updateServicingEvent(id, input));
 
-export const getServicingEvent = (id: number): Promise<ServicingEvent | null> =>
-  withTestSession(() => getServicingEventImpl(id));
+export const getServicingEvent = (
+  id: number,
+): Promise<servicingDb.ServicingEvent | null> =>
+  withTestSession(() => servicingDb.getServicingEvent(id));
 
 export const deleteServicingEvent = (id: number): Promise<void> =>
-  withTestSession(() => deleteServicingEventImpl(id));
+  withTestSession(() => servicingDb.deleteServicingEvent(id));
 
-export const duplicateServicingEvent = (id: number): Promise<ServicingEvent> =>
-  withTestSession(() => duplicateServicingEventImpl(id));
+export const duplicateServicingEvent = (
+  id: number,
+): Promise<servicingDb.ServicingEvent> =>
+  withTestSession(() => servicingDb.duplicateServicingEvent(id));
 
 // ─── Create helpers ─────────────────────────────────────────────────────────
 
 /** Create a servicing hold through the real production path. */
 export const createTestServicingEvent = (
-  input: ServicingEventInput,
-): Promise<ServicingEvent> => createServicingEvent(input);
+  input: servicingDb.ServicingEventInput,
+): Promise<servicingDb.ServicingEvent> => createServicingEvent(input);
 
 /** The canonical "Annual Inspection" servicing event spanning two daily
  *  listings on consecutive days — quantity 2 on the first, 1 on the second.
@@ -91,7 +92,7 @@ export const createTestServicingEvent = (
 export const createAnnualInspectionEvent = (
   a: Pick<Listing, "id">,
   b: Pick<Listing, "id">,
-): Promise<ServicingEvent> =>
+): Promise<servicingDb.ServicingEvent> =>
   createTestServicingEvent({
     bookings: [
       { date: "2026-07-01", listingId: a.id, quantity: 2 },
@@ -129,10 +130,10 @@ export const createServicingHold = async (
     date?: string;
     durationDays?: number;
     allowOverbook?: boolean;
-    questionAnswers?: ServicingEventInput["questionAnswers"];
+    questionAnswers?: servicingDb.ServicingEventInput["questionAnswers"];
   } = {},
 ): Promise<{
-  event: ServicingEvent;
+  event: servicingDb.ServicingEvent;
   id: number;
   listing: Listing;
   ticketToken: string;
@@ -347,7 +348,7 @@ export const expectCostAfterRecording = async (
   amount: number,
   expectedTotal: number,
 ): Promise<void> => {
-  await recordServiceCost({
+  await servicingDb.recordServiceCost({
     amount,
     listingId,
     memo: "Boiler part",
@@ -425,7 +426,7 @@ export const createDailyListingPair = async (
 export const createAnnualInspectionPair = async (): Promise<{
   a: Listing;
   b: Listing;
-  event: ServicingEvent;
+  event: servicingDb.ServicingEvent;
 }> => {
   const [a, b] = await createDailyListingPair("Room A", "Room B");
   return { a, b, event: await createAnnualInspectionEvent(a, b) };

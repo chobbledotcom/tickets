@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
-import { bunnyDbProvider as bunnyDbApi } from "#shared/bunny-db.ts";
+import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
@@ -89,7 +89,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
         url: "libsql://my-site.lite.bunnydb.net",
       });
     });
-    const result = await bunnyDbApi.createDatabase("My Site");
+    const result = await bunnyDbProvider.createDatabase("My Site");
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -109,9 +109,9 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
         : getAndAuthResponse(url, "db_missing_token"),
     );
 
-    await expect(bunnyDbApi.createDatabase("Missing token")).rejects.toThrow(
-      "Database response is missing token",
-    );
+    await expect(
+      bunnyDbProvider.createDatabase("Missing token"),
+    ).rejects.toThrow("Database response is missing token");
   });
 
   test("createDatabase sends every region Bunny reported as primaries and replicas", async () => {
@@ -129,7 +129,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
 
       return getAndAuthResponse(url, "db_abc");
     });
-    await bunnyDbApi.createDatabase("Test");
+    await bunnyDbProvider.createDatabase("Test");
 
     // storage_region is pinned by its literal, not by the exported
     // constant, so a mutated constant cannot match itself.
@@ -159,7 +159,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
       }
       return getAndAuthResponse(url, "db_m");
     });
-    await bunnyDbApi.createDatabase("Methods");
+    await bunnyDbProvider.createDatabase("Methods");
 
     expect(requests).toEqual({
       "https://api.bunny.net/database/v1/config": {
@@ -220,14 +220,14 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
 
       return respondForHeaderTest(url);
     });
-    await bunnyDbApi.createDatabase("H");
+    await bunnyDbProvider.createDatabase("H");
     expect(headers.every((h) => h === "test-api-key")).toBe(true);
     expect(headers.length).toBeGreaterThan(0);
   });
 
   test("createDatabase stops and returns error when the config endpoint fails", async () => {
     using fetchStub = stubFetch(new Response("Forbidden", { status: 403 }));
-    const result = await bunnyDbApi.createDatabase("Bad");
+    const result = await bunnyDbProvider.createDatabase("Bad");
     expect(result.ok).toBe(false);
     if (!result.ok) {
       assertStringIncludes(result.error, "Get database config failed (403)");
@@ -246,7 +246,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     // Database creation is a build call, so it answers only inside the
     // build's scope; the same instance's live admin actions stay real.
     const result = await runWithSiteBuildScope(() =>
-      bunnyDbApi.createDatabase("Dry run db"),
+      bunnyDbProvider.createDatabase("Dry run db"),
     );
 
     expect(result.ok).toBe(true);
@@ -260,7 +260,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     using _fetch = stubFetchAfterConfig(
       () => new Response("Forbidden", { status: 403 }),
     );
-    const result = await bunnyDbApi.createDatabase("Bad");
+    const result = await bunnyDbProvider.createDatabase("Bad");
     expect(result.ok).toBe(false);
     if (!result.ok) {
       assertStringIncludes(result.error, "Create database failed (403)");
@@ -275,7 +275,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
           status: 404,
         }),
     );
-    const result = await bunnyDbApi.createDatabase("Err");
+    const result = await bunnyDbProvider.createDatabase("Err");
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toBe(
@@ -295,7 +295,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
       }
       return new Response(JSON.stringify({ code: 401 }), { status: 401 });
     });
-    const result = await bunnyDbApi.createDatabase("T");
+    const result = await bunnyDbProvider.createDatabase("T");
     expect(result.ok).toBe(false);
     if (!result.ok) {
       assertStringIncludes(
@@ -348,8 +348,9 @@ describeWithEnv(
   () => {
     /** The two steps of a rotation, each asking the provider for itself. */
     const STEPS = {
-      invalidate: (dbUrl: string) => bunnyDbApi.invalidateDatabaseTokens(dbUrl),
-      issue: (dbUrl: string) => bunnyDbApi.issueDatabaseToken(dbUrl),
+      invalidate: (dbUrl: string) =>
+        bunnyDbProvider.invalidateDatabaseTokens(dbUrl),
+      issue: (dbUrl: string) => bunnyDbProvider.issueDatabaseToken(dbUrl),
     } as const;
 
     const cases: {
@@ -436,7 +437,9 @@ describeWithEnv(
     test("reports a refused database list", async () => {
       using _fetch = stubFetch(new Response("refused", { status: 500 }));
 
-      expect(await bunnyDbApi.invalidateDatabaseTokens(SITE_DB.url)).toEqual({
+      expect(
+        await bunnyDbProvider.invalidateDatabaseTokens(SITE_DB.url),
+      ).toEqual({
         error: "List databases failed (500): refused",
         ok: false,
       });

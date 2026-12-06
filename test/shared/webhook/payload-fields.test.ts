@@ -14,9 +14,9 @@ import {
 import { defaultEntries } from "#test/shared/webhook/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  makeTestAttendee as makeAttendee,
-  makeTestEntry as makeEntry,
-  makeTestListing as makeListing,
+  makeTestAttendee,
+  makeTestEntry,
+  makeTestListing,
 } from "#test-utils/factories.ts";
 import type { EmailEntry } from "#test-utils/internal.ts";
 
@@ -81,7 +81,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
 
   test("builds payload for a single paid listing with price_paid on attendee", async () => {
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { unitPrice: 500 },
         { payment_id: "pi_abc123", price_paid: "1000", quantity: 2 },
       ),
@@ -104,7 +104,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     // discount / provider-less order), the webhook reports the full override
     // per unit, not the paid-now amount divided by quantity.
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 42, unitPrice: 0 },
         {
           package_group_id: 7,
@@ -135,7 +135,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
 
   test("falls back to the base price for a package member with no override", async () => {
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 43, unitPrice: 1200 },
         { package_group_id: 7, price_paid: "1200", quantity: 1 },
       ),
@@ -148,10 +148,10 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
   /** A 2-night (1–3 Aug) booking of one package-group-7 member, the span the
    * per-day pricing tests derive their day count from. */
   const twoNightPackageEntries = (
-    listing: Parameters<typeof makeEntry>[0],
+    listing: Parameters<typeof makeTestEntry>[0],
     pricePaid: string,
   ) => [
-    makeEntry(listing, {
+    makeTestEntry(listing, {
       date: "2026-08-01",
       end_date: "2026-08-03",
       package_group_id: 7,
@@ -202,7 +202,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     // payload reports that span price — the same evaluation checkout used —
     // rather than the flat unit_price.
     const entries = [
-      makeEntry(
+      makeTestEntry(
         {
           customisableDays: true,
           dayPrices: { 1: 500, 2: 1500 },
@@ -227,11 +227,11 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     // value owed. remaining_balance is order-level, so a multi-listing order
     // reports it once — not summed across the booking lines.
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 1, name: "Listing A", slug: "listing-a", unitPrice: 1000 },
         { price_paid: "0", remaining_balance: 3000, ticket_token: "AA00BB" },
       ),
-      makeEntry(
+      makeTestEntry(
         { id: 2, name: "Listing B", slug: "listing-b", unitPrice: 2000 },
         { price_paid: "0", remaining_balance: 3000, ticket_token: "CC11DD" },
       ),
@@ -245,7 +245,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
 
   test("builds payload for multi-listing entries", async () => {
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 1, name: "Listing A", slug: "listing-a", unitPrice: 300 },
         {
           payment_id: "pi_multi",
@@ -253,7 +253,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
           ticket_token: "AA00BB11CC",
         },
       ),
-      makeEntry(
+      makeTestEntry(
         { id: 2, name: "Listing B", slug: "listing-b", unitPrice: 700 },
         {
           payment_id: "pi_multi",
@@ -289,11 +289,11 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
   test("includes price_paid for free can_pay_more listing where attendee paid", async () => {
     const entries: RegistrationEntry[] = [
       {
-        attendee: makeAttendee({
+        attendee: makeTestAttendee({
           payment_id: "pi_donate",
           price_paid: "500",
         }),
-        listing: makeListing({ canPayMore: true, unitPrice: 0 }),
+        listing: makeTestListing({ canPayMore: true, unitPrice: 0 }),
       },
     ];
 
@@ -305,7 +305,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
 
   test("includes date in ticket when attendee has a date", async () => {
     const payload = await buildWebhookPayload(
-      [makeEntry({}, { date: "2025-07-15" })],
+      [makeTestEntry({}, { date: "2025-07-15" })],
       "GBP",
       "public",
     );
@@ -315,11 +315,11 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
 
   test("includes mixed dates for multi-listing with daily and standard listings", async () => {
     const entries = [
-      makeEntry(
+      makeTestEntry(
         { id: 1, name: "Daily Listing", slug: "daily-listing" },
         { date: "2025-07-15", ticket_token: "AA00BB11CC" },
       ),
-      makeEntry(
+      makeTestEntry(
         { id: 2, name: "Standard Listing", slug: "standard-listing" },
         { date: null, ticket_token: "DD22EE33FF" },
       ),
@@ -333,7 +333,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
 
   test("returns 0 price_paid when attendee has no price_paid on paid listing", async () => {
     const payload = await buildWebhookPayload(
-      [makeEntry({ unitPrice: 500 }, { quantity: 3 })],
+      [makeTestEntry({ unitPrice: 500 }, { quantity: 3 })],
       "GBP",
       "public",
     );

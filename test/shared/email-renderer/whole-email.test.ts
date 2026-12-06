@@ -15,7 +15,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { renderEmailContent } from "#shared/email-renderer.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import type { EmailTemplateType } from "#types";
 import {
   answerLinesOf,
@@ -77,7 +77,7 @@ describeEmailRenderer(() => {
     for (const [which, whole] of Object.entries(WHOLE_EMAIL)) {
       for (const part of EVERY_PART) {
         test(`the ${which} email's ${part}, whole`, async () => {
-          const data = await buildTestData([makeEntry()]);
+          const data = await buildTestData([makeTestEntry()]);
           const sent = await renderEmailContent(
             which as EmailTemplateType,
             data,
@@ -92,7 +92,7 @@ describeEmailRenderer(() => {
 
 describe("the whole email the site's own wording sends with answers", () => {
   describeEmailRenderer(() => {
-    const entry = makeEntry();
+    const entry = makeTestEntry();
     const data = () =>
       buildTestData([entry], {
         answerLines: answerLinesOf([

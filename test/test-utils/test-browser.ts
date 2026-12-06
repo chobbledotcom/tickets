@@ -6,7 +6,7 @@
  */
 
 import { map, pipe } from "#fp";
-import { handleRequest as appHandler } from "#routes";
+import { handleRequest } from "#routes";
 import {
   extractFormEntries,
   type FormEntry,
@@ -84,7 +84,7 @@ export class TestBrowser {
   /** Turns a request into a response. The tests for this browser swap it for
    * a stand-in that answers without the app; every other caller runs the
    * app's own `handleRequest`. */
-  handleRequest: (request: Request) => Promise<Response> = appHandler;
+  handleRequest: (request: Request) => Promise<Response> = handleRequest;
   /** Cookie jar persisted across requests */
   private cookies = new Map<string, string>();
 

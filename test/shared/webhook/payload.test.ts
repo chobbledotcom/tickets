@@ -12,18 +12,15 @@ import {
   type RegistrationEntry,
 } from "#shared/webhook.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  type makeTestAttendee as makeAttendee,
-  makeTestEntry as makeEntry,
-} from "#test-utils/factories.ts";
+import { type makeTestAttendee, makeTestEntry } from "#test-utils/factories.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
 
 /** A line booked through `packageGroupId` (0 for a plain line). */
 const packagedEntry = (
   packageGroupId: number,
-  overrides: Parameters<typeof makeAttendee>[0] = {},
+  overrides: Parameters<typeof makeTestAttendee>[0] = {},
 ): RegistrationEntry =>
-  makeEntry({}, { package_group_id: packageGroupId, ...overrides });
+  makeTestEntry({}, { package_group_id: packageGroupId, ...overrides });
 
 /** The price the payload reports for one line, given a package override that
  * puts this listing at 750 under `overriddenGroupId`. */
@@ -52,31 +49,31 @@ describeWithEnv("webhook payload", { db: true }, () => {
   });
 
   test("prices a plain line from its own listing, ignoring any override", () => {
-    expect(reportedPrice(makeEntry({ unitPrice: 400 }), 0)).toBe(400);
+    expect(reportedPrice(makeTestEntry({ unitPrice: 400 }), 0)).toBe(400);
   });
 
   test("reads the paid amount as a plain decimal figure", () => {
     // Minor units are stored as digits. Reading them any other way — as hex,
     // say — would silently multiply what integrations are told was paid.
-    const entry = makeEntry({ unitPrice: 0 }, { price_paid: "0x10" });
+    const entry = makeTestEntry({ unitPrice: 0 }, { price_paid: "0x10" });
 
     expect(buildWebhookPayload([entry], "GBP", "public").price_paid).toBeNull();
   });
 
   test("reports a free listing that took a payment as paid", () => {
-    const entry = makeEntry({ unitPrice: 0 }, { price_paid: "1" });
+    const entry = makeTestEntry({ unitPrice: 0 }, { price_paid: "1" });
 
     expect(buildWebhookPayload([entry], "GBP", "public").price_paid).toBe(1);
   });
 
   test("reports a free order that took nothing as unpaid", () => {
-    const entry = makeEntry({ unitPrice: 0 }, { price_paid: "0" });
+    const entry = makeTestEntry({ unitPrice: 0 }, { price_paid: "0" });
 
     expect(buildWebhookPayload([entry], "GBP", "public").price_paid).toBeNull();
   });
 
   test("reports how the booking was made", () => {
-    const entry = makeEntry({ unitPrice: 0 });
+    const entry = makeTestEntry({ unitPrice: 0 });
 
     expect(buildWebhookPayload([entry], "GBP", "admin").source).toBe("admin");
   });
@@ -88,7 +85,7 @@ describeWithEnv("webhook sending safety", { db: true }, () => {
   test("refuses to post to an unsafe address", async () => {
     const result = await sendWebhook(
       "http://127.0.0.1/hook",
-      buildWebhookPayload([makeEntry()], "GBP", "public"),
+      buildWebhookPayload([makeTestEntry()], "GBP", "public"),
     );
 
     expect(testFetch.calls.length).toBe(0);

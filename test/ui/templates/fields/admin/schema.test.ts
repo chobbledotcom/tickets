@@ -14,7 +14,7 @@ import {
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
-import { fieldShape as shape } from "#test-utils/field-shape.ts";
+import { fieldShape } from "#test-utils/field-shape.ts";
 
 // The builders resolve their copy while building, so the catalog must be in
 // place before any group is read — as the admin shell guarantees on a page.
@@ -24,7 +24,7 @@ await ensureMessageGroups(MESSAGE_GROUPS);
 // hint, flag, or choice fails here instead of moving the expectation along.
 describe("admin field schemas", () => {
   test("the login form serves exactly its declared fields", () => {
-    expect(getLoginForm().fields.map(shape)).toEqual([
+    expect(getLoginForm().fields.map(fieldShape)).toEqual([
       {
         autocomplete: "username",
         label: "Username",
@@ -46,7 +46,7 @@ describe("admin field schemas", () => {
   });
 
   test("the holiday form serves exactly its declared fields", () => {
-    expect(getHolidayForm().fields.map(shape)).toEqual([
+    expect(getHolidayForm().fields.map(fieldShape)).toEqual([
       {
         label: "Holiday name",
         name: "name",
@@ -71,7 +71,7 @@ describe("admin field schemas", () => {
   });
 
   test("the built-site form serves exactly its declared fields", () => {
-    expect(getBuiltSiteForm().fields.map(shape)).toEqual([
+    expect(getBuiltSiteForm().fields.map(fieldShape)).toEqual([
       {
         label: "Site name",
         name: "name",
@@ -170,7 +170,7 @@ describe("admin field schemas", () => {
   });
 
   test("the setup form serves exactly its declared fields", () => {
-    expect(getSetupForm().fields.map(shape)).toEqual([
+    expect(getSetupForm().fields.map(fieldShape)).toEqual([
       {
         autocomplete: "username",
         hint: "Letters, numbers, hyphens, underscores (1-250 characters)",
@@ -201,7 +201,7 @@ describe("admin field schemas", () => {
   });
 
   test("the change-password form serves exactly its declared fields", () => {
-    expect(getChangePasswordForm().fields.map(shape)).toEqual([
+    expect(getChangePasswordForm().fields.map(fieldShape)).toEqual([
       {
         autocomplete: "current-password",
         label: "Current password",
@@ -228,7 +228,7 @@ describe("admin field schemas", () => {
   });
 
   test("the Stripe key fields serves exactly its declared fields", () => {
-    expect(getStripeKeyFields().map(shape)).toEqual([
+    expect(getStripeKeyFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
         hint: "Enter a new key to update",
@@ -242,7 +242,7 @@ describe("admin field schemas", () => {
   });
 
   test("the Square access fields serves exactly its declared fields", () => {
-    expect(squareAccessTokenFields().map(shape)).toEqual([
+    expect(squareAccessTokenFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
         hint: "Your Square application's access token",
@@ -265,7 +265,7 @@ describe("admin field schemas", () => {
   });
 
   test("the Square webhook fields serves exactly its declared fields", () => {
-    expect(getSquareWebhookFields().map(shape)).toEqual([
+    expect(getSquareWebhookFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
         hint: "The signature key from your Square webhook subscription",
@@ -278,7 +278,7 @@ describe("admin field schemas", () => {
   });
 
   test("the SumUp fields serves exactly its declared fields", () => {
-    expect(sumupFields().map(shape)).toEqual([
+    expect(sumupFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
         hint: "Your SumUp secret API key, from me.sumup.com → For Developers → API Keys",
@@ -301,7 +301,7 @@ describe("admin field schemas", () => {
   });
 
   test("the invite-user form serves exactly its declared fields", () => {
-    expect(getInviteUserForm().fields.map(shape)).toEqual([
+    expect(getInviteUserForm().fields.map(fieldShape)).toEqual([
       {
         hint: "Letters, numbers, hyphens, underscores (1-250 characters)",
         label: "Username",

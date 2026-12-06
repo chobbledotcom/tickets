@@ -29,7 +29,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount, webhookMeta } from "#test-utils/factories.ts";
-import { pricedOrder as makePricedOrder } from "#test-utils/factories-pricing.ts";
+import { pricedOrder } from "#test-utils/factories-pricing.ts";
 import type { ListingWithCount } from "#types";
 
 test("builds standalone and package booking slots", () => {
@@ -154,7 +154,7 @@ const preparationResult = (options: PreparationOptions) => {
     ...contact,
     items: second ? [checkoutItem, second.checkoutItem] : [checkoutItem],
   };
-  const pricedOrder = makePricedOrder({
+  const order = pricedOrder({
     extras: [],
     lines: [
       {
@@ -212,7 +212,7 @@ const preparationResult = (options: PreparationOptions) => {
         : []),
     ],
     pricingIntent,
-    pricedOrder,
+    order,
     "stable-ticket-token",
     1,
     new Map(),

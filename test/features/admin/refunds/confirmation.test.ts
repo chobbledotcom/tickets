@@ -14,7 +14,7 @@ import {
   confirmationCount,
   confirmFixturePaymentAndReplay,
   DEFAULT_PAYMENT,
-  setupConfirmation as setup,
+  setupConfirmation,
 } from "./confirmation-fixture.ts";
 
 const expectNoVisibleConfirmation = async (
@@ -27,7 +27,7 @@ const expectNoVisibleConfirmation = async (
 
 describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   test("rejects a confirmation with no returned payment", async () => {
-    const refund = await setup();
+    const refund = await setupConfirmation();
 
     await expect(
       withTestSession(() => confirmRefund({ ...refund, references: [] })),
@@ -35,7 +35,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   });
 
   test("rejects a returned payment with no blind identity", async () => {
-    const refund = await setup();
+    const refund = await setupConfirmation();
 
     await expect(
       withTestSession(() =>
@@ -51,7 +51,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   });
 
   test("writes activity and one confirmation for one reference set", async () => {
-    const refund = await setup();
+    const refund = await setupConfirmation();
     const target = attendeeNotes(refund.attendee.id);
     await createSystemNote(target, "A separate historical payment note.");
 
@@ -86,7 +86,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   });
 
   test("serialises concurrent replay and canonicalises duplicate references", async () => {
-    const refund = await setup([
+    const refund = await setupConfirmation([
       DEFAULT_PAYMENT,
       {
         paymentReference: "pi_confirm_refund_second",
@@ -143,7 +143,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   });
 
   test("rolls the replay identity and every visible effect back together", async () => {
-    const refund = await setup();
+    const refund = await setupConfirmation();
     await execute(
       sql`CREATE TRIGGER fail_refund_confirmation_activity
        BEFORE INSERT ON activity_log
@@ -168,7 +168,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   });
 
   test("writes nothing after the exact claim has gone", async () => {
-    const refund = await setup();
+    const refund = await setupConfirmation();
     await releaseClaimRows(refund.claim, [refund.sessionId]);
 
     await expect(
@@ -180,7 +180,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
   });
 
   test("does not open unrelated history for a current payment", async () => {
-    const refund = await setup();
+    const refund = await setupConfirmation();
     await execute(
       sql`INSERT INTO activity_log
          (created, listing_id, attendee_id, message)

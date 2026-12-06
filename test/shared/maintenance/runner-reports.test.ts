@@ -12,7 +12,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import { maintenanceDeclaration as declaration } from "./fixtures.ts";
+import { declaration } from "./fixtures.ts";
 
 describeWithEnv("maintenance runner error reports", { db: true }, () => {
   test("keeps an error report out of the allowance of its task", async () => {

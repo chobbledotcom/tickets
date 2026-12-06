@@ -218,16 +218,13 @@ export type ActsOnAPagesHiddenBox = (
   hidden: boolean,
 ) => Promise<void>;
 
-/** The owner changing the Hidden box on one page's own editor. */
-type SetsAPagesHiddenBox = ActsOnAPagesHiddenBox;
-
 /** The owner ticks or clears the Hidden box on one page's own editor and
  * saves. The form's own values ride along the way a real browser sends them;
  * only the box is named, and an empty list for it is exactly the nothing a
  * browser sends for a cleared box. A tick is only a tick when the box started
  * clear, and a clear only when it started ticked, so a save that silently
  * dropped the box — or a form that came back pre-ticked — fails here. */
-export const ownerSetsPageHidden: SetsAPagesHiddenBox = async (
+export const ownerSetsPageHidden: ActsOnAPagesHiddenBox = async (
   world,
   name,
   hidden,

@@ -5,13 +5,13 @@
  * applicability all live in the two lists below.
  */
 
-import { findIssues as findAliasExportIssues } from "#scripts/check-alias-exports/rules.ts";
+import * as aliasExportRules from "#scripts/check-alias-exports/rules.ts";
 import {
   findCommentIssues,
   findGateCitations,
 } from "#scripts/check-comments/rules.ts";
 import { isCommentExempt, LIMITS } from "#scripts/check-comments/run.ts";
-import { findIssues as findEmptyCatchIssues } from "#scripts/check-empty-catch/rules.ts";
+import * as emptyCatchRules from "#scripts/check-empty-catch/rules.ts";
 import { LINE_LIMIT } from "#scripts/check-file-lengths/rules.ts";
 import {
   isI18nScanTarget,
@@ -182,7 +182,7 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
   },
   {
     critical: true,
-    fn: ruleCheck(findAliasExportIssues, () => "none"),
+    fn: ruleCheck(aliasExportRules.findIssues, () => "none"),
     id: "alias_exports",
     label: "No alias exports",
     weight: 4,
@@ -190,7 +190,7 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
   {
     critical: true,
     fn: ruleCheck(
-      findEmptyCatchIssues,
+      emptyCatchRules.findIssues,
       (facts) => `${facts.catchClauses.length} catches`,
     ),
     id: "empty_catch",

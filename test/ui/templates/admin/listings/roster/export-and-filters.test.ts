@@ -4,7 +4,6 @@ import {
   detailHtml,
   registerListingTemplateHooks,
   renderRosterPanel,
-  type renderRosterPanel as renderRosterPanelType,
 } from "#test/ui/templates/admin/listings/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
@@ -279,7 +278,7 @@ describe("adminListingPage daily roster detail table", () => {
   // so the overview's identical revenue row cannot satisfy the assertions.
   const dailyRosterHtml = (
     unitPrice: number,
-    attendees: Parameters<typeof renderRosterPanelType>[0]["attendees"],
+    attendees: Parameters<typeof renderRosterPanel>[0]["attendees"],
   ) =>
     renderRosterPanel({
       allowedDomain: "localhost",

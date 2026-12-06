@@ -4,8 +4,8 @@ import type {
   BatchAvailabilityItem,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { checkBatchAvailabilityImpl as checkBatchAvailability } from "#db/attendees/capacity/checks.ts";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { checkBatchAvailabilityImpl } from "#db/attendees/capacity/checks.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -21,14 +21,14 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectWriteRefused } from "#test-utils/db-helpers/refused-booking.ts";
 
 /**
- * The read-time availability preflight (`checkBatchAvailability`) and the
- * write-time atomic capacity guard (`createAttendeeAtomic`'s INSERT…WHERE) must
+ * The read-time availability preflight (`checkBatchAvailabilityImpl`) and the
+ * write-time atomic capacity guard (`createAttendeeAtomicImpl`'s INSERT…WHERE) must
  * agree: every cart the preflight admits must actually book, and every cart it
  * rejects must actually fail to book. These are two consumers of the SAME
  * capacity rules; this test pins them together so a future change to one that
  * diverges from the other fails CI rather than silently over/under-offering.
  *
- * The oracle is the real write: run the cart through `createAttendeeAtomic`
+ * The oracle is the real write: run the cart through `createAttendeeAtomicImpl`
  * and check whether EVERY line landed (the unpaid batch path commits whatever
  * fits and reports success on a partial cart, so "all lines committed" — not
  * the success flag — is the fit question the preflight answers). The
@@ -52,8 +52,8 @@ describeWithEnv(
         quantity: b.quantity ?? 1,
         ...(b.durationDays !== undefined && { durationDays: b.durationDays }),
       }));
-      const preflight = await checkBatchAvailability(items, date);
-      const write = await createAttendeeAtomic({
+      const preflight = await checkBatchAvailabilityImpl(items, date);
+      const write = await createAttendeeAtomicImpl({
         bookings,
         email: "x@example.com",
         name: "X",

@@ -39,7 +39,7 @@ import {
   expectProviderCheck,
   refundCasePath,
   returnedProviderCheck,
-  submitRefundCase as submitCase,
+  submitRefundCase,
   unreadableProviderCheck,
 } from "./privacy-refund-recovery-helpers.ts";
 
@@ -61,7 +61,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       "refund-case-manager-post",
     );
 
-    const response = await submitCase(cookie, { choice: "check_again" });
+    const response = await submitRefundCase(cookie, { choice: "check_again" });
     expectStatus(403)(response);
     assert(!(await response.text()).includes("Check the provider again"));
   });
@@ -71,12 +71,12 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
   });
 
   test("returns 404 when an owner submits a case which no longer exists", async () => {
-    expectStatus(404)(await submitCase(await testCookie()));
+    expectStatus(404)(await submitRefundCase(await testCookie()));
   });
 
   test("returns 404 when an owner checks a case which no longer exists", async () => {
     expectStatus(404)(
-      await submitCase(await testCookie(), { choice: "check_again" }),
+      await submitRefundCase(await testCookie(), { choice: "check_again" }),
     );
   });
 
@@ -86,7 +86,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       "Choose exactly what the payment provider shows.",
       false,
     )(
-      await submitCase(await testCookie(), {
+      await submitRefundCase(await testCookie(), {
         choice: "",
         revision: "not-a-revision",
       }),
@@ -112,7 +112,9 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     await expectFlashRedirect(
       refundCasePath(id),
       "Checked the payment provider again.",
-    )(await submitCase(await testCookie(), { choice: "check_again" }, id));
+    )(
+      await submitRefundCase(await testCookie(), { choice: "check_again" }, id),
+    );
 
     expect(provider.read.calls).toHaveLength(1);
     expect(provider.read.calls[0]!.args).toEqual([reference]);
@@ -193,7 +195,9 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     await expectFlashRedirect(
       refundCasePath(id),
       "Continued the ready refund safely.",
-    )(await submitCase(await testCookie(), { choice: "check_again" }, id));
+    )(
+      await submitRefundCase(await testCookie(), { choice: "check_again" }, id),
+    );
 
     expect(read.calls).toHaveLength(1);
     expect(send.calls).toHaveLength(1);
@@ -279,7 +283,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
         refundCasePath(id),
         "This refund changed while you were checking it. Read the current details and choose again.",
         false,
-      )(await submitCase(await testCookie(), body, id));
+      )(await submitRefundCase(await testCookie(), body, id));
     };
     // "Check again" is not an exit for a settled fact, and neither is the
     // false not-sent choice.
@@ -294,7 +298,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       "/admin/privacy",
       "Saved the provider decision.",
     )(
-      await submitCase(
+      await submitRefundCase(
         await testCookie(),
         { choice: "provider_confirmed_returned", revision: "1" },
         id,
@@ -323,7 +327,13 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
         refundCasePath(id),
         "This refund changed while you were checking it. Read the current details and choose again.",
         false,
-      )(await submitCase(await testCookie(), { choice: "check_again" }, id));
+      )(
+        await submitRefundCase(
+          await testCookie(),
+          { choice: "check_again" },
+          id,
+        ),
+      );
     }
   });
 
@@ -334,7 +344,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       refundCasePath(id),
       "This refund changed while you were checking it. Read the current details and choose again.",
       false,
-    )(await submitCase(await testCookie(), { revision: "99" }, id));
+    )(await submitRefundCase(await testCookie(), { revision: "99" }, id));
     const row = await queryOne<{ refund_revision: number }>(
       sql`SELECT refund_revision FROM payment_charges WHERE id = ${id}`,
     );
@@ -363,7 +373,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     await expectFlashRedirect(
       "/admin/privacy",
       "Saved the provider decision.",
-    )(await submitCase(await testCookie(), {}, id));
+    )(await submitRefundCase(await testCookie(), {}, id));
     const due = await queryOne<{
       refund_revision: number;
       refund_state: string;
@@ -386,7 +396,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       "/admin/privacy",
       "Saved the provider decision.",
     )(
-      await submitCase(
+      await submitRefundCase(
         await testCookie(),
         { choice: "money_recorded", revision: "2" },
         id,

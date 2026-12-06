@@ -3,7 +3,7 @@ import type {
   CreateAttendeeResult,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { createAttendeeAtomicImpl as createAttendeeAtomic } from "#db/attendees/create.ts";
+import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 
 /** The contact a refused cart names. A caller that books two carts in one case
  *  gives each its own contact, so the two never share an email. */
@@ -17,14 +17,14 @@ const DEFAULT_CONTACT: RefusedBookingContact = {
 /**
  * Book one cart line through the write-side guard and assert it refuses.
  *
- * `createAttendeeAtomic` runs no read-time preflight, so this pins the atomic
+ * `createAttendeeAtomicImpl` runs no read-time preflight, so this pins the atomic
  * guard alone. The refused result comes back so a caller can name the reason.
  */
 export const expectWriteRefused = async (
   line: ListingBooking,
   contact: RefusedBookingContact = DEFAULT_CONTACT,
 ): Promise<Extract<CreateAttendeeResult, { success: false }>> => {
-  const result = await createAttendeeAtomic({
+  const result = await createAttendeeAtomicImpl({
     bookings: [line],
     email: contact.email,
     name: contact.name,

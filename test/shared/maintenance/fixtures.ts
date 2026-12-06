@@ -7,7 +7,7 @@ type MaintenanceTaskOverrides = Omit<
   check?: Partial<MaintenanceTaskDeclaration["check"]>;
 };
 
-export const maintenanceDeclaration = (
+export const declaration = (
   name: string,
   run: MaintenanceTaskDeclaration["run"],
   overrides: MaintenanceTaskOverrides = {},

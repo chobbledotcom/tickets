@@ -27,16 +27,16 @@ import {
   configureTestEmail,
   expectSingleTicketSvg,
 } from "#test-utils/email.ts";
-import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
+import { makeTestEntry } from "#test-utils/factories.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 const setupAndSendRegistration = async (
   opts: { businessEmail?: string } = {},
-  entries?: ReturnType<typeof makeEntry>[],
+  entries?: ReturnType<typeof makeTestEntry>[],
 ) => {
   await configureTestEmail(opts);
-  return await sendRegistrationEmails(entries ?? [makeEntry()], "GBP");
+  return await sendRegistrationEmails(entries ?? [makeTestEntry()], "GBP");
 };
 
 /** One attachment part as the Resend request carries it. */
@@ -65,14 +65,14 @@ describeWithEnv(
 
     test("skips all emails when attendee has no email and no business email set", async () => {
       expect(
-        await setupAndSendRegistration({}, [makeEntry({}, { email: "" })]),
+        await setupAndSendRegistration({}, [makeTestEntry({}, { email: "" })]),
       ).toEqual({ buyerFailed: false, failed: false, ownerFailed: false });
       expect(fetch.callCount()).toBe(0);
     });
 
     test("sends admin notification when attendee has no email but business email is set", async () => {
       await setupAndSendRegistration({ businessEmail: "admin@business.com" }, [
-        makeEntry({}, { email: "" }),
+        makeTestEntry({}, { email: "" }),
       ]);
 
       expect(fetch.callCount()).toBe(1);
@@ -81,7 +81,7 @@ describeWithEnv(
     });
 
     test("skips when email not configured", async () => {
-      await sendRegistrationEmails([makeEntry()], "GBP");
+      await sendRegistrationEmails([makeTestEntry()], "GBP");
       expect(fetch.callCount()).toBe(0);
     });
 
@@ -92,7 +92,7 @@ describeWithEnv(
       settings.invalidateCache();
       await settings.loadKeys(ALL_SETTINGS_KEYS);
 
-      await sendRegistrationEmails([makeEntry()], "GBP");
+      await sendRegistrationEmails([makeTestEntry()], "GBP");
 
       expect(fetch.callCount()).toBe(1);
       const [url] = fetch.getFetchArgs();
@@ -173,7 +173,9 @@ describeWithEnv(
     });
 
     test("sends a purchase-only ticket without a QR picture", async () => {
-      await setupAndSendRegistration({}, [makeEntry({ purchaseOnly: true })]);
+      await setupAndSendRegistration({}, [
+        makeTestEntry({ purchaseOnly: true }),
+      ]);
 
       const body = fetch.getFetchJsonBody();
       const parts: SentPart[] = body.attachments;
@@ -183,8 +185,8 @@ describeWithEnv(
 
     test("shows every ticket of a multi-listing registration", async () => {
       const entries = [
-        makeEntry({ name: "Listing A" }, { ticket_token: "tok1" }),
-        makeEntry({ name: "Listing B" }, { ticket_token: "tok2" }),
+        makeTestEntry({ name: "Listing A" }, { ticket_token: "tok1" }),
+        makeTestEntry({ name: "Listing B" }, { ticket_token: "tok2" }),
       ];
       await setupAndSendRegistration({}, entries);
 
@@ -218,7 +220,7 @@ describeWithEnv(
       settings.invalidateCache();
       await settings.loadKeys(ALL_SETTINGS_KEYS);
 
-      await sendRegistrationEmails([makeEntry()], "GBP");
+      await sendRegistrationEmails([makeTestEntry()], "GBP");
 
       const parts: { ContentType: string; Name: string }[] =
         fetch.getFetchJsonBody().Attachments;
@@ -235,7 +237,7 @@ describeWithEnv(
       );
 
       const result = await sendRegistrationEmails(
-        [makeEntry({}, { email: "" })],
+        [makeTestEntry({}, { email: "" })],
         "GBP",
       );
 
@@ -258,11 +260,11 @@ describeWithEnv(
     test("collapses a hidden package's tickets into one package-level SVG", async () => {
       const groupId = await createHiddenPackage("VIP Bundle");
       const entries = [
-        makeEntry(
+        makeTestEntry(
           { name: "Secret Seat" },
           { date: null, package_group_id: groupId, ticket_token: "pkgtok" },
         ),
-        makeEntry(
+        makeTestEntry(
           { name: "Secret Meal" },
           { date: null, package_group_id: groupId, ticket_token: "pkgtok" },
         ),
@@ -280,7 +282,7 @@ describeWithEnv(
     test("keeps a hidden package's booked date in its ticket", async () => {
       const groupId = await createHiddenPackage("Dated Bundle");
       await setupAndSendRegistration({}, [
-        makeEntry(
+        makeTestEntry(
           { name: "Secret Stay" },
           {
             date: "2026-08-01",
@@ -298,7 +300,7 @@ describeWithEnv(
     test("reads only the order's answers when package displays are supplied", async () => {
       await configureTestEmail();
       const groupId = 71;
-      const entry = makeEntry(
+      const entry = makeTestEntry(
         { id: 72 },
         { package_group_id: groupId, ticket_token: "supplied-package" },
       );
@@ -335,7 +337,7 @@ describeWithEnv(
       const freeText = await createFreeTextQuestion([listing.id]);
       await saveAttendeeAnswers(new Map([[attendee.id, [choice.answerId]]]));
 
-      const entry = makeEntry(
+      const entry = makeTestEntry(
         { id: listing.id, name: listing.name },
         { id: attendee.id },
       );
@@ -382,9 +384,10 @@ describeWithEnv(
       settings.invalidateCache();
       await settings.loadKeys(ALL_SETTINGS_KEYS);
 
-      const error = await sendRegistrationEmails([makeEntry()], "GBP").catch(
-        (reason) => reason,
-      );
+      const error = await sendRegistrationEmails(
+        [makeTestEntry()],
+        "GBP",
+      ).catch((reason) => reason);
 
       expect(error).toBeInstanceOf(RegistrationDeliveryError);
       if (!(error instanceof RegistrationDeliveryError)) throw error;
@@ -402,7 +405,7 @@ describeWithEnv(
 
       const sending = runWithSubrequestBudget(() =>
         withSubrequestAllowance({ database: 50, external: 0, total: 50 }, () =>
-          sendRegistrationEmails([makeEntry()], "GBP", facts),
+          sendRegistrationEmails([makeTestEntry()], "GBP", facts),
         ),
       );
 
@@ -423,7 +426,7 @@ describeWithEnv(
       await configureTestEmail();
       fetch.restubFetch(() => Promise.reject(new TypeError("Network error")));
 
-      expect(await sendRegistrationEmails([makeEntry()], "GBP")).toEqual({
+      expect(await sendRegistrationEmails([makeTestEntry()], "GBP")).toEqual({
         buyerFailed: true,
         failed: true,
         ownerFailed: false,

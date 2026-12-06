@@ -10,7 +10,7 @@ import {
 } from "#scripts/check-i18n/rules.ts";
 import { keyReferences, unreferencedKeys } from "#scripts/check-i18n/unused.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
-import { walkSourceFiles as walk } from "#test-utils/walk-src.ts";
+import { walkSourceFiles } from "#test-utils/walk-src.ts";
 
 /**
  * Codebase-level i18n coverage, verified in three directions:
@@ -40,7 +40,7 @@ const SRC_DIR = "src";
 /** The files the backward scan covers: every .ts/.tsx under templates plus the
  * explicit extra copy-bearing modules. */
 const scanTargets = (): string[] => [
-  ...walk(TEMPLATES_DIR, [".ts", ".tsx"]),
+  ...walkSourceFiles(TEMPLATES_DIR, [".ts", ".tsx"]),
   ...EXTRA_SCAN_FILES,
 ];
 
@@ -57,7 +57,7 @@ const missingMessageReferences = (file: string): string[] => {
 
 describe("i18n coverage", () => {
   test('forward: every t("key") in the source resolves to a locale key', () => {
-    const missing = walk(SRC_DIR, [".ts", ".tsx"]).flatMap(
+    const missing = walkSourceFiles(SRC_DIR, [".ts", ".tsx"]).flatMap(
       missingMessageReferences,
     );
     expect(missing).toEqual([]);
@@ -118,8 +118,8 @@ describe("unused locale keys", () => {
     // A key that only a test names has no reader, so the scan leaves test/
     // out.
     const sources = [
-      ...walk(SRC_DIR, [".ts", ".tsx"]),
-      ...walk("cli", [".ts"]),
+      ...walkSourceFiles(SRC_DIR, [".ts", ".tsx"]),
+      ...walkSourceFiles("cli", [".ts"]),
     ].filter((file) => !file.startsWith("src/locales/"));
     const references = keyReferences(
       sources.map((file) => Deno.readTextFileSync(file)),
@@ -131,8 +131,8 @@ describe("unused locale keys", () => {
 
 describe("flash messages", () => {
   test("backward: no hard-coded flash messages under src/features/", () => {
-    const offenders = walk("src/features", [".ts", ".tsx"]).flatMap((file) =>
-      flashLiterals(Deno.readTextFileSync(file)),
+    const offenders = walkSourceFiles("src/features", [".ts", ".tsx"]).flatMap(
+      (file) => flashLiterals(Deno.readTextFileSync(file)),
     );
     expect(offenders).toEqual([]);
   });

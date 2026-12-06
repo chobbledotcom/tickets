@@ -2,7 +2,7 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { modifierRevenueDropFixture } from "#test-utils/db/legacy-aggregate-migration.ts";
 import {
-  readModifierAggregates as modifierAggregates,
+  readModifierAggregates,
   runAggregateColumnDropTests,
 } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -24,7 +24,7 @@ describeWithEnv(
         getDb().execute(
           sql`INSERT INTO modifier_usages (modifier_id, attendee_id, quantity, amount_applied, created) VALUES (${modifierId}, 1, 3, 1500, '2026-06-22')`,
         ),
-      readAggregates: modifierAggregates,
+      readAggregates: readModifierAggregates,
       runMigration,
       targetTable: "modifiers",
       triggerStem: "trg_modifier_usages_aggregates",

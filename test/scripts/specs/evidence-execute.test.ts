@@ -5,7 +5,7 @@ import type { runSpecs } from "#scripts/specs/run.ts";
 import { validFeature } from "#test/scripts/specs/profile-fixture.ts";
 import {
   compileEvidenceFeature,
-  PAYMENT_RESULT_CAPTURE as declaration,
+  PAYMENT_RESULT_CAPTURE,
 } from "./evidence-fixture.ts";
 
 describe("Cucumber evidence execution", () => {
@@ -34,7 +34,7 @@ describe("Cucumber evidence execution", () => {
         expect(input).toEqual({
           catalog,
           commit: "a".repeat(40),
-          declarations: [declaration],
+          declarations: [PAYMENT_RESULT_CAPTURE],
           messages: [],
         });
         return Promise.resolve(bundle);
@@ -48,7 +48,7 @@ describe("Cucumber evidence execution", () => {
         events.push("commit");
         return Promise.resolve("a".repeat(40));
       },
-      declarations: [declaration],
+      declarations: [PAYMENT_RESULT_CAPTURE],
       outputDir: "/evidence",
       run,
       themes: () => ({}),
@@ -75,7 +75,7 @@ describe("Cucumber evidence execution", () => {
       buildBundle: () => Promise.resolve("bundle"),
       clearOutput: () => Promise.resolve(),
       commit: () => Promise.resolve("a".repeat(40)),
-      declarations: [declaration],
+      declarations: [PAYMENT_RESULT_CAPTURE],
       outputDir: "/evidence",
       run,
       themes: () => ({}),

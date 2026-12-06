@@ -12,8 +12,8 @@ import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 import {
   expectScheduledResponse,
-  scheduledRequest as scheduled,
   scheduledAuthorization,
+  scheduledRequest,
   TEST_SCHEDULED_KEY,
 } from "#test-utils/scheduled.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
     const errors = setupErrorSpy();
 
     test("runs authenticated local maintenance through the production handler", async () => {
-      await expectScheduledResponse(await scheduled(), 204);
+      await expectScheduledResponse(await scheduledRequest(), 204);
     });
 
     test("returns 503 until site setup is complete", async () => {
@@ -44,7 +44,7 @@ describeWithEnv(
         settings.setup.clearCache();
         settings.invalidateCache();
 
-        await expectScheduledResponse(await scheduled(), 503);
+        await expectScheduledResponse(await scheduledRequest(), 503);
         expect(errors.contains("scheduled maintenance failed")).toBe(true);
         const [, options] = fetchStub.calls[0]!.args as [string, RequestInit];
         const body =
@@ -90,7 +90,7 @@ describeWithEnv(
     });
 
     test("returns a bearer challenge for the wrong key", async () => {
-      const response = await scheduled("wrong");
+      const response = await scheduledRequest("wrong");
       expect(response.headers.get("www-authenticate")).toBe("Bearer");
       await expectScheduledResponse(response, 401);
     });
@@ -116,7 +116,7 @@ describeWithEnv(
         return Promise.reject(new Error("unexpected scheduler fetch"));
       };
       try {
-        await expectScheduledResponse(await scheduled(), 204);
+        await expectScheduledResponse(await scheduledRequest(), 204);
         expect(calls).toBe(0);
       } finally {
         globalThis.fetch = originalFetch;
@@ -136,7 +136,7 @@ describeWithEnv(
   },
   () => {
     test("permits an authenticated local run", async () => {
-      await expectScheduledResponse(await scheduled(), 204);
+      await expectScheduledResponse(await scheduledRequest(), 204);
     });
   },
 );
