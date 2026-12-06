@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { completePaidBooking } from "#routes/api/payment-processing/completion.ts";
@@ -89,7 +89,7 @@ describeWithEnv(
       return flagOf(attendeeId, "email_pending");
     };
 
-    test("hands back the first line's booking, listing, and tickets", async () => {
+    it("hands back the first line's booking, listing, and tickets", async () => {
       const { attendeeId, entry, listingId } = await bookedLine("First Line");
 
       expect(
@@ -110,7 +110,7 @@ describeWithEnv(
       });
     });
 
-    test("sends the confirmation email after the batch committed", async () => {
+    it("sends the confirmation email after the batch committed", async () => {
       const { entry } = await bookedLine("Emailed Line");
       await configureTestEmail({ businessEmail: "owner@example.com" });
 
@@ -129,7 +129,7 @@ describeWithEnv(
       expect(fetch.getFetchJsonBody().to).toEqual(["owner@example.com"]);
     });
 
-    test("says the checkout was made online", async () => {
+    it("says the checkout was made online", async () => {
       const { entry } = await bookedLine("Online Source Line");
       const notifiedEntry: CreatedEntry = {
         ...entry,
@@ -159,7 +159,7 @@ describeWithEnv(
       expect(body.source).toBe("public");
     });
 
-    test("clears the pending email flag its send got accepted", async () => {
+    it("clears the pending email flag its send got accepted", async () => {
       // The create batch's echo carries the buyer's typed address (see the
       // attendee it hands back), so the confirmation goes to the buyer. That
       // is the send this flag tracks.
@@ -171,14 +171,14 @@ describeWithEnv(
       ).toBe(0);
     });
 
-    test("an owner-only copy leaves the pending email flag up", async () => {
+    it("an owner-only copy leaves the pending email flag up", async () => {
       // No buyer address on the entry, so the send delivers the owner's
       // admin copy alone. The owner's copy is accepted, but the buyer's
       // confirmation never went out: the flag stays up.
       expect(await completedEmailFlag("Owner Copy Line")).toBe(1);
     });
 
-    test("leaves the email flag up when the provider refuses the email", async () => {
+    it("leaves the email flag up when the provider refuses the email", async () => {
       // The booking stands; only the flag says the email never went out.
       expect(
         await completedEmailFlag("Refused Line", { providerStatus: 500 }),

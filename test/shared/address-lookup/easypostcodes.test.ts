@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   EASYPOSTCODES_PROVIDER,
   fetchEasypostcodesAddresses,
@@ -26,7 +26,7 @@ describe("normaliseUkPostcode", () => {
     ["  SW1A - 1AA  ", "SW1A 1AA"],
   ];
   for (const [raw, expected] of valid) {
-    test(`normalises ${JSON.stringify(raw)} to "${expected}"`, () => {
+    it(`normalises ${JSON.stringify(raw)} to "${expected}"`, () => {
       expect(normaliseUkPostcode(raw)).toBe(expected);
     });
   }
@@ -43,7 +43,7 @@ describe("normaliseUkPostcode", () => {
     "123 456",
   ];
   for (const raw of invalid) {
-    test(`rejects ${JSON.stringify(raw)}`, () => {
+    it(`rejects ${JSON.stringify(raw)}`, () => {
       expect(normaliseUkPostcode(raw)).toBeNull();
     });
   }
@@ -62,7 +62,7 @@ const UNEXPECTED = {
 };
 
 describe("the EasyPostcodes answer", () => {
-  test("extracts each address's summary line and coordinates", async () => {
+  it("extracts each address's summary line and coordinates", async () => {
     const body = JSON.stringify([
       {
         envelopeAddress: { summaryLine: "Flat 9, 16 Netherkirkgate" },
@@ -84,7 +84,7 @@ describe("the EasyPostcodes answer", () => {
     });
   });
 
-  test("skips entries with no envelope address", async () => {
+  it("skips entries with no envelope address", async () => {
     const body = JSON.stringify([
       { udprn: "16" },
       { envelopeAddress: { summaryLine: "10 Downing Street" } },
@@ -95,7 +95,7 @@ describe("the EasyPostcodes answer", () => {
     });
   });
 
-  test("half a location (latitude without longitude) reads as unlocated", async () => {
+  it("half a location (latitude without longitude) reads as unlocated", async () => {
     const body = JSON.stringify([
       {
         envelopeAddress: { summaryLine: "10 Downing Street" },
@@ -108,19 +108,19 @@ describe("the EasyPostcodes answer", () => {
     });
   });
 
-  test("returns an empty list for an empty array", async () => {
+  it("returns an empty list for an empty array", async () => {
     expect(await lookupAnswering("[]")).toEqual({ ok: true, value: [] });
   });
 
-  test("reports invalid JSON as an unexpected response", async () => {
+  it("reports invalid JSON as an unexpected response", async () => {
     expect(await lookupAnswering("not json")).toEqual(UNEXPECTED);
   });
 
-  test("reports a non-array body as an unexpected response", async () => {
+  it("reports a non-array body as an unexpected response", async () => {
     expect(await lookupAnswering('{"error":"nope"}')).toEqual(UNEXPECTED);
   });
 
-  test("reports an entry outside the documented shape", async () => {
+  it("reports an entry outside the documented shape", async () => {
     expect(await lookupAnswering('[{"envelopeAddress":5}]')).toEqual(
       UNEXPECTED,
     );
@@ -128,7 +128,7 @@ describe("the EasyPostcodes answer", () => {
 });
 
 describe("fetchEasypostcodesAddresses", () => {
-  test("sends the API key header and the encoded postcode", async () => {
+  it("sends the API key header and the encoded postcode", async () => {
     let captured: { url: string; key: string | null } | null = null;
     using _fetch = stubFetch((url, init) => {
       captured = { key: new Headers(init?.headers).get("Key"), url };
@@ -145,7 +145,7 @@ describe("fetchEasypostcodesAddresses", () => {
     });
   });
 
-  test("returns the matches from a successful response", async () => {
+  it("returns the matches from a successful response", async () => {
     using _fetch = stubFetch(
       new Response(
         JSON.stringify([
@@ -166,7 +166,7 @@ describe("fetchEasypostcodesAddresses", () => {
     });
   });
 
-  test("treats a 404 as no matches, not a failure", async () => {
+  it("treats a 404 as no matches, not a failure", async () => {
     using _fetch = stubFetch(new Response("Not Found", { status: 404 }));
     expect(await fetchEasypostcodesAddresses("ZZ99 9ZZ", "k")).toEqual({
       ok: true,
@@ -174,7 +174,7 @@ describe("fetchEasypostcodesAddresses", () => {
     });
   });
 
-  test("reports a provider error with its status", async () => {
+  it("reports a provider error with its status", async () => {
     using _fetch = stubFetch(new Response("denied", { status: 403 }));
     const result = await fetchEasypostcodesAddresses("SW1A 1AA", "bad-key");
     expect(result.ok).toBe(false);
@@ -183,14 +183,14 @@ describe("fetchEasypostcodesAddresses", () => {
     }
   });
 
-  test("reports a network failure without throwing", async () => {
+  it("reports a network failure without throwing", async () => {
     using _fetch = stubFetch(new Error("connection refused"));
     const result = await fetchEasypostcodesAddresses("SW1A 1AA", "k");
     expect(result.ok).toBe(false);
     if (!result.ok) assertStringIncludes(result.error, "connection refused");
   });
 
-  test("reports an unexpected response shape as a failure", async () => {
+  it("reports an unexpected response shape as a failure", async () => {
     using _fetch = stubFetch(new Response('{"weird":true}'));
     const result = await fetchEasypostcodesAddresses("SW1A 1AA", "k");
     expect(result.ok).toBe(false);
@@ -199,7 +199,7 @@ describe("fetchEasypostcodesAddresses", () => {
 });
 
 describe("EASYPOSTCODES_PROVIDER", () => {
-  test("wires the UK normaliser and fetch into the definition", () => {
+  it("wires the UK normaliser and fetch into the definition", () => {
     expect(EASYPOSTCODES_PROVIDER.label).toBe("EasyPostcodes");
     expect(EASYPOSTCODES_PROVIDER.normaliseSearch).toBe(normaliseUkPostcode);
     expect(EASYPOSTCODES_PROVIDER.fetchAddresses).toBe(
@@ -207,7 +207,7 @@ describe("EASYPOSTCODES_PROVIDER", () => {
     );
   });
 
-  test("names a real message key for the search box label", () => {
+  it("names a real message key for the search box label", () => {
     // The panel template t()s this — a broken key throws at render time.
     expect(EASYPOSTCODES_PROVIDER.searchLabelKey).toBe(
       "address_lookup.search.postcode",

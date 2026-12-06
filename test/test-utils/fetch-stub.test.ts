@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 
 describe("stubFetch", () => {
-  test("returns one response and records the request", async () => {
+  it("returns one response and records the request", async () => {
     using fetchStub = stubFetch(new Response("ready", { status: 201 }));
 
     const response = await fetch("https://example.com/path", {
@@ -18,7 +18,7 @@ describe("stubFetch", () => {
     ]);
   });
 
-  test("uses queued responses in order", async () => {
+  it("uses queued responses in order", async () => {
     using _fetch = stubFetch(new Response("first"), new Response("second"));
 
     expect(await (await fetch("https://example.com/1")).text()).toBe("first");
@@ -28,7 +28,7 @@ describe("stubFetch", () => {
     );
   });
 
-  test("runs a custom responder for every request", async () => {
+  it("runs a custom responder for every request", async () => {
     using _fetch = stubFetch(
       (input, init) => new Response(`${String(input)}:${init?.method}`),
     );
@@ -40,7 +40,7 @@ describe("stubFetch", () => {
     ).toBe("https://example.com/custom:PATCH");
   });
 
-  test("gives responders one URL string for URL and Request inputs", async () => {
+  it("gives responders one URL string for URL and Request inputs", async () => {
     using _fetch = stubFetch((url) => new Response(url));
 
     const urlReply = await fetch(new URL("https://example.com/url"));
@@ -54,12 +54,12 @@ describe("stubFetch", () => {
     ]);
   });
 
-  test("rejects with queued errors", async () => {
+  it("rejects with queued errors", async () => {
     using _fetch = stubFetch(new Error("offline"));
     await expect(fetch("https://example.com/error")).rejects.toThrow("offline");
   });
 
-  test("restores fetch after thrown work", () => {
+  it("restores fetch after thrown work", () => {
     const original = globalThis.fetch;
     expect(() => {
       using _fetch = stubFetch(new Response());

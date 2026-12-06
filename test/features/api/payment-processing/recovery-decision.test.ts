@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   decideUnexpectedCreate,
   type RecoveryFacts,
@@ -77,7 +77,7 @@ describe("paid booking recovery decision", () => {
   ];
 
   for (const example of cases) {
-    test(example.name, () => {
+    it(example.name, () => {
       expect(decideUnexpectedCreate(example.facts)).toEqual(example.expected);
     });
   }

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getEnabledUptimeKumaConfigOrNull,
   getUptimeKumaConfigOrNull,
@@ -15,7 +15,7 @@ const configuredEnv = {
 };
 
 describe("Uptime Kuma configuration", () => {
-  test("is disabled when no Kuma setting is present", () => {
+  it("is disabled when no Kuma setting is present", () => {
     using _env = withEnv({
       CAN_BUILD_SITES: "true",
       UPTIME_KUMA_INTERVAL_MINUTES: undefined,
@@ -28,7 +28,7 @@ describe("Uptime Kuma configuration", () => {
     expect(getEnabledUptimeKumaConfigOrNull()).toBeNull();
   });
 
-  test("rejects an interval without Kuma credentials", () => {
+  it("rejects an interval without Kuma credentials", () => {
     using _env = withEnv({
       CAN_BUILD_SITES: "true",
       UPTIME_KUMA_INTERVAL_MINUTES: "7",
@@ -45,7 +45,7 @@ describe("Uptime Kuma configuration", () => {
     );
   });
 
-  test("uses a 15 minute default and normalizes the base URL", () => {
+  it("uses a 15 minute default and normalizes the base URL", () => {
     using _env = withEnv(configuredEnv);
 
     expect(getUptimeKumaConfigOrNull()).toEqual({
@@ -57,7 +57,7 @@ describe("Uptime Kuma configuration", () => {
     expect(getEnabledUptimeKumaConfigOrNull()).not.toBeNull();
   });
 
-  test("allows a configured interval longer than the default", () => {
+  it("allows a configured interval longer than the default", () => {
     using _env = withEnv({
       ...configuredEnv,
       UPTIME_KUMA_INTERVAL_MINUTES: "60",
@@ -66,7 +66,7 @@ describe("Uptime Kuma configuration", () => {
     expect(getUptimeKumaConfigOrNull()?.intervalSeconds).toBe(3_600);
   });
 
-  test("accepts a local HTTP server", () => {
+  it("accepts a local HTTP server", () => {
     using _env = withEnv({
       ...configuredEnv,
       UPTIME_KUMA_URL: "http://127.0.0.1:3001",
@@ -95,7 +95,7 @@ describe("Uptime Kuma configuration", () => {
     "http://localhost.:3001",
     "http://kuma.localhost.:3001",
   ]) {
-    test(`accepts the local network HTTP host ${url}`, () => {
+    it(`accepts the local network HTTP host ${url}`, () => {
       using _env = withEnv({ ...configuredEnv, UPTIME_KUMA_URL: url });
 
       expect(getUptimeKumaConfigOrNull()?.url).toBe(url);
@@ -122,7 +122,7 @@ describe("Uptime Kuma configuration", () => {
     "http://[fec0::1]:3001",
     "http://[ff00::1]:3001",
   ]) {
-    test(`rejects the public HTTP host ${url}`, () => {
+    it(`rejects the public HTTP host ${url}`, () => {
       using _env = withEnv({ ...configuredEnv, UPTIME_KUMA_URL: url });
 
       expect(getUptimeKumaConfigOrNull).toThrow(
@@ -131,7 +131,7 @@ describe("Uptime Kuma configuration", () => {
     });
   }
 
-  test("stays disabled when site building is off", () => {
+  it("stays disabled when site building is off", () => {
     using _env = withEnv({ ...configuredEnv, CAN_BUILD_SITES: "false" });
 
     expect(getUptimeKumaConfigOrNull()).not.toBeNull();
@@ -143,7 +143,7 @@ describe("Uptime Kuma configuration", () => {
     "UPTIME_KUMA_USERNAME",
     "UPTIME_KUMA_PASSWORD",
   ] as const) {
-    test(`rejects credentials missing ${missing}`, () => {
+    it(`rejects credentials missing ${missing}`, () => {
       using _env = withEnv({ ...configuredEnv, [missing]: undefined });
 
       expect(getUptimeKumaConfigOrNull).toThrow(
@@ -157,14 +157,14 @@ describe("Uptime Kuma configuration", () => {
     "UPTIME_KUMA_USERNAME",
     "UPTIME_KUMA_PASSWORD",
   ] as const) {
-    test(`rejects blank ${blank}`, () => {
+    it(`rejects blank ${blank}`, () => {
       using _env = withEnv({ ...configuredEnv, [blank]: "   " });
 
       expect(getUptimeKumaConfigOrNull).toThrow(`${blank} must not be blank`);
     });
   }
 
-  test("rejects non-HTTP URLs", () => {
+  it("rejects non-HTTP URLs", () => {
     using _env = withEnv({
       ...configuredEnv,
       UPTIME_KUMA_URL: "ftp://kuma.example.test",
@@ -176,7 +176,7 @@ describe("Uptime Kuma configuration", () => {
   });
 
   for (const malformed of ["not a URL", "http://999.1.2.3:3001"]) {
-    test(`rejects the malformed URL ${malformed}`, () => {
+    it(`rejects the malformed URL ${malformed}`, () => {
       using _env = withEnv({
         ...configuredEnv,
         UPTIME_KUMA_URL: malformed,
@@ -192,7 +192,7 @@ describe("Uptime Kuma configuration", () => {
     "https://user@kuma.example.test",
     "https://:secret@kuma.example.test",
   ]) {
-    test(`rejects credentials in ${url}`, () => {
+    it(`rejects credentials in ${url}`, () => {
       using _env = withEnv({ ...configuredEnv, UPTIME_KUMA_URL: url });
 
       expect(getUptimeKumaConfigOrNull).toThrow(
@@ -201,7 +201,7 @@ describe("Uptime Kuma configuration", () => {
     });
   }
 
-  test("rejects a query in the base URL", () => {
+  it("rejects a query in the base URL", () => {
     using _env = withEnv({
       ...configuredEnv,
       UPTIME_KUMA_URL: "https://kuma.example.test/?view=all",
@@ -212,7 +212,7 @@ describe("Uptime Kuma configuration", () => {
     );
   });
 
-  test("rejects a fragment in the base URL", () => {
+  it("rejects a fragment in the base URL", () => {
     using _env = withEnv({
       ...configuredEnv,
       UPTIME_KUMA_URL: "https://kuma.example.test/#top",
@@ -223,7 +223,7 @@ describe("Uptime Kuma configuration", () => {
     );
   });
 
-  test("rejects an interval that overflows when converted to seconds", () => {
+  it("rejects an interval that overflows when converted to seconds", () => {
     using _env = withEnv({
       ...configuredEnv,
       UPTIME_KUMA_INTERVAL_MINUTES: String(Number.MAX_SAFE_INTEGER),
@@ -235,7 +235,7 @@ describe("Uptime Kuma configuration", () => {
   });
 
   for (const interval of ["", "0", "1.5", "fifteen"]) {
-    test(`rejects the invalid interval ${interval}`, () => {
+    it(`rejects the invalid interval ${interval}`, () => {
       using _env = withEnv({
         ...configuredEnv,
         UPTIME_KUMA_INTERVAL_MINUTES: interval,
@@ -247,7 +247,7 @@ describe("Uptime Kuma configuration", () => {
     });
   }
 
-  test("boot validation reads the Kuma configuration", () => {
+  it("boot validation reads the Kuma configuration", () => {
     using _env = withEnv({
       UPTIME_KUMA_PASSWORD: undefined,
       UPTIME_KUMA_URL: configuredEnv.UPTIME_KUMA_URL,

@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readTlaSource } from "#scripts/tla/source.ts";
 
 describe("TLA source evidence", () => {
-  test("keeps comment locations without reading comment text from literals", () => {
+  it("keeps comment locations without reading comment text from literals", () => {
     const content =
       '\\* Before the module.\n---- MODULE Example ----\nLabel == "(* not a comment *)"\n(* Outer (* nested *) comment. *)\n====\n';
     const source = readTlaSource("verification/Example.tla", content);
@@ -17,7 +17,7 @@ describe("TLA source evidence", () => {
     ]);
   });
 
-  test("rejects missing headers, missing end markers, and broken lexical input", () => {
+  it("rejects missing headers, missing end markers, and broken lexical input", () => {
     for (const content of [
       "",
       "Value == 1\n====",

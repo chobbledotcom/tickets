@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -43,7 +43,7 @@ const scripts = [...Deno.readDirSync(containerDir)]
   .map((entry) => entry.name);
 
 describe("the container scripts", () => {
-  test("run the CLI with the shell library path cleared", () => {
+  it("run the CLI with the shell library path cleared", () => {
     const safe = `env -u LD_LIBRARY_PATH devenv build ${imageOutput()}`;
 
     const problems = scripts.flatMap((name) =>
@@ -55,13 +55,13 @@ describe("the container scripts", () => {
     expect(problems).toEqual([]);
   });
 
-  test("the image build and load run the CLI", () => {
+  it("the image build and load run the CLI", () => {
     const callers = scripts.filter((name) => cliLines(read(name)).length > 0);
 
     expect(callers).toEqual(expect.arrayContaining(["build.sh", "load.sh"]));
   });
 
-  test("load reads the stream of the declared image output", () => {
+  it("load reads the stream of the declared image output", () => {
     expect(read("load.sh")).toContain(`."${imageOutput()}"`);
   });
 });

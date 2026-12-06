@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { codeOnlyCorpus } from "#test/scripts/code-quality/code-only.ts";
 import {
   importedSymbolsOf,
@@ -18,14 +18,14 @@ const expectNotImported = (content: string, name: string): void => {
 };
 
 describe("the matchers read code, not raw text", () => {
-  test("does not count import-shaped text in a line comment", () => {
+  it("does not count import-shaped text in a line comment", () => {
     expectNotImported(
       '// import { foo } from "./x.ts";\nexport const bar = 1;',
       "foo",
     );
   });
 
-  test("does not count import-shaped text in a JSDoc block", () => {
+  it("does not count import-shaped text in a JSDoc block", () => {
     const content = [
       "/**",
       " * Loads the module:",
@@ -36,22 +36,22 @@ describe("the matchers read code, not raw text", () => {
     expectNotImported(content, "foo");
   });
 
-  test("does not count import-shaped text in a string literal", () => {
+  it("does not count import-shaped text in a string literal", () => {
     expectNotImported("const hint = \"import { foo } from './x.ts'\";", "foo");
   });
 
-  test("does not count import-shaped text in a template literal", () => {
+  it("does not count import-shaped text in a template literal", () => {
     expectNotImported('const hint = `import { foo } from "./x.ts"`;', "foo");
   });
 
-  test("does not count a lazyExport entry inside a comment", () => {
+  it("does not count a lazyExport entry inside a comment", () => {
     expectNotImported(
       '// lazyExport(() => import("#routes/foo.ts"), "routeFoo")\nexport const bar = 1;',
       "routeFoo",
     );
   });
 
-  test("still detects a lazyExport entry that shares a file with comments", () => {
+  it("still detects a lazyExport entry that shares a file with comments", () => {
     const content = [
       "// The route table defers each page's module.",
       'lazyExport(() => import("#routes/foo.ts"), "routeFoo"),',
@@ -62,7 +62,7 @@ describe("the matchers read code, not raw text", () => {
     );
   });
 
-  test("a lazyExport clause's quoted names are not same-file usages", () => {
+  it("a lazyExport clause's quoted names are not same-file usages", () => {
     const content = [
       'import { lazyExport } from "#shared/lazy-export.ts";',
       "export const routeAdmin = () => 1;",
@@ -80,14 +80,14 @@ describe("the matchers read code, not raw text", () => {
     expect(isSymbolImported("routeAdmin", content)).toBe(true);
   });
 
-  test("does not credit a lazyExport shape whose name is not double-quoted", () => {
+  it("does not credit a lazyExport shape whose name is not double-quoted", () => {
     expectNotImported(
       "lazyExport(() => import(\"#routes/foo.ts\"), 'routeFoo'),",
       "routeFoo",
     );
   });
 
-  test("still detects a routeFromModule entry that shares a file with comments", () => {
+  it("still detects a routeFromModule entry that shares a file with comments", () => {
     const content = [
       "// The declaration defers each prefix's module.",
       'routeFromModule(() => import("#routes/foo.ts"), "routeFoo"),',
@@ -96,7 +96,7 @@ describe("the matchers read code, not raw text", () => {
     expect(isUsedInSameFile("routeFoo", content)).toBe(false);
   });
 
-  test("keeps a getPostRoute entry's handler names and not its path", () => {
+  it("keeps a getPostRoute entry's handler names and not its path", () => {
     const content = [
       'getPostRoute(() => import("#routes/renewal.ts"), "handleRenewalGet", "handleRenewalPost", "renew"),',
     ].join("\n");
@@ -108,7 +108,7 @@ describe("the matchers read code, not raw text", () => {
     expect(isSymbolImported("renew", content)).toBe(false);
   });
 
-  test("does not count a JSDoc link as a same-file usage", () => {
+  it("does not count a JSDoc link as a same-file usage", () => {
     const content = [
       "/** The reverse of {@link reverseOf}. */",
       "export const reverseOf = (x: string): string => x;",
@@ -118,7 +118,7 @@ describe("the matchers read code, not raw text", () => {
 });
 
 describe("isUsedInSameFile credits the file's own body", () => {
-  test("counts a bare reference such as arithmetic", () => {
+  it("counts a bare reference such as arithmetic", () => {
     const content = [
       "export const DAY_MS = 86_400_000;",
       "export const HOUR_MS = DAY_MS / 24;",
@@ -126,7 +126,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("DAY_MS", content)).toBe(true);
   });
 
-  test("counts a call inside another export's initializer", () => {
+  it("counts a call inside another export's initializer", () => {
     const content = [
       "export const buildTable = () => [];",
       "export const TABLE = buildTable();",
@@ -134,7 +134,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("buildTable", content)).toBe(true);
   });
 
-  test("counts a same-file throw site", () => {
+  it("counts a same-file throw site", () => {
     const content = [
       'export const COST_MISMATCH = "cost mismatch";',
       "export const check = (ok: boolean): void => {",
@@ -144,14 +144,14 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("COST_MISMATCH", content)).toBe(true);
   });
 
-  test("still skips only the line that declares the symbol", () => {
+  it("still skips only the line that declares the symbol", () => {
     expect(isUsedInSameFile("foo", "export const foo = 1;")).toBe(false);
     expect(
       isUsedInSameFile("foo", "export const foo = 1;\nexport const foo2 = 2;"),
     ).toBe(false);
   });
 
-  test("counts a use inside a template interpolation", () => {
+  it("counts a use inside a template interpolation", () => {
     const content = [
       "export const escapeIcs = (s: string): string => s;",
       "export const line = (s: string): string => `LOC:${escapeIcs(s)}`;",
@@ -159,7 +159,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("escapeIcs", content)).toBe(true);
   });
 
-  test("reads past a regex with a brace inside an interpolation", () => {
+  it("reads past a regex with a brace inside an interpolation", () => {
     const content = [
       "export const exportedHelper = (value: string): boolean => true;",
       "export const check = (value: string): string =>",
@@ -168,7 +168,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("exportedHelper", content)).toBe(true);
   });
 
-  test("does not count an escaped interpolation marker as a use", () => {
+  it("does not count an escaped interpolation marker as a use", () => {
     const content = [
       "export const deadExport = 1;",
       "const hint = `literal \\${deadExport} text`;",
@@ -176,7 +176,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("deadExport", content)).toBe(false);
   });
 
-  test("still counts a use after an escaped backslash in template text", () => {
+  it("still counts a use after an escaped backslash in template text", () => {
     const content = [
       "export const escapeIcs = (s: string): string => s;",
       "export const line = (s: string): string => `\\\\${escapeIcs(s)}`;",
@@ -184,7 +184,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
     expect(isUsedInSameFile("escapeIcs", content)).toBe(true);
   });
 
-  test("reads past a regex literal that holds quotes", () => {
+  it("reads past a regex literal that holds quotes", () => {
     const content = [
       "export const extractViewBox = (svg: string): number => 1;",
       'const match = "svg".match(/viewBox="([^"]+)"/);',
@@ -195,7 +195,7 @@ describe("isUsedInSameFile credits the file's own body", () => {
 });
 
 describe("codeOnlyCorpus", () => {
-  test("walks a corpus once and serves repeat queries from the cache", () => {
+  it("walks a corpus once and serves repeat queries from the cache", () => {
     const corpus = mapOf([["a.ts", '// import { foo } from "./x.ts";']]);
     expect(codeOnlyCorpus(corpus)).toBe(codeOnlyCorpus(corpus));
   });

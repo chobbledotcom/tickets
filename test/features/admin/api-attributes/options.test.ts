@@ -1,7 +1,7 @@
 import type { TransactionMode } from "@libsql/client";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getAttributeWithOptions } from "#db/attributes.ts";
 import { getDb } from "#db/client.ts";
@@ -75,7 +75,7 @@ const expectRefusal = async (
 
 describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
   describe("POST /api/admin/attributes/:attributeId/options", () => {
-    test("appends an option and returns the attribute with it", async () => {
+    it("appends an option and returns the attribute with it", async () => {
       const attribute = await createTestAttribute("Game Length");
       await createTestAttributeOption(attribute.id, "15-20 minutes", 0);
 
@@ -95,7 +95,7 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
       ]);
     });
 
-    test("loads the attribute on the primary, so a lagging replica cannot 404 it", async () => {
+    it("loads the attribute on the primary, so a lagging replica cannot 404 it", async () => {
       // The importer creates an attribute and immediately posts its first
       // option. The option routes load the attribute on the primary, which a
       // write-mode batch names — the same proof the capacity preflight uses.
@@ -141,7 +141,7 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
       ]);
     });
 
-    test("refuses a missing text and an unknown attribute", async () => {
+    it("refuses a missing text and an unknown attribute", async () => {
       const attribute = await createTestAttribute("No Text");
 
       await expectTextChildCreateRefusals(attributes, "options", attribute.id);
@@ -149,7 +149,7 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
   });
 
   describe("PUT /api/admin/attributes/:attributeId/options/:optionId", () => {
-    test("renames an option", async () => {
+    it("renames an option", async () => {
       const { answered, attribute, option } = await acceptedForNewOption(
         { attribute: "Player Count", option: "2 players" },
         "PUT",
@@ -170,7 +170,7 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
       ]);
     });
 
-    test("returns 404 for an option under another attribute", async () => {
+    it("returns 404 for an option under another attribute", async () => {
       const attribute = await createTestAttribute("Owner");
       const { option } = await attributeWithOption("Other", "Stray");
 
@@ -183,7 +183,7 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/attributes/:attributeId/options/:optionId", () => {
-    test("deletes an option with the right confirmation", async () => {
+    it("deletes an option with the right confirmation", async () => {
       const { attribute } = await acceptedForNewOption(
         { attribute: "Game Length", option: "5 minutes" },
         "DELETE",

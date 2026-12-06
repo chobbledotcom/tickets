@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runGradeCodeCli, USAGE } from "#scripts/grade-code/cli.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { tempDir } from "#test-utils/files.ts";
@@ -28,26 +28,26 @@ const depsCountingSecretReads = () => {
 };
 
 describe("runGradeCodeCli", () => {
-  test("prints usage for --help and nothing else", async () => {
+  it("prints usage for --help and nothing else", async () => {
     const { io, out } = ioWith(["--help"]);
     expect(await runGradeCodeCli(io, depsOver({ files: {} }))).toBe(0);
     expect(out[0]).toBe(USAGE);
   });
 
-  test("prints the check schema", async () => {
+  it("prints the check schema", async () => {
     const { io, out } = ioWith(["--list-checks"]);
     expect(await runGradeCodeCli(io, depsOver({ files: {} }))).toBe(0);
     assertStringIncludes(out.join("\n"), "file_length");
     assertStringIncludes(out.join("\n"), "comments_earn_place");
   });
 
-  test("reports a bad option", async () => {
+  it("reports a bad option", async () => {
     const { io, err } = ioWith(["--nope"]);
     expect(await runGradeCodeCli(io, depsOver({ files: {} }))).toBe(2);
     assertStringIncludes(err[0] ?? "", "unknown option --nope");
   });
 
-  test("grades one clean file mechanically and exits clean", async () => {
+  it("grades one clean file mechanically and exits clean", async () => {
     const { io, out, err } = ioWith(
       ["src/features/admin/a-page.ts", "--no-jev"],
       { OPENCODE_API_KEY: "" },
@@ -61,7 +61,7 @@ describe("runGradeCodeCli", () => {
     expect(err).toEqual([]);
   });
 
-  test("exits 1 on a critical failure and names it", async () => {
+  it("exits 1 on a critical failure and names it", async () => {
     const { io, out } = ioWith(["src/features/admin/a-page.ts", "--no-jev"]);
     const code = await runGradeCodeCli(
       io,
@@ -71,7 +71,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(out.join("\n"), "[CRITICAL]");
   });
 
-  test("reports a read failure that is not an Error", async () => {
+  it("reports a read failure that is not an Error", async () => {
     const { io, err } = ioWith(["src/features/admin/a-page.ts", "--no-jev"]);
     const deps = depsOver({
       files: { "src/features/admin/a-page.ts": CLEAN_CODE },
@@ -88,7 +88,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(err.join("\n"), "disk said no");
   });
 
-  test("asks Jev when a key exists and merges the answers", async () => {
+  it("asks Jev when a key exists and merges the answers", async () => {
     const { io, out } = ioWith(["src/features/admin/a-page.ts"], {
       OPENCODE_API_KEY: "key",
     });
@@ -104,7 +104,7 @@ describe("runGradeCodeCli", () => {
     ]);
   });
 
-  test("falls back to mechanical-only when Jev fails", async () => {
+  it("falls back to mechanical-only when Jev fails", async () => {
     const { io, out, err } = ioWith(["src/features/admin/a-page.ts"], {
       OPENCODE_API_KEY: "key",
     });
@@ -120,7 +120,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(err.join("\n"), "Jev unavailable (HTTP 402");
   });
 
-  test("keeps the mechanical report when Jev replies with text that is not JSON", async () => {
+  it("keeps the mechanical report when Jev replies with text that is not JSON", async () => {
     const { io, out, err } = ioWith(["src/features/admin/a-page.ts"], {
       OPENCODE_API_KEY: "key",
     });
@@ -144,7 +144,7 @@ describe("runGradeCodeCli", () => {
     );
   });
 
-  test("marks each batch file Jev failed on, apart from complete grades", async () => {
+  it("marks each batch file Jev failed on, apart from complete grades", async () => {
     const { io, out, err } = ioWith([], { OPENCODE_API_KEY: "key" });
     const code = await runGradeCodeCli(
       io,
@@ -164,7 +164,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(out.join("\n"), "0 graded, 0 errored, 2 Jev failed");
   });
 
-  test("writes the CSV when one file is graded with --csv", async () => {
+  it("writes the CSV when one file is graded with --csv", async () => {
     const written: Record<string, string> = {};
     const deps = {
       ...depsOver({ files: { "src/features/admin/a-page.ts": CLEAN_CODE } }),
@@ -186,7 +186,7 @@ describe("runGradeCodeCli", () => {
     );
   });
 
-  test("grades mechanically when no key exists", async () => {
+  it("grades mechanically when no key exists", async () => {
     const { io, err } = ioWith(["src/features/admin/a-page.ts"]);
     const code = await runGradeCodeCli(
       io,
@@ -201,7 +201,7 @@ describe("runGradeCodeCli", () => {
     ]);
   });
 
-  test("does not read the secret file when it cannot be used", async () => {
+  it("does not read the secret file when it cannot be used", async () => {
     const { deps, reads } = depsCountingSecretReads();
     const withEnv = ioWith(["src/features/admin/a-page.ts"], {
       OPENCODE_API_KEY: "key",
@@ -214,7 +214,7 @@ describe("runGradeCodeCli", () => {
     expect(reads()).toBe(0);
   });
 
-  test("ranks a sweep without a key as complete mechanical grades", async () => {
+  it("ranks a sweep without a key as complete mechanical grades", async () => {
     const { io, out, err } = ioWith([]);
     const code = await runGradeCodeCli(
       io,
@@ -233,7 +233,7 @@ describe("runGradeCodeCli", () => {
     );
   });
 
-  test("sweeps the default files as a batch, writing CSV beside JSON", async () => {
+  it("sweeps the default files as a batch, writing CSV beside JSON", async () => {
     using dir = tempDir();
     const csvPath = `${dir.path}/out.csv`;
     const written: Record<string, string> = {};
@@ -264,7 +264,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(err.join("\n"), "CSV written to");
   });
 
-  test("prints a skip line for a file that cannot be graded", async () => {
+  it("prints a skip line for a file that cannot be graded", async () => {
     const { io, out, err } = ioWith([]);
     const code = await runGradeCodeCli(
       io,
@@ -280,7 +280,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(out.join("\n"), "1 graded, 1 errored");
   });
 
-  test("exits 2 when the alias table cannot be read", async () => {
+  it("exits 2 when the alias table cannot be read", async () => {
     const noAliases = {
       ...depsOver({ files: { "src/features/admin/a-page.ts": CLEAN_CODE } }),
       aliases: () => Promise.resolve(null),
@@ -290,13 +290,13 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(err.join("\n"), "cannot read deno.json");
   });
 
-  test("exits 2 on a target that does not read", async () => {
+  it("exits 2 on a target that does not read", async () => {
     const { io, err } = ioWith(["src/features/admin/nope-page.ts"]);
     expect(await runGradeCodeCli(io, depsOver({ files: {} }))).toBe(2);
     assertStringIncludes(err.join("\n"), "cannot read");
   });
 
-  test("prints the call without token counts when the reply carries none", async () => {
+  it("prints the call without token counts when the reply carries none", async () => {
     const { io, out } = ioWith(["src/features/admin/a-page.ts"], {
       OPENCODE_API_KEY: "key",
     });
@@ -320,7 +320,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(out.join("\n"), "Jev: model=jev-1.13, 0.00s");
   });
 
-  test("prints input tokens alone when the reply carries no output count", async () => {
+  it("prints input tokens alone when the reply carries no output count", async () => {
     const { io, out } = ioWith(["src/features/admin/a-page.ts"], {
       OPENCODE_API_KEY: "key",
     });
@@ -347,7 +347,7 @@ describe("runGradeCodeCli", () => {
     );
   });
 
-  test("prints the batch table without json, honouring --limit", async () => {
+  it("prints the batch table without json, honouring --limit", async () => {
     const { io, out, err } = ioWith(["--limit", "2"]);
     const code = await runGradeCodeCli(
       io,
@@ -367,13 +367,13 @@ describe("runGradeCodeCli", () => {
 });
 
 describe("the fake repository the CLI tests run on", () => {
-  test("reads a missing fixture file as empty and resolves the wait", async () => {
+  it("reads a missing fixture file as empty and resolves the wait", async () => {
     const deps = depsOver({ files: {} });
     expect(await deps.grade.readFile("src/nowhere.ts")).toBe("");
     expect(await deps.grade.sleep(0)).toBe(undefined);
   });
 
-  test("hands the secret file's key to the loader", async () => {
+  it("hands the secret file's key to the loader", async () => {
     const { io, out } = ioWith(["src/features/admin/a-page.ts"]);
     const code = await runGradeCodeCli(
       io,
@@ -386,7 +386,7 @@ describe("the fake repository the CLI tests run on", () => {
     assertStringIncludes(out.join("\n"), "Jev: model=jev-test");
   });
 
-  test("writes the CSV path through the fake's write hook", async () => {
+  it("writes the CSV path through the fake's write hook", async () => {
     const { io, err } = ioWith(["--csv", "out.csv", "--no-jev"]);
     const code = await runGradeCodeCli(
       io,

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { expectHtml, expectRedirect } from "#test-utils/assertions.ts";
 import { generateGoogleTestCreds } from "#test-utils/crypto.ts";
@@ -26,30 +26,30 @@ describeWithEnv("google wallet route (/gwallet/:token)", { db: true }, () => {
     generateGoogleTestCreds();
   });
 
-  test("returns 404 when Google Wallet is not configured", async () => {
+  it("returns 404 when Google Wallet is not configured", async () => {
     const token = await walletAliceToken();
     await expectWalletPass404(`/gwallet/${token}`);
   });
 
-  test("returns 404 for invalid token", async () => {
+  it("returns 404 for invalid token", async () => {
     await configureGoogleWallet();
     await expectWalletPass404("/gwallet/nonexistent-token");
   });
 
-  test("returns 404 for multi-token request", async () => {
+  it("returns 404 for multi-token request", async () => {
     await configureGoogleWallet();
     await expectMultiTokenPass404(
       (first, second) => `/gwallet/${first}+${second}`,
     );
   });
 
-  test("redirects to Google Wallet save URL", async () => {
+  it("redirects to Google Wallet save URL", async () => {
     const token = await walletAliceToken(configureGoogleWallet);
     const response = await awaitTestRequest(`/gwallet/${token}`);
     expectRedirect(response, /^https:\/\/pay\.google\.com\/gp\/v\/save\//);
   });
 
-  test("redirect URL contains a valid JWT", async () => {
+  it("redirect URL contains a valid JWT", async () => {
     const token = await walletAliceToken(configureGoogleWallet);
     const response = await awaitTestRequest(`/gwallet/${token}`);
     const location = expectRedirect(
@@ -61,13 +61,13 @@ describeWithEnv("google wallet route (/gwallet/:token)", { db: true }, () => {
     expect(parts).toHaveLength(3);
   });
 
-  test("returns cache-control headers", async () => {
+  it("returns cache-control headers", async () => {
     const token = await walletAliceToken(configureGoogleWallet);
     const response = await awaitTestRequest(`/gwallet/${token}`);
     expectWalletCacheControl(response);
   });
 
-  test("returns null for non-GET methods", async () => {
+  it("returns null for non-GET methods", async () => {
     const { routeGoogleWallet } = await import("#routes/wallet/google.ts");
     await expectPassRouteIgnoresNonGet(
       routeGoogleWallet,
@@ -81,12 +81,12 @@ describeWithEnv("ticket view google wallet link", { db: true }, () => {
     generateGoogleTestCreds();
   });
 
-  test("does not show google wallet link when not configured", async () => {
+  it("does not show google wallet link when not configured", async () => {
     const { body } = await fetchAliceTicketPageBody();
     assert(!body.includes("Google Wallet"));
   });
 
-  test("shows google wallet link when configured", async () => {
+  it("shows google wallet link when configured", async () => {
     const token = await walletAliceToken(configureGoogleWallet);
     const response = await awaitTestRequest(`/t/${token}`);
     await expectHtml(response, {
@@ -105,16 +105,16 @@ describeWithEnv(
     },
   },
   () => {
-    test("returns null when no env vars are set", () => {
+    it("returns null when no env vars are set", () => {
       expect(settings.googleWallet.hostConfig).toBeNull();
     });
 
-    test("returns null when only some env vars are set", () => {
+    it("returns null when only some env vars are set", () => {
       Deno.env.set("GOOGLE_WALLET_ISSUER_ID", "123");
       expect(settings.googleWallet.hostConfig).toBeNull();
     });
 
-    test("returns config when all env vars are set", async () => {
+    it("returns config when all env vars are set", async () => {
       using _env = setGoogleWalletEnvVars();
       const config = settings.googleWallet.hostConfig;
       expect(config).not.toBeNull();
@@ -142,20 +142,20 @@ describeWithEnv(
       generateGoogleTestCreds();
     });
 
-    test("hasGoogleWalletConfig returns true with env vars when DB not configured", async () => {
+    it("hasGoogleWalletConfig returns true with env vars when DB not configured", async () => {
       using _env = setGoogleWalletEnvVars();
       expect(settings.googleWallet.hasDbConfig).toBe(false);
       expect(settings.googleWallet.hasConfig).toBe(true);
     });
 
-    test("getGoogleWalletConfig falls back to env vars when DB not configured", async () => {
+    it("getGoogleWalletConfig falls back to env vars when DB not configured", async () => {
       using _env = setGoogleWalletEnvVars();
       const config = settings.googleWallet.config;
       expect(config).not.toBeNull();
       expect(config!.issuerId).toBe("9876543210");
     });
 
-    test("getGoogleWalletConfig prefers DB config over env vars", async () => {
+    it("getGoogleWalletConfig prefers DB config over env vars", async () => {
       using _env = setGoogleWalletEnvVars();
       await configureGoogleWallet();
       const config = settings.googleWallet.config;
@@ -163,7 +163,7 @@ describeWithEnv(
       expect(config!.issuerId).toBe("1234567890");
     });
 
-    test("gwallet route works with env var config", async () => {
+    it("gwallet route works with env var config", async () => {
       using _env = setGoogleWalletEnvVars();
       const token = await walletAliceToken();
       const response = await awaitTestRequest(`/gwallet/${token}`);
@@ -173,7 +173,7 @@ describeWithEnv(
       );
     });
 
-    test("ticket view shows google wallet link with env var config", async () => {
+    it("ticket view shows google wallet link with env var config", async () => {
       using _env = setGoogleWalletEnvVars();
       const token = await walletAliceToken();
       const response = await awaitTestRequest(`/t/${token}`);

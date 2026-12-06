@@ -1,7 +1,7 @@
 import type { TransactionMode } from "@libsql/client";
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { PostResetError, restoreFromSql } from "#db/backup.ts";
 import { getDb, queryAll } from "#db/client.ts";
@@ -54,7 +54,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
       )
       .join("\n");
 
-  test("limits the number of statements in one transaction", async () => {
+  it("limits the number of statements in one transaction", async () => {
     const { sizes } = await restoreAndInspectImport(
       settingsDump(Array.from({ length: 51 }, (_, index) => String(index))),
     );
@@ -67,7 +67,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
     ).toEqual([{ count: 51 }]);
   });
 
-  test("limits the SQL bytes in one transaction", async () => {
+  it("limits the SQL bytes in one transaction", async () => {
     const { sizes } = await restoreAndInspectImport(
       settingsDump(["a".repeat(300_000), "b".repeat(300_000)]),
     );
@@ -75,7 +75,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
     expect(sizes).toEqual([4, 1]);
   });
 
-  test("keeps data checks while deferring derived database work", async () => {
+  it("keeps data checks while deferring derived database work", async () => {
     const { schemaObjects } = await restoreAndInspectImport(
       settingsDump(["v"]),
     );
@@ -93,7 +93,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
     await verifyCurrentAppSchema();
   });
 
-  test("clears rows committed before a later import batch fails", async () => {
+  it("clears rows committed before a later import batch fails", async () => {
     const committedPrefix = settingsDump(
       Array.from({ length: 47 }, (_, index) => String(index)),
     );

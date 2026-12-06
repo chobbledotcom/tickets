@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 
 /** Named rows of a case table: each key names the case, and its value holds
  *  the row's fields in the order the caller reads them. */
@@ -23,6 +23,6 @@ export const testCases = (
   body: (...values: string[]) => void | Promise<void>,
 ): void => {
   for (const [name, values] of Object.entries(cases)) {
-    test(name, () => body(...values));
+    it(name, () => body(...values));
   }
 };

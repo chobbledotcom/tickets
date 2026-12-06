@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t, withMessageGroups } from "#i18n";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import { withColdMessages } from "#test-utils/i18n.ts";
 
-test("catalog transfer loads while image copy stays unloaded", () =>
+it("catalog transfer loads while image copy stays unloaded", () =>
   withColdMessages(async () => {
     const area = ADMIN_AREA_LOADERS.catalogTransfer;
 

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -46,7 +46,7 @@ describeWithEnv(
       });
     };
 
-    test("stores the booking, reverses the ledger with the reason code, and flags it", async () => {
+    it("stores the booking, reverses the ledger with the reason code, and flags it", async () => {
       const listing = await setupWithListing();
       // Signed and charged at 999, but the live price is 1000 — a mid-checkout edit.
       await expectReplayOutcome(
@@ -96,7 +96,7 @@ describeWithEnv(
     // This seam has been re-fought (e.g. the atomic-finalize change), and a green
     // typecheck does NOT catch a regression here — only these assertions do.
 
-    test("a stored-refunded booking leaves the session unfinalized with a terminal refund", async () => {
+    it("a stored-refunded booking leaves the session unfinalized with a terminal refund", async () => {
       const listing = await setupWithListing();
       await expectReplayOutcome(
         {
@@ -116,7 +116,7 @@ describeWithEnv(
       expect(record?.failureData).not.toBe("");
     });
 
-    test("a redelivery of a stored-refunded booking replays the refund — no re-create, no re-refund, no ticket", async () => {
+    it("a redelivery of a stored-refunded booking replays the refund — no re-create, no re-refund, no ticket", async () => {
       const listing = await setupWithListing();
       await runWebhook(
         {
@@ -136,7 +136,7 @@ describeWithEnv(
       );
     });
 
-    test("a successful booking DOES finalize the session atomically (the contrast)", async () => {
+    it("a successful booking DOES finalize the session atomically (the contrast)", async () => {
       const listing = await setupWithListing();
       await runWebhook(
         {
@@ -159,7 +159,7 @@ describeWithEnv(
       );
     });
 
-    test("an unexpected error after the charge answers 503 for the provider to redeliver", async () => {
+    it("an unexpected error after the charge answers 503 for the provider to redeliver", async () => {
       const listing = await setupWithListing();
       // Make the real-quantity happy-path create (the batch booking write) throw
       // while nothing else breaks: the batch carries the booking's whole
@@ -194,7 +194,7 @@ describeWithEnv(
       }
     });
 
-    test("a signed session for a since-deleted listing is kept as a ghost and refunded", async () => {
+    it("a signed session for a since-deleted listing is kept as a ghost and refunded", async () => {
       await setupStripe();
       // No listing with this id exists (as if deleted between checkout and the
       // webhook). The proof still proves the session is ours, so rather than drop a
@@ -219,7 +219,7 @@ describeWithEnv(
 
     // ---- ignore: acknowledge, never refund ------------------------------------
 
-    test("a tampered proof is ignored without refunding", async () => {
+    it("a tampered proof is ignored without refunding", async () => {
       const listing = await setupWithListing();
       // A valid-looking total but a wrong digest — the proof no longer verifies.
       const metadata = {
@@ -233,7 +233,7 @@ describeWithEnv(
       });
     });
 
-    test("a malformed price proof is ignored without refunding", async () => {
+    it("a malformed price proof is ignored without refunding", async () => {
       const listing = await setupWithListing();
       const metadata = {
         ...webhookMeta({
@@ -250,7 +250,7 @@ describeWithEnv(
       });
     });
 
-    test("an unsigned session is ignored without refunding", async () => {
+    it("an unsigned session is ignored without refunding", async () => {
       const listing = await setupWithListing();
       // Plain webhookMeta carries no proof — there is no longer a re-derived
       // fallback, so without a proof we cannot prove the session is ours.
@@ -266,7 +266,7 @@ describeWithEnv(
       });
     });
 
-    test("a session with corrupt items is ignored without parsing or refunding", async () => {
+    it("a session with corrupt items is ignored without parsing or refunding", async () => {
       const listing = await setupWithListing();
       // Signed, then items replaced with junk: the proof no longer verifies, so the
       // session is ignored before the items are ever parsed (no throw, no refund).
@@ -281,7 +281,7 @@ describeWithEnv(
       });
     });
 
-    test("an unsigned foreign-origin webhook is ignored without refunding", async () => {
+    it("an unsigned foreign-origin webhook is ignored without refunding", async () => {
       const listing = await setupWithListing();
       // No proof and a foreign _origin: a different instance sharing the provider.
       const metadata = {
@@ -304,7 +304,7 @@ describeWithEnv(
       );
     });
 
-    test("an unverifiable session on the redirect path is not recognized and not refunded", async () => {
+    it("an unverifiable session on the redirect path is not recognized and not refunded", async () => {
       await setupStripe();
       // A paid session from another instance arriving on the success redirect: its
       // proof was signed with a different key (invalid to us), so we show the
@@ -333,7 +333,7 @@ describeWithEnv(
 
     // ---- failed-refund behaviour for a stored booking -------------------------
 
-    test("a stored booking whose refund fails is kept, flagged, and recorded as terminal", async () => {
+    it("a stored booking whose refund fails is kept, flagged, and recorded as terminal", async () => {
       const listing = await setupWithListing();
       // The provider refund keeps failing and the payment is not yet refunded. The
       // booking is already stored (signed by us → never dropped), so a retry must

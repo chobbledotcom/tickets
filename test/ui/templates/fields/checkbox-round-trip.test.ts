@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fieldName } from "#shared/column-names.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
@@ -63,7 +63,7 @@ const editForms: readonly (readonly [string, readonly Field[]])[] = [
 
 describe("an edit form keeps a stored yes/no", () => {
   for (const [formName, fields] of editForms) {
-    test(`every yes/no control on the ${formName} form`, () => {
+    it(`every yes/no control on the ${formName} form`, () => {
       const controls = storedYesNoControls(fields);
       // A form with no yes/no controls proves nothing, so each list must
       // keep at least one.

@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
 import type { Api } from "#test/blackbox/api.ts";
@@ -55,7 +55,7 @@ const added = async (
 
 describeWithEnv("redirects over the admin API", { db: true }, () => {
   describe("add", () => {
-    test("answers 201 with the redirect as saved, and the visitor is redirected", async () => {
+    it("answers 201 with the redirect as saved, and the visitor is redirected", async () => {
       const shop = await openShop();
       const answer = await shop.api.post(PATH, {
         from_path: " /Old/ ",
@@ -67,7 +67,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       expect(await sentFrom("/old")).toEqual([301, "/new"]);
     });
 
-    test("answers 400 with the message of each rule, and adds nothing", async () => {
+    it("answers 400 with the message of each rule, and adds nothing", async () => {
       const { api } = await openShop(["/taken", "/b"]);
       /* jscpd:ignore-start -- a list of strings, not code */
       const bodies: [string, string, string][] = [
@@ -89,7 +89,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       expect(await listed(api)).toEqual([["/taken", "/b"]]);
     });
 
-    test("answers 400 for a body that is missing a field, is blank, is not text, or is past the form's cap", async () => {
+    it("answers 400 for a body that is missing a field, is blank, is not text, or is past the form's cap", async () => {
       const { api } = await openShop();
       const long = `/${"a".repeat(250)}`;
       const answers = await Promise.all([
@@ -109,7 +109,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       expect(await listed(api)).toEqual([]);
     });
 
-    test("of two requests that conflict and are sent together, exactly one is saved", async () => {
+    it("of two requests that conflict and are sent together, exactly one is saved", async () => {
       const { api } = await openShop();
       const pairs = [
         [
@@ -130,7 +130,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
   });
 
   describe("list and delete", () => {
-    test("the list answers every redirect in the order they were added, without the blind index", async () => {
+    it("the list answers every redirect in the order they were added, without the blind index", async () => {
       const { api } = await openShop(
         ["/b", "/1"],
         ["/a", "https://example.com"],
@@ -141,7 +141,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       ]);
     });
 
-    test("a delete removes the redirect when the confirmation names its from page", async () => {
+    it("a delete removes the redirect when the confirmation names its from page", async () => {
       const { api, app } = await openShop(["/old", "/new"]);
       const path = `${PATH}/${await firstId(api)}`;
       expect(
@@ -164,7 +164,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
   });
 
   describe("the routes that a redirect does not serve", () => {
-    test("have no route: no read by id and no edit", async () => {
+    it("have no route: no read by id and no edit", async () => {
       const { api, app } = await openShop(["/old", "/new"]);
       const id = await firstId(api);
       expect([
@@ -178,7 +178,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       ]);
     });
 
-    test("a visitor with no key is refused", async () => {
+    it("a visitor with no key is refused", async () => {
       await openShop();
       expect((await sentFrom(PATH))[0]).toBe(401);
     });

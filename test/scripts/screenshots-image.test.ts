@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import sharp from "sharp";
 import {
   cropElementLayerPng,
@@ -26,7 +26,7 @@ const cropElementLayer = async (background: {
 };
 
 describe("screenshot element image", () => {
-  test("trims the element and adds 32 pixel padding", async () => {
+  it("trims the element and adds 32 pixel padding", async () => {
     const result = await trimElementPng(await whitePngWithBlackBox(), {
       b: 255,
       g: 255,
@@ -38,7 +38,7 @@ describe("screenshot element image", () => {
     );
   });
 
-  test("rejects an image whose background was not trimmed", async () => {
+  it("rejects an image whose background was not trimmed", async () => {
     const source = await solidPng({ alpha: 1, b: 0, g: 0, r: 0 }, 10);
 
     await expect(
@@ -46,7 +46,7 @@ describe("screenshot element image", () => {
     ).rejects.toThrow("has no visible content");
   });
 
-  test("uses the normal image crop for a transparent layer", async () => {
+  it("uses the normal image crop for a transparent layer", async () => {
     const { bounds, result } = await cropElementLayer({
       alpha: 0,
       b: 0,
@@ -60,7 +60,7 @@ describe("screenshot element image", () => {
     );
   });
 
-  test("uses the page color around a cropped background layer", async () => {
+  it("uses the page color around a cropped background layer", async () => {
     const { result } = await cropElementLayer({
       b: 255,
       g: 255,
@@ -81,7 +81,7 @@ describe("screenshot element image", () => {
     ]).toEqual([255, 255, 255, 255]);
   });
 
-  test("rejects bounds when no edge can be trimmed", async () => {
+  it("rejects bounds when no edge can be trimmed", async () => {
     const source = await solidPng({ alpha: 1, b: 0, g: 0, r: 0 }, 10);
 
     await expect(

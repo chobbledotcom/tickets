@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
@@ -36,7 +36,7 @@ describe("admin group action templates", () => {
   beforeAll(setupAdminPageTest);
   useSetting({ timezone: "UTC" });
 
-  test("renders the duplicate form and its initial preview", () => {
+  it("renders the duplicate form and its initial preview", () => {
     const listing = testListingWithCount({
       date: "2026-08-03T14:30:00.000Z",
       id: 9,
@@ -109,7 +109,7 @@ describe("admin group action templates", () => {
     ]);
   });
 
-  test("renders the restored replacements into the fields and the preview", async () => {
+  it("renders the restored replacements into the fields and the preview", async () => {
     // A failed duplicate stashes the submitted values; the follow-up GET
     // renders them back into the fields AND opens the preview on them.
     await withRequestContext(async () => {
@@ -142,7 +142,7 @@ describe("admin group action templates", () => {
     });
   });
 
-  test("restores a submitted empty new name as empty", async () => {
+  it("restores a submitted empty new name as empty", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("newName="));
 
@@ -154,7 +154,7 @@ describe("admin group action templates", () => {
     });
   });
 
-  test("restores each replacement independently when one is absent", async () => {
+  it("restores each replacement independently when one is absent", async () => {
     // A submitted form may carry one field of a pair and not its partner
     // (the POST stores what it received). The absent side falls back to
     // empty, so an empty dateFind leaves the dates unshifted and an empty
@@ -179,7 +179,7 @@ describe("admin group action templates", () => {
     });
   });
 
-  test("restores the date shift when only the reference date was submitted", async () => {
+  it("restores the date shift when only the reference date was submitted", async () => {
     // The mirrored asymmetry: dateFind present, dateReplace absent. The
     // absent replace falls back to empty, so the empty replace leaves the
     // dates unshifted.
@@ -205,7 +205,7 @@ describe("admin group action templates", () => {
     });
   });
 
-  test("neutralises closing tags in embedded listing JSON without changing its data", () => {
+  it("neutralises closing tags in embedded listing JSON without changing its data", () => {
     const dangerousName = '</script><script>alert("owned")</script>&';
     const listing = testListingWithCount({
       date: "2026-08-03T14:30:00.000Z",
@@ -228,7 +228,7 @@ describe("admin group action templates", () => {
     );
   });
 
-  test("renders the duplicate empty state with an empty JSON payload", () => {
+  it("renders the duplicate empty state with an empty JSON payload", () => {
     const html = adminDuplicateGroupPage(GROUP, [], OWNER_SESSION);
 
     assertStringIncludes(html, "This group has no listings");
@@ -236,7 +236,7 @@ describe("admin group action templates", () => {
     expect(embeddedListingsJson(html)).toBe("[]");
   });
 
-  test("renders the deactivate confirmation for active listings as dangerous", () => {
+  it("renders the deactivate confirmation for active listings as dangerous", () => {
     const html = adminDeactivateGroupPage(
       GROUP,
       [ACTIVE, INACTIVE],
@@ -262,7 +262,7 @@ describe("admin group action templates", () => {
     ]);
   });
 
-  test("renders the reactivate confirmation for inactive listings as safe", () => {
+  it("renders the reactivate confirmation for inactive listings as safe", () => {
     // Two active and one inactive: the reactivate page counts the INACTIVE
     // listing, so the fixture must differ in each direction.
     const html = adminReactivateGroupPage(

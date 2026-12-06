@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   downloadImage,
   downloadRaw,
@@ -14,7 +14,7 @@ import { withLocalStorageEnabled } from "#test-utils/mocks.ts";
 import { STORAGE_TEST_ENV } from "./fixtures.ts";
 
 describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
-  test("uploadAttachment stores any file type", async () => {
+  it("uploadAttachment stores any file type", async () => {
     await withLocalStorageEnabled(async (dir) => {
       const filename = "report.pdf";
       await uploadAttachment(
@@ -25,7 +25,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("large encrypted attachments round-trip through storage", async () => {
+  it("large encrypted attachments round-trip through storage", async () => {
     await withLocalStorageEnabled(async (dir) => {
       const data = Uint8Array.from(
         { length: 70_000 },
@@ -39,7 +39,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("encrypted downloads reject a malformed file", async () => {
+  it("encrypted downloads reject a malformed file", async () => {
     await withLocalStorageEnabled(async () => {
       const filename = "malformed-attachment.bin";
       await uploadRaw(new Uint8Array([0, 0, 0, 0, 1]), filename);
@@ -50,7 +50,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("encrypted downloads reject an unsupported version", async () => {
+  it("encrypted downloads reject an unsupported version", async () => {
     await withLocalStorageEnabled(async () => {
       const filename = "future-attachment.bin";
       const data = new Uint8Array(17);
@@ -64,7 +64,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("uploadRaw stores bytes without encryption", async () => {
+  it("uploadRaw stores bytes without encryption", async () => {
     await withLocalStorageEnabled(async (dir) => {
       const data = new TextEncoder().encode("hello raw");
       await uploadRaw(data, "raw-test.txt");
@@ -72,7 +72,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("downloadRaw reads bytes without decryption", async () => {
+  it("downloadRaw reads bytes without decryption", async () => {
     await withLocalStorageEnabled(async () => {
       const data = new TextEncoder().encode("raw roundtrip");
       await uploadRaw(data, "raw-dl.txt");
@@ -80,13 +80,13 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("downloadRaw returns null for a missing file", async () => {
+  it("downloadRaw returns null for a missing file", async () => {
     await withLocalStorageEnabled(async () => {
       expect(await downloadRaw("nonexistent.txt")).toBeNull();
     });
   });
 
-  test("listFiles filters and sorts names", async () => {
+  it("listFiles filters and sorts names", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(), "backup-z.zip");
       await uploadRaw(new Uint8Array(), "backup-a.zip");
@@ -98,13 +98,13 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("listFiles returns no unmatched files", async () => {
+  it("listFiles returns no unmatched files", async () => {
     await withLocalStorageEnabled(async () => {
       expect(await listFiles("nonexistent-")).toEqual([]);
     });
   });
 
-  test("listFiles returns empty when the directory is missing", async () => {
+  it("listFiles returns empty when the directory is missing", async () => {
     await runWithStorageConfig(
       {
         localPath: `/tmp/nonexistent-dir-${crypto.randomUUID()}`,
@@ -115,7 +115,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("listFiles skips directory entries", async () => {
+  it("listFiles skips directory entries", async () => {
     await withLocalStorageEnabled(async (dir) => {
       await uploadRaw(new Uint8Array(), "backup-a.zip");
       await Deno.mkdir(`${dir}/backup-subdir`);
@@ -123,7 +123,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("listFilesWithMeta returns each file size", async () => {
+  it("listFilesWithMeta returns each file size", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(3), "backup-a.zip");
       await uploadRaw(new Uint8Array(7), "backup-b.zip");
@@ -134,7 +134,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("lists files in a subfolder", async () => {
+  it("lists files in a subfolder", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(), "acme/backup-a.zip");
       await uploadRaw(new Uint8Array(), "acme/backup-b.zip");
@@ -145,7 +145,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("filters a subfolder by its leaf prefix", async () => {
+  it("filters a subfolder by its leaf prefix", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(), "acme/backup-a.zip");
       await uploadRaw(new Uint8Array(), "acme/notes.txt");
@@ -153,14 +153,14 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("handles a one-character folder name", async () => {
+  it("handles a one-character folder name", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(), "a/file.zip");
       expect(await listFiles("a/")).toEqual(["a/file.zip"]);
     });
   });
 
-  test("keeps similarly named folders separate", async () => {
+  it("keeps similarly named folders separate", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(), "tickets/backup-a.zip");
       await uploadRaw(new Uint8Array(), "tickets-spencer/backup-b.zip");
@@ -171,7 +171,7 @@ describeWithEnv("local storage", STORAGE_TEST_ENV, () => {
     });
   });
 
-  test("a root listing does not descend into subfolders", async () => {
+  it("a root listing does not descend into subfolders", async () => {
     await withLocalStorageEnabled(async () => {
       await uploadRaw(new Uint8Array(), "root-file.zip");
       await uploadRaw(new Uint8Array(), "acme/backup-a.zip");

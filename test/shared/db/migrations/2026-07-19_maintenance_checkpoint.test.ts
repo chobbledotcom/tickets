@@ -1,5 +1,5 @@
 import { assertArrayIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import maintenanceCheckpointMigration from "#db/migrations/2026-07-19_maintenance_checkpoint.ts";
 import { sql } from "#db/sql.ts";
@@ -17,7 +17,7 @@ describeMigrationSuite(
     requires: { columns: { maintenance_tasks: ["checkpoint"] } },
   },
   (run) => {
-    test("adds the checkpoint column to an existing maintenance table", async () => {
+    it("adds the checkpoint column to an existing maintenance table", async () => {
       await getDb().execute(
         sql`ALTER TABLE maintenance_tasks DROP COLUMN checkpoint`,
       );

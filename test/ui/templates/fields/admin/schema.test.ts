@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import {
@@ -23,7 +23,7 @@ await ensureMessageGroups(MESSAGE_GROUPS);
 // Every expected list is written out literally so a changed name, label,
 // hint, flag, or choice fails here instead of moving the expectation along.
 describe("admin field schemas", () => {
-  test("the login form serves exactly its declared fields", () => {
+  it("the login form serves exactly its declared fields", () => {
     expect(getLoginForm().fields.map(fieldShape)).toEqual([
       {
         autocomplete: "username",
@@ -45,7 +45,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the holiday form serves exactly its declared fields", () => {
+  it("the holiday form serves exactly its declared fields", () => {
     expect(getHolidayForm().fields.map(fieldShape)).toEqual([
       {
         label: "Holiday name",
@@ -70,7 +70,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the built-site form serves exactly its declared fields", () => {
+  it("the built-site form serves exactly its declared fields", () => {
     expect(getBuiltSiteForm().fields.map(fieldShape)).toEqual([
       {
         label: "Site name",
@@ -169,7 +169,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the setup form serves exactly its declared fields", () => {
+  it("the setup form serves exactly its declared fields", () => {
     expect(getSetupForm().fields.map(fieldShape)).toEqual([
       {
         autocomplete: "username",
@@ -200,7 +200,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the change-password form serves exactly its declared fields", () => {
+  it("the change-password form serves exactly its declared fields", () => {
     expect(getChangePasswordForm().fields.map(fieldShape)).toEqual([
       {
         autocomplete: "current-password",
@@ -227,7 +227,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the Stripe key fields serves exactly its declared fields", () => {
+  it("the Stripe key fields serves exactly its declared fields", () => {
     expect(getStripeKeyFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
@@ -241,7 +241,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the Square access fields serves exactly its declared fields", () => {
+  it("the Square access fields serves exactly its declared fields", () => {
     expect(squareAccessTokenFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
@@ -264,7 +264,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the Square webhook fields serves exactly its declared fields", () => {
+  it("the Square webhook fields serves exactly its declared fields", () => {
     expect(getSquareWebhookFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
@@ -277,7 +277,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the SumUp fields serves exactly its declared fields", () => {
+  it("the SumUp fields serves exactly its declared fields", () => {
     expect(sumupFields().map(fieldShape)).toEqual([
       {
         autocomplete: "off",
@@ -300,7 +300,7 @@ describe("admin field schemas", () => {
     ]);
   });
 
-  test("the invite-user form serves exactly its declared fields", () => {
+  it("the invite-user form serves exactly its declared fields", () => {
     expect(getInviteUserForm().fields.map(fieldShape)).toEqual([
       {
         hint: "Letters, numbers, hyphens, underscores (1-250 characters)",
@@ -350,7 +350,7 @@ describe("admin field schemas", () => {
 });
 
 describe("the built-site form", () => {
-  test("the site URL label links to the saved address", () => {
+  it("the site URL label links to the saved address", () => {
     const [, siteUrl] = getBuiltSiteForm("https://a.example/?x=1&y=2").fields;
     expect(siteUrl).toMatchObject({
       labelSuffixHtml:

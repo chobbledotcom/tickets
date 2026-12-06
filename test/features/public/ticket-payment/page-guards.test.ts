@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { map } from "#fp";
@@ -57,27 +57,27 @@ const comingWeekday = (weekday: number): DateString => {
 };
 
 describeWithEnv("booking page guards", { db: true }, () => {
-  test("drops a listing that any parent adopts", async () => {
+  it("drops a listing that any parent adopts", async () => {
     const { child, parent } = await parentWithChild("Dropped");
 
     const kept = await dropChildListings([parent, child]);
     expect(kept.map((listing) => listing.id)).toEqual([parent.id]);
   });
 
-  test("keeps listings no parent adopts", async () => {
+  it("keeps listings no parent adopts", async () => {
     const alone = await createTestListing({ name: "Unadopted" });
 
     const kept = await dropChildListings([alone]);
     expect(kept.map((listing) => listing.id)).toEqual([alone.id]);
   });
 
-  test("says an add-on child has no page of its own", async () => {
+  it("says an add-on child has no page of its own", async () => {
     const { child } = await parentWithChild("Addon");
 
     expect(await lacksStandalonePublicPage(child.id)).toBe(true);
   });
 
-  test("says a concealing package's member has its own page", async () => {
+  it("says a concealing package's member has its own page", async () => {
     const group = await createHiddenPackageGroup("Concealed bundle");
     const member = await createTestListing({
       groupId: group.id,
@@ -88,13 +88,13 @@ describeWithEnv("booking page guards", { db: true }, () => {
     expect(await lacksStandalonePublicPage(member.id)).toBe(false);
   });
 
-  test("says an ordinary listing does have its own page", async () => {
+  it("says an ordinary listing does have its own page", async () => {
     const listing = await createTestListing({ name: "Public listing" });
 
     expect(await lacksStandalonePublicPage(listing.id)).toBe(false);
   });
 
-  test("names each reason a listing's page does or does not serve", async () => {
+  it("names each reason a listing's page does or does not serve", async () => {
     const available = await createTestListing({ name: "Live listing" });
     const withdrawn = await createTestListing({ name: "Withdrawn listing" });
     await updateListing(withdrawn.id, { active: false });
@@ -112,7 +112,7 @@ describeWithEnv("booking page guards", { db: true }, () => {
     expect(await listingPublicPageState(child)).toBe("child");
   });
 
-  test("renders a page for a single active slug", async () => {
+  it("renders a page for a single active slug", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Single slug",
@@ -125,7 +125,7 @@ describeWithEnv("booking page guards", { db: true }, () => {
     expect(await response.text()).toBe("rendered");
   });
 
-  test("404s when every slug names a listing that is off sale", async () => {
+  it("404s when every slug names a listing that is off sale", async () => {
     const listing = await createTestListing({ name: "Withdrawn slug" });
     await updateListing(listing.id, { active: false });
 
@@ -135,7 +135,7 @@ describeWithEnv("booking page guards", { db: true }, () => {
     expect(response.status).toBe(404);
   });
 
-  test("narrows a parent's dates to those its one child can serve", async () => {
+  it("narrows a parent's dates to those its one child can serve", async () => {
     const { parent } = await parentWithChild("Dated", {
       bookableDays: ["Monday"],
       listingType: "daily",
@@ -152,7 +152,7 @@ describeWithEnv("booking page guards", { db: true }, () => {
     ).toEqual([monday]);
   });
 
-  test("leaves a childless parent's dates alone", async () => {
+  it("leaves a childless parent's dates alone", async () => {
     const parent = await createTestListing({
       listingType: "daily",
       maxAttendees: 10,

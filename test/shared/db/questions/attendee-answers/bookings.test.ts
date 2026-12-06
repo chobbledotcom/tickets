@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
@@ -38,7 +38,7 @@ const bookAnswers = (attendeeId: number, answerIds: number[]): Promise<void> =>
   saveAttendeeAnswers(new Map([[attendeeId, { answerIds }]]));
 
 describeWithEnv("db > question bookings", { db: true }, () => {
-  test("names the answer a choice booking gave and the listings it holds", async () => {
+  it("names the answer a choice booking gave and the listings it holds", async () => {
     const { listing, size, small } = await seedChoiceAndTextQuestions();
     const attendeeId = await seedBookingAt(
       [listing.id],
@@ -58,7 +58,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     ]);
   });
 
-  test("decrypts the words a free-text booking typed", async () => {
+  it("decrypts the words a free-text booking typed", async () => {
     const { listing, notes } = await seedChoiceAndTextQuestions();
     const attendeeId = await seedBookingAt(
       [listing.id],
@@ -89,7 +89,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     ]);
   });
 
-  test("answers the newest booking first", async () => {
+  it("answers the newest booking first", async () => {
     const { listing, size, small } = await seedChoiceAndTextQuestions();
     const older = await seedBookingAt([listing.id], "2026-06-01T09:00:00.000Z");
     const newer = await seedBookingAt([listing.id], "2026-06-03T09:00:00.000Z");
@@ -100,7 +100,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     expect(rows.map((row) => row.attendee_id)).toEqual([newer, older]);
   });
 
-  test("names every listing in ascending order whatever order the lines came in", async () => {
+  it("names every listing in ascending order whatever order the lines came in", async () => {
     const { listing, size, small } = await seedChoiceAndTextQuestions();
     const other = await createTestListing();
     const attendeeId = await seedBookingAt(
@@ -113,7 +113,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     expect(row!.listing_ids).toEqual([listing.id, other.id].sort(ascending));
   });
 
-  test("answers no listing ids for a booking with no line", async () => {
+  it("answers no listing ids for a booking with no line", async () => {
     const { listing, size, small } = await seedChoiceAndTextQuestions();
     const attendeeId = await seedBookingAt(
       [listing.id],
@@ -126,7 +126,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     expect(row!.listing_ids).toEqual([]);
   });
 
-  test("gives one row for each ticket of a line question, naming its line", async () => {
+  it("gives one row for each ticket of a line question, naming its line", async () => {
     const disco = await createTestListing({ maxQuantity: 2, name: "Disco" });
     const attendee = await bookTestAttendee(
       [{ listingId: disco.id, quantity: 2 }],
@@ -171,7 +171,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     );
   });
 
-  test("answers no bookings for a question nobody answered", async () => {
+  it("answers no bookings for a question nobody answered", async () => {
     const { size } = await seedChoiceAndTextQuestions();
     expect(
       await getQuestionBookings(size.id, await getTestPrivateKey()),

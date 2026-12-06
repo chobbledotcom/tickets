@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
   buildCreateForm,
@@ -28,7 +28,7 @@ const dataForStatus = async (status: { id: number }) => {
 };
 
 describeWithEnv("attendee form template data", { db: true }, () => {
-  test("the package editor still offers an inactive member's path", async () => {
+  it("the package editor still offers an inactive member's path", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Dormant Package",
@@ -44,7 +44,7 @@ describeWithEnv("attendee form template data", { db: true }, () => {
     expect(path?.memberListingIds).toEqual([stall.id]);
   });
 
-  test("preserves explicit empty errors and uses the default display values", async () => {
+  it("preserves explicit empty errors and uses the default display values", async () => {
     const data = await buildTemplateData("create", blankForm(), null, {
       attendeeError: "",
       dateError: "",
@@ -60,7 +60,7 @@ describeWithEnv("attendee form template data", { db: true }, () => {
     expect(data.selectedTextAnswers).toEqual(new Map());
   });
 
-  test("a new reservation with no order does not show an unpaid-balance warning", async () => {
+  it("a new reservation with no order does not show an unpaid-balance warning", async () => {
     const status = await records.attendee_statuses.insert({
       isReservation: true,
       name: "New reservation",
@@ -70,7 +70,7 @@ describeWithEnv("attendee form template data", { db: true }, () => {
     expect((await dataForStatus(status)).balanceNotice).toBeNull();
   });
 
-  test("a new paid attendee with no order does not show an owing warning", async () => {
+  it("a new paid attendee with no order does not show an owing warning", async () => {
     const status = await records.attendee_statuses.insert({
       isPaidDefault: true,
       name: "Paid before booking",
@@ -79,7 +79,7 @@ describeWithEnv("attendee form template data", { db: true }, () => {
     expect((await dataForStatus(status)).balanceNotice).toBeNull();
   });
 
-  test("loads a stored parent name for an add-on booking path", async () => {
+  it("loads a stored parent name for an add-on booking path", async () => {
     const parent = await createTestListing({ name: "Named parent" });
     const child = await createTestListing({ name: "Named child" });
     const parsed = buildCreateForm(

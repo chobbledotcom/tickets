@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { SqlStatement } from "#db/sql.ts";
 import { buildCreateListingResource } from "#routes/admin/listings-form.ts";
 import { listingRecord } from "#shared/records/listings.ts";
@@ -33,7 +33,7 @@ const createListing = (name: string) => {
 };
 
 describeRecord(listingRecord, "Listing", null, () => {
-  test("logs a new listing on that listing's own activity log", async () => {
+  it("logs a new listing on that listing's own activity log", async () => {
     const created = await createListing("Pottery day");
     if (!created.ok) throw new Error(created.error);
 
@@ -44,7 +44,7 @@ describeRecord(listingRecord, "Listing", null, () => {
     ).toEqual(["Listing 'Pottery day' created"]);
   });
 
-  test("keeps the listing when its log line fails after the commit", async () => {
+  it("keeps the listing when its log line fails after the commit", async () => {
     const restore = wrapDbClient({
       batch: (statements) => {
         if (statements.some(writesActivityLog)) throw new Error("log down");

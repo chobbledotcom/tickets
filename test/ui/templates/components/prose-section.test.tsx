@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 
-test("renders its title, prose, and footer in a semantic page block", () => {
+it("renders its title, prose, and footer in a semantic page block", () => {
   const html = String(
     <ProseSection footer={<form>Controls</form>} title="Details">
       <p>Introduction</p>
@@ -14,7 +14,7 @@ test("renders its title, prose, and footer in a semantic page block", () => {
   );
 });
 
-test("a bare section drops the page-block padding class", () => {
+it("a bare section drops the page-block padding class", () => {
   const html = String(
     <ProseSection bare footer={<pre>Output</pre>} title="Bulk export">
       <p>What the export contains</p>
@@ -26,7 +26,7 @@ test("a bare section drops the page-block padding class", () => {
   );
 });
 
-test("a nested panel can pass a deeper heading tag", () => {
+it("a nested panel can pass a deeper heading tag", () => {
   const html = String(
     <ProseSection headingTag="h4" title="Legend">
       <p>Explains each state</p>

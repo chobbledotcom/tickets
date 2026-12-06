@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
 import {
   type CheckoutIntent,
@@ -46,7 +46,7 @@ const pricedOrder = (
   });
 
 describe("order summary rows", () => {
-  test("a plan quote states the months the ask buys", () => {
+  it("a plan quote states the months the ask buys", () => {
     // Three months per unit, three units taken: the buyer picked "9 months",
     // so the row names the plan with its month total, not "3×".
     const html = orderSummary(
@@ -56,7 +56,7 @@ describe("order summary rows", () => {
     assert(!html.includes("3× (3 Months)"));
   });
 
-  test("a renewal quote states the months its tier lines buy", () => {
+  it("a renewal quote states the months its tier lines buy", () => {
     // The constructor resolves the renewal context: a two-month tier bought
     // three times states six months.
     const tier = checkoutItem(
@@ -69,7 +69,7 @@ describe("order summary rows", () => {
     assertStringIncludes(html, "Monthly (6 months)");
   });
 
-  test("a split plan order still states one month total", () => {
+  it("a split plan order still states one month total", () => {
     // A discount splits one ask into several charged lines; the quote rows
     // regroup to the listing, so the rows read like the selector did.
     const html = orderSummary(
@@ -91,7 +91,7 @@ describe("order summary rows", () => {
     assertStringIncludes(html, "(1 Month) (3 months)");
   });
 
-  test("plain ticket lines keep the ×count", () => {
+  it("plain ticket lines keep the ×count", () => {
     const html = orderSummary(
       pricedOrder([
         {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { ChargeMoney, RefundObservation } from "#payment/resources.ts";
@@ -79,7 +79,7 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     ProviderRead<ChargeMoney>,
     string,
   ])[]) {
-    test(`stays uncertain when the fresh reading ${name}`, () => {
+    it(`stays uncertain when the fresh reading ${name}`, () => {
       expect(outcomeOf(SENT, read)).toEqual({ kind: "uncertain", reason });
     });
   }
@@ -88,7 +88,7 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     ["a different total", chargeMoney(2000)],
     ["a different currency", chargeMoney(1000, 0, "USD")],
   ] as const) {
-    test(`refuses a fresh reading of ${name}`, () => {
+    it(`refuses a fresh reading of ${name}`, () => {
       expect(outcomeOf(SENT, foundCharge(fresh))).toEqual({
         kind: "uncertain",
         reason: "mismatched_money",
@@ -96,33 +96,33 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     });
   }
 
-  test("refuses a fresh reading that gives back more than was taken", () => {
+  it("refuses a fresh reading that gives back more than was taken", () => {
     expect(outcomeOf(SENT, foundCharge(withRefunds(completed(1400))))).toEqual({
       kind: "uncertain",
       reason: "mismatched_money",
     });
   });
 
-  test("reads a failed refund that is new since the send as a refusal", () => {
+  it("reads a failed refund that is new since the send as a refusal", () => {
     expect(outcomeOf(LOST, foundCharge(withRefunds(failed(1000))))).toEqual({
       kind: "rejected",
       reason: "failed",
     });
   });
 
-  test("does not read a failed refund we already knew about as this send", () => {
+  it("does not read a failed refund we already knew about as this send", () => {
     const before = withRefunds(failed(1000));
     expect(outcomeOf(LOST, foundCharge(before), before)).toEqual(LOST);
   });
 
-  test("does not call a send refused while some of the money went back", () => {
+  it("does not call a send refused while some of the money went back", () => {
     // A failed refund beside money that did move is somebody else's failure.
     expect(
       outcomeOf(SENT, foundCharge(withRefunds(completed(600), failed(400)))),
     ).toEqual({ kind: "uncertain", reason: "mismatched_money" });
   });
 
-  test("keeps a send that left uncertain while nothing has moved", () => {
+  it("keeps a send that left uncertain while nothing has moved", () => {
     expect(outcomeOf(SENT, foundCharge(chargeMoney(1000)))).toEqual({
       kind: "uncertain",
       reason: "missing_documented_resource",
@@ -134,7 +134,7 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     "network_error",
     "provider_error",
   ] as const) {
-    test(`keeps an uncertain ${reason} send at that reason while nothing has moved`, () => {
+    it(`keeps an uncertain ${reason} send at that reason while nothing has moved`, () => {
       expect(
         outcomeOf(
           { kind: "uncertain", reason },
@@ -144,13 +144,13 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     });
   }
 
-  test("cannot tell which of two pending refunds this send is", () => {
+  it("cannot tell which of two pending refunds this send is", () => {
     expect(
       outcomeOf(SENT, foundCharge(withRefunds(pending(400), pending(600)))),
     ).toEqual({ kind: "uncertain", reason: "multiple_pending_refunds" });
   });
 
-  test("refuses a refund that covers only part of the charge", () => {
+  it("refuses a refund that covers only part of the charge", () => {
     expect(outcomeOf(SENT, foundCharge(withRefunds(pending(400))))).toEqual({
       kind: "uncertain",
       reason: "mismatched_money",
@@ -161,7 +161,7 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     ["that left", SENT],
     ["whose answer was lost", LOST],
   ] as const) {
-    test(`calls a send ${name} completed once every penny is back`, () => {
+    it(`calls a send ${name} completed once every penny is back`, () => {
       const fresh = fullyRefundedMoney(1000);
       expect(outcomeOf(submission, foundCharge(fresh))).toEqual({
         amount: gbp(1000),
@@ -171,7 +171,7 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     });
   }
 
-  test("calls a send accepted while the whole charge is still pending", () => {
+  it("calls a send accepted while the whole charge is still pending", () => {
     const fresh = withRefunds(pending(1000));
     expect(outcomeOf(SENT, foundCharge(fresh))).toEqual({
       amount: gbp(1000),

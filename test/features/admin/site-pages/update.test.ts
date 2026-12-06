@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { records } from "#db/record-table.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
@@ -18,11 +18,11 @@ import { BASE, create, findPage } from "./helpers.ts";
 
 describeWithEnv("server (admin site pages)", { db: true }, () => {
   describe("edit + update", () => {
-    test("GET edit 404s for a missing page", async () => {
+    it("GET edit 404s for a missing page", async () => {
       expect((await adminGet(`${BASE}/9999/edit`)).status).toBe(404);
     });
 
-    test("the edit tab renders the form, editable slug, public link, and tab strip", async () => {
+    it("the edit tab renders the form, editable slug, public link, and tab strip", async () => {
       await create("editme");
       const page = await findPage("editme");
       const html = await expectHtmlResponse(
@@ -48,7 +48,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       assert(!html.includes("Add to this page"));
     });
 
-    test("the items tab renders the add-item manager when something can be added", async () => {
+    it("the items tab renders the add-item manager when something can be added", async () => {
       await create("itemtab");
       const page = await findPage("itemtab");
       await createTestListing({ name: "Addable" });
@@ -59,7 +59,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectIncludesAll(html, ["Add to this page", ">Addable<"]);
     });
 
-    test("the items tab hides the add section (and any 'nothing available') when nothing can be added", async () => {
+    it("the items tab hides the add section (and any 'nothing available') when nothing can be added", async () => {
       await create("emptytab");
       const page = await findPage("emptytab");
       const html = await expectHtmlResponse(
@@ -77,7 +77,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       );
     });
 
-    test("a bare /:id lands on the edit tab", async () => {
+    it("a bare /:id lands on the edit tab", async () => {
       await create("bare");
       const page = await findPage("bare");
       const html = await expectHtmlResponse(
@@ -87,7 +87,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectIncludesAll(html, [`<h1>${page.name}</h1>`, 'name="slug"']);
     });
 
-    test("an image POST with storage disabled bounces to the edit tab, not the hidden images tab", async () => {
+    it("an image POST with storage disabled bounces to the edit tab, not the hidden images tab", async () => {
       await create("storage-off");
       const page = await findPage("storage-off");
       const { response } = await adminFormPost(`${BASE}/${page.id}/images`, {
@@ -97,7 +97,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectFlash(response, "File storage is not configured.", false);
     });
 
-    test("an upload POST with storage disabled bounces to the edit tab too", async () => {
+    it("an upload POST with storage disabled bounces to the edit tab too", async () => {
       await create("upload-off");
       const page = await findPage("upload-off");
       const { response } = await adminFormPost(
@@ -108,7 +108,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expectFlash(response, "File storage is not configured.", false);
     });
 
-    test("updates a page's fields", async () => {
+    it("updates a page's fields", async () => {
       await create("orig");
       const page = await findPage("orig");
       const { response } = await adminFormPost(`${BASE}/${page.id}/edit`, {
@@ -127,7 +127,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect(byOld).toBeNull();
     });
 
-    test("a new page is visible, and the Hidden box marks and unmarks it", async () => {
+    it("a new page is visible, and the Hidden box marks and unmarks it", async () => {
       // The create form leaves the box unticked: a page exists to be seen
       // until the operator says otherwise.
       await create("visibility");
@@ -175,7 +175,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       return response.text();
     };
 
-    test("update rejects a slug taken by another page", async () => {
+    it("update rejects a slug taken by another page", async () => {
       await create("keep-a");
       assertStringIncludes(
         await refusedEdit("keep-b", { name: "B", slug: "keep-a" }),
@@ -183,7 +183,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       );
     });
 
-    test("update rejects a reserved slug", async () => {
+    it("update rejects a reserved slug", async () => {
       assertStringIncludes(
         await refusedEdit("keep-reserved", {
           name: "Still here",
@@ -193,7 +193,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       );
     });
 
-    test("a rejected update keeps every submitted box", async () => {
+    it("a rejected update keeps every submitted box", async () => {
       const html = await refusedEdit("restore-me", {
         content: "Changed body",
         metaTitle: "Changed title",
@@ -209,7 +209,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       ]);
     });
 
-    test("update rejects a missing name and changes nothing", async () => {
+    it("update rejects a missing name and changes nothing", async () => {
       assertStringIncludes(
         await refusedEdit("unchanged", { name: "", slug: "changed" }),
         "Page Name is required",
@@ -220,7 +220,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       });
     });
 
-    test("update 404s for a missing page", async () => {
+    it("update 404s for a missing page", async () => {
       const { response } = await adminFormPost(`${BASE}/9999/edit`, {
         name: "X",
         slug: "x",

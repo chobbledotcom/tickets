@@ -10,7 +10,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import {
@@ -38,7 +38,7 @@ import {
 } from "#test-utils/session.ts";
 
 describeWithEnv("group scanner scans", { db: true }, () => {
-  test("an outside-group ticket is queried, and force lets it in", async () => {
+  it("an outside-group ticket is queried, and force lets it in", async () => {
     const { group, members } = await groupDoor(2);
     const outside = await createTestAttendeeWithToken("Zoe", "zoe@example.com");
 
@@ -67,7 +67,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect((await listingDoor.json()).status).toBe("wrong_listing");
   });
 
-  test("a multi-listing ticket from outside names every listing it holds", async () => {
+  it("a multi-listing ticket from outside names every listing it holds", async () => {
     const door = await groupDoor();
     const token = await ticketFromItsOwnGroup("Zia", "Elsewhere");
 
@@ -78,7 +78,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(rejected.json.name).toBe("Zia");
   });
 
-  test("the checkbox never widens a forced override onto every listing", async () => {
+  it("the checkbox never widens a forced override onto every listing", async () => {
     // Forced overrides are an organiser's single judgement at one door, so
     // they stay on the one-listing walk rule even when the group's own box
     // says "check in every listing".
@@ -96,7 +96,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(forced.json.remaining).toBe(1);
   });
 
-  test("a failed activity row rolls the whole admission back", async () => {
+  it("a failed activity row rolls the whole admission back", async () => {
     const { group, members } = await groupDoor();
     const ticket = await createMultiBookingAttendee("Ash", "ash@example.com", [
       { listingId: members[0]!.id, quantity: 1 },
@@ -124,7 +124,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(row?.checked_in).toBe(0);
   });
 
-  test("two concurrent group scans of one ticket leave one true state", async () => {
+  it("two concurrent group scans of one ticket leave one true state", async () => {
     const { group, members } = await groupDoor(2);
     const ticket = await createMultiBookingAttendee("Ivy", "ivy@example.com", [
       { listingId: members[0]!.id, quantity: 1 },
@@ -153,7 +153,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(after.json.listingName).toBe("Standard, Society");
   });
 
-  test("a listing door never widens a forced scan into other listings", async () => {
+  it("a listing door never widens a forced scan into other listings", async () => {
     const { group, members } = await groupDoor(2);
     const holder = await createMultiBookingAttendee("Fay", "fay@example.com", [
       { listingId: members[0]!.id, quantity: 1 },
@@ -188,7 +188,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(answer.remaining).toBe(1);
   });
 
-  test("a No check-in member never enters the door", async () => {
+  it("a No check-in member never enters the door", async () => {
     const group = await createTestGroup({ name: "Mixed" });
     const entry = await createTestListing({
       groupId: group.id,
@@ -226,7 +226,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(refused.json.listingName).toBe("Merch");
   });
 
-  test("a hidden member stays part of the door", async () => {
+  it("a hidden member stays part of the door", async () => {
     const group = await createTestGroup({ name: "Guest list" });
     const member = await createTestListing({
       groupId: group.id,
@@ -245,7 +245,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(json.listingName).toBe("Backstage");
   });
 
-  test("admits a part-refunded ticket on its live listing only", async () => {
+  it("admits a part-refunded ticket on its live listing only", async () => {
     const { group, members } = await groupDoor(2);
     const ticket = await createMultiBookingAttendee("Nic", "nic@example.com", [
       { listingId: members[0]!.id, quantity: 1 },
@@ -264,7 +264,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(second.json.status).toBe("already_checked_in");
   });
 
-  test("answers refunded when every member row was refunded", async () => {
+  it("answers refunded when every member row was refunded", async () => {
     const { group, members } = await groupDoor();
     const ticket = await createMultiBookingAttendee("Ray", "ray@example.com", [
       { listingId: members[0]!.id, quantity: 1 },
@@ -281,7 +281,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(json.name).toBe("Ray");
   });
 
-  test("holds a non-transferable member until the ID is confirmed", async () => {
+  it("holds a non-transferable member until the ID is confirmed", async () => {
     const group = await createTestGroup({ name: "Named" });
     const member = await createTestListing({
       groupId: group.id,
@@ -303,7 +303,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(admitted.json.status).toBe("checked_in");
   });
 
-  test("refuses an editor outright and guards the missing group", async () => {
+  it("refuses an editor outright and guards the missing group", async () => {
     const editorResponse = await editorScan(123, { token: "any" });
     expect(editorResponse.status).toBe(403);
 
@@ -312,7 +312,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(missing.json.status).toBe("not_found");
   });
 
-  test("answers 401, 403, and 400 like the listing scan", async () => {
+  it("answers 401, 403, and 400 like the listing scan", async () => {
     const { group } = await groupDoor(1);
 
     const unauth = await handleRequest(

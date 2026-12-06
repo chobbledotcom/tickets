@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -7,26 +7,26 @@ import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("db > settings payment credentials", { db: true }, () => {
   describe("the Stripe secret key", () => {
-    test("reports no key on a fresh database", () => {
+    it("reports no key on a fresh database", () => {
       expect(settings.stripe.hasKey).toBe(false);
     });
 
-    test("reports a key once one is saved", async () => {
+    it("reports a key once one is saved", async () => {
       await settings.update.stripe.secretKey("sk_test_123");
       expect(settings.stripe.hasKey).toBe(true);
     });
 
-    test("reads an empty secret key on a fresh database", () => {
+    it("reads an empty secret key on a fresh database", () => {
       expect(settings.stripe.secretKey).toBe("");
     });
 
-    test("reads a saved secret key back decrypted", async () => {
+    it("reads a saved secret key back decrypted", async () => {
       await settings.update.stripe.secretKey("sk_test_secret_key");
       const key = settings.stripe.secretKey;
       expect(key).toBe("sk_test_secret_key");
     });
 
-    test("stores the secret key encrypted", async () => {
+    it("stores the secret key encrypted", async () => {
       await settings.update.stripe.secretKey("sk_test_encrypted");
       await settings.loadKeys([CONFIG_KEYS.STRIPE_SECRET_KEY]);
       const rawValue = settings.getCachedRaw(CONFIG_KEYS.STRIPE_SECRET_KEY);
@@ -34,7 +34,7 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
       expect(settings.stripe.secretKey).toBe("sk_test_encrypted");
     });
 
-    test("overwrites an existing secret key", async () => {
+    it("overwrites an existing secret key", async () => {
       await settings.update.stripe.secretKey("sk_test_first");
       expect(settings.stripe.secretKey).toBe("sk_test_first");
 
@@ -42,21 +42,21 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
       expect(settings.stripe.secretKey).toBe("sk_test_second");
     });
 
-    test("reports no key mode when no key is saved", () => {
+    it("reports no key mode when no key is saved", () => {
       expect(settings.stripe.keyMode).toBeNull();
     });
 
-    test("reports a test key mode for an sk_test_ key", async () => {
+    it("reports a test key mode for an sk_test_ key", async () => {
       await settings.update.stripe.secretKey("sk_test_abc123");
       expect(settings.stripe.keyMode).toBe("test");
     });
 
-    test("reports a live key mode for an sk_live_ key", async () => {
+    it("reports a live key mode for an sk_live_ key", async () => {
       await settings.update.stripe.secretKey("sk_live_abc123");
       expect(settings.stripe.keyMode).toBe("live");
     });
 
-    test("reports no key mode for an unrecognised prefix", async () => {
+    it("reports no key mode for an unrecognised prefix", async () => {
       await settings.update.stripe.secretKey("rk_invalid_abc123");
       expect(settings.stripe.keyMode).toBeNull();
     });
@@ -74,7 +74,7 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
       webhookSecret: "whsec_replacement",
     };
 
-    test("replaces the current credentials", async () => {
+    it("replaces the current credentials", async () => {
       await settings.update.stripe.configure(current);
       await settings.update.stripe.configure(replacement);
 
@@ -87,7 +87,7 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
       });
     });
 
-    test("does not change the payment provider", async () => {
+    it("does not change the payment provider", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.stripe.configure(replacement);
 
@@ -97,39 +97,39 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
   });
 
   describe("the Square access token", () => {
-    test("reports no token on a fresh database", () => {
+    it("reports no token on a fresh database", () => {
       expect(settings.square.hasToken).toBe(false);
     });
 
-    test("reports a token once one is saved", async () => {
+    it("reports a token once one is saved", async () => {
       await settings.update.square.accessToken("sq_token_123");
       expect(settings.square.hasToken).toBe(true);
     });
   });
 
   describe("clearing a stored credential", () => {
-    test("update.stripe.secretKey with empty string sets empty string", async () => {
+    it("update.stripe.secretKey with empty string sets empty string", async () => {
       await settings.update.stripe.secretKey("sk_test_abc");
       expect(settings.stripe.secretKey).toBe("sk_test_abc");
       await settings.update.stripe.secretKey("");
       expect(settings.stripe.secretKey).toBe("");
     });
 
-    test("update.square.accessToken with empty string sets empty string", async () => {
+    it("update.square.accessToken with empty string sets empty string", async () => {
       await settings.update.square.accessToken("token_123");
       expect(settings.square.accessToken).toBe("token_123");
       await settings.update.square.accessToken("");
       expect(settings.square.accessToken).toBe("");
     });
 
-    test("update.square.webhookSignatureKey with empty string sets empty string", async () => {
+    it("update.square.webhookSignatureKey with empty string sets empty string", async () => {
       await settings.update.square.webhookSignatureKey("sig_key_123");
       expect(settings.square.webhookSignatureKey).toBe("sig_key_123");
       await settings.update.square.webhookSignatureKey("");
       expect(settings.square.webhookSignatureKey).toBe("");
     });
 
-    test("update.square.locationId with empty string sets empty string", async () => {
+    it("update.square.locationId with empty string sets empty string", async () => {
       await settings.update.square.locationId("loc_123");
       expect(settings.square.locationId).toBe("loc_123");
       await settings.update.square.locationId("");
@@ -137,7 +137,7 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
     });
   });
 
-  test("keeps all prior credentials when the endpoint ID write fails", async () => {
+  it("keeps all prior credentials when the endpoint ID write fails", async () => {
     await settings.update.stripe.configure({
       secretKey: "sk_test_old",
       webhookEndpointId: "we_old",

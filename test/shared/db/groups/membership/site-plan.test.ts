@@ -3,7 +3,7 @@
  *  saving only by leaving every group. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { setListingGroups, setListingGroupsTx } from "#db/groups.ts";
@@ -43,7 +43,7 @@ describeWithEnv(
   "db > groups > built-site plan membership",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("an ordinary group and a package group both refuse a built-site plan listing", async () => {
+    it("an ordinary group and a package group both refuse a built-site plan listing", async () => {
       const ordinary = await createTestGroup({ name: "Ordinary Plan Target" });
       const packageGroup = await createTestGroup({
         isPackage: true,
@@ -59,7 +59,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a listing's own save refuses to join it to a group", async () => {
+    it("a listing's own save refuses to join it to a group", async () => {
       const group = await createTestGroup({ name: "Own Save Group" });
       const plan = await createPlanListing("Own Save Plan");
 
@@ -73,7 +73,7 @@ describeWithEnv(
       expect(await listingGroupIdsOf(plan.id)).toEqual([]);
     });
 
-    test("a listing's own save refuses to create a membership", async () => {
+    it("a listing's own save refuses to create a membership", async () => {
       const group = await createTestGroup({ name: "Historical Keep Group" });
       const plan = await createPlanListing("Kept Plan");
       expect(await listingGroupIdsOf(plan.id)).toEqual([]);
@@ -85,7 +85,7 @@ describeWithEnv(
       });
     });
 
-    test("a built-site plan keeps leaving every group open", async () => {
+    it("a built-site plan keeps leaving every group open", async () => {
       const group = await createTestGroup({ name: "Leave Group" });
       const plan = await createPlanListing("Leaving Plan");
       // Manufacture the historical membership directly: no save path can
@@ -98,7 +98,7 @@ describeWithEnv(
       expect(await listingGroupIdsOf(plan.id)).toEqual([]);
     });
 
-    test("a group holding a stored plan refuses the batch add of a normal listing", async () => {
+    it("a group holding a stored plan refuses the batch add of a normal listing", async () => {
       const group = await createTestGroup({ name: "Stored Plan Hold" });
       const plan = await createPlanListing("Held Plan");
       // No save path can create this membership, so stage it raw.
@@ -112,7 +112,7 @@ describeWithEnv(
       expect(await listingGroupIdsOf(normal.id)).toEqual([]);
     });
 
-    test("a group holding a stored plan refuses a normal listing's own save", async () => {
+    it("a group holding a stored plan refuses a normal listing's own save", async () => {
       const group = await createTestGroup({ name: "Stored Plan Save Hold" });
       const plan = await createPlanListing("Saved Beside Plan");
       await setListingGroups(plan.id, [group.id]);

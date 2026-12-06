@@ -5,7 +5,7 @@ import {
   assertStringIncludes,
 } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { getAllImages } from "#db/images.ts";
 import { sql } from "#db/sql.ts";
@@ -39,7 +39,7 @@ describeWithEnv(
   { db: true, storage: "cdn" },
   () => {
     describe("GET /admin/images", () => {
-      test("renders the empty state and image table", async () => {
+      it("renders the empty state and image table", async () => {
         await expectHtmlResponse(
           await adminGet("/admin/images"),
           200,
@@ -58,7 +58,7 @@ describeWithEnv(
         );
       });
 
-      test("orders the table and the editor dropdown by name, then by upload date", async () => {
+      it("orders the table and the editor dropdown by name, then by upload date", async () => {
         const sunset = await makeImage("Sunset");
         const firstAlpine = await makeImage("Alpine");
         const secondAlpine = await makeImage("Alpine");
@@ -87,7 +87,7 @@ describeWithEnv(
         });
       });
 
-      test("renders the red-pixel marker for an image whose filenames are broken", async () => {
+      it("renders the red-pixel marker for an image whose filenames are broken", async () => {
         await insertBrokenImage({ name: "Broken library image" });
 
         await expectHtmlResponse(
@@ -98,7 +98,7 @@ describeWithEnv(
         );
       });
 
-      test("shows only the storage-disabled state when storage is off", async () => {
+      it("shows only the storage-disabled state when storage is off", async () => {
         await makeImage("Hidden while disabled");
 
         await withStorageDisabled(async () => {
@@ -115,7 +115,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/images/new", () => {
-      test("renders the upload form", async () => {
+      it("renders the upload form", async () => {
         await expectHtmlResponse(
           await adminGet("/admin/images/new"),
           200,
@@ -126,7 +126,7 @@ describeWithEnv(
         );
       });
 
-      test("redirects away from the upload form when storage is disabled", async () => {
+      it("redirects away from the upload form when storage is disabled", async () => {
         await withStorageDisabled(async () => {
           const response = await adminGet("/admin/images/new");
           await expectFlashRedirect(
@@ -139,7 +139,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/images", () => {
-      test("rejects direct uploads when storage is disabled", async () => {
+      it("rejects direct uploads when storage is disabled", async () => {
         await withStorageDisabled(async () => {
           const response = await handleRequest(
             await imageUploadRequest(
@@ -158,7 +158,7 @@ describeWithEnv(
         expect(await getAllImages()).toEqual([]);
       });
 
-      test("rejects missing metadata before storage upload", async () => {
+      it("rejects missing metadata before storage upload", async () => {
         const response = await handleRequest(
           mockMultipartRequest(
             "/admin/images",
@@ -175,7 +175,7 @@ describeWithEnv(
         expect(await getAllImages()).toEqual([]);
       });
 
-      test("rejects missing file before storage upload", async () => {
+      it("rejects missing file before storage upload", async () => {
         const response = await handleRequest(
           mockMultipartRequest(
             "/admin/images",
@@ -196,7 +196,7 @@ describeWithEnv(
         expect(await getAllImages()).toEqual([]);
       });
 
-      test("rejects uploads when storage fails", async () => {
+      it("rejects uploads when storage fails", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 
@@ -219,7 +219,7 @@ describeWithEnv(
         expect(await getAllImages()).toEqual([]);
       });
 
-      test("cleans up uploaded files when the image record cannot be created", async () => {
+      it("cleans up uploaded files when the image record cannot be created", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 
@@ -240,7 +240,7 @@ describeWithEnv(
         );
       });
 
-      test("uploads a new image record and redirects to its edit page", async () => {
+      it("uploads a new image record and redirects to its edit page", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 
@@ -275,7 +275,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/images/options (editor image dialog list)", () => {
-      test("lists every image as id, name, thumb, and full address in name order", async () => {
+      it("lists every image as id, name, thumb, and full address in name order", async () => {
         await makeImage("Zebra");
         await makeImage("Alpha");
         const response = await adminGet("/admin/images/options");
@@ -307,7 +307,7 @@ describeWithEnv(
         return all.find((image) => image.name === name)!.id;
       };
 
-      test("serves an empty list when storage is disabled", async () => {
+      it("serves an empty list when storage is disabled", async () => {
         await makeImage("Hero");
         const response = await withStorageDisabled(() =>
           adminGet("/admin/images/options"),

@@ -3,7 +3,7 @@
  * payment read is worth. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { squareApi } from "#shared/square/api.ts";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
@@ -23,7 +23,7 @@ describe("square-provider webhook and reads", () => {
   const debug = setupSquareProviderSuite();
 
   describe("resolveWebhookSession", () => {
-    test("skips a non-completed payment and says so in the log", async () => {
+    it("skips a non-completed payment and says so in the log", async () => {
       const result = await squarePaymentProvider.resolveWebhookSession({
         data: { object: { id: "pay_1", status: "PENDING" } },
         id: "evt_1",
@@ -37,7 +37,7 @@ describe("square-provider webhook and reads", () => {
   });
 
   describe("retrieveSession canceled order", () => {
-    test("logs a foreign-metadata order and reads no session from it", async () => {
+    it("logs a foreign-metadata order and reads no session from it", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(
           squareOrderRead({
@@ -57,7 +57,7 @@ describe("square-provider webhook and reads", () => {
       ]);
     });
 
-    test("skips a foreign-metadata webhook order instead of retrying it", async () => {
+    it("skips a foreign-metadata webhook order instead of retrying it", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(
           squareOrderRead({
@@ -80,7 +80,7 @@ describe("square-provider webhook and reads", () => {
       ]);
     });
 
-    test("raises a completed webhook order whose metadata is malformed", async () => {
+    it("raises a completed webhook order whose metadata is malformed", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(
           squareOrderRead({
@@ -97,7 +97,7 @@ describe("square-provider webhook and reads", () => {
       ).rejects.toThrow("Completed Square order is missing required metadata");
     });
 
-    test("logs a malformed-metadata order it cannot read", async () => {
+    it("logs a malformed-metadata order it cannot read", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(
           squareOrderRead({
@@ -117,7 +117,7 @@ describe("square-provider webhook and reads", () => {
       ]);
     });
 
-    test("reads a canceled order as failed, not unpaid", async () => {
+    it("reads a canceled order as failed, not unpaid", async () => {
       await withOrderAndPayment(
         "order_canceled",
         "CANCELED",
@@ -130,7 +130,7 @@ describe("square-provider webhook and reads", () => {
       );
     });
 
-    test("refuses a payment that reports another order", async () => {
+    it("refuses a payment that reports another order", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(
           squareOrderRead({
@@ -157,7 +157,7 @@ describe("square-provider webhook and reads", () => {
       ).rejects.toThrow("Square payment reports a different order");
     });
 
-    test("raises a webhook whose completed payment names a missing order", async () => {
+    it("raises a webhook whose completed payment names a missing order", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(squareOrderRead(null)),
       );
@@ -168,7 +168,7 @@ describe("square-provider webhook and reads", () => {
       );
     });
 
-    test("raises a completed webhook payment that names no order", async () => {
+    it("raises a completed webhook payment that names no order", async () => {
       await expect(
         squarePaymentProvider.resolveWebhookSession({
           data: { object: { id: "pay_1", status: "COMPLETED" } },
@@ -178,7 +178,7 @@ describe("square-provider webhook and reads", () => {
       ).rejects.toThrow("Completed Square payment is missing order id");
     });
 
-    test("raises a webhook payment that names no status", async () => {
+    it("raises a webhook payment that names no status", async () => {
       await expect(
         squarePaymentProvider.resolveWebhookSession({
           data: { object: { id: "pay_1" } },
@@ -188,7 +188,7 @@ describe("square-provider webhook and reads", () => {
       ).rejects.toThrow("Square payment webhook is missing status");
     });
 
-    test("reads a webhook that is not a payment as nothing to do", async () => {
+    it("reads a webhook that is not a payment as nothing to do", async () => {
       expect(
         await squarePaymentProvider.resolveWebhookSession({
           data: { object: {} },
@@ -198,7 +198,7 @@ describe("square-provider webhook and reads", () => {
       ).toBeNull();
     });
 
-    test("skips a one-character payment id without reading Square", async () => {
+    it("skips a one-character payment id without reading Square", async () => {
       const result = await squarePaymentProvider.resolveWebhookSession({
         data: { object: { id: "p", status: "PENDING" } },
         id: "evt_1",
@@ -207,7 +207,7 @@ describe("square-provider webhook and reads", () => {
       expect(result).toBe("skip");
     });
 
-    test("raises a webhook payment that names no payment id", async () => {
+    it("raises a webhook payment that names no payment id", async () => {
       await expect(
         squarePaymentProvider.resolveWebhookSession({
           data: { object: { order_id: "order_1", status: "COMPLETED" } },
@@ -217,7 +217,7 @@ describe("square-provider webhook and reads", () => {
       ).rejects.toThrow("Square payment webhook is missing id");
     });
 
-    test("says a webhook payment Square will not reread is unreadable", async () => {
+    it("says a webhook payment Square will not reread is unreadable", async () => {
       using _order = stub(squareApi, "readOrder", () =>
         Promise.resolve(
           squareOrderRead({
@@ -239,7 +239,7 @@ describe("square-provider webhook and reads", () => {
       );
     });
 
-    test("reports a blank status as blank, not unreadable", async () => {
+    it("reports a blank status as blank, not unreadable", async () => {
       await withOrderAndPayment(
         "order_blank",
         "COMPLETED",
@@ -256,7 +256,7 @@ describe("square-provider webhook and reads", () => {
   });
 
   describe("readCharge", () => {
-    test("reads a completed payment's charge money", async () => {
+    it("reads a completed payment's charge money", async () => {
       using _payment = stub(squareApi, "readPayment", () =>
         Promise.resolve(
           foundPayment({
@@ -277,7 +277,7 @@ describe("square-provider webhook and reads", () => {
       });
     });
 
-    test("refuses a payment Square has not completed", async () => {
+    it("refuses a payment Square has not completed", async () => {
       using _payment = stub(squareApi, "readPayment", () =>
         Promise.resolve(
           foundPayment({

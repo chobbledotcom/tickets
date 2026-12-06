@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { reviewRule } from "#shared/reviews/rule.ts";
 
 const input = (overrides: Record<string, unknown> = {}) => ({
@@ -13,7 +13,7 @@ const input = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("the review rule", () => {
-  test("accepts and trims a complete review", () => {
+  it("accepts and trims a complete review", () => {
     expect(
       reviewRule(input({ name: " Jane ", text: " Good review. " })),
     ).toEqual({
@@ -29,7 +29,7 @@ describe("the review rule", () => {
     });
   });
 
-  test("accepts a review with no rating and no URL", () => {
+  it("accepts a review with no rating and no URL", () => {
     expect(reviewRule(input({ rating: null, url: " " }))).toEqual({
       ok: true,
       value: {
@@ -61,7 +61,7 @@ describe("the review rule", () => {
   /* jscpd:ignore-end */
 
   for (const [name, overrides, error] of cases) {
-    test(`refuses ${name}`, () => {
+    it(`refuses ${name}`, () => {
       expect(reviewRule(input(overrides))).toEqual({
         error,
         ok: false,

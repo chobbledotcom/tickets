@@ -3,7 +3,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   readListState,
   testBrowserListSetup,
@@ -12,50 +12,50 @@ import {
 
 describe("reading the choices from a query string", () => {
   describe("the listing choice", () => {
-    test("keeps a chosen listing the setup offers", () => {
+    it("keeps a chosen listing the setup offers", () => {
       expect(readListState(testBrowserListSetup(), "listing=7").listingId).toBe(
         7,
       );
     });
-    test("falls back to all listings for an unknown listing", () => {
+    it("falls back to all listings for an unknown listing", () => {
       expect(
         readListState(testBrowserListSetup(), "listing=999999").listingId,
       ).toBeNull();
     });
 
-    test("falls back to all listings for a malformed listing", () => {
+    it("falls back to all listings for a malformed listing", () => {
       expect(
         readListState(testBrowserListSetup(), "listing=7x").listingId,
       ).toBeNull();
     });
 
-    test("is absent when nothing is chosen", () => {
+    it("is absent when nothing is chosen", () => {
       expect(readListState(testBrowserListSetup(), "").listingId).toBeNull();
     });
   });
 
   describe("the group choice", () => {
-    test("keeps a chosen group the setup offers", () => {
+    it("keeps a chosen group the setup offers", () => {
       expect(readListState(testBrowserListSetup(), "group=3").groupId).toBe(3);
     });
 
-    test("falls back to all groups for an unknown group", () => {
+    it("falls back to all groups for an unknown group", () => {
       expect(
         readListState(testBrowserListSetup(), "group=999999").groupId,
       ).toBeNull();
     });
 
-    test("falls back to all groups for a malformed group", () => {
+    it("falls back to all groups for a malformed group", () => {
       expect(
         readListState(testBrowserListSetup(), "group=3x").groupId,
       ).toBeNull();
     });
 
-    test("is absent when nothing is chosen", () => {
+    it("is absent when nothing is chosen", () => {
       expect(readListState(testBrowserListSetup(), "").groupId).toBeNull();
     });
 
-    test("is absent on a list that offers no groups", () => {
+    it("is absent on a list that offers no groups", () => {
       expect(
         readListState(testRosterListSetup(), "group=3").groupId,
       ).toBeNull();
@@ -63,19 +63,19 @@ describe("reading the choices from a query string", () => {
   });
 
   describe("the type choice", () => {
-    test("keeps a known type", () => {
+    it("keeps a known type", () => {
       expect(readListState(testBrowserListSetup(), "type=daily").type).toBe(
         "daily",
       );
     });
 
-    test("treats an unknown type as all", () => {
+    it("treats an unknown type as all", () => {
       expect(readListState(testBrowserListSetup(), "type=bogus").type).toBe(
         "all",
       );
     });
 
-    test("stays all on a list without the type filter", () => {
+    it("stays all on a list without the type filter", () => {
       expect(readListState(testRosterListSetup(), "type=daily").type).toBe(
         "all",
       );
@@ -83,25 +83,25 @@ describe("reading the choices from a query string", () => {
   });
 
   describe("the sort choice", () => {
-    test("keeps a known sort", () => {
+    it("keeps a known sort", () => {
       expect(readListState(testBrowserListSetup(), "sort=oldest").sort).toBe(
         "oldest",
       );
     });
 
-    test("falls back to the list's default for a sort we don't know", () => {
+    it("falls back to the list's default for a sort we don't know", () => {
       expect(readListState(testBrowserListSetup(), "sort=sideways").sort).toBe(
         "newest",
       );
     });
 
-    test("falls back to the list's own order when that is the default", () => {
+    it("falls back to the list's own order when that is the default", () => {
       expect(
         readListState(testRosterListSetup(), "sort=sideways").sort,
       ).toBeNull();
     });
 
-    test("a roster can still choose a registration order", () => {
+    it("a roster can still choose a registration order", () => {
       expect(readListState(testRosterListSetup(), "sort=newest").sort).toBe(
         "newest",
       );
@@ -109,7 +109,7 @@ describe("reading the choices from a query string", () => {
   });
 
   describe("the check-in choice", () => {
-    test("keeps checked-in and checked-out", () => {
+    it("keeps checked-in and checked-out", () => {
       expect(readListState(testRosterListSetup(), "filter=in").checkin).toBe(
         "in",
       );
@@ -118,19 +118,19 @@ describe("reading the choices from a query string", () => {
       );
     });
 
-    test("shows everyone when the filter is not one we know", () => {
+    it("shows everyone when the filter is not one we know", () => {
       expect(
         readListState(testRosterListSetup(), "filter=sideways").checkin,
       ).toBe("all");
     });
 
-    test("shows everyone when the filter is empty", () => {
+    it("shows everyone when the filter is empty", () => {
       expect(readListState(testRosterListSetup(), "filter=").checkin).toBe(
         "all",
       );
     });
 
-    test("stays all on a list without the check-in filter", () => {
+    it("stays all on a list without the check-in filter", () => {
       expect(readListState(testBrowserListSetup(), "filter=in").checkin).toBe(
         "all",
       );
@@ -138,23 +138,23 @@ describe("reading the choices from a query string", () => {
   });
 
   describe("the day choice", () => {
-    test("keeps a real date on a list with the day filter", () => {
+    it("keeps a real date on a list with the day filter", () => {
       expect(readListState(testRosterListSetup(), "date=2026-08-03").date).toBe(
         "2026-08-03",
       );
     });
 
-    test("ignores a date that is not a date, rather than emptying the list", () => {
+    it("ignores a date that is not a date, rather than emptying the list", () => {
       expect(
         readListState(testRosterListSetup(), "date=not-a-date").date,
       ).toBeNull();
     });
 
-    test("ignores an empty date", () => {
+    it("ignores an empty date", () => {
       expect(readListState(testRosterListSetup(), "date=").date).toBeNull();
     });
 
-    test("keeps a well-formed day even when the dropdown does not offer it", () => {
+    it("keeps a well-formed day even when the dropdown does not offer it", () => {
       // A day nobody booked filters to an empty list — the honest answer for
       // that day — and the CSV export reads days with an empty dropdown list.
       expect(readListState(testRosterListSetup(), "date=2030-01-01").date).toBe(
@@ -162,7 +162,7 @@ describe("reading the choices from a query string", () => {
       );
     });
 
-    test("ignores a date on a list without the day filter", () => {
+    it("ignores a date on a list without the day filter", () => {
       expect(
         readListState(testBrowserListSetup(), "date=2026-08-03").date,
       ).toBeNull();
@@ -170,24 +170,24 @@ describe("reading the choices from a query string", () => {
   });
 
   describe("the page choice", () => {
-    test("keeps a page number", () => {
+    it("keeps a page number", () => {
       expect(readListState(testBrowserListSetup(), "page=3").page).toBe(3);
     });
 
-    test("treats a malformed page as the first page", () => {
+    it("treats a malformed page as the first page", () => {
       expect(readListState(testBrowserListSetup(), "page=abc").page).toBe(0);
     });
 
-    test("treats a non-positive page as the first page", () => {
+    it("treats a non-positive page as the first page", () => {
       expect(readListState(testBrowserListSetup(), "page=0").page).toBe(0);
     });
 
-    test("stays on the first page for a list that is not paged", () => {
+    it("stays on the first page for a list that is not paged", () => {
       expect(readListState(testRosterListSetup(), "page=3").page).toBe(0);
     });
   });
 
-  test("reads every part of the query together", () => {
+  it("reads every part of the query together", () => {
     expect(
       readListState(
         testRosterListSetup(),

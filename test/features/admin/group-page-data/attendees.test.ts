@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
@@ -51,7 +51,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
   });
 
   describe("GET /admin/groups/:id — attendee stats", () => {
-    test("shows attendee count and checked-in stats", async () => {
+    it("shows attendee count and checked-in stats", async () => {
       const { group } = await groupWithRoster(
         { group: "Stats Group", listing: "Stats Listing", slug: "stats-group" },
         [
@@ -67,7 +67,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       expectIncludesAll(html, ["Customers", "Checked In", "0 / 2", "2 remain"]);
     });
 
-    test("shows stored-total mismatches on the group detail page", async () => {
+    it("shows stored-total mismatches on the group detail page", async () => {
       const { group, listing } = await groupWithRoster(
         {
           group: "Mismatch Group",
@@ -92,7 +92,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       );
     });
 
-    test("shows dual checked-in rows when attendees have multi-quantity", async () => {
+    it("shows dual checked-in rows when attendees have multi-quantity", async () => {
       const { group } = await groupWithRoster(
         {
           group: "Multi Qty Group",
@@ -118,7 +118,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       ]);
     });
 
-    test("shows attendees table with listing name column", async () => {
+    it("shows attendees table with listing name column", async () => {
       const { group, listing } = await groupWithRoster(
         {
           group: "Table Group",
@@ -139,7 +139,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       ]);
     });
 
-    test("Attendees tab renders the roster's answers column when a listing has questions", async () => {
+    it("Attendees tab renders the roster's answers column when a listing has questions", async () => {
       // A listing question makes the roster carry question data, so the
       // Attendees tab renders the Answers column (the questionData branch that
       // is absent for a question-free group).
@@ -163,7 +163,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       ]);
     });
 
-    test("shows question answer summary in group details", async () => {
+    it("shows question answer summary in group details", async () => {
       const { group, listing } = await groupWithRoster(
         { group: "Q Group", listing: "Q Listing", slug: "q-group" },
         [["Dave", "dave@test.com"]],
@@ -176,7 +176,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       expectIncludesAll(html, ["<th>Choose one</th>", "Chosen (0)"]);
     });
 
-    test("shows total revenue for paid listings", async () => {
+    it("shows total revenue for paid listings", async () => {
       const { group } = await groupWithRoster(
         {
           group: "Revenue Group",

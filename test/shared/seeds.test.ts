@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getDb } from "#db/client.ts";
 import { getListingDayPrices } from "#db/listing-prices.ts";
@@ -29,28 +29,28 @@ describeWithEnv("seeds", { db: true }, () => {
   // The seeds page clamps to these two ceilings and offers each as its box's
   // max, so the page's own tests read them from here and would follow them if
   // they moved. Naming the numbers is what keeps them from moving unnoticed.
-  test("the attendee ceiling the seeds page clamps to is a hundred thousand", () => {
+  it("the attendee ceiling the seeds page clamps to is a hundred thousand", () => {
     expect(SEED_MAX_ATTENDEES).toBe(100_000);
   });
 
-  test("the listing ceiling the seeds page clamps to is thirty", () => {
+  it("the listing ceiling the seeds page clamps to is thirty", () => {
     expect(MAX_SEED_LISTINGS).toBe(30);
   });
 
-  test("reports exactly what it created", async () => {
+  it("reports exactly what it created", async () => {
     const result = await createSeeds(3, 2);
     expect(result).toEqual({ attendeesCreated: 6, listingsCreated: 3 });
     expect((await getAllListings()).length).toBe(3);
   });
 
-  test("a listing with no attendees seeds cleanly with zero capacity", async () => {
+  it("a listing with no attendees seeds cleanly with zero capacity", async () => {
     const result = await createSeeds(1, 0);
     expect(result).toEqual({ attendeesCreated: 0, listingsCreated: 1 });
     const [listing] = await getAllListings();
     expect(listing!.maxAttendees).toBe(0);
   });
 
-  test("every other listing is paid, walking the sample prices in order", async () => {
+  it("every other listing is paid, walking the sample prices in order", async () => {
     // Enough listings to walk the whole price set and wrap back around.
     await createSeeds(16, 0);
     const prices = (await getAllListings())
@@ -61,7 +61,7 @@ describeWithEnv("seeds", { db: true }, () => {
     ]);
   });
 
-  test("listings take their name, description and place from the demo lists", async () => {
+  it("listings take their name, description and place from the demo lists", async () => {
     await createSeeds(3, 0);
     const listings = (await getAllListings()).toSorted((a, b) => a.id - b.id);
     expect(listings.map((listing) => listing.name)).toEqual(
@@ -75,7 +75,7 @@ describeWithEnv("seeds", { db: true }, () => {
     );
   });
 
-  test("a seeded listing opens every day with the demo booking limits", async () => {
+  it("a seeded listing opens every day with the demo booking limits", async () => {
     await createSeeds(1, 0);
     const [listing] = await getAllListings();
     expect(listing!.active).toBe(true);
@@ -88,7 +88,7 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(listing!.bookableDays).toEqual([...VALID_DAY_NAMES]);
   });
 
-  test("a seeded listing has no dates, no links and no attachment", async () => {
+  it("a seeded listing has no dates, no links and no attachment", async () => {
     await createSeeds(1, 0);
     const [listing] = await getAllListings();
     expect(listing!.date).toBe("");
@@ -99,7 +99,7 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(listing!.attachmentName).toBe("");
   });
 
-  test("only the first listing is customisable, with 1/2/3-day demo prices", async () => {
+  it("only the first listing is customisable, with 1/2/3-day demo prices", async () => {
     await createSeeds(2, 0);
     const listings = (await getAllListings()).toSorted((a, b) => a.id - b.id);
     expect(listings[0]!.customisableDays).toBe(true);
@@ -118,7 +118,7 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(listings[0]!.dayPrices).toEqual(dayPrices);
   });
 
-  test("capacity equals the booked quantities, which vary between 1 and 4", async () => {
+  it("capacity equals the booked quantities, which vary between 1 and 4", async () => {
     // One listing with a large draw, so a quantity outside 1-4 (or a die that
     // stopped varying) cannot hide.
     await createSeeds(1, 120);
@@ -135,7 +135,7 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(listing!.maxAttendees).toBe(sum(quantities));
   });
 
-  test("a paid booking carries its price and a seed payment id", async () => {
+  it("a paid booking carries its price and a seed payment id", async () => {
     // One listing seeds the always-priced first demo listing.
     await createSeeds(1, 1);
     const [listing] = await getAllListings();
@@ -151,7 +151,7 @@ describeWithEnv("seeds", { db: true }, () => {
     );
   });
 
-  test("a free booking has no payment id", async () => {
+  it("a free booking has no payment id", async () => {
     // Listing 2 (index 1) is free, so its booking must not invent a payment.
     await createSeeds(2, 1);
     const free = (await getAllListings()).find(
@@ -162,7 +162,7 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(attendee!.payment_id).toBe("");
   });
 
-  test("each seeded listing gets its own slug", async () => {
+  it("each seeded listing gets its own slug", async () => {
     await createSeeds(3, 0);
     const rows = await getDb().execute(
       sql`SELECT listing.slug_index FROM listings AS listing`,
@@ -171,7 +171,7 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(new Set(indexes).size).toBe(3);
   });
 
-  test("throws when the public key is not configured", async () => {
+  it("throws when the public key is not configured", async () => {
     await getDb().execute(sql`DELETE FROM settings WHERE key = 'public_key'`);
     settings.invalidateCache();
 

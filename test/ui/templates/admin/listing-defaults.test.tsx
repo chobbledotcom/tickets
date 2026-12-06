@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { ListingDefaults } from "#shared/listing-defaults.ts";
 import { adminListingDefaultsPage } from "#templates/admin/listing-defaults.tsx";
 import {
@@ -18,11 +18,11 @@ const render = (
 describe("adminListingDefaultsPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("posts back to its own path", () => {
+  it("posts back to its own path", () => {
     assertStringIncludes(render(), 'action="/admin/listing-defaults"');
   });
 
-  test("shows the site button text with its saved value", () => {
+  it("shows the site button text with its saved value", () => {
     const html = render({}, true, "Get tickets");
     expectIncludesAll(html, [
       'name="bookNowText"',
@@ -31,20 +31,20 @@ describe("adminListingDefaultsPage", () => {
     ]);
   });
 
-  test("offers the logistics default when the feature is on", () => {
+  it("offers the logistics default when the feature is on", () => {
     assertStringIncludes(render({}, true), 'name="defaultUsesLogistics"');
   });
 
-  test("leaves the logistics default out when the feature is off", () => {
+  it("leaves the logistics default out when the feature is off", () => {
     assert(!render({}, false).includes('name="defaultUsesLogistics"'));
   });
 
-  test("draws a number control for a number default", () => {
+  it("draws a number control for a number default", () => {
     const html = render({ minimumDaysBefore: 3 });
     expectIncludesAll(html, ['name="defaultMinimumDaysBefore"', 'value="3"']);
   });
 
-  test("draws a url control for a url default", () => {
+  it("draws a url control for a url default", () => {
     const html = render({ webhookUrl: "https://example.com/hook" });
     expectIncludesAll(html, [
       'name="defaultWebhookUrl"',
@@ -52,22 +52,22 @@ describe("adminListingDefaultsPage", () => {
     ]);
   });
 
-  test("draws the day checkboxes, ticked for the chosen days", () => {
+  it("draws the day checkboxes, ticked for the chosen days", () => {
     const html = render({ bookableDays: ["Monday"] });
     expectIncludesAll(html, ['name="defaultBookableDaysEnabled"', "Monday"]);
   });
 
-  test("offers no default, yes and no for a true/false default", () => {
+  it("offers no default, yes and no for a true/false default", () => {
     const html = render({}, true);
     expectIncludesAll(html, ["No default", 'value="1"', 'value="0"']);
   });
 
-  test("shows an error above the form when one is given", () => {
+  it("shows an error above the form when one is given", () => {
     const html = adminListingDefaultsPage(OWNER_SESSION, {}, true, "", "Nope");
     assertStringIncludes(html, "Nope");
   });
 
-  test("shows a success message when one is given", () => {
+  it("shows a success message when one is given", () => {
     const html = adminListingDefaultsPage(
       OWNER_SESSION,
       {},

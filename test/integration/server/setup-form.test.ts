@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
@@ -66,7 +66,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       await createTestDb();
     });
 
-    test("GET /setup/ shows setup page", async () => {
+    it("GET /setup/ shows setup page", async () => {
       await assertPublicHtml(
         "/setup/",
         "Initial setup",
@@ -76,11 +76,11 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       );
     });
 
-    test("GET /setup (without trailing slash) shows setup page", async () => {
+    it("GET /setup (without trailing slash) shows setup page", async () => {
       await assertPublicHtml("/setup", "Initial setup");
     });
 
-    test("POST /setup/ with valid data completes setup", async () => {
+    it("POST /setup/ with valid data completes setup", async () => {
       const response = await submitSetupFormWithDefaults({ country: "US" });
       expectRedirect(response, /^\/setup\/complete$/);
     });
@@ -92,7 +92,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         "wrong-token-in-form",
       ],
     ] as const) {
-      test(label, async () => {
+      it(label, async () => {
         const response = await handleRequest(
           mockFormRequest("/setup/", {
             adminPassword: "mypassword123",
@@ -137,7 +137,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         "must accept the Data controller agreement",
       ],
     ] as const) {
-      test(label, async () => {
+      it(label, async () => {
         const response = await submitSetupFormWithDefaults(overrides);
         await expectFlashRedirect(
           "/setup/",
@@ -147,12 +147,12 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       });
     }
 
-    test("POST /setup/ normalizes lowercase country to uppercase", async () => {
+    it("POST /setup/ normalizes lowercase country to uppercase", async () => {
       const response = await submitSetupFormWithDefaults({ country: "us" });
       expectRedirect(response, /^\/setup\/complete$/);
     });
 
-    test("PUT /setup/ redirects to /setup/ (unsupported method)", async () => {
+    it("PUT /setup/ redirects to /setup/ (unsupported method)", async () => {
       const response = await awaitTestRequest("/setup/", { method: "PUT" });
       expectRedirect(response, /^\/setup$/);
     });
@@ -164,17 +164,17 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         "/setup",
       ],
     ] as const) {
-      test(title, async () => {
+      it(title, async () => {
         await expectSetupViaBrowser(`http://localhost${path}`);
       });
     }
 
-    test("GET /setup/complete redirects to setup when not yet complete", async () => {
+    it("GET /setup/complete redirects to setup when not yet complete", async () => {
       const response = await handleRequest(mockRequest("/setup/complete"));
       expectRedirect(response, /^\/setup\/$/);
     });
 
-    test("logs activity when setup is completed", async () => {
+    it("logs activity when setup is completed", async () => {
       await submitSetupFormWithDefaults({ country: "US" });
       await reloginAsAdmin("mypassword123");
       const logs = await getAllActivityLog();
@@ -183,19 +183,19 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("POST /setup/ with empty country defaults to GB", async () => {
+    it("POST /setup/ with empty country defaults to GB", async () => {
       const response = await submitSetupFormWithDefaults({ country: "" });
       expectRedirect(response, /^\/setup\/complete$/);
     });
   });
 
   describe("when setup already complete", () => {
-    test("GET /setup/ redirects to home", async () => {
+    it("GET /setup/ redirects to home", async () => {
       const response = await handleRequest(mockRequest("/setup/"));
       expectRedirect(response, /^\/$/);
     });
 
-    test("POST /setup/ redirects to home", async () => {
+    it("POST /setup/ redirects to home", async () => {
       const response = await handleRequest(
         mockFormRequest("/setup/", {
           adminPassword: "newpassword123",
@@ -206,7 +206,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       expectRedirect(response, /^\/$/);
     });
 
-    test("GET /setup/complete shows success page when setup is done", async () => {
+    it("GET /setup/complete shows success page when setup is done", async () => {
       await assertPublicHtml(
         "/setup/complete",
         "Setup complete",

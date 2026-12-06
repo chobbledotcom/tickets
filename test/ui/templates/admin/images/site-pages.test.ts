@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
@@ -32,7 +32,7 @@ describeWithEnv(
   { db: true, storage: "cdn" },
   () => {
     describe("POST /admin/site/pages/:id/images", () => {
-      test("sets an ordered image collection on a page and bounces to the images tab", async () => {
+      it("sets an ordered image collection on a page and bounces to the images tab", async () => {
         const page = await makePage("Illustrated page", "illus");
         const first = await makeImage("First page image");
         const second = await makeImage("Second page image");
@@ -63,7 +63,7 @@ describeWithEnv(
         ]);
       });
 
-      test("404s for a missing page id", async () => {
+      it("404s for a missing page id", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
         const response = await handleRequest(
@@ -78,7 +78,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/site/pages/:id/images/upload", () => {
-      test("uploads a new image and appends it to the page", async () => {
+      it("uploads a new image and appends it to the page", async () => {
         const page = await makePage("Upload page", "uploadp");
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
@@ -104,7 +104,7 @@ describeWithEnv(
     });
 
     describe("the images tab", () => {
-      test("renders the shared image panel for the page", async () => {
+      it("renders the shared image panel for the page", async () => {
         const page = await makePage("Panel page", "panelp");
         const cookie = await testCookie();
         const html = await expectHtmlResponse(
@@ -127,7 +127,7 @@ describeWithEnv(
       const GATED =
         "This image is used by public site content — only site editors can manage it.";
 
-      test("a site editor sees a page target and can link an image to it", async () => {
+      it("a site editor sees a page target and can link an image to it", async () => {
         const page = await makePage("Linkable page", "linkp");
         const image = await makeImage("Site image");
         const cookie = await testCookie();
@@ -167,7 +167,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a manager sees no page targets and cannot edit a page-linked image", async () => {
+      it("a manager sees no page targets and cannot edit a page-linked image", async () => {
         const page = await makePage("Guarded page", "guardp");
         const image = await makeImage("Guarded image");
         await appendImageToItem(image.id, {

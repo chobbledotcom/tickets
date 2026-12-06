@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import {
@@ -39,7 +39,7 @@ const requestForType = (type: string | null): Request =>
   );
 
 describe("LISTING_FILTERS", () => {
-  test("lists all four filter values in canonical order", () => {
+  it("lists all four filter values in canonical order", () => {
     expect(LISTING_FILTERS).toEqual([
       "all",
       "standard",
@@ -50,7 +50,7 @@ describe("LISTING_FILTERS", () => {
 });
 
 describe("listingFilterLabel", () => {
-  test("maps each filter value to its exact human label", () => {
+  it("maps each filter value to its exact human label", () => {
     expect(listingFilterLabel("all")).toBe("All");
     expect(listingFilterLabel("standard")).toBe("Standard");
     expect(listingFilterLabel("daily")).toBe("Daily");
@@ -59,25 +59,25 @@ describe("listingFilterLabel", () => {
 });
 
 describe("isListingFilter", () => {
-  test("accepts each valid filter value", () => {
+  it("accepts each valid filter value", () => {
     for (const f of LISTING_FILTERS) {
       expect(isListingFilter(f)).toBe(true);
     }
   });
 
-  test("rejects a non-filter string", () => {
+  it("rejects a non-filter string", () => {
     expect(isListingFilter("weekly")).toBe(false);
     expect(isListingFilter("")).toBe(false);
     expect(isListingFilter("ALL")).toBe(false);
   });
 
-  test("rejects null", () => {
+  it("rejects null", () => {
     expect(isListingFilter(null)).toBe(false);
   });
 });
 
 describe("listingTypeFromRequest", () => {
-  test("returns the ?type= value when it is a valid filter", () => {
+  it("returns the ?type= value when it is a valid filter", () => {
     expect(listingTypeFromRequest(requestForType("daily"))).toBe("daily");
     expect(listingTypeFromRequest(requestForType("standard"))).toBe("standard");
     expect(listingTypeFromRequest(requestForType("purchase-only"))).toBe(
@@ -86,26 +86,26 @@ describe("listingTypeFromRequest", () => {
     expect(listingTypeFromRequest(requestForType("all"))).toBe("all");
   });
 
-  test("defaults to 'all' when ?type= is an unknown value", () => {
+  it("defaults to 'all' when ?type= is an unknown value", () => {
     expect(listingTypeFromRequest(requestForType("weekly"))).toBe("all");
   });
 
-  test("defaults to 'all' when ?type= is absent", () => {
+  it("defaults to 'all' when ?type= is absent", () => {
     expect(listingTypeFromRequest(requestForType(null))).toBe("all");
   });
 });
 
 describe("listingCategory", () => {
-  test("is 'purchase-only' whenever purchase_only is set, regardless of type", () => {
+  it("is 'purchase-only' whenever purchase_only is set, regardless of type", () => {
     expect(listingCategory(listing(true, "standard"))).toBe("purchase-only");
     expect(listingCategory(listing(true, "daily"))).toBe("purchase-only");
   });
 
-  test("is 'daily' for a non-purchase daily listing", () => {
+  it("is 'daily' for a non-purchase daily listing", () => {
     expect(listingCategory(listing(false, "daily"))).toBe("daily");
   });
 
-  test("is 'standard' for a non-purchase standard listing", () => {
+  it("is 'standard' for a non-purchase standard listing", () => {
     expect(listingCategory(listing(false, "standard"))).toBe("standard");
   });
 });
@@ -117,28 +117,28 @@ describe("filterListingsByType", () => {
     listing(true, "standard"),
   ];
 
-  test("'all' passes every listing through", () => {
+  it("'all' passes every listing through", () => {
     expect(filterListingsByType("all")(listings)).toEqual(listings);
   });
 
-  test("'all' returns a fresh array, not the input reference", () => {
+  it("'all' returns a fresh array, not the input reference", () => {
     const result = filterListingsByType("all")(listings);
     expect(result).not.toBe(listings);
   });
 
-  test("'standard' keeps only non-purchase standard listings", () => {
+  it("'standard' keeps only non-purchase standard listings", () => {
     expect(filterListingsByType("standard")(listings)).toEqual([
       listing(false, "standard"),
     ]);
   });
 
-  test("'daily' keeps only non-purchase daily listings", () => {
+  it("'daily' keeps only non-purchase daily listings", () => {
     expect(filterListingsByType("daily")(listings)).toEqual([
       listing(false, "daily"),
     ]);
   });
 
-  test("'purchase-only' keeps only purchase-only listings", () => {
+  it("'purchase-only' keeps only purchase-only listings", () => {
     expect(filterListingsByType("purchase-only")(listings)).toEqual([
       listing(true, "standard"),
     ]);
@@ -148,7 +148,7 @@ describe("filterListingsByType", () => {
 describe("renderTypeFilter", () => {
   const href = (f: ListingFilter): string => `/admin/listings?type=${f}`;
 
-  test("renders 'all' plus only the present categories, in canonical order", () => {
+  it("renders 'all' plus only the present categories, in canonical order", () => {
     const html = renderTypeFilter("all", ["daily", "standard"], href);
     expect(html).toBe(
       '<div class="table-actions">Showing: ' +
@@ -159,7 +159,7 @@ describe("renderTypeFilter", () => {
     );
   });
 
-  test("bolds the active option and links the rest via hrefFor", () => {
+  it("bolds the active option and links the rest via hrefFor", () => {
     const html = renderTypeFilter("daily", ["standard", "daily"], href);
     expect(html).toBe(
       '<div class="table-actions">Showing: ' +
@@ -170,7 +170,7 @@ describe("renderTypeFilter", () => {
     );
   });
 
-  test("omits categories that are not present", () => {
+  it("omits categories that are not present", () => {
     const html = renderTypeFilter("all", ["standard"], href);
     expect(html).toBe(
       '<div class="table-actions">Showing: ' +
@@ -182,7 +182,7 @@ describe("renderTypeFilter", () => {
     assert(!html.includes("No check-in"));
   });
 
-  test("does not duplicate 'All' when 'all' is itself passed in categories", () => {
+  it("does not duplicate 'All' when 'all' is itself passed in categories", () => {
     const html = renderTypeFilter("standard", ["all", "standard"], href);
     expect(html).toBe(
       '<div class="table-actions">Showing: ' +
@@ -195,14 +195,14 @@ describe("renderTypeFilter", () => {
     expect(html.match(/type=all/g)).toHaveLength(1);
   });
 
-  test("offers only 'All' when no categories are present", () => {
+  it("offers only 'All' when no categories are present", () => {
     const html = renderTypeFilter("all", [], href);
     expect(html).toBe(
       '<div class="table-actions">Showing: <strong><u>All</u></strong></div>',
     );
   });
 
-  test("renders all four options with 'purchase-only' labelled 'No check-in'", () => {
+  it("renders all four options with 'purchase-only' labelled 'No check-in'", () => {
     const html = renderTypeFilter(
       "purchase-only",
       ["standard", "daily", "purchase-only"],
@@ -232,38 +232,38 @@ const requestForGroup = (group: string | null): Request =>
   );
 
 describe("readChosenId", () => {
-  test("keeps an id the page offers", () => {
+  it("keeps an id the page offers", () => {
     expect(readChosenId(GROUPS, "2")).toBe(2);
   });
 
-  test("falls back to all groups for an unknown id", () => {
+  it("falls back to all groups for an unknown id", () => {
     expect(readChosenId(GROUPS, "999999")).toBe(null);
   });
 
-  test("falls back to all groups for a malformed id", () => {
+  it("falls back to all groups for a malformed id", () => {
     expect(readChosenId(GROUPS, "2x")).toBe(null);
     expect(readChosenId(GROUPS, "-1")).toBe(null);
   });
 
-  test("falls back to all groups when no address value is present", () => {
+  it("falls back to all groups when no address value is present", () => {
     expect(readChosenId(GROUPS, null)).toBe(null);
   });
 
-  test("offers nothing when the site stores no groups", () => {
+  it("offers nothing when the site stores no groups", () => {
     expect(readChosenId([], "2")).toBe(null);
   });
 });
 
 describe("groupIdFromRequest", () => {
-  test("reads the ?group= filter the pages share", () => {
+  it("reads the ?group= filter the pages share", () => {
     expect(groupIdFromRequest(requestForGroup("1"), GROUPS)).toBe(1);
   });
 
-  test("answers all groups when the address names none", () => {
+  it("answers all groups when the address names none", () => {
     expect(groupIdFromRequest(requestForGroup(null), GROUPS)).toBe(null);
   });
 
-  test("answers all groups for a deleted group id", () => {
+  it("answers all groups for a deleted group id", () => {
     expect(groupIdFromRequest(requestForGroup("7"), GROUPS)).toBe(null);
   });
 });
@@ -271,23 +271,23 @@ describe("groupIdFromRequest", () => {
 describe("intersectListingIds", () => {
   const members = new Set([1, 2]);
 
-  test("stays open when neither side restricts", () => {
+  it("stays open when neither side restricts", () => {
     expect(intersectListingIds(null, null)).toBe(null);
   });
 
-  test("keeps the member ids when only the group restricts", () => {
+  it("keeps the member ids when only the group restricts", () => {
     expect(intersectListingIds(null, members)).toEqual([1, 2]);
   });
 
-  test("keeps the chosen listings when only they restrict", () => {
+  it("keeps the chosen listings when only they restrict", () => {
     expect(intersectListingIds([3], null)).toEqual([3]);
   });
 
-  test("keeps only the chosen listings inside the group", () => {
+  it("keeps only the chosen listings inside the group", () => {
     expect(intersectListingIds([2, 3], members)).toEqual([2]);
   });
 
-  test("keeps nothing when the chosen listings sit outside the group", () => {
+  it("keeps nothing when the chosen listings sit outside the group", () => {
     expect(intersectListingIds([3], new Set())).toEqual([]);
   });
 });
@@ -296,7 +296,7 @@ describe("renderGroupFilter", () => {
   const href = (groupId: number | null): string =>
     groupId === null ? "/admin/listings" : `/admin/listings?group=${groupId}`;
 
-  test("renders All groups plus one entry per stored group, by name", () => {
+  it("renders All groups plus one entry per stored group, by name", () => {
     const html = renderGroupFilter(null, GROUPS, href);
     expect(html).toBe(
       '<div class="table-actions">Group: ' +
@@ -307,7 +307,7 @@ describe("renderGroupFilter", () => {
     );
   });
 
-  test("bolds the active group and links the rest", () => {
+  it("bolds the active group and links the rest", () => {
     const html = renderGroupFilter(2, GROUPS, href);
     expect(html).toBe(
       '<div class="table-actions">Group: ' +
@@ -318,7 +318,7 @@ describe("renderGroupFilter", () => {
     );
   });
 
-  test("escapes a group name that carries HTML", () => {
+  it("escapes a group name that carries HTML", () => {
     const html = renderGroupFilter(
       null,
       [{ id: 4, name: "<img src=x onerror=alert(1)>" }],
@@ -328,7 +328,7 @@ describe("renderGroupFilter", () => {
     assert(!html.includes("<img"));
   });
 
-  test("renders nothing when the site stores no groups", () => {
+  it("renders nothing when the site stores no groups", () => {
     expect(renderGroupFilter(null, [], href)).toBe("");
   });
 });

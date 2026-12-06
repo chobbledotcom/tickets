@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -33,7 +33,7 @@ const missing = { kind: "not-found" } as const;
 const notFoundAnswer = [404, { error: "Widget not found" }];
 
 describeWithEnv("the record API handlers", { db: true }, () => {
-  test("the list answers every row through one hydration and its extras", async () => {
+  it("the list answers every row through one hydration and its extras", async () => {
     const seen: number[][] = [];
     const levels: string[] = [];
     const routes = widgetRoutes({
@@ -60,7 +60,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(levels).toEqual(["owner"]);
   });
 
-  test("a list with no hooks answers the stored rows", async () => {
+  it("a list with no hooks answers the stored rows", async () => {
     const response = await callRoute(widgetRoutes(), "GET /api/admin/widgets");
 
     expect(await answerOf(response)).toEqual([
@@ -74,7 +74,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     ]);
   });
 
-  test("a read hydrates, strips, and projects its row", async () => {
+  it("a read hydrates, strips, and projects its row", async () => {
     const seen: number[][] = [];
     const projected: [Record<string, unknown>, string][] = [];
     const routes = widgetRoutes({
@@ -102,7 +102,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(projected).toEqual([[{ id: 2, tag: "read" }, "owner"]]);
   });
 
-  test("a hydration that skips a row leaves the row as stored", async () => {
+  it("a hydration that skips a row leaves the row as stored", async () => {
     const routes = widgetRoutes({
       hydrate: () => Promise.resolve(new Map([[5, { tag: "other" }]])),
     });
@@ -120,7 +120,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     ]);
   });
 
-  test("a read of a missing row answers 404", async () => {
+  it("a read of a missing row answers 404", async () => {
     const response = await callRoute(
       widgetRoutes(),
       "GET /api/admin/widgets/:widgetId",
@@ -131,7 +131,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(await answerOf(response)).toEqual(notFoundAnswer);
   });
 
-  test("a create answers 201 with the row its write hydration builds", async () => {
+  it("a create answers 201 with the row its write hydration builds", async () => {
     const calls = newCalls();
     const sessions: (string | undefined)[] = [];
     const routes = widgetRoutes(
@@ -159,7 +159,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(sessions).toEqual(["null:owner"]);
   });
 
-  test("a create body the schema refuses never reaches the mapper", async () => {
+  it("a create body the schema refuses never reaches the mapper", async () => {
     const calls = newCalls();
     const response = await callRoute(
       widgetRoutes({}, {}, calls),
@@ -174,7 +174,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(calls.create).toEqual([]);
   });
 
-  test("a mapper refusal answers 400 and writes nothing", async () => {
+  it("a mapper refusal answers 400 and writes nothing", async () => {
     const calls = newCalls();
     const routes = widgetRoutes(
       { toCreateInput: () => errorResult("Bad widget") },
@@ -190,7 +190,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(calls.create).toEqual([]);
   });
 
-  test("an update with no schema maps the raw body against the stored row", async () => {
+  it("an update with no schema maps the raw body against the stored row", async () => {
     const calls = newCalls();
     const existing: [Row, string | undefined][] = [];
     const routes = widgetRoutes(
@@ -223,7 +223,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     ["create", "POST /api/admin/widgets", undefined],
     ["update", "PUT /api/admin/widgets/:widgetId", 1],
   ] as const) {
-    test(`a refused ${verb} answers 400 and a vanished one 404`, async () => {
+    it(`a refused ${verb} answers 400 and a vanished one 404`, async () => {
       const send = (verdicts: Verdicts) =>
         callRoute(widgetRoutes({}, verdicts), key, { name: "New" }, id);
 

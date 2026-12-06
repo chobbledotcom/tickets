@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
@@ -35,7 +35,7 @@ const openedAgents = async (): Promise<{ id: number; name: string }[]> =>
 const addAgent = (name: string) => records.logistics_agents.insert({ name });
 
 describeWithEnv("db > record table", { db: true }, () => {
-  test("insert seals each value and gives back the decoded row", async () => {
+  it("insert seals each value and gives back the decoded row", async () => {
     const row = await addAgent("Van one");
 
     expect(row).toEqual({ id: 1, name: "Van one" });
@@ -46,7 +46,7 @@ describeWithEnv("db > record table", { db: true }, () => {
 
   // The id comes back from the row that the INSERT wrote, so it needs no
   // help from the optional lastInsertRowid, which some drivers leave out.
-  test("insert takes the id from the row that the insert gave back", async () => {
+  it("insert takes the id from the row that the insert gave back", async () => {
     await addAgent("First");
     const realExecute = getDb().execute.bind(getDb());
     using _execute = stub(getDb(), "execute", async (...args) => {
@@ -59,7 +59,7 @@ describeWithEnv("db > record table", { db: true }, () => {
     expect(await addAgent("Second")).toEqual({ id: 2, name: "Second" });
   });
 
-  test("insert throws when the insert gives back no row", async () => {
+  it("insert throws when the insert gives back no row", async () => {
     using _execute = stub(getDb(), "execute", () =>
       Promise.resolve(emptyResultSet()),
     );
@@ -69,7 +69,7 @@ describeWithEnv("db > record table", { db: true }, () => {
     );
   });
 
-  test("an insert statement with a false condition writes no row", async () => {
+  it("an insert statement with a false condition writes no row", async () => {
     const result = await execute(
       await records.logistics_agents.insertStatement(
         { name: "Skipped" },
@@ -81,7 +81,7 @@ describeWithEnv("db > record table", { db: true }, () => {
     expect(await storedNames()).toEqual([]);
   });
 
-  test("update seals the change and gives back the decoded row", async () => {
+  it("update seals the change and gives back the decoded row", async () => {
     const first = await addAgent("Before");
     const other = await addAgent("Other");
 
@@ -94,20 +94,20 @@ describeWithEnv("db > record table", { db: true }, () => {
     ]);
   });
 
-  test("update gives null when no row has the id", async () => {
+  it("update gives null when no row has the id", async () => {
     expect(
       await records.logistics_agents.update(99, { name: "Ghost" }),
     ).toBeNull();
   });
 
-  test("update with no named change reads the row as it is", async () => {
+  it("update with no named change reads the row as it is", async () => {
     const row = await addAgent("Kept");
 
     expect(await records.logistics_agents.update(row.id, {})).toEqual(row);
     expect(await openedAgents()).toEqual([row]);
   });
 
-  test("an update statement with a false guard changes no row", async () => {
+  it("an update statement with a false guard changes no row", async () => {
     const row = await addAgent("Guarded");
     const result = await execute(
       await records.logistics_agents.updateStatement(
@@ -121,7 +121,7 @@ describeWithEnv("db > record table", { db: true }, () => {
     expect(await openedAgents()).toEqual([{ id: row.id, name: "Guarded" }]);
   });
 
-  test("find and findPrimary give the decoded row, or null", async () => {
+  it("find and findPrimary give the decoded row, or null", async () => {
     const row = await addAgent("Found");
 
     expect(await records.logistics_agents.find(row.id)).toEqual(row);
@@ -130,14 +130,14 @@ describeWithEnv("db > record table", { db: true }, () => {
     expect(await records.logistics_agents.findPrimary(row.id + 1)).toBeNull();
   });
 
-  test("has tells whether a row has the id", async () => {
+  it("has tells whether a row has the id", async () => {
     const row = await addAgent("Here");
 
     expect(await records.logistics_agents.has(row.id)).toBe(true);
     expect(await records.logistics_agents.has(row.id + 1)).toBe(false);
   });
 
-  test("existsOn tells whether a read on an open transaction has a row", async () => {
+  it("existsOn tells whether a read on an open transaction has a row", async () => {
     const row = await addAgent("Here");
 
     expect(
@@ -148,7 +148,7 @@ describeWithEnv("db > record table", { db: true }, () => {
     ).toEqual([true, false]);
   });
 
-  test("delete removes only the row with the id", async () => {
+  it("delete removes only the row with the id", async () => {
     const gone = await addAgent("Gone");
     const kept = await addAgent("Kept");
 
@@ -159,7 +159,7 @@ describeWithEnv("db > record table", { db: true }, () => {
 });
 
 describe("db > record table > values from an input", () => {
-  test("rowValuesOf takes each key that is a field of the table", () => {
+  it("rowValuesOf takes each key that is a field of the table", () => {
     expect(
       rowValuesOf(tables.holidays, {
         endDate: "2026-01-02",
@@ -170,14 +170,14 @@ describe("db > record table > values from an input", () => {
     ).toEqual({ endDate: "2026-01-02", name: "New year" });
   });
 
-  test("newRecordOf adds the created time where the table has it", () => {
+  it("newRecordOf adds the created time where the table has it", () => {
     const values = newRecordOf(tables.news_posts)({ name: "Post" });
 
     expect(Object.keys(values).sort()).toEqual(["created", "name"]);
     expect(Number.isNaN(Date.parse(String(values.created)))).toBe(false);
   });
 
-  test("newRecordOf puts the field defaults, by field, under the input values", () => {
+  it("newRecordOf puts the field defaults, by field, under the input values", () => {
     expect(
       newRecordOf(tables.holidays, [
         { default: "Default name", key: "name", kind: "price" },

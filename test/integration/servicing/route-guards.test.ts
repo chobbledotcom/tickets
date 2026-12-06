@@ -15,7 +15,7 @@
  *     servicing loaders default to `kind='servicing'`.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -35,18 +35,18 @@ describeWithEnv(
   "servicing §9 — single-record route guards",
   { db: true },
   () => {
-    test("every customer (attendee) route 404s for a servicing id", async () => {
+    it("every customer (attendee) route 404s for a servicing id", async () => {
       const { id, listing } = await createServicingHold();
       await assertServicingId404sEverywhere(id, listing.id);
     });
 
-    test("/admin/servicing/:id 404s for a normal attendee id (servicing loads only kind='servicing')", async () => {
+    it("/admin/servicing/:id 404s for a normal attendee id (servicing loads only kind='servicing')", async () => {
       const { attendee } = await createRealAttendee();
       const { cookie } = await getTestSession();
       await assertAdmin404(`/admin/servicing/${attendee.id}`, cookie);
     });
 
-    test("control: the attendee edit page 200s for a normal attendee id", async () => {
+    it("control: the attendee edit page 200s for a normal attendee id", async () => {
       const { attendee } = await createRealAttendee();
       const { cookie } = await getTestSession();
       const { awaitTestRequest } = await import("#test-utils/mocks.ts");
@@ -58,7 +58,7 @@ describeWithEnv(
       response.body?.cancel();
     });
 
-    test("merge POST is rejected when either id is servicing (guarded at the action)", async () => {
+    it("merge POST is rejected when either id is servicing (guarded at the action)", async () => {
       const servicing = await createServicingHold();
       const { attendee: real } = await createRealAttendee();
       const { response } = await adminFormPost(
@@ -75,7 +75,7 @@ describeWithEnv(
   "servicing §9 — mutation routes fail closed (404) for stale ids",
   { db: true },
   () => {
-    test("POST /admin/servicing/:id/delete redirects to the dashboard on success", async () => {
+    it("POST /admin/servicing/:id/delete redirects to the dashboard on success", async () => {
       const { id } = await createServicingHold();
       const { response } = await adminFormPost(
         `/admin/servicing/${id}/delete`,
@@ -85,7 +85,7 @@ describeWithEnv(
       expect(await getServicingEvent(id)).toBeNull();
     });
 
-    test("POST /admin/servicing/:id/duplicate redirects to the copy on success", async () => {
+    it("POST /admin/servicing/:id/duplicate redirects to the copy on success", async () => {
       const { id, listing } = await createServicingHold({ name: "Original" });
       const { response } = await adminFormPost(
         `/admin/servicing/${id}/duplicate`,
@@ -106,7 +106,7 @@ describeWithEnv(
       expect(firstBooking!.listingId).toBe(listing.id);
     });
 
-    test("POST /admin/servicing/:id/cost/:costId 404s for a missing cost id", async () => {
+    it("POST /admin/servicing/:id/cost/:costId 404s for a missing cost id", async () => {
       const { id, listing } = await createServicingHold();
       const { response } = await adminFormPost(
         `/admin/servicing/${id}/cost/999999`,
@@ -124,7 +124,7 @@ describeWithEnv(
       expect(await listingCostOf(listing.id)).toBe(0);
     });
 
-    test("POST /admin/servicing/:id/cost/:costId 404s for a cost belonging to another event", async () => {
+    it("POST /admin/servicing/:id/cost/:costId 404s for a cost belonging to another event", async () => {
       const heldListing = await createTestListing({
         maxAttendees: 10,
         name: "Held Listing",
@@ -160,7 +160,7 @@ describeWithEnv(
       expect(await listingCostOf(heldListing.id)).toBe(9000);
     });
 
-    test("POST /admin/servicing/:id/cost/:costId 404s for a cost from a different event on the SAME listing", async () => {
+    it("POST /admin/servicing/:id/cost/:costId 404s for a cost from a different event on the SAME listing", async () => {
       // Regression guard: two events that both hold the same listing. A cost
       // recorded against event A must not be editable through event B's route,
       // even though B also holds the listing. The old listing-membership check

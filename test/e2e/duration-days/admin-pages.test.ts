@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import {
   expectFlashRedirect,
@@ -44,7 +44,7 @@ describeWithEnv("e2e: multi-day bookings — admin pages", { db: true }, () => {
      * the same rule in the organiser's terms; this owns the direct coverage
      * of the branch, which a Cucumber journey may never be the only cover of.
      */
-    test("editing a daily listing without changing duration leaves ranges and log alone", async () => {
+    it("editing a daily listing without changing duration leaves ranges and log alone", async () => {
       const listing = await createDailyTestListing({
         durationDays: 2,
         maxAttendees: 10,
@@ -74,7 +74,7 @@ describeWithEnv("e2e: multi-day bookings — admin pages", { db: true }, () => {
      * rule in the customer's terms; this owns the direct coverage of the branch,
      * which a Cucumber journey may never be the only cover of.
      */
-    test("a customisable listing's stored ranges survive a change to its maximum", async () => {
+    it("a customisable listing's stored ranges survive a change to its maximum", async () => {
       const listing = await createDailyTestListing({
         customisableDays: true,
         dayPrices: { 1: 1000, 2: 1800 },

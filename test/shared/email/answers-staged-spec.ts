@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type * as Answers from "#shared/email/answers.ts";
 import type { EmailEntry } from "#shared/email.ts";
@@ -71,7 +71,7 @@ export const registerStagedAnswerTests = ({
       displayType: "free_text",
     });
 
-    test("merges free-text answers with choice answers in question order", () => {
+    it("merges free-text answers with choice answers in question order", () => {
       const entry = makeTestEntry({ id: 101 }, { id: 7 });
       const lines = orderAnswerLines(
         [entry],
@@ -90,7 +90,7 @@ export const registerStagedAnswerTests = ({
       ]);
     });
 
-    test("asks an assign-all question on every listing", () => {
+    it("asks an assign-all question on every listing", () => {
       const entry = makeTestEntry({ id: 999 }, { id: 7 });
       const lines = orderAnswerLines(
         [entry],
@@ -106,7 +106,7 @@ export const registerStagedAnswerTests = ({
       ]);
     });
 
-    test("shows each line answer under its listing's entry, named by its line and ticket", () => {
+    it("shows each line answer under its listing's entry, named by its line and ticket", () => {
       const discoA = makeTestEntry({ id: 101 }, { id: 7 });
       const discoB = makeTestEntry({ id: 102 }, { id: 7 });
       const lines = orderAnswerLines(
@@ -149,7 +149,7 @@ export const registerStagedAnswerTests = ({
       expect(eachAnswerOnce(forDiscoA)).toHaveLength(2);
     });
 
-    test("omits a free-text question when no text was held for it", () => {
+    it("omits a free-text question when no text was held for it", () => {
       const entry = makeTestEntry({ id: 101 }, { id: 7 });
       const lines = orderAnswerLines(
         [entry],
@@ -181,7 +181,7 @@ export const registerStagedAnswerTests = ({
       return entries.map((entry) => lines.get(entryKey(entry)));
     };
 
-    test("keeps a child's answers apart for its two parents", () => {
+    it("keeps a child's answers apart for its two parents", () => {
       const entry = makeTestEntry({ id: 101 }, { id: 7 });
       const entries = [102, 103].map((parent_listing_id) => ({
         ...entry,
@@ -200,7 +200,7 @@ export const registerStagedAnswerTests = ({
       ]);
     });
 
-    test("keeps a package row's answers apart from a plain row of the same listing", () => {
+    it("keeps a package row's answers apart from a plain row of the same listing", () => {
       const [plain, packaged] = pupilLines(
         [
           makeTestEntry({ id: 101 }, { id: 7, package_group_id: 0 }),
@@ -233,7 +233,7 @@ export const registerStagedAnswerTests = ({
       ]);
     });
 
-    test("leaves a held booking text out of a line question's lines", () => {
+    it("leaves a held booking text out of a line question's lines", () => {
       const [lines] = pupilLines(
         [makeTestEntry({ id: 101 }, { id: 7 })],
         new Map([
@@ -251,7 +251,7 @@ export const registerStagedAnswerTests = ({
       ]);
     });
 
-    test("keeps the answers of one slot on two dates apart", () => {
+    it("keeps the answers of one slot on two dates apart", () => {
       const texts = heldFreeTexts(
         [],
         [
@@ -271,7 +271,7 @@ export const registerStagedAnswerTests = ({
       expect(answered).toEqual([["Sam"], ["Ben"]]);
     });
 
-    test("gives the answer of a row with no date to the entry with no date", () => {
+    it("gives the answer of a row with no date to the entry with no date", () => {
       const answered = pupilLines(
         [
           makeTestEntry({ id: 101 }, { date: "2026-09-07", id: 7 }),

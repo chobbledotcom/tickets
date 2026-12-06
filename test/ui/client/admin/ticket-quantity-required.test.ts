@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initTicketQuantityRequired } from "#src/ui/client/admin/ticket-quantity-required.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
@@ -22,7 +22,7 @@ describe("ticket quantity required", () => {
     };
   };
 
-  test("leaves forms without ticket quantities unchanged", () => {
+  it("leaves forms without ticket quantities unchanged", () => {
     const { form, submit } = setupForm('<form id="other"></form>');
     const event = submit();
 
@@ -30,7 +30,7 @@ describe("ticket quantity required", () => {
     expect(form.querySelector("[role=alert]")).toBeNull();
   });
 
-  test("allows submission when any ticket quantity is positive", () => {
+  it("allows submission when any ticket quantity is positive", () => {
     const { form, submit, window } = setupForm(`
       <form>
         <input name="quantity1" value="invalid">
@@ -46,7 +46,7 @@ describe("ticket quantity required", () => {
     expect(form.querySelector("[role=alert]")).toBeNull();
   });
 
-  test("allows submission when a package quantity is positive", () => {
+  it("allows submission when a package quantity is positive", () => {
     const { form, submit } = setupForm(`
       <form>
         <select name="quantity1"><option selected value="0">0</option></select>
@@ -60,7 +60,7 @@ describe("ticket quantity required", () => {
     expect(form.querySelector("[role=alert]")).toBeNull();
   });
 
-  test("allows leading-zero quantities accepted by the server", () => {
+  it("allows leading-zero quantities accepted by the server", () => {
     const { form, submit } = setupForm(`
       <form><input name="quantity1" value="01"></form>
     `);
@@ -71,7 +71,7 @@ describe("ticket quantity required", () => {
     expect(form.querySelector("[role=alert]")).toBeNull();
   });
 
-  test("blocks malformed ticket quantities", () => {
+  it("blocks malformed ticket quantities", () => {
     const { form, submit, window } = setupForm(`
       <form>
         <input name="quantity1" value="1invalid">
@@ -88,7 +88,7 @@ describe("ticket quantity required", () => {
     );
   });
 
-  test("blocks submission and shows one error when no tickets are selected", () => {
+  it("blocks submission and shows one error when no tickets are selected", () => {
     const { form, submit, window } = setupForm(`
       <form>
         <p>Tickets</p>
@@ -115,7 +115,7 @@ describe("ticket quantity required", () => {
     expect(scrollCount).toBe(2);
   });
 
-  test("recreates a removed error after another invalid submission", () => {
+  it("recreates a removed error after another invalid submission", () => {
     const { form, submit, window } = setupForm(`
       <form><select name="quantity1"><option selected value="0">0</option></select></form>
     `);

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { dateToRange } from "#db/capacity.ts";
 import {
   addDemandToBucket,
@@ -56,19 +56,19 @@ describe("buildCartCapacitySql", () => {
     listingDemand: listing,
   });
 
-  test("no demand at all trivially fits", () => {
+  it("no demand at all trivially fits", () => {
     expect(buildCartCapacitySql(demandWith(new Map()))).toEqual(
       sql`SELECT 1 AS fits`,
     );
   });
 
-  test("an empty bucket produces no clause", () => {
+  it("an empty bucket produces no clause", () => {
     expect(
       buildCartCapacitySql(demandWith(new Map([[LISTING, bucket([], 0)]]))),
     ).toEqual(sql`SELECT 1 AS fits`);
   });
 
-  test("date-less listing demand checks the running total against the cap", () => {
+  it("date-less listing demand checks the running total against the cap", () => {
     const { sql, args } = buildCartCapacitySql(
       demandWith(new Map([[LISTING, bucket([], QTY)]])),
     );
@@ -80,14 +80,14 @@ describe("buildCartCapacitySql", () => {
     ]);
   });
 
-  test("a single remaining unit of demand still gets its clause", () => {
+  it("a single remaining unit of demand still gets its clause", () => {
     const { sql } = buildCartCapacitySql(
       demandWith(new Map([[LISTING, bucket([], 1)]])),
     );
     assertStringIncludes(sql, "+ 1 <=");
   });
 
-  test("a single undated unit on either demand component gets its clause", () => {
+  it("a single undated unit on either demand component gets its clause", () => {
     // One undated unit is undated demand: the bucket must not silently
     // produce no clause at exactly one, on the every-day side or on the
     // date-less side of a per-date listing.
@@ -114,7 +114,7 @@ describe("buildCartCapacitySql", () => {
     }
   });
 
-  test("the undated clause reads the running total as of the last date-less line, not the whole bucket", () => {
+  it("the undated clause reads the running total as of the last date-less line, not the whole bucket", () => {
     // A two-day dated unit bumps the running total once, and a date-less
     // unit after it reads that total — not the dated unit once per occupied
     // day. The whole bucket would say 5; the undated statements see 3.
@@ -141,7 +141,7 @@ describe("buildCartCapacitySql", () => {
     assert(!sql.includes("+ 5 <="));
   });
 
-  test("per-day listing demand is one clause carrying a VALUES row per day", () => {
+  it("per-day listing demand is one clause carrying a VALUES row per day", () => {
     const other = dateToRange("2026-05-02");
     const { args, sql } = buildCartCapacitySql(
       demandWith(
@@ -170,7 +170,7 @@ describe("buildCartCapacitySql", () => {
     assertStringIncludes(sql, "max_attendees");
   });
 
-  test("many listings sharing the same days stay under the bind cap", () => {
+  it("many listings sharing the same days stay under the bind cap", () => {
     // 200 buckets with 90 shared days: the old one-slot-per-bind scheme
     // needed 200 x (1 + 90 x 2) = 36,200 variables, past SQLite's 32,766
     // cap. Interning keeps the id per bucket and one pair per distinct day.
@@ -189,7 +189,7 @@ describe("buildCartCapacitySql", () => {
     expect(occurrences(flatSql(sql), "NOT EXISTS")).toBe(200);
   });
 
-  test("two demanding buckets join their clauses with AND", () => {
+  it("two demanding buckets join their clauses with AND", () => {
     const demand: CartDemand = {
       groupDemand: new Map([[9, bucket([], 3)]]),
       listingDemand: new Map([[LISTING, bucket([], 2)]]),
@@ -201,7 +201,7 @@ describe("buildCartCapacitySql", () => {
     expect(occurrences(flatSql(sql), "dayDemand.column1")).toBe(0);
   });
 
-  test("a dated clause reads its day range from the day-demand columns", () => {
+  it("a dated clause reads its day range from the day-demand columns", () => {
     const { sql } = buildCartCapacitySql(
       demandWith(new Map([[LISTING, bucket([[DAY, 2]], 0)]])),
     );
@@ -210,7 +210,7 @@ describe("buildCartCapacitySql", () => {
     expect(occurrences(flatSql(sql), "dayDemand.column2")).toBe(1);
   });
 
-  test("group demand folds the cart's date-less units into every day and keeps the running-total clause", () => {
+  it("group demand folds the cart's date-less units into every day and keeps the running-total clause", () => {
     const { args, sql } = buildCartCapacitySql({
       groupDemand: new Map([[9, bucket([[DAY, 2]], 3)]]),
       listingDemand: new Map(),
@@ -226,7 +226,7 @@ describe("buildCartCapacitySql", () => {
     expect(args).toEqual([startAt, endAt, 9]);
   });
 
-  test("several group days share one VALUES table and one group id slot", () => {
+  it("several group days share one VALUES table and one group id slot", () => {
     const other = dateToRange("2026-05-02");
     const { args, sql } = buildCartCapacitySql({
       groupDemand: new Map([
@@ -249,7 +249,7 @@ describe("buildCartCapacitySql", () => {
     expect(sql.match(/VALUES/gu)).toHaveLength(1);
   });
 
-  test("listings sharing dates bind each day range once, under the variable cap", () => {
+  it("listings sharing dates bind each day range once, under the variable cap", () => {
     // 182 daily listings each staying the same 90 days used to bind
     // 182 x (1 + 90 x 2) = 32,942 variables — past SQLite's 32,766 default
     // variable cap, so the refused order threw a bind error instead of
@@ -275,7 +275,7 @@ describe("buildCartCapacitySql", () => {
     expect([...listings.keys()].every((id) => args.includes(id))).toBe(true);
   });
 
-  test("distinct day ranges still bind one pair each", () => {
+  it("distinct day ranges still bind one pair each", () => {
     const other = dateToRange("2026-05-02");
     const { args } = buildCartCapacitySql(
       demandWith(
@@ -288,7 +288,7 @@ describe("buildCartCapacitySql", () => {
     expect(args).toEqual([startAt, endAt, 1, other.startAt, other.endAt, 2]);
   });
 
-  test("date-less-only group demand emits a single total clause", () => {
+  it("date-less-only group demand emits a single total clause", () => {
     const { args, sql } = buildCartCapacitySql({
       groupDemand: new Map([[9, bucket([], 3)]]),
       listingDemand: new Map(),
@@ -298,7 +298,7 @@ describe("buildCartCapacitySql", () => {
     expect(args).toEqual([9]);
   });
 
-  test("answers one cart demand's fit in one column", () => {
+  it("answers one cart demand's fit in one column", () => {
     const { args, sql } = buildCartCapacitySql(
       demandWith(
         new Map([
@@ -331,7 +331,7 @@ describe("addDemandToBucket", () => {
   const freshBucket = (): CapacityBucket =>
     getOrCreateBucket(new Map<number, CapacityBucket>(), 5);
 
-  test("the bucket's last date-less line replaces, not adds to, the snapshot it pins", () => {
+  it("the bucket's last date-less line replaces, not adds to, the snapshot it pins", () => {
     // Two date-less lines on a total-counted listing: the snapshot the write's
     // last undated statement reads is the running total AT that line (3),
     // never an accumulator of earlier snapshots (0 + 1 + 3).
@@ -347,7 +347,7 @@ describe("addDemandToBucket", () => {
     });
   });
 
-  test("a date-less line on a per-date listing pins the same snapshot on its own side", () => {
+  it("a date-less line on a per-date listing pins the same snapshot on its own side", () => {
     const bucket = freshBucket();
     addDemandToBucket(bucket, { listingType: "daily" }, item(2), null);
     expect(bucket).toEqual({
@@ -359,7 +359,7 @@ describe("addDemandToBucket", () => {
     });
   });
 
-  test("a dated line booked after the last date-less line never raises the pinned snapshot", () => {
+  it("a dated line booked after the last date-less line never raises the pinned snapshot", () => {
     const bucket = freshBucket();
     addDemandToBucket(bucket, { listingType: "daily" }, item(1), null);
     addDemandToBucket(bucket, { listingType: "daily" }, item(2), DAY);
@@ -368,7 +368,7 @@ describe("addDemandToBucket", () => {
     expect([...bucket.perDay]).toEqual([[DAY, 2]]);
   });
 
-  test("a zero-quantity line demands nothing", () => {
+  it("a zero-quantity line demands nothing", () => {
     // getOrCreateBucket's fields stay untouched by the zero line — the
     // initializer's zeros are visible to the demand fold's caller.
     const bucket = freshBucket();
@@ -382,7 +382,7 @@ describe("addDemandToBucket", () => {
     });
   });
 
-  test("a multi-day line occupies each of its days once", () => {
+  it("a multi-day line occupies each of its days once", () => {
     const bucket = freshBucket();
     addDemandToBucket(bucket, { listingType: "daily" }, item(1, 2), DAY);
     expect([...bucket.perDay]).toEqual([
@@ -391,7 +391,7 @@ describe("addDemandToBucket", () => {
     ]);
   });
 
-  test("two date-less lines on a per-date listing replace the pinned snapshot", () => {
+  it("two date-less lines on a per-date listing replace the pinned snapshot", () => {
     // The undated snapshot on a per-date listing is the same replace-not-add
     // rule: the write's last undated statement reads the running total AT
     // that line (3), not an accumulator of the earlier snapshot (1 + 3).
@@ -402,7 +402,7 @@ describe("addDemandToBucket", () => {
     expect(bucket.undatedOnly).toBe(3);
   });
 
-  test("a bucket created for one key is stored and handed back on the next visit", () => {
+  it("a bucket created for one key is stored and handed back on the next visit", () => {
     const buckets = new Map<number, CapacityBucket>();
     const first = getOrCreateBucket(buckets, 5);
     first.everyDay = 9;

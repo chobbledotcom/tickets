@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   boolUpdate,
   ENCRYPTED_KEY_SET,
@@ -20,7 +20,7 @@ const accessorParts = (name: string) => ({
 });
 
 describe("db > settings accessors getters", () => {
-  test("reads the generated getter from the snapshot at read time", async () => {
+  it("reads the generated getter from the snapshot at read time", async () => {
     await withSetting({ sms_gateway_base_url: "https://gw.example" }, () => {
       expect(settingsRead.smsGatewayBaseUrl).toBe("https://gw.example");
       settings.setForTest({ sms_gateway_base_url: "https://other.example" });
@@ -29,19 +29,19 @@ describe("db > settings accessors getters", () => {
     });
   });
 
-  test("keeps every generated getter on its own snapshot field", async () => {
+  it("keeps every generated getter on its own snapshot field", async () => {
     await withSetting({ business_email: "owner@example.com" }, () => {
       expect(settingsRead.businessEmail).toBe("owner@example.com");
     });
   });
 
-  test("splits the registry keys into encrypted and plaintext sets", () => {
+  it("splits the registry keys into encrypted and plaintext sets", () => {
     expect(ENCRYPTED_KEY_SET.has(CONFIG_KEYS.BUSINESS_EMAIL)).toBe(true);
     expect(PLAINTEXT_KEY_SET.has(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(true);
     expect(ENCRYPTED_KEY_SET.has(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(false);
   });
 
-  test("gives each accessor only the parts its registry entry allows", () => {
+  it("gives each accessor only the parts its registry entry allows", () => {
     expect({
       customCssBunnyFonts: accessorParts("customCssBunnyFonts"),
       squareSandbox: accessorParts("squareSandbox"),
@@ -53,7 +53,7 @@ describe("db > settings accessors getters", () => {
     });
   });
 
-  test("names a switch or a choice accessor from its config key", async () => {
+  it("names a switch or a choice accessor from its config key", async () => {
     await withSetting(
       { calendar_feeds_group_by: "listings", welcome_enabled: true },
       () => {
@@ -68,7 +68,7 @@ describeWithEnv(
   "db > settings accessors updaters",
   { db: true, encryptionKey: true },
   () => {
-    test("an encrypted updater stores ciphertext and mirrors the plaintext", async () => {
+    it("an encrypted updater stores ciphertext and mirrors the plaintext", async () => {
       await generatedUpdaters.businessEmail("owner@example.com");
 
       const storedAtRest = settings.getCachedRaw(CONFIG_KEYS.BUSINESS_EMAIL);
@@ -77,7 +77,7 @@ describeWithEnv(
       expect(settings.businessEmail).toBe("owner@example.com");
     });
 
-    test("a plaintext updater stores the value verbatim", async () => {
+    it("a plaintext updater stores the value verbatim", async () => {
       await generatedUpdaters.smsGatewayBaseUrl("https://gw.example");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(
@@ -86,7 +86,7 @@ describeWithEnv(
       expect(settings.smsGatewayBaseUrl).toBe("https://gw.example");
     });
 
-    test("a raw update writes the given string and mirrors it", async () => {
+    it("a raw update writes the given string and mirrors it", async () => {
       await rawUpdate(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)("https://raw.example");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(
@@ -95,7 +95,7 @@ describeWithEnv(
       expect(settings.smsGatewayBaseUrl).toBe("https://raw.example");
     });
 
-    test("a boolean update stores the strings the row holds", async () => {
+    it("a boolean update stores the strings the row holds", async () => {
       const setShowPublicApi = boolUpdate(CONFIG_KEYS.SHOW_PUBLIC_API);
 
       await setShowPublicApi(true);
@@ -107,7 +107,7 @@ describeWithEnv(
       expect(settings.showPublicApi).toBe(false);
     });
 
-    test("a timestamp update writes the current time and mirrors it", async () => {
+    it("a timestamp update writes the current time and mirrors it", async () => {
       await timestampUpdate(CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED)();
 
       const stored = settings.getCachedRaw(
@@ -117,14 +117,14 @@ describeWithEnv(
       expect(settings.supportFormLastSubmitted).toBe(stored);
     });
 
-    test("a generated choice updater stores the value and mirrors it", async () => {
+    it("a generated choice updater stores the value and mirrors it", async () => {
       await generatedUpdaters.listingMode("image");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.LISTING_MODE)).toBe("image");
       expect(settings.listingMode).toBe("image");
     });
 
-    test("a generated switch updater stores the word the row holds", async () => {
+    it("a generated switch updater stores the word the row holds", async () => {
       await generatedUpdaters.reviewsEnabled(true);
 
       expect(settings.getCachedRaw(CONFIG_KEYS.REVIEWS_ENABLED)).toBe("true");

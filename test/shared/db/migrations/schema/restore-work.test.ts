@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   RESTORE_DEFERRED_INDEXES,
   RESTORE_DEFERRED_TRIGGERS,
@@ -7,7 +7,7 @@ import {
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
-test("defers non-unique indexes but keeps unique checks active", () => {
+it("defers non-unique indexes but keeps unique checks active", () => {
   expect(
     sqlText(
       RESTORE_DEFERRED_INDEXES.find(
@@ -27,7 +27,7 @@ test("defers non-unique indexes but keeps unique checks active", () => {
   ).toBe(false);
 });
 
-test("keeps only validation triggers active during restore imports", () => {
+it("keeps only validation triggers active during restore imports", () => {
   const deferredNames = RESTORE_DEFERRED_TRIGGERS.map(({ name }) => name);
 
   expect(

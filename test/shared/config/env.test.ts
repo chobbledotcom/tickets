@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   getBotpoisonPublicKey,
   getBotpoisonSecretKey,
@@ -35,34 +35,34 @@ type BoolGetter = () => boolean;
 type StringGetter = () => string;
 type MissingValueCheck = {
   readonly name: string;
-  readonly check: (getValue: StringGetter, key: string) => void;
+  readonly expectMissing: (getValue: StringGetter, key: string) => void;
 };
 
 const expectEnvGetter =
   (missing: MissingValueCheck) =>
   (name: string, getValue: StringGetter, key: string, value: string) => {
     describe(name, () => {
-      test("returns the configured value", () => {
+      it("returns the configured value", () => {
         using _env = withEnv({ [key]: value });
         expect(getValue()).toBe(value);
       });
 
-      test(missing.name, () => {
+      it(missing.name, () => {
         using _env = withEnv({ [key]: undefined });
-        missing.check(getValue, key);
+        missing.expectMissing(getValue, key);
       });
     });
   };
 
 const expectRequiredEnvGetter = expectEnvGetter({
-  check: (getValue, key) => {
+  expectMissing: (getValue, key) => {
     expect(getValue).toThrow(`Required environment variable ${key} is not set`);
   },
   name: "throws when the required value is missing",
 });
 
 const expectOptionalEnvGetter = expectEnvGetter({
-  check: (getValue) => {
+  expectMissing: (getValue) => {
     expect(getValue()).toBe("");
   },
   name: "returns an empty string when unset",
@@ -78,13 +78,13 @@ const expectEnabledByAllKeys = (
       keys.map((key) => [key, `${key.toLowerCase()}_value`]),
     );
 
-    test("returns true when every required value is set", () => {
+    it("returns true when every required value is set", () => {
       using _env = withEnv(allKeysSet);
       expect(isEnabled()).toBe(true);
     });
 
     for (const missingKey of keys) {
-      test(`returns false when ${missingKey} is missing`, () => {
+      it(`returns false when ${missingKey} is missing`, () => {
         using _env = withEnv({ ...allKeysSet, [missingKey]: undefined });
         expect(isEnabled()).toBe(false);
       });
@@ -105,7 +105,7 @@ describe("isSecureMode", () => {
   ];
 
   for (const host of localHosts) {
-    test(`returns false for ${host}`, () => {
+    it(`returns false for ${host}`, () => {
       setEffectiveDomainForTest(host);
       expect(isSecureMode()).toBe(false);
     });
@@ -121,20 +121,20 @@ describe("isSecureMode", () => {
   ];
 
   for (const host of secureHosts) {
-    test(`returns true for ${host}`, () => {
+    it(`returns true for ${host}`, () => {
       setEffectiveDomainForTest(host);
       expect(isSecureMode()).toBe(true);
     });
   }
 
-  test("seeds a real host through a URL and keeps secure mode on", () => {
+  it("seeds a real host through a URL and keeps secure mode on", () => {
     seedEffectiveDomainHost(new URL("http://tickets.example.com:3000/"));
     expect(isSecureMode()).toBe(true);
     seedEffectiveDomainHost(new URL("http://[::1]:3000/"));
     expect(isSecureMode()).toBe(false);
   });
 
-  test("stays on for forged loopback shapes a URL cannot parse", () => {
+  it("stays on for forged loopback shapes a URL cannot parse", () => {
     for (const host of ["127.0.0.1.5", "127.0.1e2.1"]) {
       setEffectiveDomainForTest(host);
       expect(isSecureMode(), host).toBe(true);
@@ -153,12 +153,12 @@ expectEnabledByAllKeys("isBunnyDnsEnabled", isBunnyDnsEnabled, [
 ]);
 
 describe("isBunnyDbEnabled", () => {
-  test("returns true when the API key is set", () => {
+  it("returns true when the API key is set", () => {
     using _env = withEnv({ BUNNY_API_KEY: "bunny_key" });
     expect(isBunnyDbEnabled()).toBe(true);
   });
 
-  test("returns false when the API key is missing", () => {
+  it("returns false when the API key is missing", () => {
     using _env = withEnv({ BUNNY_API_KEY: undefined });
     expect(isBunnyDbEnabled()).toBe(false);
   });
@@ -208,12 +208,12 @@ expectEnabledByAllKeys("isBotpoisonEnabled", isBotpoisonEnabled, [
 ]);
 
 describe("isInstanceApiEnabled", () => {
-  test("returns true when the main instance key is set", () => {
+  it("returns true when the main instance key is set", () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: "main_key" });
     expect(isInstanceApiEnabled()).toBe(true);
   });
 
-  test("returns false when the main instance key is missing", () => {
+  it("returns false when the main instance key is missing", () => {
     using _env = withEnv({ MAIN_INSTANCE_KEY: undefined });
     expect(isInstanceApiEnabled()).toBe(false);
   });
@@ -251,24 +251,24 @@ expectRequiredEnvGetter(
 );
 
 describe("getDefaultDbProvider", () => {
-  test("returns turso only when DEFAULT_DB_HOST is turso", () => {
+  it("returns turso only when DEFAULT_DB_HOST is turso", () => {
     using _env = withEnv({ DEFAULT_DB_HOST: "turso" });
     expect(getDefaultDbProvider()).toBe("turso");
   });
 
-  test("returns bunny when DEFAULT_DB_HOST is missing", () => {
+  it("returns bunny when DEFAULT_DB_HOST is missing", () => {
     using _env = withEnv({ DEFAULT_DB_HOST: undefined });
     expect(getDefaultDbProvider()).toBe("bunny");
   });
 
-  test("returns bunny for any other configured value", () => {
+  it("returns bunny for any other configured value", () => {
     using _env = withEnv({ DEFAULT_DB_HOST: "some-unrecognised-host" });
     expect(getDefaultDbProvider()).toBe("bunny");
   });
 });
 
 describe("isBuilderEnabled", () => {
-  test("reads CAN_BUILD_SITES as a switch with a safe default", () => {
+  it("reads CAN_BUILD_SITES as a switch with a safe default", () => {
     using _builder = withEnv({ CAN_BUILD_SITES: "true" });
     expect(isBuilderEnabled()).toBe(true);
     using _notBuilder = withEnv({ CAN_BUILD_SITES: "false" });

@@ -24,7 +24,7 @@
  *     `validateAttendeeBlock`.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { QTY_PREFIX } from "#routes/admin/attendee-form-lines.ts";
@@ -57,7 +57,7 @@ const fieldNames = (fields: readonly Field[]): Set<string> =>
 describe("servicing §0 — servicing field schema omits contact/payment fields", () => {
   const fields = buildServicingFieldSchema();
 
-  test("the schema includes the name and the booking-grid controls", () => {
+  it("the schema includes the name and the booking-grid controls", () => {
     const names = fieldNames(fields);
     expect(names.has("name")).toBe(true);
     // The booking grid is shared with the attendee form — the same field names
@@ -70,13 +70,13 @@ describe("servicing §0 — servicing field schema omits contact/payment fields"
   });
 
   for (const name of EXCLUDED_FIELD_NAMES) {
-    test(`the schema excludes ${name} (mutation: re-adding it fails)`, () => {
+    it(`the schema excludes ${name} (mutation: re-adding it fails)`, () => {
       const names = fieldNames(fields);
       expect(names.has(name)).toBe(false);
     });
   }
 
-  test("the schema carries no field whose name is a contact field (,count guard)", () => {
+  it("the schema carries no field whose name is a contact field (,count guard)", () => {
     // A gappy mutant that drops two excluded fields but adds two new ones
     // with the same names would slip past the per-name assertions above. This
     // pins the *count* of contact-named fields to zero.
@@ -107,7 +107,7 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     ],
   ]);
 
-  test("parsing a name + quantity1 submission yields a kind='servicing' input with the booked line and empty contact fields", () => {
+  it("parsing a name + quantity1 submission yields a kind='servicing' input with the booked line and empty contact fields", () => {
     const form = new FormParams({
       dayCount: "1",
       name: "Boiler Service",
@@ -132,7 +132,7 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     expect(input).not.toHaveProperty("special_instructions");
   });
 
-  test("a crafted servicing POST smuggling contact/payment fields is normalised away (kind owns state, not the template)", () => {
+  it("a crafted servicing POST smuggling contact/payment fields is normalised away (kind owns state, not the template)", () => {
     // The smuggler the §3/§19 contract guards against: extra email/phone/etc
     // in the POST body must not survive into the create input.
     const form = new FormParams({
@@ -163,7 +163,7 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
 describe("servicing §0 — servicing form validation requires a name (reuses validateAttendeeBlock)", () => {
   // `validateAttendeeBlock` is the shared block; servicing reuses the same
   // name-required rule. name-only is valid; a blank name is rejected.
-  test("a blank name returns the name-required error", () => {
+  it("a blank name returns the name-required error", () => {
     const blank = parseAttendeeForm(
       new FormParams({
         name: "",
@@ -178,7 +178,7 @@ describe("servicing §0 — servicing form validation requires a name (reuses va
     expect(error?.message).toBe(t("error.name_required"));
   });
 
-  test("a name with no email is valid (proves name-only is acceptable)", () => {
+  it("a name with no email is valid (proves name-only is acceptable)", () => {
     const nameOnly = parseAttendeeForm(
       new FormParams({
         name: "Boiler Service",
@@ -209,7 +209,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
     statusId: 3, // smuggled — must be ignored
   } as const;
 
-  test("the saved shape carries only name + bookings + kind — no customer fields", () => {
+  it("the saved shape carries only name + bookings + kind — no customer fields", () => {
     // The exact keys of the saved input: a mutant that forwards a smuggled
     // statusId / remainingBalance / balanceNotice adds a key and fails here.
     // (`?? null` on a missing key would hide that leak.)
@@ -223,7 +223,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
     expect(out).not.toHaveProperty("balanceNotice");
   });
 
-  test("quantity-0 sentinel lines are stripped from servicing saves (not passed to creation)", () => {
+  it("quantity-0 sentinel lines are stripped from servicing saves (not passed to creation)", () => {
     // normalizeServicingForSave filters zero-quantity bookings so an operator
     // leaving a listing unchecked on the form doesn't generate a 0-qty slot.
     // The lower-level validation's 'capacity slot' guard never sees these.

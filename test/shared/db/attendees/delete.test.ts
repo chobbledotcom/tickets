@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
@@ -37,7 +37,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
       thankYouUrl: "https://example.com",
     });
 
-  test("removes attendee", async () => {
+  it("removes attendee", async () => {
     const { attendee } = await thankedBooking("John Doe", "john@example.com");
 
     await deleteAttendee(attendee.id);
@@ -47,7 +47,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(fetched).toBeNull();
   });
 
-  test("removes processed payment records", async () => {
+  it("removes processed payment records", async () => {
     const { attendee } = await thankedBooking("Jane Doe", "jane@example.com");
 
     await reserveSession("sess_attendee_delete");
@@ -64,7 +64,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(processed).toBeNull();
   });
 
-  test("removes the attendee's checkout stage", async () => {
+  it("removes the attendee's checkout stage", async () => {
     const { attendee } = await listingWithAttendee(
       50,
       "Open Checkout",
@@ -80,7 +80,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(stage?.count).toBe(0);
   });
 
-  test("detaches a built site before removing its attendee", async () => {
+  it("detaches a built site before removing its attendee", async () => {
     const { attendee, listing } = await listingWithAttendee(
       50,
       "Built Site Owner",
@@ -105,7 +105,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     ).toEqual({ assigned_attendee_id: null });
   });
 
-  test("releases listing aggregate totals by default", async () => {
+  it("releases listing aggregate totals by default", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     const attendee = await createPaidTestAttendee(
       listing.id,
@@ -128,7 +128,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(updated!.income).toBe(1200);
   });
 
-  test("can delete attendee without releasing listing aggregate totals", async () => {
+  it("can delete attendee without releasing listing aggregate totals", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     const attendee = await createPaidTestAttendee(
       listing.id,
@@ -152,7 +152,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     });
   });
 
-  test("deleting a quantity-0-only attendee without releasing does not inflate tickets_count", async () => {
+  it("deleting a quantity-0-only attendee without releasing does not inflate tickets_count", async () => {
     const { attendee, listing } = await listingWithAttendee(
       50,
       "Ghost Line",
@@ -178,7 +178,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     });
   });
 
-  test("keeps modifier usage rows and totals after attendee deletion", async () => {
+  it("keeps modifier usage rows and totals after attendee deletion", async () => {
     const { attendee } = await thankedBooking(
       "Modifier User",
       "modifier@example.com",
@@ -213,7 +213,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     });
   });
 
-  test("removes the attendee's system notes", async () => {
+  it("removes the attendee's system notes", async () => {
     const { attendee } = await thankedBooking(
       "Noted Attendee",
       "noted@example.com",
@@ -229,7 +229,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 
-  test("removes the attendee's refund confirmations", async () => {
+  it("removes the attendee's refund confirmations", async () => {
     const { attendee } = await listingWithAttendee(
       50,
       "Confirmed Attendee",
@@ -253,13 +253,13 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(remainingReferences?.count).toBe(0);
   });
 
-  test("succeeds when the attendee has no modifier usage", async () => {
+  it("succeeds when the attendee has no modifier usage", async () => {
     const { attendee } = await thankedBooking(
       "No Modifier",
       "none@example.com",
     );
 
-    await expect(deleteAttendee(attendee.id)).resolves.toBeUndefined();
+    await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
 
     const privateKey = await getTestPrivateKey();
     const fetched = await getAttendeeOrNull(attendee.id, privateKey);

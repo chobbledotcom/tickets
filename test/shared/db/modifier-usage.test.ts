@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   allModifiersInStockCondition,
   anyModifierSoldOut,
@@ -11,15 +11,15 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 
 describeWithEnv("db > modifier-usage", { db: true }, () => {
-  test("modifierUsedQuantities returns an empty map for no ids", async () => {
+  it("modifierUsedQuantities returns an empty map for no ids", async () => {
     expect(await modifierUsedQuantities([])).toEqual(new Map());
   });
 
-  test("an empty request has no sold-out modifier", async () => {
+  it("an empty request has no sold-out modifier", async () => {
     expect(await anyModifierSoldOut([])).toBe(false);
   });
 
-  test("distinguishes sold-out stock from available stock", async () => {
+  it("distinguishes sold-out stock from available stock", async () => {
     const soldOut = await insertModifier({
       calcValue: 1,
       name: "Sold out",
@@ -45,11 +45,11 @@ describeWithEnv("db > modifier-usage", { db: true }, () => {
 });
 
 describe("allModifiersInStockCondition", () => {
-  test("an empty list is always in stock without bound values", () => {
+  it("an empty list is always in stock without bound values", () => {
     expect(allModifiersInStockCondition([])).toEqual(sql`1 = 1`);
   });
 
-  test("binds each modifier id once across its complete stock check", () => {
+  it("binds each modifier id once across its complete stock check", () => {
     const statement = allModifiersInStockCondition([
       { amountApplied: 100, modifierId: 7, quantity: 2 },
       { amountApplied: 50, modifierId: 11, quantity: 3 },

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { setListingGroups } from "#db/groups.ts";
 import {
@@ -20,33 +20,33 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db modifier links", { db: true }, () => {
   describe("setModifierListings / getModifierListingIds", () => {
-    test("returns [] when the modifier has no listing links", async () => {
+    it("returns [] when the modifier has no listing links", async () => {
       expect(await modifierListings.getIds(42)).toEqual([]);
     });
 
-    test("persists the listing links, ascending", async () => {
+    it("persists the listing links, ascending", async () => {
       await modifierListings.setIds(1, [3, 1, 2]);
       expect(await modifierListings.getIds(1)).toEqual([1, 2, 3]);
     });
 
-    test("dedupes repeated listing ids", async () => {
+    it("dedupes repeated listing ids", async () => {
       await modifierListings.setIds(1, [5, 5, 7]);
       expect(await modifierListings.getIds(1)).toEqual([5, 7]);
     });
 
-    test("replaces the previous set", async () => {
+    it("replaces the previous set", async () => {
       await modifierListings.setIds(1, [1, 2, 3]);
       await modifierListings.setIds(1, [9]);
       expect(await modifierListings.getIds(1)).toEqual([9]);
     });
 
-    test("an empty set clears all listing links", async () => {
+    it("an empty set clears all listing links", async () => {
       await modifierListings.setIds(1, [1, 2]);
       await modifierListings.setIds(1, []);
       expect(await modifierListings.getIds(1)).toEqual([]);
     });
 
-    test("links are scoped per modifier", async () => {
+    it("links are scoped per modifier", async () => {
       await modifierListings.setIds(1, [1, 2]);
       await modifierListings.setIds(2, [2, 3]);
       expect(await modifierListings.getIds(1)).toEqual([1, 2]);
@@ -55,7 +55,7 @@ describeWithEnv("db modifier links", { db: true }, () => {
   });
 
   describe("modifierListings.getIdsByKeys", () => {
-    test("buckets listing links by modifier id, seeding [] for unlinked ids", async () => {
+    it("buckets listing links by modifier id, seeding [] for unlinked ids", async () => {
       await modifierListings.setIds(1, [4, 6]);
       expect(await modifierListings.getIdsByKeys([1, 2])).toEqual(
         new Map([
@@ -65,7 +65,7 @@ describeWithEnv("db modifier links", { db: true }, () => {
       );
     });
 
-    test("a single-id lookup returns that modifier's links", async () => {
+    it("a single-id lookup returns that modifier's links", async () => {
       // One id is not the empty case: the query must still run for it.
       await modifierListings.setIds(3, [5]);
       expect(await modifierListings.getIdsByKeys([3])).toEqual(
@@ -73,18 +73,18 @@ describeWithEnv("db modifier links", { db: true }, () => {
       );
     });
 
-    test("no ids short-circuits to an empty map", async () => {
+    it("no ids short-circuits to an empty map", async () => {
       expect(await modifierListings.getIdsByKeys([])).toEqual(new Map());
     });
   });
 
   describe("setModifierGroups / getModifierGroupIds", () => {
-    test("persists the group links, ascending and deduped", async () => {
+    it("persists the group links, ascending and deduped", async () => {
       await modifierGroups.setIds(1, [4, 2, 4]);
       expect(await modifierGroups.getIds(1)).toEqual([2, 4]);
     });
 
-    test("replaces the previous set, and an empty set clears it", async () => {
+    it("replaces the previous set, and an empty set clears it", async () => {
       await modifierGroups.setIds(1, [1, 2]);
       await modifierGroups.setIds(1, [8]);
       expect(await modifierGroups.getIds(1)).toEqual([8]);
@@ -105,12 +105,12 @@ describeWithEnv("db modifier links", { db: true }, () => {
       return answers.map((answer) => answer.id);
     };
 
-    test("returns [] when no answers point at the modifier", async () => {
+    it("returns [] when no answers point at the modifier", async () => {
       await threeAnswers();
       expect(await getModifierAnswerIds(1)).toEqual([]);
     });
 
-    test("points the given answers at the modifier", async () => {
+    it("points the given answers at the modifier", async () => {
       const [a, b, c] = await threeAnswers();
       await setModifierAnswers(1, [a!, c!]);
       expect(await getModifierAnswerIds(1)).toEqual([a, c]);
@@ -118,21 +118,21 @@ describeWithEnv("db modifier links", { db: true }, () => {
       assert(!(await getModifierAnswerIds(2)).includes(b!));
     });
 
-    test("clears answers previously pointing at the modifier", async () => {
+    it("clears answers previously pointing at the modifier", async () => {
       const [a, b] = await threeAnswers();
       await setModifierAnswers(1, [a!]);
       await setModifierAnswers(1, [b!]);
       expect(await getModifierAnswerIds(1)).toEqual([b]);
     });
 
-    test("an empty selection clears every answer link", async () => {
+    it("an empty selection clears every answer link", async () => {
       const [a, b] = await threeAnswers();
       await setModifierAnswers(1, [a!, b!]);
       await setModifierAnswers(1, []);
       expect(await getModifierAnswerIds(1)).toEqual([]);
     });
 
-    test("does not steal answers pointing at another modifier", async () => {
+    it("does not steal answers pointing at another modifier", async () => {
       const [a, b] = await threeAnswers();
       await setModifierAnswers(1, [a!]);
       await setModifierAnswers(2, [b!]);
@@ -140,7 +140,7 @@ describeWithEnv("db modifier links", { db: true }, () => {
       expect(await getModifierAnswerIds(2)).toEqual([b]);
     });
 
-    test("modifierIdsByAnswerId maps linked answers only, omitting unlinked ones", async () => {
+    it("modifierIdsByAnswerId maps linked answers only, omitting unlinked ones", async () => {
       // The reverse lookup resolve uses: each selected answer id → the single
       // modifier it activates. An answer with no modifier link must be absent,
       // never present with a null modifier.
@@ -153,7 +153,7 @@ describeWithEnv("db modifier links", { db: true }, () => {
   });
 
   describe("getModifierGroupListingIdsByModifierId", () => {
-    test("resolves group members for group-scoped modifiers, bare and in a transaction", async () => {
+    it("resolves group members for group-scoped modifiers, bare and in a transaction", async () => {
       // Modifier 5 is scoped to groups 11 and 12; its resolved listing ids are
       // every member of those groups.
       await modifierGroups.setIds(5, [11, 12]);
@@ -182,7 +182,7 @@ describeWithEnv("db modifier links", { db: true }, () => {
       });
     });
 
-    test("answers an empty modifier id list with an empty map", async () => {
+    it("answers an empty modifier id list with an empty map", async () => {
       expect(await getModifierGroupListingIdsByModifierId([])).toEqual(
         new Map(),
       );

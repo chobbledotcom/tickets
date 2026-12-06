@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   BookingIntentSchema,
@@ -53,12 +53,12 @@ describe("booking line validation", () => {
     ["a zero group id", { k: "p", r: 0 }, false],
     ["a fractional group id", { k: "p", r: 1.5 }, false],
   ] as const) {
-    test(`${allowed ? "accepts" : "refuses"} ${label}`, () => {
+    it(`${allowed ? "accepts" : "refuses"} ${label}`, () => {
       expect(acceptsLine(fields)).toBe(allowed);
     });
   }
 
-  test("the paired-edge-tag rejection carries its explanatory message", () => {
+  it("the paired-edge-tag rejection carries its explanatory message", () => {
     const result = v.safeParse(
       BookingIntentSchema,
       oneLineBooking({ ...validItem, k: "p" }),
@@ -71,7 +71,7 @@ describe("booking line validation", () => {
 });
 
 describe("how many lines a booking may carry", () => {
-  test("accepts several valid lines", () => {
+  it("accepts several valid lines", () => {
     expect(
       v.is(BookingIntentSchema, {
         ...validIntent,
@@ -80,13 +80,13 @@ describe("how many lines a booking may carry", () => {
     ).toBe(true);
   });
 
-  test("refuses a booking with no lines at all", () => {
+  it("refuses a booking with no lines at all", () => {
     expect(v.is(BookingIntentSchema, { ...validIntent, items: [] })).toBe(
       false,
     );
   });
 
-  test("refuses every line when one of them is bad", () => {
+  it("refuses every line when one of them is bad", () => {
     expect(
       v.is(BookingIntentSchema, {
         ...validIntent,
@@ -100,7 +100,7 @@ const acceptsIntent = (extra: Record<string, unknown>) =>
   v.is(BookingIntentSchema, { ...validIntent, ...extra });
 
 describe("what a booking a payment carries may be", () => {
-  test("accepts the smallest booking", () => {
+  it("accepts the smallest booking", () => {
     expect(acceptsIntent({})).toBe(true);
   });
 
@@ -113,12 +113,12 @@ describe("what a booking a payment carries may be", () => {
     ["nothing at all", "", false],
     ["a listing id with spaces around it", " 12 ", false],
   ] as const) {
-    test(`${allowed ? "accepts" : "refuses"} answers filed under ${name}`, () => {
+    it(`${allowed ? "accepts" : "refuses"} answers filed under ${name}`, () => {
       expect(acceptsIntent({ listingAnswerIds: { [key]: [1] } })).toBe(allowed);
     });
   }
 
-  test("accepts structured free-text answers alongside a booking", () => {
+  it("accepts structured free-text answers alongside a booking", () => {
     const textAnswers = {
       booking: [{ questionId: 1, text: "Window seat" }],
       lines: [
@@ -145,16 +145,16 @@ describe("what a booking a payment carries may be", () => {
     { booking: [{ questionId: 3 }] },
     { booking: [{ questionId: 3, s: 5, text: "Yes" }] },
   ]) {
-    test(`rejects invalid booking text ${JSON.stringify(textAnswers)}`, () => {
+    it(`rejects invalid booking text ${JSON.stringify(textAnswers)}`, () => {
       expect(acceptsIntent({ textAnswers })).toBe(false);
     });
   }
 
-  test("accepts paying off a balance with the one line it owes", () => {
+  it("accepts paying off a balance with the one line it owes", () => {
     expect(acceptsIntent({ balanceAttendeeId: 1 })).toBe(true);
   });
 
-  test("refuses paying off a balance with something added on top", () => {
+  it("refuses paying off a balance with something added on top", () => {
     // Settling clears the line's own amount, so an add-on would be charged for
     // and then left out of the money record entirely.
     expect(
@@ -162,7 +162,7 @@ describe("what a booking a payment carries may be", () => {
     ).toBe(false);
   });
 
-  test("refuses paying off a balance that carries a second line", () => {
+  it("refuses paying off a balance that carries a second line", () => {
     // Only the balance line is settled, so a second line would be charged for
     // and then neither booked nor given back.
     expect(
@@ -170,11 +170,11 @@ describe("what a booking a payment carries may be", () => {
     ).toBe(false);
   });
 
-  test("refuses a deposit nobody can read", () => {
+  it("refuses a deposit nobody can read", () => {
     expect(acceptsIntent({ reservationAmount: "half of it" })).toBe(false);
   });
 
-  test("accepts a deposit written as a share of the price", () => {
+  it("accepts a deposit written as a share of the price", () => {
     expect(acceptsIntent({ reservationAmount: "10%" })).toBe(true);
   });
 });

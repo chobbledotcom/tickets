@@ -14,7 +14,7 @@
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -40,7 +40,7 @@ describeWithEnv(
   "servicing §6 — no ticket / QR / wallet interface",
   { db: true },
   () => {
-    test("the servicing edit page renders no QR image, ticket link, or wallet buttons", async () => {
+    it("the servicing edit page renders no QR image, ticket link, or wallet buttons", async () => {
       const { id } = await createServicingHold({
         listing: { name: "Room A" },
       });
@@ -50,7 +50,7 @@ describeWithEnv(
       }
     });
 
-    test("control: the attendee edit page DOES render a ticket link (proves the assertion bites)", async () => {
+    it("control: the attendee edit page DOES render a ticket link (proves the assertion bites)", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Room B",
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(/href="https?:[^"]*\/t\/[^"]+"/.test(body)).toBe(true);
     });
 
-    test("the servicing create form omits contact and payment fields", async () => {
+    it("the servicing create form omits contact and payment fields", async () => {
       await createTestListing({ maxAttendees: 10, name: "Servicing Target" });
       const body = await renderAdminPage("/admin/servicing/new");
       for (const field of SERVICING_CREATE_CONTACT_FIELDS) {

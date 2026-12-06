@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { ExistingPaymentProviderForm } from "#templates/admin/settings/payment-provider.tsx";
@@ -20,7 +20,7 @@ describe("settings payment provider forms", () => {
   beforeAll(setupAdminPageTest);
 
   describe("ExistingPaymentProviderForm", () => {
-    test("requires an explicit configured provider while sales stay off", () => {
+    it("requires an explicit configured provider while sales stay off", () => {
       const html = render(ExistingPaymentProviderForm, {
         paymentProvider: null,
         paymentProviderRecoveryChoices: ["stripe", "square"],
@@ -42,7 +42,7 @@ describe("settings payment provider forms", () => {
       assertStringIncludes(html, "New sales will stay off.");
     });
 
-    test("shows the recovery form for one configured provider", () => {
+    it("shows the recovery form for one configured provider", () => {
       const html = render(ExistingPaymentProviderForm, {
         paymentProviderRecoveryChoices: ["sumup"],
       });
@@ -52,7 +52,7 @@ describe("settings payment provider forms", () => {
       );
     });
 
-    test("keeps the submitted provider selected after an error", async () => {
+    it("keeps the submitted provider selected after an error", async () => {
       await withRequestContext(() => {
         setSavedFormData(new FormParams("existingPaymentProvider=square"));
         const html = render(ExistingPaymentProviderForm, {
@@ -68,7 +68,7 @@ describe("settings payment provider forms", () => {
       });
     });
 
-    test("stays hidden when no recovery choice is needed", () => {
+    it("stays hidden when no recovery choice is needed", () => {
       expect(render(ExistingPaymentProviderForm)).toBe("");
     });
   });

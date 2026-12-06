@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   checkOneLegAsStaff,
@@ -29,7 +29,7 @@ describeWithEnv(
       settings.clearTestOverrides();
     });
 
-    test("keeps the bulk form but hides the staff-only row controls", async () => {
+    it("keeps the bulk form but hides the staff-only row controls", async () => {
       const { listing, token } = await setupCheckinTest("Sam", "sam@test.com");
       const scanner = await createTestScannerSession();
 
@@ -48,7 +48,7 @@ describeWithEnv(
       assert(!body.includes(`/admin/listing/${listing.id}/attendee/`));
     });
 
-    test("still admits the live row of a partly refunded attended ticket", async () => {
+    it("still admits the live row of a partly refunded attended ticket", async () => {
       const { attendee, first } = await createTwoListingBooking(
         "Mixed",
         "mixed@test.com",
@@ -84,7 +84,7 @@ describeWithEnv(
       ]);
     });
 
-    test("hides the bulk action when no row can change", async () => {
+    it("hides the bulk action when no row can change", async () => {
       const { attendee, listing, token } = await createTestAttendeeWithToken(
         "Nora",
         "nora@test.com",
@@ -105,7 +105,7 @@ describeWithEnv(
       expectExcludesAll(body, ["Check In All", 'name="checkIn"']);
     });
 
-    test("keeps both bulk actions on a partly checked ticket", async () => {
+    it("keeps both bulk actions on a partly checked ticket", async () => {
       const { attendee, first } = await createTwoListingBooking(
         "Scanner Mixed",
         "scanner-mixed@test.com",
@@ -131,7 +131,7 @@ describeWithEnv(
       ]);
     });
 
-    test("offers checkout once a row is checked, with no per-row controls", async () => {
+    it("offers checkout once a row is checked, with no per-row controls", async () => {
       const { token } = await setupCheckinTest("Todd", "todd@test.com");
       const { cookie } = await createTestScannerSession();
       const session = { cookie, csrfToken: await testCsrfToken() };
@@ -148,7 +148,7 @@ describeWithEnv(
       assert(!body.includes("/attendee/"));
     });
 
-    test("reads the door facts and none of the contact details", async () => {
+    it("reads the door facts and none of the contact details", async () => {
       const { token } = await setupCheckinTest(
         "Rae",
         "rae@test.com",
@@ -168,7 +168,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps its table intact under a contact-only staff column order", async () => {
+    it("keeps its table intact under a contact-only staff column order", async () => {
       const { token } = await setupCheckinTest("Fay", "fay@test.com");
       const scanner = await createTestScannerSession();
       // The staff attendee table's saved column order names only contact

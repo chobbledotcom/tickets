@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PAYMENT_REVIEW_RETIREMENT } from "#payment/review.ts";
 import { paymentReviewAtlas } from "#shared/schema-atlas/payment-review.ts";
 import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
@@ -8,7 +8,7 @@ import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
 const { byId, edgeIds, machine } = indexMachine(paymentReviewAtlas);
 
 describe("the payment review atlas", () => {
-  test("declares its identity, keys, and every node's place on the map", () => {
+  it("declares its identity, keys, and every node's place on the map", () => {
     expect(machine.id).toBe("review");
     expect(machine.titleKey).toBe("schema.review.title");
     expect(machine.introKey).toBe("schema.review.intro");
@@ -45,7 +45,7 @@ describe("the payment review atlas", () => {
     ]);
   });
 
-  test("derives its opening reasons from the declared retirement table", () => {
+  it("derives its opening reasons from the declared retirement table", () => {
     const openReasons = byId
       .get("none")!
       .edges.map((edge) => edge.labelKey)
@@ -57,7 +57,7 @@ describe("the payment review atlas", () => {
     );
   });
 
-  test("a case opens, can be seen, and retires only on its declared evidence", () => {
+  it("a case opens, can be seen, and retires only on its declared evidence", () => {
     expect(edgeIds("none")).toEqual([
       "partially_returned_obligation=>open",
       "shared_reference=>open",
@@ -73,7 +73,7 @@ describe("the payment review atlas", () => {
     ]);
   });
 
-  test("acknowledging is the only owner move, and it is not an exit", () => {
+  it("acknowledging is the only owner move, and it is not an exit", () => {
     const ownerEdges = machine.states.flatMap((state) =>
       state.edges.filter((edge) => edge.actor === "owner"),
     );
@@ -83,7 +83,7 @@ describe("the payment review atlas", () => {
     expect(ownerEdges[0]!.to).toBe("seen");
   });
 
-  test("every declared retirement evidence appears from both open and seen", () => {
+  it("every declared retirement evidence appears from both open and seen", () => {
     for (const evidence of Object.values(PAYMENT_REVIEW_RETIREMENT)) {
       assertArrayIncludes(edgeIds("open"), [`${evidence}=>none`]);
       assertArrayIncludes(edgeIds("seen"), [`${evidence}=>none`]);

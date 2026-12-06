@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initLogoutDataClear } from "#src/ui/client/admin/logout-data-clear.ts";
 import { createDomInstaller, whileStoreThrows } from "#test-utils/happy-dom.ts";
 
@@ -42,7 +42,7 @@ describe("logout data clear", () => {
     await dom.cleanup();
   });
 
-  test("clears every door's saved lists and modes on the login page", () => {
+  it("clears every door's saved lists and modes on the login page", () => {
     // The queued check-ins stay: they carry no guest detail, and the server
     // still owes their replay.
     expect(storeAfterClear("<div data-clears-scanner-storage></div>")).toEqual({
@@ -50,11 +50,11 @@ describe("logout data clear", () => {
     });
   });
 
-  test("keeps the stored lists on a page that did not come from sign-out", () => {
+  it("keeps the stored lists on a page that did not come from sign-out", () => {
     expect(storeAfterClear("<p>Admin page</p>")).toEqual(SEEDED);
   });
 
-  test("clears nothing, and stops nothing, on a page whose store is blocked", () => {
+  it("clears nothing, and stops nothing, on a page whose store is blocked", () => {
     const clear = clearWhileStoreThrows(
       new DOMException("The store is blocked", "SecurityError"),
     );
@@ -64,7 +64,7 @@ describe("logout data clear", () => {
     ).toBe("list");
   });
 
-  test("lets any other store fault through", () => {
+  it("lets any other store fault through", () => {
     const clear = clearWhileStoreThrows(new Error("The store broke"));
     expect(clear).toThrow("The store broke");
   });

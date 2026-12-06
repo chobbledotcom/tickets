@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readSitePlan, readStripeKey } from "#scripts/preview/site-plan.ts";
 
 const ENV: Record<string, string> = {
@@ -16,7 +16,7 @@ const without = (name: string) => (key: string) =>
   key === name ? undefined : ENV[key];
 
 describe("readSitePlan", () => {
-  test("reads the owner and each provider, with Stripe last", () => {
+  it("reads the owner and each provider, with Stripe last", () => {
     expect(readSitePlan((key) => ENV[key])).toEqual({
       ok: true,
       value: {
@@ -40,7 +40,7 @@ describe("readSitePlan", () => {
     });
   });
 
-  test("names every missing secret", () => {
+  it("names every missing secret", () => {
     const result = readSitePlan((key) =>
       key === "SUMUP_API_KEY" || key === "PREVIEW_OWNER_PASSWORD"
         ? "  "
@@ -54,7 +54,7 @@ describe("readSitePlan", () => {
     });
   });
 
-  test("refuses a Stripe key that is not a test key", () => {
+  it("refuses a Stripe key that is not a test key", () => {
     const result = readSitePlan((key) =>
       key === "STRIPE_SECRET_KEY" ? "sk_live_abc" : ENV[key],
     );
@@ -68,21 +68,21 @@ describe("readSitePlan", () => {
 });
 
 describe("readStripeKey", () => {
-  test("reads a test key", () => {
+  it("reads a test key", () => {
     expect(readStripeKey((key) => ENV[key])).toEqual({
       ok: true,
       value: "sk_test_abc",
     });
   });
 
-  test("names the key when it is missing", () => {
+  it("names the key when it is missing", () => {
     expect(readStripeKey(without("STRIPE_SECRET_KEY"))).toEqual({
       error: "Set these secrets for the preview: STRIPE_SECRET_KEY.",
       ok: false,
     });
   });
 
-  test("refuses a key that is not a test key", () => {
+  it("refuses a key that is not a test key", () => {
     expect(readStripeKey(() => "sk_live_abc")).toEqual({
       error:
         "STRIPE_SECRET_KEY must be a Stripe test key. It starts with sk_test_.",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
 const { installDom, cleanup } = createDomInstaller();
@@ -9,7 +9,7 @@ describe("embed bundle bootstrap", () => {
     await cleanup();
   });
 
-  test("boots the loader for the script tag that shipped it", async () => {
+  it("boots the loader for the script tag that shipped it", async () => {
     installDom("");
     const script = document.createElement("script");
     script.src = "https://tickets.test/embed.js";

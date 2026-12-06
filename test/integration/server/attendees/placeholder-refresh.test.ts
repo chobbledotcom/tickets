@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -96,7 +96,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("POST /admin/attendees/:attendeeId/refresh-payment (placeholder recovery)", () => {
-      test("reconciles a quantity-0 placeholder when its refund later settles", async () => {
+      it("reconciles a quantity-0 placeholder when its refund later settles", async () => {
         const attendee = await setupPlaceholderForRefresh(
           "Placeholder",
           "placeholder@example.com",
@@ -106,7 +106,7 @@ describeWithEnv(
         await expectRefreshRecordsRefundCash(attendee);
       });
 
-      test("a current payment refresh creates no refund work or delete blocker", async () => {
+      it("a current payment refresh creates no refund work or delete blocker", async () => {
         const sessionId = "current-placeholder-session";
         const attendee = await setupPlaceholderForRefresh(
           "Current Placeholder",
@@ -128,10 +128,10 @@ describeWithEnv(
         ).toEqual({ count: 0 });
         expect((await listProviderRefundCases()).cases).toEqual([]);
         expect(await protectedStateOf(sessionId)).toBe("");
-        await expect(deleteAttendee(attendee.id)).resolves.toBeUndefined();
+        await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
       });
 
-      test("reconciles a placeholder whose listing was since deleted", async () => {
+      it("reconciles a placeholder whose listing was since deleted", async () => {
         const attendee = await setupPlaceholderForRefresh(
           "Deleted Placeholder",
           "deleted-listing@example.com",
@@ -147,7 +147,7 @@ describeWithEnv(
       // left the row saying nothing at all. Delete then had nothing to refuse,
       // so the record of the refund — and the correction's target — could be
       // destroyed while the books still said the person had paid.
-      test("marks the row when a found refund cannot be recorded", async () => {
+      it("marks the row when a found refund cannot be recorded", async () => {
         const listing = await createPricedListing({
           maxAttendees: 50,
           unitPrice: 800,
@@ -187,7 +187,7 @@ describeWithEnv(
       // placeholder has no ticket quantity, so the refund route that clears
       // one never picks it up — the row would have refused deletion for good,
       // long after the books had caught up.
-      test("takes the mark off once the ledger catches up", async () => {
+      it("takes the mark off once the ledger catches up", async () => {
         const attendee = await setupPlaceholderForRefresh(
           "Caught Up",
           "caught-up@example.com",

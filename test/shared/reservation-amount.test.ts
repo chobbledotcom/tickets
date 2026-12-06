@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   allocateReservationDeposit,
   computeReservationDeposit,
@@ -11,29 +11,29 @@ import { testWithSetting } from "#test-utils/settings.ts";
 
 describe("reservation-amount", () => {
   describe("parseReservationAmount", () => {
-    test("parses a flat currency amount", () => {
+    it("parses a flat currency amount", () => {
       expect(parseReservationAmount("10")).toEqual({ kind: "flat", value: 10 });
     });
 
-    test("parses zero as flat", () => {
+    it("parses zero as flat", () => {
       expect(parseReservationAmount("0")).toEqual({ kind: "flat", value: 0 });
     });
 
-    test("parses a percentage", () => {
+    it("parses a percentage", () => {
       expect(parseReservationAmount("10%")).toEqual({
         kind: "percent",
         value: 10,
       });
     });
 
-    test("parses a per-item amount", () => {
+    it("parses a per-item amount", () => {
       expect(parseReservationAmount("10x")).toEqual({
         kind: "perItem",
         value: 10,
       });
     });
 
-    test("parses decimal values", () => {
+    it("parses decimal values", () => {
       expect(parseReservationAmount("33.33%")).toEqual({
         kind: "percent",
         value: 33.33,
@@ -44,14 +44,14 @@ describe("reservation-amount", () => {
       });
     });
 
-    test("trims surrounding whitespace", () => {
+    it("trims surrounding whitespace", () => {
       expect(parseReservationAmount("  25%  ")).toEqual({
         kind: "percent",
         value: 25,
       });
     });
 
-    test("parse stays currency-tolerant so legacy stored values still compute", () => {
+    it("parse stays currency-tolerant so legacy stored values still compute", () => {
       // Precision is enforced on save (validateReservationAmount), NOT here on
       // the calc path — a value stored before the rule must still parse and
       // compute a deposit rather than silently falling to zero.
@@ -65,7 +65,7 @@ describe("reservation-amount", () => {
       });
     });
 
-    test("rejects malformed input", () => {
+    it("rejects malformed input", () => {
       const malformed = [
         "",
         "abc",
@@ -85,12 +85,12 @@ describe("reservation-amount", () => {
   });
 
   describe("validateReservationAmount", () => {
-    test("returns null for valid input", () => {
+    it("returns null for valid input", () => {
       expect(validateReservationAmount("10%")).toBeNull();
       expect(validateReservationAmount("0")).toBeNull();
     });
 
-    test("returns the hint for invalid input", () => {
+    it("returns the hint for invalid input", () => {
       expect(validateReservationAmount("")).toBe(RESERVATION_AMOUNT_HINT);
       expect(validateReservationAmount("nope")).toBe(RESERVATION_AMOUNT_HINT);
     });

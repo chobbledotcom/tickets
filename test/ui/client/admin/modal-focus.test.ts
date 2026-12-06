@@ -1,7 +1,7 @@
 /** The pure focus rule: who has the focus, and what is dim. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   dimmingFor,
   EMPTY_SCREEN,
@@ -24,35 +24,35 @@ const step = (screen: ModalScreen, event: ScreenEvent): ModalScreen =>
   transitionScreen(screen, event);
 
 describe("the modal dimming rule", () => {
-  test("dims nothing when no window is open", () => {
+  it("dims nothing when no window is open", () => {
     expect(dimmingFor(EMPTY_SCREEN)).toEqual({
       page: false,
       windows: new Set(),
     });
   });
 
-  test("a lone window with the focus is bright and the page is dim", () => {
+  it("a lone window with the focus is bright and the page is dim", () => {
     expect(dimmingFor(screenOf(["a"], "window"))).toEqual({
       page: true,
       windows: new Set(),
     });
   });
 
-  test("the page with the focus is bright and every window is dim", () => {
+  it("the page with the focus is bright and every window is dim", () => {
     expect(dimmingFor(screenOf(["a", "b", "c"], "page"))).toEqual({
       page: false,
       windows: new Set(["a", "b", "c"]),
     });
   });
 
-  test("only the top window is bright when a window has the focus", () => {
+  it("only the top window is bright when a window has the focus", () => {
     expect(dimmingFor(screenOf(["a", "b", "c"], "window"))).toEqual({
       page: true,
       windows: new Set(["a", "b"]),
     });
   });
 
-  test("exactly one thing is bright for every stack and focus", () => {
+  it("exactly one thing is bright for every stack and focus", () => {
     for (const keys of [["a"], ["a", "b"], ["a", "b", "c"]]) {
       for (const focus of ["page", "window"] as const) {
         const { page, windows } = dimmingFor(screenOf(keys, focus));
@@ -66,7 +66,7 @@ describe("the modal dimming rule", () => {
 });
 
 describe("the modal focus transitions", () => {
-  test("a window that opens takes the focus from the page", () => {
+  it("a window that opens takes the focus from the page", () => {
     const opened = step(EMPTY_SCREEN, { key: "a", point: at, type: "open" });
     expect(opened.focus).toBe("window");
     expect(keysOf(opened)).toEqual(["a"]);
@@ -81,32 +81,32 @@ describe("the modal focus transitions", () => {
     ["rises", { key: "a", type: "raise" }],
     ["is opened again", { key: "a", point: at, type: "open" }],
   ] as const) {
-    test(`a window that ${title} takes the focus from the page and comes to the top`, () => {
+    it(`a window that ${title} takes the focus from the page and comes to the top`, () => {
       const taken = step(screenOf(["a", "b"], "page"), event);
       expect(taken.focus).toBe("window");
       expect(keysOf(taken)).toEqual(["b", "a"]);
     });
   }
 
-  test("raising a window that is not open changes nothing", () => {
+  it("raising a window that is not open changes nothing", () => {
     const pressed = screenOf(["a"], "page");
     expect(step(pressed, { key: "b", type: "raise" })).toBe(pressed);
   });
 
-  test("a press on the page gives the page the focus and moves nothing", () => {
+  it("a press on the page gives the page the focus and moves nothing", () => {
     const focused = screenOf(["a", "b"], "window");
     const pressed = step(focused, { type: "focus-page" });
     expect(pressed.focus).toBe("page");
     expect(pressed.windows).toBe(focused.windows);
   });
 
-  test("a press on the page changes nothing when the page has the focus or no window is open", () => {
+  it("a press on the page changes nothing when the page has the focus or no window is open", () => {
     const pressed = screenOf(["a"], "page");
     expect(step(pressed, { type: "focus-page" })).toBe(pressed);
     expect(step(EMPTY_SCREEN, { type: "focus-page" })).toBe(EMPTY_SCREEN);
   });
 
-  test("closing a window leaves the focus where it was, until the last window closes", () => {
+  it("closing a window leaves the focus where it was, until the last window closes", () => {
     expect(
       step(screenOf(["a", "b"], "window"), { key: "b", type: "close" }).focus,
     ).toBe("window");
@@ -118,7 +118,7 @@ describe("the modal focus transitions", () => {
     ).toEqual(EMPTY_SCREEN);
   });
 
-  test("moving, minimising, restoring and resizing leave the focus where it was", () => {
+  it("moving, minimising, restoring and resizing leave the focus where it was", () => {
     const size = { height: 2, width: 2 };
     const viewport = { height: 9, width: 9 };
     const events: ScreenEvent[] = [
@@ -136,7 +136,7 @@ describe("the modal focus transitions", () => {
     }
   });
 
-  test("an event that changes nothing answers the same screen", () => {
+  it("an event that changes nothing answers the same screen", () => {
     const screen = screenOf(["a", "b"], "window");
     expect(step(screen, { key: "b", type: "raise" })).toBe(screen);
     expect(step(screen, { key: "c", type: "close" })).toBe(screen);

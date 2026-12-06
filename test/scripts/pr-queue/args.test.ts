@@ -1,18 +1,18 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PR_QUEUE_USAGE, parsePrQueueArgs } from "#scripts/pr-queue/args.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("reading the PR queue report's arguments", () => {
-  test("asks for the grouped report on this repo by default", () => {
+  it("asks for the grouped report on this repo by default", () => {
     expect(parsePrQueueArgs([])).toEqual({ help: false, json: false });
   });
 
-  test("asks for JSON", () => {
+  it("asks for JSON", () => {
     expect(parsePrQueueArgs(["--json"])).toEqual({ help: false, json: true });
   });
 
-  test("takes the repo that follows --repo", () => {
+  it("takes the repo that follows --repo", () => {
     expect(parsePrQueueArgs(["--repo", "owner/name"])).toEqual({
       help: false,
       json: false,
@@ -20,20 +20,20 @@ describe("reading the PR queue report's arguments", () => {
     });
   });
 
-  test("takes a repo value that looks like a flag", () => {
+  it("takes a repo value that looks like a flag", () => {
     expect(parsePrQueueArgs(["--repo", "--json"]).repo).toBe("--json");
   });
 
-  test("keeps an empty repo value rather than working the repo out", () => {
+  it("keeps an empty repo value rather than working the repo out", () => {
     expect(parsePrQueueArgs(["--repo", ""]).repo).toBe("");
   });
 
-  test("asks for help with either spelling", () => {
+  it("asks for help with either spelling", () => {
     expect(parsePrQueueArgs(["-h"]).help).toBe(true);
     expect(parsePrQueueArgs(["--help"]).help).toBe(true);
   });
 
-  test("reads several arguments together", () => {
+  it("reads several arguments together", () => {
     expect(parsePrQueueArgs(["--json", "--repo", "a/b", "--help"])).toEqual({
       help: true,
       json: true,
@@ -41,17 +41,17 @@ describe("reading the PR queue report's arguments", () => {
     });
   });
 
-  test("names an argument it does not know", () => {
+  it("names an argument it does not know", () => {
     expect(parsePrQueueArgs(["--nope"]).error).toBe("Unknown argument: --nope");
   });
 
-  test("strips control characters from an argument it echoes back", () => {
+  it("strips control characters from an argument it echoes back", () => {
     expect(parsePrQueueArgs(["--[31mred"]).error).toBe(
       "Unknown argument: --[31mred",
     );
   });
 
-  test("keeps the first mistake and stops reading", () => {
+  it("keeps the first mistake and stops reading", () => {
     expect(parsePrQueueArgs(["--nope", "--json"])).toEqual({
       error: "Unknown argument: --nope",
       help: false,
@@ -59,7 +59,7 @@ describe("reading the PR queue report's arguments", () => {
     });
   });
 
-  test("says --repo needs a value when nothing follows it", () => {
+  it("says --repo needs a value when nothing follows it", () => {
     expect(parsePrQueueArgs(["--repo"])).toEqual({
       error: "--repo requires a value",
       help: false,
@@ -67,13 +67,13 @@ describe("reading the PR queue report's arguments", () => {
     });
   });
 
-  test("keeps an earlier mistake rather than the missing repo value", () => {
+  it("keeps an earlier mistake rather than the missing repo value", () => {
     expect(parsePrQueueArgs(["--nope", "--repo"]).error).toBe(
       "Unknown argument: --nope",
     );
   });
 
-  test("the help text names every option", () => {
+  it("the help text names every option", () => {
     expectIncludesAll(PR_QUEUE_USAGE, [
       "--json",
       "--repo owner/name",

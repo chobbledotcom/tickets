@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
@@ -32,27 +32,27 @@ const setSiteButtonText = (text: string): Promise<void> =>
 
 describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   describe("the address itself", () => {
-    test("redirects the legacy /events address to /listings", async () => {
+    it("redirects the legacy /events address to /listings", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/events"));
       expectRedirect(response, /^\/listings$/);
     });
 
-    test("leaves a deeper legacy path alone", async () => {
+    it("leaves a deeper legacy path alone", async () => {
       // Only the bare address moved; /events/archive was never a page here.
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/events/archive"));
       expect(response.status).toBe(404);
     });
 
-    test("sends a visitor to sign in while the site is not public", async () => {
+    it("sends a visitor to sign in while the site is not public", async () => {
       const response = await handleRequest(mockRequest("/listings"));
       expectRedirect(response, /^\/admin\/login$/);
     });
   });
 
   describe("the empty page", () => {
-    test("says there is nothing, under the site's name, with no way in", async () => {
+    it("says there is nothing, under the site's name, with no way in", async () => {
       // The login footer is a homepage-only affordance (#69), so /listings
       // never carries it.
       await enablePublicSite();
@@ -67,13 +67,13 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   });
 
   describe("the terms page", () => {
-    test("shows the configured terms", async () => {
+    it("shows the configured terms", async () => {
       await enablePublicSite();
       await settings.update.terms("Use the venue with care.");
       await assertPublicHtml("/terms", "Use the venue with care.");
     });
 
-    test("returns not found when no terms exist", async () => {
+    it("returns not found when no terms exist", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/terms"));
       expect(response.status).toBe(404);
@@ -81,7 +81,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   });
 
   describe("the page texts' image references", () => {
-    test("the homepage text's img#N reference renders the image's uid URL", async () => {
+    it("the homepage text's img#N reference renders the image's uid URL", async () => {
       await enablePublicSite();
       const image = await makeImage("Welcome");
       await settings.update.homepageText(`Hello.![Welcome](img#${image.id})`);
@@ -92,7 +92,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       expectOmitsAll(html, ["img#"]);
     });
 
-    test("a group description's img#N reference renders the image's uid URL", async () => {
+    it("a group description's img#N reference renders the image's uid URL", async () => {
       await enablePublicSite();
       const image = await makeImage("Festival");
       const group = await createTestGroup({
@@ -107,7 +107,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       expectOmitsAll(html, ["img#"]);
     });
 
-    test("the terms' img#N reference renders the image's uid URL", async () => {
+    it("the terms' img#N reference renders the image's uid URL", async () => {
       await enablePublicSite();
       const image = await makeImage("TermsSeal");
       await settings.update.terms(`Signed.![TermsSeal](img#${image.id})`);
@@ -120,7 +120,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   });
 
   describe("the call to action on a card", () => {
-    test("offers Book now for a listing people attend and Buy now for one they do not", async () => {
+    it("offers Book now for a listing people attend and Buy now for one they do not", async () => {
       await enablePublicSite();
       const concert = await createTestListing({
         maxAttendees: 100,
@@ -139,7 +139,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       ]);
     });
 
-    test("uses the site's button text on listing and group cards", async () => {
+    it("uses the site's button text on listing and group cards", async () => {
       await enablePublicSite();
       const concert = await createTestListing({
         maxAttendees: 100,
@@ -167,7 +167,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       ]);
     });
 
-    test("uses a listing's own button text over the site text", async () => {
+    it("uses a listing's own button text over the site text", async () => {
       await enablePublicSite();
       const concert = await createTestListing({
         bookNowText: "Book the concert",
@@ -187,7 +187,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       ]);
     });
 
-    test("uses custom text on a no check-in listing", async () => {
+    it("uses custom text on a no check-in listing", async () => {
       await enablePublicSite();
       const raffle = await createTestListing({
         bookNowText: "Enter the raffle",
@@ -203,7 +203,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       expectOmitsAll(html, ["Buy now"]);
     });
 
-    test("escapes custom button text", async () => {
+    it("escapes custom button text", async () => {
       await enablePublicSite();
       await createTestListing({
         bookNowText: "<script>alert(1)</script>",
@@ -216,7 +216,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       expectIncludesAll(html, ["&lt;script&gt;alert(1)&lt;/script&gt;"]);
     });
 
-    test("uses the selected stay length for daily capacity", async () => {
+    it("uses the selected stay length for daily capacity", async () => {
       await enablePublicSite();
       const date = addDays(testDate(todayInTz("UTC")), 2);
       const secondDay = addDays(date, 1);
@@ -251,7 +251,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       );
     });
 
-    test("shows no date filter when no daily listings are listed", async () => {
+    it("shows no date filter when no daily listings are listed", async () => {
       await enablePublicSite();
       await createTestListing({ maxAttendees: 5, name: "Standard Only" });
       const html = await assertPublicHtml("/listings", "Standard Only");
@@ -260,7 +260,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   });
 
   describe("what the page leaves out", () => {
-    test("drops a listing taken off sale and one kept off the list", async () => {
+    it("drops a listing taken off sale and one kept off the list", async () => {
       await enablePublicSite();
       const offSale = await createTestListing({ name: "Off Sale Listing" });
       await deactivateTestListing(offSale.id);
@@ -271,7 +271,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       expectOmitsAll(html, ["Off Sale Listing", "Secret Listing"]);
     });
 
-    test("drops a group kept off the list while keeping its member", async () => {
+    it("drops a group kept off the list while keeping its member", async () => {
       await enablePublicSite();
       const group = await createTestGroup({
         hidden: true,
@@ -293,7 +293,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   });
 
   describe("group cards", () => {
-    test("marks a package unavailable only on its member's full date", async () => {
+    it("marks a package unavailable only on its member's full date", async () => {
       await enablePublicSite();
       const date = addDays(testDate(todayInTz("UTC")), 2);
       const pkg = await createTestGroup({
@@ -332,7 +332,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       assertStringIncludes(available, `href="/ticket/${pkg.slug}"`);
     });
 
-    test("shows a group with its description, its way in, and its member", async () => {
+    it("shows a group with its description, its way in, and its member", async () => {
       await enablePublicSite();
       const group = await createTestGroup({
         description: "A wonderful summer celebration",
@@ -361,7 +361,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       );
     });
 
-    test("heads the bundles with Packages, in name order, above the rest", async () => {
+    it("heads the bundles with Packages, in name order, above the rest", async () => {
       await enablePublicSite();
       // Two bundles out of alphabetical order prove the name sort runs.
       for (const [name, slug] of [
@@ -422,7 +422,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       expectOmitsAll(html, [`href="/ticket/${group.slug}"`, groupName]);
     };
 
-    test("suppresses a group whose members are all off sale", async () => {
+    it("suppresses a group whose members are all off sale", async () => {
       // Such a group's own page 404s, so a link there could only fail.
       await enablePublicSite();
       const group = await createTestGroup({
@@ -432,7 +432,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       await expectGroupSuppressed(group, "Empty Group");
     });
 
-    test("suppresses a bundle holding nothing", async () => {
+    it("suppresses a bundle holding nothing", async () => {
       await enablePublicSite();
       const bundle = await createTestGroup({
         isPackage: true,
@@ -466,7 +466,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       return bundle;
     };
 
-    test("suppresses a bundle whose part has no room left", async () => {
+    it("suppresses a bundle whose part has no room left", async () => {
       await enablePublicSite();
       const bundle = await bundleWithAStuckPart(
         "Half Bundle",
@@ -476,7 +476,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       await expectGroupSuppressed(bundle, "Half Bundle");
     });
 
-    test("suppresses a bundle whose part is off sale", async () => {
+    it("suppresses a bundle whose part is off sale", async () => {
       await enablePublicSite();
       const bundle = await bundleWithAStuckPart(
         "Partial Bundle",

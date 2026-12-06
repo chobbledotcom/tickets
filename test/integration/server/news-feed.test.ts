@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -15,11 +15,11 @@ import { enablePublicSite } from "#test-utils/settings.ts";
 const fetchNewsRss = () => handleRequest(mockRequest("/feeds/news.rss"));
 
 describeWithEnv("server (news RSS feed)", { db: true }, () => {
-  test("redirects to admin when public site is disabled", async () => {
+  it("redirects to admin when public site is disabled", async () => {
     expectRedirect(await fetchNewsRss(), /^\/admin\/login$/);
   });
 
-  test("answers 404 with the site's not-found page when no posts exist", async () => {
+  it("answers 404 with the site's not-found page when no posts exist", async () => {
     await enablePublicSite();
     const response = await fetchNewsRss();
     expect(response.headers.get("content-type")).toBe(
@@ -32,7 +32,7 @@ describeWithEnv("server (news RSS feed)", { db: true }, () => {
     });
   });
 
-  test("channel uses the website title, defaulting to News", async () => {
+  it("channel uses the website title, defaulting to News", async () => {
     await enablePublicSite();
     await createTestNewsPost("Feed title post");
     let body = await (await fetchNewsRss()).text();
@@ -49,7 +49,7 @@ describeWithEnv("server (news RSS feed)", { db: true }, () => {
     ]);
   });
 
-  test("lists posts newest first with escaped snippet, permalink, and pubDate", async () => {
+  it("lists posts newest first with escaped snippet, permalink, and pubDate", async () => {
     await enablePublicSite();
     await createTestNewsPost("Older news", {
       created: "2026-07-01T10:00:00.000Z",
@@ -75,7 +75,7 @@ describeWithEnv("server (news RSS feed)", { db: true }, () => {
     expect(body.indexOf("Jerry")).toBeLessThan(body.indexOf("Older news"));
   });
 
-  test("a post without a snippet still carries an empty description", async () => {
+  it("a post without a snippet still carries an empty description", async () => {
     await enablePublicSite();
     await createTestNewsPost("Bare feed post");
     const body = await (await fetchNewsRss()).text();

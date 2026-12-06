@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -21,7 +21,7 @@ const postPreview = async (content: string): Promise<Response> =>
   );
 
 describeWithEnv("POST /admin/markdown-preview", { db: true }, () => {
-  test("resolves an img#N reference in the buffer to the image's URL", async () => {
+  it("resolves an img#N reference in the buffer to the image's URL", async () => {
     const hero = await makeImage("Hero");
 
     const response = await postPreview(`![Hero](img#${hero.id})`);
@@ -33,7 +33,7 @@ describeWithEnv("POST /admin/markdown-preview", { db: true }, () => {
     );
   });
 
-  test("renders an img#N reference the image table lacks as its alt text", async () => {
+  it("renders an img#N reference the image table lacks as its alt text", async () => {
     const response = await postPreview("![Ghost](img#99999)");
 
     await expectAltTextPreview(response, "Ghost");

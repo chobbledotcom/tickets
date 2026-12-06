@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { applyQrTokenOverride } from "#routes/public/ticket-submit/parse.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -32,7 +32,7 @@ const pricesAfterOverride = async (
 
 describeWithEnv("ticket-submit parse", { db: true }, () => {
   describe("applyQrTokenOverride", () => {
-    test("overrides a fixed-price listing's price from a signed token", async () => {
+    it("overrides a fixed-price listing's price from a signed token", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
       const ctx = await ticketContext([listing.id]);
 
@@ -43,7 +43,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(prices.get(listing.id)).toBe(2500);
     });
 
-    test("applies a free-price token as a zero-price override", async () => {
+    it("applies a free-price token as a zero-price override", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
       const ctx = await ticketContext([listing.id]);
 
@@ -54,14 +54,14 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(prices.get(listing.id)).toBe(0);
     });
 
-    test("leaves prices alone when no token is posted", async () => {
+    it("leaves prices alone when no token is posted", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
       const ctx = await ticketContext([listing.id]);
 
       expect((await pricesAfterOverride(ctx, null)).size).toBe(0);
     });
 
-    test("leaves prices alone when the page holds two listings' slugs", async () => {
+    it("leaves prices alone when the page holds two listings' slugs", async () => {
       const first = await createTestListing({ unitPrice: 1000 });
       const second = await createTestListing({ unitPrice: 1000 });
       const ctx = await ticketContext([first.id, second.id]);
@@ -71,7 +71,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toBe(0);
     });
 
-    test("leaves prices alone for a token signed for another slug", async () => {
+    it("leaves prices alone for a token signed for another slug", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
       const other = await createTestListing({ unitPrice: 1000 });
       const ctx = await ticketContext([listing.id]);

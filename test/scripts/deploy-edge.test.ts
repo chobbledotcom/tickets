@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ACCESS_KEY_ERROR,
   BUNDLE_PATH,
@@ -99,14 +99,14 @@ const expectDeployFailsBeforeBuild = async (
 };
 
 describe("deploy-edge argument parsing", () => {
-  test("accepts one script ID and trims surrounding whitespace", () => {
+  it("accepts one script ID and trims surrounding whitespace", () => {
     expect(parseScriptIdArg([" 12345 "])).toEqual({
       ok: true,
       scriptId: "12345",
     });
   });
 
-  test("rejects missing, blank, or extra script IDs", () => {
+  it("rejects missing, blank, or extra script IDs", () => {
     expect(parseScriptIdArg([])).toEqual({ error: USAGE, ok: false });
     expect(parseScriptIdArg([" "])).toEqual({ error: USAGE, ok: false });
     expect(parseScriptIdArg(["1", "2"])).toEqual({
@@ -117,7 +117,7 @@ describe("deploy-edge argument parsing", () => {
 });
 
 describe("deploy-built-edge argument parsing", () => {
-  test("accepts a script ID and optional bundle path", () => {
+  it("accepts a script ID and optional bundle path", () => {
     expect(parseDeployBuiltArgs([" 12345 "])).toEqual({
       bundlePath: BUNDLE_PATH,
       ok: true,
@@ -130,7 +130,7 @@ describe("deploy-built-edge argument parsing", () => {
     });
   });
 
-  test("rejects missing, blank, or extra inputs", () => {
+  it("rejects missing, blank, or extra inputs", () => {
     const usageError = { error: DEPLOY_BUILT_USAGE, ok: false };
     expect([
       parseDeployBuiltArgs([]),
@@ -142,7 +142,7 @@ describe("deploy-built-edge argument parsing", () => {
 });
 
 describe("deploy-edge access key lookup", () => {
-  test("prefers BUNNY_ACCESS_KEY from .env", () => {
+  it("prefers BUNNY_ACCESS_KEY from .env", () => {
     expect(
       getAccessKey(
         envReader({ BUNNY_ACCESS_KEY: " access ", BUNNY_API_KEY: "api" }),
@@ -150,17 +150,17 @@ describe("deploy-edge access key lookup", () => {
     ).toBe("access");
   });
 
-  test("falls back to BUNNY_API_KEY for existing local env files", () => {
+  it("falls back to BUNNY_API_KEY for existing local env files", () => {
     expect(getAccessKey(envReader({ BUNNY_API_KEY: " api " }))).toBe("api");
   });
 
-  test("ignores blank keys", () => {
-    expect(getAccessKey(envReader({ BUNNY_ACCESS_KEY: " " }))).toBeUndefined();
+  it("ignores blank keys", () => {
+    expect(getAccessKey(envReader({ BUNNY_ACCESS_KEY: " " }))).toBe(undefined);
   });
 });
 
 describe("deploy-edge Bunny API requests", () => {
-  test("formats JSON, raw, and empty Bunny API errors", () => {
+  it("formats JSON, raw, and empty Bunny API errors", () => {
     expect(
       formatBunnyError(
         "Upload",
@@ -178,7 +178,7 @@ describe("deploy-edge Bunny API requests", () => {
     ).toBe('Upload failed (422): {"Message":" "}');
   });
 
-  test("uploads code using the workflow Bunny endpoint", async () => {
+  it("uploads code using the workflow Bunny endpoint", async () => {
     const recorder = fetchRecorder([response(true, 200, "{}")]);
 
     const result = await uploadScriptCode(
@@ -202,7 +202,7 @@ describe("deploy-edge Bunny API requests", () => {
     });
   });
 
-  test("publishes code using an empty JSON body", async () => {
+  it("publishes code using an empty JSON body", async () => {
     const recorder = fetchRecorder([response(true, 200, "{}")]);
 
     const result = await publishScript("123", "key", recorder.fetchText);
@@ -214,7 +214,7 @@ describe("deploy-edge Bunny API requests", () => {
     expect(bodyFrom(recorder.calls[0]!.init)).toEqual({});
   });
 
-  test("uploads then publishes a script", async () => {
+  it("uploads then publishes a script", async () => {
     const recorder = fetchRecorder([
       response(true, 200, "{}"),
       response(true, 200, "{}"),
@@ -234,7 +234,7 @@ describe("deploy-edge Bunny API requests", () => {
     ]);
   });
 
-  test("stops before publishing when upload fails", async () => {
+  it("stops before publishing when upload fails", async () => {
     const recorder = fetchRecorder([response(false, 500, "Nope")]);
 
     const result = await deployScriptCode(
@@ -251,7 +251,7 @@ describe("deploy-edge Bunny API requests", () => {
     expect(recorder.calls).toHaveLength(1);
   });
 
-  test("returns publish failures after a successful upload", async () => {
+  it("returns publish failures after a successful upload", async () => {
     const recorder = fetchRecorder([
       response(true, 200, "{}"),
       response(false, 503, "Unavailable"),
@@ -273,7 +273,7 @@ describe("deploy-edge Bunny API requests", () => {
 });
 
 describe("runDeployEdge", () => {
-  test("builds, reads, uploads, and publishes the bundle", async () => {
+  it("builds, reads, uploads, and publishes the bundle", async () => {
     const recorder = fetchRecorder([
       response(true, 200, "{}"),
       response(true, 200, "{}"),
@@ -293,19 +293,19 @@ describe("runDeployEdge", () => {
     expect(recorder.calls).toHaveLength(2);
   });
 
-  test("returns usage errors before building", async () => {
+  it("returns usage errors before building", async () => {
     const stderr = await expectDeployFailsBeforeBuild({ args: [] });
     expect(stderr).toEqual([USAGE]);
   });
 
-  test("requires a Bunny access key before building", async () => {
+  it("requires a Bunny access key before building", async () => {
     const stderr = await expectDeployFailsBeforeBuild({
       getEnv: envReader({}),
     });
     expect(stderr).toEqual([ACCESS_KEY_ERROR]);
   });
 
-  test("stops when the edge build fails", async () => {
+  it("stops when the edge build fails", async () => {
     let readCalled = false;
     const { deps, stderr } = deployDeps({
       readTextFile: () => {
@@ -321,7 +321,7 @@ describe("runDeployEdge", () => {
     expect(readCalled).toBe(false);
   });
 
-  test("reports a missing bundle", async () => {
+  it("reports a missing bundle", async () => {
     let fetchCalled = false;
     const { deps, stderr } = deployDeps({
       fetchText: () => {
@@ -341,7 +341,7 @@ describe("runDeployEdge", () => {
     expect(fetchCalled).toBe(false);
   });
 
-  test("reports deploy failures", async () => {
+  it("reports deploy failures", async () => {
     const recorder = fetchRecorder([response(false, 401, "Unauthorized")]);
     const { deps, stderr } = deployDeps({
       fetchText: recorder.fetchText,
@@ -355,7 +355,7 @@ describe("runDeployEdge", () => {
 });
 
 describe("runDeployBuiltEdge", () => {
-  test("returns usage errors before reading", async () => {
+  it("returns usage errors before reading", async () => {
     const { deps, stderr } = deployDeps({ args: [] });
 
     await expect(runDeployBuiltEdge(deps)).resolves.toBe(1);
@@ -363,7 +363,7 @@ describe("runDeployBuiltEdge", () => {
     expect(stderr).toEqual([DEPLOY_BUILT_USAGE]);
   });
 
-  test("reads, uploads, and publishes an already-built bundle", async () => {
+  it("reads, uploads, and publishes an already-built bundle", async () => {
     const recorder = fetchRecorder([
       response(true, 200, "{}"),
       response(true, 200, "{}"),
@@ -383,7 +383,7 @@ describe("runDeployBuiltEdge", () => {
     expect(recorder.calls).toHaveLength(2);
   });
 
-  test("requires a Bunny access key before reading the bundle", async () => {
+  it("requires a Bunny access key before reading the bundle", async () => {
     let readCalled = false;
     const { deps, stderr } = deployDeps({
       args: ["42", "built.ts"],

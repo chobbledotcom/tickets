@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   appendIframeParam,
   detectIframeMode,
@@ -16,17 +16,17 @@ import { withCountedRandomWords } from "#test-utils/random.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("request-context", () => {
-  test("carries the locale the pipeline parsed", async () => {
+  it("carries the locale the pipeline parsed", async () => {
     expect(await withRequestContext(() => getLocale(), { locale: "de" })).toBe(
       "de",
     );
   });
 
-  test("defaults the locale to en outside a request", () => {
+  it("defaults the locale to en outside a request", () => {
     expect(getLocale()).toBe("en");
   });
 
-  test("keeps an empty-string locale rather than defaulting to en", async () => {
+  it("keeps an empty-string locale rather than defaulting to en", async () => {
     // getLocale coalesces only a *missing* store (undefined) to "en" using
     // `??`; an explicitly-set empty string is a real (if odd) value and must
     // survive. This pins `??` so it can't weaken to `||`, which would also
@@ -36,7 +36,7 @@ describe("request-context", () => {
     );
   });
 
-  test("carries the client IP the boundary resolved", async () => {
+  it("carries the client IP the boundary resolved", async () => {
     expect(
       await withRequestContext(() => getRequestClientIp(), {
         clientIp: "198.51.100.9",
@@ -44,17 +44,17 @@ describe("request-context", () => {
     ).toBe("198.51.100.9");
   });
 
-  test("falls back to direct outside any request scope", () => {
+  it("falls back to direct outside any request scope", () => {
     expect(getRequestClientIp()).toBe("direct");
   });
 
-  test("mints a 4-character hex request id inside the context", async () => {
+  it("mints a 4-character hex request id inside the context", async () => {
     expect(await withRequestContext(() => getRequestId())).toMatch(
       /^[0-9a-f]{4}$/,
     );
   });
 
-  test("mints different ids for concurrent requests", async () => {
+  it("mints different ids for concurrent requests", async () => {
     await withCountedRandomWords(async () => {
       const [a, b] = await Promise.all([
         withRequestContext(async () => {
@@ -71,11 +71,11 @@ describe("request-context", () => {
     });
   });
 
-  test("reads an empty id outside a request", () => {
+  it("reads an empty id outside a request", () => {
     expect(getRequestId()).toBe("");
   });
 
-  test("carries the redacted trace of the request", async () => {
+  it("carries the redacted trace of the request", async () => {
     const trace = await withRequestContext(() => getRequestTrace());
     expect(trace).toEqual({
       host: "example.com",
@@ -84,12 +84,12 @@ describe("request-context", () => {
     });
   });
 
-  test("reads no trace outside a request", () => {
+  it("reads no trace outside a request", () => {
     expect(getRequestTrace()).toBe(null);
   });
 
   describe("iframe mode", () => {
-    test("detects iframe=true", async () => {
+    it("detects iframe=true", async () => {
       expect(
         await withRequestContext(() => {
           detectIframeMode(new URL("https://example.com/t?iframe=true"));
@@ -98,7 +98,7 @@ describe("request-context", () => {
       ).toBe(true);
     });
 
-    test("detects an absent or non-true param as non-iframe", async () => {
+    it("detects an absent or non-true param as non-iframe", async () => {
       expect(
         await withRequestContext(() => {
           detectIframeMode(new URL("https://example.com/t?iframe=false"));
@@ -107,22 +107,22 @@ describe("request-context", () => {
       ).toBe(false);
     });
 
-    test("presets iframe mode from the request url", async () => {
+    it("presets iframe mode from the request url", async () => {
       expect(
         await withRequestContext(() => getIframeMode(), { iframe: true }),
       ).toBe(true);
     });
 
-    test("reads non-iframe mode outside a request", () => {
+    it("reads non-iframe mode outside a request", () => {
       expect(getIframeMode()).toBe(false);
     });
 
-    test("a detect call outside a request cannot set the ambient mode", () => {
+    it("a detect call outside a request cannot set the ambient mode", () => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       expect(getIframeMode()).toBe(false);
     });
 
-    test("appends the param when in iframe mode", async () => {
+    it("appends the param when in iframe mode", async () => {
       expect(
         await withRequestContext(
           () => appendIframeParam("/ticket/test?tokens=abc#form"),
@@ -131,13 +131,13 @@ describe("request-context", () => {
       ).toBe("/ticket/test?tokens=abc&iframe=true#form");
     });
 
-    test("leaves the url unchanged when not in iframe mode", () => {
+    it("leaves the url unchanged when not in iframe mode", () => {
       expect(appendIframeParam("/ticket/test?tokens=abc")).toBe(
         "/ticket/test?tokens=abc",
       );
     });
 
-    test("rejects an invalid redirect url before appending", async () => {
+    it("rejects an invalid redirect url before appending", async () => {
       await expect(
         withRequestContext(() => appendIframeParam("http://[::1"), {
           iframe: true,
@@ -145,7 +145,7 @@ describe("request-context", () => {
       ).rejects.toThrow(TypeError);
     });
 
-    test("concurrent requests do not leak iframe mode", async () => {
+    it("concurrent requests do not leak iframe mode", async () => {
       const [embedded, normal] = await Promise.all([
         withRequestContext(
           async () => {
@@ -170,7 +170,7 @@ describe("request-context", () => {
     // The slot keeps its value in the test closure, so the counting fresh()
     // proves the generic helper allocates once and never re-initialises a
     // slot that already holds a value.
-    test("a slot holds one allocation across reads", async () => {
+    it("a slot holds one allocation across reads", async () => {
       await withRequestContext(() => {
         let draws = 0;
         let stored: { marker: string } | undefined;
@@ -191,7 +191,7 @@ describe("request-context", () => {
       });
     });
 
-    test("withRequestSlot applies the allocated state", async () => {
+    it("withRequestSlot applies the allocated state", async () => {
       await withRequestContext(() => {
         let stored: { marker: string } | undefined;
         const slot: RequestSlot<{ marker: string }> = {
@@ -209,7 +209,7 @@ describe("request-context", () => {
       });
     });
 
-    test("withRequestSlot skips a slot outside a request", () => {
+    it("withRequestSlot skips a slot outside a request", () => {
       let ran = false;
       const slot: RequestSlot<{ marker: string }> = {
         fresh: () => ({ marker: "" }),

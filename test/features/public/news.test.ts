@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createNewsPost } from "#db/news-posts.ts";
 import { handleRequest } from "#routes";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -20,20 +20,20 @@ const makePost = (name: string, content?: string) =>
   });
 
 describeWithEnv("public /news routes", { db: true }, () => {
-  test("the list page 404s while no post exists", async () => {
+  it("the list page 404s while no post exists", async () => {
     await enablePublicSite();
     const response = await handleRequest(mockRequest("/news"));
     expect(response.status).toBe(404);
   });
 
-  test("the list page names the published post", async () => {
+  it("the list page names the published post", async () => {
     await enablePublicSite();
     await makePost("Big Launch");
     const body = await (await handleRequest(mockRequest("/news"))).text();
     assertStringIncludes(body, "Big Launch");
   });
 
-  test("a post page renders its content; an unknown slug 404s", async () => {
+  it("a post page renders its content; an unknown slug 404s", async () => {
     await enablePublicSite();
     const post = await makePost("Behind The Scenes");
     const page = await handleRequest(mockRequest(`/news/${post.slug}`));
@@ -47,7 +47,7 @@ describeWithEnv("public /news routes", { db: true }, () => {
     expect(unknown.status).toBe(404);
   });
 
-  test("a post's img#id image reference renders the image's uid URL", async () => {
+  it("a post's img#id image reference renders the image's uid URL", async () => {
     await enablePublicSite();
     const image = await makeImage("Hero");
     const post = await makePost("Poster Drop", `![Hero](img#${image.id})`);
@@ -58,7 +58,7 @@ describeWithEnv("public /news routes", { db: true }, () => {
     assert(!body.includes("/image/id/"));
   });
 
-  test("the site footer's img#id reference renders the image's uid URL", async () => {
+  it("the site footer's img#id reference renders the image's uid URL", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterPoster");
     await adminFormPost("/admin/settings/site-footer", {
@@ -74,7 +74,7 @@ describeWithEnv("public /news routes", { db: true }, () => {
     );
   });
 
-  test("the list page renders the footer's img#id reference", async () => {
+  it("the list page renders the footer's img#id reference", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterIndex");
     await adminFormPost("/admin/settings/site-footer", {
@@ -88,7 +88,7 @@ describeWithEnv("public /news routes", { db: true }, () => {
     );
   });
 
-  test("a post's unknown img#id reference falls back to the alt text", async () => {
+  it("a post's unknown img#id reference falls back to the alt text", async () => {
     await enablePublicSite();
     const post = await makePost("Ghost Drop", "![Ghost](img#424242)");
     const page = await handleRequest(mockRequest(`/news/${post.slug}`));

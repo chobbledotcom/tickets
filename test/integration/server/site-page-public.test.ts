@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, insertImageRecord } from "#db/images.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
@@ -29,7 +29,7 @@ import {
 
 describeWithEnv("server (public site pages)", { db: true }, () => {
   describe("gate + resolution", () => {
-    test("redirects to admin login before any slug lookup when the site is off", async () => {
+    it("redirects to admin login before any slug lookup when the site is off", async () => {
       await createTestSitePage("hidden-while-off");
       const response = await handleRequest(
         mockRequest("/page/hidden-while-off"),
@@ -37,7 +37,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       expectRedirect(response, /^\/admin\/login$/);
     });
 
-    test("404s an unknown slug", () =>
+    it("404s an unknown slug", () =>
       withSetting(featureSetting("site"), async () => {
         expectStatus(404)(await handleRequest(mockRequest("/page/no-such")));
       }));
@@ -46,7 +46,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
   describe("page rendering", () => {
     useSetting(featureSetting("site"));
 
-    test("renders the name, markdown content, and SEO meta", async () => {
+    it("renders the name, markdown content, and SEO meta", async () => {
       await createTestSitePage("about-us", {
         content: "Hello **world**",
         metaDescription: 'We sell "things" & fun',
@@ -66,7 +66,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('href="/admin/login"'));
     });
 
-    test("falls back to the page name for the title; no meta tag when empty", () =>
+    it("falls back to the page name for the title; no meta tag when empty", () =>
       withSetting({ website_title: "Acme Site" }, async () => {
         await createTestSitePage("plain");
         const html = await assertPublicHtml("/page/plain");
@@ -74,7 +74,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
         assert(!html.includes('name="description"'));
       }));
 
-    test("renders the page's linked images as the shared CSS gallery", async () => {
+    it("renders the page's linked images as the shared CSS gallery", async () => {
       const page = await createTestSitePage("gallery-page");
       const first = await insertImageRecord({
         altText: "First alt",
@@ -104,13 +104,13 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       ]);
     });
 
-    test("renders no gallery when the page has no images", async () => {
+    it("renders no gallery when the page has no images", async () => {
       await createTestSitePage("imageless");
       const html = await assertPublicHtml("/page/imageless");
       assert(!html.includes("news-gallery"));
     });
 
-    test("renders live items as links and dead items as text", async () => {
+    it("renders live items as links and dead items as text", async () => {
       const page = await createTestSitePage("catalogue");
       const live = await createTestListing({ name: "Live Listing" });
       const dead = await createTestListing({ name: "Dead Listing" });
@@ -179,7 +179,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
   describe("recursive nav", () => {
     useSetting(featureSetting("site"));
 
-    test("nav flags follow their settings: no contact/terms/order when unset", () =>
+    it("nav flags follow their settings: no contact/terms/order when unset", () =>
       // The test env's contact form is active (business email set), so switch
       // it off to expose the raw flags.
       withSetting({ contact_form_enabled: false }, async () => {
@@ -195,7 +195,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
         });
       }));
 
-    test("root pages sit between Listings and Contact on the fixed pages", () =>
+    it("root pages sit between Listings and Contact on the fixed pages", () =>
       withSetting({ contact_page_text: "Write to us" }, async () => {
         await createTestSitePage("first-root");
         await createTestSitePage("second-root");
@@ -211,7 +211,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
         expect(contact).toBeGreaterThan(second);
       }));
 
-    test("a nested page shows the active chain: nested desktop, stacked mobile", async () => {
+    it("a nested page shows the active chain: nested desktop, stacked mobile", async () => {
       const root = await createTestSitePage("services");
       // A sibling page BEFORE the chain page, so the chain must be followed by
       // the active page node — not merely the first page node — at each level.
@@ -241,7 +241,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('aria-label="Page gardening"'));
     });
 
-    test("the fixed pages show no submenu bars (no active chain)", async () => {
+    it("the fixed pages show no submenu bars (no active chain)", async () => {
       await createTestSitePage("solo");
       const html = await assertPublicHtml("/listings");
       assertStringIncludes(html, 'href="/page/solo"');
@@ -249,7 +249,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('aria-label="Page solo"'));
     });
 
-    test("a group is live when ANY member is bookable, not just the first", async () => {
+    it("a group is live when ANY member is bookable, not just the first", async () => {
       // Members iterate newest-first (created DESC), so create the bookable
       // member before the unbookable child: the liveness fold must accumulate
       // past the dead first row to find the bookable one.
@@ -267,7 +267,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assertStringIncludes(html, 'href="/ticket/mg"');
     });
 
-    test("a page whose only item is a member-less group renders it dead", async () => {
+    it("a page whose only item is a member-less group renders it dead", async () => {
       // The liveness pass has nothing to classify here (no listings anywhere
       // in the model) — the group must still resolve, as a dead entry.
       const page = await createTestSitePage("ghost-town");
@@ -278,7 +278,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('href="/ticket/gg"'));
     });
 
-    test("a page with a missing listing item still renders", async () => {
+    it("a page with a missing listing item still renders", async () => {
       const page = await createTestSitePage("missing-listing-item");
       await addPageItem(page.id, "listing", 999_999);
 
@@ -287,7 +287,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('href="/ticket/'));
     });
 
-    test("a package group with an incomplete bundle renders dead despite a bookable member", async () => {
+    it("a package group with an incomplete bundle renders dead despite a bookable member", async () => {
       // A package is all-or-nothing: one inactive member makes the whole bundle
       // unbuyable, so its /ticket/<group> page 404s. The nav link must be dead
       // even though the other member is individually bookable — the group gate
@@ -310,7 +310,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('href="/ticket/combo"'));
     });
 
-    test("a concealing package member keeps its listing item link", async () => {
+    it("a concealing package member keeps its listing item link", async () => {
       const page = await createTestSitePage("hidden-member");
       const group = await createTestGroup({ isPackage: true, name: "Bundle" });
       await records.groups.update(group.id, {
@@ -326,7 +326,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assertStringIncludes(html, `href="/ticket/${member.slug}"`);
     });
 
-    test("an item-less page renders no empty submenu or mobile bar", async () => {
+    it("an item-less page renders no empty submenu or mobile bar", async () => {
       // The page's own (deepest) level is empty: a <ul> with no <li> children
       // is invalid markup, and an empty aria-labelled nav bar is announced to
       // screen-reader users as a navigation landmark with nothing in it.
@@ -336,7 +336,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assert(!html.includes('aria-label="Page bare"'));
     });
 
-    test("the public nav never carries the admin #main-nav id", async () => {
+    it("the public nav never carries the admin #main-nav id", async () => {
       // The stylesheet reads #main-nav as "this is an admin page" (full-bleed
       // main, admin textarea sizing); a public page must keep the shared
       // reading width, while .admin-nav-group still pins the desktop sidebar.
@@ -346,7 +346,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
       assertStringIncludes(html, 'class="admin-nav-group"');
     });
 
-    test("the order gallery carries the root pages too", () =>
+    it("the order gallery carries the root pages too", () =>
       withSetting({ order_enabled: true }, async () => {
         await createTestSitePage("gallery-root");
         const html = await assertPublicHtml("/order");

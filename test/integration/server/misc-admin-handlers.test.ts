@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ActionHandlerConfig } from "#routes/admin/actions.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
@@ -16,7 +16,7 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
   describe("routes/admin/utils.ts (helper factories)", () => {
-    test("withEntityLoader returns handler response when entity exists", async () => {
+    it("withEntityLoader returns handler response when entity exists", async () => {
       const { withEntityLoader } = await import(
         "#routes/admin/entity-handlers.ts"
       );
@@ -29,7 +29,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(await response.text()).toBe("entity:Loaded");
     });
 
-    test("withEntityFromParam returns 404 for invalid ids", async () => {
+    it("withEntityFromParam returns 404 for invalid ids", async () => {
       const { withEntityFromParam } = await import(
         "#routes/admin/entity-handlers.ts"
       );
@@ -55,7 +55,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       return handler(mockFormRequest(path, { csrfToken, ...fields }, cookie));
     };
 
-    test("createActionHandler supports custom error mapping", async () => {
+    it("createActionHandler supports custom error mapping", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.reject(new Error("kaboom")),
@@ -72,7 +72,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(await response.text()).toBe("mapped:kaboom");
     });
 
-    test("createActionHandler maps non-Error throws to redirect flashes", async () => {
+    it("createActionHandler maps non-Error throws to redirect flashes", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.reject("plain string failure"),
@@ -87,7 +87,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expectFlash(response, "plain string failure", false);
     });
 
-    test("createActionHandler with owner auth and form body redirects on success", async () => {
+    it("createActionHandler with owner auth and form body redirects on success", async () => {
       const { createActionHandler } = await import("#routes/admin/actions.ts");
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
@@ -110,7 +110,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       );
     });
 
-    test("createActionHandler with multipart body redirects on success", async () => {
+    it("createActionHandler with multipart body redirects on success", async () => {
       const { createActionHandler } = await import("#routes/admin/actions.ts");
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
@@ -136,7 +136,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       );
     });
 
-    test("createActionHandler redacts string secret from activity log", async () => {
+    it("createActionHandler redacts string secret from activity log", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.resolve(),
@@ -154,7 +154,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(entries[0]?.message).toBe("API key *** created");
     });
 
-    test("createActionHandler redacts dynamic secret from activity log", async () => {
+    it("createActionHandler redacts dynamic secret from activity log", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.resolve(),
@@ -175,7 +175,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(entries[0]?.message).toBe("API key *** created");
     });
 
-    test("createActionHandler logs with fixed listingId when configured", async () => {
+    it("createActionHandler logs with fixed listingId when configured", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.resolve(),
@@ -193,7 +193,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(entries[0]?.listingId).toBe(42);
     });
 
-    test("createActionHandler computes listingId from submitted form", async () => {
+    it("createActionHandler computes listingId from submitted form", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.resolve(),
@@ -213,34 +213,34 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(entries[0]?.listingId).toBe(77);
     });
 
-    test("getDateFilter returns valid date", async () => {
+    it("getDateFilter returns valid date", async () => {
       const { getDateFilter } = await import("#routes/admin/actions.ts");
 
       const request = mockRequest("/test?date=2024-01-15");
       expect(getDateFilter(request)).toBe("2024-01-15");
     });
 
-    test("getDateFilter returns null for an invalid date", async () => {
+    it("getDateFilter returns null for an invalid date", async () => {
       // Exhaustive date-format coverage lives in the isIsoDate unit test.
       const { getDateFilter } = await import("#routes/admin/actions.ts");
 
       expect(getDateFilter(mockRequest("/test?date=not-a-date"))).toBeNull();
     });
 
-    test("getDateFilter returns null when absent", async () => {
+    it("getDateFilter returns null when absent", async () => {
       const { getDateFilter } = await import("#routes/admin/actions.ts");
 
       expect(getDateFilter(mockRequest("/test"))).toBeNull();
       expect(getDateFilter(mockRequest("/test?date="))).toBeNull();
     });
 
-    test("getMonthFilter returns valid month", async () => {
+    it("getMonthFilter returns valid month", async () => {
       const { getMonthFilter } = await import("#routes/admin/actions.ts");
 
       expect(getMonthFilter(mockRequest("/test?cal=2026-07"))).toBe("2026-07");
     });
 
-    test("getMonthFilter returns null for invalid format", async () => {
+    it("getMonthFilter returns null for invalid format", async () => {
       const { getMonthFilter } = await import("#routes/admin/actions.ts");
 
       expect(getMonthFilter(mockRequest("/test?cal=2026-7"))).toBeNull();
@@ -248,14 +248,14 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(getMonthFilter(mockRequest("/test?cal=not-a-month"))).toBeNull();
     });
 
-    test("getMonthFilter returns null when absent", async () => {
+    it("getMonthFilter returns null when absent", async () => {
       const { getMonthFilter } = await import("#routes/admin/actions.ts");
 
       expect(getMonthFilter(mockRequest("/test"))).toBeNull();
       expect(getMonthFilter(mockRequest("/test?cal="))).toBeNull();
     });
 
-    test("csvResponse returns proper CSV response", async () => {
+    it("csvResponse returns proper CSV response", async () => {
       const { csvResponse } = await import("#routes/admin/actions.ts");
 
       const response = csvResponse(
@@ -274,7 +274,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(body).toBe("name,email\nJohn,john@test.com");
     });
 
-    test("loadAttendeeQuestionData returns undefined for empty attendeeIds", async () => {
+    it("loadAttendeeQuestionData returns undefined for empty attendeeIds", async () => {
       const { loadAttendeeQuestionData } = await import(
         "#db/questions/attendee-answers/reads.ts"
       );
@@ -282,7 +282,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(await loadAttendeeQuestionData([1, 2], [])).toBe(undefined);
     });
 
-    test("loadAttendeeQuestionData returns undefined for empty listingIds", async () => {
+    it("loadAttendeeQuestionData returns undefined for empty listingIds", async () => {
       const { loadAttendeeQuestionData } = await import(
         "#db/questions/attendee-answers/reads.ts"
       );
@@ -290,7 +290,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(await loadAttendeeQuestionData([], [1, 2])).toBe(undefined);
     });
 
-    test("loadAttendeeQuestionData returns undefined when no questions exist", async () => {
+    it("loadAttendeeQuestionData returns undefined when no questions exist", async () => {
       const { loadAttendeeQuestionData } = await import(
         "#db/questions/attendee-answers/reads.ts"
       );
@@ -312,7 +312,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(result).toBe(undefined);
     });
 
-    test("loadAttendeeQuestionData returns question data when questions exist", async () => {
+    it("loadAttendeeQuestionData returns question data when questions exist", async () => {
       const { loadAttendeeQuestionData } = await import(
         "#db/questions/attendee-answers/reads.ts"
       );

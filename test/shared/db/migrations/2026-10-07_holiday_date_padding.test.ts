@@ -2,7 +2,7 @@
  *  a value the strict rule still refuses stops the migration loudly. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, resultRows } from "#db/client.ts";
 import holidayDatePaddingMigration from "#db/migrations/2026-10-07_holiday_date_padding.ts";
 import { sql } from "#db/sql.ts";
@@ -39,7 +39,7 @@ const insertHoliday = async (
 };
 
 describeWithEnv("holiday date padding migration", { db: true }, () => {
-  test("pads unpadded stored dates and leaves strict ones", async () => {
+  it("pads unpadded stored dates and leaves strict ones", async () => {
     await insertHoliday("Padded Party", "2027-06-01", "2027-06-02");
     await insertHoliday("Unpadded Party", "2027-6-1", "2027-6-2");
 
@@ -57,7 +57,7 @@ describeWithEnv("holiday date padding migration", { db: true }, () => {
     });
   });
 
-  test("refuses garbage dates without repairing them", async () => {
+  it("refuses garbage dates without repairing them", async () => {
     await insertHoliday("Broken Party", "not-a-date", "also-not-a-date");
     await insertHoliday("Strict Party", "2027-06-01", "2027-06-02");
 
@@ -79,7 +79,7 @@ describeWithEnv("holiday date padding migration", { db: true }, () => {
     });
   });
 
-  test("refuses a padded date no padding can repair", async () => {
+  it("refuses a padded date no padding can repair", async () => {
     await insertHoliday("Impossible Party", "2027-02-30", "2027-06-02");
 
     await expect(
@@ -89,7 +89,7 @@ describeWithEnv("holiday date padding migration", { db: true }, () => {
     );
   });
 
-  test("refuses an unpadded date whose padded form is invalid", async () => {
+  it("refuses an unpadded date whose padded form is invalid", async () => {
     await insertHoliday("Unpadded Impossible Party", "2027-2-30", "2027-06-02");
 
     await expect(
@@ -99,7 +99,7 @@ describeWithEnv("holiday date padding migration", { db: true }, () => {
     );
   });
 
-  test("refuses a garbage end date the same way", async () => {
+  it("refuses a garbage end date the same way", async () => {
     await insertHoliday("Broken End Party", "2027-06-01", "also-not-a-date");
     await expect(
       holidayDatePaddingMigration(buildMigrationContext()).up(),
@@ -108,7 +108,7 @@ describeWithEnv("holiday date padding migration", { db: true }, () => {
     );
   });
 
-  test("pads twenty rows inside one request's migration budget", async () => {
+  it("pads twenty rows inside one request's migration budget", async () => {
     for (let i = 0; i < 20; i++) {
       await insertHoliday(`Crowd ${i}`, "2027-6-1", "2027-6-2");
     }

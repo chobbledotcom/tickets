@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   connectionReasonOf,
   providerDetail,
@@ -10,14 +10,14 @@ import {
 
 describe("provider transport errors", () => {
   describe("the facts each failure proves", () => {
-    test("takes the status as the whole verdict when the provider answered", () => {
+    it("takes the status as the whole verdict when the provider answered", () => {
       const error = transportError.answered(providerDetail.sumup(), 409);
 
       expect(error.facts).toEqual({ statusCode: 409 });
       expect(error.message).toBe("SumUp answered. Status code: 409");
     });
 
-    test("keeps a provider's own wording when it passes one", () => {
+    it("keeps a provider's own wording when it passes one", () => {
       const error = transportError.answered(
         providerDetail.stripe(),
         402,
@@ -31,7 +31,7 @@ describe("provider transport errors", () => {
     // An unreadable answer stays unreadable even when a status came with it.
     // The read and refund meanings take the status; checkout needs to know
     // the answer itself could not be read, so both facts are set.
-    test("marks an unusable answer malformed whether or not it had a status", () => {
+    it("marks an unusable answer malformed whether or not it had a status", () => {
       expect(transportError.unusable(providerDetail.square()).facts).toEqual({
         malformed: true,
       });
@@ -42,7 +42,7 @@ describe("provider transport errors", () => {
 
     // A provider that hands back a blank message has said nothing, so our
     // own wording is used rather than an error with no message at all.
-    test("falls back to our wording when a provider's is blank", () => {
+    it("falls back to our wording when a provider's is blank", () => {
       expect(
         transportError.answered(providerDetail.stripe(), 402, "").message,
       ).toBe("Stripe answered. Status code: 402");
@@ -53,7 +53,7 @@ describe("provider transport errors", () => {
 
     // Our own wording reaches the settings pages, so it names the provider
     // the way the operator knows it rather than by its identifier.
-    test("says which way a provider went unreachable", () => {
+    it("says which way a provider went unreachable", () => {
       expect(
         transportError.unreachable(providerDetail.square(), "timeout").message,
       ).toBe("Square did not answer in time");
@@ -63,7 +63,7 @@ describe("provider transport errors", () => {
       ).toBe("SumUp could not be reached");
     });
 
-    test("names why a provider could not be reached", () => {
+    it("names why a provider could not be reached", () => {
       expect(
         transportError.unreachable(providerDetail.square(), "timeout").facts,
       ).toEqual({ connectionReason: "timeout" });
@@ -75,7 +75,7 @@ describe("provider transport errors", () => {
   });
 
   describe("what a provider adds of its own", () => {
-    test("reads the provider from the detail rather than storing it twice", () => {
+    it("reads the provider from the detail rather than storing it twice", () => {
       for (const detail of [
         providerDetail.square(),
         providerDetail.stripe(),
@@ -87,7 +87,7 @@ describe("provider transport errors", () => {
       }
     });
 
-    test("carries Stripe's code, kind and request id", () => {
+    it("carries Stripe's code, kind and request id", () => {
       const error = transportError.answered(
         providerDetail.stripe({
           code: "resource_missing",
@@ -105,7 +105,7 @@ describe("provider transport errors", () => {
       });
     });
 
-    test("reports the buyer field only the provider that named one", () => {
+    it("reports the buyer field only the provider that named one", () => {
       const named = transportError.answered(
         providerDetail.square("email"),
         400,
@@ -120,7 +120,7 @@ describe("provider transport errors", () => {
   });
 
   describe("reading a caught error", () => {
-    test("hands back the facts of a transport failure", () => {
+    it("hands back the facts of a transport failure", () => {
       const error = transportError.answered(providerDetail.square(), 404);
 
       expect(transportFactsOf(error)).toEqual({ statusCode: 404 });
@@ -128,15 +128,15 @@ describe("provider transport errors", () => {
 
     // An error we did not raise is a bug in our own code. Claiming it as a
     // provider failure would report an outage the provider never had.
-    test("claims nothing for an error the transport did not raise", () => {
-      expect(transportFactsOf(new Error("mapper bug"))).toBeUndefined();
-      expect(
-        transportFactsOf(new TypeError("connection reset")),
-      ).toBeUndefined();
-      expect(transportFactsOf("not an error")).toBeUndefined();
+    it("claims nothing for an error the transport did not raise", () => {
+      expect(transportFactsOf(new Error("mapper bug"))).toBe(undefined);
+      expect(transportFactsOf(new TypeError("connection reset"))).toBe(
+        undefined,
+      );
+      expect(transportFactsOf("not an error")).toBe(undefined);
     });
 
-    test("stays an Error, so an unclaimed throw still reads normally", () => {
+    it("stays an Error, so an unclaimed throw still reads normally", () => {
       const error = transportError.unreachable(
         providerDetail.sumup(),
         "timeout",
@@ -150,7 +150,7 @@ describe("provider transport errors", () => {
   describe("classifying a fetch that never answered", () => {
     // Every provider aborts through `AbortSignal.timeout`, so an abort is a
     // timeout whatever name the runtime gives it.
-    test("reads both abort names as a timeout", () => {
+    it("reads both abort names as a timeout", () => {
       for (const name of ["AbortError", "TimeoutError"]) {
         expect(connectionReasonOf(new DOMException("stopped", name))).toBe(
           "timeout",
@@ -158,19 +158,19 @@ describe("provider transport errors", () => {
       }
     });
 
-    test("reads a failed fetch as a network failure", () => {
+    it("reads a failed fetch as a network failure", () => {
       expect(connectionReasonOf(new TypeError("connection reset"))).toBe(
         "network_error",
       );
     });
 
-    test("refuses to classify anything else", () => {
-      expect(connectionReasonOf(new Error("mapper bug"))).toBeUndefined();
-      expect(connectionReasonOf(new RangeError("bad index"))).toBeUndefined();
+    it("refuses to classify anything else", () => {
+      expect(connectionReasonOf(new Error("mapper bug"))).toBe(undefined);
+      expect(connectionReasonOf(new RangeError("bad index"))).toBe(undefined);
       expect(
         connectionReasonOf(new DOMException("gone", "NotFoundError")),
-      ).toBeUndefined();
-      expect(connectionReasonOf(undefined)).toBeUndefined();
+      ).toBe(undefined);
+      expect(connectionReasonOf(undefined)).toBe(undefined);
     });
   });
 });

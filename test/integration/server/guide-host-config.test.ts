@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { hostEmail } from "#shared/email.ts";
 import { assertAdminHtml } from "#test-utils/assertions.ts";
@@ -34,11 +34,11 @@ describeWithEnv("server (admin guide host config)", { db: true }, () => {
       }
     };
 
-    test("shows default email setup instructions when no host email configured", async () => {
+    it("shows default email setup instructions when no host email configured", async () => {
       await expectDefaultGuide("Choose your email company from the dropdown");
     });
 
-    test("shows host email config and setup instructions when configured", async () => {
+    it("shows host email config and setup instructions when configured", async () => {
       await expectHostConfiguredGuide(
         () =>
           hostEmail.setOverride({
@@ -67,7 +67,7 @@ describeWithEnv("server (admin guide host config)", { db: true }, () => {
     ];
 
     for (const { heading, name } of walletDefaults) {
-      test(name, async () => {
+      it(name, async () => {
         await expectDefaultGuide(heading);
       });
     }
@@ -101,7 +101,7 @@ describeWithEnv("server (admin guide host config)", { db: true }, () => {
     ];
 
     for (const wallet of walletHosts) {
-      test(wallet.name, async () => {
+      it(wallet.name, async () => {
         await expectHostConfiguredGuide(
           wallet.apply,
           wallet.reset,
@@ -111,13 +111,13 @@ describeWithEnv("server (admin guide host config)", { db: true }, () => {
       });
     }
 
-    test("hides built sites section when builder is disabled", async () => {
+    it("hides built sites section when builder is disabled", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       const html = await assertAdminHtml("/admin/guide");
       assert(!html.includes('id="built-sites"'));
     });
 
-    test("cached guide is pinned to builder-off even under ambient CAN_BUILD_SITES=true", async () => {
+    it("cached guide is pinned to builder-off even under ambient CAN_BUILD_SITES=true", async () => {
       using _ambient = withEnv({ CAN_BUILD_SITES: "true" });
       const live = await assertAdminHtml("/admin/guide", 'id="built-sites"');
       assertStringIncludes(live, 'id="built-sites"');
@@ -125,7 +125,7 @@ describeWithEnv("server (admin guide host config)", { db: true }, () => {
       assert(!cached.includes('id="built-sites"'));
     });
 
-    test("shows built sites section when builder is enabled", async () => {
+    it("shows built sites section when builder is enabled", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       await assertAdminHtml(
         "/admin/guide",

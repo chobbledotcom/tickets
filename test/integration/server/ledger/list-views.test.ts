@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
@@ -15,7 +15,7 @@ import { insertModifier } from "#test-utils/modifiers.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin ledger list views)", { db: true }, () => {
-  test("renders recent transfers with the listing name resolved as a link", async () => {
+  it("renders recent transfers with the listing name resolved as a link", async () => {
     await seededSale("Summer Concert", 2500);
     const html = await ledgerPageHtml("/admin/ledger?view=dual");
     // The sale leg credits the listing's revenue account, linked by its name to
@@ -32,13 +32,13 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     assert(!html.includes("<td>sale</td>"));
   });
 
-  test("shows the empty state when no transfers exist", async () => {
+  it("shows the empty state when no transfers exist", async () => {
     const response = await adminGet("/admin/ledger?view=dual");
     const html = await response.text();
     assertStringIncludes(html, "No money changes yet.");
   });
 
-  test("hides the external 'Card / bank' cash legs from the transfer list", async () => {
+  it("hides the external 'Card / bank' cash legs from the transfer list", async () => {
     // A fully-paid sale posts a payment leg (world → attendee). That cash leg is
     // hidden, so the only place "Card / bank" could appear — an external leg row —
     // is gone from the list page entirely.
@@ -49,7 +49,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     assert(!html.includes("Card / bank"));
   });
 
-  test("defaults the bare ledger page to the human view", async () => {
+  it("defaults the bare ledger page to the human view", async () => {
     await seededSale("Gala", 2500);
     const response = await adminGet("/admin/ledger");
     const html = await response.text();
@@ -63,7 +63,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     assert(!html.includes("<td>sale</td>"));
   });
 
-  test("resolves a real modifier's name and links its leg to the modifier", async () => {
+  it("resolves a real modifier's name and links its leg to the modifier", async () => {
     // A real modifier row exists, so the historical list resolves its name and
     // links the modifier leg to /admin/modifiers/<id>.
     const modifier = await insertModifier({
@@ -111,7 +111,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
   const renderedRowCount = (html: string): number =>
     html.split(`<td>${BULK_EVENT_LABEL}</td>`).length - 1;
 
-  test("renders at most the display cap and surfaces the 'showing recent' note past it", async () => {
+  it("renders at most the display cap and surfaces the 'showing recent' note past it", async () => {
     // One more leg than the cap: the SQL LIMIT (cap + 1) returns the extra row,
     // so truncation is detected — the note shows and only the cap is rendered,
     // never the whole ledger.
@@ -120,7 +120,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     expect(renderedRowCount(html)).toBe(EXPECTED_DISPLAY_CAP);
   });
 
-  test("renders every row and omits the note when exactly the display cap exist", async () => {
+  it("renders every row and omits the note when exactly the display cap exist", async () => {
     // Exactly the cap: the LIMIT (cap + 1) returns no extra row, so no
     // truncation note, and all cap rows render.
     const html = await postBulkLegsAndGet(EXPECTED_DISPLAY_CAP);

@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { selectOptionsFromHtml } from "#test-utils/parents-gate/helpers.ts";
 
 describe("selectOptionsFromHtml", () => {
-  test("throws a named error when the select is absent", () => {
+  it("throws a named error when the select is absent", () => {
     // A guard against silent mis-slicing: when the HTML has no
     // `<select name="…">` matching `selectName`, the helper must throw a
     // message naming the missing select — not return a near-full-page string
@@ -14,7 +14,7 @@ describe("selectOptionsFromHtml", () => {
     ).toThrow('No <select name="missing_field"> found in HTML');
   });
 
-  test("ignores a non-select element that reuses the name", () => {
+  it("ignores a non-select element that reuses the name", () => {
     // The lookup matches a `<select>` opening tag carrying `name`, not any
     // element with that name attribute — so an `<input name="…">` (or any
     // other tag) reusing the name must NOT mask a missing select: the helper

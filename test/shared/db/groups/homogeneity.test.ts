@@ -2,7 +2,7 @@
  *  customisable-days checks that keep a group's members interchangeable. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { checkGroupListingSettings } from "#db/groups/homogeneity.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { t } from "#i18n";
@@ -14,7 +14,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > group listing homogeneity", { db: true }, () => {
-  test("a fixed candidate is rejected by a customisable group", async () => {
+  it("a fixed candidate is rejected by a customisable group", async () => {
     const customGroup = await createTestGroup({ name: "Custom Group" });
     await createTestListing({
       customisableDays: true,
@@ -37,7 +37,7 @@ describeWithEnv("db > group listing homogeneity", { db: true }, () => {
     });
   });
 
-  test("a customisable candidate is rejected by a fixed group", async () => {
+  it("a customisable candidate is rejected by a fixed group", async () => {
     const { group } = await createGroupWithListings("Fixed Group", [
       "Fixed Member",
     ]);
@@ -55,7 +55,7 @@ describeWithEnv("db > group listing homogeneity", { db: true }, () => {
     });
   });
 
-  test("a type mismatch names the type already in the group", async () => {
+  it("a type mismatch names the type already in the group", async () => {
     const group = await createTestGroup({ name: "Daily Type Group" });
     await createTestListing({
       groupId: group.id,
@@ -76,7 +76,7 @@ describeWithEnv("db > group listing homogeneity", { db: true }, () => {
     });
   });
 
-  test("matching customisable-day settings are accepted", async () => {
+  it("matching customisable-day settings are accepted", async () => {
     const group = await createTestGroup({ name: "Matching Custom Group" });
     await createTestListing({
       customisableDays: true,
@@ -99,7 +99,7 @@ describeWithEnv("db > group listing homogeneity", { db: true }, () => {
     });
   });
 
-  test("a listing rejected for a group that is gone names the deleted group", () => {
+  it("a listing rejected for a group that is gone names the deleted group", () => {
     expect(
       checkGroupListingSettings<IllListed>(
         undefined,

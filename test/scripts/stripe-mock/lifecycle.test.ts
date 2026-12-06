@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   STRIPE_MOCK_FAILED_TO_START,
   startStripeMock,
@@ -85,7 +85,7 @@ const triesBeforeGivingUp = async (
 };
 
 describe("starting stripe-mock", () => {
-  test("does not call a mock ready when it dies while being checked", async () => {
+  it("does not call a mock ready when it dies while being checked", async () => {
     await withTempStripeMockPaths(async (paths) => {
       // Opens its port, then dies — the standard settling wait must notice.
       await writeDiesWhileConfirmingMock(paths);
@@ -94,7 +94,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("waits for a mock that takes its time to open its port", async () => {
+  it("waits for a mock that takes its time to open its port", async () => {
     await withTempStripeMockPaths(async (paths) => {
       // The standard poll allows ten seconds, so a slow start is fine.
       await writeSlowToListenMock(paths);
@@ -111,7 +111,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("gives a mock time to shut itself down before killing it", async () => {
+  it("gives a mock time to shut itself down before killing it", async () => {
     await withTempStripeMockPaths(async (paths) => {
       // Starts our mock on the port, or null when the start reports failure —
       // our mock lost the port to something outside the run's handouts
@@ -167,16 +167,16 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("stops trying once the mock has been started as many times as asked", async () => {
+  it("stops trying once the mock has been started as many times as asked", async () => {
     // Nobody pinned the port, so a fresh one is worth trying.
     expect(await triesBeforeGivingUp(() => ({ env: testEnv({}) }), 3)).toBe(3);
   });
 
-  test("tries a pinned port only once, however many tries were asked for", async () => {
+  it("tries a pinned port only once, however many tries were asked for", async () => {
     expect(await triesBeforeGivingUp((port) => ({ port }), 1)).toBe(1);
   });
 
-  test("treats a port named in the environment as pinned too", async () => {
+  it("treats a port named in the environment as pinned too", async () => {
     expect(
       await triesBeforeGivingUp(
         (port) => ({ env: testEnv({ STRIPE_MOCK_PORT: String(port) }) }),
@@ -185,7 +185,7 @@ describe("starting stripe-mock", () => {
     ).toBe(1);
   });
 
-  test("says what went wrong, once, however many tries it took", async () => {
+  it("says what went wrong, once, however many tries it took", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeFailingMock(paths, "wrong binary");
 
@@ -202,7 +202,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("says why when the machine refuses to run the binary", async () => {
+  it("says why when the machine refuses to run the binary", async () => {
     await withTempStripeMockPaths(async (paths) => {
       // Left without execute permission, so the spawn itself is refused —
       // the same way out a transient "Text file busy" escapes through.
@@ -223,7 +223,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("says only that it failed when no try explained itself", async () => {
+  it("says only that it failed when no try explained itself", async () => {
     await withHeldPort(async (port) => {
       const message = await startFailureMessage({
         choosePort: () => port,
@@ -236,7 +236,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("looks again after waiting when the port is not open yet", async () => {
+  it("looks again after waiting when the port is not open yet", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeSlowToListenMock(paths, 0);
 
@@ -264,7 +264,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("waits between looks instead of asking as fast as it can", async () => {
+  it("waits between looks instead of asking as fast as it can", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeShortLivedMock(paths);
 
@@ -286,7 +286,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("gives up as soon as the mock dies, without waiting out the poll", async () => {
+  it("gives up as soon as the mock dies, without waiting out the poll", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeFailingMock(paths, "wrong binary");
 
@@ -303,7 +303,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("stops a mock that never opened the port it was given", async () => {
+  it("stops a mock that never opened the port it was given", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withUnusedPort(async (decoyPort) => {
         await writeWrongPortMock(paths, decoyPort);
@@ -323,7 +323,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("gives up on a killed mock's stderr when another process holds it", async () => {
+  it("gives up on a killed mock's stderr when another process holds it", async () => {
     await withTempStripeMockPaths(async (paths) => {
       const holderPidPath = join(paths.binDir, "stderr-holder.pid");
       await writeStandInMock(paths, "hold-stderr", holderPidPath);
@@ -356,7 +356,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("fetches the binary before picking a port of its own", async () => {
+  it("fetches the binary before picking a port of its own", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withFakeCurl("echo 'no network' >&2; exit 1", async (curl) => {
         const message = await startFailureMessage({
@@ -372,7 +372,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("lets the process that started it exit without stopping it first", async () => {
+  it("lets the process that started it exit without stopping it first", async () => {
     await withTempStripeMockPaths(async (paths) => {
       // Serves its port for a while and then stops itself, so walking away from
       // it here does not leave a listener behind for the rest of the machine.
@@ -397,7 +397,7 @@ describe("starting stripe-mock", () => {
     });
   });
 
-  test("takes the shared start lock only when it picked the port itself", async () => {
+  it("takes the shared start lock only when it picked the port itself", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeSlowToListenMock(paths, 0);
       const lock = join(paths.binDir, START_LOCK_NAME);

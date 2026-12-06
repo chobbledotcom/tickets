@@ -2,7 +2,7 @@
  *  the sweeps and strict deletion they exercise. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   deleteAllImageStorageFiles,
   deleteAllListingAttachmentFiles,
@@ -37,7 +37,7 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
   describe("bulk deletion", () => {
     const errors = setupErrorSpy();
 
-    test("deletes every non-empty listing attachment", async () => {
+    it("deletes every non-empty listing attachment", async () => {
       await withBunnyDeleteCapture(async (deleted) => {
         await deleteAllListingAttachmentFiles([
           { attachmentUrl: "att1.pdf", id: 1 },
@@ -50,7 +50,7 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
       });
     });
 
-    test("an empty listing attachment does not need storage config", async () => {
+    it("an empty listing attachment does not need storage config", async () => {
       await withBunnyDeleteCapture(
         async (deleted) => {
           await deleteAllListingAttachmentFiles([{ attachmentUrl: "", id: 1 }]);
@@ -60,7 +60,7 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
       );
     });
 
-    test("continues after a listing attachment delete fails", async () => {
+    it("continues after a listing attachment delete fails", async () => {
       await withBunnyDeleteCapture(
         async (deleted) => {
           await deleteAllListingAttachmentFiles([
@@ -78,7 +78,7 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
       );
     });
 
-    test("labels listing reset deletion failures", async () => {
+    it("labels listing reset deletion failures", async () => {
       await withDeleteError(new Error("delete failed"), () =>
         deleteAllListingAttachmentFiles([
           { attachmentUrl: "attachment.pdf", id: 1 },
@@ -87,7 +87,7 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
       expect(errors.contains("database reset")).toBe(true);
     });
 
-    test("deletes full and thumbnail files for every image", async () => {
+    it("deletes full and thumbnail files for every image", async () => {
       await withBunnyDeleteCapture(async (deleted) => {
         await deleteAllImageStorageFiles([
           image,
@@ -101,7 +101,7 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
       });
     });
 
-    test("labels image reset deletion failures", async () => {
+    it("labels image reset deletion failures", async () => {
       await withDeleteError(new Error("delete failed"), () =>
         deleteAllImageStorageFiles([image]),
       );
@@ -110,28 +110,28 @@ describeWithEnv("storage record cleanup", STORAGE_TEST_ENV, () => {
   });
 
   describe("strict image deletion", () => {
-    test("accepts an already missing file by message", async () => {
+    it("accepts an already missing file by message", async () => {
       await withDeleteError(
         new Error("File not found: image.webp"),
         async () => {
-          await expect(
-            deleteImageStorageFilesStrict(image),
-          ).resolves.toBeUndefined();
+          await expect(deleteImageStorageFilesStrict(image)).resolves.toBe(
+            undefined,
+          );
         },
       );
     });
 
-    test("accepts an already missing file by error name", async () => {
+    it("accepts an already missing file by error name", async () => {
       const missing = new Error("already gone");
       missing.name = "NotFound";
       await withDeleteError(missing, async () => {
-        await expect(
-          deleteImageStorageFilesStrict(image),
-        ).resolves.toBeUndefined();
+        await expect(deleteImageStorageFilesStrict(image)).resolves.toBe(
+          undefined,
+        );
       });
     });
 
-    test("throws a genuine storage failure", async () => {
+    it("throws a genuine storage failure", async () => {
       await withDeleteError(new Error("delete failed"), async () => {
         await expect(deleteImageStorageFilesStrict(image)).rejects.toThrow(
           "delete failed",

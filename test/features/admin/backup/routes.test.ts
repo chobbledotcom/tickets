@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import {
   getSubrequestUsage,
   runWithSubrequestBudget,
 } from "#shared/subrequest-budget.ts";
 
-test("web restore paths are absent and use no subrequests", async () => {
+it("web restore paths are absent and use no subrequests", async () => {
   const handlers = await ADMIN_AREA_LOADERS.backup.load();
 
   await runWithSubrequestBudget(async () => {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bundlePackageMemberError,
   describeFailure,
@@ -23,7 +23,7 @@ const planInput = (over: Partial<ListingInput> = {}): ListingInput =>
   }) as ListingInput;
 
 describe("bundle plan helpers", () => {
-  test("describeFailure quotes the item and joins its reasons", () => {
+  it("describeFailure quotes the item and joins its reasons", () => {
     expect(
       describeFailure({
         item: "Act 0",
@@ -32,12 +32,12 @@ describe("bundle plan helpers", () => {
     ).toBe('"Act 0": first reason; "Act 0": second reason');
   });
 
-  test("sameMembership accepts equal declarations", () => {
+  it("sameMembership accepts equal declarations", () => {
     const one = { dayPrices: { "1": 500 }, packagePrice: 900, quantity: 2 };
     expect(sameMembership(one, { ...one })).toBe(true);
   });
 
-  test("sameMembership refuses a package-price, quantity, or day-price difference", () => {
+  it("sameMembership refuses a package-price, quantity, or day-price difference", () => {
     const one = {
       dayPrices: { "1": 500, "2": 800 },
       packagePrice: 900,
@@ -54,7 +54,7 @@ describe("bundle plan helpers", () => {
     );
   });
 
-  test("edgeListingOfRow projects the stored row's edge fields", () => {
+  it("edgeListingOfRow projects the stored row's edge fields", () => {
     const row = testListingWithCount({
       assignBuiltSite: true,
       customisableDays: true,
@@ -79,13 +79,13 @@ describe("bundle plan helpers", () => {
     });
   });
 
-  test("edgeListingOfPlan carries id 0, because the row does not exist yet", () => {
+  it("edgeListingOfPlan carries id 0, because the row does not exist yet", () => {
     const edge = edgeListingOfPlan({ input: planInput(), parentKeys: [] });
     expect(edge.id).toBe(0);
     expect(edge.name).toBe("Workshop");
   });
 
-  test("bundlePackageMemberError is null when nothing blocks the member", () => {
+  it("bundlePackageMemberError is null when nothing blocks the member", () => {
     expect(
       bundlePackageMemberError(
         { input: planInput(), parentKeys: [] },
@@ -94,7 +94,7 @@ describe("bundle plan helpers", () => {
     ).toBeNull();
   });
 
-  test("bundlePackageMemberError refuses a parent-referencing member", () => {
+  it("bundlePackageMemberError refuses a parent-referencing member", () => {
     const error = bundlePackageMemberError(
       { input: planInput(), parentKeys: ["workshop"] },
       undefined,
@@ -102,7 +102,7 @@ describe("bundle plan helpers", () => {
     expect(error).toContain("Workshop");
   });
 
-  test("packageMemberRefusals reports the pick count and the day override", () => {
+  it("packageMemberRefusals reports the pick count and the day override", () => {
     const dayFields = {
       customisableDays: true,
       dayPrices: { "1": 600 },

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   applyAttendeeAtomicEdit,
   loadExistingLines,
@@ -40,7 +40,7 @@ describeWithEnv(
         expect(update.success).toBe(true);
       };
 
-    test("updates PII on a single-line attendee without touching the line", async () => {
+    it("updates PII on a single-line attendee without touching the line", async () => {
       const { listing, attendee, blob, existing } = await bookOnNewListing(
         { maxAttendees: 10 },
         { email: "before@example.com", name: "Before", quantity: 2 },
@@ -61,7 +61,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(listing.id))[0]!.quantity).toBe(2);
     });
 
-    test("updates an existing line's quantity", async () => {
+    it("updates an existing line's quantity", async () => {
       const { listing, attendee, blob, existing } = await bookOnNewListing(
         { maxAttendees: 10, maxQuantity: 5 },
         { name: "Qty", quantity: 1 },
@@ -72,7 +72,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(listing.id))[0]!.quantity).toBe(4);
     });
 
-    test("lowers the admitted count with a smaller quantity, so it never exceeds it", async () => {
+    it("lowers the admitted count with a smaller quantity, so it never exceeds it", async () => {
       const { listing, attendee, blob, existing } = await bookOnNewListing(
         { maxAttendees: 10, maxQuantity: 5 },
         { name: "Party", quantity: 5 },
@@ -88,7 +88,7 @@ describeWithEnv(
       expect(line!.checked_in).toBe(2);
     });
 
-    test("keeps the admitted count when a larger quantity still holds it", async () => {
+    it("keeps the admitted count when a larger quantity still holds it", async () => {
       const { listing, attendee, blob, existing } = await bookOnNewListing(
         { maxAttendees: 10, maxQuantity: 5 },
         { name: "Party", quantity: 2 },
@@ -102,7 +102,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(listing.id))[0]!.checked_in).toBe(2);
     });
 
-    test("adds a new line alongside an existing one", async () => {
+    it("adds a new line alongside an existing one", async () => {
       const { listing1, listing2 } = await twoListings();
       const { attendee, blob, existing } = await bookForEdit(
         listing1,
@@ -125,7 +125,7 @@ describeWithEnv(
       });
     });
 
-    test("removes a line by omitting it from the desired set", async () => {
+    it("removes a line by omitting it from the desired set", async () => {
       const { listing1, listing2 } = await twoListings();
       const { attendee, blob, existing } = await setupMulti(
         [
@@ -145,7 +145,7 @@ describeWithEnv(
       ]);
     });
 
-    test("rejects when desired set is empty (no_lines)", async () => {
+    it("rejects when desired set is empty (no_lines)", async () => {
       const { attendee, blob } = await bookOnNewListing(
         { maxAttendees: 10 },
         { name: "X", quantity: 1 },
@@ -154,7 +154,7 @@ describeWithEnv(
       expectRejected(update, "no_lines");
     });
 
-    test("rejects duplicate (listingId, date) pairs up front", async () => {
+    it("rejects duplicate (listingId, date) pairs up front", async () => {
       const { listing, attendee, blob } = await bookOnNewListing(
         { maxAttendees: 10 },
         { name: "X", quantity: 1 },
@@ -167,7 +167,7 @@ describeWithEnv(
       expectRejected(update, "capacity_exceeded", []);
     });
 
-    test("rejects an update that exceeds listing capacity", async () => {
+    it("rejects an update that exceeds listing capacity", async () => {
       const { listing, attendee, blob, existing } = await bookOnNewListing(
         { maxAttendees: 3 },
         { name: "X", quantity: 2 },
@@ -178,7 +178,7 @@ describeWithEnv(
       expectRejected(update, "capacity_exceeded", [listing.id]);
     });
 
-    test("updates date on a daily line", async () => {
+    it("updates date on a daily line", async () => {
       const listing = await createDailyTestListing({ maxAttendees: 10 });
       const { attendee, blob, existing } = await bookForEdit(listing, {
         date: "2026-04-07",
@@ -191,7 +191,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(listing.id))[0]!.date).toBe("2026-04-08");
     });
 
-    test("leaves the attendee untouched when one line exceeds capacity", async () => {
+    it("leaves the attendee untouched when one line exceeds capacity", async () => {
       // All-or-nothing: an edit that deletes one line and changes the PII must
       // leave BOTH untouched when a different line can't fit. Regression guard
       // for the previous partial-commit behaviour (PII + DELETE committed while
@@ -227,7 +227,7 @@ describeWithEnv(
       expect(reloaded!.email).toBe("before@example.com");
     });
 
-    test("updates only the targeted row when the same daily listing sits on two dates", async () => {
+    it("updates only the targeted row when the same daily listing sits on two dates", async () => {
       // Regression guard for line identity: the UPDATE must pin the row by its
       // old start_at, or a quantity change to one date would match both rows.
       const listing = await createDailyTestListing({ maxAttendees: 10 });
@@ -269,7 +269,7 @@ describeWithEnv(
       expect(startsOn(after, "2026-06-20").booking.quantity).toBe(1);
     });
 
-    test("rejects a daily update whose range hits capacity on a middle day", async () => {
+    it("rejects a daily update whose range hits capacity on a middle day", async () => {
       // The middle day of the new range is already full.
       const listing = await dailyListingBooked({
         booked: [{ day: "2026-06-02", quantity: 1 }],

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   readRunRecord,
@@ -22,7 +22,7 @@ import {
 import { pathExists } from "#test-utils/files.ts";
 
 describe("the record a mutation run keeps on disk", () => {
-  test("keeps the last complete record readable while writing a new one", async () => {
+  it("keeps the last complete record readable while writing a new one", async () => {
     await withTempDir(async (root) => {
       const record = newRunRecord("swap", [], root);
       await writeRunRecord(record);
@@ -59,7 +59,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("takes its temp file back away when the swap fails", async () => {
+  it("takes its temp file back away when the swap fails", async () => {
     await withTempDir(async (root) => {
       const record = newRunRecord(runIdNamed("swap"), [], root);
       await writeRunRecord(record);
@@ -82,7 +82,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("writes, reads, sorts, and ignores broken records", async () => {
+  it("writes, reads, sorts, and ignores broken records", async () => {
     await withTempDir(async (root) => {
       expect(await readRunRecords(root)).toEqual([]);
 
@@ -121,7 +121,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("leaves alone a folder this runner did not name", async () => {
+  it("leaves alone a folder this runner did not name", async () => {
     await withTempDir(async (root) => {
       // A perfectly readable record, in a folder no mutation run ever made —
       // somebody's copied backup of an old one. Reading it would put it on the
@@ -141,7 +141,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("ignores a record that is whole but missing its fields", async () => {
+  it("ignores a record that is whole but missing its fields", async () => {
     await withTempDir(async (root) => {
       const folder = join(root, ".mutation-runs", runIdNamed("half"));
       await Deno.mkdir(folder, { recursive: true });
@@ -154,7 +154,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("writes the record so a person can read it", async () => {
+  it("writes the record so a person can read it", async () => {
     await withTempDir(async (root) => {
       const record = newRunRecord(runIdNamed("readable"), ["src/a.ts"], root);
       await writeRunRecord(record);
@@ -169,7 +169,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("reads records from the current run directory", async () => {
+  it("reads records from the current run directory", async () => {
     await withTempDir(async (root) => {
       const { id, record } = await writeMovedRunRecord(root);
 
@@ -183,7 +183,7 @@ describe("the record a mutation run keeps on disk", () => {
     });
   });
 
-  test("surfaces unreadable run directories", async () => {
+  it("surfaces unreadable run directories", async () => {
     await withTempDir(async (root) => {
       const fileRoot = join(root, "file-root");
       await Deno.writeTextFile(fileRoot, "");

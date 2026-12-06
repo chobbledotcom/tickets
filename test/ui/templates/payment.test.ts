@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { detectIframeMode } from "#shared/request-context.ts";
 import {
   checkoutPopupPage,
@@ -19,7 +19,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 describe("successPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders order success message when paid", () => {
+  it("renders order success message when paid", () => {
     const html = successPage({
       paid: true,
       thankYouUrl: "https://example.com/thanks",
@@ -32,12 +32,12 @@ describe("successPage", () => {
     ]);
   });
 
-  test("renders order success message when not paid", () => {
+  it("renders order success message when not paid", () => {
     const html = successPage({ ticketUrl: "/t/abc123" });
     expectIncludesAll(html, ["Order Successful", "Thank you for your order"]);
   });
 
-  test("includes meta refresh redirect", () => {
+  it("includes meta refresh redirect", () => {
     const html = successPage({
       paid: true,
       thankYouUrl: "https://example.com/thanks",
@@ -49,23 +49,23 @@ describe("successPage", () => {
     ]);
   });
 
-  test("includes data-payment-result attribute for popup postMessage", () => {
+  it("includes data-payment-result attribute for popup postMessage", () => {
     const html = successPage({ paid: true, ticketUrl: null });
     assertStringIncludes(html, 'data-payment-result="success"');
   });
 
-  test("excludes data-payment-result attribute when not paid", () => {
+  it("excludes data-payment-result attribute when not paid", () => {
     const html = successPage({ ticketUrl: null });
     assert(!html.includes("data-payment-result"));
   });
 
-  test("renders without redirect when thankYouUrl is empty", () => {
+  it("renders without redirect when thankYouUrl is empty", () => {
     const html = successPage({ paid: true, ticketUrl: null });
     assert(!html.includes('http-equiv="refresh"'));
     assert(!html.includes("redirected"));
   });
 
-  test("renders the order link for multiple listings", () => {
+  it("renders the order link for multiple listings", () => {
     const html = successPage({ paid: true, ticketUrl: "/t/abc123+def456" });
     expectIncludesAll(html, [
       'href="/t/abc123+def456"',
@@ -74,12 +74,12 @@ describe("successPage", () => {
     ]);
   });
 
-  test("renders the order link for one listing", () => {
+  it("renders the order link for one listing", () => {
     const html = successPage({ paid: true, ticketUrl: "/t/abc123" });
     expectIncludesAll(html, ['href="/t/abc123"', "View your order"]);
   });
 
-  test("renders both ticket link and redirect when both provided", () => {
+  it("renders both ticket link and redirect when both provided", () => {
     const html = successPage({
       paid: true,
       thankYouUrl: "https://example.com/thanks",
@@ -93,12 +93,12 @@ describe("successPage", () => {
     ]);
   });
 
-  test("does not render ticket link when ticketUrl is null", () => {
+  it("does not render ticket link when ticketUrl is null", () => {
     const html = successPage({ paid: true, ticketUrl: null });
     assert(!html.includes("view your ticket"));
   });
 
-  test("includes iframe-resizer child script in iframe mode", async () => {
+  it("includes iframe-resizer child script in iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const html = successPage({ ticketUrl: "/t/abc123" });
@@ -106,13 +106,13 @@ describe("successPage", () => {
     });
   });
 
-  test("excludes iframe-resizer child script when not in iframe mode", () => {
+  it("excludes iframe-resizer child script when not in iframe mode", () => {
     const html = successPage({ ticketUrl: "/t/abc123" });
     assert(!html.includes("iframe-resizer-child.js"));
     assert(!html.includes('class="iframe"'));
   });
 
-  test("includes scroll-into-view marker in iframe mode", async () => {
+  it("includes scroll-into-view marker in iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const html = successPage({ ticketUrl: "/t/abc123" });
@@ -120,12 +120,12 @@ describe("successPage", () => {
     });
   });
 
-  test("excludes scroll-into-view marker when not in iframe mode", () => {
+  it("excludes scroll-into-view marker when not in iframe mode", () => {
     const html = successPage({ ticketUrl: "/t/abc123" });
     assert(!html.includes("data-scroll-into-view"));
   });
 
-  test("shows email notice when fromEmail is provided", () => {
+  it("shows email notice when fromEmail is provided", () => {
     const html = successPage({
       fromEmail: "tickets@example.com",
       paid: true,
@@ -134,11 +134,11 @@ describe("successPage", () => {
     expectIncludesAll(html, ["tickets@example.com", "Junk/Spam"]);
   });
 
-  test("does not show email notice when fromEmail is empty", () => {
+  it("does not show email notice when fromEmail is empty", () => {
     const html = successPage({ paid: true, ticketUrl: "/t/abc123" });
     assert(!html.includes("Junk/Spam"));
   });
-  test("shows email notice for reservation when fromEmail is provided", () => {
+  it("shows email notice for reservation when fromEmail is provided", () => {
     const html = successPage({
       fromEmail: "tickets@example.com",
       ticketUrl: "/t/abc123",
@@ -146,7 +146,7 @@ describe("successPage", () => {
     expectIncludesAll(html, ["tickets@example.com", "Junk/Spam"]);
   });
 
-  test("does not show email notice for reservation when fromEmail is empty", () => {
+  it("does not show email notice for reservation when fromEmail is empty", () => {
     const html = successPage({ ticketUrl: "/t/abc123" });
     assert(!html.includes("Junk/Spam"));
   });
@@ -157,7 +157,7 @@ describe("paymentCancelPage", () => {
 
   const listing = testListing({ unitPrice: 1000 });
 
-  test("renders cancel message", () => {
+  it("renders cancel message", () => {
     const html = paymentCancelPage(listing, "/ticket/ab12c");
     expectIncludesAll(html, [
       "Payment Cancelled",
@@ -168,12 +168,12 @@ describe("paymentCancelPage", () => {
     ]);
   });
 
-  test("includes data-payment-result attribute for popup postMessage", () => {
+  it("includes data-payment-result attribute for popup postMessage", () => {
     const html = paymentCancelPage(listing, "/ticket/ab12c");
     assertStringIncludes(html, 'data-payment-result="cancel"');
   });
 
-  test("shows a return-home link (no retry) when the listing has no standalone page", () => {
+  it("shows a return-home link (no retry) when the listing has no standalone page", () => {
     // A null URL means the listing has no standalone page.
     const html = paymentCancelPage(listing, null);
     expectIncludesAll(html, [
@@ -189,7 +189,7 @@ describe("paymentCancelPage", () => {
 describe("checkoutPopupPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders checkout URL in data attribute", () => {
+  it("renders checkout URL in data attribute", () => {
     const html = checkoutPopupPage("https://checkout.stripe.com/session123");
     assertStringIncludes(
       html,
@@ -197,7 +197,7 @@ describe("checkoutPopupPage", () => {
     );
   });
 
-  test("renders the iframe confirmation URL for the parent navigation", async () => {
+  it("renders the iframe confirmation URL for the parent navigation", async () => {
     const html = await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       return checkoutPopupPage("https://checkout.stripe.com/session123");
@@ -208,7 +208,7 @@ describe("checkoutPopupPage", () => {
     );
   });
 
-  test("renders Pay Now link with target _blank", () => {
+  it("renders Pay Now link with target _blank", () => {
     const html = checkoutPopupPage("https://checkout.stripe.com/session123");
     // The waiting hint's new-tab link also carries target="_blank", so the
     // popup anchor is matched through its own data-open-checkout attribute.
@@ -216,28 +216,28 @@ describe("checkoutPopupPage", () => {
     expectIncludesAll(html, ['class="btn"', "Pay Now"]);
   });
 
-  test("includes waiting element for popup state", () => {
+  it("includes waiting element for popup state", () => {
     const html = checkoutPopupPage("https://checkout.stripe.com/session123");
     assertStringIncludes(html, "data-checkout-waiting");
   });
 
-  test("uses iframe body class", () => {
+  it("uses iframe body class", () => {
     const html = checkoutPopupPage("https://checkout.stripe.com/session123");
     assertStringIncludes(html, 'class="iframe"');
   });
 
-  test("includes iframe-resizer child script", () => {
+  it("includes iframe-resizer child script", () => {
     const html = checkoutPopupPage("https://checkout.stripe.com/session123");
     assertStringIncludes(html, "iframe-resizer-child.js");
   });
 
-  test("escapes checkout URL", () => {
+  it("escapes checkout URL", () => {
     const html = checkoutPopupPage('https://evil.com/"onload="alert(1)');
     assertStringIncludes(html, "&quot;");
     assert(!html.includes('"onload="'));
   });
 
-  test("includes scroll-into-view marker for parent scroll", () => {
+  it("includes scroll-into-view marker for parent scroll", () => {
     const html = checkoutPopupPage("https://checkout.stripe.com/session123");
     assertStringIncludes(html, "data-scroll-into-view");
   });
@@ -253,7 +253,7 @@ describe("paymentWaitingPage", () => {
       refreshUrl,
     });
 
-  test("renders the waiting copy and the check-again link", () => {
+  it("renders the waiting copy and the check-again link", () => {
     const html = page("/payment/success?session_id=cs_1&wait=1");
     expectIncludesAll(html, [
       "Payment not confirmed yet",
@@ -266,12 +266,12 @@ describe("paymentWaitingPage", () => {
     ]);
   });
 
-  test("does not tell a popup that the payment was cancelled", () => {
+  it("does not tell a popup that the payment was cancelled", () => {
     const html = page("/payment/success?session_id=cs_1&wait=1");
     assert(!html.includes("data-payment-result"));
   });
 
-  test("reloads itself on a timer while the window is open", () => {
+  it("reloads itself on a timer while the window is open", () => {
     const html = page("/payment/success?session_id=cs_1&wait=3");
     expectIncludesAll(html, [
       'http-equiv="refresh"',
@@ -280,14 +280,14 @@ describe("paymentWaitingPage", () => {
     ]);
   });
 
-  test("stops reloading at the end of the window", () => {
+  it("stops reloading at the end of the window", () => {
     const html = page(null);
     assert(!html.includes('http-equiv="refresh"'));
     assert(!html.includes("This page will keep checking for you."));
     assertStringIncludes(html, "Check again");
   });
 
-  test("renders the staff diagnostics panel for an owner", () => {
+  it("renders the staff diagnostics panel for an owner", () => {
     const html = paymentWaitingPage({
       checkAgainHref: "/payment/success?session_id=cs_1",
       diagnostics: {
@@ -304,7 +304,7 @@ describe("paymentWaitingPage", () => {
     ]);
   });
 
-  test("the reload window closes once the limit is reached", () => {
+  it("the reload window closes once the limit is reached", () => {
     expect(WAITING_PAGE_RELOAD_LIMIT).toBe(10);
     const answers = [0, 1, 9, 10, 11, 999].map((reloadsSoFar) => [
       reloadsSoFar,
@@ -324,7 +324,7 @@ describe("paymentWaitingPage", () => {
 describe("paymentErrorPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders error message", () => {
+  it("renders error message", () => {
     const html = paymentErrorPage("Payment verification failed");
     expectIncludesAll(html, [
       "Payment Error",
@@ -333,17 +333,17 @@ describe("paymentErrorPage", () => {
     ]);
   });
 
-  test("escapes error message", () => {
+  it("escapes error message", () => {
     const html = paymentErrorPage("<script>evil()</script>");
     assertStringIncludes(html, "&lt;script&gt;");
   });
 
-  test("includes home link", () => {
+  it("includes home link", () => {
     const html = paymentErrorPage("Error");
     assertStringIncludes(html, 'href="/"');
   });
 
-  test("renders the staff diagnostics panel for an owner", () => {
+  it("renders the staff diagnostics panel for an owner", () => {
     const html = paymentErrorPage("Payment verification failed", {
       reasons: [
         "The card step was never finished. For example, the 3-D Secure window was closed.",

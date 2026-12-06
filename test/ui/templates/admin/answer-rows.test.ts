@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BookedAnswer } from "#db/question-types.ts";
 import {
   answerNote,
@@ -65,26 +65,26 @@ describe("answerNote", () => {
     ],
   ];
   for (const [name, row, expected] of cases) {
-    test(`reads ${name}`, () => {
+    it(`reads ${name}`, () => {
       expect(answerNote(booked(row))).toEqual(expected);
     });
   }
 });
 
 describe("noteLines", () => {
-  test("names the answer at booking", () => {
+  it("names the answer at booking", () => {
     expect(
       noteLines({ atBooking: "Large", changesPrice: false, kind: "changed" }),
     ).toEqual(['Changed. At order: "Large".']);
   });
 
-  test("says the booking left the question blank", () => {
+  it("says the booking left the question blank", () => {
     expect(
       noteLines({ atBooking: null, changesPrice: false, kind: "changed" }),
     ).toEqual(["Changed. At order: no answer."]);
   });
 
-  test("warns that the price was not updated", () => {
+  it("warns that the price was not updated", () => {
     expect(
       noteLines({ atBooking: "Large", changesPrice: true, kind: "changed" }),
     ).toEqual([
@@ -93,7 +93,7 @@ describe("noteLines", () => {
     ]);
   });
 
-  test("quotes the old question and answer wording", () => {
+  it("quotes the old question and answer wording", () => {
     expect(
       noteLines({ answer: "Big", kind: "reworded", question: "Size?\nPick" }),
     ).toEqual([
@@ -102,31 +102,31 @@ describe("noteLines", () => {
     ]);
   });
 
-  test("quotes only the old question wording when the answer kept its words", () => {
+  it("quotes only the old question wording when the answer kept its words", () => {
     expect(
       noteLines({ answer: null, kind: "reworded", question: "Size?" }),
     ).toEqual(['When they ordered, the question said: "Size?".']);
   });
 
-  test("quotes only the old answer wording when the question kept its words", () => {
+  it("quotes only the old answer wording when the question kept its words", () => {
     expect(
       noteLines({ answer: "Big", kind: "reworded", question: null }),
     ).toEqual(['When they ordered, the answer said: "Big".']);
   });
 
-  test("names a deleted question", () => {
+  it("names a deleted question", () => {
     expect(noteLines({ kind: "question-deleted" })).toEqual([
       "This question was deleted.",
     ]);
   });
 
-  test("adds nothing when the answer is unchanged", () => {
+  it("adds nothing when the answer is unchanged", () => {
     expect(noteLines({ kind: "none" })).toEqual([]);
   });
 });
 
 describe("answerRows", () => {
-  test("puts the note under a changed answer", () => {
+  it("puts the note under a changed answer", () => {
     expect(answerRows([booked({ answer: "Small", changed: true })])).toEqual([
       {
         answer: "Small",
@@ -136,7 +136,7 @@ describe("answerRows", () => {
     ]);
   });
 
-  test("shows an answer an admin cleared as no answer", () => {
+  it("shows an answer an admin cleared as no answer", () => {
     expect(answerRows([booked({ answer: null, changed: true })])).toEqual([
       {
         answer: "No answer",
@@ -146,7 +146,7 @@ describe("answerRows", () => {
     ]);
   });
 
-  test("shows a deleted question with its wording and answer at booking", () => {
+  it("shows a deleted question with its wording and answer at booking", () => {
     expect(
       answerRows([booked({ answer: null, changed: true, question: null })]),
     ).toEqual([
@@ -158,13 +158,13 @@ describe("answerRows", () => {
     ]);
   });
 
-  test("leaves out a question blank at booking and blank now", () => {
+  it("leaves out a question blank at booking and blank now", () => {
     expect(
       answerRows([booked({ answer: null, answerAtBooking: null })]),
     ).toEqual([]);
   });
 
-  test("leaves out a deleted question the booking left blank", () => {
+  it("leaves out a deleted question the booking left blank", () => {
     expect(
       answerRows([
         booked({ answer: null, answerAtBooking: null, question: null }),
@@ -172,7 +172,7 @@ describe("answerRows", () => {
     ).toEqual([]);
   });
 
-  test("throws when a row has no wording at all", () => {
+  it("throws when a row has no wording at all", () => {
     expect(() =>
       answerRows([booked({ askedAs: null, changed: true, question: null })]),
     ).toThrow("Question 1 has no wording now or at booking");
@@ -180,7 +180,7 @@ describe("answerRows", () => {
 });
 
 describe("atBookingHints", () => {
-  test("gives a hint for each changed question only", () => {
+  it("gives a hint for each changed question only", () => {
     expect(
       atBookingHints([
         booked({ answer: "Small", changed: true }),
@@ -198,7 +198,7 @@ describe("atBookingHints", () => {
 });
 
 describe("AttendeeAnswersTable", () => {
-  test("renders each answer and its notes", () => {
+  it("renders each answer and its notes", () => {
     const html = String(
       AttendeeAnswersTable([
         booked({ answer: "Small", changed: true, changesPrice: true }),
@@ -213,7 +213,7 @@ describe("AttendeeAnswersTable", () => {
     ]);
   });
 
-  test("returns null when the attendee answered no questions", () => {
+  it("returns null when the attendee answered no questions", () => {
     // Null lets the caller drop the section entirely (JSX renders it as empty).
     expect(AttendeeAnswersTable([])).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initChildCompat } from "#src/ui/client/admin/child-compat.ts";
 import { initChildRequired } from "#src/ui/client/admin/child-required.ts";
 import {
@@ -79,12 +79,12 @@ const expectParentRestoredOnCompatibleDate = (
 describe("child date/span compatibility", () => {
   afterEach(restoreDocument);
 
-  test("does nothing when there is no child selector on the page", () => {
+  it("does nothing when there is no child selector on the page", () => {
     installFakeDom([dateSpec("2026-06-01"), quantitySpec("101", "1")]);
     expect(() => initChildCompat()).not.toThrow();
   });
 
-  test("disables and zeroes a child the selected date can't serve, keeping a compatible sibling enabled", () => {
+  it("disables and zeroes a child the selected date can't serve, keeping a compatible sibling enabled", () => {
     // Child A serves the selected date; child B serves only an earlier date.
     const roots = twoChildDateSetup();
 
@@ -97,7 +97,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_303").value).toBe("0");
   });
 
-  test("disables a child the selected day-count can't serve", () => {
+  it("disables a child the selected day-count can't serve", () => {
     const roots = installFakeDom([
       dayCountSpec("3"),
       quantitySpec("101", "1"),
@@ -113,7 +113,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_303").value).toBe("0");
   });
 
-  test("re-enables a child when the buyer switches to a date both children support", () => {
+  it("re-enables a child when the buyer switches to a date both children support", () => {
     const roots = twoChildDateSetup();
 
     initChildCompat();
@@ -125,7 +125,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_303").disabled).toBe(false);
   });
 
-  test("never re-enables a server-disabled (sold-out) child", () => {
+  it("never re-enables a server-disabled (sold-out) child", () => {
     const roots = installFakeDom([
       dateSpec("2026-06-01"),
       quantitySpec("101", "1"),
@@ -144,7 +144,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_202").disabled).toBe(true);
   });
 
-  test("zeroing an incompatible child notifies dependents so its price stops being required", () => {
+  it("zeroing an incompatible child notifies dependents so its price stops being required", () => {
     // A pay-more child chosen (qty 1) under an in-cart parent: child-required has
     // marked its price input `required`. When a date change disables+zeroes the
     // child, child-compat must fire a `change` so child-required re-runs and
@@ -172,7 +172,7 @@ describe("child date/span compatibility", () => {
     expect(price.required).toBe(false);
   });
 
-  test("does not notify dependents when an already-zero incompatible child is disabled", () => {
+  it("does not notify dependents when an already-zero incompatible child is disabled", () => {
     // An incompatible child whose quantity is already 0 must NOT fire a redundant
     // `change` (nothing was cleared), so a dependent listener stays unfired.
     const roots = installFakeDom([
@@ -192,7 +192,7 @@ describe("child date/span compatibility", () => {
     expect(fired).toBe(false);
   });
 
-  test("a child with no date/span constraint stays enabled for any selection", () => {
+  it("a child with no date/span constraint stays enabled for any selection", () => {
     const roots = installFakeDom([
       dateSpec("2026-06-01"),
       dayCountSpec("2"),
@@ -207,7 +207,7 @@ describe("child date/span compatibility", () => {
     expectChildQty101202Enabled(roots);
   });
 
-  test("picks the date set matching the selected day-count for a customisable parent", () => {
+  it("picks the date set matching the selected day-count for a customisable parent", () => {
     // A daily child under a customisable parent serves a different set of start
     // dates per span: it can start 2026-06-08 for a 1-day span but only
     // 2026-06-09 for a 2-day span. With day_count=2 chosen, selecting 2026-06-08
@@ -230,7 +230,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_202").disabled).toBe(false);
   });
 
-  test("flags and disables the parent when a sole child can't serve the selection", () => {
+  it("flags and disables the parent when a sole child can't serve the selection", () => {
     // A sole auto-selected child has no quantity control, so its incompatibility
     // is surfaced on the PARENT: when the selected date can't be served the
     // parent's quantity is disabled+zeroed and the sole block flagged, rather
@@ -245,7 +245,7 @@ describe("child date/span compatibility", () => {
     expect(sole.getAttribute("data-sole-incompatible")).toBe("");
   });
 
-  test("re-enables the parent and clears the flag when the sole child can serve the selection", () => {
+  it("re-enables the parent and clears the flag when the sole child can serve the selection", () => {
     const roots = soleSetup();
 
     initChildCompat();
@@ -259,7 +259,7 @@ describe("child date/span compatibility", () => {
     expect(sole.getAttribute("data-sole-incompatible")).toBe(null);
   });
 
-  test("restores an auto-hidden sole-child parent quantity to 1 when the selection becomes compatible", () => {
+  it("restores an auto-hidden sole-child parent quantity to 1 when the selection becomes compatible", () => {
     // A single-parent sole-child page auto-hides the parent quantity as a hidden
     // value="1" input. An incompatible date disables+zeroes it; switching back to
     // a compatible date must restore it to "1" — otherwise it re-enables at "0"
@@ -275,7 +275,7 @@ describe("child date/span compatibility", () => {
     expectParentRestoredOnCompatibleDate(roots, "1");
   });
 
-  test("dispatches a change event after restoring the auto-hidden parent quantity", () => {
+  it("dispatches a change event after restoring the auto-hidden parent quantity", () => {
     // Dependent scripts (child-required, question visibility) listen to change
     // on the quantity input — without the dispatch they do not re-run when
     // switching back to a compatible selection, leaving required price or
@@ -296,7 +296,7 @@ describe("child date/span compatibility", () => {
     expect(changeCount).toBe(1);
   });
 
-  test("does not clobber a visible sole-child parent quantity when the selection becomes compatible", () => {
+  it("does not clobber a visible sole-child parent quantity when the selection becomes compatible", () => {
     // A visible quantity select that was zeroed when incompatible stays at the
     // buyer's re-pickable "0" on re-enable (only the hidden auto-quantity, which
     // the buyer can't re-pick, is restored).
@@ -308,7 +308,7 @@ describe("child date/span compatibility", () => {
     expectParentRestoredOnCompatibleDate(roots, "0");
   });
 
-  test("leaves a date/span-constrained child enabled until a date and day-count are chosen", () => {
+  it("leaves a date/span-constrained child enabled until a date and day-count are chosen", () => {
     const roots = installFakeDom([
       dateSpec(""),
       dayCountSpec(""),
@@ -327,7 +327,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_202").disabled).toBe(false);
   });
 
-  test("disables a child whose selected span serves no date (empty per-span set)", () => {
+  it("disables a child whose selected span serves no date (empty per-span set)", () => {
     // The child serves the 8th for a 1-day span, but its 2-day span serves no
     // date at all (encoded `2:`); with day_count=2 chosen it can't be booked.
     const roots = day2ChildSetup({
@@ -340,7 +340,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_202").value).toBe("0");
   });
 
-  test("leaves a child enabled when the selected day-count has no date entry", () => {
+  it("leaves a child enabled when the selected day-count has no date entry", () => {
     // The child only declares dates for a 1-day span; with day_count=3 (no entry)
     // the date constraint can't be applied, so it stays enabled and the fold
     // decides at submit.
@@ -359,7 +359,7 @@ describe("child date/span compatibility", () => {
     expectChildQty101202Enabled(roots);
   });
 
-  test("leaves a multi-span child enabled until a day-count is chosen", () => {
+  it("leaves a multi-span child enabled until a day-count is chosen", () => {
     // Two span entries but no day-count chosen yet: the applicable date set is
     // ambiguous, so the date constraint is left un-applied (enabled).
     const roots = installFakeDom([
@@ -377,7 +377,7 @@ describe("child date/span compatibility", () => {
     expect(byName(roots, "childQty101_202").disabled).toBe(false);
   });
 
-  test("flags an incompatible sole child even when the parent has no quantity control", () => {
+  it("flags an incompatible sole child even when the parent has no quantity control", () => {
     // A hidden-quantity page has no `quantity_<parent>` control, so an
     // incompatible sole child only flags its marker (nothing to disable).
     const roots = installFakeDom([

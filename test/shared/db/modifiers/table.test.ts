@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import {
   adjustModifierRevenue,
@@ -20,7 +20,7 @@ import { insertModifier } from "#test-utils/modifiers.ts";
 
 describeWithEnv("db modifiers table", { db: true }, () => {
   describe("modifiersTable", () => {
-    test("applies the stored defaults to a bare insert", async () => {
+    it("applies the stored defaults to a bare insert", async () => {
       const row = await insertModifier({ name: "Defaults" });
       const stored = await getModifier(row.id);
       expect(stored?.active).toBe(true);
@@ -31,7 +31,7 @@ describeWithEnv("db modifiers table", { db: true }, () => {
       expect(stored?.trigger).toBe("automatic");
     });
 
-    test("update writes behavioural columns", async () => {
+    it("update writes behavioural columns", async () => {
       const row = await insertModifier({ name: "Capped" });
       await records.modifiers.update(row.id, {
         maxPerOrder: 1,
@@ -42,13 +42,13 @@ describeWithEnv("db modifiers table", { db: true }, () => {
   });
 
   describe("loaders", () => {
-    test("getModifier reads one decrypted modifier by id", async () => {
+    it("getModifier reads one decrypted modifier by id", async () => {
       const row = await insertModifier({ name: "Solo" });
       expect((await getModifier(row.id))?.name).toBe("Solo");
       expect(await getModifier(row.id + 999)).toBeNull();
     });
 
-    test("getAllModifiers returns every modifier, oldest first", async () => {
+    it("getAllModifiers returns every modifier, oldest first", async () => {
       const first = await insertModifier({ name: "First" });
       const second = await insertModifier({ name: "Second" });
       const names = (await getAllModifiers()).map((m) => m.name);
@@ -57,7 +57,7 @@ describeWithEnv("db modifiers table", { db: true }, () => {
       expect(await getModifier(second.id)).not.toBeNull();
     });
 
-    test("getActiveModifiers returns only the active ones", async () => {
+    it("getActiveModifiers returns only the active ones", async () => {
       const active = await insertModifier({ name: "Live" });
       const inactive = await insertModifier({ name: "Off" });
       await records.modifiers.update(inactive.id, { active: false });
@@ -68,14 +68,14 @@ describeWithEnv("db modifiers table", { db: true }, () => {
       expect(await getModifier(active.id)).not.toBeNull();
     });
 
-    test("getModifierNamesByIds maps ids to decrypted names", async () => {
+    it("getModifierNamesByIds maps ids to decrypted names", async () => {
       const row = await insertModifier({ name: "Named" });
       expect(await getModifierNamesByIds([row.id])).toEqual(
         new Map([[row.id, "Named"]]),
       );
     });
 
-    test("group scopes resolve through each group's listings", async () => {
+    it("group scopes resolve through each group's listings", async () => {
       const row = await insertModifier({ name: "Scoped" });
       await getDb().execute(
         sql`INSERT INTO modifier_groups (modifier_id, group_id) VALUES (${row.id}, ${42})`,
@@ -91,14 +91,14 @@ describeWithEnv("db modifiers table", { db: true }, () => {
   });
 
   describe("aggregates", () => {
-    test("manual aggregate writes persist", async () => {
+    it("manual aggregate writes persist", async () => {
       const row = await insertModifier({ name: "Counted" });
       const totals = { totalUses: 9, usageCount: 4 };
       await modifierAggregates.update(row.id, totals);
       expect(await getModifier(row.id)).toMatchObject(totals);
     });
 
-    test("resetting the aggregates recalculates them from usage rows", async () => {
+    it("resetting the aggregates recalculates them from usage rows", async () => {
       const row = await insertModifierWithUsages({ name: "Recounted" });
       const wrong = { totalUses: 99, usageCount: 99 };
       await modifierAggregates.update(row.id, wrong);
@@ -110,7 +110,7 @@ describeWithEnv("db modifiers table", { db: true }, () => {
       });
     });
 
-    test("adjustModifierRevenue moves the projected total to the target", async () => {
+    it("adjustModifierRevenue moves the projected total to the target", async () => {
       const row = await insertModifier({ name: "Earner" });
       expect((await getModifier(row.id))?.totalRevenue).toBe(0);
 

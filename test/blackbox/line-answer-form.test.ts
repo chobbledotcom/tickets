@@ -3,7 +3,7 @@
  * in line-answers.test.ts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type AnswerLevel,
   addGlowPack,
@@ -124,7 +124,7 @@ describeWithEnv(
   "the booking form of a question that asks once for each listing",
   { db: true },
   () => {
-    test("shows the question once, with one field for each listing, and marks no field required", async () => {
+    it("shows the question once, with one field for each listing, and marks no field required", async () => {
       const shop = await withPupilName(await openDiscos());
 
       const page = await createApp(inProcess).get(bothDiscos(shop));
@@ -132,7 +132,7 @@ describeWithEnv(
       expect(questionBlocks(page.html)).toEqual([bothDiscosBlock(shop)]);
     });
 
-    test("a question asked on one listing shows a field for that listing only", async () => {
+    it("a question asked on one listing shows a field for that listing only", async () => {
       const discos = await openDiscos();
       const { discoB } = discos;
       const { question } = await withPupilName(discos, discoB);
@@ -144,7 +144,7 @@ describeWithEnv(
       ]);
     });
 
-    test("uses the question prose to name a listing fieldset with rich text", async () => {
+    it("uses the question prose to name a listing fieldset with rich text", async () => {
       const discos = await openDiscos();
       const question = await addQuestion(
         discos.owner,
@@ -161,7 +161,7 @@ describeWithEnv(
       expect(html).toContain("<strong>full name</strong>");
     });
 
-    test("a question that asks once for the booking stays one field", async () => {
+    it("a question that asks once for the booking stays one field", async () => {
       const discos = await openDiscos();
       const note = await addQuestion(discos.owner, "Note", "booking");
 
@@ -171,7 +171,7 @@ describeWithEnv(
       expect(page.html).not.toContain(`name="question${note}_listing`);
     });
 
-    test("a child listing that the buyer can add gets its own field, once", async () => {
+    it("a child listing that the buyer can add gets its own field, once", async () => {
       const discos = await openDiscos();
       const glowPack = await addGlowPack(discos, [discos.discoA]);
       const { discoA, question } = await withPupilName(discos);
@@ -192,7 +192,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a question asked only on a child listing shows at page level, and a booking question stays in the child's block", async () => {
+    it("a question asked only on a child listing shows at page level, and a booking question stays in the child's block", async () => {
       const discos = await openDiscos();
       const glowPack = await addGlowPack(discos, [discos.discoA]);
       const { question } = await withPupilName(discos, glowPack);
@@ -220,7 +220,7 @@ describeWithEnv(
       );
     });
 
-    test("a refused order shows each typed answer again under its own listing", async () => {
+    it("a refused order shows each typed answer again under its own listing", async () => {
       const shop = await withPupilName(await openDiscos());
 
       const page = await bookAndRead(
@@ -233,7 +233,7 @@ describeWithEnv(
     });
 
     for (const [name, forB, message] of REFUSED) {
-      test(`an answer that is ${name} stops the order, and the refusal names the listing`, async () => {
+      it(`an answer that is ${name} stops the order, and the refusal names the listing`, async () => {
         const shop = await withPupilName(await openDiscos());
 
         const page = await bookAndRead(
@@ -249,7 +249,7 @@ describeWithEnv(
     }
 
     for (const [name, field, message] of FORGED_FIELDS) {
-      test(`refuses an answer for ${name} and books nothing`, async () => {
+      it(`refuses an answer for ${name} and books nothing`, async () => {
         const shop = await withPupilName(await openDiscos());
         const page = await bookAndRead(shop, [2, 0], {
           ...pupilNames(shop, "Ava", null),
@@ -263,7 +263,7 @@ describeWithEnv(
     }
 
     for (const [level, places, named] of RUNNING_TOTALS) {
-      test(`the running total of a question asked ${level} names the line with an unanswered question`, async () => {
+      it(`the running total of a question asked ${level} names the line with an unanswered question`, async () => {
         const shop = await withPupilName(await openDiscos(), undefined, level);
         const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
         const quote = await createApp(inProcess).submit(
@@ -279,7 +279,7 @@ describeWithEnv(
       });
     }
 
-    test("an answer at the length limit is kept", async () => {
+    it("an answer at the length limit is kept", async () => {
       const shop = await withPupilName(await openDiscos());
       const atLimit = "x".repeat(LIMIT);
 
@@ -290,7 +290,7 @@ describeWithEnv(
       );
     });
 
-    test("an answer is kept without the spaces around it, on each listing that it answers", async () => {
+    it("an answer is kept without the spaces around it, on each listing that it answers", async () => {
       const shop = await withPupilName(await openDiscos());
 
       await book(shop, [1, 1], pupilNames(shop, "  Sam  ", "Sam"));

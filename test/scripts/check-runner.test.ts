@@ -1,7 +1,7 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
-import { runAliasExportCheck } from "#scripts/check-alias-exports/run.ts";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
+import { runAliasCheck } from "#scripts/check-aliases/run.ts";
 import { runDoubleCastsCheck } from "#scripts/check-double-casts/run.ts";
 import { runEmptyCatchCheck } from "#scripts/check-empty-catch/run.ts";
 import { runFileLengthCheck } from "#scripts/check-file-lengths/run.ts";
@@ -9,7 +9,7 @@ import { countsByPath, countsRose } from "#scripts/check-runner.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 
 describe("the counts a check ratchets on", () => {
-  test("counts findings per path and leaves paths without findings out", () => {
+  it("counts findings per path and leaves paths without findings out", () => {
     const counts = countsByPath([
       { path: "a.test.ts" },
       { path: "a.test.ts" },
@@ -51,10 +51,10 @@ describe("the per-file check runners", () => {
     return { code, errors, out };
   };
 
-  describe("alias exports", () => {
-    test("fails naming the export that renames an import", async () => {
+  describe("aliases", () => {
+    it("fails naming the export that renames an import", async () => {
       const { code, errors, out } = await check(
-        runAliasExportCheck,
+        runAliasCheck,
         "alias.ts",
         'import { byParent } from "#shared/parents.ts";\n' +
           "export const getChildIds = byParent.getIds;\n",
@@ -68,20 +68,20 @@ describe("the per-file check runners", () => {
       );
     });
 
-    test("passes a tree with no alias export", async () => {
+    it("passes a tree with no alias", async () => {
       const { code, errors, out } = await check(
-        runAliasExportCheck,
+        runAliasCheck,
         "plain.ts",
         "export const total = 3;\n",
       );
       expect(code).toBe(0);
       expect(errors).toEqual([]);
-      assertArrayIncludes(out, ["Every exported name says what it names."]);
+      assertArrayIncludes(out, ["Every name says what it names."]);
     });
   });
 
   describe("empty catch", () => {
-    test("fails naming the catch that says nothing", async () => {
+    it("fails naming the catch that says nothing", async () => {
       const { code, errors } = await check(
         runEmptyCatchCheck,
         "empty.ts",
@@ -95,7 +95,7 @@ describe("the per-file check runners", () => {
       assertStringIncludes(errors[0] ?? "", "no statement and no comment");
     });
 
-    test("passes a tree whose catches explain themselves", async () => {
+    it("passes a tree whose catches explain themselves", async () => {
       const { code, out } = await check(
         runEmptyCatchCheck,
         "caught.ts",
@@ -109,7 +109,7 @@ describe("the per-file check runners", () => {
   });
 
   describe("double casts", () => {
-    test("fails naming the cast through unknown", async () => {
+    it("fails naming the cast through unknown", async () => {
       const { code, errors } = await check(
         runDoubleCastsCheck,
         "cast.ts",
@@ -122,7 +122,7 @@ describe("the per-file check runners", () => {
       );
     });
 
-    test("passes a tree with no cast through unknown", async () => {
+    it("passes a tree with no cast through unknown", async () => {
       const { code, out } = await check(
         runDoubleCastsCheck,
         "clean.ts",
@@ -134,7 +134,7 @@ describe("the per-file check runners", () => {
   });
 
   describe("file lengths", () => {
-    test("fails a file over the limit", async () => {
+    it("fails a file over the limit", async () => {
       const { code, errors } = await check(
         runFileLengthCheck,
         "big.ts",
@@ -144,7 +144,7 @@ describe("the per-file check runners", () => {
       assertStringIncludes(errors[0] ?? "", "[over-limit]: holds 501 lines");
     });
 
-    test("passes a file between the 400-line aim and the limit", async () => {
+    it("passes a file between the 400-line aim and the limit", async () => {
       const { code, errors, out } = await check(
         runFileLengthCheck,
         "aim.ts",
@@ -157,7 +157,7 @@ describe("the per-file check runners", () => {
       ]);
     });
 
-    test("reads authored shell and stylesheet files, not the frozen ones", async () => {
+    it("reads authored shell and stylesheet files, not the frozen ones", async () => {
       Deno.mkdirSync(`${dir.path}/ui/static`, { recursive: true });
       const write = (name: string, lines: number) =>
         Deno.writeTextFileSync(`${dir.path}/${name}`, "\n".repeat(lines));
@@ -180,7 +180,7 @@ describe("the per-file check runners", () => {
 });
 
 describe("countsRose", () => {
-  test("answers yes only for a rise, missing keys included", () => {
+  it("answers yes only for a rise, missing keys included", () => {
     expect(countsRose({ "a.md": 2 }, { "a.md": 2 })).toBe(false);
     expect(countsRose({ "a.md": 2 }, { "a.md": 1 })).toBe(false);
     expect(countsRose({ "a.md": 2 }, { "a.md": 3 })).toBe(true);

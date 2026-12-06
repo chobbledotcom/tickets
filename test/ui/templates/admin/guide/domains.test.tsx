@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import {
@@ -22,7 +22,7 @@ const hostConfig = (
 });
 
 describe("guide domains sections", () => {
-  test("pins every section, its title key, and its entries in order", () => {
+  it("pins every section, its title key, and its entries in order", () => {
     const described = domainsSections(hostConfig()).map(
       ({ entries, id, titleKey }) => ({
         entries: entries.map((entry) =>
@@ -86,7 +86,7 @@ describe("guide domains sections", () => {
     ]);
   });
 
-  test("drops the built-sites section when the builder is off", () => {
+  it("drops the built-sites section when the builder is off", () => {
     const ids = domainsSections(hostConfig({ builderEnabled: false })).map(
       ({ id }) => id,
     );
@@ -94,7 +94,7 @@ describe("guide domains sections", () => {
   });
 });
 
-test("the sections keep the anchors the settings page links to", () => {
+it("the sections keep the anchors the settings page links to", () => {
   const html = String(renderGuideSections(domainsSections()));
   // The advanced-settings intro deep-links these two anchors.
   expectIncludesAll(html, [
@@ -105,12 +105,12 @@ test("the sections keep the anchors the settings page links to", () => {
   ]);
 });
 
-test("states the header image size limit the site actually uses", () => {
+it("states the header image size limit the site actually uses", () => {
   const html = String(renderGuideSections(domainsSections()));
   assertStringIncludes(html, `up to ${formatBytes(MAX_IMAGE_SIZE)} in size`);
 });
 
-test("the host subdomain answer does not promise the ending", () => {
+it("the host subdomain answer does not promise the ending", () => {
   const html = String(renderGuideSections(domainsSections()));
   // The host sets the DNS zone, so only the check can name the full address.
   expectIncludesAll(html, [
@@ -121,7 +121,7 @@ test("the host subdomain answer does not promise the ending", () => {
   assert(!html.includes("site answers at"));
 });
 
-test("the custom-domain answer notes when its section is absent", () => {
+it("the custom-domain answer notes when its section is absent", () => {
   const html = String(renderGuideSections(domainsSections()));
   assertStringIncludes(
     html,
@@ -129,7 +129,7 @@ test("the custom-domain answer notes when its section is absent", () => {
   );
 });
 
-test("the out-of-stock answer gates its promises on an email provider", () => {
+it("the out-of-stock answer gates its promises on an email provider", () => {
   const html = String(renderGuideSections(domainsSections(hostConfig())));
   assertStringIncludes(html, "When email is set up");
   // The Built Sites page is owner-only, so the answer must not link it.
@@ -137,7 +137,7 @@ test("the out-of-stock answer gates its promises on an email provider", () => {
   assertStringIncludes(html, "Built Sites");
 });
 
-test("the answers name the request-hostname fallback", () => {
+it("the answers name the request-hostname fallback", () => {
   const html = String(renderGuideSections(domainsSections()));
   // The system keeps the raw request hostname — a bunny.run request keeps
   // bunny.run links — so the copy must not claim a fixed b-cdn.net address.

@@ -1,6 +1,6 @@
 // test-groups: run-alone - the entry counts below need a stash that no other suite fills.
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
 import { stashForm, takeForm } from "#shared/form-stash.ts";
@@ -60,12 +60,12 @@ const emptyStash = (): void => {
 describe("form stash", () => {
   afterEach(emptyStash);
 
-  test("round-trips a stashed body under its token", () => {
+  it("round-trips a stashed body under its token", () => {
     const token = stashRequired("name=Alice&email=a%40b.com");
     expect(takeForm(token)).toBe("name=Alice&email=a%40b.com");
   });
 
-  test("uses unique URL-safe tokens for separate stashed bodies", () => {
+  it("uses unique URL-safe tokens for separate stashed bodies", () => {
     const first = stashRequired("name=Alice");
     const second = stashRequired("name=Alison");
     expect(first).not.toBe(second);
@@ -73,43 +73,43 @@ describe("form stash", () => {
     expect(takeForm(second)).toBe("name=Alison");
   });
 
-  test("is one-shot: a token redeems only once", () => {
+  it("is one-shot: a token redeems only once", () => {
     const token = stashRequired("name=Bob");
     expect(takeForm(token)).toBe("name=Bob");
     expect(takeForm(token)).toBeNull();
   });
 
-  test("returns null for an unknown token", () => {
+  it("returns null for an unknown token", () => {
     expect(takeForm("never-stashed")).toBeNull();
   });
 
-  test("refuses to stash an empty body", () => {
+  it("refuses to stash an empty body", () => {
     expect(stashForm("")).toBeNull();
   });
 
-  test("refuses to stash a body larger than the cap", () => {
+  it("refuses to stash a body larger than the cap", () => {
     expect(stashForm("x".repeat(FORM_STASH_MAX_BYTES + 1))).toBeNull();
   });
 
-  test("stashes a body exactly at the size cap", () => {
+  it("stashes a body exactly at the size cap", () => {
     const atCap = "x".repeat(FORM_STASH_MAX_BYTES);
     const token = stashRequired(atCap);
     expect(takeForm(token)).toBe(atCap);
   });
 
-  test("redeems a body any time before the TTL elapses", () => {
+  it("redeems a body any time before the TTL elapses", () => {
     withTimedStash("name=Carol")(FORM_STASH_TTL_MS - 1)((token) => {
       expect(takeForm(token)).toBe("name=Carol");
     });
   });
 
-  test("drops a body once the TTL elapses", () => {
+  it("drops a body once the TTL elapses", () => {
     withTimedStash("name=Dave")(FORM_STASH_TTL_MS + 1)((token) => {
       expect(takeForm(token)).toBeNull();
     });
   });
 
-  test("treats a token as expired exactly at its expiry instant", () => {
+  it("treats a token as expired exactly at its expiry instant", () => {
     withTimedStash("name=Exact")(FORM_STASH_TTL_MS)((token) => {
       expect(takeForm(token)).toBeNull();
     });
@@ -122,7 +122,7 @@ describe("form stash", () => {
     ["exactly at its expiry instant", FORM_STASH_TTL_MS],
     ["once the TTL elapses", FORM_STASH_TTL_MS + 1],
   ] as const) {
-    test(`sweeps a stale entry ${label} when a new one is stashed`, () => {
+    it(`sweeps a stale entry ${label} when a new one is stashed`, () => {
       withTimedStash("name=Old")(elapsedMs)((stale) => {
         const fresh = stashRequired("name=New");
         expect(formStashStat().entries).toBe(1);
@@ -132,7 +132,7 @@ describe("form stash", () => {
     });
   }
 
-  test("preserves unexpired entries when sweeping before a new stash", () => {
+  it("preserves unexpired entries when sweeping before a new stash", () => {
     withTimedStash("name=Warm")(FORM_STASH_TTL_MS - 1)((existing) => {
       const fresh = stashRequired("name=Fresh");
       expect(formStashStat().entries).toBe(2);
@@ -141,13 +141,13 @@ describe("form stash", () => {
     });
   });
 
-  test("does not evict entries while filling exactly to the count cap", () => {
+  it("does not evict entries while filling exactly to the count cap", () => {
     const tokens = fillToCountCap();
     expect(takeForm(tokens[0]!)).toBe("fill=0");
     expect(takeForm(tokens.at(-1)!)).toBe(`fill=${FORM_STASH_MAX_ENTRIES - 1}`);
   });
 
-  test("evicts exactly the oldest entry once the count cap is exceeded", () => {
+  it("evicts exactly the oldest entry once the count cap is exceeded", () => {
     const tokens = fillToCountCap();
     const overflow = stashRequired("overflow=1");
     expect(formStashStat().entries).toBe(FORM_STASH_MAX_ENTRIES);
@@ -156,7 +156,7 @@ describe("form stash", () => {
     expect(takeForm(overflow)).toBe("overflow=1");
   });
 
-  test("reports its occupancy and capacity to the cache registry", () => {
+  it("reports its occupancy and capacity to the cache registry", () => {
     stashRequired("name=Eve");
     expect(formStashStat()).toEqual({
       capacity: FORM_STASH_MAX_ENTRIES,

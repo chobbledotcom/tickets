@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import { execute } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
@@ -13,7 +13,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > pair bookings", { db: true }, () => {
-  test("reads each pair's ticket lines on its own listing", async () => {
+  it("reads each pair's ticket lines on its own listing", async () => {
     const gala = await createTestListing({ maxAttendees: 10, maxQuantity: 5 });
     const workshop = await createTestListing({
       maxAttendees: 10,
@@ -40,7 +40,7 @@ describeWithEnv("db > attendees > pair bookings", { db: true }, () => {
     ]);
   });
 
-  test("leaves a refunded line out of the booking", async () => {
+  it("leaves a refunded line out of the booking", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       maxQuantity: 5,
@@ -62,7 +62,7 @@ describeWithEnv("db > attendees > pair bookings", { db: true }, () => {
     });
   });
 
-  test("reads nothing for no pairs", async () => {
+  it("reads nothing for no pairs", async () => {
     expect(await getPairBookings([])).toEqual(new Map());
   });
 });

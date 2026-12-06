@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -8,7 +8,7 @@ import { withSetting } from "#test-utils/settings.ts";
 describe("AddressFieldWithLookup", () => {
   const address = "12 Main Road, Leeds, LS1 1AA";
 
-  test("renders the address textarea with its label and the input cap", () => {
+  it("renders the address textarea with its label and the input cap", () => {
     const html = String(AddressFieldWithLookup({ address }));
 
     // The textarea body opens with one spare newline for HTML parsing,
@@ -19,7 +19,7 @@ describe("AddressFieldWithLookup", () => {
     );
   });
 
-  test("keeps the postcode search panel off when no provider is set", () => {
+  it("keeps the postcode search panel off when no provider is set", () => {
     const html = String(AddressFieldWithLookup({ address: "" }));
 
     assert(!html.includes("address-lookup"));
@@ -29,7 +29,7 @@ describe("AddressFieldWithLookup", () => {
     );
   });
 
-  test("adds the postcode search panel above the textarea when a provider is active", async () => {
+  it("adds the postcode search panel above the textarea when a provider is active", async () => {
     await withSetting({ address_lookup_provider: "easypostcodes" }, () => {
       const html = String(AddressFieldWithLookup({ address }));
 
@@ -44,7 +44,7 @@ describe("AddressFieldWithLookup", () => {
     });
   });
 
-  test("leaves the search box empty when the address ends in no postcode", async () => {
+  it("leaves the search box empty when the address ends in no postcode", async () => {
     await withSetting({ address_lookup_provider: "easypostcodes" }, () => {
       // No comma, so there is no trailing part to offer as a search.
       const html = String(AddressFieldWithLookup({ address: "Flat 2" }));

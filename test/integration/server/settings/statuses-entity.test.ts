@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { records } from "#db/record-table.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
@@ -17,7 +17,7 @@ const PATH = "/admin/settings/statuses";
 const seedStatus = async () => (await attendeeStatuses.getAll())[0]!;
 
 describeWithEnv("server (attendee status entity page)", { db: true }, () => {
-  test("renders the Edit tab at the canonical status URL", async () => {
+  it("renders the Edit tab at the canonical status URL", async () => {
     const seed = await seedStatus();
     const response = await adminGet(`${PATH}/${seed.id}`);
     await expectHtmlResponse(
@@ -29,7 +29,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     );
   });
 
-  test("renders delete on the Actions tab", async () => {
+  it("renders delete on the Actions tab", async () => {
     const seed = await seedStatus();
     const response = await adminGet(`${PATH}/${seed.id}/actions`);
     await expectHtmlResponse(
@@ -40,13 +40,13 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     );
   });
 
-  test("returns 404 for an unknown tab", async () => {
+  it("returns 404 for an unknown tab", async () => {
     const seed = await seedStatus();
     const response = await adminGet(`${PATH}/${seed.id}/unknown`);
     expect(response.status).toBe(404);
   });
 
-  test("hides the write-only entity page in read-only mode", async () => {
+  it("hides the write-only entity page in read-only mode", async () => {
     using _env = withEnv({
       READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
     });
@@ -55,7 +55,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     expect(response.status).toBe(404);
   });
 
-  test("renames a status", async () => {
+  it("renames a status", async () => {
     const created = await records.attendee_statuses.insert({ name: "Old" });
     const { response } = await adminFormPost(`${PATH}/${created.id}/edit`, {
       name: "Renamed",
@@ -67,7 +67,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     expect((await getAttendeeStatus(created.id))?.name).toBe("Renamed");
   });
 
-  test("refuses to clear the only public default", async () => {
+  it("refuses to clear the only public default", async () => {
     const seed = await seedStatus();
     const { response } = await adminFormPost(`${PATH}/${seed.id}/edit`, {
       isPaidDefault: "1",
@@ -81,7 +81,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     assertStringIncludes(inputNamed(html, "isPaidDefault"), "checked");
   });
 
-  test("pre-fills a reservation status's fields when editing", async () => {
+  it("pre-fills a reservation status's fields when editing", async () => {
     const reserved = await records.attendee_statuses.insert({
       isReservation: true,
       name: "Reserved",
@@ -92,14 +92,14 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     assertStringIncludes(inputNamed(html, "isReservation"), "checked");
   });
 
-  test("returns 404 editing a missing status", async () => {
+  it("returns 404 editing a missing status", async () => {
     const { response } = await adminFormPost(`${PATH}/9999/edit`, {
       name: "Ghost",
     });
     expect(response.status).toBe(404);
   });
 
-  test("rejects an invalid edit with its submitted values", async () => {
+  it("rejects an invalid edit with its submitted values", async () => {
     const seed = await seedStatus();
     const { response } = await adminFormPost(`${PATH}/${seed.id}/edit`, {
       isReservation: "1",
@@ -117,7 +117,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     expect((await getAttendeeStatus(seed.id))?.name).toBe(seed.name);
   });
 
-  test("does not restore the stored name when an edit omits it", async () => {
+  it("does not restore the stored name when an edit omits it", async () => {
     const seed = await seedStatus();
     const { response } = await adminFormPost(`${PATH}/${seed.id}/edit`, {});
     const html = await response.text();
@@ -127,7 +127,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     expect(inputNamed(html, "name")).not.toContain("value=");
   });
 
-  test("refuses a status name past the catalog length", async () => {
+  it("refuses a status name past the catalog length", async () => {
     // Regression: the status form renders its name input by hand, so the
     // field-system default never capped it and a 501-character name was
     // stored. The status name is a catalog name like any other.
@@ -144,7 +144,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     expect((await getAttendeeStatus(seed.id))?.name).toBe(seed.name);
   });
 
-  test("refuses to clear the only paid default", async () => {
+  it("refuses to clear the only paid default", async () => {
     const seed = await seedStatus();
     const { response } = await adminFormPost(`${PATH}/${seed.id}/edit`, {
       isPublicDefault: "1",

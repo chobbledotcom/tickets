@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
       // A valid bookable date: tomorrow (today + 1 day)
       const validDate = addDays(testDate(todayInTz("UTC")), 1);
 
-      test("GET shows date selector for daily listing", async () => {
+      it("GET shows date selector for daily listing", async () => {
         const listing = await createDailyListing();
         await assertPublicHtml(
           `/ticket/${listing.slug}`,
@@ -32,7 +32,7 @@ describeWithEnv(
         );
       });
 
-      test("GET shows no-dates message when no dates available", async () => {
+      it("GET shows no-dates message when no dates available", async () => {
         // A daily listing where minimum_days_before > maximum_days_after so
         // the date range is empty (start > end)
         const listing = await createDailyListing({
@@ -46,7 +46,7 @@ describeWithEnv(
         );
       });
 
-      test("POST succeeds for free daily listing with valid date", async () => {
+      it("POST succeeds for free daily listing with valid date", async () => {
         const listing = await createDailyListing();
         const response = await submitTicketForm(listing.slug, {
           date: validDate,
@@ -56,7 +56,7 @@ describeWithEnv(
         expectRedirect(response, "https://example.com/thanks");
       });
 
-      test("POST rejects daily listing with missing date", async () => {
+      it("POST rejects daily listing with missing date", async () => {
         const listing = await createDailyListing();
         const response = await submitTicketForm(listing.slug, {
           email: "daily@example.com",
@@ -70,7 +70,7 @@ describeWithEnv(
         );
       });
 
-      test("POST rejects daily listing with invalid date", async () => {
+      it("POST rejects daily listing with invalid date", async () => {
         const listing = await createDailyListing();
         const response = await submitTicketForm(listing.slug, {
           date: "2099-01-01",
@@ -85,7 +85,7 @@ describeWithEnv(
         );
       });
 
-      test("POST checks per-date capacity for daily listings", async () => {
+      it("POST checks per-date capacity for daily listings", async () => {
         const listing = await createDailyListing({ maxAttendees: 1 });
 
         // Fill up the date
@@ -110,7 +110,7 @@ describeWithEnv(
         );
       });
 
-      test("POST allows booking different dates at capacity", async () => {
+      it("POST allows booking different dates at capacity", async () => {
         const listing = await createDailyListing({ maxAttendees: 1 });
 
         // Book first date
@@ -131,7 +131,7 @@ describeWithEnv(
         expect(response2.status).toBe(302);
       });
 
-      test("POST redirects to checkout for paid daily listing", async () => {
+      it("POST redirects to checkout for paid daily listing", async () => {
         await setupStripe();
 
         const listing = await createDailyListing({ unitPrice: 500 });

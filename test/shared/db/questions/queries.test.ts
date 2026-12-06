@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getListingQuestionIds,
   getQuestionsForListing,
@@ -28,7 +28,7 @@ const twoQuestionsAndListing = async () => {
 
 describeWithEnv("custom questions", { db: true }, () => {
   describe("listing-question mapping", () => {
-    test("assigns questions to an listing", async () => {
+    it("assigns questions to an listing", async () => {
       const { listing, q1, q2 } = await twoQuestionsAndListing();
       // Assign in reverse; the listing ignores assignment order and uses the
       // global question order (here creation/id order, since both are at the
@@ -39,7 +39,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expectQuestionTexts(questions, ["Q1", "Q2"]);
     });
 
-    test("orders listing questions by the global sort_order, not assignment order", async () => {
+    it("orders listing questions by the global sort_order, not assignment order", async () => {
       const { q1, q2 } = await createOrderedQuestionPair("A1", "A2");
 
       // Put q2 ahead of q1 globally.
@@ -52,7 +52,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expectQuestionTexts(questions, ["Q2", "Q1"]);
     });
 
-    test("replaces listing questions on re-assignment", async () => {
+    it("replaces listing questions on re-assignment", async () => {
       const { listing, q1, q2 } = await twoQuestionsAndListing();
       await listingQuestions.setIds(listing.id, [q1.id, q2.id]);
       await listingQuestions.setIds(listing.id, [q2.id]);
@@ -62,7 +62,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(questions[0]!.text).toBe("Q2");
     });
 
-    test("dedupes repeated question ids", async () => {
+    it("dedupes repeated question ids", async () => {
       const q = await createQuestionWithAnswers("Q", ["A"]);
       const listing = await createTestListing();
 
@@ -71,7 +71,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await getListingQuestionIds(listing.id)).toEqual([q.id]);
     });
 
-    test("includes assign-all questions for every listing", async () => {
+    it("includes assign-all questions for every listing", async () => {
       const q = await createQuestionWithAnswers("Universal Q", ["Yes"], {
         answerLevel: "booking",
         assignAll: true,
@@ -86,13 +86,13 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await getListingQuestionIds(listing.id)).toEqual([q.id]);
     });
 
-    test("returns empty array for listing with no questions", async () => {
+    it("returns empty array for listing with no questions", async () => {
       const listing = await createTestListing();
       const questions = await getQuestionsForListing(listing.id);
       expect(questions).toEqual([]);
     });
 
-    test("skips questions with no answers", async () => {
+    it("skips questions with no answers", async () => {
       const { listing } = await seedQuestionWithAndWithoutAnswers();
 
       const questions = await getQuestionsForListing(listing.id);
@@ -101,7 +101,7 @@ describeWithEnv("custom questions", { db: true }, () => {
     });
   });
   describe("getListingQuestionIds", () => {
-    test("returns assigned question IDs", async () => {
+    it("returns assigned question IDs", async () => {
       const q1 = await createQuestion("Q1");
       const q2 = await createQuestion("Q2");
 
@@ -113,13 +113,13 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(ids).toEqual([q1.id, q2.id]);
     });
 
-    test("returns empty array for listing with no questions", async () => {
+    it("returns empty array for listing with no questions", async () => {
       const listing = await createTestListing();
       expect(await getListingQuestionIds(listing.id)).toEqual([]);
     });
   });
   describe("questionListings.getIds", () => {
-    test("returns the listings a question is assigned to", async () => {
+    it("returns the listings a question is assigned to", async () => {
       const q = await createQuestion("Q");
       const listing1 = await createTestListing();
       const listing2 = await createTestListing({ name: "Listing 2" });
@@ -130,7 +130,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(ids.sort()).toEqual([listing1.id, listing2.id].sort());
     });
 
-    test("returns empty array when assigned to no listings", async () => {
+    it("returns empty array when assigned to no listings", async () => {
       const q = await createQuestion("Lonely Q");
       expect(await questionListings.getIds(q.id)).toEqual([]);
     });
@@ -153,7 +153,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       return { listing, q };
     };
 
-    test("assigns a question to the selected listings", async () => {
+    it("assigns a question to the selected listings", async () => {
       const { listing1, listing2, q } =
         await seedQuestionAssignedToTwoListings();
 
@@ -162,7 +162,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       );
     });
 
-    test("removes the question from unchecked listings", async () => {
+    it("removes the question from unchecked listings", async () => {
       const { listing1, q } = await seedQuestionAssignedToTwoListings();
 
       await questionListings.setIds(q.id, [listing1.id]);
@@ -170,7 +170,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await questionListings.getIds(q.id)).toEqual([listing1.id]);
     });
 
-    test("lists a listing's assigned questions in the global question order", async () => {
+    it("lists a listing's assigned questions in the global question order", async () => {
       const existing = await createQuestionWithAnswers("Existing", ["A"]);
       const added = await createQuestionWithAnswers("Added", ["B"]);
 
@@ -183,7 +183,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(ids).toEqual([existing.id, added.id]);
     });
 
-    test("does nothing when the assignment is unchanged", async () => {
+    it("does nothing when the assignment is unchanged", async () => {
       const { listing, q } = await seedQuestionAssignedToListing();
 
       await questionListings.setIds(q.id, [listing.id]);
@@ -191,7 +191,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(await questionListings.getIds(q.id)).toEqual([listing.id]);
     });
 
-    test("clears all listings when given an empty list", async () => {
+    it("clears all listings when given an empty list", async () => {
       const { q } = await seedQuestionAssignedToListing();
 
       await questionListings.setIds(q.id, []);
@@ -200,7 +200,7 @@ describeWithEnv("custom questions", { db: true }, () => {
     });
   });
   describe("questionListings.getIdsByKeys", () => {
-    test("maps each question to its assigned listing ids", async () => {
+    it("maps each question to its assigned listing ids", async () => {
       const q = await createQuestion("Q");
       const l1 = await createTestListing({ name: "Alpha" });
       const l2 = await createTestListing({ name: "Beta" });
@@ -210,7 +210,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(map.get(q.id)!.sort()).toEqual([l1.id, l2.id].sort());
     });
 
-    test("seeds an empty list for questions with no listings", async () => {
+    it("seeds an empty list for questions with no listings", async () => {
       const q = await createQuestion("Lonely");
       const map = await questionListings.getIdsByKeys([q.id]);
       expect(map.get(q.id)).toEqual([]);

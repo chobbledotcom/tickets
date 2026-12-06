@@ -2,7 +2,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { t } from "#i18n";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
@@ -51,7 +51,7 @@ const createCustomisableOutsider = (name: string) =>
   createTestListing({ customisableDays: true, dayPrices: { 1: 100 }, name });
 
 describeWithEnv("admin group listing assignment", { db: true }, () => {
-  test("adds the chosen listings to the group", async () => {
+  it("adds the chosen listings to the group", async () => {
     const group = await createTestGroup({ name: "Growing group" });
     const first = await createTestListing({ name: "First joiner" });
     const second = await createTestListing({ name: "Second joiner" });
@@ -63,7 +63,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     ).toEqual([first.id, second.id].toSorted());
   });
 
-  test("refuses a listing whose type differs from the group's", async () => {
+  it("refuses a listing whose type differs from the group's", async () => {
     const group = await createTestGroup({ name: "Standard group" });
     await createTestListing({ groupId: group.id, name: "Standard member" });
     const daily = await createDailyOutsider("Daily outsider");
@@ -79,7 +79,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     expect(await getListingsByGroupId(group.id)).toHaveLength(1);
   });
 
-  test("refuses mixed listing types added together to an empty group", async () => {
+  it("refuses mixed listing types added together to an empty group", async () => {
     const group = await createTestGroup({ name: "Empty group" });
     const standard = await createTestListing({ name: "Standard outsider" });
     const daily = await createDailyOutsider("Daily outsider");
@@ -91,7 +91,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     );
   });
 
-  test("refuses mixed customisable-days settings added together to an empty group", async () => {
+  it("refuses mixed customisable-days settings added together to an empty group", async () => {
     const group = await createTestGroup({ name: "Empty group" });
     const fixed = await createTestListing({ name: "Fixed outsider" });
     const customisable = await createCustomisableOutsider(
@@ -105,7 +105,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     );
   });
 
-  test("concurrent incompatible additions leave one group member", async () => {
+  it("concurrent incompatible additions leave one group member", async () => {
     const group = await createTestGroup({ name: "Concurrent group" });
     const standard = await createTestListing({ name: "Standard outsider" });
     const daily = await createDailyOutsider("Daily outsider");
@@ -122,7 +122,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     assertArrayIncludes([standard.id, daily.id], [memberIds[0]]);
   });
 
-  test("refuses a listing whose customisable-days setting differs from the group's", async () => {
+  it("refuses a listing whose customisable-days setting differs from the group's", async () => {
     const group = await createTestGroup({ name: "Fixed Length Group" });
     const fixed = await createTestListing({
       groupId: group.id,
@@ -140,7 +140,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     ).toEqual([fixed.id]);
   });
 
-  test("marks an unpackageable listing refusal as an error", async () => {
+  it("marks an unpackageable listing refusal as an error", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Package group",
@@ -160,7 +160,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     expect(await getListingsByGroupId(group.id)).toEqual([]);
   });
 
-  test("adds nothing when no listing was chosen", async () => {
+  it("adds nothing when no listing was chosen", async () => {
     const group = await createTestGroup({ name: "Untouched group" });
 
     const response = await addListings(group.id, []);
@@ -168,7 +168,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     expect(await getListingsByGroupId(group.id)).toEqual([]);
   });
 
-  test("ignores a listing id that names nothing", async () => {
+  it("ignores a listing id that names nothing", async () => {
     const group = await createTestGroup({ name: "Ghost group" });
 
     await addListings(group.id, [0, 999_999]);
@@ -202,7 +202,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     expect(await memberIds(group.id)).toEqual([...expected].toSorted());
   };
 
-  test("saves the ticked listings as the whole membership", async () => {
+  it("saves the ticked listings as the whole membership", async () => {
     const { group, listings } = await createGroupWithListings("Set group", [
       "Keep me",
       "Drop me",
@@ -216,7 +216,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     );
   });
 
-  test("replaces a clashing member in the same save", async () => {
+  it("replaces a clashing member in the same save", async () => {
     const { group } = await createGroupWithListings("Changing group", [
       "Standard member",
     ]);
@@ -225,7 +225,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     await expectSavedMembers(group, [daily.id], [daily.id]);
   });
 
-  test("refuses a mixed final set without changing a member", async () => {
+  it("refuses a mixed final set without changing a member", async () => {
     const { group, listings } = await createGroupWithListings("Mixed group", [
       "Standard member",
     ]);
@@ -240,7 +240,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     expect(await memberIds(group.id)).toEqual([listings[0]!.id]);
   });
 
-  test("removes every member when nothing is ticked", async () => {
+  it("removes every member when nothing is ticked", async () => {
     const { group } = await createGroupWithListings("Emptying group", [
       "First",
       "Second",
@@ -249,7 +249,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     await expectSavedMembers(group, [], []);
   });
 
-  test("refuses a selected listing that is gone", async () => {
+  it("refuses a selected listing that is gone", async () => {
     const { group, listings } = await createGroupWithListings(
       "Missing selection",
       ["Still here"],
@@ -260,7 +260,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     expect(await memberIds(group.id)).toEqual([listings[0]!.id]);
   });
 
-  test("saving the same members changes nothing", async () => {
+  it("saving the same members changes nothing", async () => {
     const { group, listings } = await createGroupWithListings(
       "Unchanged group",
       ["Same member"],
@@ -269,7 +269,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     await expectSavedMembers(group, [listings[0]!.id], [listings[0]!.id]);
   });
 
-  test("keeps a listing's other groups when one group drops it", async () => {
+  it("keeps a listing's other groups when one group drops it", async () => {
     const first = await createGroupWithListings("First group", [
       "Shared listing",
     ]);

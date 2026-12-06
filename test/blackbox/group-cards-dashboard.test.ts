@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing, openApi } from "#test/blackbox/seed.ts";
 import { describeWithEnv, setupTestDbEnvironment } from "#test-utils/db.ts";
@@ -123,7 +123,7 @@ describe("group cards dashboard (read-only)", () => {
     shared.cleanup?.();
   });
 
-  test("shows each live group with its listings on sale, then the rest", () => {
+  it("shows each live group with its listings on sale, then the rest", () => {
     const { groups } = shared.club!;
     const html = shared.html!;
 
@@ -149,7 +149,7 @@ describe("group cards dashboard (read-only)", () => {
     expect(html).toContain(`href="/admin/?view=listings">${SHOW_TABLE}`);
   });
 
-  test("gives each card its scanner, attendees, and duplicate links", () => {
+  it("gives each card its scanner, attendees, and duplicate links", () => {
     const { groups } = shared.club!;
     const html = shared.html!;
 
@@ -158,7 +158,7 @@ describe("group cards dashboard (read-only)", () => {
     );
   });
 
-  test("every link on the group cards dashboard opens a page", async () => {
+  it("every link on the group cards dashboard opens a page", async () => {
     const { app } = shared.club!;
     const html = shared.html!;
     const links = [...html.matchAll(/<main[\s\S]*<\/main>/g)]
@@ -176,7 +176,7 @@ describe("group cards dashboard (read-only)", () => {
     expect(statuses.filter(([, status]) => status !== 200)).toEqual([]);
   });
 
-  test("the listings table is one link away, and links back", async () => {
+  it("the listings table is one link away, and links back", async () => {
     const { html } = await shared.club!.app.get("/admin/?view=listings");
 
     expect(blockHeadings(html)).not.toContain("Other listings");
@@ -185,13 +185,13 @@ describe("group cards dashboard (read-only)", () => {
     expect(html).not.toContain(SHOW_TABLE);
   });
 
-  test("any other view value shows the group cards", async () => {
+  it("any other view value shows the group cards", async () => {
     const { html } = await shared.club!.app.get("/admin/?view=nonsense");
 
     expect(blockHeadings(html)).toContain("Other listings");
   });
 
-  test("a read-only site hides the links that change things", async () => {
+  it("a read-only site hides the links that change things", async () => {
     const { app, groups } = shared.club!;
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 
@@ -203,7 +203,7 @@ describe("group cards dashboard (read-only)", () => {
     expect(html).not.toContain('href="/admin/listing/new"');
   });
 
-  test("a manager sees the group cards with every link", async () => {
+  it("a manager sees the group cards with every link", async () => {
     const { groups } = shared.club!;
     const manager = createApp(inProcess, await createTestManagerSession());
 
@@ -217,7 +217,7 @@ describe("group cards dashboard (read-only)", () => {
 });
 
 describeWithEnv("group cards dashboard", { db: true }, () => {
-  test("a site that has not chosen group cards keeps the listings table", async () => {
+  it("a site that has not chosen group cards keeps the listings table", async () => {
     const { app } = await openClub();
 
     const { html, status } = await app.get("/admin/");
@@ -229,7 +229,7 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
     expect(blockHeadings(html)).not.toContain("Other listings");
   });
 
-  test("choosing the listings table again brings it back", async () => {
+  it("choosing the listings table again brings it back", async () => {
     const { app } = await openClub();
     await chooseDashboard(app, "groups");
 
@@ -240,7 +240,7 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
     expect(html).not.toContain(SHOW_CARDS);
   });
 
-  test("other roles keep the landing page they had", async () => {
+  it("other roles keep the landing page they had", async () => {
     const { app } = await openClub();
     const cookies = [
       (await createTestEditorSession()).cookie,

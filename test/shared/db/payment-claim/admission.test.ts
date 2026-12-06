@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requireOne } from "#db/client.ts";
 import { claimRequestFor } from "#db/payment-claim/scope.ts";
 import {
@@ -59,7 +59,7 @@ describeWithEnv(
   () => {
     checkPaymentSeam();
 
-    test("an empty command can be refused before opening a transaction", async () => {
+    it("an empty command can be refused before opening a transaction", async () => {
       const calls = await countDatabaseCalls(0, async () => {
         expect(
           await claimAttendeeRows([], ({ attendees, returned }) => {
@@ -73,7 +73,7 @@ describeWithEnv(
       expect(calls).toBe(0);
     });
 
-    test("a refused exact row set is left unclaimed", async () => {
+    it("a refused exact row set is left unclaimed", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-admission-refused",
         "pi_admission_refused",
@@ -93,7 +93,7 @@ describeWithEnv(
       });
     });
 
-    test("a claim can hold an indexed payment before its refund authority exists", async () => {
+    it("a claim can hold an indexed payment before its refund authority exists", async () => {
       const sessionId = "sess-admission-no-authority";
       const reference = "pi_admission_no_authority";
       const attendeeId = await bookedWithPayment(sessionId, reference);
@@ -119,7 +119,7 @@ describeWithEnv(
       });
     });
 
-    test("a stored row must belong to one initiating reference", async () => {
+    it("a stored row must belong to one initiating reference", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-admission-scope",
         "pi_admission_scope",
@@ -134,7 +134,7 @@ describeWithEnv(
       ).toThrow(/^Payment row matched no initiating attendee$/u);
     });
 
-    test("a row added after loading changes the exact payment set", async () => {
+    it("a row added after loading changes the exact payment set", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-admission-original",
         "pi_admission_original",
@@ -151,7 +151,7 @@ describeWithEnv(
       expect(await protectedStateOf("sess-admission-added")).toBe("");
     });
 
-    test("a claim carries the exact review reason it found", async () => {
+    it("a claim carries the exact review reason it found", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-admission-review",
         "pi_admission_review",

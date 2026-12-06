@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { buildForest, buildNavModel } from "#shared/site-pages/core.ts";
 import type { TargetMap } from "#shared/site-pages/types.ts";
@@ -47,7 +47,7 @@ const props = (live: boolean): PublicNavProps => {
 };
 
 describe("PublicNav (leaf-current render)", () => {
-  test("marks the leaf active and terminates the nesting at its level", () => {
+  it("marks the leaf active and terminates the nesting at its level", () => {
     const html = String(PublicNav(props(true)));
     // The whole chain renders: root subnav → page 2 → the active leaf link.
     assertStringIncludes(html, '<a class="active" href="/ticket/leaf">');
@@ -60,20 +60,20 @@ describe("PublicNav (leaf-current render)", () => {
     expect((html.match(/href="\/terms"/g) ?? []).length).toBe(2);
   });
 
-  test("a dead leaf renders as text even while active", () => {
+  it("a dead leaf renders as text even while active", () => {
     const html = String(PublicNav(props(false)));
     assertStringIncludes(html, "<span>Leaf Listing</span>");
     assert(!html.includes('href="/ticket/leaf"'));
   });
 
-  test("offers the reviews link only while the page is on", () => {
+  it("offers the reviews link only while the page is on", () => {
     const shown = String(PublicNav({ ...props(true), hasReviews: true }));
     // The root row renders twice: once for desktop and once for mobile.
     expect((shown.match(/href="\/reviews"/g) ?? []).length).toBe(2);
     assert(!String(PublicNav(props(true))).includes('href="/reviews"'));
   });
 
-  test("stays a direct main child beside the public page layout", () => {
+  it("stays a direct main child beside the public page layout", () => {
     const html = publicPage(
       "Example",
       "Website",

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
@@ -48,7 +48,7 @@ const coldValidationCalls = (intent: BookingIntent): Promise<number> => {
 };
 
 describeWithEnv("paid order validation budget", { db: true }, () => {
-  test("costs the same reads for eight lines as for two", async () => {
+  it("costs the same reads for eight lines as for two", async () => {
     const two = await orderIntent("Small order", 2);
     const eight = await orderIntent("Large order", 8);
 

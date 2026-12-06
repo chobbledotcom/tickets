@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   isBookedLine,
@@ -16,7 +16,7 @@ import {
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("isBookedLine", () => {
-  test("true only when quantity ≥ 1 and the listing resolves", () => {
+  it("true only when quantity ≥ 1 and the listing resolves", () => {
     expect(isBookedLine(line({ quantity: 2 }))).toBe(true);
     expect(isBookedLine(line({ quantity: 0 }))).toBe(false);
     expect(isBookedLine(line({ quantity: null }))).toBe(false);
@@ -25,24 +25,24 @@ describe("isBookedLine", () => {
 });
 
 describe("isNoQuantityLine / isRetainedLine", () => {
-  test("a no-quantity line is not booked but is retained", () => {
+  it("a no-quantity line is not booked but is retained", () => {
     const noQty = line({ noQuantity: true, quantity: 0 });
     expect(isBookedLine(noQty)).toBe(false);
     expect(isNoQuantityLine(noQty)).toBe(true);
     expect(isRetainedLine(noQty)).toBe(true);
   });
 
-  test("an unbooked line (qty 0, box unticked) is neither retained nor no-quantity", () => {
+  it("an unbooked line (qty 0, box unticked) is neither retained nor no-quantity", () => {
     const removed = line({ noQuantity: false, quantity: 0 });
     expect(isNoQuantityLine(removed)).toBe(false);
     expect(isRetainedLine(removed)).toBe(false);
   });
 
-  test("a real booking is retained", () => {
+  it("a real booking is retained", () => {
     expect(isRetainedLine(line({ quantity: 2 }))).toBe(true);
   });
 
-  test("a no-quantity tick on an unresolved listing is ignored", () => {
+  it("a no-quantity tick on an unresolved listing is ignored", () => {
     expect(
       isNoQuantityLine(line({ listing: null, noQuantity: true, quantity: 0 })),
     ).toBe(false);
@@ -60,23 +60,23 @@ describe("resolveStatusId", () => {
     sortOrder: id,
   });
 
-  test("keeps an explicitly chosen status", () => {
+  it("keeps an explicitly chosen status", () => {
     expect(resolveStatusId(2, [status(1, true), status(2, false)])).toBe(2);
   });
 
-  test("falls back to the public default when none is given", () => {
+  it("falls back to the public default when none is given", () => {
     expect(resolveStatusId(null, [status(1, false), status(2, true)])).toBe(2);
   });
 });
 
 describe("validateParsedForm", () => {
-  test("fails when name is blank", () => {
+  it("fails when name is blank", () => {
     const result = validateParsedForm(parsedBase({ name: "" }));
     expect(result.valid).toBe(false);
     if (!result.valid) expect(result.attendeeError?.field).toBe("name");
   });
 
-  test("fails when the name is too long for checkout metadata", () => {
+  it("fails when the name is too long for checkout metadata", () => {
     const result = validateParsedForm(parsedBase({ name: "n".repeat(251) }));
     expect(result.valid).toBe(false);
     if (!result.valid) {
@@ -87,12 +87,12 @@ describe("validateParsedForm", () => {
     }
   });
 
-  test("passes for a booked standard listing with no date", () => {
+  it("passes for a booked standard listing with no date", () => {
     const result = validateParsedForm(parsedBase({ lines: [line()] }));
     expect(result.valid).toBe(true);
   });
 
-  test("fails when a booked quantity exceeds the listing max", () => {
+  it("fails when a booked quantity exceeds the listing max", () => {
     const result = validateParsedForm(
       parsedBase({
         lines: [
@@ -109,21 +109,21 @@ describe("validateParsedForm", () => {
     }
   });
 
-  test("treats a 0-quantity line as not booked, not an error", () => {
+  it("treats a 0-quantity line as not booked, not an error", () => {
     const result = validateParsedForm(
       parsedBase({ lines: [line({ quantity: 0 })] }),
     );
     expect(result.valid).toBe(true);
   });
 
-  test("ignores an unbooked line whose listing is unknown", () => {
+  it("ignores an unbooked line whose listing is unknown", () => {
     const result = validateParsedForm(
       parsedBase({ lines: [line({ listing: null, quantity: 1 })] }),
     );
     expect(result.valid).toBe(true);
   });
 
-  test("allows keeping a booked inactive listing", () => {
+  it("allows keeping a booked inactive listing", () => {
     const result = validateParsedForm(
       parsedBase({
         lines: [
@@ -134,7 +134,7 @@ describe("validateParsedForm", () => {
     expect(result.valid).toBe(true);
   });
 
-  test("fails when a daily listing is booked but the start date is missing", () => {
+  it("fails when a daily listing is booked but the start date is missing", () => {
     const result = validateParsedForm(
       parsedBase({
         lines: [
@@ -150,7 +150,7 @@ describe("validateParsedForm", () => {
     assertStringIncludes(result.dateError ?? "", "start date");
   });
 
-  test("passes a booked daily listing with a valid start date", () => {
+  it("passes a booked daily listing with a valid start date", () => {
     const result = validateParsedForm(
       parsedBase({
         lines: [
@@ -164,7 +164,7 @@ describe("validateParsedForm", () => {
     expect(result.valid).toBe(true);
   });
 
-  test("rejects a malformed email, phone, address and instructions", () => {
+  it("rejects a malformed email, phone, address and instructions", () => {
     expect(
       validateParsedForm(parsedBase({ email: "nope", lines: [line()] })).valid,
     ).toBe(false);
@@ -184,7 +184,7 @@ describe("validateParsedForm", () => {
     ).toBe(false);
   });
 
-  test("accepts well-formed optional email and phone", () => {
+  it("accepts well-formed optional email and phone", () => {
     const result = validateParsedForm(
       parsedBase({
         email: "jane@example.com",

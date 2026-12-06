@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RunCommand } from "#scripts/precommit/git.ts";
 import type { CapturedOutput } from "#scripts/process.ts";
 import { defineEvidenceCommit } from "#scripts/specs/evidence/git.ts";
@@ -26,7 +26,7 @@ const gitFixture = (
 };
 
 describe("Cucumber evidence Git provenance", () => {
-  test("returns the commit for a clean SHA-1 worktree", async () => {
+  it("returns the commit for a clean SHA-1 worktree", async () => {
     const commit = "a".repeat(40);
     const { calls, readCommit } = gitFixture([result(""), result(commit)]);
 
@@ -40,14 +40,14 @@ describe("Cucumber evidence Git provenance", () => {
     ]);
   });
 
-  test("rejects every dirty worktree state", async () => {
+  it("rejects every dirty worktree state", async () => {
     for (const status of [" M tracked.txt", "?? untracked.txt"]) {
       const { readCommit } = gitFixture([result(status)]);
       await expect(readCommit("/repo")).rejects.toThrow(status.trim());
     }
   });
 
-  test("surfaces Git command failures", async () => {
+  it("surfaces Git command failures", async () => {
     const failures = [
       [result("", false, "status failed")],
       [result(""), result("", false, "revision failed")],
@@ -58,7 +58,7 @@ describe("Cucumber evidence Git provenance", () => {
     }
   });
 
-  test("rejects a non-SHA-1 commit", async () => {
+  it("rejects a non-SHA-1 commit", async () => {
     const commit = "b".repeat(64);
     const { readCommit } = gitFixture([result(""), result(commit)]);
 

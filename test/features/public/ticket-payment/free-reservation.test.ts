@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -49,7 +49,7 @@ const bookOneWithStock = (
 
 describeWithEnv("free reservation construction", { db: true }, () => {
   describe("missing lookups", () => {
-    test("fails before writing when a paid amount is missing", async () => {
+    it("fails before writing when a paid amount is missing", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const withCount = await getListingWithCount(listing.id);
 
@@ -69,7 +69,7 @@ describeWithEnv("free reservation construction", { db: true }, () => {
       await expectNoAttendeesForListings([listing.id]);
     });
 
-    test("names a listing that was not loaded for the booking", async () => {
+    it("names a listing that was not loaded for the booking", async () => {
       const missingId = 424242;
       await expect(
         createFreeReservation({
@@ -93,7 +93,7 @@ describeWithEnv("free reservation construction", { db: true }, () => {
   });
 
   describe("defaults", () => {
-    test("uses one day, no balance, and no ledger legs when only stock is consumed", async () => {
+    it("uses one day, no balance, and no ledger legs when only stock is consumed", async () => {
       const listing = testListingWithCount({ id: 7 });
       using create = stub(attendeesApi, "createBookingAtomic", () =>
         Promise.resolve({
@@ -122,7 +122,7 @@ describeWithEnv("free reservation construction", { db: true }, () => {
   });
 
   describe("refusals", () => {
-    test("says an extra sold out while the buyer was checking out", async () => {
+    it("says an extra sold out while the buyer was checking out", async () => {
       const listing = testListingWithCount({ id: 8 });
       using _create = stub(attendeesApi, "createBookingAtomic", () =>
         Promise.resolve("sold-out" as const),
@@ -168,13 +168,13 @@ describeWithEnv("free reservation construction", { db: true }, () => {
       return result;
     };
 
-    test("names the listing the refusal says is out of room", async () => {
+    it("names the listing the refusal says is out of room", async () => {
       const result = await refusedTwoListingOrder([10]);
       assertStringIncludes(result.error, "Second choice");
       assert(!result.error.includes("First choice"));
     });
 
-    test("falls back to the first listing when the refusal names none", async () => {
+    it("falls back to the first listing when the refusal names none", async () => {
       const result = await refusedTwoListingOrder([]);
       assertStringIncludes(result.error, "First choice");
       assert(!result.error.includes("Second choice"));

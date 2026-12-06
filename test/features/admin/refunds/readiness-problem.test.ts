@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RefundReadinessRead } from "#routes/admin/refunds/readiness.ts";
 import { refundReadinessMessage } from "#routes/admin/refunds/readiness-problem.ts";
 
@@ -44,6 +44,6 @@ describe("refund readiness messages", () => {
   ] satisfies ReadonlyArray<
     readonly [string, RefundReadinessRead["evidence"], string]
   >) {
-    test(name, () => expect(messageForEvidence(evidence)).toBe(message));
+    it(name, () => expect(messageForEvidence(evidence)).toBe(message));
   }
 });

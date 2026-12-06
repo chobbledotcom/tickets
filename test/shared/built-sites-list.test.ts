@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   inBuiltSitesOrder,
   readBuiltSitesSort,
@@ -11,15 +11,15 @@ const site = (
 ): ReturnType<typeof testBuiltSite> => testBuiltSite(overrides);
 
 describe("readBuiltSitesSort", () => {
-  test("falls back to name when the address names no sort", () => {
+  it("falls back to name when the address names no sort", () => {
     expect(readBuiltSitesSort(new URLSearchParams(""))).toBe("name");
   });
 
-  test("falls back to name for an unknown sort value", () => {
+  it("falls back to name for an unknown sort value", () => {
     expect(readBuiltSitesSort(new URLSearchParams("sort=newest"))).toBe("name");
   });
 
-  test("reads each sort the list offers", () => {
+  it("reads each sort the list offers", () => {
     for (const sortOrder of ["name", "created", "read_only_from"] as const) {
       expect(readBuiltSitesSort(new URLSearchParams(`sort=${sortOrder}`))).toBe(
         sortOrder,
@@ -33,19 +33,19 @@ describe("inBuiltSitesOrder", () => {
   const beta = site({ created: "2026-03-01T00:00:00Z", id: 2, name: "Beta" });
   const gamma = site({ created: "2026-02-01T00:00:00Z", id: 3, name: "Gamma" });
 
-  test("sorts by name from A to Z", () => {
+  it("sorts by name from A to Z", () => {
     expect(
       inBuiltSitesOrder("name")([gamma, alpha, beta]).map((s) => s.name),
     ).toEqual(["Alpha", "Beta", "Gamma"]);
   });
 
-  test("sorts by created date, newest first", () => {
+  it("sorts by created date, newest first", () => {
     expect(
       inBuiltSitesOrder("created")([alpha, beta, gamma]).map((s) => s.name),
     ).toEqual(["Beta", "Gamma", "Alpha"]);
   });
 
-  test("sorts by read-only deadline, soonest first, no deadline last", () => {
+  it("sorts by read-only deadline, soonest first, no deadline last", () => {
     const dated = site({
       id: 4,
       name: "Dated",
@@ -64,7 +64,7 @@ describe("inBuiltSitesOrder", () => {
     ).toEqual(["Sooner", "Dated", "Undated"]);
   });
 
-  test("compares deadline instants, not their spelling", () => {
+  it("compares deadline instants, not their spelling", () => {
     const zuluSpelling = site({
       id: 10,
       name: "Alpha",
@@ -100,7 +100,7 @@ describe("inBuiltSitesOrder", () => {
     ).toEqual(["Zeta", "Alpha"]);
   });
 
-  test("sorts an unreadable deadline with the missing ones", () => {
+  it("sorts an unreadable deadline with the missing ones", () => {
     const later = site({
       id: 15,
       name: "Aaron",
@@ -129,7 +129,7 @@ describe("inBuiltSitesOrder", () => {
     ).toEqual(["Zulu", "Aaron", "Beta", "Nadir"]);
   });
 
-  test("breaks equal sort keys by name", () => {
+  it("breaks equal sort keys by name", () => {
     const first = site({
       created: "2026-01-01T00:00:00Z",
       id: 7,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { keyReferences, unreferencedKeys } from "#scripts/check-i18n/unused.ts";
 
 const dollar = String.fromCodePoint(36);
@@ -86,7 +86,7 @@ const SCAN_CASES: readonly ScanCase[] = [
 
 describe("unreferencedKeys", () => {
   for (const scan of SCAN_CASES) {
-    test(scan.name, () => {
+    it(scan.name, () => {
       expect(
         unreferencedKeys(scan.keys, keyReferences([scan.source.join("\n")])),
       ).toEqual(scan.unreferenced);

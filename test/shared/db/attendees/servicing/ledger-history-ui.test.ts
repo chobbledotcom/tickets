@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { costAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -29,7 +29,7 @@ import {
 } from "#test-utils/session.ts";
 
 describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
-  test("the servicing edit route records a cost from the cost form", async () => {
+  it("the servicing edit route records a cost from the cost form", async () => {
     const { id, listing } = await createServicingHold();
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {
       amount: "90.00",
@@ -43,7 +43,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
 
-  test("deleting a servicing event leaves its cost legs as append-only history", async () => {
+  it("deleting a servicing event leaves its cost legs as append-only history", async () => {
     const { id, listing } = await createServicingHold();
     await recordBoilerCost(id, listing.id);
     expect(await listingCostOf(listing.id)).toBe(9000);
@@ -53,7 +53,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     expect(legs[0]!.amount).toBe(9000);
   });
 
-  test("the servicing edit page lists recorded costs with amount, listing, memo, and edit controls", async () => {
+  it("the servicing edit page lists recorded costs with amount, listing, memo, and edit controls", async () => {
     const { id, listing } = await createServicingHold();
     await recordServiceCost({
       amount: 9000,
@@ -75,7 +75,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     ]);
   });
 
-  test("shows managers the outgoing without a forbidden ledger link", async () => {
+  it("shows managers the outgoing without a forbidden ledger link", async () => {
     const { id, listing } = await createServicingHold();
     await recordBoilerCost(id, listing.id);
     const response = await awaitTestRequest(`/admin/servicing/${id}`, {
@@ -87,7 +87,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     assert(!body.includes("View money changes"));
   });
 
-  test("shows a deleted cost listing as plain text without a dead ledger link", async () => {
+  it("shows a deleted cost listing as plain text without a dead ledger link", async () => {
     const { id, listing } = await createServicingHold();
     await recordBoilerCost(id, listing.id);
     await deleteListing(listing.id);
@@ -99,7 +99,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     assert(!body.includes("View money changes"));
   });
 
-  test("getServicingCosts returns records in (occurred_at, transfer_id) order with each memo on its own row", async () => {
+  it("getServicingCosts returns records in (occurred_at, transfer_id) order with each memo on its own row", async () => {
     const { id, listing } = await createServicingHold();
     for (const { amount, day, memo } of [
       { amount: 1200, day: "2026-07-02", memo: "later" },
@@ -127,7 +127,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     ]);
   });
 
-  test("cost memos are stored encrypted, never plaintext PII in transfers", async () => {
+  it("cost memos are stored encrypted, never plaintext PII in transfers", async () => {
     const { id, listing } = await createServicingHold();
     await recordServiceCost({
       amount: 9000,

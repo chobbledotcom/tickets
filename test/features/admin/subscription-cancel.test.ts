@@ -1,7 +1,7 @@
 /** The owner cancels a subscription from the Subscriptions page. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { eventGroup } from "#accounting/refs.ts";
 import { selectByEventGroup } from "#accounting/rows.ts";
@@ -117,7 +117,7 @@ const askedAbout = (mock: Stub): unknown[][] =>
 
 describeWithEnv("server (cancel a subscription)", { db: true }, () => {
   for (const start of CANCELLABLE_STATUSES) {
-    test(`an owner cancels a subscription that is ${start}, and keeps its last payments`, async () => {
+    it(`an owner cancels a subscription that is ${start}, and keeps its last payments`, async () => {
       const ada = await subscribe("Ada", { ...MONTHLY, status: start });
       await withStripe({ cancel: found("canceled") }, async (mocks) => {
         expectCancelled(await ownerCancel(ada));
@@ -131,7 +131,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     });
   }
 
-  test("refuses a subscription that already ended and asks Stripe nothing", async () => {
+  it("refuses a subscription that already ended and asks Stripe nothing", async () => {
     const ada = await subscribe("Ada", { ...MONTHLY, status: "canceled" });
     await withStripe({ cancel: found("canceled") }, async (mocks) => {
       expectBack(
@@ -155,7 +155,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     expect(await statusOf(row)).toBe(status);
   };
 
-  test("stores the end that Stripe reports when it refuses the cancel", async () => {
+  it("stores the end that Stripe reports when it refuses the cancel", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripe(
       { cancel: refused, read: found("canceled") },
@@ -167,7 +167,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     expect(await statusOf(ada)).toBe("canceled");
   });
 
-  test("stores a live status that Stripe reports after it refuses the cancel", async () => {
+  it("stores a live status that Stripe reports after it refuses the cancel", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await refusedCancelStores(ada, "past_due", expectNotCancelled);
     expect(await wasActivityLogged("Subscription sub_ada cancelled")).toBe(
@@ -175,7 +175,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     );
   });
 
-  test("changes nothing and reads no invoices when Stripe cannot answer", async () => {
+  it("changes nothing and reads no invoices when Stripe cannot answer", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripe({ cancel: refused }, async (mocks) => {
       expectNotCancelled(await ownerCancel(ada));
@@ -184,7 +184,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     expect(await statusOf(ada)).toBe("trialing");
   });
 
-  test("says that the page is behind when Stripe cancels and the invoice read fails", async () => {
+  it("says that the page is behind when Stripe cancels and the invoice read fails", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     using _error = stub(console, "error", () => {});
     await withStripe(
@@ -208,7 +208,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     await refusedCancelStores(ada, "canceled", expectCancelled);
   });
 
-  test("keeps the cancel when the check writes a live status first", async () => {
+  it("keeps the cancel when the check writes a live status first", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripe(
       {
@@ -227,7 +227,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     expect(await statusOf(ada)).toBe("canceled");
   });
 
-  test("answers not found for a real booking that has no subscription", async () => {
+  it("answers not found for a real booking that has no subscription", async () => {
     const plain = await bookOwnListing("Bob");
     await withStripe({ cancel: found("canceled") }, async (mocks) => {
       expect((await ownerCancel(plain)).status).toBe(404);
@@ -241,7 +241,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
   };
 
   for (const [role, cookieOf] of Object.entries(staffCookies)) {
-    test(`the ${role} role cannot cancel`, async () => {
+    it(`the ${role} role cannot cancel`, async () => {
       const ada = await subscribe("Ada", MONTHLY);
       const cookie = await cookieOf();
       await withStripe({ cancel: found("canceled") }, async (mocks) => {

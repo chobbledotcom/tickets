@@ -1,6 +1,6 @@
 import { join, relative } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expand } from "#scripts/mutation/expand.ts";
 import { withTempDir } from "#test-utils/files.ts";
 
@@ -18,7 +18,7 @@ const writeFile = async (
 };
 
 describe("the files a glob names", () => {
-  test("finds every match under a folder, sorted and without repeats", async () => {
+  it("finds every match under a folder, sorted and without repeats", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "src", "b.ts"));
       await writeFile(join(dir, "src", "a.ts"));
@@ -35,7 +35,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("names the files an extglob segment accepts", async () => {
+  it("names the files an extglob segment accepts", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "src", "a.ts"));
       await writeFile(join(dir, "src", "b.ts"));
@@ -52,7 +52,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("names the files an extglob folder accepts", async () => {
+  it("names the files an extglob folder accepts", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "src", "a", "x.ts"));
       await writeFile(join(dir, "src", "b", "x.ts"));
@@ -67,7 +67,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("reads an escape prefix the way the matcher does", async () => {
+  it("reads an escape prefix the way the matcher does", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "src", "a@b.ts"));
       await writeFile(join(dir, "src", "a\\@b.ts"));
@@ -81,7 +81,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("names no files when the folder is not there", async () => {
+  it("names no files when the folder is not there", async () => {
     await withTempDir(async (dir) => {
       // A test file that moved is still named by a branch's committed diff, so
       // this is asked for in a normal run. Reading a missing folder only fails
@@ -92,7 +92,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("names no files when the path is a file, not a folder", async () => {
+  it("names no files when the path is a file, not a folder", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "a.ts"));
 
@@ -100,7 +100,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("names a file for every plain character a glob segment can carry", async () => {
+  it("names a file for every plain character a glob segment can carry", async () => {
     for (let code = 0x20; code <= 0x7e; code++) {
       const char = String.fromCharCode(code);
       // A separator cannot sit inside a name, and the escape prefix points
@@ -117,7 +117,7 @@ describe("the files a glob names", () => {
     }
   });
 
-  test("matches from where it is asked when the glob starts with a star", async () => {
+  it("matches from where it is asked when the glob starts with a star", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "top.ts"));
       await writeFile(join(dir, "nested", "deep.ts"));
@@ -128,7 +128,7 @@ describe("the files a glob names", () => {
     });
   });
 
-  test("names an exact file, and skips one that is not there", async () => {
+  it("names an exact file, and skips one that is not there", async () => {
     await withTempDir(async (dir) => {
       await writeFile(join(dir, "src", "only.ts"));
 

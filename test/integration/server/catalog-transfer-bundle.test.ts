@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { listingParents } from "#db/listing-parents.ts";
@@ -61,7 +61,7 @@ const dayGroupBundle = (count: number): CatalogBundle => ({
 });
 
 describeWithEnv("catalog bundle import", { db: true }, () => {
-  test("creates 56 listings and 2 groups in one import, without one round trip per listing", async () => {
+  it("creates 56 listings and 2 groups in one import, without one round trip per listing", async () => {
     enableQueryLog();
     const result = await importCatalog(dayGroupBundle(56));
     if (!result.ok) throw new Error(result.error);
@@ -84,7 +84,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
     expect(roundTrips).toBeLessThan(30);
   });
 
-  test("creates nothing when one item fails, and names the failing item", async () => {
+  it("creates nothing when one item fails, and names the failing item", async () => {
     await createTestListing({ name: "Already Here" });
     const bundle = dayGroupBundle(2);
     bundle.listings[0]!.listing.name = "Already Here";
@@ -100,7 +100,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
     expect(await listingIdsByNamePrefix("act ")).toEqual([]);
   });
 
-  test("names a bundle item's parse failure by its own name and field", async () => {
+  it("names a bundle item's parse failure by its own name and field", async () => {
     const bundle = dayGroupBundle(2);
     bundle.listings[1]!.listing.maxAttendees = 0;
     const result = await importCatalog(bundle);
@@ -114,7 +114,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
     expect(await listingIdsByNamePrefix("act ")).toEqual([]);
   });
 
-  test("resolves relationships inside the document: membership, package overrides, parent edge", async () => {
+  it("resolves relationships inside the document: membership, package overrides, parent edge", async () => {
     const bundle: CatalogBundle = {
       groups: [
         {
@@ -265,7 +265,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
       '"Act 0": editors cannot set webhookUrl',
     ],
   ] as const) {
-    test(name, async () => {
+    it(name, async () => {
       const result = await importCatalog(bundle, adminLevel);
       assertStringIncludes(result.ok ? "accepted" : result.error, message);
     });

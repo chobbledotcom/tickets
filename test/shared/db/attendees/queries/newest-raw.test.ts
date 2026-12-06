@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getNewestAttendeesRaw } from "#db/attendees/queries.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -12,7 +12,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
-  test("returns attendees across listings ordered by newest first", async () => {
+  it("returns attendees across listings ordered by newest first", async () => {
     const listing1 = await createTestListing({ maxAttendees: 10 });
     const listing2 = await createTestListing({ maxAttendees: 10 });
 
@@ -43,7 +43,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
     expect(attendees[0]?.name).toBe("Third");
   });
 
-  test("respects limit", async () => {
+  it("respects limit", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     for (let i = 0; i < 3; i++) {
       await createTestAttendee(
@@ -58,7 +58,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
     expect(raw.length).toBe(2);
   });
 
-  test("counts the limit in attendees and returns each one's every booking line", async () => {
+  it("counts the limit in attendees and returns each one's every booking line", async () => {
     const listing1 = await createTestListing({ maxAttendees: 10 });
     const listing2 = await createTestListing({ maxAttendees: 10 });
     await createTestAttendee(
@@ -79,7 +79,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
     expectBookingRowsForListings(raw, [listing1.id, listing2.id]);
   });
 
-  test("returns empty array when no attendees", async () => {
+  it("returns empty array when no attendees", async () => {
     const raw = await getNewestAttendeesRaw(10);
     expect(raw).toEqual([]);
   });

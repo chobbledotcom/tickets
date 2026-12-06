@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
@@ -29,7 +29,7 @@ describeWithEnv(
   "db > auto cache invalidation",
   { db: true, triggers: true },
   () => {
-    test("a new booking refreshes the cached listing aggregates", async () => {
+    it("a new booking refreshes the cached listing aggregates", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         unitPrice: 500,
@@ -65,7 +65,7 @@ describeWithEnv(
       expect(afterSecond.income).toBe(3000);
     });
 
-    test("moveTickets does not invalidate the listings cache", async () => {
+    it("moveTickets does not invalidate the listings cache", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 0,
@@ -88,7 +88,7 @@ describeWithEnv(
       expect(after).toBe(before); // same cached reference
     });
 
-    test("incrementAttachmentDownloads does not invalidate the listings cache", async () => {
+    it("incrementAttachmentDownloads does not invalidate the listings cache", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 0,
@@ -108,7 +108,7 @@ describeWithEnv(
       expect(after).toBe(before); // same cached reference
     });
 
-    test("settling a balance leaves listing income unchanged (gross at sale)", async () => {
+    it("settling a balance leaves listing income unchanged (gross at sale)", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         unitPrice: 500,

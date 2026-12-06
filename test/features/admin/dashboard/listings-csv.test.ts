@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -19,7 +19,7 @@ const DAILY = {
 
 describeWithEnv("server (admin listings CSV)", { db: true }, () => {
   describe("GET /admin/listings/csv", () => {
-    test("exports every listing as a CSV download", async () => {
+    it("exports every listing as a CSV download", async () => {
       await createTestListing({ name: "Gala Night" });
       const response = await adminGet("/admin/listings/csv");
       assertStringIncludes(
@@ -36,7 +36,7 @@ describeWithEnv("server (admin listings CSV)", { db: true }, () => {
       expect(await wasActivityLogged("Listings CSV exported")).toBe(true);
     });
 
-    test("filters the export to one type and names the file by type", async () => {
+    it("filters the export to one type and names the file by type", async () => {
       await createTestListing({ name: "Standard One" });
       await createTestListing({ name: "Daily One", ...DAILY });
       const response = await adminGet("/admin/listings/csv?type=daily");
@@ -52,7 +52,7 @@ describeWithEnv("server (admin listings CSV)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("filters the export to one group's listings", async () => {
+    it("filters the export to one group's listings", async () => {
       const { group } = await createGroupWithListings("Autumn fair", [
         "Fair Listing",
       ]);
@@ -66,7 +66,7 @@ describeWithEnv("server (admin listings CSV)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("an unknown group exports every listing", async () => {
+    it("an unknown group exports every listing", async () => {
       await createTestListing({ name: "Standard One" });
       const csv = await (
         await adminGet("/admin/listings/csv?group=999999")
@@ -75,7 +75,7 @@ describeWithEnv("server (admin listings CSV)", { db: true }, () => {
       expect(await wasActivityLogged("Listings CSV exported")).toBe(true);
     });
 
-    test("an empty group exports just the header", async () => {
+    it("an empty group exports just the header", async () => {
       const group = await createTestGroup({ name: "Empty group" });
       await createTestListing({ name: "Outside Listing" });
       const csv = await (

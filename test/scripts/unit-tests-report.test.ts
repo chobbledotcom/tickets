@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildReport,
   countLines,
@@ -16,7 +16,7 @@ import {
 import { options, src, tst } from "./unit-tests-report-fixtures.ts";
 
 describe("countLines", () => {
-  test("counts non-blank lines only", () => {
+  it("counts non-blank lines only", () => {
     // Multi-character lines distinguish a real newline split from a per-char one.
     expect(countLines("ab\n\n  \ncd\n")).toBe(2);
     expect(countLines("")).toBe(0);
@@ -24,7 +24,7 @@ describe("countLines", () => {
 });
 
 describe("isSourcePath", () => {
-  test("accepts .ts and .tsx but not declaration or other files", () => {
+  it("accepts .ts and .tsx but not declaration or other files", () => {
     expect(isSourcePath("src/a.ts")).toBe(true);
     expect(isSourcePath("src/a.tsx")).toBe(true);
     expect(isSourcePath("src/a.d.ts")).toBe(false);
@@ -33,7 +33,7 @@ describe("isSourcePath", () => {
 });
 
 describe("isTestPath", () => {
-  test("accepts only .test.ts and .test.tsx files", () => {
+  it("accepts only .test.ts and .test.tsx files", () => {
     expect(isTestPath("test/a.test.ts")).toBe(true);
     expect(isTestPath("test/a.test.tsx")).toBe(true);
     expect(isTestPath("test/a.ts")).toBe(false);
@@ -42,7 +42,7 @@ describe("isTestPath", () => {
 });
 
 describe("isTestableSource", () => {
-  test("skips declaration files and exempt prefixes, keeps the rest", () => {
+  it("skips declaration files and exempt prefixes, keeps the rest", () => {
     expect(isTestableSource("src/shared/a.ts", options)).toBe(true);
     expect(isTestableSource("src/static.d.ts", options)).toBe(false);
     expect(isTestableSource("src/locales/en/index.ts", options)).toBe(false);
@@ -50,7 +50,7 @@ describe("isTestableSource", () => {
 });
 
 describe("mirrorPrefix", () => {
-  test("swaps the src root for the test root and drops the extension", () => {
+  it("swaps the src root for the test root and drops the extension", () => {
     expect(mirrorPrefix("src/shared/accounting/store.ts", options)).toBe(
       "test/shared/accounting/store",
     );
@@ -61,7 +61,7 @@ describe("mirrorPrefix", () => {
 });
 
 describe("owningSourcePrefix", () => {
-  test("matches a test's own direct mirror", () => {
+  it("matches a test's own direct mirror", () => {
     const prefixes = new Set(["test/shared/store"]);
     expect(owningSourcePrefix("test/shared/store.test.ts", prefixes)).toBe(
       "test/shared/store",
@@ -71,21 +71,21 @@ describe("owningSourcePrefix", () => {
     );
   });
 
-  test("falls back to the nearest ancestor directory (directory suite)", () => {
+  it("falls back to the nearest ancestor directory (directory suite)", () => {
     const prefixes = new Set(["test/shared/store"]);
     expect(
       owningSourcePrefix("test/shared/store/reads.test.ts", prefixes),
     ).toBe("test/shared/store");
   });
 
-  test("prefers a child's own mirror over its parent directory", () => {
+  it("prefers a child's own mirror over its parent directory", () => {
     const prefixes = new Set(["test/db/attendees", "test/db/attendees/kind"]);
     expect(owningSourcePrefix("test/db/attendees/kind.test.ts", prefixes)).toBe(
       "test/db/attendees/kind",
     );
   });
 
-  test("does not match a sibling whose name merely starts with the prefix", () => {
+  it("does not match a sibling whose name merely starts with the prefix", () => {
     const prefixes = new Set(["test/db/attendees"]);
     // "attendees-notes" starts with "attendees" but is not inside it.
     expect(
@@ -93,7 +93,7 @@ describe("owningSourcePrefix", () => {
     ).toBeNull();
   });
 
-  test("returns null when no source owns the test", () => {
+  it("returns null when no source owns the test", () => {
     expect(
       owningSourcePrefix("test/shared/ghost.test.ts", new Set()),
     ).toBeNull();
@@ -101,7 +101,7 @@ describe("owningSourcePrefix", () => {
 });
 
 describe("buildReport", () => {
-  test("pairs sources with mirrored tests and sums their lines", () => {
+  it("pairs sources with mirrored tests and sums their lines", () => {
     const report = buildReport(
       [src("src/shared/a.ts", 100)],
       [tst("test/shared/a.test.ts", 40)],
@@ -119,7 +119,7 @@ describe("buildReport", () => {
     });
   });
 
-  test("gives a source with a single one-line test a finite ratio", () => {
+  it("gives a source with a single one-line test a finite ratio", () => {
     const report = buildReport(
       [src("src/a.ts", 7)],
       [tst("test/a.test.ts", 1)],
@@ -128,7 +128,7 @@ describe("buildReport", () => {
     expect(report.ranked[0]).toMatchObject({ ratio: 7, tested: true });
   });
 
-  test("groups several test files under a source's directory", () => {
+  it("groups several test files under a source's directory", () => {
     const report = buildReport(
       [src("src/shared/a.ts", 90)],
       [
@@ -144,7 +144,7 @@ describe("buildReport", () => {
     });
   });
 
-  test("does not credit a child's mirror test to its parent source", () => {
+  it("does not credit a child's mirror test to its parent source", () => {
     const report = buildReport(
       [src("src/db/attendees.ts", 100), src("src/db/attendees/kind.ts", 20)],
       [tst("test/db/attendees/kind.test.ts", 10)],
@@ -157,7 +157,7 @@ describe("buildReport", () => {
     expect(report.orphanTests).toEqual([]);
   });
 
-  test("marks a source with no mirror as untested with an infinite ratio", () => {
+  it("marks a source with no mirror as untested with an infinite ratio", () => {
     const report = buildReport([src("src/shared/a.ts", 50)], [], options);
     expect(report.testedCount).toBe(0);
     expect(report.untested[0]).toMatchObject({
@@ -168,7 +168,7 @@ describe("buildReport", () => {
     expect(report.ranked).toEqual([]);
   });
 
-  test("drops exempt sources before counting", () => {
+  it("drops exempt sources before counting", () => {
     const report = buildReport(
       [src("src/locales/en/index.ts", 10), src("src/static.d.ts", 3)],
       [],
@@ -177,7 +177,7 @@ describe("buildReport", () => {
     expect(report.totalSources).toBe(0);
   });
 
-  test("orders untested biggest-first and ranked thinnest-first", () => {
+  it("orders untested biggest-first and ranked thinnest-first", () => {
     const report = buildReport(
       [
         src("src/small.ts", 10),
@@ -198,7 +198,7 @@ describe("buildReport", () => {
     ]);
   });
 
-  test("breaks an untested tie on file path, and a ratio tie on size then path", () => {
+  it("breaks an untested tie on file path, and a ratio tie on size then path", () => {
     const report = buildReport(
       [
         // Same size, both untested -> tie broken by path (b before z).
@@ -231,7 +231,7 @@ describe("buildReport", () => {
     ]);
   });
 
-  test("reports test files that mirror no source, sorted, minus exempt trees", () => {
+  it("reports test files that mirror no source, sorted, minus exempt trees", () => {
     const report = buildReport(
       [src("src/shared/a.ts", 10)],
       [
@@ -252,7 +252,7 @@ describe("buildReport", () => {
 });
 
 describe("suggestedTarget", () => {
-  test("prefers the largest untested source", () => {
+  it("prefers the largest untested source", () => {
     const report = buildReport(
       [src("src/big.ts", 200), src("src/tested.ts", 100)],
       [tst("test/tested.test.ts", 10)],
@@ -261,7 +261,7 @@ describe("suggestedTarget", () => {
     expect(suggestedTarget(report)?.path).toBe("src/big.ts");
   });
 
-  test("falls back to the thinnest-tested source when none are untested", () => {
+  it("falls back to the thinnest-tested source when none are untested", () => {
     const report = buildReport(
       [src("src/thin.ts", 100), src("src/thick.ts", 100)],
       [tst("test/thin.test.ts", 5), tst("test/thick.test.ts", 90)],
@@ -270,13 +270,13 @@ describe("suggestedTarget", () => {
     expect(suggestedTarget(report)?.path).toBe("src/thin.ts");
   });
 
-  test("returns null when there are no testable sources", () => {
+  it("returns null when there are no testable sources", () => {
     expect(suggestedTarget(buildReport([], [], options))).toBeNull();
   });
 });
 
 describe("toJsonReport", () => {
-  test("keeps finite ratios and turns infinite ones into null", () => {
+  it("keeps finite ratios and turns infinite ones into null", () => {
     const json = toJsonReport(
       buildReport(
         [src("src/thin.ts", 100), src("src/untested.ts", 50)],
@@ -294,7 +294,7 @@ describe("toJsonReport", () => {
 });
 
 describe("DEFAULT_OPTIONS and DEFAULT_LIMIT", () => {
-  test("target the real roots, exempt lists, and default row cap", () => {
+  it("target the real roots, exempt lists, and default row cap", () => {
     expect(DEFAULT_LIMIT).toBe(25);
     expect(DEFAULT_OPTIONS.srcRoot).toBe("src");
     expect(DEFAULT_OPTIONS.testRoot).toBe("test");

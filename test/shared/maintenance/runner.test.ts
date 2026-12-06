@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { execute, queryOne } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
@@ -70,14 +70,14 @@ const expectRan = async (
 };
 
 describeWithEnv("maintenance runner", { db: true }, () => {
-  test("names a failure while updating the task list", async () => {
+  it("names a failure while updating the task list", async () => {
     await execute(sql`DROP TABLE maintenance_tasks`);
     await expect(runSingleTask("unreachable", () => {})).rejects.toThrow(
       "Maintenance task list update failed",
     );
   });
 
-  test("isolates a failed task and reports it after another task runs", async () => {
+  it("isolates a failed task and reports it after another task runs", async () => {
     const ran: string[] = [];
     const tasks = defineMaintenanceTasks([
       declaration(
@@ -106,7 +106,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).toBeGreaterThan(50_000);
   });
 
-  test("reports every failed task by name", async () => {
+  it("reports every failed task by name", async () => {
     const fail = (name: string): MaintenanceTaskDeclaration =>
       declaration(name, () => {
         throw new Error(name);
@@ -116,7 +116,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).rejects.toThrow("Maintenance failed: first, second");
   });
 
-  test("reports a lost release without hiding the completed task", async () => {
+  it("reports a lost release without hiding the completed task", async () => {
     await expect(
       runSingleTask(
         "release_fails",
@@ -131,7 +131,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).rejects.toThrow("Maintenance failed: release_fails");
   });
 
-  test("an immediate second run does not catch up missed intervals", async () => {
+  it("an immediate second run does not catch up missed intervals", async () => {
     const fn = spy(() => {});
     const tasks = defineMaintenanceTasks([declaration("cadence", fn)]);
     await runBudgeted(tasks);
@@ -139,7 +139,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(fn.calls.length).toBe(1);
   });
 
-  test("a successful task can request an early follow-up", async () => {
+  it("a successful task can request an early follow-up", async () => {
     await runSingleTask(
       "follow_up",
       ({ requestFollowUp }) => requestFollowUp(),
@@ -151,7 +151,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     );
   });
 
-  test("passes and saves a successful task checkpoint", async () => {
+  it("passes and saves a successful task checkpoint", async () => {
     await execute(
       sql`INSERT INTO maintenance_tasks (name, checkpoint, next_run_at)
        VALUES ('checkpoint_task', 'page-1', 0)`,
@@ -167,7 +167,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).toEqual({ checkpoint: "page-2" });
   });
 
-  test("a completed task cannot be claimed again", async () => {
+  it("a completed task cannot be claimed again", async () => {
     const fn = spy(({ completeTask }: { completeTask: () => void }) =>
       completeTask(),
     );
@@ -178,7 +178,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(fn.calls.length).toBe(1);
   });
 
-  test("a task cannot complete and request a follow-up", async () => {
+  it("a task cannot complete and request a follow-up", async () => {
     await expect(
       runSingleTask(
         "conflicting_result",
@@ -195,7 +195,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).toEqual({ completed_at: null });
   });
 
-  test("scheduled-only work is excluded from organic runs", async () => {
+  it("scheduled-only work is excluded from organic runs", async () => {
     await expectRan(
       "scheduled_only",
       0,
@@ -205,7 +205,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     );
   });
 
-  test("a disabled task is removed without running", async () => {
+  it("a disabled task is removed without running", async () => {
     await execute(
       sql`INSERT INTO maintenance_tasks (name, next_run_at) VALUES ('disabled', 0)`,
     );
@@ -223,11 +223,11 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("the default scheduled wake includes scheduled-only work", async () => {
+  it("the default scheduled wake includes scheduled-only work", async () => {
     await expectRan("scheduled_default", 1, { wakePolicy: "scheduled_only" });
   });
 
-  test("a task that cannot fit keeps its due time", async () => {
+  it("a task that cannot fit keeps its due time", async () => {
     const tasks = defineMaintenanceTasks([
       declaration("too_large", () => {}, { maxDatabaseCalls: 1 }),
     ]);
@@ -238,7 +238,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(await nextRunAt("too_large")).toBe(before);
   });
 
-  test("passes a cooperative deadline and exact task allowances", async () => {
+  it("passes a cooperative deadline and exact task allowances", async () => {
     const seen: {
       database: number;
       deadline: number;
@@ -266,7 +266,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(seen[0]!.deadline).toBeLessThanOrEqual(before + 5_100);
   });
 
-  test("keeps the lease past the request deadline", async () => {
+  it("keeps the lease past the request deadline", async () => {
     let leaseExpiresAt = 0;
     const requestDeadline = Date.now() + 5_000;
     await runSingleTask(
@@ -285,7 +285,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(leaseExpiresAt - requestDeadline).toBeLessThan(1_500);
   });
 
-  test("the default request deadline preserves release headroom", async () => {
+  it("the default request deadline preserves release headroom", async () => {
     let deadline = 0;
     const before = Date.now();
     await runSingleTask(
@@ -299,11 +299,11 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(deadline).toBeLessThan(before + 24_500);
   });
 
-  test("an expired request deadline starts no task", async () => {
+  it("an expired request deadline starts no task", async () => {
     await expectRan("expired_request", 0, undefined, { requestDeadline: 0 });
   });
 
-  test("zero combined allowance skips scheduler bookkeeping", async () => {
+  it("zero combined allowance skips scheduler bookkeeping", async () => {
     const fn = spy(() => {});
     const tasks = defineMaintenanceTasks([declaration("no_allowance", fn)]);
     await runWithSubrequestBudget(async () => {
@@ -317,7 +317,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(fn.calls.length).toBe(0);
   });
 
-  test("an allowance below startup cost skips all bookkeeping", async () => {
+  it("an allowance below startup cost skips all bookkeeping", async () => {
     const tasks = defineMaintenanceTasks([
       declaration("startup_cost", () => {}, {
         check: {
@@ -339,7 +339,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     });
   });
 
-  test("an external activation check needs external startup allowance", async () => {
+  it("an external activation check needs external startup allowance", async () => {
     const checkFn = spy(() => true);
     await runSingleTask(
       "external_startup",
@@ -373,7 +373,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
       0,
     ],
   ] as const) {
-    test(label, async () => {
+    it(label, async () => {
       const fn = spy(() => {});
       const tasks = defineMaintenanceTasks([
         declaration(`headroom_${kind}_${maxDatabaseCalls}`, fn, {
@@ -390,11 +390,11 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     });
   }
 
-  test("zero external allowance leaves external tasks due", async () => {
+  it("zero external allowance leaves external tasks due", async () => {
     await expectRan("external", 0, { maxExternalCalls: 1 }, undefined, true);
   });
 
-  test("organic and authenticated wakes race through one durable claim", async () => {
+  it("organic and authenticated wakes race through one durable claim", async () => {
     const fn = spy(() => {});
     const tasks = defineMaintenanceTasks([declaration("wake_race", fn)]);
     await Promise.all([
@@ -409,7 +409,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     [5, 3],
     [15, 1],
   ] as const) {
-    test(`${minutes}-minute pings drain ${expectedBatches} bounded batch(es) in fifteen minutes`, async () => {
+    it(`${minutes}-minute pings drain ${expectedBatches} bounded batch(es) in fifteen minutes`, async () => {
       const name = `cadence_${minutes}`;
       const fn = spy(() => {});
       const tasks = defineMaintenanceTasks([declaration(name, fn)]);

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import {
@@ -15,7 +15,7 @@ import { field } from "#test-utils/field.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("saved form data", () => {
-  test("restores text values across all non-sensitive field types", async () => {
+  it("restores text values across all non-sensitive field types", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("name=Alice&email=alice%40test.com"));
       const html = renderFields([
@@ -26,7 +26,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("does not restore password or file fields", async () => {
+  it("does not restore password or file fields", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("password=secret123&photo=hack.jpg"));
       const html = renderFields([
@@ -38,7 +38,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("restores textarea, select, and checkbox-group values", async () => {
+  it("restores textarea, select, and checkbox-group values", async () => {
     await withRequestContext(async () => {
       setSavedFormData(
         new FormParams("notes=My+notes&color=blue&tags=a&tags=c"),
@@ -80,7 +80,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("restores datetime date and time separately", async () => {
+  it("restores datetime date and time separately", async () => {
     await withRequestContext(async () => {
       setSavedFormData(
         new FormParams("startDate=2026-03-21&startTime=14%3A30"),
@@ -92,7 +92,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("defaults datetime time to 00:00 when only date was saved", async () => {
+  it("defaults datetime time to 00:00 when only date was saved", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("startDate=2026-03-21"));
       const html = renderFields([
@@ -102,7 +102,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("renders no value attributes for a datetime the stash cannot fill", async () => {
+  it("renders no value attributes for a datetime the stash cannot fill", async () => {
     // A stash with no datetime fields, or one holding a time without a date
     // (an incomplete datetime), yields no value rather than a lone time.
     for (const stash of ["other=value", "startTime=14%3A30"]) {
@@ -116,7 +116,7 @@ describe("saved form data", () => {
     }
   });
 
-  test("clearSavedFormData stops restoration", async () => {
+  it("clearSavedFormData stops restoration", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("name=Alice"));
       clearSavedFormData();
@@ -128,7 +128,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("renders no value attributes when nothing was saved", async () => {
+  it("renders no value attributes when nothing was saved", async () => {
     await withRequestContext(async () => {
       assert(
         !renderFields([field({ label: "Name", name: "name" })]).includes(
@@ -138,7 +138,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("escapes HTML in saved values", async () => {
+  it("escapes HTML in saved values", async () => {
     await withRequestContext(async () => {
       setSavedFormData(
         new FormParams("name=%3Cscript%3Ealert(1)%3C%2Fscript%3E"),
@@ -149,7 +149,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("empty explicit values defer to saved data", async () => {
+  it("empty explicit values defer to saved data", async () => {
     await withRequestContext(async () => {
       // Admin create/edit pages pass entityToFieldValues, which yields "" for a
       // blank field. That empty value must not shadow a restored submission.
@@ -161,7 +161,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("an empty explicit value draws the default when nothing was restored", async () => {
+  it("an empty explicit value draws the default when nothing was restored", async () => {
     await withRequestContext(async () => {
       const html = renderFields(
         [field({ defaultValue: "Default", label: "Name", name: "name" })],
@@ -171,7 +171,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("getSavedFormData returns the captured form", async () => {
+  it("getSavedFormData returns the captured form", async () => {
     await withRequestContext(async () => {
       const form = new FormParams("name=Alice");
       setSavedFormData(form);
@@ -179,7 +179,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("getSavedFormData returns null once cleared", async () => {
+  it("getSavedFormData returns null once cleared", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("name=Alice"));
       clearSavedFormData();
@@ -187,7 +187,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("savedFormValueOrNull tells an absent field from an empty one", async () => {
+  it("savedFormValueOrNull tells an absent field from an empty one", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("promo_code=&name=Ada"));
       expect(savedFormValueOrNull("name")).toBe("Ada");
@@ -197,7 +197,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("savedFormValueOrNull refills exactly what was submitted", async () => {
+  it("savedFormValueOrNull refills exactly what was submitted", async () => {
     await withRequestContext(async () => {
       // Markdown indentation is meaning, so the refill keeps surrounding
       // spaces instead of trimming them away.
@@ -207,13 +207,13 @@ describe("saved form data", () => {
     });
   });
 
-  test("savedFormValueOrNull answers null with no saved form", async () => {
+  it("savedFormValueOrNull answers null with no saved form", async () => {
     await withRequestContext(async () => {
       expect(savedFormValueOrNull("name")).toBeNull();
     });
   });
 
-  test("savedFormValue answers the trimmed value, or empty with no form", async () => {
+  it("savedFormValue answers the trimmed value, or empty with no form", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("name=%20Ada%20"));
       expect(savedFormValue("name")).toBe("Ada");
@@ -222,7 +222,7 @@ describe("saved form data", () => {
     });
   });
 
-  test("saved data set inside a scope stays within that scope", async () => {
+  it("saved data set inside a scope stays within that scope", async () => {
     const scopedForm = new FormParams("name=Scoped");
     const inside = await withRequestContext(async () => {
       setSavedFormData(scopedForm);
@@ -232,7 +232,7 @@ describe("saved form data", () => {
     expect(getSavedFormData()).toBeNull(); // no leak outside the request
   });
 
-  test("concurrent request scopes do not leak saved form data", async () => {
+  it("concurrent request scopes do not leak saved form data", async () => {
     const request = (name: string) =>
       withRequestContext(async () => {
         const form = new FormParams(`name=${name}`);

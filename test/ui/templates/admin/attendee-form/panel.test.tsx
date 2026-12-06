@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import {
   AttendeeFormPanel,
@@ -20,7 +20,7 @@ const render = (overrides: Partial<AttendeeFormTemplateData> = {}): string =>
 describe("attendee form panel", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the create form with its action, title, and section legends", () => {
+  it("renders the create form with its action, title, and section legends", () => {
     const html = render();
     expectIncludesAll(html, [
       'id="attendee-form"',
@@ -33,7 +33,7 @@ describe("attendee form panel", () => {
     assert(!html.includes("<legend>Custom Questions</legend>"));
   });
 
-  test("pins the contact inputs with their ids, limits, and types", () => {
+  it("pins the contact inputs with their ids, limits, and types", () => {
     const html = render({
       parsed: parsed({
         address: "1 Road",
@@ -53,7 +53,7 @@ describe("attendee form panel", () => {
     ]);
   });
 
-  test("keeps an empty contact field from picking up placeholder text", () => {
+  it("keeps an empty contact field from picking up placeholder text", () => {
     const html = render();
     expectIncludesAll(html, [
       'id="email" maxlength="250" name="email" type="email" value="">',
@@ -66,7 +66,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("gives the name field autofocus only when the form has no error", () => {
+  it("gives the name field autofocus only when the form has no error", () => {
     const clean = render();
     assertStringIncludes(
       clean,
@@ -98,7 +98,7 @@ describe("attendee form panel", () => {
     }
   });
 
-  test("labels the contact fields, the date fields, and their hints", () => {
+  it("labels the contact fields, the date fields, and their hints", () => {
     const html = render({ hasDailyListings: true });
     expectIncludesAll(html, [
       "<legend>Customer Details</legend>",
@@ -111,7 +111,7 @@ describe("attendee form panel", () => {
     ]);
   });
 
-  test("renders the status select with the public default selected", () => {
+  it("renders the status select with the public default selected", () => {
     const html = render({ statuses: statuses() });
     expectIncludesAll(html, [
       "<legend>Customer Details</legend>",
@@ -120,7 +120,7 @@ describe("attendee form panel", () => {
     ]);
   });
 
-  test("renders a hidden status input when one status or none is known", () => {
+  it("renders a hidden status input when one status or none is known", () => {
     const html = render({
       parsed: parsed({ statusId: 4 }),
       statuses: [],
@@ -141,7 +141,7 @@ describe("attendee form panel", () => {
     assert(!oneStatus.includes('id="statusId"'));
   });
 
-  test("shows the balance notice with its tone", () => {
+  it("shows the balance notice with its tone", () => {
     const html = render({
       balanceNotice: {
         message: "This customer is in a paid status but still owes £5.00.",
@@ -154,7 +154,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("hides the availability notice once a start date is known", () => {
+  it("hides the availability notice once a start date is known", () => {
     const bare = render({ hasDailyListings: true });
     assertStringIncludes(
       bare,
@@ -174,7 +174,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("shows the dates section only for daily listings, with its hint", () => {
+  it("shows the dates section only for daily listings, with its hint", () => {
     const html = render({ hasDailyListings: true });
     expectIncludesAll(html, [
       "<legend>Dates</legend>",
@@ -192,7 +192,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("labels day-count options with the resulting end date when dated", () => {
+  it("labels day-count options with the resulting end date when dated", () => {
     const html = render({
       hasDailyListings: true,
       parsed: parsed({ startDate: "2026-06-05" }),
@@ -204,7 +204,7 @@ describe("attendee form panel", () => {
     ]);
   });
 
-  test("labels day-count options as bare day counts without a start date", () => {
+  it("labels day-count options as bare day counts without a start date", () => {
     const html = render({ hasDailyListings: true });
     expectIncludesAll(html, [
       '<option selected value="1">1 day</option>',
@@ -219,7 +219,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("selects the parsed day count", () => {
+  it("selects the parsed day count", () => {
     const html = render({
       hasDailyListings: true,
       parsed: parsed({ dayCount: 2 }),
@@ -227,7 +227,7 @@ describe("attendee form panel", () => {
     assertStringIncludes(html, '<option selected value="2">2 days</option>');
   });
 
-  test("warns when daily timings disagree", () => {
+  it("warns when daily timings disagree", () => {
     const html = render({ hasDailyListings: true, hasMixedTimings: true });
     assertStringIncludes(
       html,
@@ -235,7 +235,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("renders the custom questions section with its legend", () => {
+  it("renders the custom questions section with its legend", () => {
     const html = render({
       questions: [question()],
       selectedAnswerIds: [61],
@@ -248,7 +248,7 @@ describe("attendee form panel", () => {
     ]);
   });
 
-  test("lists the top warnings under the double-check heading", () => {
+  it("lists the top warnings under the double-check heading", () => {
     const html = render({
       topWarnings: ["Daily listings have no start date."],
     });
@@ -258,7 +258,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("renders each error as a focusable alert", () => {
+  it("renders each error as a focusable alert", () => {
     const html = render({
       attendeeError: "The attendee no longer exists.",
       formError: "Some answers were missing.",
@@ -271,7 +271,7 @@ describe("attendee form panel", () => {
     ]);
   });
 
-  test("wraps a date error in its own alert inside the dates section", () => {
+  it("wraps a date error in its own alert inside the dates section", () => {
     const html = render({
       dateError: "Start date is in the past.",
       hasDailyListings: true,
@@ -282,7 +282,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("renders no error alerts when the form is clean", () => {
+  it("renders no error alerts when the form is clean", () => {
     assert(
       !render({ hasDailyListings: true }).includes(
         '<div autofocus class="error" role="alert" tabindex="-1"></div>',
@@ -290,7 +290,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("carries the return URL as a hidden field", () => {
+  it("carries the return URL as a hidden field", () => {
     const html = render({ returnUrl: "/admin/attendees" });
     assertStringIncludes(
       html,
@@ -298,7 +298,7 @@ describe("attendee form panel", () => {
     );
   });
 
-  test("renders no payment or charge boxes on the create form", () => {
+  it("renders no payment or charge boxes on the create form", () => {
     const html = render();
     for (const gone of [
       "Payments already received",
@@ -311,7 +311,7 @@ describe("attendee form panel", () => {
     }
   });
 
-  test("renders no price box or running total in edit mode", () => {
+  it("renders no price box or running total in edit mode", () => {
     const html = render({
       attendee: { id: 42 } as AttendeeFormTemplateData["attendee"],
       mode: "edit",
@@ -321,7 +321,7 @@ describe("attendee form panel", () => {
     assert(!html.includes("data-attendee-total"));
   });
 
-  test("posts an edit to the attendee's own route and relabels the button", () => {
+  it("posts an edit to the attendee's own route and relabels the button", () => {
     const html = render({
       attendee: { id: 42 } as AttendeeFormTemplateData["attendee"],
       mode: "edit",
@@ -337,7 +337,7 @@ describe("attendee form panel", () => {
 describe("attendee form page shells", () => {
   beforeAll(setupAdminPageTest);
 
-  test("the create page carries the new-attendee section and tab title", () => {
+  it("the create page carries the new-attendee section and tab title", () => {
     const html = attendeeFormPage(data(), OWNER_SESSION);
     expectIncludesAll(html, [
       '<a class="active" href="/admin/attendees/new">',

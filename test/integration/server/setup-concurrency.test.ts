@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
@@ -15,7 +15,7 @@ describeWithEnv("server (setup concurrency)", { db: true }, () => {
     await createTestDb();
   });
 
-  test("concurrent setup posts only let one owner commit", async () => {
+  it("concurrent setup posts only let one owner commit", async () => {
     let attempts = 0;
     let releaseAttempts!: () => void;
     const bothAttemptsStarted = new Promise<void>((resolve) => {

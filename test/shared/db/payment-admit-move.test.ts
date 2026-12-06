@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne, withTransaction } from "#db/client.ts";
 import {
@@ -114,7 +114,7 @@ describeWithEnv(
   "db > deleting an attendee whose payment is busy",
   { db: true, encryptionKey: true },
   () => {
-    test("a delete is refused while a refund run holds the payment", async () => {
+    it("a delete is refused while a refund run holds the payment", async () => {
       const attendeeId = await bookedWithPayment("sess-busy-1", "pi_busy_1");
       await putRowState(
         "sess-busy-1",
@@ -131,7 +131,7 @@ describeWithEnv(
       expect(await deleteRefusal(attendeeId)).toBe(CLAIM_REFUSAL);
     });
 
-    test("the refusal is raised as a named error, so a log can tell it apart", async () => {
+    it("the refusal is raised as a named error, so a log can tell it apart", async () => {
       const attendeeId = await bookedWithPayment("sess-named", "pi_named");
       await putRowState(
         "sess-named",
@@ -147,7 +147,7 @@ describeWithEnv(
       expect((raised as Error).name).toBe("PaymentRowsBusyError");
     });
 
-    test("the refused delete leaves the attendee and the payment where they were", async () => {
+    it("the refused delete leaves the attendee and the payment where they were", async () => {
       const attendeeId = await bookedWithPayment("sess-busy-2", "pi_busy_2");
       await putRowState(
         "sess-busy-2",
@@ -161,7 +161,7 @@ describeWithEnv(
       expect(await paymentStillThere("sess-busy-2")).toBe(true);
     });
 
-    test("a crashed run's stale claim refuses the delete just the same", async () => {
+    it("a crashed run's stale claim refuses the delete just the same", async () => {
       // A stale claim is still the only sign a refund may have been sent, so
       // age is no reason to destroy it.
       const attendeeId = await bookedWithPayment("sess-busy-3", "pi_busy_3");
@@ -173,7 +173,7 @@ describeWithEnv(
       expect(await deleteRefusal(attendeeId)).toBe(CLAIM_REFUSAL);
     });
 
-    test("a delete is refused while the owner still has to check the payment", async () => {
+    it("a delete is refused while the owner still has to check the payment", async () => {
       const attendeeId = await bookedWithPayment("sess-busy-4", "pi_busy_4");
       await putRowState(
         "sess-busy-4",
@@ -193,7 +193,7 @@ describeWithEnv(
       expect(await attendeeStillThere(attendeeId)).toBe(true);
     });
 
-    test("unrecorded money blocks deletion but moves with a merge", async () => {
+    it("unrecorded money blocks deletion but moves with a merge", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-unrecorded-move",
         "pi_unrecorded_move",
@@ -215,7 +215,7 @@ describeWithEnv(
       });
     });
 
-    test("names the column when a stored refund state will not read", async () => {
+    it("names the column when a stored refund state will not read", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-unreadable",
         "pi_unread",
@@ -230,7 +230,7 @@ describeWithEnv(
       );
     });
 
-    test("a payment that already ended does not hold the delete up", async () => {
+    it("a payment that already ended does not hold the delete up", async () => {
       const attendeeId = await bookedWithPayment("sess-free-1", "pi_free_1");
       await putRowState(
         "sess-free-1",
@@ -242,7 +242,7 @@ describeWithEnv(
       expect(await paymentStillThere("sess-free-1")).toBe(false);
     });
 
-    test("an ordinary attendee is deleted as before", async () => {
+    it("an ordinary attendee is deleted as before", async () => {
       const attendeeId = await bookedWithPayment("sess-free-2", "pi_free_2");
       expect(await deleteRefusal(attendeeId)).toBeNull();
       expect(await attendeeStillThere(attendeeId)).toBe(false);
@@ -254,7 +254,7 @@ describeWithEnv(
   "db > moving an attendee whose provider refund is unfinished",
   { db: true, encryptionKey: true },
   () => {
-    test("an automatic refund blocks deletion but its indexed row may move", async () => {
+    it("an automatic refund blocks deletion but its indexed row may move", async () => {
       const reference = "pi_authority_ready";
       const attendeeId = await bookedWithPayment(
         "sess-authority-ready",
@@ -275,7 +275,7 @@ describeWithEnv(
       );
     });
 
-    test("an unresolved provider outcome blocks deletion", async () => {
+    it("an unresolved provider outcome blocks deletion", async () => {
       const reference = "pi_authority_owner";
       const attendeeId = await bookedWithPayment(
         "sess-authority-owner",
@@ -294,7 +294,7 @@ describeWithEnv(
       expect(await deleteRefusal(attendeeId)).toBe(REFUND_OWNER_REFUSAL);
     });
 
-    test("returned money blocks deletion until its local record is finished", async () => {
+    it("returned money blocks deletion until its local record is finished", async () => {
       const reference = "pi_authority_due";
       const attendeeId = await bookedWithPayment(
         "sess-authority-due",
@@ -308,7 +308,7 @@ describeWithEnv(
       expect(await deleteRefusal(attendeeId)).toBe(REFUND_RECORDING_REFUSAL);
     });
 
-    test("a fully recorded refund does not leave a destructive hold", async () => {
+    it("a fully recorded refund does not leave a destructive hold", async () => {
       const reference = "pi_authority-recorded";
       const attendeeId = await bookedWithPayment(
         "sess-authority-recorded",
@@ -335,7 +335,7 @@ describeWithEnv(
 );
 
 describe("answering a writer that could not go ahead", () => {
-  test("a busy-rows refusal becomes the operator's message", async () => {
+  it("a busy-rows refusal becomes the operator's message", async () => {
     expect(
       await orRefusal(
         () => Promise.reject(new PaymentRowsBusyError("still refunding")),
@@ -347,7 +347,7 @@ describe("answering a writer that could not go ahead", () => {
   // Only the busy-rows refusal is an answer. Anything else going wrong in the
   // transaction is a real failure, and turning it into an operator message
   // would report a broken write as a polite "try again later".
-  test("any other failure is raised, not turned into a message", async () => {
+  it("any other failure is raised, not turned into a message", async () => {
     await expect(
       orRefusal(
         () => Promise.reject(new Error("the database fell over")),

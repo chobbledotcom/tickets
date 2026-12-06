@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { closeAdminModal } from "#src/ui/client/admin/modal.ts";
 import {
   cleanupModals,
@@ -19,7 +19,7 @@ import {
 describe("the admin modal size", () => {
   afterEach(cleanupModals);
 
-  test("keeps a window on the screen after the viewport changes", () => {
+  it("keeps a window on the screen after the viewport changes", () => {
     const ready = dragPage();
     const { dialog, window } = ready;
     pressTitleBar(ready);
@@ -41,7 +41,7 @@ describe("the admin modal size", () => {
     fire(window, window, "resize");
   });
 
-  test("keeps the window on screen after its content grows and disconnects on close", () => {
+  it("keeps the window on screen after its content grows and disconnects on close", () => {
     const window = page();
     let resize: () => void = () => {
       throw new Error("The window has no size observer");

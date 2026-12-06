@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   renderSitePage,
   renderSitePages,
@@ -10,7 +10,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 const REPOSITORY = "https://github.com/chobbledotcom/tickets";
 
 describe("siteHref", () => {
-  test("sends repository paths to GitHub and page links to HTML", () => {
+  it("sends repository paths to GitHub and page links to HTML", () => {
     expect(
       [
         "../../verification/Sample.tla#L4",
@@ -28,7 +28,7 @@ describe("siteHref", () => {
     ]);
   });
 
-  test("leaves external links, anchors, and plain paths alone", () => {
+  it("leaves external links, anchors, and plain paths alone", () => {
     expect(
       [
         "https://example.com/guide.md",
@@ -46,7 +46,7 @@ describe("siteHref", () => {
 });
 
 describe("renderSitePage", () => {
-  test("renders the title, navigation, body, and rewritten links", () => {
+  it("renders the title, navigation, body, and rewritten links", () => {
     const page = renderSitePage(
       [
         "# A sample walkthrough",
@@ -64,7 +64,7 @@ describe("renderSitePage", () => {
     ]);
   });
 
-  test("uses a fallback title and escapes the heading", () => {
+  it("uses a fallback title and escapes the heading", () => {
     expect(renderSitePage("No heading here.")).toContain(
       "<title>Model walkthroughs · Chobble Tickets</title>",
     );
@@ -73,7 +73,7 @@ describe("renderSitePage", () => {
     );
   });
 
-  test("keeps links inside code spans and blocks as written", () => {
+  it("keeps links inside code spans and blocks as written", () => {
     const page = renderSitePage(
       [
         "# A sample walkthrough",
@@ -93,7 +93,7 @@ describe("renderSitePage", () => {
 });
 
 describe("renderSitePages", () => {
-  test("names the index and each guide as an HTML page", () => {
+  it("names the index and each guide as an HTML page", () => {
     const pages = renderSitePages(
       new Map([
         ["Sample.md", "# Sample walkthrough"],

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
 import {
   type EvidencePages,
@@ -14,7 +14,7 @@ const emptyWorld = (): EvidencePages => ({
 });
 
 describe("Evidence pages a story leaves", () => {
-  test("names every capture the one page is for", () => {
+  it("names every capture the one page is for", () => {
     const world = emptyWorld();
 
     leaveEvidencePage(
@@ -29,7 +29,7 @@ describe("Evidence pages a story leaves", () => {
     ]);
   });
 
-  test("keeps the page a later step left instead of the earlier one", () => {
+  it("keeps the page a later step left instead of the earlier one", () => {
     const world = emptyWorld();
 
     leaveEvidencePage(world, ["listing-ledger"], "/admin/ledger/revenue/1");
@@ -40,7 +40,7 @@ describe("Evidence pages a story leaves", () => {
     );
   });
 
-  test("keeps the session the story left for a capture", () => {
+  it("keeps the session the story left for a capture", () => {
     const world = emptyWorld();
 
     leaveEvidencePage(
@@ -53,7 +53,7 @@ describe("Evidence pages a story leaves", () => {
     expect(world.evidenceCookies.get("listing-ledger")).toBe("session=editor");
   });
 
-  test("refuses a page that is not a whole address", () => {
+  it("refuses a page that is not a whole address", () => {
     for (const path of ["admin/settings", "/ticket/{bundleSlug}", ""]) {
       expect(() =>
         leaveEvidencePage(emptyWorld(), ["listing-ledger"], path),
@@ -61,7 +61,7 @@ describe("Evidence pages a story leaves", () => {
     }
   });
 
-  test("accepts an HTML data page for a downloaded outcome", () => {
+  it("accepts an HTML data page for a downloaded outcome", () => {
     const world = emptyWorld();
     const page = "data:text/html,%3Cmain%3ECSV%3C%2Fmain%3E";
 
@@ -70,7 +70,7 @@ describe("Evidence pages a story leaves", () => {
     expect(world.evidencePages.get("listing-ledger")).toBe(page);
   });
 
-  test("opens the address the declaration fixes, ignoring what was left", () => {
+  it("opens the address the declaration fixes, ignoring what was left", () => {
     expect(
       evidencePagePath(
         { ...PAYMENT_RESULT_CAPTURE, path: "/admin/settings" },
@@ -79,7 +79,7 @@ describe("Evidence pages a story leaves", () => {
     ).toBe("/admin/settings");
   });
 
-  test("opens the page the story left when the declaration fixes none", () => {
+  it("opens the page the story left when the declaration fixes none", () => {
     expect(
       evidencePagePath(
         PAYMENT_RESULT_CAPTURE,
@@ -88,7 +88,7 @@ describe("Evidence pages a story leaves", () => {
     ).toBe("/admin/payments/42");
   });
 
-  test("fails when the story reached no page for the capture", () => {
+  it("fails when the story reached no page for the capture", () => {
     expect(() => evidencePagePath(PAYMENT_RESULT_CAPTURE, new Map())).toThrow(
       "The story left no page for the payment-result capture",
     );

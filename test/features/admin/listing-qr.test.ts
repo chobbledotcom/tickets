@@ -8,7 +8,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { EMPTY_QR_VALUES } from "#routes/admin/listing-qr.ts";
 import { addDays } from "#shared/dates.ts";
@@ -26,7 +26,7 @@ import { mockRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describe("EMPTY_QR_VALUES", () => {
-  test("keeps every blankable field empty with quantity at 1", () => {
+  it("keeps every blankable field empty with quantity at 1", () => {
     expect(EMPTY_QR_VALUES).toEqual({
       customerName: "",
       date: "",
@@ -62,7 +62,7 @@ const setupParentWithMondayChild = async () => {
 
 describeWithEnv("admin listing QR routes", { db: true }, () => {
   describe("GET /admin/listing/:id/qr", () => {
-    test("renders the form with quantity defaulted to 1", async () => {
+    it("renders the form with quantity defaulted to 1", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 500,
@@ -81,7 +81,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       ]);
     });
 
-    test("shows green indicator for listing with no extra fields, red when extra fields required", async () => {
+    it("shows green indicator for listing with no extra fields, red when extra fields required", async () => {
       const noFields = await createTestListing({
         fields: "",
         maxAttendees: 10,
@@ -98,14 +98,14 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assertStringIncludes(await r2.text(), 'class="danger-text"');
     });
 
-    test("shows a date selector for daily listings", async () => {
+    it("shows a date selector for daily listings", async () => {
       const listing = await createDailyTestListing({ unitPrice: 500 });
       const response = await adminGet(`/admin/listing/${listing.id}/qr`);
       const body = await response.text();
       assertStringIncludes(body, 'name="date"');
     });
 
-    test("offers single-day dates for a customisable daily listing", async () => {
+    it("offers single-day dates for a customisable daily listing", async () => {
       const listing = await createDailyTestListing({
         customisableDays: true,
         dayPrices: { 1: 1000, 2: 1800 },
@@ -123,7 +123,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       ]);
     });
 
-    test("offers only child-servable dates for a daily parent", async () => {
+    it("offers only child-servable dates for a daily parent", async () => {
       // The parent is bookable every weekday, but its only (daily) child is
       // bookable only on Mondays. The QR form's date choices must be constrained
       // to dates a required child can serve, so an admin can't mint a QR for a
@@ -139,7 +139,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assert(!body.includes(`value="${unservable}"`));
     });
 
-    test("omits the date selector for standard listings", async () => {
+    it("omits the date selector for standard listings", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 500,
@@ -151,7 +151,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:id/qr", () => {
-    test("renders a validation error when quantity exceeds max", async () => {
+    it("renders a validation error when quantity exceeds max", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         maxQuantity: 2,
@@ -169,7 +169,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assert(!body.includes("/qr-book?t="));
     });
 
-    test("renders a validation error when quantity is not a strict integer", async () => {
+    it("renders a validation error when quantity is not a strict integer", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 500,
@@ -185,7 +185,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       );
     });
 
-    test("renders a validation error when daily listing is missing a date", async () => {
+    it("renders a validation error when daily listing is missing a date", async () => {
       const listing = await createDailyTestListing({ unitPrice: 500 });
       const { response } = await adminFormPost(
         `/admin/listing/${listing.id}/qr`,
@@ -199,7 +199,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assertStringIncludes(body, "Date is required");
     });
 
-    test("refuses a customer name the booking form would reject", async () => {
+    it("refuses a customer name the booking form would reject", async () => {
       // Regression: the signed name pre-fills the booking form (or rides
       // direct-checkout metadata), so it answers to the same contact-name
       // rule BEFORE it is signed — an unchecked name only failed later, at
@@ -218,7 +218,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assert(!body.includes("/qr-book?t="));
     });
 
-    test("rejects a daily date no required child can serve", async () => {
+    it("rejects a daily date no required child can serve", async () => {
       // Posting a raw date the dropdown wouldn't offer (a date no required child
       // can serve) is rejected by the validator, not just hidden from the form.
       const { parent, parentDates, childDates } =
@@ -233,7 +233,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assert(!body.includes("/qr-book?t="));
     });
 
-    test("renders a validation error for pay-more price below minimum", async () => {
+    it("renders a validation error for pay-more price below minimum", async () => {
       const listing = await createTestListing({
         canPayMore: true,
         maxAttendees: 10,
@@ -251,7 +251,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assertStringIncludes(body, "at least the minimum");
     });
 
-    test("an inactive listing's share actions and QR generators are gone", async () => {
+    it("an inactive listing's share actions and QR generators are gone", async () => {
       const group = await createTestGroup({ isPackage: true });
       const listing = await createTestListing({
         groupId: group.id,
@@ -301,7 +301,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
   });
 
   describe("GET /admin/listing/:id/qr.json (client-side refresh)", () => {
-    test("returns JSON with a fresh token matching submitted values", async () => {
+    it("returns JSON with a fresh token matching submitted values", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         maxQuantity: 5,
@@ -331,7 +331,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       expect(payload!.q).toBe(2);
     });
 
-    test("returns 400 JSON on validation failure", async () => {
+    it("returns 400 JSON on validation failure", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         maxQuantity: 2,
@@ -349,7 +349,7 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assertStringIncludes(body.error ?? "", "Quantity must be at most 2.");
     });
 
-    test("signs a different token each minute (fresh expiry)", async () => {
+    it("signs a different token each minute (fresh expiry)", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 500,

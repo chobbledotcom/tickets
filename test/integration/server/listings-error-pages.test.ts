@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
@@ -52,7 +52,7 @@ describeWithEnv(
     };
 
     describe("admin/listings.ts (listingErrorPage with deleted listing)", () => {
-      test("edit validation returns 400 with error when listing exists", async () => {
+      it("edit validation returns 400 with error when listing exists", async () => {
         await setupListingAndLogin({
           maxAttendees: 100,
           name: "First Edit Err",
@@ -71,7 +71,7 @@ describeWithEnv(
       });
     });
     describe("admin/listings.ts (form.get fallbacks)", () => {
-      test("deactivate listing without confirm_identifier uses empty fallback", async () => {
+      it("deactivate listing without confirm_identifier uses empty fallback", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Deactivate Fallback",
@@ -91,7 +91,7 @@ describeWithEnv(
         );
       });
 
-      test("reactivate listing without confirm_identifier uses empty fallback", async () => {
+      it("reactivate listing without confirm_identifier uses empty fallback", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Reactivate Fallback",
@@ -112,7 +112,7 @@ describeWithEnv(
         );
       });
 
-      test("delete listing without confirm_identifier uses empty fallback", async () => {
+      it("delete listing without confirm_identifier uses empty fallback", async () => {
         await setupListingAndLogin({
           maxAttendees: 100,
           name: "Delete Fallback",
@@ -126,16 +126,16 @@ describeWithEnv(
       });
     });
     describe("POST /admin/listing/:id/edit validation error", () => {
-      test("shows edit page with error when name is empty", async () => {
+      it("shows edit page with error when name is empty", async () => {
         await expectEmptyNameEditError("Edit Orig");
       });
     });
     describe("routes/admin/listings.ts (listing error page)", () => {
-      test("shows edit error page for existing listing with validation error", async () => {
+      it("shows edit error page for existing listing with validation error", async () => {
         await expectEmptyNameEditError("Listing Err 1");
       });
 
-      test("unlinks the listing's attendees when deleted with verification skipped", async () => {
+      it("unlinks the listing's attendees when deleted with verification skipped", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 50,
           name: "Skip Verify Del Test",
@@ -158,7 +158,7 @@ describeWithEnv(
       });
     });
     describe("routes/admin/listings.ts (listingErrorPage notFound)", () => {
-      test("listing edit validation error returns 404 when listing was deleted", async () => {
+      it("listing edit validation error returns 404 when listing was deleted", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           name: "Listing For Delete Err",
@@ -195,7 +195,7 @@ describeWithEnv(
       });
     });
     describe("edit listing notFound race condition", () => {
-      test("returns 404 when listing is deleted during edit update", async () => {
+      it("returns 404 when listing is deleted during edit update", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 50,
           name: "Race Condition Listing",

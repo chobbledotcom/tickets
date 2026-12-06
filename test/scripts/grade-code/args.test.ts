@@ -1,13 +1,13 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseGradeArgs } from "#scripts/grade-code/cli.ts";
 import { resolveTargets } from "#scripts/grade-code/targets.ts";
 import { CLEAN_CODE, depsOver } from "./support.ts";
 
 describe("parseGradeArgs", () => {
-  test("fills the defaults", () => {
+  it("fills the defaults", () => {
     const args = parseGradeArgs(["a.ts"]);
     expect(args.workers).toBe(4);
     expect(args.limit).toBe(0);
@@ -17,7 +17,7 @@ describe("parseGradeArgs", () => {
     expect(args.targets).toEqual(["a.ts"]);
   });
 
-  test("reads the flags", () => {
+  it("reads the flags", () => {
     const args = parseGradeArgs([
       "--no-jev",
       "--json",
@@ -40,14 +40,14 @@ describe("parseGradeArgs", () => {
     expect(args.model).toBe("jev-1.13-free");
   });
 
-  test("refuses unknown options and bad numbers", () => {
+  it("refuses unknown options and bad numbers", () => {
     expect(() => parseGradeArgs(["--nope"])).toThrow("unknown option --nope");
     expect(() => parseGradeArgs(["--workers", "0"])).toThrow("--workers");
     expect(() => parseGradeArgs(["--limit", "x"])).toThrow("--limit");
     expect(() => parseGradeArgs(["--limit", "0"])).toThrow("--limit");
   });
 
-  test("refuses a number with anything after its digits", () => {
+  it("refuses a number with anything after its digits", () => {
     expect(() => parseGradeArgs(["--workers", "1.5"])).toThrow("--workers");
     expect(() => parseGradeArgs(["--limit", "2pages"])).toThrow("--limit");
   });
@@ -65,7 +65,7 @@ describe("resolveTargets", () => {
     },
   });
 
-  test("grades every module under src when no target is named", async () => {
+  it("grades every module under src when no target is named", async () => {
     const resolved = await resolveTargets([], deps);
     expect(resolved.error).toBeNull();
     expect(resolved.targets).toEqual([
@@ -78,14 +78,14 @@ describe("resolveTargets", () => {
     ]);
   });
 
-  test("takes one file or a whole directory", async () => {
+  it("takes one file or a whole directory", async () => {
     const one = await resolveTargets(["src/shared/dates.ts"], deps);
     expect(one.targets).toEqual(["src/shared/dates.ts"]);
     const dir = await resolveTargets(["src/features"], deps);
     expect(dir.targets).toHaveLength(2);
   });
 
-  test("normalizes a ./-prefixed or absolute target to its src/ spelling", async () => {
+  it("normalizes a ./-prefixed or absolute target to its src/ spelling", async () => {
     const dotted = await resolveTargets(["./src/shared/dates.ts"], deps);
     expect(dotted.targets).toEqual(["src/shared/dates.ts"]);
     const absolute = await resolveTargets(
@@ -100,7 +100,7 @@ describe("resolveTargets", () => {
     ]);
   });
 
-  test("grades a file once when two targets reach it", async () => {
+  it("grades a file once when two targets reach it", async () => {
     const both = await resolveTargets(
       ["src/features/admin", "src/features/admin/a-page.ts"],
       deps,
@@ -111,7 +111,7 @@ describe("resolveTargets", () => {
     ]);
   });
 
-  test("refuses paths outside src and paths that do not read", async () => {
+  it("refuses paths outside src and paths that do not read", async () => {
     assertStringIncludes(
       (await resolveTargets(["scripts/x.ts"], deps)).error ?? "",
       "not under src/",

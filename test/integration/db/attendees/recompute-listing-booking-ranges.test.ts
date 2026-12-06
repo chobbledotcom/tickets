@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { getDb } from "#db/client.ts";
@@ -21,7 +21,7 @@ describeWithEnv(
   "db > attendees > recomputeListingBookingRanges",
   { db: true },
   () => {
-    test("updates existing end_at to start_at + N days with ISO .000Z suffix", async () => {
+    it("updates existing end_at to start_at + N days with ISO .000Z suffix", async () => {
       // Stored format must match fresh toISOString() output — locks lexical
       // comparisons to a single shape and keeps raw-row dumps tidy.
       const listing = await createDailyTestListing({
@@ -38,7 +38,7 @@ describeWithEnv(
       expect(String(row.end_at)).toBe("2026-05-04T00:00:00.000Z");
     });
 
-    test("clamps durationDays < 1 to 1", async () => {
+    it("clamps durationDays < 1 to 1", async () => {
       const listing = await createDailyTestListing({
         durationDays: 2,
         maxAttendees: 5,
@@ -65,7 +65,7 @@ describeWithEnv(
       expect(diffDays).toBe(1);
     });
 
-    test("only rewrites the given listing's rows, not another listing's", async () => {
+    it("only rewrites the given listing's rows, not another listing's", async () => {
       const target = await createDailyTestListing({
         maxAttendees: 5,
         maximumDaysAfter: 30,
@@ -94,7 +94,7 @@ describeWithEnv(
       );
     });
 
-    test("leaves non-daily (NULL start_at) rows alone", async () => {
+    it("leaves non-daily (NULL start_at) rows alone", async () => {
       const daily = await createDailyTestListing({
         maxAttendees: 5,
         maximumDaysAfter: 30,

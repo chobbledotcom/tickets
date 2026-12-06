@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { MAX_SEED_LISTINGS, SEED_MAX_ATTENDEES } from "#shared/seeds.ts";
@@ -37,7 +37,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
   ];
 
   for (const box of expectedBoxes) {
-    test(`serves the ${box.name} box with its bounds and default`, () => {
+    it(`serves the ${box.name} box with its bounds and default`, () => {
       expectIncludesAll(inputNamed(seedsForm.render(), box.name), [
         `id="${box.id}"`,
         `min="${box.from}"`,
@@ -47,7 +47,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
       ]);
     });
   }
-  test("serves the seeds page at its own address", async () => {
+  it("serves the seeds page at its own address", async () => {
     const response = await awaitTestRequest("/admin/seeds", {
       cookie: await testCookie(),
     });
@@ -65,7 +65,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
     await expectFlashRedirect("/admin/seeds", message, good)(response);
   };
 
-  test("creates the asked-for listings and says exactly what was made", async () => {
+  it("creates the asked-for listings and says exactly what was made", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "0", listingCount: "2" },
       t("admin.seeds.created", { attendees: 0, listings: 2 }),
@@ -74,7 +74,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
     expect((await getAllListings()).length).toBe(2);
   });
 
-  test("refuses a listing count past the declared ceiling", async () => {
+  it("refuses a listing count past the declared ceiling", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "0", listingCount: "999" },
       t("fields.validation.max_value", {
@@ -84,7 +84,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
     );
   });
 
-  test("refuses counts below the declared minimums", async () => {
+  it("refuses counts below the declared minimums", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "-10", listingCount: "-5" },
       t("fields.validation.min_value", {
@@ -94,21 +94,21 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
     );
   });
 
-  test("rejects a non-numeric listing count", async () => {
+  it("rejects a non-numeric listing count", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "2", listingCount: "abc" },
       "Number of listings must be a whole number",
     );
   });
 
-  test("rejects a non-numeric attendees per listing", async () => {
+  it("rejects a non-numeric attendees per listing", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "abc", listingCount: "1" },
       "Customers per listing must be a whole number",
     );
   });
 
-  test("refuses a blank count box instead of taking its drawn default", async () => {
+  it("refuses a blank count box instead of taking its drawn default", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "0", listingCount: "" },
       "Number of listings is required",

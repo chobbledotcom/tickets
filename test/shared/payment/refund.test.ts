@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resolveRefund } from "#payment/refund.ts";
 import type { ChargeMoney, RefundResolution } from "#payment/resources.ts";
 import {
@@ -152,7 +152,7 @@ const readings: readonly [string, ChargeMoney, RefundResolution][] = [
 
 describe("refund resolver", () => {
   for (const [name, charge, resolution] of readings) {
-    test(`resolves ${name}`, () => {
+    it(`resolves ${name}`, () => {
       expect(resolveRefund(charge)).toStrictEqual(resolution);
     });
   }

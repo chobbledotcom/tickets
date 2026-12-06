@@ -1,4 +1,4 @@
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import { FieldTable } from "#templates/admin/api-field-table.tsx";
 import { adminApiDocsPage } from "#templates/admin/api-keys.tsx";
@@ -15,7 +15,7 @@ import {
 describe("FieldTable", () => {
   beforeAll(setupAdminPageTest);
 
-  test("shows each field with its value, and its default", () => {
+  it("shows each field with its value, and its default", () => {
     const html = String(
       <FieldTable
         rows={[
@@ -67,7 +67,7 @@ describe("FieldTable", () => {
     ]);
   });
 
-  test("the documentation page finds words for every documented field", () => {
+  it("the documentation page finds words for every documented field", () => {
     const html = adminApiDocsPage(
       OWNER_SESSION,
       PUBLIC_API_ENDPOINTS,

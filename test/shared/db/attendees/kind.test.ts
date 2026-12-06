@@ -5,7 +5,7 @@
  * covered in `test/shared/attendee-links.test.ts`.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ATTENDEE_KIND,
   isServicing,
@@ -27,12 +27,12 @@ describe("servicing §0 — kind guard helper classifies rows", () => {
   ];
 
   for (const [label, kind, expected] of cases) {
-    test(`${label} ⇒ ${expected ? "servicing" : "not servicing"}`, () => {
+    it(`${label} ⇒ ${expected ? "servicing" : "not servicing"}`, () => {
       expect(isServicing(kind)).toBe(expected);
     });
   }
 
-  test("isServicing is a type guard: narrows to SERVICING_KIND only when true", () => {
+  it("isServicing is a type guard: narrows to SERVICING_KIND only when true", () => {
     const kinds: (string | null)[] = [SERVICING_KIND, ATTENDEE_KIND];
     const outcomes = kinds.map((kind) => {
       // A type guard must narrow so the narrowed value is assignable to the

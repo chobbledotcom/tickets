@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   compileRoutePathPattern,
   routePathPatternToRegex,
@@ -7,7 +7,7 @@ import {
 } from "#shared/route-pattern.ts";
 
 describe("compileRoutePathPattern", () => {
-  test("keeps parameter names, captures, and numeric conversions aligned", () => {
+  it("keeps parameter names, captures, and numeric conversions aligned", () => {
     const compiled = compileRoutePathPattern(
       "/admin/:id/options/:optionId/:slug/:tab",
     );
@@ -19,13 +19,13 @@ describe("compileRoutePathPattern", () => {
     expect(match?.slice(1)).toEqual(["7", "11", "summer-sale", "details"]);
   });
 
-  test("rejects invalid numeric and slug parameters", () => {
+  it("rejects invalid numeric and slug parameters", () => {
     const regex = routePathPatternToRegex("/admin/:id/:slug");
     expect(regex.test("/admin/not-a-number/valid-slug")).toBe(false);
     expect(regex.test("/admin/7/invalid.slug")).toBe(false);
   });
 
-  test("escapes literals and anchors the complete path", () => {
+  it("escapes literals and anchors the complete path", () => {
     const regex = routePathPatternToRegex("/files/:id.json");
     expect(regex.test("/files/7.json")).toBe(true);
     expect(regex.test("/files/7xjson")).toBe(false);
@@ -34,12 +34,12 @@ describe("compileRoutePathPattern", () => {
 });
 
 describe("SLUG_PARAM_SERVES", () => {
-  test("serves the slug shapes the public routes match", () => {
+  it("serves the slug shapes the public routes match", () => {
     expect(SLUG_PARAM_SERVES.test("summer-sale")).toBe(true);
     expect(SLUG_PARAM_SERVES.test("plans+pricing")).toBe(true);
   });
 
-  test("rejects a trailing line terminator the URL parsing drops", () => {
+  it("rejects a trailing line terminator the URL parsing drops", () => {
     // JS `$` matches before one final newline. URL parsing drops the
     // newline, so the location cannot name the stored page.
     expect(SLUG_PARAM_SERVES.test("plans\n")).toBe(false);

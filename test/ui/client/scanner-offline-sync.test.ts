@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   cameraFakes,
   scanFirst,
@@ -86,7 +86,7 @@ describe("scanner offline sync", {
     });
   };
 
-  test("settles a queued check-in on the next page load", async () => {
+  it("settles a queued check-in on the next page load", async () => {
     const fetchStub = stubFetch(settledCheckIn);
     try {
       const h = fresh(queueSeeded());
@@ -111,7 +111,7 @@ describe("scanner offline sync", {
     }
   });
 
-  test("settles the queue when the door turns offline mode off", async () => {
+  it("settles the queue when the door turns offline mode off", async () => {
     using _fetch = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh({
       seed: (store) => store.setItem(MODE_KEY, "1"),
@@ -140,7 +140,7 @@ describe("scanner offline sync", {
     );
   });
 
-  test("keeps the switch on and says so when the store refuses the change", async () => {
+  it("keeps the switch on and says so when the store refuses the change", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh({
       onLine: false,
@@ -168,14 +168,14 @@ describe("scanner offline sync", {
     ).toBe("true");
   });
 
-  test("keeps a check-in the door did not answer and says so", async () => {
+  it("keeps a check-in the door did not answer and says so", async () => {
     using _fetch = stubFetch(new Error("offline"));
     const h = fresh(queueSeeded());
 
     await expectStillQueued(h);
   });
 
-  test("keeps a check-in the door refused to settle and says so", async () => {
+  it("keeps a check-in the door refused to settle and says so", async () => {
     using _fetch = stubFetch(() =>
       Response.json({ error: "Not authenticated" }, { status: 401 }),
     );
@@ -186,7 +186,7 @@ describe("scanner offline sync", {
     await expectStillQueued(h);
   });
 
-  test("keeps settling the rows behind a temporary error page", async () => {
+  it("keeps settling the rows behind a temporary error page", async () => {
     let calls = 0;
     using _fetch = stubFetch(
       withEmptyCache(() => {
@@ -215,7 +215,7 @@ describe("scanner offline sync", {
     expect(JSON.parse(String(storedQueue(h)))).toHaveLength(1);
   });
 
-  test("keeps the settled row on the page when the switch is clicked mid-sync", async () => {
+  it("keeps the settled row on the page when the switch is clicked mid-sync", async () => {
     const { promise, resolve } = Promise.withResolvers<Response>();
     using _fetch = stubFetch(withEmptyCache(() => promise));
     const h = fresh({
@@ -246,7 +246,7 @@ describe("scanner offline sync", {
     expect(storedQueue(h)).toBe("[]");
   });
 
-  test("stops the sync and names the store when a settled check-in will not save", async () => {
+  it("stops the sync and names the store when a settled check-in will not save", async () => {
     using _fetch = stubFetch(settledCheckIn);
     const h = fresh(queueSeeded());
     // The sync suspends at its first send, so the swap lands before the
@@ -266,7 +266,7 @@ describe("scanner offline sync", {
     );
   });
 
-  test("tells the door a scan made during a sync is ignored", async () => {
+  it("tells the door a scan made during a sync is ignored", async () => {
     using _fetch = stubFetch(() => new Promise(() => {}));
     const h = fresh(queueSeeded());
     using fakes = cameraFakes(h);
@@ -280,7 +280,7 @@ describe("scanner offline sync", {
     expect(h.statusEl.className).toContain("scanner-status-warning");
   });
 
-  test("shows each settled answer on its own row", async () => {
+  it("shows each settled answer on its own row", async () => {
     const seed = await queuedItems(["tok1", "tok2", "tok3"]);
     const fetchStub = stubFetch(
       await answerEachToken({
@@ -316,7 +316,7 @@ describe("scanner offline sync", {
     }
   });
 
-  test("rides the ID check on the same delivery and answers once", async () => {
+  it("rides the ID check on the same delivery and answers once", async () => {
     // A non-transferable listing asks for an ID check before it admits. The
     // door makes the check now, and the answer rides the very delivery the
     // check-in queued — the server records one delivery either way.
@@ -370,7 +370,7 @@ describe("scanner offline sync", {
     ]);
   });
 
-  test("reports an ID check the door declined on its row", async () => {
+  it("reports an ID check the door declined on its row", async () => {
     const fetchStub = stubFetch(
       await answerEachToken({
         [TOKEN]: {
@@ -396,7 +396,7 @@ describe("scanner offline sync", {
     ).toBe(1);
   });
 
-  test("alerts the door when the booking could not supply the pick", async () => {
+  it("alerts the door when the booking could not supply the pick", async () => {
     // Two offline devices can each name more than is left. The delivery
     // that lands second admits what is left, and its answer says the
     // numbers: the row alerts, and the store drops the settled item.
@@ -427,7 +427,7 @@ describe("scanner offline sync", {
     expect(firstRow(h).className).toBe("scanner-queue-alert");
   });
 
-  test("sends nothing for a check-in past the door's replay window", async () => {
+  it("sends nothing for a check-in past the door's replay window", async () => {
     // The server keeps one delivery's replay record for the window the page
     // carries. Past it a resend cannot be told from a first send, so the
     // page sends nothing, drops the check-in, and tells the door to scan

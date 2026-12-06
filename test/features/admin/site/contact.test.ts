@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
@@ -20,7 +20,7 @@ import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin site contact)", { db: true }, () => {
   describe("GET /admin/site/contact", () => {
-    test("shows contact editor when authenticated", async () => {
+    it("shows contact editor when authenticated", async () => {
       const response = await adminGet("/admin/site/contact");
       await expectHtmlResponse(
         response,
@@ -31,7 +31,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       );
     });
 
-    test("shows the contact form toggle even without Botpoison", async () => {
+    it("shows the contact form toggle even without Botpoison", async () => {
       const response = await adminGet("/admin/site/contact");
       const html = await response.text();
       expectIncludesAll(html, [
@@ -41,14 +41,14 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       ]);
     });
 
-    test("displays existing contact text", async () => {
+    it("displays existing contact text", async () => {
       await settings.update.contactPageText("Call us!");
       const response = await adminGet("/admin/site/contact");
       const html = await response.text();
       assertStringIncludes(html, "Call us!");
     });
 
-    test("displays success message from flash cookie", async () => {
+    it("displays success message from flash cookie", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/site/contact?flash=${FLASH_TEST_ID}`,
@@ -60,7 +60,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       assertStringIncludes(html, "Contact page updated");
     });
 
-    test("displays error message from flash cookie", async () => {
+    it("displays error message from flash cookie", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/site/contact?flash=${FLASH_TEST_ID}`,
@@ -77,7 +77,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
   });
 
   describe("POST /admin/site/contact", () => {
-    test("saves contact page text", async () => {
+    it("saves contact page text", async () => {
       const { response } = await adminFormPost("/admin/site/contact", {
         contactPageText: "Email us!",
       });
@@ -88,7 +88,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       expect(settings.contactPageText).toBe("Email us!");
     });
 
-    test("clears contact text when empty", async () => {
+    it("clears contact text when empty", async () => {
       await settings.update.contactPageText("Old text");
       const { response } = await adminFormPost("/admin/site/contact", {
         contactPageText: "",
@@ -97,7 +97,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       expect(settings.contactPageText).toBe("");
     });
 
-    test("rejects text exceeding max length", async () => {
+    it("rejects text exceeding max length", async () => {
       const { response } = await adminFormPost("/admin/site/contact", {
         contactPageText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
       });
@@ -108,7 +108,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       )(response);
     });
 
-    test("handles missing field gracefully", async () => {
+    it("handles missing field gracefully", async () => {
       const { response } = await adminFormPost("/admin/site/contact");
       expect(response.status).toBe(302);
     });
@@ -126,7 +126,7 @@ describeWithEnv(
   },
   () => {
     describe("GET /admin/site/contact with Botpoison configured", () => {
-      test("shows the contact form toggle", async () => {
+      it("shows the contact form toggle", async () => {
         const response = await adminGet("/admin/site/contact");
         await expectHtmlResponse(
           response,
@@ -137,7 +137,7 @@ describeWithEnv(
         );
       });
 
-      test("notes that Botpoison spam protection is active", async () => {
+      it("notes that Botpoison spam protection is active", async () => {
         const response = await adminGet("/admin/site/contact");
         const html = await response.text();
         assertStringIncludes(html, "Botpoison is active");
@@ -148,27 +148,27 @@ describeWithEnv(
       const businessEmailNote =
         "Set a business email on the Settings page to receive contact form";
 
-      test("warns when no business email is set", async () => {
+      it("warns when no business email is set", async () => {
         const response = await adminGet("/admin/site/contact");
         const html = await response.text();
         assertStringIncludes(html, businessEmailNote);
       });
 
-      test("hides the business-email warning once one is set", async () => {
+      it("hides the business-email warning once one is set", async () => {
         await settings.update.businessEmail("owner@example.com");
         const response = await adminGet("/admin/site/contact");
         const html = await response.text();
         assert(!html.includes(businessEmailNote));
       });
 
-      test("reflects the enabled state in the checkbox", async () => {
+      it("reflects the enabled state in the checkbox", async () => {
         await settings.update.contactFormEnabled(true);
         const response = await adminGet("/admin/site/contact");
         const html = await response.text();
         expect(hasCheckedInput(html, "contactFormEnabled", "true")).toBe(true);
       });
 
-      test("leaves the checkbox unchecked when disabled", async () => {
+      it("leaves the checkbox unchecked when disabled", async () => {
         const response = await adminGet("/admin/site/contact");
         const html = await response.text();
         expect(hasCheckedInput(html, "contactFormEnabled", "true")).toBe(false);
@@ -176,7 +176,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/site/contact/form", () => {
-      test("enables the contact form", async () => {
+      it("enables the contact form", async () => {
         const { response } = await adminFormPost("/admin/site/contact/form", {
           contactFormEnabled: "true",
         });
@@ -185,7 +185,7 @@ describeWithEnv(
         expect(settings.contactFormEnabled).toBe(true);
       });
 
-      test("disables the contact form when the box is unchecked", async () => {
+      it("disables the contact form when the box is unchecked", async () => {
         await settings.update.contactFormEnabled(true);
         const { response } = await adminFormPost(
           "/admin/site/contact/form",

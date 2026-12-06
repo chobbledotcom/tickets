@@ -2,7 +2,7 @@
  * for each listing keeps both kinds of answer. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   addQuestion,
   book,
@@ -14,7 +14,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("answers of a free order", { db: true }, () => {
-  test("keeps the booking note and the answer for each listing", async () => {
+  it("keeps the booking note and the answer for each listing", async () => {
     const shop = await withPupilName(await openDiscos());
     const note = await addQuestion(shop.owner, "Booking note", "booking");
 

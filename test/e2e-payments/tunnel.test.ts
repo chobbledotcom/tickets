@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { config } from "#e2e/config.ts";
 import { createSharedTunnel, startTunnel, type Tunnel } from "#e2e/tunnel.ts";
 import { stopChild } from "#e2e/util.ts";
@@ -33,7 +33,7 @@ const startHealthServer = (
   });
 
 describe("stopChild", () => {
-  test("resolves immediately when the child has already exited", async () => {
+  it("resolves immediately when the child has already exited", async () => {
     const child = spawn("true");
     await new Promise<void>((done) => {
       if (child.exitCode !== null) {
@@ -47,7 +47,7 @@ describe("stopChild", () => {
     expect(Date.now() - startedAt).toBeLessThan(1_000);
   });
 
-  test("stops a running child on SIGTERM without waiting the full grace period", async () => {
+  it("stops a running child on SIGTERM without waiting the full grace period", async () => {
     const child = spawn("sleep", ["30"]);
     const startedAt = Date.now();
     await stopChild(child, 5_000)();
@@ -56,7 +56,7 @@ describe("stopChild", () => {
 });
 
 describe("startTunnel", () => {
-  test("aborts immediately on early child exit and reports captured stderr", async () => {
+  it("aborts immediately on early child exit and reports captured stderr", async () => {
     using fakeBin = tempFile({ prefix: "fake-cloudflared-" });
     await Deno.writeTextFile(
       fakeBin.path,
@@ -92,7 +92,7 @@ describe("startTunnel", () => {
 });
 
 describe("createSharedTunnel", () => {
-  test("reuses one tunnel across sequential scenarios and reconnects if it dies", async () => {
+  it("reuses one tunnel across sequential scenarios and reconnects if it dies", async () => {
     const server1 = await startHealthServer("scenario-1");
     const server2 = await startHealthServer("scenario-2");
     const opens: number[] = [];
@@ -145,7 +145,7 @@ describe("createSharedTunnel", () => {
     expect(stops).toEqual([0, 1]);
   });
 
-  test("closes the local proxy when initial tunnel startup fails", async () => {
+  it("closes the local proxy when initial tunnel startup fails", async () => {
     await expect(
       createSharedTunnel(() => Promise.reject(new Error("no quick tunnel"))),
     ).rejects.toThrow("no quick tunnel");

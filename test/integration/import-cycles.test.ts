@@ -20,7 +20,7 @@
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { collectSourceFiles } from "#scripts/walk-files.ts";
 import {
@@ -54,12 +54,12 @@ const readSource = async (): Promise<SourceFile[]> => {
 };
 
 describe("import cycles", () => {
-  test("src carries only the rings already recorded here", async () => {
+  it("src carries only the rings already recorded here", async () => {
     const [files, aliases] = await Promise.all([readSource(), readAliases()]);
     expect(importCycles(modulesOf(files, aliases))).toEqual(KNOWN_RINGS);
   });
 
-  test("a recorded ring carries only the edges it was recorded with", async () => {
+  it("a recorded ring carries only the edges it was recorded with", async () => {
     // The ring list names each ring's members, but a ring can gain an edge —
     // and with it a shorter path around — without gaining a member, which the
     // members alone cannot say. So the edges between recorded members are held

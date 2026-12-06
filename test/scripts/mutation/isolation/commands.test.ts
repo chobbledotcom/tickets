@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
 import {
@@ -61,7 +61,7 @@ const expectCleanPassedRunRemovalFailure = async (
 };
 
 describe("mutation isolation commands", () => {
-  test("cleans only the current run directory", async () => {
+  it("cleans only the current run directory", async () => {
     await withTempDir(async (root) => {
       const { id, oldRunRoot } = await writeMovedRunRecord(root);
       await Deno.mkdir(oldRunRoot, { recursive: true });
@@ -74,7 +74,7 @@ describe("mutation isolation commands", () => {
     });
   });
 
-  test("skips claimed runs during cleanup", async () => {
+  it("skips claimed runs during cleanup", async () => {
     await withTempDir(async (root) => {
       // Claimed by a live supervisor, so kept whatever the record says.
       const copying = newRunRecord(runIdNamed("copying"), [], root);
@@ -121,7 +121,7 @@ describe("mutation isolation commands", () => {
     });
   });
 
-  test("cleans a running record whose claim went stale, whatever its pid says", async () => {
+  it("cleans a running record whose claim went stale, whatever its pid says", async () => {
     await withTempDir(async (root) => {
       // The supervisor died and its process id has since been handed to a
       // live process; the walked-away claim is what tells the truth.
@@ -148,7 +148,7 @@ describe("mutation isolation commands", () => {
     });
   });
 
-  test("reports cleanup removal failures", async () => {
+  it("reports cleanup removal failures", async () => {
     await withTempDir(async (root) => {
       await expectCleanPassedRunRemovalFailure(
         root,
@@ -157,7 +157,7 @@ describe("mutation isolation commands", () => {
     });
   });
 
-  test("treats missing run directories as already removed", async () => {
+  it("treats missing run directories as already removed", async () => {
     await withTempDir(async (root) => {
       const { clean } = await cleanPassedRunWithRemoveError(
         root,
@@ -172,7 +172,7 @@ describe("mutation isolation commands", () => {
     });
   });
 
-  test("reports cleanup removal failures from thrown values", async () => {
+  it("reports cleanup removal failures from thrown values", async () => {
     await withTempDir(async (root) => {
       await expectCleanPassedRunRemovalFailure(root, "permission denied");
     });

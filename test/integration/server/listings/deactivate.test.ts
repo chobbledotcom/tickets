@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { testConfirmIdentifierMismatch } from "#test/integration/server/listings/confirm-identifier-mismatch.ts";
 import {
@@ -11,7 +11,7 @@ import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > deactivate", { db: true }, () => {
   describe("GET /admin/listing/:id/deactivate", () => {
-    test("shows deactivate confirmation page when authenticated", async () => {
+    it("shows deactivate confirmation page when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -28,7 +28,7 @@ describeWithEnv("server listings > deactivate", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/deactivate", () => {
-    test("deactivates listing and redirects", async () => {
+    it("deactivates listing and redirects", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",

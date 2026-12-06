@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminUserNewPage,
   adminUsersPage,
@@ -32,7 +32,7 @@ const agentUser = (agentNames: string[]): DisplayUser => ({
 describe("adminUserNewPage agent selector", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the agent checkboxes when agents exist", () => {
+  it("renders the agent checkboxes when agents exist", () => {
     const html = adminUserNewPage(OWNER_SESSION, AGENTS);
     expectIncludesAll(html, [
       "Assigned logistics agents",
@@ -46,12 +46,12 @@ describe("adminUserNewPage agent selector", () => {
     ]);
   });
 
-  test("renders the agent checkboxes for a single agent", () => {
+  it("renders the agent checkboxes for a single agent", () => {
     const html = adminUserNewPage(OWNER_SESSION, [{ id: 1, name: "Van 1" }]);
     expectIncludesAll(html, ['name="agentIds"', "Van 1"]);
   });
 
-  test("omits the selector when there are no agents", () => {
+  it("omits the selector when there are no agents", () => {
     const html = adminUserNewPage(OWNER_SESSION, []);
     assert(!html.includes("Assigned logistics agents"));
   });
@@ -70,7 +70,7 @@ describe("UserAgentsPanel", () => {
     username: "driver",
   };
 
-  test("pre-checks the agents already assigned", () => {
+  it("pre-checks the agents already assigned", () => {
     const html = String(
       UserAgentsPanel({
         action: "/admin/users/7/agents",
@@ -89,7 +89,7 @@ describe("UserAgentsPanel", () => {
     assert(!html.includes('checked name="agentIds" type="checkbox" value="1"'));
   });
 
-  test("prompts to add agents when none exist", () => {
+  it("prompts to add agents when none exist", () => {
     const html = String(
       UserAgentsPanel({
         action: "/admin/users/7/agents",
@@ -109,7 +109,7 @@ describe("UserAgentsPanel", () => {
 describe("adminUsersPage agent rows", () => {
   beforeAll(setupAdminPageTest);
 
-  test("shows assigned agent names and links to the manage page for agent users", () => {
+  it("shows assigned agent names and links to the manage page for agent users", () => {
     const users: DisplayUser[] = [agentUser(["Van 1", "Van 2"])];
     const html = adminUsersPage(users, OWNER_SESSION, { inviteLink: "" });
     expectIncludesAll(html, [
@@ -120,7 +120,7 @@ describe("adminUsersPage agent rows", () => {
     assert(!html.includes('href="/admin/users/4/agents"'));
   });
 
-  test("shows a placeholder when an agent user has no agents", () => {
+  it("shows a placeholder when an agent user has no agents", () => {
     const users: DisplayUser[] = [agentUser([])];
     const html = adminUsersPage(users, OWNER_SESSION, { inviteLink: "" });
     assertStringIncludes(html, "No agents assigned");

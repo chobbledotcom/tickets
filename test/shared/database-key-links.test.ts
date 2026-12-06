@@ -2,7 +2,7 @@
  *  second each link names, and the window it opens in. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   DATABASE_KEY_PAUSE_SECONDS,
@@ -36,7 +36,7 @@ describe("database key rotation links", () => {
   ): Promise<number | null> =>
     databaseKeyLinkStartOrNull(siteId, link.start, link.sig);
 
-  test("signs the site's own completion route with the second the rotation began", async () => {
+  it("signs the site's own completion route with the second the rotation began", async () => {
     setupTestEncryptionKey();
     const url = await databaseKeyIssueUrl(7, START_MS);
     expect(
@@ -45,7 +45,7 @@ describe("database key rotation links", () => {
     expect((await signedLink()).start).toBe(String(START_MS));
   });
 
-  test("names its start once the pause has passed, for its own site", async () => {
+  it("names its start once the pause has passed, for its own site", async () => {
     setupTestEncryptionKey();
     using time = new FakeTime(START_MS);
     const link = await signedLink();
@@ -54,7 +54,7 @@ describe("database key rotation links", () => {
     expect(await namedStart(8, link)).toBeNull();
   });
 
-  test("names no rotation before the pause ends", async () => {
+  it("names no rotation before the pause ends", async () => {
     setupTestEncryptionKey();
     using time = new FakeTime(START_MS);
     const link = await signedLink();
@@ -64,7 +64,7 @@ describe("database key rotation links", () => {
     expect(await namedStart(7, link)).toBe(START_MS);
   });
 
-  test("names no rotation after ten minutes", async () => {
+  it("names no rotation after ten minutes", async () => {
     setupTestEncryptionKey();
     using time = new FakeTime(START_MS);
     const link = await signedLink();
@@ -72,14 +72,14 @@ describe("database key rotation links", () => {
     expect(await namedStart(7, link)).toBeNull();
   });
 
-  test("names no rotation when a field is missing", async () => {
+  it("names no rotation when a field is missing", async () => {
     setupTestEncryptionKey();
     const { sig, start } = await signedLink();
     expect(await databaseKeyLinkStartOrNull(7, null, sig)).toBeNull();
     expect(await databaseKeyLinkStartOrNull(7, start, null)).toBeNull();
   });
 
-  test("names no rotation for an altered link", async () => {
+  it("names no rotation for an altered link", async () => {
     setupTestEncryptionKey();
     using _time = new FakeTime(START_MS);
     const { sig, start } = await signedLink();

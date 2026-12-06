@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   linePair,
   movesThatMoved,
@@ -34,7 +34,7 @@ const answer = (count: number, owedAfter: number) => ({
 });
 
 describe("booking > ticket moves", () => {
-  test("admitting fills the first line before the next", () => {
+  it("admitting fills the first line before the next", () => {
     expect(
       spreadTicketMoves("admit", [line(1, 2, 1), line(2, 3, 0)], [move(3)]),
     ).toEqual({
@@ -46,7 +46,7 @@ describe("booking > ticket moves", () => {
     });
   });
 
-  test("releasing empties the first line before the next", () => {
+  it("releasing empties the first line before the next", () => {
     expect(
       spreadTicketMoves("release", [line(1, 2, 1), line(2, 3, 3)], [move(2)]),
     ).toEqual({
@@ -57,21 +57,21 @@ describe("booking > ticket moves", () => {
       moved: [answer(2, 3)],
     });
   });
-  test("a move answers only what the lines had room for", () => {
+  it("a move answers only what the lines had room for", () => {
     const admitted = spreadTicketMoves("admit", [line(1, 2, 1)], [move(5)]);
     expect(admitted.moved).toEqual([answer(1, 0)]);
     const released = spreadTicketMoves("release", [line(1, 2, 1)], [move(5)]);
     expect(released.moved).toEqual([answer(1, 2)]);
   });
 
-  test("a full line is not changed", () => {
+  it("a full line is not changed", () => {
     expect(spreadTicketMoves("admit", [line(1, 2, 2)], [move(1)])).toEqual({
       changed: [],
       moved: [answer(0, 0)],
     });
   });
 
-  test("two moves on the same lines see each other's tickets", () => {
+  it("two moves on the same lines see each other's tickets", () => {
     const { changed, moved } = spreadTicketMoves(
       "admit",
       [line(1, 2, 0), line(2, 2, 0)],
@@ -84,7 +84,7 @@ describe("booking > ticket moves", () => {
     ]);
   });
 
-  test("a move touches only its own person and listing", () => {
+  it("a move touches only its own person and listing", () => {
     const lines = [
       line(1, 2, 0, { attendee_id: 2 }),
       line(2, 2, 0, { listing_id: 11 }),
@@ -95,25 +95,25 @@ describe("booking > ticket moves", () => {
     expect(changed).toEqual([{ checked_in: 1, id: 3 }]);
   });
 
-  test("a move with no lines answers zero moved and zero owed", () => {
+  it("a move with no lines answers zero moved and zero owed", () => {
     expect(spreadTicketMoves("admit", [], [move(2)]).moved).toEqual([
       answer(0, 0),
     ]);
   });
 
-  test("a negative count throws instead of writing it", () => {
+  it("a negative count throws instead of writing it", () => {
     expect(() =>
       spreadTicketMoves("admit", [line(1, 2, 0)], [move(-1)]),
     ).toThrow("Invalid ticket count: -1");
   });
 
-  test("a fractional count throws instead of writing it", () => {
+  it("a fractional count throws instead of writing it", () => {
     expect(() =>
       spreadTicketMoves("admit", [line(1, 2, 0)], [move(0.5)]),
     ).toThrow("Invalid ticket count: 0.5");
   });
 
-  test("a zero count stays valid and moves nothing", () => {
+  it("a zero count stays valid and moves nothing", () => {
     const { changed, moved } = spreadTicketMoves(
       "admit",
       [line(1, 2, 0)],
@@ -123,11 +123,11 @@ describe("booking > ticket moves", () => {
     expect(moved).toEqual([answer(0, 2)]);
   });
 
-  test("counts the tickets a set of moves covers", () => {
+  it("counts the tickets a set of moves covers", () => {
     expect(ticketCount([move(2), move(0), move(3)])).toBe(5);
   });
 
-  test("keeps only the moves that moved some tickets", () => {
+  it("keeps only the moves that moved some tickets", () => {
     const zero = answer(0, 2);
     const one = answer(1, 1);
     const two = answer(2, 0);
@@ -136,7 +136,7 @@ describe("booking > ticket moves", () => {
 });
 
 describe("booking > pair bookings", () => {
-  test("adds up each asked pair's lines, and only that pair's", () => {
+  it("adds up each asked pair's lines, and only that pair's", () => {
     const bookings = pairBookingsOf(
       [
         { attendeeId: 1, listingId: 10 },
@@ -155,17 +155,17 @@ describe("booking > pair bookings", () => {
     ]);
   });
 
-  test("answers an empty booking for a pair with no line", () => {
+  it("answers an empty booking for a pair with no line", () => {
     expect(pairBookingsOf([{ attendeeId: 7, listingId: 10 }], [])).toEqual(
       new Map([[pairKey(7, 10), { checked_in: 0, quantity: 0 }]]),
     );
   });
 
-  test("keys a pair by person, then listing", () => {
+  it("keys a pair by person, then listing", () => {
     expect(pairKey(3, 12)).toBe("3:12");
   });
 
-  test("reads a booking line's person and listing", () => {
+  it("reads a booking line's person and listing", () => {
     expect(linePair({ id: 3, listing_id: 12 })).toEqual({
       attendeeId: 3,
       listingId: 12,

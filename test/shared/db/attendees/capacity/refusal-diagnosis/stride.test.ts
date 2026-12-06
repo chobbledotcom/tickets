@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { refusedOrderUnfitListingIds } from "#db/attendees/capacity/refusal-diagnosis.ts";
@@ -74,7 +74,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     return requireValue(diagnosis, "the diagnosis must name its answer");
   };
 
-  test("a longer refused order narrows a bracket instead of one query per line", async () => {
+  it("a longer refused order narrows a bracket instead of one query per line", async () => {
     // Seventeen lines share one place. The first stride batch samples every
     // third prefix plus the bracket end, the second asks the bracket's own
     // lines: three round trips total, not one probe statement per prefix.
@@ -84,7 +84,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ]);
   });
 
-  test("every probe batch holds at most the stride sample plus its bracket ends", async () => {
+  it("every probe batch holds at most the stride sample plus its bracket ends", async () => {
     // One query per prefix makes the diagnostic request grow with the square
     // of the order's length, past the platform's payload limits. Every batch
     // must stay bounded at the stride sample however many lines there are —
@@ -104,7 +104,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     });
   });
 
-  test("a long order names the tipping line from stride samples alone", async () => {
+  it("a long order names the tipping line from stride samples alone", async () => {
     // Sixty-five alternating lines is too many for one probe batch: the
     // samples bracket the first unfit prefix (21), then narrow it over two
     // more batches — four round trips, and the twenty-first line (an `a`
@@ -117,7 +117,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     expect(await diagnoseWithinBudget(4, 4, lines)).toEqual([a.id]);
   });
 
-  test("a booking that consumes room between batches still names the first unfit line", async () => {
+  it("a booking that consumes room between batches still names the first unfit line", async () => {
     // Each probe batch is its own snapshot. The bracket's fitting side
     // carries between batches for sampling, so a booking that consumed the
     // room after the first batch can leave an earlier line the first that
@@ -142,7 +142,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     expect(await diagnoseWithinBudget(8, 6, lines)).toEqual([b.id]);
   });
 
-  test("a room that moves under every batch names nothing once its batch budget spends", async () => {
+  it("a room that moves under every batch names nothing once its batch budget spends", async () => {
     // Twelve places held on odd probe batches, nineteen on even ones: each
     // batch meets a room the batch before it misdescribed, so no batch can
     // prove an adjacent prefix pair and the whole order never fits either.
@@ -175,7 +175,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     expect(await diagnoseWithinBudget(17, 17, lines)).toEqual([]);
   });
 
-  test("a member that joins a new full group mid-diagnosis still names the first unfit line", async () => {
+  it("a member that joins a new full group mid-diagnosis still names the first unfit line", async () => {
     // The probes' demands carry each line's group memberships, so a
     // membership change between batches can turn the whole answer stale —
     // without the per-batch facts re-read, the search would metre from a
@@ -210,7 +210,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     expect(await diagnoseWithinBudget(6, 6, lines)).toEqual([b.id]);
   });
 
-  test("a membership set that comes back in a different row order is the same facts", async () => {
+  it("a membership set that comes back in a different row order is the same facts", async () => {
     // The facts compare is member-by-member: two memberships deleted and
     // re-inserted reversed preserve the set, so the first probe batch's own
     // re-read must still match the model and settle the search — the extra
@@ -256,7 +256,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     expect(await diagnoseWithinBudget(5, 5, lines)).toEqual([second.id]);
   });
 
-  test("a listing that vanishes mid-diagnosis names nothing", async () => {
+  it("a listing that vanishes mid-diagnosis names nothing", async () => {
     // The re-read fact rows beside each batch also answer for an order
     // listing another isolate deleted while the diagnosis ran: the probes
     // cannot demand from a listing without facts, so the answer is no
@@ -277,7 +277,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("an order whose first line alone busts a zero-cap listing names it", async () => {
+  it("an order whose first line alone busts a zero-cap listing names it", async () => {
     // A zero-cap listing makes every prefix that includes its line unfit,
     // including the first probe of the first batch — the bracket must fall
     // back to the very first line, not treat the probe before it as

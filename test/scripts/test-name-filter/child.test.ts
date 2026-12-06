@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
@@ -68,7 +68,7 @@ const runFixture = async (
 };
 
 describe("a test-name filter in the test child", () => {
-  test("runs only the matching leaf of a nested suite", async () => {
+  it("runs only the matching leaf of a nested suite", async () => {
     const { names, success } = await runFixture("nested.ts", "leaf alpha");
 
     expect(success).toBe(true);
@@ -80,7 +80,7 @@ describe("a test-name filter in the test child", () => {
     assert(!names.includes("empty inner"));
   });
 
-  test("runs a matched describe whole", async () => {
+  it("runs a matched describe whole", async () => {
     const { names, success } = await runFixture("nested.ts", "inner group");
 
     expect(success).toBe(true);
@@ -89,7 +89,7 @@ describe("a test-name filter in the test child", () => {
     assert(!names.includes("leaf gamma"));
   });
 
-  test("matches leaves through a /regular expression/", async () => {
+  it("matches leaves through a /regular expression/", async () => {
     const { names, success } = await runFixture(
       "nested.ts",
       "/leaf (alpha|gamma)/",
@@ -101,7 +101,7 @@ describe("a test-name filter in the test child", () => {
     assert(!names.includes("leaf beta"));
   });
 
-  test("matches no test and reports an empty plan", async () => {
+  it("matches no test and reports an empty plan", async () => {
     const { marks, names, success } = await runFixture(
       "nested.ts",
       "no such leaf",
@@ -112,7 +112,7 @@ describe("a test-name filter in the test child", () => {
     expect(marks).toBe("");
   });
 
-  test("runs every test when no filter is set", async () => {
+  it("runs every test when no filter is set", async () => {
     const { names, success } = await runFixture("nested.ts");
 
     expect(success).toBe(true);
@@ -121,7 +121,7 @@ describe("a test-name filter in the test child", () => {
     assertArrayIncludes(names, ["leaf gamma"]);
   });
 
-  test("runs a matched top-level it of a hooked file", async () => {
+  it("runs a matched top-level it of a hooked file", async () => {
     const { marks, names, success } = await runFixture(
       "hooks.ts",
       "standalone alpha",
@@ -135,7 +135,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("inner leaf ran"));
   });
 
-  test("never runs a hooked file's hidden suite when nothing is kept", async () => {
+  it("never runs a hooked file's hidden suite when nothing is kept", async () => {
     const { marks, names, success } = await runFixture(
       "hooks.ts",
       "no such leaf",
@@ -146,7 +146,7 @@ describe("a test-name filter in the test child", () => {
     expect(marks).toBe("");
   });
 
-  test("runs a kept group of a hooked file whole", async () => {
+  it("runs a kept group of a hooked file whole", async () => {
     const { marks, names, success } = await runFixture(
       "hooks.ts",
       "hooked group",
@@ -160,7 +160,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("standalone alpha ran"));
   });
 
-  test("runs no suite-level hooks of a pruned suite", async () => {
+  it("runs no suite-level hooks of a pruned suite", async () => {
     const { marks, names, success } = await runFixture(
       "hooks-inside.ts",
       "kept leaf",
@@ -175,7 +175,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("pruned afterAll ran"));
   });
 
-  test("keeps and drops plain Deno.test declarations by name", async () => {
+  it("keeps and drops plain Deno.test declarations by name", async () => {
     const { marks, names, success } = await runFixture(
       "plain.ts",
       "plain test",
@@ -188,7 +188,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("wrapped leaf ran"));
   });
 
-  test("runs a matched bdd leaf beside dropped plain tests", async () => {
+  it("runs a matched bdd leaf beside dropped plain tests", async () => {
     const { marks, names, success } = await runFixture(
       "plain.ts",
       "wrapped leaf",
@@ -201,7 +201,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("plain test ran"));
   });
 
-  test("runs a matched standalone it of a hooked file by name", async () => {
+  it("runs a matched standalone it of a hooked file by name", async () => {
     const { marks, names, success } = await runFixture(
       "hooks.ts",
       "standalone beta",
@@ -214,7 +214,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("inner leaf ran"));
   });
 
-  test("runs a matched group's hooks and leaf when the group keeps them", async () => {
+  it("runs a matched group's hooks and leaf when the group keeps them", async () => {
     const { marks, names, success } = await runFixture(
       "hooks-inside.ts",
       "pruned leaf",
@@ -231,7 +231,7 @@ describe("a test-name filter in the test child", () => {
     assert(!marks.includes("kept leaf ran"));
   });
 
-  test("fails a fixture run whose marks path is missing", async () => {
+  it("fails a fixture run whose marks path is missing", async () => {
     const { stdout, success } = await runFixture("plain.ts", "plain test", {
       withoutMarks: true,
     });

@@ -10,7 +10,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
@@ -48,7 +48,7 @@ describeWithEnv(
   "server (admin group packages) — pulling apart a package people have bought",
   { db: true },
   () => {
-    test("un-packaging a sold hidden package is rejected", async () => {
+    it("un-packaging a sold hidden package is rejected", async () => {
       // Clearing is_package would stop the stored package_group_id resolving,
       // taking the same name-revealing fall-back path deletion is blocked from.
       const { group } = await hiddenPackageWithBooking("Lock Kit", "lock-kit");
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(kept.hidePackageListings).toBe(true);
     });
 
-    test("form and API updates catch a hide of a sold package after request validation", async () => {
+    it("form and API updates catch a hide of a sold package after request validation", async () => {
       const saves = [
         {
           label: "Race Form",
@@ -119,7 +119,7 @@ describeWithEnv(
       }
     });
 
-    test("allows deleting a hidden package with no sold tickets", async () => {
+    it("allows deleting a hidden package with no sold tickets", async () => {
       const group = await createHiddenPackageGroup("Empty Kit", {
         slug: "empty-kit",
       });
@@ -132,7 +132,7 @@ describeWithEnv(
       expect(await records.groups.find(group.id)).toBeNull();
     });
 
-    test("the groups API blocks deleting a sold hidden package until un-hidden", async () => {
+    it("the groups API blocks deleting a sold hidden package until un-hidden", async () => {
       const { group, memberListing } = await hiddenPackageWithBooking(
         "Api Kit",
         "api-kit",
@@ -170,7 +170,7 @@ describeWithEnv(
       expect(await loadListing(memberListing.id)).not.toBeNull();
     });
 
-    test("says so loudly when a package ticket cannot be sold at all", async () => {
+    it("says so loudly when a package ticket cannot be sold at all", async () => {
       const group = await createTestGroup({ isPackage: true, name: "NoSuch" });
 
       // Nothing to book against, so the booking cannot succeed. The helper the

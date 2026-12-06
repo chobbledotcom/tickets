@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   soldHiddenPackageError,
@@ -20,7 +20,7 @@ import {
 } from "#test-utils/db-helpers/groups.ts";
 
 describeWithEnv("admin group validation", { db: true }, () => {
-  test("rejects a name another group already uses", async () => {
+  it("rejects a name another group already uses", async () => {
     const existing = await createTestGroup({ name: "Taken name" });
 
     expect(
@@ -28,7 +28,7 @@ describeWithEnv("admin group validation", { db: true }, () => {
     ).toBe(t("error.name_in_use"));
   });
 
-  test("rejects a slug another group already uses", async () => {
+  it("rejects a slug another group already uses", async () => {
     const existing = await createTestGroup({ name: "Slug owner" });
 
     expect(
@@ -36,11 +36,11 @@ describeWithEnv("admin group validation", { db: true }, () => {
     ).toBe(t("error.slug_in_use_group"));
   });
 
-  test("accepts a group whose name and slug are free", async () => {
+  it("accepts a group whose name and slug are free", async () => {
     expect(await validateGroupWithPackage(await groupInput())).toBeNull();
   });
 
-  test("accepts the group's own name and slug when editing it", async () => {
+  it("accepts the group's own name and slug when editing it", async () => {
     const group = await createTestGroup({ name: "Self edit" });
 
     expect(
@@ -51,7 +51,7 @@ describeWithEnv("admin group validation", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("rejects making a group a package when a member cannot be one", async () => {
+  it("rejects making a group a package when a member cannot be one", async () => {
     const group = await createGroupOfOneChild({
       child: "Package child",
       group: "Would be package",
@@ -65,25 +65,25 @@ describeWithEnv("admin group validation", { db: true }, () => {
     assertStringIncludes(error ?? "", "Package child");
   });
 
-  test("a visible package with no bookings can be un-packaged", async () => {
+  it("a visible package with no bookings can be un-packaged", async () => {
     const group = await createTestGroup({ isPackage: true, name: "Visible" });
 
     expect(await soldHiddenPackageError(group.id)).toBeNull();
   });
 
-  test("a hidden package with no bookings can be un-packaged", async () => {
+  it("a hidden package with no bookings can be un-packaged", async () => {
     const group = await createHiddenPackageGroup("Hidden unsold");
 
     expect(await soldHiddenPackageError(group.id)).toBeNull();
   });
 
-  test("a plain group is never blocked by the hidden-package check", async () => {
+  it("a plain group is never blocked by the hidden-package check", async () => {
     const group = await createTestGroup({ name: "Plain" });
 
     expect(await soldHiddenPackageError(group.id)).toBeNull();
   });
 
-  test("a hidden package with sold tickets cannot be un-packaged", async () => {
+  it("a hidden package with sold tickets cannot be un-packaged", async () => {
     const group = await soldPackage("Hidden sold", true);
 
     expect(await soldHiddenPackageError(group.id)).toBe(
@@ -91,13 +91,13 @@ describeWithEnv("admin group validation", { db: true }, () => {
     );
   });
 
-  test("a visible package with sold tickets can be un-packaged", async () => {
+  it("a visible package with sold tickets can be un-packaged", async () => {
     const group = await soldPackage("Visible sold", false);
 
     expect(await soldHiddenPackageError(group.id)).toBeNull();
   });
 
-  test("a sold hidden package cannot be un-packaged by an edit", async () => {
+  it("a sold hidden package cannot be un-packaged by an edit", async () => {
     const group = await soldPackage("Hidden leaving", true);
 
     expect(
@@ -112,7 +112,7 @@ describeWithEnv("admin group validation", { db: true }, () => {
     ).toBe(t("error.sold_hidden_package"));
   });
 
-  test("a sold hidden package may stay a package", async () => {
+  it("a sold hidden package may stay a package", async () => {
     const group = await soldPackage("Hidden staying", true);
 
     expect(

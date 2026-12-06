@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -26,7 +26,7 @@ const quotePackage = (
   quoteTicketHtml(group.slug, { [`packageQuantity${group.id}`]: count });
 
 describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
-  test("a hidden package's quote fragment names the package, never a member", async () => {
+  it("a hidden package's quote fragment names the package, never a member", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("Mystery Box", {
       slug: "mystery-box",
@@ -49,7 +49,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assert(!html.includes("Secret Contents"));
   });
 
-  test("quotes a package member at its override price, not its base price", async () => {
+  it("quotes a package member at its override price, not its base price", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,
@@ -73,7 +73,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assert(!html.includes(formatCurrency(5000)));
   });
 
-  test("quotes an explicit-free package member at zero, not its base price", async () => {
+  it("quotes an explicit-free package member at zero, not its base price", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,
@@ -97,7 +97,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assert(!html.includes(formatCurrency(5000)));
   });
 
-  test("an absent or invalid package quantity quotes nothing", async () => {
+  it("an absent or invalid package quantity quotes nothing", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,
@@ -120,7 +120,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assertStringIncludes(await response.text(), "select at least one");
   });
 
-  test("multiplies a package member's line by its quantity and the package count", async () => {
+  it("multiplies a package member's line by its quantity and the package count", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,
@@ -143,7 +143,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assertStringIncludes(html, formatCurrency(6000));
   });
 
-  test("refuses a package count above the tightest member's capacity", async () => {
+  it("refuses a package count above the tightest member's capacity", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,
@@ -169,7 +169,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assert(!html.includes(formatCurrency(5000)));
   });
 
-  test("caps the package count by the group's shared pool across members", async () => {
+  it("caps the package count by the group's shared pool across members", async () => {
     await setupStripe();
     const group = await createTestGroup({
       isPackage: true,
@@ -204,7 +204,7 @@ describeWithEnv("server (/calculate package quotes)", { db: true }, () => {
     assert(!html.includes(formatCurrency(4000)));
   });
 
-  test("prices a group booking posted to the group slug", async () => {
+  it("prices a group booking posted to the group slug", async () => {
     await setupStripe();
     const group = await createTestGroup({ name: "Festival", slug: "festival" });
     const listing = await createTestListing({

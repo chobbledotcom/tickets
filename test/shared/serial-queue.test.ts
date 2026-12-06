@@ -2,10 +2,10 @@
  *  asked for, and one failure never stops the work behind it. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { serialQueue } from "#shared/serial-queue.ts";
 
-test("runs queued jobs in the order they were asked for", async () => {
+it("runs queued jobs in the order they were asked for", async () => {
   const queue = serialQueue();
   const events: string[] = [];
   const first = queue(async () => {
@@ -25,7 +25,7 @@ test("runs queued jobs in the order they were asked for", async () => {
   expect(events).toEqual(["first starts", "first ends", "second starts"]);
 });
 
-test("keeps running the queue after a job fails", async () => {
+it("keeps running the queue after a job fails", async () => {
   const queue = serialQueue();
   const failure = queue(() => Promise.reject(new Error("refused")));
   const after = queue(() => Promise.resolve("after"));

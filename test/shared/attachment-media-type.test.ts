@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttachmentMediaType } from "#shared/attachment-media-type.ts";
 
 describe("attachment media types", () => {
-  test("labels common downloadable file types", () => {
+  it("labels common downloadable file types", () => {
     const examples = [
       ["data.csv", "text/csv"],
       ["letter.doc", "application/msword"],
@@ -41,17 +41,17 @@ describe("attachment media types", () => {
     }
   });
 
-  test("matches extensions without case sensitivity", () => {
+  it("matches extensions without case sensitivity", () => {
     expect(getAttachmentMediaType("GUIDE.PDF")).toBe("application/pdf");
   });
 
-  test("uses generic bytes for an unknown extension", () => {
+  it("uses generic bytes for an unknown extension", () => {
     expect(getAttachmentMediaType("archive.uncommon")).toBe(
       "application/octet-stream",
     );
   });
 
-  test("uses generic bytes when there is no extension", () => {
+  it("uses generic bytes when there is no extension", () => {
     expect(getAttachmentMediaType("README")).toBe("application/octet-stream");
   });
 });

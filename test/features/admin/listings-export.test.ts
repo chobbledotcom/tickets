@@ -1,5 +1,5 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { moveTickets } from "#db/attendees/update.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
@@ -36,7 +36,7 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     return listing;
   };
 
-  test("?filter=in exports only checked-in attendees", async () => {
+  it("?filter=in exports only checked-in attendees", async () => {
     const listing = await setup();
     const response = await adminGet(
       `/admin/listing/${listing.id}/export?filter=in`,
@@ -46,7 +46,7 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     assert(!csv.includes("BobOut"));
   });
 
-  test("?filter=out exports only checked-out attendees", async () => {
+  it("?filter=out exports only checked-out attendees", async () => {
     const listing = await setup();
     const response = await adminGet(
       `/admin/listing/${listing.id}/export?filter=out`,
@@ -56,14 +56,14 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     assert(!csv.includes("AliceIn"));
   });
 
-  test("no check-in filter exports everyone", async () => {
+  it("no check-in filter exports everyone", async () => {
     const listing = await setup();
     const response = await adminGet(`/admin/listing/${listing.id}/export`);
     const csv = await response.text();
     expectIncludesAll(csv, ["AliceIn", "BobOut"]);
   });
 
-  test("notes the export in the record of what was done", async () => {
+  it("notes the export in the record of what was done", async () => {
     const listing = await setup();
     await adminGet(`/admin/listing/${listing.id}/export`);
     const entries = await withTestSession(() => getAllActivityLog(20));
@@ -73,7 +73,7 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     );
   });
 
-  test("names the chosen day in the export's activity entry", async () => {
+  it("names the chosen day in the export's activity entry", async () => {
     const { listing } = await createDailyTestAttendee(
       "DayPerson",
       "dayperson@example.com",
@@ -128,14 +128,14 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     return listing;
   };
 
-  test("includes the decrypted free-text answer in the CSV export", async () => {
+  it("includes the decrypted free-text answer in the CSV export", async () => {
     const listing = await setupFreeText();
     const response = await adminGet(`/admin/listing/${listing.id}/export`);
     const csv = await response.text();
     expectIncludesAll(csv, ["Dietary needs?", "Coeliac"]);
   });
 
-  test("shows the decrypted free-text answer on the roster tab", async () => {
+  it("shows the decrypted free-text answer on the roster tab", async () => {
     const listing = await setupFreeText();
     const response = await adminGet(`/admin/listing/${listing.id}/attendees`);
     const html = await response.text();

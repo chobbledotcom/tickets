@@ -5,7 +5,7 @@ import {
   beforeAll,
   beforeEach,
   describe,
-  it as test,
+  it,
 } from "@std/testing/bdd";
 import {
   N_PLUS_ONE_THRESHOLD,
@@ -40,7 +40,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 describe("error code table", () => {
   // Codes are persisted into the activity log and matched by admin tooling, so
   // a blanked or duplicated code would corrupt every logged error's identity.
-  test("every code is E_-prefixed, unique, and labelled", () => {
+  it("every code is E_-prefixed, unique, and labelled", () => {
     const codes = Object.values(ErrorCode);
     expect(codes.length).toBeGreaterThan(0);
     expect(new Set(codes).size).toBe(codes.length);
@@ -72,31 +72,31 @@ describe("log-error", () => {
       env.dispose();
     });
 
-    test("logs error code only", () => {
+    it("logs error code only", () => {
       logError({ code: ErrorCode.DB_CONNECTION });
       expect(spyRef.lastMessage()).toBe("[Error] E_DB_CONNECTION");
     });
 
-    test("logs error with listing ID", () => {
+    it("logs error with listing ID", () => {
       logError({ code: ErrorCode.CAPACITY_EXCEEDED, listingId: 42 });
       expect(spyRef.lastMessage()).toBe(
         "[Error] E_CAPACITY_EXCEEDED listing=42",
       );
     });
 
-    test("logs error with attendee ID", () => {
+    it("logs error with attendee ID", () => {
       logError({ attendeeId: 99, code: ErrorCode.DB_QUERY });
       expect(spyRef.lastMessage()).toBe("[Error] E_DB_QUERY attendee=99");
     });
 
-    test("logs error with detail", () => {
+    it("logs error with detail", () => {
       logError({ code: ErrorCode.STRIPE_SIGNATURE, detail: "mismatch" });
       expect(spyRef.lastMessage()).toBe(
         '[Error] E_STRIPE_SIGNATURE detail="mismatch"',
       );
     });
 
-    test("logs error with all context fields", () => {
+    it("logs error with all context fields", () => {
       logError({
         attendeeId: 2,
         code: ErrorCode.NOT_FOUND_LISTING,
@@ -108,7 +108,7 @@ describe("log-error", () => {
       );
     });
 
-    test("sends ntfy notification when NTFY_URL is configured", async () => {
+    it("sends ntfy notification when NTFY_URL is configured", async () => {
       using _env = withEnv({ NTFY_URL: "https://ntfy.sh/test-topic" });
       using fetchStub = stubFetch(new Response());
 
@@ -124,7 +124,7 @@ describe("log-error", () => {
       ).toEqual(["E_DB_QUERY"]);
     });
 
-    test("skips ntfy and activity log outside pending work scope", () => {
+    it("skips ntfy and activity log outside pending work scope", () => {
       using fetchStub = stubFetch(new Response());
       using _env = withEnv({ NTFY_URL: "https://ntfy.sh/test-topic" });
 
@@ -133,7 +133,7 @@ describe("log-error", () => {
       expect(fetchStub.calls.length).toBe(0);
     });
 
-    test("defers fan-out until critical work has unwound", async () => {
+    it("defers fan-out until critical work has unwound", async () => {
       using _env = withEnv({ NTFY_URL: "https://ntfy.sh/test-topic" });
       using fetchStub = stubFetch(new Response());
       const steps: string[] = [];
@@ -150,7 +150,7 @@ describe("log-error", () => {
       expect(steps).toEqual(["work:0", "unwound:1"]);
     });
 
-    test("nested deferred scopes share the outer boundary", async () => {
+    it("nested deferred scopes share the outer boundary", async () => {
       using _env = withEnv({ NTFY_URL: "https://ntfy.sh/test-topic" });
       using fetchStub = stubFetch(new Response());
 
@@ -183,7 +183,7 @@ describe("log-error", () => {
           .filter((entry) => entry.message === message)
           .map(({ listingId }) => listingId);
 
-      test("persists error to activity log", async () => {
+      it("persists error to activity log", async () => {
         await withRequestContext(async () => {
           logError({
             code: ErrorCode.STRIPE_CHECKOUT,
@@ -199,7 +199,7 @@ describe("log-error", () => {
         ).toEqual([null]);
       });
 
-      test("persists error with listing ID to activity log", async () => {
+      it("persists error with listing ID to activity log", async () => {
         const listing = await createTestListing();
         await withRequestContext(async () => {
           logError({
@@ -215,7 +215,7 @@ describe("log-error", () => {
         ).toEqual([listing.id]);
       });
 
-      test("persists error without detail to activity log", async () => {
+      it("persists error without detail to activity log", async () => {
         await withRequestContext(async () => {
           logError({ code: ErrorCode.DB_CONNECTION });
           await flushPendingWork();
@@ -227,7 +227,7 @@ describe("log-error", () => {
         ]);
       });
 
-      test("persists a failed email provider reason", async () => {
+      it("persists a failed email provider reason", async () => {
         using _fetch = stubFetch(
           new Response('{"message":"provider-activity-marker"}', {
             status: 422,
@@ -246,7 +246,7 @@ describe("log-error", () => {
         ]);
       });
 
-      test("persists every independent error in one request", async () => {
+      it("persists every independent error in one request", async () => {
         await withRequestContext(async () => {
           logError({ code: ErrorCode.DB_CONNECTION });
           logError({ code: ErrorCode.DB_QUERY });
@@ -260,7 +260,7 @@ describe("log-error", () => {
         ]);
       });
 
-      test("does not persist an error raised by error persistence", async () => {
+      it("does not persist an error raised by error persistence", async () => {
         const settingsRead =
           sql`SELECT key, value FROM settings WHERE key IN (${sqlList([CONFIG_KEYS.WRAPPED_PRIVATE_KEY])})`
             .sql;
@@ -290,7 +290,7 @@ describe("log-error", () => {
         );
       });
 
-      test("flushes every deferred error when critical work throws", async () => {
+      it("flushes every deferred error when critical work throws", async () => {
         const failure = new Error("critical refund work failed");
         let caught: unknown;
         try {
@@ -318,12 +318,12 @@ describe("log-error", () => {
   describe("logErrorLocal", () => {
     const spyRef = setupErrorSpy();
 
-    test("logs error to console", () => {
+    it("logs error to console", () => {
       logErrorLocal({ code: ErrorCode.DB_CONNECTION });
       expect(spyRef.lastMessage()).toBe("[Error] E_DB_CONNECTION");
     });
 
-    test("logs error with all context fields", () => {
+    it("logs error with all context fields", () => {
       logErrorLocal({
         code: ErrorCode.CDN_REQUEST,
         detail: "ntfy send failed",
@@ -334,7 +334,7 @@ describe("log-error", () => {
       );
     });
 
-    test("does not send ntfy notification", () => {
+    it("does not send ntfy notification", () => {
       using _env = withEnv({ NTFY_URL: "https://ntfy.sh/test-topic" });
       using fetchStub = stubFetch(new Response());
 
@@ -346,7 +346,7 @@ describe("log-error", () => {
   describe("bestEffort", () => {
     const spyRef = setupErrorSpy();
 
-    test("runs the operation and logs nothing on success", async () => {
+    it("runs the operation and logs nothing on success", async () => {
       let ran = false;
       await bestEffort("stats write", async () => {
         ran = true;
@@ -355,7 +355,7 @@ describe("log-error", () => {
       expect(spyRef.calls.length).toBe(0);
     });
 
-    test("logs the failure under DB_QUERY and does not rethrow", async () => {
+    it("logs the failure under DB_QUERY and does not rethrow", async () => {
       // Resolves rather than throwing, so the critical caller carries on.
       await bestEffort("stats write", async () => {
         throw new Error("blob corrupt");

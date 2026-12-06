@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import {
   getContactRecord,
@@ -33,7 +33,7 @@ const seededRecord = (overrides: Record<string, unknown> = {}) => ({
  * own the branch cover, and the values a real form would block. */
 describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
   describe("GET", () => {
-    test("renders the editor with the contact's counts, last-contacted and markdown note", async () => {
+    it("renders the editor with the contact's counts, last-contacted and markdown note", async () => {
       const hash = await hashEmail("editme@example.com");
       await saveContactRecord(
         hash,
@@ -59,7 +59,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       expect(html).toMatch(/name="visits"[^>]*value="9"/);
     });
 
-    test("resolves the saved note's img#N reference in the preview", async () => {
+    it("resolves the saved note's img#N reference in the preview", async () => {
       const image = await makeImage("EditPoster");
       const hash = await hashEmail("editposter@example.com");
       await saveContactRecord(
@@ -80,7 +80,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       );
     });
 
-    test("renders the private note in the shared markdown editor box, label without '(markdown)'", async () => {
+    it("renders the private note in the shared markdown editor box, label without '(markdown)'", async () => {
       const param = base64ToBase64Url(await hashEmail("mdbox@example.com"));
       const html = await expectHtml(await adminGet(`/admin/history/${param}`), {
         contains: ["Private notes"],
@@ -96,7 +96,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       );
     });
 
-    test("renders an empty record with a 'Never' placeholder and no note preview", async () => {
+    it("renders an empty record with a 'Never' placeholder and no note preview", async () => {
       // An unseen hash has no row at all, so every field is zero/empty.
       const param = base64ToBase64Url(await hashEmail("unseen@example.com"));
       const html = await expectHtml(await adminGet(`/admin/history/${param}`), {
@@ -109,7 +109,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
   });
 
   describe("POST", () => {
-    test("overwrites the counts and note, redirecting back to the editor", async () => {
+    it("overwrites the counts and note, redirecting back to the editor", async () => {
       const pk = await getTestPrivateKey();
       const hash = await hashEmail("saveme@example.com");
       const param = base64ToBase64Url(hash);
@@ -137,7 +137,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       expect(record.lastSubject).toBe("Subject");
     });
 
-    test("re-renders a rejected over-long note with its images resolved", async () => {
+    it("re-renders a rejected over-long note with its images resolved", async () => {
       const image = await makeImage("Note Poster");
       const hash = await hashEmail("noteposter@example.com");
       const { response } = await adminFormPost(
@@ -161,7 +161,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       ]);
     });
 
-    test("coerces blank/negative counters to zero", async () => {
+    it("coerces blank/negative counters to zero", async () => {
       const pk = await getTestPrivateKey();
       const hash = await hashEmail("coerce@example.com");
       await adminFormPost(`/admin/history/${base64ToBase64Url(hash)}`, {
@@ -175,7 +175,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       expect(record.visits).toBe(4);
     });
 
-    test("rejects an over-long note and persists nothing", async () => {
+    it("rejects an over-long note and persists nothing", async () => {
       const pk = await getTestPrivateKey();
       const hash = await hashEmail("toolong@example.com");
       const { response } = await adminFormPost(

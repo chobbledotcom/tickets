@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
@@ -10,7 +10,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    test("names each stray parameter in the log", async () => {
+    it("names each stray parameter in the log", async () => {
       const response = await handlePaymentSuccess(
         new Request("http://localhost/payment/success?foo=1&bar=2"),
       );
@@ -19,7 +19,7 @@ describeWithEnv(
       expect(errors.contains("params=[foo,bar]")).toBe(true);
     });
 
-    test("logs none when no parameter arrived", async () => {
+    it("logs none when no parameter arrived", async () => {
       const response = await handlePaymentSuccess(
         new Request("http://localhost/payment/success"),
       );
@@ -28,7 +28,7 @@ describeWithEnv(
       expect(errors.contains("params=[none]")).toBe(true);
     });
 
-    test("logs none for a missing referer", async () => {
+    it("logs none for a missing referer", async () => {
       await handlePaymentSuccess(
         new Request("http://localhost/payment/success"),
       );
@@ -36,7 +36,7 @@ describeWithEnv(
       expect(errors.contains("referer=none")).toBe(true);
     });
 
-    test("logs an empty referer header as empty", async () => {
+    it("logs an empty referer header as empty", async () => {
       await handlePaymentSuccess(
         new Request("http://localhost/payment/success", {
           headers: { referer: "" },

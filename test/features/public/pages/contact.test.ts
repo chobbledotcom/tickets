@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handlePublicContactSubmit } from "#routes/public/pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
@@ -61,7 +61,7 @@ describeWithEnv(
   { db: true, env: BOTPOISON_ENV },
   () => {
     for (const extra of [0, 1]) {
-      test(`contact email ${extra === 0 ? "at" : "above"} the single-line limit`, async () => {
+      it(`contact email ${extra === 0 ? "at" : "above"} the single-line limit`, async () => {
         await activateContactForm();
         await withContactProvider(true, 200, async () => {
           const response = await submitContact({
@@ -82,7 +82,7 @@ describeWithEnv(
       });
     }
 
-    test("rejects an invalid email at the contact page", async () => {
+    it("rejects an invalid email at the contact page", async () => {
       await activateContactForm();
       const response = await submitContact({
         email: "invalid",
@@ -96,7 +96,7 @@ describeWithEnv(
       )(response);
     });
 
-    test("rejects an empty message at the contact page", async () => {
+    it("rejects an empty message at the contact page", async () => {
       await activateContactForm();
       const response = await submitContact({
         email: "visitor@example.com",
@@ -110,7 +110,7 @@ describeWithEnv(
       )(response);
     });
 
-    test("returns a failed puzzle to the contact page", async () => {
+    it("returns a failed puzzle to the contact page", async () => {
       await activateContactForm();
       await withContactProvider(false, 200, async () => {
         const response = await submitContact({
@@ -127,7 +127,7 @@ describeWithEnv(
       });
     });
 
-    test("returns a delivery failure to the contact page", async () => {
+    it("returns a delivery failure to the contact page", async () => {
       await activateContactForm();
       await withContactProvider(true, 500, async () => {
         const response = await submitContact({
@@ -144,7 +144,7 @@ describeWithEnv(
       });
     });
 
-    test("returns a successful submission to the contact page", async () => {
+    it("returns a successful submission to the contact page", async () => {
       await activateContactForm();
       await withContactProvider(true, 200, async () => {
         const response = await submitContact({
@@ -157,7 +157,7 @@ describeWithEnv(
       });
     });
 
-    test("returns an invalid token to the contact page", async () => {
+    it("returns an invalid token to the contact page", async () => {
       await activateContactForm();
       const response = await submitContact(
         { email: "visitor@example.com", message: "Hello!" },
@@ -171,13 +171,13 @@ describeWithEnv(
       )(response);
     });
 
-    test("returns not found when the contact page is empty", async () => {
+    it("returns not found when the contact page is empty", async () => {
       await enablePublicSite();
       const response = await awaitTestRequest("/contact");
       expect(response.status).toBe(404);
     });
 
-    test("shows contact text without the form", async () => {
+    it("shows contact text without the form", async () => {
       const { settings } = await import("#db/settings.ts");
       await enablePublicSite();
       await settings.update.contactPageText("Write to the team.");
@@ -189,7 +189,7 @@ describeWithEnv(
       assert(!html.includes('action="/contact"'));
     });
 
-    test("renders the contact text's img#N reference as the image's uid URL", async () => {
+    it("renders the contact text's img#N reference as the image's uid URL", async () => {
       const { settings } = await import("#db/settings.ts");
       await enablePublicSite();
       const image = await makeImage("ContactPoster");
@@ -207,7 +207,7 @@ describeWithEnv(
       assert(!html.includes("img#"));
     });
 
-    test("shows the active form without contact text", async () => {
+    it("shows the active form without contact text", async () => {
       await activateContactForm();
       const response = await awaitTestRequest("/contact");
       expect(response.status).toBe(200);
@@ -219,7 +219,7 @@ describeWithEnv(
       );
     });
 
-    test("shows success and error messages after redirects", async () => {
+    it("shows success and error messages after redirects", async () => {
       await activateContactForm();
       const success = await awaitTestRequest(
         `/contact?flash=${FLASH_TEST_ID}`,

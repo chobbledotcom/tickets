@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -37,7 +37,7 @@ const slugByName = async (name: string): Promise<string> => {
 };
 
 describeWithEnv("order.js", { db: true, triggers: true }, () => {
-  test("disabled by default: returns the console stub with ACAO *", async () => {
+  it("disabled by default: returns the console stub with ACAO *", async () => {
     const res = await orderJs("https://shop.example.com");
     const body = await res.text();
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
@@ -46,7 +46,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes("const CATALOG"));
   });
 
-  test("enabled with empty allow-list: embeds catalog with ACAO *", async () => {
+  it("enabled with empty allow-list: embeds catalog with ACAO *", async () => {
     await settings.update.externalOrderEnabled(true);
     await createTestListing({ name: "Public Workshop" });
     const slug = await slugByName("Public Workshop");
@@ -59,7 +59,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     expectIncludesAll(body, ["const CATALOG", slug, "isExternalOrderModule"]);
   });
 
-  test("includes a concealed package's members in the catalog", async () => {
+  it("includes a concealed package's members in the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     const group = await createHiddenPackageGroup("Bundle");
     await createTestListing({ groupId: group.id, name: "Hidden Member" });
@@ -71,7 +71,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     expectIncludesAll(body, [standaloneSlug, memberSlug]);
   });
 
-  test("advertises a bookable package's bundle slug in the catalog packages", async () => {
+  it("advertises a bookable package's bundle slug in the catalog packages", async () => {
     await settings.update.externalOrderEnabled(true);
     const group = await createTestGroup({
       isPackage: true,
@@ -86,7 +86,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     expectIncludesAll(body, ['"packages"', '"camp-bundle"']);
   });
 
-  test("a hidden package's bundle is still bookable from the widget", async () => {
+  it("a hidden package's bundle is still bookable from the widget", async () => {
     await settings.update.externalOrderEnabled(true);
     const group = await createHiddenPackageGroup("Secret Bundle", {
       slug: "secret-bundle",
@@ -106,7 +106,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     ]);
   });
 
-  test("omits an unbookable package (an inactive member) from the catalog", async () => {
+  it("omits an unbookable package (an inactive member) from the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     const group = await createTestGroup({
       isPackage: true,
@@ -124,7 +124,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes('"gone-bundle"'));
   });
 
-  test("defaults the catalog debug flag off without the query param", async () => {
+  it("defaults the catalog debug flag off without the query param", async () => {
     await settings.update.externalOrderEnabled(true);
 
     const body = await (await orderJs()).text();
@@ -132,7 +132,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes('"debug":true'));
   });
 
-  test("debug=true bakes the verbose-logging flag into the catalog", async () => {
+  it("debug=true bakes the verbose-logging flag into the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
 
     const body = await (await orderJsPath("/order.js?debug=true")).text();
@@ -140,14 +140,14 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes('"debug":false'));
   });
 
-  test("a non-true debug value leaves verbose logging off", async () => {
+  it("a non-true debug value leaves verbose logging off", async () => {
     await settings.update.externalOrderEnabled(true);
 
     const body = await (await orderJsPath("/order.js?debug=1")).text();
     assertStringIncludes(body, '"debug":false');
   });
 
-  test("marks a pay-what-you-want listing as variable-price in the catalog", async () => {
+  it("marks a pay-what-you-want listing as variable-price in the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     // Not daily, not customisable — can_pay_more is the only variable-price
     // trigger, so it must survive the SQLite 0/1 → boolean conversion.
@@ -158,7 +158,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes('"variablePrice":false'));
   });
 
-  test("marks a customisable-days listing as variable-price in the catalog", async () => {
+  it("marks a customisable-days listing as variable-price in the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     await createTestListing({
       customisableDays: true,
@@ -172,7 +172,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes('"variablePrice":false'));
   });
 
-  test("excludes hidden listings from the embedded catalog", async () => {
+  it("excludes hidden listings from the embedded catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     await createTestListing({ hidden: true, name: "Secret Listing" });
     const slug = await slugByName("Secret Listing");
@@ -182,7 +182,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes(slug));
   });
 
-  test("a Hidden=true default hides a use-defaults listing from the catalog", async () => {
+  it("a Hidden=true default hides a use-defaults listing from the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     await settings.update.listingDefaults({ hidden: true });
     // Stored hidden=0, but it inherits the Hidden default, so it must not ship.
@@ -198,7 +198,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes(slug));
   });
 
-  test("a Hidden=false default reveals a use-defaults listing stored as hidden", async () => {
+  it("a Hidden=false default reveals a use-defaults listing stored as hidden", async () => {
     await settings.update.externalOrderEnabled(true);
     await settings.update.listingDefaults({ hidden: false });
     // Stored hidden=1, but the Hidden=No default makes it effectively visible.
@@ -213,7 +213,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     expectIncludesAll(body, ["const CATALOG", slug]);
   });
 
-  test("a Hidden=No default never reveals a renewal tier", async () => {
+  it("a Hidden=No default never reveals a renewal tier", async () => {
     await settings.update.externalOrderEnabled(true);
     await settings.update.listingDefaults({ hidden: false });
     // A renewal tier (months_per_unit > 0) is excluded from the inheriting set,
@@ -233,7 +233,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes(tier.slug));
   });
 
-  test("excludes a required child even when a Hidden=No default would reveal it", async () => {
+  it("excludes a required child even when a Hidden=No default would reveal it", async () => {
     await settings.update.externalOrderEnabled(true);
     await settings.update.listingDefaults({ hidden: false });
     const parent = await createTestListing({ name: "Parent" });
@@ -252,7 +252,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     assert(!body.includes(child.slug));
   });
 
-  test("caches the widget body so it is not re-read from disk per request", () => {
+  it("caches the widget body so it is not re-read from disk per request", () => {
     // The first call may or may not have already cached the body (test order is
     // not fixed), so assert the invariant directly: a *subsequent* call must
     // not hit the disk again. Without the cache, every call re-reads the file.
@@ -267,13 +267,13 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     }
   });
 
-  test("a non-/order.js path under the prefix is not handled (404)", async () => {
+  it("a non-/order.js path under the prefix is not handled (404)", async () => {
     await settings.update.externalOrderEnabled(true);
     const res = await handleRequest(mockRequest("/order.js/extra"));
     expect(res.status).toBe(404);
   });
 
-  test("allow-list echoes an allowed origin and serves the catalog", async () => {
+  it("allow-list echoes an allowed origin and serves the catalog", async () => {
     await settings.update.externalOrderEnabled(true);
     await settings.update.embedHosts("shop.example.com");
     await createTestListing({ name: "Allowed Workshop" });
@@ -287,7 +287,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     expectIncludesAll(body, ["const CATALOG", slug]);
   });
 
-  test("a disallowed origin gets no CORS header, no catalog, and no slugs", async () => {
+  it("a disallowed origin gets no CORS header, no catalog, and no slugs", async () => {
     await settings.update.externalOrderEnabled(true);
     await settings.update.embedHosts("shop.example.com");
     await createTestListing({ name: "Hidden From Evil" });

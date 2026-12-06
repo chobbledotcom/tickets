@@ -2,17 +2,17 @@
  *  assigns a site on booking can be neither the parent nor the child. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { edgeFieldError } from "#shared/listing-parents-rules.ts";
 import { edgeListing } from "./helpers.ts";
 
 describe("edgeFieldError > built-site plans", () => {
-  test("allows an edge where neither endpoint assigns a site", () => {
+  it("allows an edge where neither endpoint assigns a site", () => {
     expect(edgeFieldError(edgeListing(), edgeListing())).toBeNull();
   });
 
-  test("refuses a parent that assigns a site", () => {
+  it("refuses a parent that assigns a site", () => {
     expect(
       edgeFieldError(
         edgeListing({ assignBuiltSite: true, name: "Website Plan" }),
@@ -25,7 +25,7 @@ describe("edgeFieldError > built-site plans", () => {
     );
   });
 
-  test("refuses a child that assigns a site", () => {
+  it("refuses a child that assigns a site", () => {
     expect(
       edgeFieldError(
         edgeListing({ name: "Parent" }),
@@ -38,7 +38,7 @@ describe("edgeFieldError > built-site plans", () => {
     );
   });
 
-  test("the parent rule wins when both endpoints assign a site", () => {
+  it("the parent rule wins when both endpoints assign a site", () => {
     expect(
       edgeFieldError(
         edgeListing({ assignBuiltSite: true, name: "Plan Parent" }),
@@ -51,7 +51,7 @@ describe("edgeFieldError > built-site plans", () => {
     );
   });
 
-  test("the site-plan rules win over the daily and duration rules", () => {
+  it("the site-plan rules win over the daily and duration rules", () => {
     // The child is daily under a standard parent — a daily mismatch too — but
     // the site-plan rule is more fundamental, so its message is reported.
     expect(

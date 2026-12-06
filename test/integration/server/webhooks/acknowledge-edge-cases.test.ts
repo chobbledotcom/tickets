@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { singleItem, webhookMeta } from "#test-utils/factories.ts";
@@ -13,7 +13,7 @@ describeWithEnv(
   "server webhooks > acknowledging edge-case sessions",
   { db: true },
   () => {
-    test("acknowledges non-checkout listings", async () => {
+    it("acknowledges non-checkout listings", async () => {
       await setupStripe();
 
       await expectWebhookIgnored({
@@ -23,7 +23,7 @@ describeWithEnv(
       });
     });
 
-    test("acknowledges webhook with unrecognized session metadata", async () => {
+    it("acknowledges webhook with unrecognized session metadata", async () => {
       await setupStripe();
 
       // Returns 200 to prevent provider retries
@@ -37,7 +37,7 @@ describeWithEnv(
       );
     });
 
-    test("acknowledges unpaid checkout without processing", async () => {
+    it("acknowledges unpaid checkout without processing", async () => {
       const listing = await createStripeTestListing();
 
       await expectWebhookPending(
@@ -56,7 +56,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook handles non-checkout listing type by acknowledging", async () => {
+    it("webhook handles non-checkout listing type by acknowledging", async () => {
       await setupStripe();
 
       await expectWebhookIgnored({

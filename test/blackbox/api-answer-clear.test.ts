@@ -2,7 +2,7 @@
  * does on the Edit tab. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { addQuestion, fieldFor, openDiscos } from "#test/blackbox/discos.ts";
 import type { App } from "#test/blackbox/driver.ts";
@@ -26,7 +26,7 @@ const inputValue = (html: string, field: string) =>
   )?.[1];
 
 describeWithEnv("blank answers in the admin API", { db: true }, () => {
-  test("clears a listing answer, then a booking answer, with blank text", async () => {
+  it("clears a listing answer, then a booking answer, with blank text", async () => {
     const { api, discoA, owner } = await openDiscos();
     const line = await addQuestion(owner, "Listing note", "listing", discoA);
     const booking = await addQuestion(owner, "Booking note", "booking", discoA);

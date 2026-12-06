@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getNoteRows, getNotesFor } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { t } from "#i18n";
@@ -15,7 +15,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("admin > attendee notes routes", { db: true }, () => {
-  test("GET renders the add-note form for an existing attendee", async () => {
+  it("GET renders the add-note form for an existing attendee", async () => {
     const { attendee } = await setupAdminTest();
     const response = await adminGet(`/admin/attendee/${attendee.id}/note`);
     expect(response.status).toBe(200);
@@ -26,7 +26,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     ]);
   });
 
-  test("POST creates an owner note and returns to return_url", async () => {
+  it("POST creates an owner note and returns to return_url", async () => {
     const { attendee, listing } = await setupAdminTest();
     const returnUrl = `/admin/listing/${listing.id}`;
     const { response } = await adminFormPost(
@@ -47,7 +47,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     });
   });
 
-  test("POST with a blank note re-renders the form with an error and saves nothing", async () => {
+  it("POST with a blank note re-renders the form with an error and saves nothing", async () => {
     const { attendee } = await setupAdminTest();
     const { response } = await adminFormPost(
       `/admin/attendee/${attendee.id}/note`,
@@ -58,7 +58,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 
-  test("GET renders the are-you-sure delete page for a note", async () => {
+  it("GET renders the are-you-sure delete page for a note", async () => {
     const { attendee } = await setupAdminTest();
     await adminFormPost(`/admin/attendee/${attendee.id}/note`, {
       note: "deletable note",
@@ -75,7 +75,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     assert(!html.includes('name="confirmIdentifier"'));
   });
 
-  test("GET delete resolves the note's img#N reference", async () => {
+  it("GET delete resolves the note's img#N reference", async () => {
     const { attendee } = await setupAdminTest();
     const image = await makeImage("DeletePoster");
     await adminFormPost(`/admin/attendee/${attendee.id}/note`, {
@@ -93,7 +93,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("GET delete on a missing note is a 404", async () => {
+  it("GET delete on a missing note is a 404", async () => {
     const { attendee } = await setupAdminTest();
     const response = await adminGet(
       `/admin/attendee/${attendee.id}/note/424242/delete`,
@@ -101,7 +101,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     expect(response.status).toBe(404);
   });
 
-  test("POST delete removes the note and returns to return_url", async () => {
+  it("POST delete removes the note and returns to return_url", async () => {
     const { attendee, listing } = await setupAdminTest();
     await adminFormPost(`/admin/attendee/${attendee.id}/note`, {
       note: "to be deleted",
@@ -118,7 +118,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 
-  test("POST delete on a missing note is a 404", async () => {
+  it("POST delete on a missing note is a 404", async () => {
     const { attendee } = await setupAdminTest();
     const { response } = await adminFormPost(
       `/admin/attendee/${attendee.id}/note/424242/delete`,

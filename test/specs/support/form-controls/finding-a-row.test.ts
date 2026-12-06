@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
 
 describe("reading a list into its rows", () => {
@@ -27,7 +27,7 @@ describe("reading a list into its rows", () => {
     </table>
   `;
 
-  test("finds each row by the link that names it, in the order shown", () => {
+  it("finds each row by the link that names it, in the order shown", () => {
     expect(
       rowsOnList(PAGE, INTO_ONE).map(({ id, name, wayIn }) => ({
         id,
@@ -40,7 +40,7 @@ describe("reading a list into its rows", () => {
     ]);
   });
 
-  test("hands each row its own markup and nothing of its neighbours'", () => {
+  it("hands each row its own markup and nothing of its neighbours'", () => {
     const [confirmed, fish] = rowsOnList(PAGE, INTO_ONE);
     assertStringIncludes(confirmed!.row, "move-after");
     assert(!confirmed!.row.includes("badge"));
@@ -48,7 +48,7 @@ describe("reading a list into its rows", () => {
     assert(!fish!.row.includes("move-after"));
   });
 
-  test("does not read markup after the table as the last row's", () => {
+  it("does not read markup after the table as the last row's", () => {
     // The last row's markup ends at its own closing tag — an arrow rendered
     // after the table must not read as an arrow on that row.
     const page = `
@@ -60,7 +60,7 @@ describe("reading a list into its rows", () => {
     assert(!rowsOnList(page, INTO_ONE)[0]!.row.includes("move-before"));
   });
 
-  test("keeps a final row the page never closes, as a browser would", () => {
+  it("keeps a final row the page never closes, as a browser would", () => {
     // HTML lets a table's last row omit its closing tag — the row then runs
     // to the end of what was written, and its link still names it.
     const page = `<table><tr><td><a href="${LIST}/5">Open ended</a></td>`;
@@ -74,7 +74,7 @@ describe("reading a list into its rows", () => {
     ]);
   });
 
-  test("does not count a row whose link goes somewhere else", () => {
+  it("does not count a row whose link goes somewhere else", () => {
     const page = `
       <tr><td><a href="/admin/somewhere-else/3">Not one of these</a></td></tr>
       <tr><td><a href="${LIST}/3/edit">Deeper than a way in</a></td></tr>
@@ -82,7 +82,7 @@ describe("reading a list into its rows", () => {
     expect(rowsOnList(page, INTO_ONE)).toEqual([]);
   });
 
-  test("reads the name the way the page spells it, markup and all", () => {
+  it("reads the name the way the page spells it, markup and all", () => {
     const page = `<tr><td><a href="${LIST}/4"> <em>Spaced</em> out </a></td></tr>`;
     expect(rowsOnList(page, INTO_ONE)[0]!.name).toBe("Spaced out");
   });

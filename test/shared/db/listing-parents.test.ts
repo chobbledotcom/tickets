@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   anyNonStandaloneChild,
   edgeIncompatibilityAfterChange,
@@ -49,7 +49,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   ) => (await hydrateListingLinks(side, ids)).listingsByKey;
 
   describe("setChildIds / getChildIds", () => {
-    test("stores and returns a parent's children, ascending", async () => {
+    it("stores and returns a parent's children, ascending", async () => {
       const { parent, childA, childB } = await threeListings();
       await listingChildren.setIds(parent.id, [childB.id, childA.id]);
       expect(await listingChildren.getIds(parent.id)).toEqual(
@@ -57,19 +57,19 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       );
     });
 
-    test("returns an empty list for a parent with no children", async () => {
+    it("returns an empty list for a parent with no children", async () => {
       const { parent } = await threeListings();
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
-    test("replaces the previous set (diff-save)", async () => {
+    it("replaces the previous set (diff-save)", async () => {
       const { parent, childA, childB } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       await listingChildren.setIds(parent.id, [childB.id]);
       expect(await listingChildren.getIds(parent.id)).toEqual([childB.id]);
     });
 
-    test("dedupes a repeated child id to a single edge", async () => {
+    it("dedupes a repeated child id to a single edge", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [
         childA.id,
@@ -81,7 +81,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(await listingParents.getIds(childA.id)).toEqual([parent.id]);
     });
 
-    test("an empty set clears all children", async () => {
+    it("an empty set clears all children", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       await listingChildren.setIds(parent.id, []);
@@ -90,13 +90,13 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("listingParents", () => {
-    test("reverse lookup returns the parent ids a child is offered under", async () => {
+    it("reverse lookup returns the parent ids a child is offered under", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       expect(await listingParents.getIds(childA.id)).toEqual([parent.id]);
     });
 
-    test("returns a child's parent ids ascending regardless of link order", async () => {
+    it("returns a child's parent ids ascending regardless of link order", async () => {
       const { parent, childA } = await threeListings();
       const parent2 = await createTestListing({ name: "Base unit 2" });
       // Link the higher-id parent first so insert order is descending.
@@ -106,7 +106,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       );
     });
 
-    test("hydrates the parent listings of a child", async () => {
+    it("hydrates the parent listings of a child", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       const parents =
@@ -116,7 +116,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(parents.map((p) => p.name)).toEqual(["Base unit"]);
     });
 
-    test("returns an empty array when the child has no parents", async () => {
+    it("returns an empty array when the child has no parents", async () => {
       const { childA } = await threeListings();
       expect(
         (await hydratedListings(listingParents, [childA.id])).get(childA.id) ??
@@ -124,7 +124,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("rejects parent edges whose listing no longer exists", async () => {
+    it("rejects parent edges whose listing no longer exists", async () => {
       const { childA } = await threeListings();
       const missingParentId = childA.id + 100_000;
       await listingChildren.setIds(missingParentId, [childA.id]);
@@ -136,7 +136,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("listingParents.getIdsByKeys", () => {
-    test("returns the subset of ids that are children of some parent", async () => {
+    it("returns the subset of ids that are children of some parent", async () => {
       const { parent, childA, childB } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       const result = await listingParents.getIdsByKeys([
@@ -149,11 +149,11 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(result.get(childB.id)).toEqual([]);
     });
 
-    test("returns an empty set for an empty input (no query)", async () => {
+    it("returns an empty set for an empty input (no query)", async () => {
       expect(await listingParents.getIdsByKeys([])).toEqual(new Map());
     });
 
-    test("finds a child from a single-id lookup", async () => {
+    it("finds a child from a single-id lookup", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       expect(await listingParents.getIdsByKeys([childA.id])).toEqual(
@@ -162,7 +162,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
     });
   });
 
-  test("listingIdsWithLinks keeps exactly the keys with linked ids", () => {
+  it("listingIdsWithLinks keeps exactly the keys with linked ids", () => {
     expect(
       listingIdsWithLinks(
         new Map([
@@ -174,7 +174,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("anyNonStandaloneChild", () => {
-    test("is true with exactly one plain (non-standalone) child", async () => {
+    it("is true with exactly one plain (non-standalone) child", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       expect(await anyNonStandaloneChild([childA.id])).toBe(true);
@@ -182,7 +182,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("firstTouchingEdgeError", () => {
-    test("walks child edges as parent, then parent edges as child", async () => {
+    it("walks child edges as parent, then parent edges as child", async () => {
       // The traversal contract: the saved listing is fixed on one side of each
       // edge, children first. Callers branch on `self`, so the labels and the
       // order are the behavior.
@@ -202,7 +202,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       ]);
     });
 
-    test("reads edge ids without loading listing rows", async () => {
+    it("reads edge ids without loading listing rows", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       const queries = await withRequestContext(async () => {
@@ -217,7 +217,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("hydrateListingLinks", () => {
-    test("keeps linked rows ordered but omits empty requested keys", async () => {
+    it("keeps linked rows ordered but omits empty requested keys", async () => {
       const { parent, childA, childB } = await threeListings();
       const emptyParent = await createTestListing({ name: "Empty parent" });
       await listingChildren.setIds(parent.id, [childB.id, childA.id]);
@@ -240,7 +240,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       );
     });
 
-    test("rejects a link whose listing is missing", async () => {
+    it("rejects a link whose listing is missing", async () => {
       const { parent, childA } = await threeListings();
       const missingChildId = childA.id + 100_000;
       await listingChildren.setIds(parent.id, [missingChildId]);
@@ -251,7 +251,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("hydrated listingChildren", () => {
-    test("groups hydrated children by parent, preserving child-id order", async () => {
+    it("groups hydrated children by parent, preserving child-id order", async () => {
       const { parent, childA, childB } = await threeListings();
       await listingChildren.setIds(parent.id, [childB.id, childA.id]);
       const map = await hydratedListings(listingChildren, [parent.id]);
@@ -261,7 +261,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       );
     });
 
-    test("loads several parents in one call (no N+1)", async () => {
+    it("loads several parents in one call (no N+1)", async () => {
       const { parent, childA, childB } = await threeListings();
       const parent2 = await createTestListing({ name: "Base unit 2" });
       await listingChildren.setIds(parent.id, [childA.id]);
@@ -275,7 +275,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(map.get(parent2.id)?.map((c) => c.id)).toEqual([childB.id]);
     });
 
-    test("omits parents with no children and returns empty for empty input", async () => {
+    it("omits parents with no children and returns empty for empty input", async () => {
       const { parent } = await threeListings();
       expect((await hydratedListings(listingChildren, [parent.id])).size).toBe(
         0,
@@ -283,7 +283,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect((await hydratedListings(listingChildren, [])).size).toBe(0);
     });
 
-    test("rejects a child edge whose listing no longer exists", async () => {
+    it("rejects a child edge whose listing no longer exists", async () => {
       const { parent, childA } = await threeListings();
       const missingChildId = childA.id + 100_000;
       await listingChildren.setIds(parent.id, [childA.id, missingChildId]);
@@ -294,7 +294,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("hydrated listingParents", () => {
-    test("groups hydrated parents by child, preserving parent-id order", async () => {
+    it("groups hydrated parents by child, preserving parent-id order", async () => {
       const { parent, childA } = await threeListings();
       const parent2 = await createTestListing({ name: "Base unit 2" });
       await linkChildToParents(childA.id, [parent.id, parent2.id]);
@@ -304,7 +304,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       );
     });
 
-    test("omits children with no parents and returns empty for empty input", async () => {
+    it("omits children with no parents and returns empty for empty input", async () => {
       const { childA } = await threeListings();
       expect((await hydratedListings(listingParents, [childA.id])).size).toBe(
         0,
@@ -312,7 +312,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect((await hydratedListings(listingParents, [])).size).toBe(0);
     });
 
-    test("rejects a parent edge whose listing no longer exists", async () => {
+    it("rejects a parent edge whose listing no longer exists", async () => {
       const { parent, childA } = await threeListings();
       const missingParentId = childA.id + 100_000;
       await linkChildToParents(childA.id, [parent.id, missingParentId]);
@@ -323,18 +323,18 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("edgeIncompatibilityAfterChange", () => {
-    test("returns null when the listing has no edges", async () => {
+    it("returns null when the listing has no edges", async () => {
       const { parent } = await threeListings();
       expect(await edgeIncompatibilityAfterChange(edge(parent.id))).toBeNull();
     });
 
-    test("returns null when every touching edge stays compatible", async () => {
+    it("returns null when every touching edge stays compatible", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       expect(await edgeIncompatibilityAfterChange(edge(parent.id))).toBeNull();
     });
 
-    test("flags a change that breaks the listing as a parent", async () => {
+    it("flags a change that breaks the listing as a parent", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       const error = await edgeIncompatibilityAfterChange(
@@ -343,7 +343,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(error).not.toBeNull();
     });
 
-    test("flags a change that breaks the listing as a child", async () => {
+    it("flags a change that breaks the listing as a child", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       const error = await edgeIncompatibilityAfterChange(
@@ -352,7 +352,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(error).not.toBeNull();
     });
 
-    test("keeps a parent-side edit on the parent side of the edge", async () => {
+    it("keeps a parent-side edit on the parent side of the edge", async () => {
       // A standard child under a daily parent is compatible ("a one-off fee or
       // merch add-on under a multi-day base"), but a daily child under a
       // standard parent is an error. Editing the PARENT to daily must stay
@@ -367,7 +367,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       expect(error).toBeNull();
     });
 
-    test("validates the edited listing on its own side of the edge", async () => {
+    it("validates the edited listing on its own side of the edge", async () => {
       // The two cases above break symmetrically (a renewal tier is rejected on
       // either side), so they pass even if the parent/child arguments are
       // swapped. This pins the *direction*: editing the child into a daily
@@ -387,7 +387,7 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
       );
     });
 
-    test("rejects edges whose opposite endpoint no longer exists", async () => {
+    it("rejects edges whose opposite endpoint no longer exists", async () => {
       const { childA } = await threeListings();
       const missing = childA.id + 100_000;
       // An edge pointing at a missing child, and one pointing at a missing parent.
@@ -400,14 +400,14 @@ describeWithEnv("db > listing-parents", { db: true }, () => {
   });
 
   describe("deleteListing cleanup", () => {
-    test("removes edges where the deleted listing is the parent", async () => {
+    it("removes edges where the deleted listing is the parent", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       await deleteListing(parent.id);
       expect(await listingParents.getIds(childA.id)).toEqual([]);
     });
 
-    test("removes edges where the deleted listing is the child", async () => {
+    it("removes edges where the deleted listing is the child", async () => {
       const { parent, childA } = await threeListings();
       await listingChildren.setIds(parent.id, [childA.id]);
       await deleteListing(childA.id);

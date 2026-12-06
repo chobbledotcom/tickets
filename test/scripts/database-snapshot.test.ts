@@ -1,7 +1,7 @@
 import { createClient } from "@libsql/client";
 import { expect } from "@std/expect";
 import { join, toFileUrl } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import {
   createDatabaseSnapshot,
@@ -11,7 +11,7 @@ import { verifyTursoUploadFile } from "#scripts/turso-migration-file.ts";
 import { directoryNames, withTempDir } from "#test-utils/files.ts";
 
 describe("database snapshot", () => {
-  test("publishes a complete SQLite database", () =>
+  it("publishes a complete SQLite database", () =>
     withTempDir(async (dir) => {
       const sourceDirectory = join(dir, "source");
       await Deno.mkdir(sourceDirectory);

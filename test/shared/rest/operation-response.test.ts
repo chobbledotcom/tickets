@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { operationResponse } from "#shared/rest/operation-response.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -12,7 +12,7 @@ const renderError = (error: string) =>
   new Response(`refused: ${error}`, { status: 400 });
 
 describeWithEnv("the write operation response", { db: true }, () => {
-  test("a success runs the success path with the result", async () => {
+  it("a success runs the success path with the result", async () => {
     const answer = await operationResponse(
       { id: 4, ok: true as const },
       (result) => `saved ${result.id}`,
@@ -22,7 +22,7 @@ describeWithEnv("the write operation response", { db: true }, () => {
     expect(answer).toBe("saved 4");
   });
 
-  test("a refusal renders its message", async () => {
+  it("a refusal renders its message", async () => {
     const answer = await operationResponse(
       { error: "Name taken", ok: false },
       () => "saved",
@@ -36,7 +36,7 @@ describeWithEnv("the write operation response", { db: true }, () => {
     ]);
   });
 
-  test("a missing row answers the not-found page", async () => {
+  it("a missing row answers the not-found page", async () => {
     const answer = await operationResponse(
       { notFound: true, ok: false },
       () => "saved",

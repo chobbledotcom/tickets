@@ -1,6 +1,6 @@
 import { createClient } from "@libsql/client";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createTestDbClient } from "#test-utils/db-client.ts";
 import { tempDir } from "#test-utils/files.ts";
@@ -81,7 +81,7 @@ describe("test database client", () => {
   ];
 
   for (const settingsCase of speedSettingCases) {
-    test(settingsCase.name, async () => {
+    it(settingsCase.name, async () => {
       using opened = await settingsCase.open();
       expect(await speedSettings(opened.client)).toEqual({
         journalMode: "memory",
@@ -90,7 +90,7 @@ describe("test database client", () => {
     });
   }
 
-  test("still reads and writes normally after a transaction", async () => {
+  it("still reads and writes normally after a transaction", async () => {
     using opened = await openClientAfterCommittedWrite(7);
     await opened.client.execute(sql`INSERT INTO counters (value) VALUES (11)`);
 
@@ -100,7 +100,7 @@ describe("test database client", () => {
     expect(result.rows.map((row) => row.value)).toEqual([7, 11]);
   });
 
-  test("frees abandoned connections when a write loses the lock", async () => {
+  it("frees abandoned connections when a write loses the lock", async () => {
     using opened = await openClient();
     const { client } = opened;
     await client.execute(sql`CREATE TABLE counters (value INTEGER)`);
@@ -122,7 +122,7 @@ describe("test database client", () => {
     }
   });
 
-  test("leaves failures that are not lock contention alone", async () => {
+  it("leaves failures that are not lock contention alone", async () => {
     using opened = await openClient();
     using gc = countGcCalls();
     await expect(

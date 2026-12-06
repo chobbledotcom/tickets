@@ -7,7 +7,7 @@
 
 import { assertEquals } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   openCheckoutBundle,
   rewriteCheckoutBundle,
@@ -280,7 +280,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
   const errors = setupErrorSpy();
 
-  test("keeps booking text inside the sealed order until settlement", async () => {
+  it("keeps booking text inside the sealed order until settlement", async () => {
     const shop = await open();
     const { checkout, texts } = await checkOutWithNote(shop, [
       "booking",
@@ -340,7 +340,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   });
 
   for (const [name, rejected] of REJECTED) {
-    test(name, async () => {
+    it(name, async () => {
       const shop = await open();
       const { checkout } = await checkOutWithNote(shop);
       const held = await stored(checkout);
@@ -369,7 +369,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   }
 
   for (const [name, interruption] of INTERRUPTED) {
-    test(name, async () => {
+    it(name, async () => {
       const { checkout, opened } = await checkedOut();
       using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
       const malformed = () =>
@@ -391,7 +391,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   }
 
   for (const [name, outcome] of OUTCOMES) {
-    test(name, async () => {
+    it(name, async () => {
       const { checkout, opened } = await checkedOut();
       await outcome.before?.(opened, checkout);
       using _env = withEnv(
@@ -417,7 +417,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     });
   }
 
-  test("the receipt keeps the order's own thank-you link, and the return page offers it", async () => {
+  it("the receipt keeps the order's own thank-you link, and the return page offers it", async () => {
     const { checkout, opened } = await checkedOut();
     await rewriteCheckoutBundle(tokenOf(checkout), {
       ...orderOf(opened),
@@ -438,7 +438,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     expect(page.html).not.toContain(THANK_YOU_URL);
   });
 
-  test("the return page after the webhook booked still offers the listing's thank-you link", async () => {
+  it("the return page after the webhook booked still offers the listing's thank-you link", async () => {
     const { checkout, opened } = await checkedOut();
     await deliverPayment(opened, checkout);
 

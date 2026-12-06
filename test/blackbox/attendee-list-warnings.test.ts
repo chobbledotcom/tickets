@@ -3,7 +3,7 @@
  * wrong. The summary covers the whole booking of each attendee. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   addGlowPack,
   book,
@@ -57,7 +57,7 @@ describeWithEnv(
   { db: true },
   () => {
     for (const [list, path, summary] of LIST_PAGES) {
-      test(`${list} names each attendee with warnings, and what is wrong`, async () => {
+      it(`${list} names each attendee with warnings, and what is wrong`, async () => {
         const shop = await bookedThree();
         await setQuantity(shop, 2);
 
@@ -66,7 +66,7 @@ describeWithEnv(
         expect(page).toContain(`${summary} PTA Parent ${hidden(1)}`);
       });
 
-      test(`${list} shows no warnings summary when no attendee has one`, async () => {
+      it(`${list} shows no warnings summary when no attendee has one`, async () => {
         const shop = await bookedThree();
 
         const page = textOf((await shop.owner.get(path(shop))).html);
@@ -75,7 +75,7 @@ describeWithEnv(
       });
     }
 
-    test("the listing warning summary names an attendee whatever the check-in choice shows", async () => {
+    it("the listing warning summary names an attendee whatever the check-in choice shows", async () => {
       const shop = await bookedThree();
       await setQuantity(shop, 2);
 
@@ -86,7 +86,7 @@ describeWithEnv(
       );
     });
 
-    test("a listing's warning summary names a warning about another listing in the booking", async () => {
+    it("a listing's warning summary names a warning about another listing in the booking", async () => {
       const shop = await openDiscos();
       await book(shop, [1, 1], {});
 
@@ -97,7 +97,7 @@ describeWithEnv(
       );
     });
 
-    test("a listing's warning summary names only the attendees of the chosen date", async () => {
+    it("a listing's warning summary names only the attendees of the chosen date", async () => {
       const shop = await openDiscos();
       const fair = await addListing(shop.api, {
         listing_type: "daily",
@@ -123,7 +123,7 @@ describeWithEnv(
       expect(firstDay).not.toContain("Day Two Buyer");
     });
 
-    test("a listing's warning summary names an attendee under Failed Payments", async () => {
+    it("a listing's warning summary names an attendee under Failed Payments", async () => {
       const shop = await openDiscos();
       const paid = await addListing(shop.api, {
         max_attendees: 10,

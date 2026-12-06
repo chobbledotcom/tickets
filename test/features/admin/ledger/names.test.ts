@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hasLedgerName } from "#routes/admin/ledger/names.ts";
 
-test("cost accounts use their listing name", () => {
+it("cost accounts use their listing name", () => {
   const names = {
     attendees: {
       kinds: new Map<number, string>(),

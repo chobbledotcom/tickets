@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { sessionCookie } from "#test/specs/support/evidence.ts";
 
@@ -8,7 +8,7 @@ const browserWithCookies = (cookies: ReadonlyMap<string, string>) => ({
 });
 
 describe("sessionCookie", () => {
-  test("returns only the configured admin session cookie", () => {
+  it("returns only the configured admin session cookie", () => {
     const name = getSessionCookieName();
 
     expect(
@@ -23,7 +23,7 @@ describe("sessionCookie", () => {
     ).toBe(`${name}=editor-session`);
   });
 
-  test("refuses a browser without an admin session cookie", () => {
+  it("refuses a browser without an admin session cookie", () => {
     expect(() => sessionCookie(browserWithCookies(new Map()))).toThrow(
       "The browser has no admin session cookie",
     );

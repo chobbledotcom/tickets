@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -56,7 +56,7 @@ const storePlanInGroup = async (
 };
 
 describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
-  test("refuses a join into a group that holds a built-site plan", async () => {
+  it("refuses a join into a group that holds a built-site plan", async () => {
     const group = await createTestGroup({ name: "Plan Day" });
     await storePlanInGroup("Legacy Plan", group.id);
 
@@ -73,7 +73,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await expectNoListing("Plan Joiner");
   });
 
-  test("refuses a stored parent that is already a child", async () => {
+  it("refuses a stored parent that is already a child", async () => {
     const top = await createTestListing({ name: "Stored Top" });
     const mid = await createTestListing({ name: "Stored Mid" });
     await listingParents.setIds(mid.id, [top.id]);
@@ -91,7 +91,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await expectNoListing("Stored Kid");
   });
 
-  test("refuses a parent the document itself makes a child", async () => {
+  it("refuses a parent the document itself makes a child", async () => {
     await createTestListing({ name: "Doc Top" });
 
     const result = await importCatalog({
@@ -117,7 +117,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await expectNoListing("Doc Kid");
   });
 
-  test("refuses a child whose group add-on cannot reach its parent", async () => {
+  it("refuses a child whose group add-on cannot reach its parent", async () => {
     const group = await createTestGroup({ name: "Extra Day" });
     const otherGroup = await createTestGroup({ name: "Extra Night" });
     await createTestListing({ name: "Add-on Top" });
@@ -138,7 +138,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await expectNoListing("Add-on Kid");
   });
 
-  test("refuses a child whose planned parent stays outside the add-on group", async () => {
+  it("refuses a child whose planned parent stays outside the add-on group", async () => {
     const group = await createTestGroup({ name: "Solo Day" });
     await optInAddOnForGroups("Solo Extra", [group.id]);
 
@@ -165,7 +165,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await expectNoListing("Outside Kid");
   });
 
-  test("accepts the child when the stored parent joins the group too", async () => {
+  it("accepts the child when the stored parent joins the group too", async () => {
     const group = await createTestGroup({ name: "Shared Day" });
     const parent = await createTestListing({ name: "Shared Top" });
     await assignListingsToGroup([parent.id], group.id);
@@ -185,7 +185,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     expect(await listingParents.getIds(kidId.id)).toEqual([parent.id]);
   });
 
-  test("accepts the child when the planned parent joins the site group too", async () => {
+  it("accepts the child when the planned parent joins the site group too", async () => {
     const group = await createTestGroup({ name: "Planned Day" });
     await optInAddOnForGroups("Planned Extra", [group.id]);
 
@@ -216,7 +216,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     expect(await listingParents.getIds(kidId.id)).toEqual([topId.id]);
   });
 
-  test("accepts a child that keeps its own booking page", async () => {
+  it("accepts a child that keeps its own booking page", async () => {
     const group = await createTestGroup({ name: "Alone Day" });
     await createTestListing({ name: "Alone Top" });
     await optInAddOnForGroups("Alone Extra", [group.id]);

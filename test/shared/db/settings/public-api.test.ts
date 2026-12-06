@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { TEMPLATE_KEYS } from "#db/settings/apply.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("db > settings public API", { db: true }, () => {
-  test("reports absent provider credentials as not configured", () => {
+  it("reports absent provider credentials as not configured", () => {
     settings.setForTest({
       address_lookup_api_key: "",
       email_api_key: "",
@@ -32,13 +32,13 @@ describeWithEnv("db > settings public API", { db: true }, () => {
     });
   });
 
-  test("returns the stored listings calendar grouping", () => {
+  it("returns the stored listings calendar grouping", () => {
     settings.setForTest({ calendar_feeds_group_by: "listings" });
 
     expect(settings.calendarFeedsGroupBy).toBe("listings");
   });
 
-  test("reads a stored calendar grouping it does not know as attendees", async () => {
+  it("reads a stored calendar grouping it does not know as attendees", async () => {
     await settings.setRaw("calendar_feeds_group_by", "listings");
     settings.invalidateCache();
     await settings.loadKeys(["calendar_feeds_group_by"]);
@@ -54,13 +54,13 @@ describeWithEnv("db > settings public API", { db: true }, () => {
     const templateKey = TEMPLATE_KEYS["confirmation:subject"];
     const subject = "Your updated ticket";
 
-    test("updates the current snapshot", async () => {
+    it("updates the current snapshot", async () => {
       await settings.update.email.template("confirmation", "subject", subject);
 
       expect(settings.email.template("confirmation", "subject")).toBe(subject);
     });
 
-    test("persists an encrypted template", async () => {
+    it("persists an encrypted template", async () => {
       await settings.update.email.template("confirmation", "subject", subject);
       settings.invalidateCache();
       await settings.loadKeys([templateKey]);
@@ -73,13 +73,13 @@ describeWithEnv("db > settings public API", { db: true }, () => {
   describe("listing defaults", () => {
     const defaults = { hidden: true, minimumDaysBefore: 4 } as const;
 
-    test("updates the current snapshot", async () => {
+    it("updates the current snapshot", async () => {
       await settings.update.listingDefaults(defaults);
 
       expect(settings.listingDefaults).toEqual(defaults);
     });
 
-    test("persists encrypted defaults", async () => {
+    it("persists encrypted defaults", async () => {
       await settings.update.listingDefaults(defaults);
       settings.invalidateCache();
       await settings.loadKeys([CONFIG_KEYS.LISTING_DEFAULTS]);

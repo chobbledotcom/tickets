@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll, queryOne } from "#db/client.ts";
 import { createSystemNote, getNotesFor } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
@@ -26,7 +26,7 @@ const expectNoVisibleConfirmation = async (
 };
 
 describeWithEnv("admin refunds > confirmation", { db: true }, () => {
-  test("rejects a confirmation with no returned payment", async () => {
+  it("rejects a confirmation with no returned payment", async () => {
     const refund = await setupConfirmation();
 
     await expect(
@@ -34,7 +34,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     ).rejects.toThrow("A refund confirmation needs at least one payment");
   });
 
-  test("rejects a returned payment with no blind identity", async () => {
+  it("rejects a returned payment with no blind identity", async () => {
     const refund = await setupConfirmation();
 
     await expect(
@@ -50,7 +50,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     expect(await getAttendeeActivityLog(refund.attendee.id)).toEqual([]);
   });
 
-  test("writes activity and one confirmation for one reference set", async () => {
+  it("writes activity and one confirmation for one reference set", async () => {
     const refund = await setupConfirmation();
     const target = attendeeNotes(refund.attendee.id);
     await createSystemNote(target, "A separate historical payment note.");
@@ -85,7 +85,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     assert(!stored.identity.includes(refund.reference.reference));
   });
 
-  test("serialises concurrent replay and canonicalises duplicate references", async () => {
+  it("serialises concurrent replay and canonicalises duplicate references", async () => {
     const refund = await setupConfirmation([
       DEFAULT_PAYMENT,
       {
@@ -142,7 +142,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     ).toHaveLength(1);
   });
 
-  test("rolls the replay identity and every visible effect back together", async () => {
+  it("rolls the replay identity and every visible effect back together", async () => {
     const refund = await setupConfirmation();
     await execute(
       sql`CREATE TRIGGER fail_refund_confirmation_activity
@@ -167,7 +167,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     await expectNoVisibleConfirmation(refund.attendee.id, refund.privateKey);
   });
 
-  test("writes nothing after the exact claim has gone", async () => {
+  it("writes nothing after the exact claim has gone", async () => {
     const refund = await setupConfirmation();
     await releaseClaimRows(refund.claim, [refund.sessionId]);
 
@@ -179,7 +179,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     await expectNoVisibleConfirmation(refund.attendee.id, refund.privateKey);
   });
 
-  test("does not open unrelated history for a current payment", async () => {
+  it("does not open unrelated history for a current payment", async () => {
     const refund = await setupConfirmation();
     await execute(
       sql`INSERT INTO activity_log

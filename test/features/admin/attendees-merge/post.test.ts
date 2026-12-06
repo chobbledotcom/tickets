@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -71,7 +71,7 @@ const expectMoneyDecisionMerge = async (
 
 describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
   describe("POST /admin/attendees/:attendeeId/merge", () => {
-    test("rejects missing sourceToken", async () => {
+    it("rejects missing sourceToken", async () => {
       const { attendee } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },
       });
@@ -83,7 +83,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       expectFlash(response, "Source token is required", false);
     });
 
-    test("rejects invalid source token", async () => {
+    it("rejects invalid source token", async () => {
       const { attendee } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },
       });
@@ -95,7 +95,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       expectFlash(response, "Order token not found", false);
     });
 
-    test("rejects self-merge", async () => {
+    it("rejects self-merge", async () => {
       const { attendee, token } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },
       });
@@ -107,7 +107,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       expectFlash(response, "Cannot merge a customer with themselves", false);
     });
 
-    test("a merge that adopts the source's email re-homes Previous bookings", async () => {
+    it("a merge that adopts the source's email re-homes Previous bookings", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "MergeTok",
@@ -153,7 +153,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       assert(!after.includes(`/admin/attendees/${source.id}`));
     });
 
-    test("merges source listings into target and deletes source", async () => {
+    it("merges source listings into target and deletes source", async () => {
       const [listing1, listing2] = await createNamedListingPair(
         ["Listing One", "Listing Two"],
         { maxAttendees: 10 },
@@ -205,7 +205,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       expect(listingIds).toEqual([listing1.id, listing2.id].sort());
     });
 
-    test("keeps target PII when no source fields selected", async () => {
+    it("keeps target PII when no source fields selected", async () => {
       const { target, sourceToken } = await mergePair({
         source: { phone: "555-9999" },
         target: { phone: "555-1111" },
@@ -221,7 +221,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       await expectHtmlResponse(getPage, 200, "Jane Doe", "jane@example.com");
     });
 
-    test("takes source PII fields when selected", async () => {
+    it("takes source PII fields when selected", async () => {
       const { target, sourceToken } = await mergePair({
         source: {
           address: "123 Source St",
@@ -259,7 +259,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       );
     });
 
-    test("skips conflicting listing booking during merge", async () => {
+    it("skips conflicting listing booking during merge", async () => {
       const { listing1, target, source, sourceToken } = await mergePair({
         sameListing: true,
       });
@@ -298,12 +298,12 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) skipped. 1 payment(s) written off",
       ],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         await expectMoneyDecisionMerge(money, paymentId, flash, log);
       });
     }
 
-    test('POST merge joins multiple validation errors with "; "', async () => {
+    it('POST merge joins multiple validation errors with "; "', async () => {
       const [listing1, listing2] = await createNamedListingPair(["L1", "L2"], {
         maxAttendees: 10,
         unitPrice: 500,

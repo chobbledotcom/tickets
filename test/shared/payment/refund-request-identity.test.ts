@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import {
   refundCallbackReplayIndex,
@@ -18,7 +18,7 @@ const reference = (
 describe("refund request identity", () => {
   beforeAll(setupTestEncryptionKey);
 
-  test("is stable only for the same provider charge and generation", async () => {
+  it("is stable only for the same provider charge and generation", async () => {
     const first = await refundRequestIdentityIndex(reference("stripe"), 2);
     expect(await refundRequestIdentityIndex(reference("stripe"), 2)).toBe(
       first,
@@ -31,13 +31,13 @@ describe("refund request identity", () => {
     );
   });
 
-  test("refuses an invalid generation before hashing", () => {
+  it("refuses an invalid generation before hashing", () => {
     expect(() => refundRequestIdentityIndex(reference("stripe"), 0)).toThrow(
       "Refund generation must be a positive safe integer",
     );
   });
 
-  test("keeps callback replay identity stable and provider-qualified", async () => {
+  it("keeps callback replay identity stable and provider-qualified", async () => {
     const stripe = await refundCallbackReplayIndex("stripe", "session-one");
     expect(await refundCallbackReplayIndex("stripe", "session-one")).toBe(
       stripe,
@@ -47,7 +47,7 @@ describe("refund request identity", () => {
     );
   });
 
-  test("refuses a blank callback session identity", () => {
+  it("refuses a blank callback session identity", () => {
     expect(() => refundCallbackReplayIndex("sumup", "  ")).toThrow(
       "Refund callback session id must not be blank",
     );

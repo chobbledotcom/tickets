@@ -10,7 +10,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { requiredMapValue } from "#fp";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
@@ -41,7 +41,7 @@ describe("admin route manifest", () => {
     routesByArea = await loadAreaRoutes();
   });
 
-  test("every route falls under /admin and a segment its area declares", () => {
+  it("every route falls under /admin and a segment its area declares", () => {
     for (const [area, routes] of routesByArea) {
       for (const route of routes) {
         const [method, path] = routeParts(route);
@@ -62,7 +62,7 @@ describe("admin route manifest", () => {
     }
   });
 
-  test("every declared segment serves at least one of its area's routes", () => {
+  it("every declared segment serves at least one of its area's routes", () => {
     for (const [name, segments] of Object.entries(ADMIN_SURFACE.areas)) {
       const served = routesByArea
         .get(name)!
@@ -77,7 +77,7 @@ describe("admin route manifest", () => {
     }
   });
 
-  test("method/path pairs are unique", () => {
+  it("method/path pairs are unique", () => {
     const routes = new Set<string>();
     for (const areaRoutes of routesByArea.values()) {
       for (const route of areaRoutes) {
@@ -87,7 +87,7 @@ describe("admin route manifest", () => {
     }
   });
 
-  test("every UI destination is served by a route in its area", () => {
+  it("every UI destination is served by a route in its area", () => {
     // A view is a page: a GET route in its area must answer it. A write is
     // served by its own write route, or — for a write that is really a form
     // page (a new/edit form, an Actions tab) — by the GET route it sits
@@ -108,7 +108,7 @@ describe("admin route manifest", () => {
     }
   });
 
-  test("every GET route has a destination saying who may reach it", () => {
+  it("every GET route has a destination saying who may reach it", () => {
     // The other way round from the check above, and what keeps the surface
     // complete: a page nobody declared is a page the role matrix never asks,
     // and a link the read-only gate and the nav both reason about wrongly.
@@ -126,7 +126,7 @@ describe("admin route manifest", () => {
     expect(undeclared).toEqual([]);
   });
 
-  test("guide message ownership rejects an undeclared segment", () => {
+  it("guide message ownership rejects an undeclared segment", () => {
     expect(() => ADMIN_AREA_LOADERS.guide.messageGroupsFor("unknown")).toThrow(
       'No message groups declared for admin segment "unknown"',
     );

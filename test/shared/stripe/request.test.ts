@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
 import {
@@ -70,13 +70,13 @@ const expectTwoCountedCheckoutAttempts = async (
 };
 
 describe("Stripe request transport", () => {
-  test("keeps the production API version and retry limits explicit", () => {
+  it("keeps the production API version and retry limits explicit", () => {
     expect(STRIPE_API_VERSION).toBe("2026-04-22.dahlia");
     expect(STRIPE_MAX_NETWORK_RETRIES).toBe(2);
     expect(REFUND_NETWORK_RETRIES.stripe).toBe(0);
   });
 
-  test("refund reads and sends can disable the client's automatic retries", async () => {
+  it("refund reads and sends can disable the client's automatic retries", async () => {
     const busy = () =>
       Response.json({ error: { message: "try again" } }, { status: 500 });
 
@@ -104,7 +104,7 @@ describe("Stripe request transport", () => {
     expect(attempts).toBe(2);
   });
 
-  test("sends versioned nested form requests with bearer authentication", async () => {
+  it("sends versioned nested form requests with bearer authentication", async () => {
     const sent = await withStripeWire(
       [() => Response.json(stripeCheckoutSession())],
       async (client, wire) => {
@@ -129,7 +129,7 @@ describe("Stripe request transport", () => {
     expect(headers.has("idempotency-key")).toBe(false);
   });
 
-  test("reuses one idempotency key and body across an instant retry", async () => {
+  it("reuses one idempotency key and body across an instant retry", async () => {
     const wire = await retriedCheckout(new Response("busy", { status: 500 }));
 
     expect(wire.bodies).toHaveLength(2);
@@ -138,19 +138,19 @@ describe("Stripe request transport", () => {
     expect(wire.waits).toEqual([500]);
   });
 
-  test("counts every Stripe retry against the shared request budget", async () => {
+  it("counts every Stripe retry against the shared request budget", async () => {
     await expectTwoCountedCheckoutAttempts(
       new Response("busy", { status: 500 }),
     );
   });
 
-  test("counts a rejected Stripe transport before retrying", async () => {
+  it("counts a rejected Stripe transport before retrying", async () => {
     await expectTwoCountedCheckoutAttempts(
       new TypeError("network unavailable"),
     );
   });
 
-  test("blocks Stripe before transport when no external allowance remains", async () => {
+  it("blocks Stripe before transport when no external allowance remains", async () => {
     const sent = await withStripeWire(
       [() => Response.json({ livemode: false })],
       async (client, wire) => {
@@ -171,7 +171,7 @@ describe("Stripe request transport", () => {
     expect(sent).toBe(0);
   });
 
-  test("reuses the POST body and idempotency key after a response body read failure", async () => {
+  it("reuses the POST body and idempotency key after a response body read failure", async () => {
     const wire = await retriedCheckout(
       unreadableResponse(new TypeError("body disconnected")),
     );
@@ -183,7 +183,7 @@ describe("Stripe request transport", () => {
     expect(wire.waits).toEqual([500]);
   });
 
-  test("uses a different idempotency key for each POST operation", async () => {
+  it("uses a different idempotency key for each POST operation", async () => {
     const keys = await withStripeWire(
       [() => Response.json(stripeCheckoutSession())],
       async (client, wire) => {
@@ -202,7 +202,7 @@ describe("Stripe request transport", () => {
     expect(keys[0]).not.toBe(keys[1]);
   });
 
-  test("adds an idempotency key when exactly one retry is allowed", async () => {
+  it("adds an idempotency key when exactly one retry is allowed", async () => {
     const keys = await withStripeWire(
       [() => Response.json(stripeCheckoutSession())],
       async (client, wire) => {
@@ -215,7 +215,7 @@ describe("Stripe request transport", () => {
     expect(keys[0]).toMatch(/^tickets-stripe-retry-[0-9a-f-]+$/);
   });
 
-  test("treats an empty-string override as no key", async () => {
+  it("treats an empty-string override as no key", async () => {
     expect(await refundKeySentWith("")).toBeNull();
   });
 });

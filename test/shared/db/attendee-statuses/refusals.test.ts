@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type AttendeeStatusDeleteError,
   type AttendeeStatusSaveError,
@@ -50,18 +50,18 @@ const addStatus = (name: string, sortOrder: number) =>
   records.attendee_statuses.insert({ name, sortOrder });
 
 for (const [code, message] of SAVE_MESSAGES) {
-  test(`a refused status save reads as the exact message for ${code}`, () => {
+  it(`a refused status save reads as the exact message for ${code}`, () => {
     expect(attendeeStatusSaveMessage(code)).toBe(message);
   });
 }
 
 for (const [code, message] of DELETE_MESSAGES) {
-  test(`a refused status delete reads as the exact message for ${code}`, () => {
+  it(`a refused status delete reads as the exact message for ${code}`, () => {
     expect(attendeeStatusDeleteMessage(code)).toBe(message);
   });
 }
 
-test("the delete blocker is the last status first, then the public default, then the paid default", () => {
+it("the delete blocker is the last status first, then the public default, then the paid default", () => {
   expect(statusDeleteBlocker(flags(false, false), false)).toBe("last_status");
   expect(statusDeleteBlocker(flags(true, true), false)).toBe("last_status");
   expect(statusDeleteBlocker(flags(true, true), true)).toBe("public_default");
@@ -71,7 +71,7 @@ test("the delete blocker is the last status first, then the public default, then
 });
 
 describeWithEnv("db > attendee status refusals", { db: true }, () => {
-  test("a delete of the only status is blocked as the last status", async () => {
+  it("a delete of the only status is blocked as the last status", async () => {
     const seed = (await attendeeStatuses.getAll())[0]!;
 
     expect(await statusDeleteProspects(seed.id)).toEqual({
@@ -80,7 +80,7 @@ describeWithEnv("db > attendee status refusals", { db: true }, () => {
     });
   });
 
-  test("a delete prospect lists the other statuses and the blocker of the default", async () => {
+  it("a delete prospect lists the other statuses and the blocker of the default", async () => {
     const seed = (await attendeeStatuses.getAll())[0]!;
     const other = await addStatus("Waitlist", 1);
 
@@ -93,7 +93,7 @@ describeWithEnv("db > attendee status refusals", { db: true }, () => {
     expect(ofOther.others.map((status) => status.id)).toEqual([seed.id]);
   });
 
-  test("a delete with a reassign target moves every held attendee and logs the count", async () => {
+  it("a delete with a reassign target moves every held attendee and logs the count", async () => {
     const busy = await addStatus("Busy", 1);
     const landing = await addStatus("Landing", 2);
     await createAttendeeWithStatus(busy.id);
@@ -113,7 +113,7 @@ describeWithEnv("db > attendee status refusals", { db: true }, () => {
     );
   });
 
-  test("a delete that names the status itself as the target keeps everything", async () => {
+  it("a delete that names the status itself as the target keeps everything", async () => {
     const busy = await addStatus("Self target", 1);
     await createAttendeeWithStatus(busy.id);
 

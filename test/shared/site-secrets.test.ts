@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { collectHostSecrets } from "#shared/builder.ts";
@@ -44,7 +44,7 @@ const stubDenoSecrets = (setResult: DenoSetResult = okResult(undefined)) => ({
 });
 
 describeWithEnv("hostInfraSecretNames", {}, () => {
-  test("keeps only host-level infrastructure credential names", () => {
+  it("keeps only host-level infrastructure credential names", () => {
     expect(
       hostInfraSecretNames([
         "NTFY_URL",
@@ -60,7 +60,7 @@ describeWithEnv("hostInfraSecretNames", {}, () => {
     ]);
   });
 
-  test("returns an empty list when only low-privilege names are present", () => {
+  it("returns an empty list when only low-privilege names are present", () => {
     expect(
       hostInfraSecretNames(["NTFY_URL", "DB_URL", "BUNNY_SCRIPT_ID"]),
     ).toEqual([]);
@@ -71,7 +71,7 @@ describeWithEnv(
   "collectHostSecrets",
   { env: { NTFY_URL: "https://ntfy.example.com/t" } },
   () => {
-    test("includes host env vars that are set and skips those that are not", () => {
+    it("includes host env vars that are set and skips those that are not", () => {
       const pairs = collectHostSecrets();
       expect(pairs).toContainEqual(["NTFY_URL", "https://ntfy.example.com/t"]);
       // STORAGE_ZONE_KEY is not set in this env, so it must be absent.
@@ -92,13 +92,13 @@ describeWithEnv(
     },
   },
   () => {
-    test("copies host secrets without the support message on any provider", () => {
+    it("copies host secrets without the support message on any provider", () => {
       expect(collectHostSecrets("deno")).toEqual([
         ["NTFY_URL", "https://ntfy.example.com/t"],
       ]);
     });
 
-    test("skips the support message for a Bunny hosting provider", () => {
+    it("skips the support message for a Bunny hosting provider", () => {
       const names = collectHostSecrets("bunny").map(([name]) => name);
       assertArrayIncludes(names, ["BUNNY_API_KEY"]);
       assertArrayIncludes(names, ["BUNNY_DNS_ZONE_ID"]);
@@ -118,7 +118,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("excludes Bunny-only secrets for a Deno-hosted site", () => {
+    it("excludes Bunny-only secrets for a Deno-hosted site", () => {
       const names = expectedNamesFor(
         buildSite({ hostingId: "app_abc", hostingProvider: "deno" }),
       );
@@ -131,7 +131,7 @@ describeWithEnv(
   "expectedSiteSecrets",
   { env: { NTFY_URL: "https://ntfy.example.com/t" } },
   () => {
-    test("includes base credentials plus host secrets", () => {
+    it("includes base credentials plus host secrets", () => {
       const pairs = expectedSiteSecrets(buildSite());
       expect(pairs).toContainEqual(["DB_URL", "libsql://site.turso.io"]);
       expect(pairs).toContainEqual(["DB_TOKEN", "tok-123"]);
@@ -139,18 +139,18 @@ describeWithEnv(
       expect(pairs).toContainEqual(["NTFY_URL", "https://ntfy.example.com/t"]);
     });
 
-    test("does not include BUNNY_SCRIPT_ID for a Deno-hosted site", () => {
+    it("does not include BUNNY_SCRIPT_ID for a Deno-hosted site", () => {
       const names = expectedNamesFor(
         buildSite({ hostingId: "app_abc", hostingProvider: "deno" }),
       );
       assert(!names.includes("BUNNY_SCRIPT_ID"));
     });
 
-    test("never includes DB_ENCRYPTION_KEY (it cannot be reproduced)", () => {
+    it("never includes DB_ENCRYPTION_KEY (it cannot be reproduced)", () => {
       assert(!expectedNamesFor(buildSite()).includes("DB_ENCRYPTION_KEY"));
     });
 
-    test("omits base credentials the site has no value for", () => {
+    it("omits base credentials the site has no value for", () => {
       const names = expectedNamesFor(
         buildSite({ dbToken: "", dbUrl: "", hostingId: "555" }),
       );
@@ -159,7 +159,7 @@ describeWithEnv(
       assertArrayIncludes(names, ["BUNNY_SCRIPT_ID"]);
     });
 
-    test("includes only host secrets when the site has no base values", () => {
+    it("includes only host secrets when the site has no base values", () => {
       const names = expectedNamesFor(
         buildSite({ dbToken: "", dbUrl: "", hostingId: "" }),
       );
@@ -175,7 +175,7 @@ describeWithEnv(
   "loadSiteSecretsStatus",
   { env: { BUNNY_API_KEY: "k", NTFY_URL: "https://ntfy.example.com/t" } },
   () => {
-    test("diffs expected secrets against the live list", async () => {
+    it("diffs expected secrets against the live list", async () => {
       const site = buildSite();
       // Live list has every expected secret except NTFY_URL, plus an extra
       // (DB_ENCRYPTION_KEY) that is present but not part of the expected set.
@@ -197,7 +197,7 @@ describeWithEnv(
       );
     });
 
-    test("reports nothing missing when every expected secret is live", async () => {
+    it("reports nothing missing when every expected secret is live", async () => {
       const site = buildSite();
       await withMocks(
         () => stubEdgeScriptSecrets(expectedNamesFor(site)),
@@ -209,7 +209,7 @@ describeWithEnv(
       );
     });
 
-    test("surfaces an API error instead of throwing", async () => {
+    it("surfaces an API error instead of throwing", async () => {
       await withMocks(
         () =>
           stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
@@ -228,7 +228,7 @@ describeWithEnv(
       );
     });
 
-    test("catches a thrown fetch error", async () => {
+    it("catches a thrown fetch error", async () => {
       await withMocks(
         () =>
           stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
@@ -244,7 +244,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses a site with no script id", async () => {
+    it("refuses a site with no script id", async () => {
       const view = await loadSiteSecretsStatus(buildSite({ hostingId: "" }));
       expect(view).toEqual({
         error: "This site has no hosting ID, so its secrets can't be read.",
@@ -258,7 +258,7 @@ describeWithEnv(
   "loadSiteSecretsStatus without an API key",
   { env: { BUNNY_API_KEY: undefined } },
   () => {
-    test("refuses when BUNNY_API_KEY is not configured", async () => {
+    it("refuses when BUNNY_API_KEY is not configured", async () => {
       const view = await loadSiteSecretsStatus(buildSite());
       expect(view.ok).toBe(false);
       if (!view.ok) assertStringIncludes(view.error, "BUNNY_API_KEY");
@@ -270,7 +270,7 @@ describeWithEnv(
   "loadSiteSecretsStatus (Deno site, no token)",
   { env: { DENO_DEPLOY_TOKEN: undefined } },
   () => {
-    test("refuses when DENO_DEPLOY_TOKEN is not configured", async () => {
+    it("refuses when DENO_DEPLOY_TOKEN is not configured", async () => {
       const view = await loadSiteSecretsStatus(
         buildSite({ hostingId: "app_abc", hostingProvider: "deno" }),
       );
@@ -284,7 +284,7 @@ describeWithEnv(
   "loadSiteSecretsStatus (Deno site, with token)",
   { env: { DENO_DEPLOY_TOKEN: "tok123" } },
   () => {
-    test("returns present and missing secrets for a Deno site", async () => {
+    it("returns present and missing secrets for a Deno site", async () => {
       const site = buildSite({ hostingId: "app_abc", hostingProvider: "deno" });
       await withMocks(
         () =>
@@ -308,7 +308,7 @@ describeWithEnv(
   "addMissingSiteSecrets",
   { env: { BUNNY_API_KEY: "k", NTFY_URL: "https://ntfy.example.com/t" } },
   () => {
-    test("sets only the missing secrets and never overwrites existing ones", async () => {
+    it("sets only the missing secrets and never overwrites existing ones", async () => {
       const site = buildSite();
       // Everything expected is already live except NTFY_URL.
       const present = expectedNamesFor(site).filter((n) => n !== "NTFY_URL");
@@ -329,7 +329,7 @@ describeWithEnv(
       );
     });
 
-    test("re-verifies live secrets first, so it skips ones that now exist", async () => {
+    it("re-verifies live secrets first, so it skips ones that now exist", async () => {
       const site = buildSite();
       const set = recordingSecretSetter();
       await withMocks(
@@ -346,7 +346,7 @@ describeWithEnv(
       );
     });
 
-    test("returns the error when a secret fails to set", async () => {
+    it("returns the error when a secret fails to set", async () => {
       await withMocks(
         () => ({
           listStub: stubEdgeScriptSecrets([]),
@@ -367,7 +367,7 @@ describeWithEnv(
       );
     });
 
-    test("returns the error when the live list cannot be read", async () => {
+    it("returns the error when the live list cannot be read", async () => {
       await withMocks(
         () =>
           stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
@@ -386,7 +386,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses a site with no script id", async () => {
+    it("refuses a site with no script id", async () => {
       const result = await addMissingSiteSecrets(
         buildSite({ hostingId: "" }),
         false,
@@ -401,7 +401,7 @@ describeWithEnv(
   "addMissingSiteSecrets (Deno site)",
   { env: { DENO_DEPLOY_TOKEN: "tok123" } },
   () => {
-    test("sets missing secrets on a Deno site via setEnvVars", async () => {
+    it("sets missing secrets on a Deno site via setEnvVars", async () => {
       const site = buildSite({
         hostingId: "app_deno",
         hostingProvider: "deno",
@@ -415,7 +415,7 @@ describeWithEnv(
       );
     });
 
-    test("returns error when setEnvVars fails on a Deno site", async () => {
+    it("returns error when setEnvVars fails on a Deno site", async () => {
       const site = buildSite({
         hostingId: "app_deno_fail",
         hostingProvider: "deno",

@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import { STATIC_ASSET_OUTFILES } from "#scripts/static-assets/outfiles.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -40,7 +40,7 @@ afterEach(cleanup);
 afterEach(restoreHeldStub);
 
 describe("the image picker dialog", () => {
-  test("renders the image button in the toolbar", () => {
+  it("renders the image button in the toolbar", () => {
     const { window, handle } = enhanced("hello");
     const button = requireElement<HTMLButtonElement>(
       window.document,
@@ -55,7 +55,7 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("hides the image button when storage is off", () => {
+  it("hides the image button when storage is off", () => {
     const { window, handle } = enhanced("hello", { imageStorage: false });
     const button = requireElement<HTMLButtonElement>(
       window.document,
@@ -70,7 +70,7 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("opens the server's picker in a window over the page", async () => {
+  it("opens the server's picker in a window over the page", async () => {
     fetchStubHolder.stub = stubFetch(twoImageList());
     const { window, handle } = enhanced("hello");
     // The window does not exist until the operator presses the button.
@@ -100,7 +100,7 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("shows the library as thumbnails with their names", async () => {
+  it("shows the library as thumbnails with their names", async () => {
     const { dialog, grid, handle } = await openDialog([twoImageList()]);
 
     expect(fetchStubHolder.stub?.calls[0]?.args[0]).toBe(
@@ -119,11 +119,11 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("closes from the window's close button", async () => {
+  it("closes from the window's close button", async () => {
     await expectDialogCloses(({ dialog }) => closeControl(dialog).click());
   });
 
-  test("closes on Escape", async () => {
+  it("closes on Escape", async () => {
     await expectDialogCloses(({ dialog, window }) =>
       fireEvent(
         dialog,
@@ -132,7 +132,7 @@ describe("the image picker dialog", () => {
     );
   });
 
-  test("stays open when the page behind it is pressed", async () => {
+  it("stays open when the page behind it is pressed", async () => {
     await withInsertFlow(async ({ dialog, window, handle }, flushSelection) => {
       initAdminModalShell();
       const { document } = window;
@@ -154,7 +154,7 @@ describe("the image picker dialog", () => {
     });
   });
 
-  test("raises the open window when the button is pressed again", async () => {
+  it("raises the open window when the button is pressed again", async () => {
     await withInsertFlow(async ({ dialog, window, handle }, flushSelection) => {
       requireElement<HTMLInputElement>(dialog, 'input[name="name"]').value =
         "Typed";
@@ -175,7 +175,7 @@ describe("the image picker dialog", () => {
     });
   });
 
-  test("loads the deep library's thumbnails lazily", async () => {
+  it("loads the deep library's thumbnails lazily", async () => {
     const { grid, handle } = await openDialog([tenImageList()]);
 
     const images = [...grid.querySelectorAll("img")];
@@ -184,7 +184,7 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("names the missing thumbnail when the option is absent", async () => {
+  it("names the missing thumbnail when the option is absent", async () => {
     const { window, handle } = await openDialog([twoImageList()]);
 
     expect(() => optionByName(window, "Nope")).toThrow(
@@ -193,7 +193,7 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("inserts the short-form image tag at the caret and closes", async () => {
+  it("inserts the short-form image tag at the caret and closes", async () => {
     await withInsertFlow(
       async ({ dialog, window, handle, textarea }, flushSelection) => {
         select(handle.view, 7);
@@ -222,13 +222,13 @@ describe("the image picker dialog", () => {
     );
   });
 
-  test("shows a plain message when no images exist", async () => {
+  it("shows a plain message when no images exist", async () => {
     const opened = await openDialog([json({ images: [] })]);
 
     expectGridMessage(opened, "No images yet.");
   });
 
-  test("shows the load note and retries after the library fails", async () => {
+  it("shows the load note and retries after the library fails", async () => {
     const { dialog, grid, handle, window } = await openDialog([
       new Response("down", { status: 500 }),
       twoImageList(),
@@ -242,7 +242,7 @@ describe("the image picker dialog", () => {
     handle.view.destroy();
   });
 
-  test("keeps the image control inert after the editor is destroyed", async () => {
+  it("keeps the image control inert after the editor is destroyed", async () => {
     await withInsertFlow(async ({ dialog, window, handle }, flushSelection) => {
       // The window closes the way the operator closes it, then the editor
       // dies.
@@ -259,7 +259,7 @@ describe("the image picker dialog", () => {
     });
   });
 
-  test("wraps a long unbroken image name inside its option", async () => {
+  it("wraps a long unbroken image name inside its option", async () => {
     // The longest name the form accepts, with no break opportunity: the
     // cell caps its width, so the name must wrap its text.
     const unbrokenName = "a".repeat(MAX_INPUT_LENGTH);
@@ -295,7 +295,7 @@ describe("the image picker dialog", () => {
     expect(happyWindow.getComputedStyle(option).overflowWrap).toBe("anywhere");
   });
 
-  test("stays closed when the library arrives after the dialog closed", async () => {
+  it("stays closed when the library arrives after the dialog closed", async () => {
     // The library answer never arrives before the operator's close, so the
     // stub stays queued: the close button and Escape reach a still-loading
     // dialog, and the late answer must not reopen it.

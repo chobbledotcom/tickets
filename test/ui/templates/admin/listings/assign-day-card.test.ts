@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { AssignUndatedDayCard } from "#templates/admin/listings/assign-day-card.tsx";
 
 const card = (extra: Record<string, unknown> = {}) => ({
@@ -12,7 +12,7 @@ const card = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("the assign-day card", () => {
-  test("names the bookings without a day and offers the dates", () => {
+  it("names the bookings without a day and offers the dates", () => {
     const html = String(AssignUndatedDayCard({ card: card() }));
     // The heading and its copy share a prose block; the date field follows
     // outside it, as a control rather than prose copy.
@@ -27,7 +27,7 @@ describe("the assign-day card", () => {
     expect(html.includes('name="assignUndatedTo"')).toBe(true);
   });
 
-  test("says plainly when the listing has no bookable dates", () => {
+  it("says plainly when the listing has no bookable dates", () => {
     const html = String(
       AssignUndatedDayCard({
         card: card({ dates: [], noDates: true }),
@@ -42,7 +42,7 @@ describe("the assign-day card", () => {
     expect(html.includes("Move these bookings to")).toBe(false);
   });
 
-  test("says plainly when no date can hold the bookings", () => {
+  it("says plainly when no date can hold the bookings", () => {
     const html = String(
       AssignUndatedDayCard({ card: card({ noneFits: true }) }),
     );

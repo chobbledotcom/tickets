@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RowSettlement } from "#db/payment-claim.ts";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
@@ -45,7 +45,7 @@ describeWithEnv(
   "admin refund provider > exact ledger findings",
   { db: true },
   () => {
-    test("settles each returned reference from its own ledger result", async () => {
+    it("settles each returned reference from its own ledger result", async () => {
       const attendeeId = 51;
       const recordedSession = "sess-recorded";
       const reviewSession = "sess-review";
@@ -116,7 +116,7 @@ describeWithEnv(
       });
     });
 
-    test("settles the provider answer and fails when the ledger omits an attendee", async () => {
+    it("settles the provider answer and fails when the ledger omits an attendee", async () => {
       const attendeeId = 52;
       const sessionId = "sess-omitted";
       const claim = grantingRowClaim(new Map([[attendeeId, [sessionId]]]));

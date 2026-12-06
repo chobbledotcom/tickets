@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { validateSpecSources } from "#scripts/specs/profile.ts";
 import {
   outlineFeature,
@@ -8,7 +8,7 @@ import {
 } from "#test/scripts/specs/profile-fixture.ts";
 
 describe("Cucumber Outline step arguments", () => {
-  test("finds placeholders in DocStrings and DataTables", () => {
+  it("finds placeholders in DocStrings and DataTables", () => {
     const withStepArguments = outlineFeature
       .replace(
         "      When a customer payment is confirmed",

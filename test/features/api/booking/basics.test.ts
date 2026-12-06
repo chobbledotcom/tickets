@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { MAX_BOOKING_ATTEMPTS } from "#shared/limits.ts";
 import {
@@ -15,7 +15,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describePublicApi(() => {
   describe("POST /api/listings/:slug/book", () => {
-    test("creates booking for free listing", async () => {
+    it("creates booking for free listing", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { response, body } = await bookListing(listing.slug);
       expect(response.status).toBe(200);
@@ -24,7 +24,7 @@ describePublicApi(() => {
       expectCorsHeaders(response);
     });
 
-    test("rate-limits booking after too many attempts from one IP", async () => {
+    it("rate-limits booking after too many attempts from one IP", async () => {
       const listing = await createTestListing({ maxAttendees: 100 });
       // All test requests share the "direct" fallback IP, so the per-IP counter
       // fills up. The first MAX_BOOKING_ATTEMPTS succeed; the next is blocked.
@@ -43,12 +43,12 @@ describePublicApi(() => {
       expect(body.error).toMatch(/too many/i);
     });
 
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const { response } = await bookListing("nonexistent");
       expect(response.status).toBe(404);
     });
 
-    test("rejects an explicit quantity of 0 instead of booking one ticket", async () => {
+    it("rejects an explicit quantity of 0 instead of booking one ticket", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { response, body } = await bookListing(listing.slug, {
         email: "zero@test.com",
@@ -65,7 +65,7 @@ describePublicApi(() => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("rejects customisable-days listings (must book via the website)", async () => {
+    it("rejects customisable-days listings (must book via the website)", async () => {
       const listing = await createTestListing({
         customisableDays: true,
         dayPrices: { 1: 1000, 2: 1800 },
@@ -80,7 +80,7 @@ describePublicApi(() => {
       assertStringIncludes(body.error ?? "", "website");
     });
 
-    test("returns 400 when required name is missing", async () => {
+    it("returns 400 when required name is missing", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { response, body } = await bookListing(listing.slug, {
         email: "alice@test.com",
@@ -90,7 +90,7 @@ describePublicApi(() => {
       expect(body.error).toBe("Your Name is required");
     });
 
-    test("returns 400 when required email is missing", async () => {
+    it("returns 400 when required email is missing", async () => {
       const listing = await createTestListing({
         fields: "email",
         maxAttendees: 10,
@@ -103,7 +103,7 @@ describePublicApi(() => {
       expect(body.error).toBe("Your Email is required");
     });
 
-    test("returns 409 when listing is at capacity", async () => {
+    it("returns 409 when listing is at capacity", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendeeDirect(listing.id, "First", "first@test.com");
       const { response, body } = await bookListing(listing.slug, {
@@ -121,7 +121,7 @@ describePublicApi(() => {
       ["a null body", "null"],
       ["an array body", "[1,2,3]"],
     ] as const) {
-      test(`returns 400 for ${title}`, async () => {
+      it(`returns 400 for ${title}`, async () => {
         const listing = await createTestListing({ maxAttendees: 10 });
         await assertJson(
           handleRequest(rawPostRequest(listing.slug, "application/json", body)),
@@ -133,7 +133,7 @@ describePublicApi(() => {
       });
     }
 
-    test("returns 400 for wrong content-type", async () => {
+    it("returns 400 for wrong content-type", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const response = await handleRequest(
         rawPostRequest(
@@ -145,7 +145,7 @@ describePublicApi(() => {
       expect(response.status).toBe(400);
     });
 
-    test("respects quantity parameter", async () => {
+    it("respects quantity parameter", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         maxQuantity: 5,
@@ -159,7 +159,7 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[0-9A-F]{10}$/);
     });
 
-    test("rejects a quantity above max_quantity instead of clamping it", async () => {
+    it("rejects a quantity above max_quantity instead of clamping it", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         maxQuantity: 2,
@@ -173,7 +173,7 @@ describePublicApi(() => {
       expect(response.status).toBe(400);
     });
 
-    test("returns 400 when registration is closed", async () => {
+    it("returns 400 when registration is closed", async () => {
       const pastDate = new Date(Date.now() - 60000).toISOString().slice(0, 16);
       const listing = await createTestListing({
         closesAt: pastDate,

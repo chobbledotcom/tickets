@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
@@ -28,7 +28,7 @@ import {
 
 describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
   describe("POST /admin/site/news/:id/images", () => {
-    test("sets an ordered image collection on a post from existing images", async () => {
+    it("sets an ordered image collection on a post from existing images", async () => {
       const post = await createTestNewsPost("Illustrated post");
       const first = await makeImage("First news image");
       const second = await makeImage("Second news image");
@@ -59,7 +59,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       ]);
     });
 
-    test("404s for a missing post id", async () => {
+    it("404s for a missing post id", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
       const response = await handleRequest(
@@ -74,7 +74,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
   });
 
   describe("POST /admin/site/news/:id/images/upload", () => {
-    test("uploads a new image and appends it to the post", async () => {
+    it("uploads a new image and appends it to the post", async () => {
       const post = await createTestNewsPost("Upload post");
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
@@ -103,7 +103,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
     const NEWS_GATED =
       "This image is used by public site content — only site editors can manage it.";
 
-    test("a manager sees no news targets and cannot edit a news-linked image", async () => {
+    it("a manager sees no news targets and cannot edit a news-linked image", async () => {
       const post = await createTestNewsPost("Manager-proof post");
       const image = await makeImage("Managed image");
       await appendImageToItem(image.id, { id: post.id, kind: "news" });
@@ -150,7 +150,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       ]);
     });
 
-    test("a manager can edit a news-free image, but a smuggled news target is dropped", async () => {
+    it("a manager can edit a news-free image, but a smuggled news target is dropped", async () => {
       const post = await createTestNewsPost("Off-limits post");
       const image = await makeImage("Free image");
       const managerCookie = await createTestManagerSession();
@@ -181,7 +181,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       expect(await imageNamesForItem("news", post.id)).toEqual([]);
     });
 
-    test("a manager cannot delete an image that a news post uses", async () => {
+    it("a manager cannot delete an image that a news post uses", async () => {
       const post = await createTestNewsPost("Guarded post");
       const image = await makeImage("News-linked image");
       await appendImageToItem(image.id, { id: post.id, kind: "news" });
@@ -209,7 +209,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       ]);
     });
 
-    test("the image edit page offers news posts as link targets", async () => {
+    it("the image edit page offers news posts as link targets", async () => {
       const post = await createTestNewsPost("Linkable post");
       const image = await makeImage("Library image");
       const html = await expectHtmlResponse(
@@ -224,7 +224,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       ]);
     });
 
-    test("saving the image edit form links it to a news post", async () => {
+    it("saving the image edit form links it to a news post", async () => {
       const post = await createTestNewsPost("Target post");
       const image = await makeImage("Attach me");
       const cookie = await testCookie();

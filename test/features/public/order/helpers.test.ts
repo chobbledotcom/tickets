@@ -4,19 +4,19 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { nextWeekday } from "./helpers.ts";
 
 describe("nextWeekday", () => {
   // 2026-03-02 is a Monday.
-  test("walks forward to the requested weekday", () => {
+  it("walks forward to the requested weekday", () => {
     expect(
       nextWeekday(parseDateStringOrThrow("2026-03-02", "fixture"), "Wednesday"),
     ).toBe("2026-03-04");
   });
 
-  test("rolls a full week forward when the day matches", () => {
+  it("rolls a full week forward when the day matches", () => {
     expect(
       nextWeekday(parseDateStringOrThrow("2026-03-02", "fixture"), "Monday"),
     ).toBe("2026-03-09");

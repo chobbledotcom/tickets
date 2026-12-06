@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { GuideAccess } from "#scripts/model-guides/access.ts";
 import {
   checkModelGuides,
@@ -20,16 +20,16 @@ import {
 } from "./fixtures.ts";
 
 describe("findModelGuideIssues", () => {
-  test("accepts a current guide set", async () => {
+  it("accepts a current guide set", async () => {
     expect(await issues()).toEqual([]);
   });
 
-  test("reports a guide with no cast", async () => {
+  it("reports a guide with no cast", async () => {
     const found = await findWithGuide((first) => ({ ...first, cast: [] }));
     expectIncludesAll(found.join("\n"), ["no cast"]);
   });
 
-  test("does not require a safety rule that the model does not define", async () => {
+  it("does not require a safety rule that the model does not define", async () => {
     const found = await issues((current) => {
       current.access.files.set(
         "verification/Sample.tla",
@@ -50,7 +50,7 @@ describe("findModelGuideIssues", () => {
     );
   });
 
-  test("reports a missing, extra, and duplicate guide", async () => {
+  it("reports a missing, extra, and duplicate guide", async () => {
     const found = [
       await issues((current) => {
         current.context.modules.push({
@@ -72,7 +72,7 @@ describe("findModelGuideIssues", () => {
     ]);
   });
 
-  test("reports empty fields, a repeated cast word, and no limits", async () => {
+  it("reports empty fields, a repeated cast word, and no limits", async () => {
     const found = await findWithGuide((first) => ({
       ...first,
       cast: [
@@ -88,7 +88,7 @@ describe("findModelGuideIssues", () => {
     );
   });
 
-  test("reports too few steps and an empty step", async () => {
+  it("reports too few steps and an empty step", async () => {
     const empty = await issues((current) => {
       replaceGuide(current, (first) => ({ ...first, steps: [] }));
     });
@@ -111,7 +111,7 @@ describe("findModelGuideIssues", () => {
     expect(oneStep.filter((line) => line.includes("step 1")).length).toBe(5);
   });
 
-  test("reports a rule with no step and a step with no rule", async () => {
+  it("reports a rule with no step and a step with no rule", async () => {
     const found = await findWithGuide((first) => ({
       ...first,
       steps: [
@@ -129,7 +129,7 @@ describe("findModelGuideIssues", () => {
     ]);
   });
 
-  test("reports a source outside the model context", async () => {
+  it("reports a source outside the model context", async () => {
     const found = await issues((current) => {
       current.access.files.set("src/other.ts", "export const other = 1;\n");
       replaceGuide(current, (first) =>
@@ -142,7 +142,7 @@ describe("findModelGuideIssues", () => {
     expectIncludesAll(found.join("\n"), ["[guide-source-context]"]);
   });
 
-  test("reports no production file, a missing symbol, and a missing file", async () => {
+  it("reports no production file, a missing symbol, and a missing file", async () => {
     const noProduction = await issues((current) => {
       replaceGuide(current, (first) => ({
         ...first,
@@ -167,7 +167,7 @@ describe("findModelGuideIssues", () => {
     ]);
   });
 
-  test("regenerates the page when a model rule or a source declaration changes", async () => {
+  it("regenerates the page when a model rule or a source declaration changes", async () => {
     const current = await state();
     const first = (
       await generateModelGuidePages(current.access, current.context)
@@ -189,7 +189,7 @@ describe("findModelGuideIssues", () => {
     expectIncludesAll(next, ["  x = 1", "export const start = 2;"]);
   });
 
-  test("skips an absent helper module and a helper that extends itself", async () => {
+  it("skips an absent helper module and a helper that extends itself", async () => {
     const found = await issues((current) => {
       current.access.files.set(
         "verification/Sample.tla",
@@ -199,7 +199,7 @@ describe("findModelGuideIssues", () => {
     expect(found).toEqual([]);
   });
 
-  test("raises an error that is not a missing file", async () => {
+  it("raises an error that is not a missing file", async () => {
     const current = await state();
     current.access.files.set(
       "verification/Sample.tla",
@@ -216,7 +216,7 @@ describe("findModelGuideIssues", () => {
     );
   });
 
-  test("reports a source read that throws a plain value", async () => {
+  it("reports a source read that throws a plain value", async () => {
     const current = await state();
     const access: GuideAccess = {
       read: (path) =>
@@ -231,7 +231,7 @@ describe("findModelGuideIssues", () => {
 });
 
 describe("generateModelGuidePages", () => {
-  test("rejects a guide with no model and a model with no guide", async () => {
+  it("rejects a guide with no model and a model with no guide", async () => {
     const current = await state();
     await expect(
       generateModelGuidePages(current.access, {
@@ -247,7 +247,7 @@ describe("generateModelGuidePages", () => {
     ).rejects.toThrow(/guide-missing/);
   });
 
-  test("rejects a missing source declaration", async () => {
+  it("rejects a missing source declaration", async () => {
     const current = await state();
     await expect(
       generateModelGuidePages(current.access, {
@@ -269,7 +269,7 @@ describe("generateModelGuidePages", () => {
 });
 
 describe("checkModelGuides", () => {
-  test("reports success and failure through the standard output", async () => {
+  it("reports success and failure through the standard output", async () => {
     const current = await state();
     const logged: string[] = [];
     const errors: string[] = [];

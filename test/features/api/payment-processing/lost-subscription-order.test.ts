@@ -3,7 +3,7 @@
  * listing names the subscription. A refund of the payment does not stop it. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   checkoutListingId,
   deliver,
@@ -21,7 +21,7 @@ describeWithEnv(
   "a lost order that started a subscription",
   { db: true },
   () => {
-    test("is reported with its subscription, and the note says that a refund does not stop it", async () => {
+    it("is reported with its subscription, and the note says that a refund does not stop it", async () => {
       await setupStripe();
       const listingId = await checkoutListingId();
       const started = startedCheckout(listingId, {

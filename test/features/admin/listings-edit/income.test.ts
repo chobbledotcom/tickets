@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { expectRedirect, parseFlashCookie } from "#test-utils/assertions.ts";
@@ -19,7 +19,7 @@ const incomeOf = async (id: number): Promise<number> =>
   (await getListingWithCount(id))!.income;
 
 describeWithEnv("correcting a listing's income", { db: true }, () => {
-  test("moves the projection to the figure the owner typed", async () => {
+  it("moves the projection to the figure the owner typed", async () => {
     const listing = await createTestListing({ name: "Wrong Income" });
     expect(await incomeOf(listing.id)).toBe(0);
 
@@ -35,7 +35,7 @@ describeWithEnv("correcting a listing's income", { db: true }, () => {
     expect(await incomeOf(listing.id)).toBe(2500);
   });
 
-  test("posting the same figure again changes nothing", async () => {
+  it("posting the same figure again changes nothing", async () => {
     const listing = await createTestListing({ name: "Twice" });
     await adminFormPost(`/admin/listing/${listing.id}/income`, {
       income: "40.00",
@@ -48,7 +48,7 @@ describeWithEnv("correcting a listing's income", { db: true }, () => {
     expect(await incomeOf(listing.id)).toBe(4000);
   });
 
-  test("refuses a figure that is not an amount", async () => {
+  it("refuses a figure that is not an amount", async () => {
     const listing = await createTestListing({ name: "Not A Number" });
 
     const { response } = await adminFormPost(

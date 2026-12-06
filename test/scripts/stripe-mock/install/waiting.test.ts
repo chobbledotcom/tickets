@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   downloadStripeMock,
@@ -69,14 +69,14 @@ const triesWhileWaiting = async (
 };
 
 describe("waiting for another install to finish", () => {
-  test("waits for the lock rather than giving up at once", async () => {
+  it("waits for the lock rather than giving up at once", async () => {
     await triesWhileWaiting(async ({ paths }) => {
       // Getting the binary at all means it outlasted the other install.
       expect((await Deno.stat(paths.binaryPath)).isFile).toBe(true);
     });
   });
 
-  test("pauses between tries instead of asking as fast as it can", async () => {
+  it("pauses between tries instead of asking as fast as it can", async () => {
     await triesWhileWaiting(({ tries }) => {
       // A quarter of a second of waiting, fifty milliseconds apart, is a
       // handful of tries. With no pause it would be many thousands.
@@ -85,7 +85,7 @@ describe("waiting for another install to finish", () => {
     });
   });
 
-  test("leaves a lock that is still being looked after alone", async () => {
+  it("leaves a lock that is still being looked after alone", async () => {
     await triesWhileWaiting(({ tries }) => {
       // It never treated the other install's fresh lock as abandoned, so it
       // had to try more than once.

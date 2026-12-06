@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
@@ -22,7 +22,7 @@ const expectImportError = async (
 };
 
 describeWithEnv("catalog import references", { db: true }, () => {
-  test("reports a missing parent as a listing reference", async () => {
+  it("reports a missing parent as a listing reference", async () => {
     await expectImportError(
       {
         kind: "listing",
@@ -34,7 +34,7 @@ describeWithEnv("catalog import references", { db: true }, () => {
     );
   });
 
-  test("reports a missing listing in a group import", async () => {
+  it("reports a missing listing in a group import", async () => {
     await expectImportError(
       {
         group: { name: "Missing-member group" },
@@ -46,7 +46,7 @@ describeWithEnv("catalog import references", { db: true }, () => {
     );
   });
 
-  test("reports a missing group as a group reference", async () => {
+  it("reports a missing group as a group reference", async () => {
     await expectImportError(
       {
         groups: [{ group: "Absent group" }],
@@ -58,7 +58,7 @@ describeWithEnv("catalog import references", { db: true }, () => {
     );
   });
 
-  test("rejects a child that joins a package", async () => {
+  it("rejects a child that joins a package", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Child package",
@@ -77,7 +77,7 @@ describeWithEnv("catalog import references", { db: true }, () => {
     );
   });
 
-  test("rejects a parent that is already a child", async () => {
+  it("rejects a parent that is already a child", async () => {
     const { child: parent } = await makeParent({
       children: [{ name: "Nested listing" }],
       parent: { name: "Top listing" },
@@ -95,7 +95,7 @@ describeWithEnv("catalog import references", { db: true }, () => {
     expect(result.error).toBe(t("error.parent_is_already_a_child"));
   });
 
-  test("rejects a parent that is a built-site plan", async () => {
+  it("rejects a parent that is a built-site plan", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     const parent = await createPlanListing("Site-plan parent");
 
@@ -116,7 +116,7 @@ describeWithEnv("catalog import references", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("does not treat a visible ordinary-group member as a hidden-package parent", async () => {
+  it("does not treat a visible ordinary-group member as a hidden-package parent", async () => {
     const result = await importChildOfHiddenGroupMember({
       childName: "Allowed child",
       group: { name: "Visible ordinary group" },

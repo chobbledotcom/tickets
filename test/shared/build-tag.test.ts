@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isoToTag } from "#shared/build-tag.ts";
 import {
   isNewerVersion,
@@ -19,47 +19,47 @@ import {
 const RELEASE_TAG_FORMAT = /^v\d{4}-\d{2}-\d{2}-\d{6}$/;
 
 describe("isoToTag", () => {
-  test("produces the vYYYY-MM-DD-HHMMSS format the release workflow expects", () => {
+  it("produces the vYYYY-MM-DD-HHMMSS format the release workflow expects", () => {
     expect(isoToTag("2026-03-28T14:30:22.000Z")).toBe("v2026-03-28-143022");
   });
 
-  test("matches the shape parsed by parseReleaseTag", () => {
+  it("matches the shape parsed by parseReleaseTag", () => {
     const tag = isoToTag(new Date().toISOString());
     expect(tag).toMatch(RELEASE_TAG_FORMAT);
   });
 
-  test("uses UTC so local timezone does not shift the tag", () => {
+  it("uses UTC so local timezone does not shift the tag", () => {
     const iso = "2026-06-15T23:59:59.000Z";
     const tag = isoToTag(iso);
     expect(tag).toBe("v2026-06-15-235959");
     expect(tag).toBe(isoToTag(new Date(iso).toISOString()));
   });
 
-  test("zero-pads single-digit month/day/hour/minute/second", () => {
+  it("zero-pads single-digit month/day/hour/minute/second", () => {
     expect(isoToTag("2026-01-02T03:04:05.000Z")).toBe("v2026-01-02-030405");
   });
 
-  test("rounds down sub-second precision (releases are second-resolution)", () => {
+  it("rounds down sub-second precision (releases are second-resolution)", () => {
     expect(isoToTag("2026-03-28T14:30:22.999Z")).toBe("v2026-03-28-143022");
   });
 });
 
 describe("isoToTag / parseReleaseTag roundtrip", () => {
-  test("parseReleaseTag recovers the original ISO timestamp (to the second)", () => {
+  it("parseReleaseTag recovers the original ISO timestamp (to the second)", () => {
     const iso = "2026-03-28T14:30:22.000Z";
     const parsed = parseReleaseTag(isoToTag(iso));
     expect(parsed).not.toBeNull();
     expect(parsed!.toISOString()).toBe(iso);
   });
 
-  test("roundtrips a freshly built timestamp", () => {
+  it("roundtrips a freshly built timestamp", () => {
     const now = new Date();
     now.setUTCMilliseconds(0);
     const parsed = parseReleaseTag(isoToTag(now.toISOString()));
     expect(parsed?.getTime()).toBe(now.getTime());
   });
 
-  test("isNewerVersion treats a tag built from a later timestamp as newer", () => {
+  it("isNewerVersion treats a tag built from a later timestamp as newer", () => {
     setBuildTimestampForTest("2026-01-01T00:00:00.000Z");
     try {
       const newerTag = isoToTag("2026-02-01T00:00:00.000Z");
@@ -69,7 +69,7 @@ describe("isoToTag / parseReleaseTag roundtrip", () => {
     }
   });
 
-  test("isNewerVersion treats a tag built from the same timestamp as not newer", () => {
+  it("isNewerVersion treats a tag built from the same timestamp as not newer", () => {
     const iso = "2026-03-28T14:30:22.000Z";
     setBuildTimestampForTest(iso);
     try {
@@ -79,7 +79,7 @@ describe("isoToTag / parseReleaseTag roundtrip", () => {
     }
   });
 
-  test("isNewerVersion treats an earlier tag as not newer", () => {
+  it("isNewerVersion treats an earlier tag as not newer", () => {
     setBuildTimestampForTest("2026-03-01T00:00:00.000Z");
     try {
       const olderTag = isoToTag("2026-01-01T00:00:00.000Z");
@@ -89,7 +89,7 @@ describe("isoToTag / parseReleaseTag roundtrip", () => {
     }
   });
 
-  test("isNewerVersion returns false (never throws) for an unparseable tag", () => {
+  it("isNewerVersion returns false (never throws) for an unparseable tag", () => {
     // Guard must short-circuit before dereferencing the null parsed date, even
     // when a real build timestamp is present.
     setBuildTimestampForTest("2026-01-01T00:00:00.000Z");
@@ -100,7 +100,7 @@ describe("isoToTag / parseReleaseTag roundtrip", () => {
     }
   });
 
-  test("isNewerVersion returns false when the build timestamp is empty", () => {
+  it("isNewerVersion returns false when the build timestamp is empty", () => {
     // Development/source builds carry no timestamp; nothing is ever "newer".
     setBuildTimestampForTest("");
     try {

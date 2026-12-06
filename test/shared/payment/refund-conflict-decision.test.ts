@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   RefundConflictDecisionSchema,
@@ -20,7 +20,7 @@ const known = {
 };
 
 describe("payment > provider-conflict decision", () => {
-  test("ordinary ambiguity has one exact decision tag", () => {
+  it("ordinary ambiguity has one exact decision tag", () => {
     expect(
       v.parse(ReturnedOrNotSentDecisionSchema, {
         kind: "returned_or_not_sent",
@@ -28,7 +28,7 @@ describe("payment > provider-conflict decision", () => {
     ).toEqual({ kind: "returned_or_not_sent" });
   });
 
-  test("a clean mismatched capture can adopt exact money and retry", () => {
+  it("a clean mismatched capture can adopt exact money and retry", () => {
     expect(refundConflictDecision(known, chargeMoney(2_000))).toEqual({
       captured: { amount: 2_000, currency: "GBP" },
       kind: "not_sent",
@@ -36,7 +36,7 @@ describe("payment > provider-conflict decision", () => {
     });
   });
 
-  test("a partial return can record only the exact money returned", () => {
+  it("a partial return can record only the exact money returned", () => {
     expect(refundConflictDecision(known, partlyRefundedCharge())).toEqual({
       captured: { amount: 100, currency: "GBP" },
       kind: "returned",
@@ -44,7 +44,7 @@ describe("payment > provider-conflict decision", () => {
     });
   });
 
-  test("pending or invalid money must be checked again", () => {
+  it("pending or invalid money must be checked again", () => {
     const pending = chargeMoneyWith({
       refunds: [refundObservation({ status: "pending" })],
     });
@@ -80,7 +80,7 @@ describe("payment > provider-conflict decision", () => {
     ).toMatchObject({ kind: "wait" });
   });
 
-  test("evidence cannot move returned money backwards", () => {
+  it("evidence cannot move returned money backwards", () => {
     expect(
       refundConflictDecision(
         { ...known, refunded: { amount: 50, currency: "GBP" } },
@@ -89,7 +89,7 @@ describe("payment > provider-conflict decision", () => {
     ).toBe("wait");
   });
 
-  test("a final decision requires positive captured money in one currency", () => {
+  it("a final decision requires positive captured money in one currency", () => {
     expect(
       v.parse(RefundConflictDecisionSchema, {
         captured: { amount: 1, currency: "GBP" },
@@ -117,7 +117,7 @@ describe("payment > provider-conflict decision", () => {
     ).toThrow("must prove no returned money");
   });
 
-  test("returned and waiting decisions keep their exact money boundaries", () => {
+  it("returned and waiting decisions keep their exact money boundaries", () => {
     expect(
       v.parse(RefundConflictDecisionSchema, {
         captured: { amount: 1, currency: "GBP" },
@@ -148,7 +148,7 @@ describe("payment > provider-conflict decision", () => {
     ).toThrow("A waiting conflict decision must carry captured money");
   });
 
-  test("only inconclusive evidence needs another provider check", () => {
+  it("only inconclusive evidence needs another provider check", () => {
     expect(
       refundConflictNeedsProviderCheck({
         captured: { amount: 100, currency: "GBP" },

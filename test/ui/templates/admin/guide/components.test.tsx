@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
@@ -12,7 +12,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("admin guide components", () => {
-  test("renders the standalone section and question structure with escaped copy", () => {
+  it("renders the standalone section and question structure with escaped copy", () => {
     const html = String(
       <Section title="Sample & section">
         <Q q="Question & answer?" />
@@ -24,7 +24,7 @@ describe("admin guide components", () => {
     );
   });
 
-  test("renders FAQ locale HTML and a custom guide body in schema order", () => {
+  it("renders FAQ locale HTML and a custom guide body in schema order", () => {
     const html = String(
       renderGuideSections([
         {

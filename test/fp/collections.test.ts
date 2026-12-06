@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   byId,
   compact,
@@ -25,35 +25,35 @@ import {
 
 describe("fp collections", () => {
   describe("compact", () => {
-    test("removes null and undefined while keeping other falsy values", () => {
+    it("removes null and undefined while keeping other falsy values", () => {
       expect(compact([0, null, "", undefined, false])).toEqual([0, "", false]);
     });
   });
 
-  test("distinguishes both missing values from every present falsy value", () => {
+  it("distinguishes both missing values from every present falsy value", () => {
     const values = [null, undefined, 0, "", false];
     expect(values.map(isNullish)).toEqual([true, true, false, false, false]);
     expect(values.map(isNotNullish)).toEqual([false, false, true, true, true]);
   });
 
   describe("joinStrings", () => {
-    test("joins every string without adding text", () => {
+    it("joins every string without adding text", () => {
       expect(joinStrings(["first", "", "second"])).toBe("firstsecond");
     });
   });
 
   describe("requiredMapValue", () => {
-    test("returns a stored value", () => {
+    it("returns a stored value", () => {
       expect(requiredMapValue(new Map([[4, "four"]]), 4)).toBe("four");
     });
 
-    test("throws an error that names the key when the key is missing", () => {
+    it("throws an error that names the key when the key is missing", () => {
       expect(() => requiredMapValue(new Map(), 4)).toThrow("Missing map key 4");
     });
   });
 
   describe("partition", () => {
-    test("splits into matching and remaining items in order", () => {
+    it("splits into matching and remaining items in order", () => {
       const [evens, odds] = partition((number: number) => number % 2 === 0)([
         1, 2, 3, 4, 5,
       ]);
@@ -61,7 +61,7 @@ describe("fp collections", () => {
       expect(odds).toEqual([1, 3, 5]);
     });
 
-    test("all-match and none-match put every item on one side", () => {
+    it("all-match and none-match put every item on one side", () => {
       expect(partition((number: number) => number > 0)([1, 2])).toEqual([
         [1, 2],
         [],
@@ -74,7 +74,7 @@ describe("fp collections", () => {
   });
 
   describe("firstProblem", () => {
-    test("stops after the first reported problem", async () => {
+    it("stops after the first reported problem", async () => {
       const checked: number[] = [];
       const problem = await firstProblem(async (value: number) => {
         checked.push(value);
@@ -84,7 +84,7 @@ describe("fp collections", () => {
       expect(checked).toEqual([1, 2]);
     });
 
-    test("returns null when every item passes", async () => {
+    it("returns null when every item passes", async () => {
       expect(await firstProblem(() => null)([1, 2])).toBeNull();
     });
   });
@@ -95,7 +95,7 @@ describe("fp collections", () => {
       id: number;
     }
 
-    test("threads callback types across two to four stages", () => {
+    it("threads callback types across two to four stages", () => {
       const items: Item[] = [
         { active: true, id: 1 },
         { active: false, id: 2 },
@@ -128,7 +128,7 @@ describe("fp collections", () => {
       void labelsTypeCheck;
     });
 
-    test("flatMap callback infers its parameter mid-pipe", () => {
+    it("flatMap callback infers its parameter mid-pipe", () => {
       const items: Item[] = [{ active: true, id: 1 }];
       const expanded = pipe(
         filter((item: Item) => item.active),
@@ -139,13 +139,13 @@ describe("fp collections", () => {
       void typeCheck;
     });
 
-    test("identity overload returns input unchanged", () => {
+    it("identity overload returns input unchanged", () => {
       const identity = pipe<number>();
       const result: number = identity(42);
       expect(result).toBe(42);
     });
 
-    test("rejects a mismatched chain at compile time", () => {
+    it("rejects a mismatched chain at compile time", () => {
       const make = () =>
         pipe(
           // @ts-expect-error number[] is not assignable to string[]
@@ -157,7 +157,7 @@ describe("fp collections", () => {
   });
 
   describe("groupToMap", () => {
-    test("groups rows by key and keeps each chosen value", () => {
+    it("groups rows by key and keeps each chosen value", () => {
       const rows = [
         { listing: 20, question: 1 },
         { listing: 30, question: 2 },
@@ -175,7 +175,7 @@ describe("fp collections", () => {
       );
     });
 
-    test("keeps first-occurrence key order and handles no rows", () => {
+    it("keeps first-occurrence key order and handles no rows", () => {
       const rows = [
         { key: "b", value: 1 },
         { key: "a", value: 2 },
@@ -191,7 +191,7 @@ describe("fp collections", () => {
   });
 
   describe("sumByKey", () => {
-    test("sums repeated keys", () => {
+    it("sums repeated keys", () => {
       const totals = sumByKey(
         (item: { id: number; amount: number }) => item.id,
         (item) => item.amount,
@@ -208,7 +208,7 @@ describe("fp collections", () => {
       );
     });
 
-    test("sums signed amounts and handles no items", () => {
+    it("sums signed amounts and handles no items", () => {
       const signed = sumByKey(
         (item: { key: string; value: number }) => item.key,
         (item) => item.value,
@@ -225,7 +225,7 @@ describe("fp collections", () => {
       ).toEqual(new Map());
     });
 
-    test("keeps a NaN total", () => {
+    it("keeps a NaN total", () => {
       const totals = sumByKey(
         (item: { amount: number; key: string }) => item.key,
         (item) => item.amount,
@@ -243,7 +243,7 @@ describe("fp collections", () => {
     const pathsOf = (files: File[]) =>
       notCoveredBy((file: File) => file.path, files);
 
-    test("keeps the keys no known item carries", () => {
+    it("keeps the keys no known item carries", () => {
       expect(
         pathsOf([{ path: "a.md" }, { path: "b.md" }])([
           "a.md",
@@ -254,11 +254,11 @@ describe("fp collections", () => {
       ).toEqual(["c.md", "d.md"]);
     });
 
-    test("answers an empty list when every key is covered", () => {
+    it("answers an empty list when every key is covered", () => {
       expect(pathsOf([{ path: "a.md" }])(["a.md"])).toEqual([]);
     });
 
-    test("screens many lists against one known list", () => {
+    it("screens many lists against one known list", () => {
       const known = [{ path: "a.md" }];
       expect(pathsOf(known)(["b.md"])).toEqual(["b.md"]);
       expect(pathsOf(known)(["c.md"])).toEqual(["c.md"]);
@@ -272,7 +272,7 @@ describe("fp collections", () => {
     const itemsById = mapById(identity<Item>);
     const namesById = fieldById("name");
 
-    test("indexes chosen values by chosen keys", () => {
+    it("indexes chosen values by chosen keys", () => {
       expect(
         namesByCode([
           { code: "a", id: 1, name: "First" },
@@ -286,7 +286,7 @@ describe("fp collections", () => {
       );
     });
 
-    test("indexes whole items by id", () => {
+    it("indexes whole items by id", () => {
       const first: Item = { code: "a", id: 1, name: "First" };
       const second: Item = { code: "b", id: 2, name: "Second" };
       const indexed = itemsById([first, second]);
@@ -295,7 +295,7 @@ describe("fp collections", () => {
       expect(indexed.size).toBe(2);
     });
 
-    test("indexes one field by id", () => {
+    it("indexes one field by id", () => {
       expect(
         namesById([
           { code: "a", id: 1, name: "First" },
@@ -309,7 +309,7 @@ describe("fp collections", () => {
       );
     });
 
-    test("keeps first key order while later duplicate values win", () => {
+    it("keeps first key order while later duplicate values win", () => {
       expect(
         namesByCode([
           { code: "b", id: 1, name: "First B" },
@@ -324,14 +324,14 @@ describe("fp collections", () => {
       );
     });
 
-    test("empty input gives an empty map", () => {
+    it("empty input gives an empty map", () => {
       expect(itemsById([])).toEqual(new Map());
     });
   });
 });
 
 describe("byId", () => {
-  test("keys every item by its own id", () => {
+  it("keys every item by its own id", () => {
     const rows = [
       { id: 7, name: "seven" },
       { id: 2, name: "two" },
@@ -342,26 +342,26 @@ describe("byId", () => {
     ]);
   });
 
-  test("keeps the last of two items sharing an id", () => {
+  it("keeps the last of two items sharing an id", () => {
     const first = { id: 1, name: "first" };
     const second = { id: 1, name: "second" };
     expect(byId([first, second]).get(1)).toBe(second);
   });
 
-  test("gives an empty map for no items", () => {
+  it("gives an empty map for no items", () => {
     expect(byId([]).size).toBe(0);
   });
 });
 
 describe("emptyListsFor", () => {
-  test("holds an empty list for every key", () => {
+  it("holds an empty list for every key", () => {
     expect([...emptyListsFor([3, 1])]).toEqual([
       [3, []],
       [1, []],
     ]);
   });
 
-  test("gives each key a list of its own to fill", () => {
+  it("gives each key a list of its own to fill", () => {
     const lists = emptyListsFor<string, number>(["a", "b"]);
     lists.get("a")?.push(1);
     expect(lists.get("b")).toEqual([]);

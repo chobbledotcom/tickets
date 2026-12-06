@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import { COST_REPLAY_MISMATCH } from "#db/attendees/servicing-rules.ts";
@@ -19,7 +19,7 @@ import { SERVICE_DATE, transfersOfKind } from "#test-utils/servicing-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
-  test("posting a cost is idempotent (same deterministic reference adds no second leg)", async () => {
+  it("posting a cost is idempotent (same deterministic reference adds no second leg)", async () => {
     const { id, listing } = await createServicingHold();
     const ref = `cost-${id}-${listing.id}`;
     await recordServiceCost({
@@ -42,7 +42,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
 
-  test("a double-submit of the cost form records once and reports a clean success (idempotency key)", async () => {
+  it("a double-submit of the cost form records once and reports a clean success (idempotency key)", async () => {
     const { id, listing } = await createServicingHold();
     const postCost = async (idempotencyKey: string) =>
       (
@@ -66,7 +66,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(await listingCostOf(listing.id)).toBe(18000);
   });
 
-  test("reusing an idempotency key with a changed amount errors, never a silent false success", async () => {
+  it("reusing an idempotency key with a changed amount errors, never a silent false success", async () => {
     const { id, listing } = await createServicingHold();
     const key = "idem-changed-amount";
     const postCost = async (amount: string) =>
@@ -88,7 +88,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(costs.map((cost) => cost.amount)).toEqual([9000]);
   });
 
-  test("reusing an idempotency key with only the memo changed does not silently keep the old memo", async () => {
+  it("reusing an idempotency key with only the memo changed does not silently keep the old memo", async () => {
     const { id, listing } = await createServicingHold();
     const key = "idem-changed-memo";
     const postCost = async (memo: string) =>
@@ -110,7 +110,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(costs[0]!.memo).toBe("Original memo");
   });
 
-  test("recordServiceCost throws COST_REPLAY_MISMATCH when a stored reference's payload changed", async () => {
+  it("recordServiceCost throws COST_REPLAY_MISMATCH when a stored reference's payload changed", async () => {
     const { id, listing } = await createServicingHold();
     const base = {
       listingId: listing.id,

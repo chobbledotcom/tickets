@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
@@ -65,7 +65,7 @@ const writeCases: readonly EmailRoundTrip[] = [
  *  the DB, and assert what it reads back. */
 const registerEmailRoundTrips = (cases: readonly EmailRoundTrip[]): void => {
   for (const { title, writes, expected } of cases) {
-    test(title, async () => {
+    it(title, async () => {
       for (const value of writes) await updateBusinessEmail(value);
       await reloadBusinessEmail();
       expect(settings.businessEmail).toBe(expected);
@@ -75,7 +75,7 @@ const registerEmailRoundTrips = (cases: readonly EmailRoundTrip[]): void => {
 
 describeWithEnv("business-email", { db: true }, () => {
   describe("settings.businessEmail", () => {
-    test("returns empty string when no business email is set", () => {
+    it("returns empty string when no business email is set", () => {
       expect(settings.businessEmail).toBe("");
     });
 
@@ -85,7 +85,7 @@ describeWithEnv("business-email", { db: true }, () => {
   describe("updateBusinessEmail", () => {
     registerEmailRoundTrips(writeCases);
 
-    test("throws on invalid email format", async () => {
+    it("throws on invalid email format", async () => {
       await expect(updateBusinessEmail("not-an-email")).rejects.toThrow(
         "Invalid business email format",
       );
@@ -93,7 +93,7 @@ describeWithEnv("business-email", { db: true }, () => {
   });
 
   describe("settings cache integration", () => {
-    test("uses settings cache for reads", async () => {
+    it("uses settings cache for reads", async () => {
       await updateBusinessEmail("cached@example.com");
       await settings.loadKeys([CONFIG_KEYS.BUSINESS_EMAIL]);
       await executeWithoutCacheInvalidation(
@@ -106,7 +106,7 @@ describeWithEnv("business-email", { db: true }, () => {
       expect(settings.businessEmail).toBe("cached@example.com");
     });
 
-    test("invalidateSettingsCache forces decrypt from database", async () => {
+    it("invalidateSettingsCache forces decrypt from database", async () => {
       await updateBusinessEmail("encrypted@example.com");
       await executeWithoutCacheInvalidation(
         sql`UPDATE settings SET value = ${await encrypt(

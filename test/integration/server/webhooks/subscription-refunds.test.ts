@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { parseSessionFailure } from "#db/processed-payments.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
@@ -51,7 +51,7 @@ const FAILED_CANCELLATIONS = {
 
 describeWithEnv("subscription checkout refunds", { db: true }, () => {
   for (const { reason, listing } of FAILURES) {
-    test(`ends the subscription before refunding when ${reason}`, async () => {
+    it(`ends the subscription before refunding when ${reason}`, async () => {
       await setupStripe();
       const listingId =
         listing === null ? 999999 : await checkoutListingId(listing);
@@ -76,7 +76,7 @@ describeWithEnv("subscription checkout refunds", { db: true }, () => {
   }
 
   for (const [firstAnswer, firstRead] of Object.entries(FAILED_CANCELLATIONS)) {
-    test(`retries ${firstAnswer} cancellation from the same held placeholder`, async () => {
+    it(`retries ${firstAnswer} cancellation from the same held placeholder`, async () => {
       await setupStripe();
       const listingId = await checkoutListingId({ maxAttendees: 1 });
       const started = startedCheckout(listingId);
@@ -127,7 +127,7 @@ describeWithEnv("subscription checkout refunds", { db: true }, () => {
   }
 
   for (const alreadyEnded of [false, true]) {
-    test(`accepts cancellation observed ${alreadyEnded ? "before completion" : "after a refused cancel"}`, async () => {
+    it(`accepts cancellation observed ${alreadyEnded ? "before completion" : "after a refused cancel"}`, async () => {
       await setupStripe();
       const listingId = await checkoutListingId({ maxAttendees: 1 });
       const started = startedCheckout(listingId);
@@ -152,7 +152,7 @@ describeWithEnv("subscription checkout refunds", { db: true }, () => {
     });
   }
 
-  test("never cancels or refunds a successful booking or its replay", async () => {
+  it("never cancels or refunds a successful booking or its replay", async () => {
     await withUntouchedSubscription(async (listingId) => {
       await withSubscriptionStarted(startedCheckout(listingId), async () => {
         await expectStatuses(deliver, 302, 200);

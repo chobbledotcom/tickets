@@ -8,7 +8,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -29,7 +29,7 @@ describeWithEnv(
   "server (admin group packages) — a package that hides what is inside",
   { db: true },
   () => {
-    test("the hidden package booking page does not expose its single member", async () => {
+    it("the hidden package booking page does not expose its single member", async () => {
       const group = await createHiddenPackageGroup("HiddenPage", {
         slug: "hidden-page",
       });
@@ -45,7 +45,7 @@ describeWithEnv(
       assert(!body.includes("SecretVenue"));
     });
 
-    test("a concealed package member keeps its own booking page", async () => {
+    it("a concealed package member keeps its own booking page", async () => {
       const group = await createHiddenPackageGroup("DirectHide", {
         slug: "direct-hide",
       });
@@ -56,7 +56,7 @@ describeWithEnv(
       assertStringIncludes(await res.text(), "DirectMember");
     });
 
-    test("a concealed package member keeps its QR booking paths", async () => {
+    it("a concealed package member keeps its QR booking paths", async () => {
       const group = await createHiddenPackageGroup("QrHide", {
         slug: "qr-hide",
       });
@@ -81,7 +81,7 @@ describeWithEnv(
       expectIncludesAll(page, ["QrMember", 'value="Ada"']);
     });
 
-    test("a regular group shows a shared concealed-package member", async () => {
+    it("a regular group shows a shared concealed-package member", async () => {
       const pkg = await createHiddenPackageGroup("HidePkg", {
         slug: "hide-pkg",
       });
@@ -101,7 +101,7 @@ describeWithEnv(
       assertStringIncludes(await res.text(), "SharedMember");
     });
 
-    test("a direct /ticket/<package> URL 404s once a member is deactivated", async () => {
+    it("a direct /ticket/<package> URL 404s once a member is deactivated", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Bundle",
@@ -122,7 +122,7 @@ describeWithEnv(
       expect(after.status).toBe(404);
     });
 
-    test("a concealed package member's admin detail offers share actions", async () => {
+    it("a concealed package member's admin detail offers share actions", async () => {
       const listing = await hiddenPackageMember("HideShare");
       const body = await (
         await adminGet(`/admin/listing/${listing.id}`)
@@ -135,7 +135,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a concealed package member's admin QR generator serves", async () => {
+    it("a concealed package member's admin QR generator serves", async () => {
       const listing = await hiddenPackageMember("HideQr");
       const res = await adminGet(`/admin/listing/${listing.id}/qr`);
       expect(res.status).toBe(200);
@@ -145,7 +145,7 @@ describeWithEnv(
       await json.body?.cancel();
     });
 
-    test("a package's admin share links are gated on bookability", async () => {
+    it("a package's admin share links are gated on bookability", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "ShareGate",
@@ -164,7 +164,7 @@ describeWithEnv(
       assertStringIncludes(after, "isn't currently for sale");
     });
 
-    test("a regular group can share a concealed-package member", async () => {
+    it("a regular group can share a concealed-package member", async () => {
       const pkg = await createHiddenPackageGroup("HideOnly");
       const shared = await member(pkg, "Hidden Shared Member");
       const regular = await createTestGroup({

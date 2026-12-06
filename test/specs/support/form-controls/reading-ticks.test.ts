@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkboxValueOffered,
   requireCheckboxOffered,
@@ -63,7 +63,7 @@ describe("the days a page has ticked", () => {
     ];
 
   for (const reading of READINGS) {
-    test(reading.what, () => {
+    it(reading.what, () => {
       expect(tickedCheckboxes(reading.offering, "bookable_days")).toEqual(
         reading.ticked,
       );
@@ -71,7 +71,7 @@ describe("the days a page has ticked", () => {
   }
 
   describe("the value a page's own box sends", () => {
-    test("reads it off the box rather than assuming one", () => {
+    it("reads it off the box rather than assuming one", () => {
       expect(
         checkboxValueOffered(
           '<input type="checkbox" name="bookable_alone" value="on">',
@@ -80,7 +80,7 @@ describe("the days a page has ticked", () => {
       ).toBe("on");
     });
 
-    test("ignores a box nobody could tick", () => {
+    it("ignores a box nobody could tick", () => {
       const off =
         '<input type="checkbox" name="bookable_alone" value="1" disabled>';
       const usable =
@@ -90,7 +90,7 @@ describe("the days a page has ticked", () => {
       );
     });
 
-    test("throws when the page offers no such box", () => {
+    it("throws when the page offers no such box", () => {
       expect(() =>
         checkboxValueOffered("<p>nothing</p>", "bookable_alone"),
       ).toThrow("The page offers no bookable_alone box to tick");
@@ -102,19 +102,19 @@ describe("the days a page has ticked", () => {
       '<input type="checkbox" name="option_ids" value="4">' +
       '<input type="checkbox" name="option_ids" value="7">';
 
-    test("passes when the page offers a box sending that value", () => {
+    it("passes when the page offers a box sending that value", () => {
       expect(() =>
         requireCheckboxOffered(boxes, "option_ids", "7"),
       ).not.toThrow();
     });
 
-    test("throws naming the offered values when the box is missing", () => {
+    it("throws naming the offered values when the box is missing", () => {
       expect(() => requireCheckboxOffered(boxes, "option_ids", "9")).toThrow(
         'The page offers no option_ids box sending "9" (offered: 4, 7)',
       );
     });
 
-    test("says when the page offers no boxes at all", () => {
+    it("says when the page offers no boxes at all", () => {
       expect(() =>
         requireCheckboxOffered("<p>nothing</p>", "option_ids", "9"),
       ).toThrow(

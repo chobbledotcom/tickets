@@ -2,7 +2,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { runEmailLeg } from "#scripts/email-sandbox-e2e/run.ts";
@@ -39,7 +39,7 @@ const jsonBody = (init: RequestInit): Record<string, unknown> =>
   JSON.parse(String(init.body));
 
 describe("runEmailLeg on a ready resend leg", () => {
-  test("sends the single probe production-shaped to the real endpoint", async () => {
+  it("sends the single probe production-shaped to the real endpoint", async () => {
     using _env = withEnv(resendEnv);
     using fetched = stubFetch(okJson(), okJson());
     await runEmailLeg("resend");
@@ -64,7 +64,7 @@ describe("runEmailLeg on a ready resend leg", () => {
     assertStringIncludes(atob(attachments[0]!.content), "<svg");
   });
 
-  test("sends the bulk probe with the unsubscribe substitution filled in", async () => {
+  it("sends the bulk probe with the unsubscribe substitution filled in", async () => {
     using _env = withEnv(resendEnv);
     using fetched = stubFetch(okJson(), okJson());
     await runEmailLeg("resend");
@@ -85,7 +85,7 @@ describe("runEmailLeg on a ready resend leg", () => {
     assert(!batch[0]!.html.includes(BULK_UNSUBSCRIBE_PLACEHOLDER));
   });
 
-  test("reports both accepted sends as one sent leg", async () => {
+  it("reports both accepted sends as one sent leg", async () => {
     using _env = withEnv(resendEnv);
     using fetched = stubFetch(okJson(), okJson());
     expect(await runEmailLeg("resend")).toEqual({
@@ -98,7 +98,7 @@ describe("runEmailLeg on a ready resend leg", () => {
 });
 
 describe("runEmailLeg on a ready mailgun leg", () => {
-  test("derives the regional endpoint from the sender's domain", async () => {
+  it("derives the regional endpoint from the sender's domain", async () => {
     using _env = withEnv(mailgunEnv);
     using fetched = stubFetch(okJson(), okJson());
     expect((await runEmailLeg("mailgun-eu")).state).toBe("sent");
@@ -117,7 +117,7 @@ describe("runEmailLeg on a ready mailgun leg", () => {
     expect(attachment.type).toBe("image/svg+xml");
   });
 
-  test("keys the bulk recipient variables by the authorized recipient", async () => {
+  it("keys the bulk recipient variables by the authorized recipient", async () => {
     using _env = withEnv(mailgunEnv);
     using fetched = stubFetch(okJson(), okJson());
     await runEmailLeg("mailgun-eu");
@@ -130,7 +130,7 @@ describe("runEmailLeg on a ready mailgun leg", () => {
 });
 
 describe("runEmailLeg failure containment", () => {
-  test("fails the leg and keeps both refusal bodies when the provider says no", async () => {
+  it("fails the leg and keeps both refusal bodies when the provider says no", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(
@@ -144,7 +144,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("truncates a long refusal body to one short line", async () => {
+  it("truncates a long refusal body to one short line", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(
@@ -155,7 +155,7 @@ describe("runEmailLeg failure containment", () => {
     expect(outcome.detail).toBe(`single 200, bulk 400 — ${"x".repeat(160)}`);
   });
 
-  test("counts a non-2xx single status as failed even when bulk passes", async () => {
+  it("counts a non-2xx single status as failed even when bulk passes", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(
@@ -169,7 +169,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("blanks an echoed address before the report", async () => {
+  it("blanks an echoed address before the report", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(
@@ -185,7 +185,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("leans on the status alone when a refusal body is empty", async () => {
+  it("leans on the status alone when a refusal body is empty", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(new Response(null, { status: 500 }), okJson());
@@ -196,7 +196,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("reads a thrown single send as no response", async () => {
+  it("reads a thrown single send as no response", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(new Error("connection refused"), okJson());
@@ -207,7 +207,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("contains a bulk crash to a failed outcome for that leg", async () => {
+  it("contains a bulk crash to a failed outcome for that leg", async () => {
     using _env = withEnv(resendEnv);
     using _fetched = stubFetch(okJson(), new Error("boom"));
     expect(await runEmailLeg("resend")).toEqual({
@@ -217,7 +217,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("turns a stalled provider into a failed leg instead of a hung run", async () => {
+  it("turns a stalled provider into a failed leg instead of a hung run", async () => {
     using _env = withEnv(resendEnv);
     using time = new FakeTime();
     using _fetched = stubFetch(() => new Promise<Response>(() => {}));
@@ -230,7 +230,7 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  test("cancels the stalled request when the leg times out", async () => {
+  it("cancels the stalled request when the leg times out", async () => {
     using _env = withEnv(resendEnv);
     using time = new FakeTime();
     const aborted = { signals: [] as AbortSignal[] };
@@ -252,7 +252,7 @@ const UNCONFIRMED = "1 message(s) left unconfirmed";
 describe("runEmailLeg on a ready postmark leg", () => {
   const acceptedBatch = '[{"ErrorCode":0,"Message":"OK"}]';
 
-  test("counts an accepted batch with clean per-message results as sent", async () => {
+  it("counts an accepted batch with clean per-message results as sent", async () => {
     using _env = withEnv(postmarkEnv);
     using _fetched = stubFetch(okJson(), new Response(acceptedBatch));
     expect(await runEmailLeg("postmark")).toEqual({
@@ -262,7 +262,7 @@ describe("runEmailLeg on a ready postmark leg", () => {
     });
   });
 
-  test("fails on a nonzero per-message ErrorCode behind an accepted batch", async () => {
+  it("fails on a nonzero per-message ErrorCode behind an accepted batch", async () => {
     using _env = withEnv(postmarkEnv);
     using _fetched = stubFetch(
       okJson(),
@@ -285,25 +285,25 @@ describe("runEmailLeg on a ready postmark leg", () => {
     });
   };
 
-  test("fails when an accepted batch reply has no per-message results", async () => {
+  it("fails when an accepted batch reply has no per-message results", async () => {
     using _env = withEnv(postmarkEnv);
     using _fetched = stubFetch(okJson(), new Response("{}"));
     await expectUnconfirmed();
   });
 
-  test("fails when an accepted batch reply is an empty list", async () => {
+  it("fails when an accepted batch reply is an empty list", async () => {
     using _env = withEnv(postmarkEnv);
     using _fetched = stubFetch(okJson(), new Response("[]"));
     await expectUnconfirmed();
   });
 
-  test("fails when an accepted batch reply is not JSON", async () => {
+  it("fails when an accepted batch reply is not JSON", async () => {
     using _env = withEnv(postmarkEnv);
     using _fetched = stubFetch(okJson(), new Response("not json"));
     await expectUnconfirmed();
   });
 
-  test("keeps an address out of the report when the reply is unreadable", async () => {
+  it("keeps an address out of the report when the reply is unreadable", async () => {
     using _env = withEnv(postmarkEnv);
     using _fetched = stubFetch(okJson(), new Response("to@example.com"));
     const outcome = await runEmailLeg("postmark");
@@ -311,7 +311,7 @@ describe("runEmailLeg on a ready postmark leg", () => {
     assert(!outcome.detail.includes("to@example.com"));
   });
 
-  test("skips the per-message read when the batch itself was refused", async () => {
+  it("skips the per-message read when the batch itself was refused", async () => {
     using _env = withEnv(postmarkEnv);
     using _quiet = stub(console, "error");
     using _fetched = stubFetch(
@@ -327,7 +327,7 @@ describe("runEmailLeg on a ready postmark leg", () => {
 });
 
 describe("runEmailLeg without a runnable plan", () => {
-  test("passes a skip through without touching the network", async () => {
+  it("passes a skip through without touching the network", async () => {
     using _env = withEnv({ RESEND_API_KEY: undefined });
     using fetched = stubFetch(new Error("no call expected"));
     expect(await runEmailLeg("resend")).toEqual({
@@ -338,7 +338,7 @@ describe("runEmailLeg without a runnable plan", () => {
     expect(fetched.calls).toHaveLength(0);
   });
 
-  test("fails a switched-on leg with a bad companion before any request", async () => {
+  it("fails a switched-on leg with a bad companion before any request", async () => {
     using _env = withEnv({ SENDGRID_API_KEY: "SG.key", SENDGRID_FROM: "" });
     using fetched = stubFetch(new Error("no call expected"));
     expect(await runEmailLeg("sendgrid")).toEqual({

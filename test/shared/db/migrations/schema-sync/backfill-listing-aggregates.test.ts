@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { schemaSqlIdentifiers } from "#db/migrations/schema-sql.ts";
 import { backfillListingAggregates } from "#db/migrations/schema-sync.ts";
@@ -41,7 +41,7 @@ describeWithEnv(
       await getDb().execute(sql`ALTER TABLE attendees DROP COLUMN kind`);
     };
 
-    test("writes the aggregate counts without the kind column", async () => {
+    it("writes the aggregate counts without the kind column", async () => {
       // The drop takes the aggregate triggers with it, so the counts below
       // only come from the backfill.
       await removeKindColumn();

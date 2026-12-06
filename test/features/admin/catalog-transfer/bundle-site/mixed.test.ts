@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { listingParents } from "#db/listing-parents.ts";
@@ -50,7 +50,7 @@ const mixedBundle = (): CatalogBundle => ({
 });
 
 describeWithEnv("bundle references to stored rows", { db: true }, () => {
-  test("writes memberships and parent edges against stored rows", async () => {
+  it("writes memberships and parent edges against stored rows", async () => {
     await createTestListing({ name: "Stored Parent" });
     await createTestGroup({ isPackage: true, name: "Stored Pack" });
     const result = await importCatalog(mixedBundle());
@@ -69,7 +69,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     expect(await listingParents.getIds(addOnId)).toEqual([parentId]);
   });
 
-  test("refuses one link declared twice with different settings", async () => {
+  it("refuses one link declared twice with different settings", async () => {
     const bundle = mixedBundle();
     // The same link, declared by the listing side and by the group side with
     // different overrides.
@@ -88,7 +88,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     assertStringIncludes(result.error, "linked twice, with different settings");
   });
 
-  test("refuses a planned member whose pick count passes its own cap", async () => {
+  it("refuses a planned member whose pick count passes its own cap", async () => {
     await createTestGroup({ isPackage: true, name: "Stored Pack" });
     const bundle = mixedBundle();
     bundle.listings[0]!.groups = [
@@ -100,7 +100,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     assertStringIncludes(result.error, '"Joiner"');
   });
 
-  test("joins a stored ordinary group without a package check", async () => {
+  it("joins a stored ordinary group without a package check", async () => {
     await createGroupWithListings("Plain Group", ["Stored Parent"]);
     const bundle = mixedBundle();
     bundle.listings[0]!.groups = [{ group: "Plain Group" }];
@@ -108,7 +108,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     expect(requireBundleImport(result).listings).toBe(2);
   });
 
-  test("accepts an add-on whose stored parent sits in a visible package", async () => {
+  it("accepts an add-on whose stored parent sits in a visible package", async () => {
     await createGroupWithListings("Shown Pack", ["Stored Parent"]);
     const packId = await storedGroupIdOf("Shown Pack");
     await execute(sql`UPDATE groups SET is_package = 1 WHERE id = ${packId}`);
@@ -120,7 +120,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     expect(requireBundleImport(result).listings).toBe(2);
   });
 
-  test("merges a plain group's members with the ordinary default", async () => {
+  it("merges a plain group's members with the ordinary default", async () => {
     const bundle: CatalogBundle = {
       groups: [
         {
@@ -148,7 +148,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     expect(result.value).toEqual({ groups: 1, kind: "bundle", listings: 1 });
   });
 
-  test("refuses an add-on whose stored parent sits in a hiding package", async () => {
+  it("refuses an add-on whose stored parent sits in a hiding package", async () => {
     await createGroupWithListings("Hiding Pack", ["Stored Parent"]);
     const packId = await storedGroupIdOf("Hiding Pack");
     await execute(
@@ -165,7 +165,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     );
   });
 
-  test("refuses a package member that also declares a parent", async () => {
+  it("refuses a package member that also declares a parent", async () => {
     await createTestListing({ name: "Stored Parent" });
     await createTestGroup({ isPackage: true, name: "Stored Pack" });
     const bundle = mixedBundle();
@@ -176,7 +176,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     assertStringIncludes(result.error, "can't also be an add-on");
   });
 
-  test("refuses a parent edge whose child carries a minimum quantity", async () => {
+  it("refuses a parent edge whose child carries a minimum quantity", async () => {
     await createTestListing({ name: "Stored Parent" });
     const bundle = mixedBundle();
     bundle.listings[1]!.listing = {

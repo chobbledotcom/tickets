@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { sumupApi } from "#shared/sumup.ts";
@@ -33,7 +33,7 @@ describe("sumup transactions", () => {
     );
 
   describe("readTransactionMoney", () => {
-    test("reports missing configuration without calling SumUp", async () => {
+    it("reports missing configuration without calling SumUp", async () => {
       settings.setForTest({ sumup_merchant_code: "" });
       await withSumupClient(makeSumupClient({}), async () => {
         expect(await sumupApi.readTransactionMoney("txn")).toEqual({
@@ -43,7 +43,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("reports an absent client as missing configuration", async () => {
+    it("reports an absent client as missing configuration", async () => {
       await withSumupClient(null, async () => {
         expect(await sumupApi.readTransactionMoney("txn")).toEqual({
           reason: "not_configured",
@@ -52,7 +52,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("reports the money taken and keeps only the refund events", async () => {
+    it("reports the money taken and keeps only the refund events", async () => {
       const client = makeSumupClient({
         txnGet: () =>
           Promise.resolve(
@@ -76,7 +76,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("reports no refund events when the transaction lists none", async () => {
+    it("reports no refund events when the transaction lists none", async () => {
       const client = makeSumupClient({
         txnGet: () => Promise.resolve(transactionWire()),
       });
@@ -88,14 +88,14 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("refuses a refunded transaction without refund event evidence", async () => {
+    it("refuses a refunded transaction without refund event evidence", async () => {
       await expectTransactionBody(transactionWire({ status: "REFUNDED" }), {
         reason: "missing_documented_resource",
         status: "invalid",
       });
     });
 
-    test("uses a refunded transaction's real refund event evidence", async () => {
+    it("uses a refunded transaction's real refund event evidence", async () => {
       await expectTransactionBody(
         transactionWire({
           status: "REFUNDED",
@@ -115,7 +115,7 @@ describe("sumup transactions", () => {
     });
 
     // Missing money stays missing for the money adapter to name precisely.
-    test("passes a missing amount and currency through untouched", async () => {
+    it("passes a missing amount and currency through untouched", async () => {
       const client = makeSumupClient({
         txnGet: () =>
           Promise.resolve(
@@ -137,7 +137,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("refuses a malformed transaction container", async () => {
+    it("refuses a malformed transaction container", async () => {
       await expectTransactionBody(
         transactionWire({ transaction_events: "not a list" }),
         {
@@ -153,7 +153,7 @@ describe("sumup transactions", () => {
       ["a pending transaction", { status: "PENDING" }, "unsupported_status"],
       ["a failed transaction", { status: "FAILED" }, "unsupported_status"],
     ] as const) {
-      test(`refuses ${name}`, async () => {
+      it(`refuses ${name}`, async () => {
         const client = makeSumupClient({
           txnGet: () => Promise.resolve(transactionWire(fields)),
         });
@@ -167,7 +167,7 @@ describe("sumup transactions", () => {
     }
 
     for (const field of ["id", "merchant_code", "status"] as const) {
-      test(`refuses a transaction missing ${field}`, async () => {
+      it(`refuses a transaction missing ${field}`, async () => {
         await expectTransactionBody(transactionWire({ [field]: undefined }), {
           reason: "missing_documented_resource",
           status: "invalid",
@@ -175,7 +175,7 @@ describe("sumup transactions", () => {
       });
     }
 
-    test("refuses an event with no type instead of dropping it", async () => {
+    it("refuses an event with no type instead of dropping it", async () => {
       await expectTransactionBody(
         transactionWire({
           transaction_events: [{ amount: 10, status: "REFUNDED" }],
@@ -187,7 +187,7 @@ describe("sumup transactions", () => {
       );
     });
 
-    test("refuses an event type SumUp does not document", async () => {
+    it("refuses an event type SumUp does not document", async () => {
       await expectTransactionBody(
         transactionWire({
           transaction_events: [
@@ -201,7 +201,7 @@ describe("sumup transactions", () => {
       );
     });
 
-    test("refuses a chargeback event instead of treating it as refundable", async () => {
+    it("refuses a chargeback event instead of treating it as refundable", async () => {
       const client = makeSumupClient({
         txnGet: () =>
           Promise.resolve(
@@ -220,7 +220,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("accepts a documented payout deduction without treating it as a refund", async () => {
+    it("accepts a documented payout deduction without treating it as a refund", async () => {
       await expectTransactionBody(
         transactionWire({
           transaction_events: [
@@ -238,7 +238,7 @@ describe("sumup transactions", () => {
       );
     });
 
-    test("passes a failed read through SumUp failure classification", async () => {
+    it("passes a failed read through SumUp failure classification", async () => {
       const client = makeSumupClient({
         txnGet: () =>
           Promise.reject(
@@ -254,7 +254,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("does not disguise an internal read error as a network failure", async () => {
+    it("does not disguise an internal read error as a network failure", async () => {
       const failure = new Error("broken adapter");
       const client = makeSumupClient({
         txnGet: () => Promise.reject(failure),
@@ -268,7 +268,7 @@ describe("sumup transactions", () => {
   });
 
   describe("refundTransaction", () => {
-    test("does not send without a merchant code", async () => {
+    it("does not send without a merchant code", async () => {
       settings.setForTest({ sumup_merchant_code: "" });
       await withSumupClient(makeSumupClient({}), async () => {
         expect(await sumupApi.refundTransaction("txn")).toEqual({
@@ -279,7 +279,7 @@ describe("sumup transactions", () => {
       expect(errorSpy.contains("SumUp merchant code")).toBe(true);
     });
 
-    test("reports a submitted refund without calling it completed", async () => {
+    it("reports a submitted refund without calling it completed", async () => {
       const calls: [string, string][] = [];
       const client = makeSumupClient({
         refund: (mc, id) => {
@@ -295,7 +295,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("does not send when the client is unavailable", async () => {
+    it("does not send when the client is unavailable", async () => {
       await withSumupClient(null, async () => {
         expect(await sumupApi.refundTransaction("txn")).toEqual({
           kind: "not_sent",
@@ -304,7 +304,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("reports an authoritative refusal", async () => {
+    it("reports an authoritative refusal", async () => {
       const client = makeSumupClient({
         refund: () =>
           Promise.reject(
@@ -319,7 +319,7 @@ describe("sumup transactions", () => {
       });
     });
 
-    test("does not disguise an internal refund error", async () => {
+    it("does not disguise an internal refund error", async () => {
       const failure = new Error("broken adapter");
       const client = makeSumupClient({
         refund: () => Promise.reject(failure),

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -65,7 +65,7 @@ describeWithEnv(
         sessionId: opts.sessionId,
       });
 
-    test("webhook rejects a paid session with no provider payment reference", async () => {
+    it("webhook rejects a paid session with no provider payment reference", async () => {
       const listing = await createStripeListing({
         maxAttendees: 50,
         name: "WH Noref",
@@ -102,7 +102,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook retries when the refund of a rejected paid session fails", async () => {
+    it("webhook retries when the refund of a rejected paid session fails", async () => {
       const listing = await createStripeListing({
         maxAttendees: 50,
         name: "WH Malformed",
@@ -155,7 +155,7 @@ describeWithEnv(
       }
     });
 
-    test("keeps a refund retryable when its provider is not configured", async () => {
+    it("keeps a refund retryable when its provider is not configured", async () => {
       const listing = await createStripeListing({
         maxAttendees: 50,
         name: "WH Tryrefund Noprov",
@@ -200,7 +200,7 @@ describeWithEnv(
       }
     });
 
-    test("multi-ticket webhook skips refund when second listing not found", async () => {
+    it("multi-ticket webhook skips refund when second listing not found", async () => {
       const listing1 = await createStripeListing({
         maxAttendees: 50,
         name: "WH Multi Rollback 1",

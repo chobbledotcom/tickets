@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
@@ -70,7 +70,7 @@ const expectApiRefusesChildIds = (
   expectApiRefusesChildren(parent, { child_listing_ids: ids }, [], error);
 
 describeWithEnv("server > listing parents > admin API", { db: true }, () => {
-  test("admin API create writes child edges", async () => {
+  it("admin API create writes child edges", async () => {
     const child = await createTestListing({ name: "Add-on" });
     const parentId = await apiCreateListing({
       child_listing_ids: [child.id],
@@ -80,7 +80,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     expect(await listingChildren.getIds(parentId)).toEqual([child.id]);
   });
 
-  test("admin API update changes child edges", async () => {
+  it("admin API update changes child edges", async () => {
     const parent = await createTestListing({ name: "Base unit" });
     const first = await createTestListing({ name: "Add-on A" });
     const second = await createTestListing({ name: "Add-on B" });
@@ -90,7 +90,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     ]);
   });
 
-  test("admin API can leave a hidden package while adding children", async () => {
+  it("admin API can leave a hidden package while adding children", async () => {
     const group = await createTestGroup({
       hidePackageListings: true,
       isPackage: true,
@@ -110,7 +110,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     expect(await listingGroups.getIds(parent.id)).toEqual([]);
   });
 
-  test("admin API rejects a non-numeric child id entry without clearing edges", async () => {
+  it("admin API rejects a non-numeric child id entry without clearing edges", async () => {
     // A JSON client sending a stringified id (e.g. `"oops"`, or `"7"`) must fail
     // closed with a 400 — never be silently filtered out, which could shrink the
     // array to empty and turn a gated parent into a standalone listing.
@@ -123,7 +123,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     );
   });
 
-  test("admin API refuses an unknown NUMERIC child id", async () => {
+  it("admin API refuses an unknown NUMERIC child id", async () => {
     // An unknown numeric id is a positive integer, so the body read accepts it.
     // The edge check then refuses it: dropping it would store a smaller child
     // set than the client sent.
@@ -135,7 +135,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     );
   });
 
-  test("admin API refuses a child id that names the listing itself", async () => {
+  it("admin API refuses a child id that names the listing itself", async () => {
     const { parent, child } = await parentAndChild();
     await expectApiRefusesChildIds(
       parent,
@@ -144,7 +144,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     );
   });
 
-  test("admin API rejects a string child_listing_ids without clearing edges", async () => {
+  it("admin API rejects a string child_listing_ids without clearing edges", async () => {
     const { parent, child } = await linkedParentChild();
     await expectApiRefusesChildren(
       parent,
@@ -154,7 +154,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     );
   });
 
-  test("admin API rejects an object child_listing_ids without clearing edges", async () => {
+  it("admin API rejects an object child_listing_ids without clearing edges", async () => {
     const { parent, child } = await linkedParentChild();
     await expectApiRefusesChildren(
       parent,
@@ -163,17 +163,17 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     );
   });
 
-  test("admin API leaves edges untouched when child_listing_ids is omitted", async () => {
+  it("admin API leaves edges untouched when child_listing_ids is omitted", async () => {
     const { parent, child } = await linkedParentChild();
     await expectApiStoresChildren(parent, { name: "Renamed base" }, [child.id]);
   });
 
-  test("admin API clears edges when child_listing_ids is an empty array", async () => {
+  it("admin API clears edges when child_listing_ids is an empty array", async () => {
     const { parent } = await linkedParentChild();
     await expectApiStoresChildren(parent, { child_listing_ids: [] }, []);
   });
 
-  test("admin API rejects an invalid edge with no write", async () => {
+  it("admin API rejects an invalid edge with no write", async () => {
     const { parent, child } = await standardParentDailyChild();
     await expectApiRefusesChildIds(
       parent,
@@ -182,7 +182,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     );
   });
 
-  test("admin API PUT rejecting an invalid child does NOT persist the rename", async () => {
+  it("admin API PUT rejecting an invalid child does NOT persist the rename", async () => {
     // The child-edge validation runs BEFORE the row write, so a rejected edge
     // leaves no partial change: the rename in the same PUT must not stick.
     // A daily child under a standard parent is an invalid edge.
@@ -196,7 +196,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     expect((await getListingWithCount(parent.id))?.name).toBe("Base unit");
   });
 
-  test("admin API POST rejecting an invalid child creates NO listing row", async () => {
+  it("admin API POST rejecting an invalid child creates NO listing row", async () => {
     // On create the child-edge validation runs before the insert, so a rejected
     // edge must leave no orphan listing row behind.
     const child = await createTestListing({
@@ -220,7 +220,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
     expect(after.some((l) => l.name === "Base unit")).toBe(false);
   });
 
-  test("duplicate child_listing_ids collapse to a single edge with no error", async () => {
+  it("duplicate child_listing_ids collapse to a single edge with no error", async () => {
     // `validateChildEdges` keeps duplicate ids unless deduped, so `[child,child]`
     // would make `setChildIds` insert two `(parent, child)` rows and violate the
     // unique index — and on the API side-effect path that happens after the row

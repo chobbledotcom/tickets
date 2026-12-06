@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -98,7 +98,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("the admin journey helpers create a listing, add to its roster, and index its editor line", async () => {
+    it("the admin journey helpers create a listing, add to its roster, and index its editor line", async () => {
       const browser = await loggedInAdminBrowser();
       const listingId = await createListing(browser, { name: "Helper Class" });
       await addAttendee(browser, { name: "Helper Person", quantity: "2" });
@@ -114,7 +114,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(fieldValueOnPage(browser, "name")).toBe("Helper Person");
     });
 
-    test("getListingWithActivityLogOrNull reads through the test admin session", async () => {
+    it("getListingWithActivityLogOrNull reads through the test admin session", async () => {
       const listing = await createTestListing({ name: "Logged Listing" });
       const result = await getListingWithActivityLogOrNull(listing.id);
 
@@ -126,7 +126,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("createReservedAttendee applies listing names and fails closed on setup failure", async () => {
+    it("createReservedAttendee applies listing names and fails closed on setup failure", async () => {
       const { listingId } = await createReservedAttendee(1500, {
         listingName: "Reserved Helper Listing",
       });
@@ -139,7 +139,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       ).rejects.toThrow("Failed to create the attendee: capacity_exceeded");
     });
 
-    test("test crypto helpers expose real data keys and fail on missing setup material", async () => {
+    it("test crypto helpers expose real data keys and fail on missing setup material", async () => {
       const dataKey = await getTestDataKey();
       const privateKey = await getTestPrivateKey();
 
@@ -165,7 +165,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("settingsAsStored brings the stored value back", async () => {
+    it("settingsAsStored brings the stored value back", async () => {
       await settings.update.email.fromAddress("owner@example.com");
 
       // Dropping the cache alone leaves an empty snapshot, which reads as the
@@ -178,7 +178,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(settings.email.fromAddress).toBe("owner@example.com");
     });
 
-    test("storedFeatureEnabled fails when the feature setting is missing", async () => {
+    it("storedFeatureEnabled fails when the feature setting is missing", async () => {
       await getDb().execute(
         sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
       );
@@ -188,7 +188,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("login and session helpers report missing cookies and sessions", async () => {
+    it("login and session helpers report missing cookies and sessions", async () => {
       await expect(
         loginAsAdmin(TEST_ADMIN_USERNAME, `${TEST_ADMIN_PASSWORD}-wrong`),
       ).rejects.toThrow("No session cookie in login response");
@@ -202,7 +202,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("manager and agent helpers take a username in any case", async () => {
+    it("manager and agent helpers take a username in any case", async () => {
       // Production stores usernames lower-cased, and the login lookup hashes
       // them lower-cased to match. A helper that indexed the caller's own
       // spelling could not find the row it had just written.
@@ -219,7 +219,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(agent.userId).toBeGreaterThan(0);
     });
 
-    test("manager and agent helpers require the setup admin key", async () => {
+    it("manager and agent helpers require the setup admin key", async () => {
       resetDb();
       await createTestDb();
 
@@ -231,7 +231,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("createTestAttendee surfaces flashed validation errors", async () => {
+    it("createTestAttendee surfaces flashed validation errors", async () => {
       await settings.update.terms("Read these terms first.");
       settings.invalidateCache();
       await settings.loadKeys([CONFIG_KEYS.TERMS_AND_CONDITIONS]);
@@ -244,11 +244,11 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("lastLogMessage returns an empty string when no activity exists", async () => {
+    it("lastLogMessage returns an empty string when no activity exists", async () => {
       expect(await lastLogMessage()).toBe("");
     });
 
-    test("buildAttendeeEditForm preserves existing booking lines by default", async () => {
+    it("buildAttendeeEditForm preserves existing booking lines by default", async () => {
       const { form, listing } = await twoLineAttendee(
         "Default Form",
         "default-form@example.com",
@@ -261,7 +261,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(form.lineKey0).not.toBe("");
     });
 
-    test("existingAttendeeLines returns the complete stored form line", async () => {
+    it("existingAttendeeLines returns the complete stored form line", async () => {
       const { attendee, listing } = await twoLineAttendee(
         "Stored Form",
         "stored-form@example.com",
@@ -278,7 +278,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       ]);
     });
 
-    test("buildAttendeeEditForm preserves a no-quantity line by default", async () => {
+    it("buildAttendeeEditForm preserves a no-quantity line by default", async () => {
       const { attendee, listing } = await listingWithAttendee(
         10,
         "No Quantity Form",
@@ -291,7 +291,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(form).toMatchObject({ noqty0: "1", qty0: "0" });
     });
 
-    test("buildAttendeeEditForm defaults new override lines to one ticket with no key", async () => {
+    it("buildAttendeeEditForm defaults new override lines to one ticket with no key", async () => {
       const { form, listing } = await twoLineAttendee(
         "Override Form",
         "override-form@example.com",
@@ -303,7 +303,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(form.lineKey0).toBe("");
     });
 
-    test("attendeeLineIndex distinguishes package paths and misses cleanly", () => {
+    it("attendeeLineIndex distinguishes package paths and misses cleanly", () => {
       const html = [
         '<input name="lineListing0" value="7">',
         '<input name="linePackage0" value="3">',
@@ -315,7 +315,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(attendeeLineIndex(html, 8)).toBeNull();
     });
 
-    test("fieldValueOnPage throws when the page has no such control", () => {
+    it("fieldValueOnPage throws when the page has no such control", () => {
       const browser = partialFake<TestBrowser>({
         currentHtml: '<form><input name="email" value="a@b.test"></form>',
       });
@@ -325,7 +325,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("lineIndexOnPage throws when the page has no line for the listing", () => {
+    it("lineIndexOnPage throws when the page has no line for the listing", () => {
       const browser = partialFake<TestBrowser>({
         currentHtml: "<p>no editor here</p>",
       });
@@ -334,7 +334,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       );
     });
 
-    test("updateTestBuiltSite handles assignable and validation failure paths", async () => {
+    it("updateTestBuiltSite handles assignable and validation failure paths", async () => {
       const site = await createTestBuiltSite({
         name: "Assignable Site",
       });
@@ -355,7 +355,7 @@ describe("test-utils — db-backed & settings contracts", () => {
   });
 
   describe("e2e helper contracts", () => {
-    test("setupAndLogin follows the migration-complete interstitial", async () => {
+    it("setupAndLogin follows the migration-complete interstitial", async () => {
       const actions: string[] = [];
       const browser = partialFake<TestBrowser>({
         clickLink: (text: string) => {
@@ -384,7 +384,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       ]);
     });
 
-    test("openAttendeeEditor fails clearly when its link is absent", async () => {
+    it("openAttendeeEditor fails clearly when its link is absent", async () => {
       const browser = partialFake<TestBrowser>({
         currentHtml: "<main>No attendees yet</main>",
         links: [],
@@ -402,7 +402,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       settings.clearTestOverrides();
     });
 
-    test("applies the override while fn is running", async () => {
+    it("applies the override while fn is running", async () => {
       let currencyDuringFn: string | undefined;
       await withSetting({ currency: "JPY" }, () => {
         currencyDuringFn = settings.currency;
@@ -410,13 +410,13 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(currencyDuringFn).toBe("JPY");
     });
 
-    test("clears the override after fn returns", async () => {
+    it("clears the override after fn returns", async () => {
       await withSetting({ currency: "JPY" }, () => {});
       expect("currency" in settings).toBe(true);
       expect(settings.currency).not.toBe("JPY");
     });
 
-    test("clears the override even when fn throws", async () => {
+    it("clears the override even when fn throws", async () => {
       await expect(
         withSetting({ currency: "JPY" }, () => {
           throw new Error("boom");
@@ -425,12 +425,12 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(settings.currency).not.toBe("JPY");
     });
 
-    test("returns the value produced by fn", async () => {
+    it("returns the value produced by fn", async () => {
       const result = await withSetting({ currency: "GBP" }, () => 42);
       expect(result).toBe(42);
     });
 
-    test("awaits async callbacks before clearing", async () => {
+    it("awaits async callbacks before clearing", async () => {
       let currencyMidFlight: string | undefined;
       await withSetting({ currency: "EUR" }, async () => {
         await wait(1);
@@ -440,7 +440,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       expect(settings.currency).not.toBe("EUR");
     });
 
-    test("applies multiple overrides at once", async () => {
+    it("applies multiple overrides at once", async () => {
       const seen: Record<string, unknown> = {};
       await withSetting({ currency: "USD", ...featureSetting("site") }, () => {
         seen.currency = settings.currency;
@@ -457,16 +457,16 @@ describe("test-utils — db-backed & settings contracts", () => {
     describe("inside a scoped describe", () => {
       useSetting({ currency: "JPY" });
 
-      test("override is active in tests", () => {
+      it("override is active in tests", () => {
         expect(settings.currency).toBe("JPY");
       });
 
-      test("override persists across tests in the same scope", () => {
+      it("override persists across tests in the same scope", () => {
         expect(settings.currency).toBe("JPY");
       });
     });
 
-    test("override does not leak outside the scoped describe", () => {
+    it("override does not leak outside the scoped describe", () => {
       expect(settings.currency).not.toBe("JPY");
     });
   });
@@ -489,7 +489,7 @@ describe("test-utils — db-backed & settings contracts", () => {
       },
     );
 
-    test("override does not leak to sibling tests", () => {
+    it("override does not leak to sibling tests", () => {
       expect(settings.currency).not.toBe("EUR");
       expect(settings.currency).not.toBe("JPY");
     });

@@ -3,7 +3,7 @@
  *  id array an owner sends. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { describeWithAttributes } from "#test-utils/feature-suites.ts";
@@ -12,7 +12,7 @@ describeWithAttributes(
   "Admin API listing body field rules",
   { db: true },
   () => {
-    test("an empty date stores the undated sentinel", async () => {
+    it("an empty date stores the undated sentinel", async () => {
       const result = await bodyToUpdateInput(
         { date: "", max_attendees: 10, name: "Undated" },
         testListingWithCount({
@@ -26,7 +26,7 @@ describeWithAttributes(
       expect(result.value.date).toBe("");
     });
 
-    test("names the owner-only rule when a manager sends attribute options", async () => {
+    it("names the owner-only rule when a manager sends attribute options", async () => {
       const result = await bodyToUpdateInput(
         { attribute_option_ids: [7], max_attendees: 10, name: "Managed" },
         testListingWithCount({ maxAttendees: 10, name: "Managed" }),
@@ -39,7 +39,7 @@ describeWithAttributes(
       });
     });
 
-    test("carries an owner's attribute option ids into the update input", async () => {
+    it("carries an owner's attribute option ids into the update input", async () => {
       const result = await bodyToUpdateInput(
         {
           attribute_option_ids: [7, 9],
@@ -54,7 +54,7 @@ describeWithAttributes(
       expect(result.value.attributeOptionIds).toEqual([7, 9]);
     });
 
-    test("names the field when an attribute id is not a positive integer", async () => {
+    it("names the field when an attribute id is not a positive integer", async () => {
       const result = await bodyToUpdateInput(
         {
           attribute_option_ids: ["5"],

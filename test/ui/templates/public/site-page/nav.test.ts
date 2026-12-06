@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { buildForest, buildNavModel } from "#shared/site-pages/core.ts";
 import { sitePagePage } from "#templates/public/site-page.tsx";
@@ -8,7 +8,7 @@ import { navKey, navPage } from "#test-utils/site-pages/nav-fixtures.ts";
 import type { SitePage } from "#types";
 
 describe("sitePagePage (nav-model race)", () => {
-  test("renders without items when the model no longer contains the page", () => {
+  it("renders without items when the model no longer contains the page", () => {
     // A concurrent delete between the slug lookup and the nav reads leaves a
     // model with no chain for the page: the body renders with no item list.
     const gone: SitePage = {

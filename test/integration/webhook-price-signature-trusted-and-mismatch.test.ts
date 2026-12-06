@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { execute } from "#db/client.ts";
@@ -52,7 +52,7 @@ describeWithEnv(
   "webhook signed price oracle — trusted & mismatch",
   { db: true },
   () => {
-    test("a faithfully signed session is processed and creates the attendee", async () => {
+    it("a faithfully signed session is processed and creates the attendee", async () => {
       const listing = await setupWithListing();
       await runWebhook(
         {
@@ -65,7 +65,7 @@ describeWithEnv(
       );
     });
 
-    test("a signed session whose _origin was stripped is still processed", async () => {
+    it("a signed session whose _origin was stripped is still processed", async () => {
       const listing = await setupWithListing();
       // _origin is unsigned, so stripping it after signing leaves a valid proof.
       // The proof alone proves the session is ours, regardless of the origin.
@@ -78,7 +78,7 @@ describeWithEnv(
       );
     });
 
-    test("a replay whose idempotency row was pruned recovers the booking instead of refunding the live ticket", async () => {
+    it("a replay whose idempotency row was pruned recovers the booking instead of refunding the live ticket", async () => {
       const listing = await setupWithListing();
       const session = {
         id: "cs_replay_after_prune",
@@ -119,7 +119,7 @@ describeWithEnv(
       );
     });
 
-    test("a pruned replay whose listing price changed is recovered, not refunded", async () => {
+    it("a pruned replay whose listing price changed is recovered, not refunded", async () => {
       const listing = await setupWithListing();
       const session = {
         id: "cs_replay_price_changed",
@@ -142,7 +142,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a pruned replay whose listing was deleted is acknowledged, not refunded", async () => {
+    it("a pruned replay whose listing was deleted is acknowledged, not refunded", async () => {
       const listing = await setupWithListing();
       const session = {
         id: "cs_replay_listing_deleted",
@@ -171,7 +171,7 @@ describeWithEnv(
 
     // ---- mismatch / divergence: store a quantity-0 placeholder, refund, flag ---
 
-    test("a charge that differs from the signed total is stored and refunded", async () => {
+    it("a charge that differs from the signed total is stored and refunded", async () => {
       const listing = await setupWithListing();
       // Signed at 1000 but the provider reports a 1200 charge — a mismatch. The
       // payment is ours (signed), so the booking is kept (not dropped into limbo).
@@ -188,7 +188,7 @@ describeWithEnv(
       await expectStoredRefundRecord(listing.id);
     });
 
-    test("a re-derivation that diverges from the signed total is stored and refunded", async () => {
+    it("a re-derivation that diverges from the signed total is stored and refunded", async () => {
       const listing = await setupWithListing();
       // Signed and charged at 999, but the item re-prices to 1000 — a price edit
       // between checkout and webhook. The booking is kept, refunded, and flagged.
@@ -203,7 +203,7 @@ describeWithEnv(
       await expectStoredRefundRecord(listing.id);
     });
 
-    test("a divergence from a dropped modifier ref is stored and refunded", async () => {
+    it("a divergence from a dropped modifier ref is stored and refunded", async () => {
       const listing = await setupWithListing();
       // Signed at 1100 as if a +100 modifier applied, but the referenced modifier
       // no longer resolves, so re-derivation lands at 1000 — stored and refunded.
@@ -241,7 +241,7 @@ describeWithEnv(
         1000,
       );
 
-    test("a booking whose signed child edge was re-parented mid-checkout is stored and refunded", async () => {
+    it("a booking whose signed child edge was re-parented mid-checkout is stored and refunded", async () => {
       // The child is booked under parentA while also a child of parentB, then
       // re-parented so only parentB keeps it: the child stays reachable (so the
       // per-item add-on check passes) but its signed parentA→child edge is gone,
@@ -265,7 +265,7 @@ describeWithEnv(
       );
     });
 
-    test("a parent+child booking with intact edges processes (the edge walk finds no drift)", async () => {
+    it("a parent+child booking with intact edges processes (the edge walk finds no drift)", async () => {
       await setupStripe();
       const parent = await createTestListing({
         maxAttendees: 50,
@@ -279,7 +279,7 @@ describeWithEnv(
       );
     });
 
-    test("a package booking with a matching bundle processes (the edge walk finds no drift)", async () => {
+    it("a package booking with a matching bundle processes (the edge walk finds no drift)", async () => {
       const { group, listing } = await setupPackage();
       // A package line carries its edge (k:"p", r=group id); the walk rebuilds the
       // package tree, finds the member's nodeKey resolves, and books it.

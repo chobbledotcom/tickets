@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import { setImagesForItem } from "#db/images.ts";
 import { settings } from "#db/settings.ts";
@@ -41,7 +41,7 @@ describeWithEnv(
   "the booking page's render context",
   { db: true, triggers: true },
   () => {
-    test("builds the site menu and the page's reads when the site is on", async () => {
+    it("builds the site menu and the page's reads when the site is on", async () => {
       await enablePublicSite();
       await withRequestContext(async () => {
         const out = await renderCtx(pageCtx({ id: 1, type: "listing" }));
@@ -53,7 +53,7 @@ describeWithEnv(
       });
     });
 
-    test("builds no site menu on an embedded page", async () => {
+    it("builds no site menu on an embedded page", async () => {
       await enablePublicSite();
       await withRequestContext(
         async () => {
@@ -64,7 +64,7 @@ describeWithEnv(
       );
     });
 
-    test("builds no site menu when the public site is off", async () => {
+    it("builds no site menu when the public site is off", async () => {
       await disablePublicSite();
       await withRequestContext(async () => {
         const out = await renderCtx(pageCtx(null));
@@ -72,7 +72,7 @@ describeWithEnv(
       });
     });
 
-    test("resolves the site footer's picture into the page's image table", async () => {
+    it("resolves the site footer's picture into the page's image table", async () => {
       await disablePublicSite();
       const image = await makeImage("RenderCtxFooter");
       await settings.update.siteFooter(
@@ -86,7 +86,7 @@ describeWithEnv(
       });
     });
 
-    test("runs no footer lookup on an embedded page", async () => {
+    it("runs no footer lookup on an embedded page", async () => {
       await disablePublicSite();
       const image = await makeImage("RenderCtxEmbed");
       await settings.update.siteFooter(
@@ -103,7 +103,7 @@ describeWithEnv(
       );
     });
 
-    test("reads the header entity's gallery pictures", async () => {
+    it("reads the header entity's gallery pictures", async () => {
       await disablePublicSite();
       const listing = await createTestListing({ name: "Gallery Item" });
       const image = await makeImage("RenderCtxGallery");
@@ -122,7 +122,7 @@ describeWithEnv(
       });
     });
 
-    test("leaves the gallery empty when the page has no header entity", async () => {
+    it("leaves the gallery empty when the page has no header entity", async () => {
       await disablePublicSite();
       await withRequestContext(async () => {
         const out = await renderCtx(pageCtx(null));

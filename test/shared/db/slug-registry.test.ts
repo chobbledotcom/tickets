@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { records } from "#db/record-table.ts";
 import { createSitePage, updateSitePage } from "#db/site-pages.ts";
@@ -26,11 +26,11 @@ const makePage = async (slug: string) =>
   });
 
 describeWithEnv("db > slug-registry", { db: true }, () => {
-  test("a free slug is not taken", async () => {
+  it("a free slug is not taken", async () => {
     expect(await isSlugTakenAnywhere("nothing-here")).toBe(false);
   });
 
-  test("detects a slug owned by a listing, a group, or a page", async () => {
+  it("detects a slug owned by a listing, a group, or a page", async () => {
     const listing = await createTestListing({ name: "L" });
     await createTestGroup({ name: "G", slug: "group-slug" });
     await makePage("page-slug");
@@ -39,7 +39,7 @@ describeWithEnv("db > slug-registry", { db: true }, () => {
     expect(await isSlugTakenAnywhere("page-slug")).toBe(true);
   });
 
-  test("exclude skips the named row so it can keep its own slug", async () => {
+  it("exclude skips the named row so it can keep its own slug", async () => {
     const page = await makePage("keep");
     // Excluding the page itself frees the slug (only that row owns it)…
     expect(
@@ -51,7 +51,7 @@ describeWithEnv("db > slug-registry", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("the shared update names a missing row and a slug another page owns", async () => {
+  it("the shared update names a missing row and a slug another page owns", async () => {
     const mine = await createSitePage(pageInput("My Page", "mine"));
     const other = await createSitePage(pageInput("Other Page", "other"));
     expect(mine.ok).toBe(true);
@@ -73,7 +73,7 @@ describeWithEnv("db > slug-registry", { db: true }, () => {
     }
   });
 
-  test("the batched taken check answers empty input and held slugs", async () => {
+  it("the batched taken check answers empty input and held slugs", async () => {
     expect(await takenSlugIndexes([])).toEqual(new Set());
     const listing = await createTestListing({ name: "Batched" });
     const free = await hmacHash("never-registered");

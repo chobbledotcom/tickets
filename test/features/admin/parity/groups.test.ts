@@ -2,7 +2,7 @@
 // one test per fact. The page posts to /admin/groups; the JSON API posts to
 // /api/admin/groups (CONTENT_API: owner, manager, editor).
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -17,7 +17,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
     return row;
   };
 
-  test("page create stores the posted fields, absent checkboxes off", async () => {
+  it("page create stores the posted fields, absent checkboxes off", async () => {
     const response = await ownerPagePost("/admin/groups", {
       description: "Pinned page group",
       maxAttendees: "0",
@@ -34,7 +34,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
     expect(row.showHiddenListings).toBe(false);
   });
 
-  test("api create stores the same shape from the same facts", async () => {
+  it("api create stores the same shape from the same facts", async () => {
     await assertJson(
       ownerApiPost("/api/admin/groups", {
         description: "Pinned api group",
@@ -53,7 +53,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
   // Current package-member body parsing on the API side: members are
   // update-only (create refuses them), a well-formed entry is accepted, and a
   // malformed one fails closed with a field-named message.
-  test("api update parses a well-formed package member", async () => {
+  it("api update parses a well-formed package member", async () => {
     const created = await assertJson<{ group: { id: number } }>(
       ownerApiPost("/api/admin/groups", {
         is_package: true,
@@ -83,7 +83,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
     expect(member[0]?.quantity).toBe(1);
   });
 
-  test("api create refuses package members outright", async () => {
+  it("api create refuses package members outright", async () => {
     await assertJson(
       ownerApiPost("/api/admin/groups", {
         is_package: true,
@@ -99,7 +99,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
     );
   });
 
-  test("api update refuses a non-string name with the field message", async () => {
+  it("api update refuses a non-string name with the field message", async () => {
     // Issue #2476: the shared update parser refused to coerce a non-string
     // name into stored text.
     const created = await assertJson<{ group: { id: number } }>(

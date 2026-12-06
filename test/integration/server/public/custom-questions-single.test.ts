@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { getAllModifiers } from "#db/modifiers.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
@@ -36,7 +36,7 @@ describeWithEnv(
         return { answer1, answer2, question };
       };
 
-      test("saves answers when question is answered correctly", async () => {
+      it("saves answers when question is answered correctly", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "",
@@ -61,7 +61,7 @@ describeWithEnv(
         expect(batch.get(attendees[0]!.id)).toEqual([answer1.id]);
       });
 
-      test("records the answer as the answer at booking", async () => {
+      it("records the answer as the answer at booking", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "",
@@ -85,7 +85,7 @@ describeWithEnv(
         ).toEqual([{ answer_id: answer2.id, question_id: question.id }]);
       });
 
-      test("blocks the booking when a sold-out answer tier is selected", async () => {
+      it("blocks the booking when a sold-out answer tier is selected", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         // A stock-limited answer tier with no stock left, linked to "Small".
         const { answerId, questionId } = await setupAnswerTier(listing);
@@ -103,7 +103,7 @@ describeWithEnv(
         );
       });
 
-      test("a provider-less booking consumes answer-tier stock, blocking the next over it", async () => {
+      it("a provider-less booking consumes answer-tier stock, blocking the next over it", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "",
@@ -151,7 +151,7 @@ describeWithEnv(
         );
       });
 
-      test("returns error when required question is unanswered", async () => {
+      it("returns error when required question is unanswered", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         await setupQuestionForListing(listing.id);
 
@@ -164,7 +164,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("Please answer"), false);
       });
 
-      test("returns error when answer ID is invalid", async () => {
+      it("returns error when answer ID is invalid", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const { question } = await setupQuestionForListing(listing.id);
 
@@ -181,7 +181,7 @@ describeWithEnv(
         );
       });
 
-      test("daily listing parses date after question validation", async () => {
+      it("daily listing parses date after question validation", async () => {
         const today = todayInTz("UTC");
         const validDate = addDays(testDate(today), 1);
         const listing = await createDailyListing({

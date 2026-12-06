@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -87,7 +87,7 @@ describeWithEnv(
   "picking up a booking whose write ended in doubt",
   { db: true },
   () => {
-    test("answers success without re-running the tail when the payment and ticket agree", async () => {
+    it("answers success without re-running the tail when the payment and ticket agree", async () => {
       // Both say the same booking, and nothing is left unresolved, so the
       // write did land — its answers, activity lines, and flags committed in
       // the same batch, so the recovery runs nothing again.
@@ -115,7 +115,7 @@ describeWithEnv(
       });
     });
 
-    test("releases the reservation and rethrows when the write is proved to have rolled back", async () => {
+    it("releases the reservation and rethrows when the write is proved to have rolled back", async () => {
       // The session is still only reserved and no ticket was ever prepared,
       // so the batch rolled back: nothing was written, and answering 500 lets
       // the provider redeliver the whole booking from the start.
@@ -138,7 +138,7 @@ describeWithEnv(
       expect(row.rows).toHaveLength(0);
     });
 
-    test("raises the original problem when nothing proves either way", async () => {
+    it("raises the original problem when nothing proves either way", async () => {
       // No reservation and no ticket: we cannot say the write landed, and we
       // cannot say it rolled back, so guessing would either double-book or
       // release a lock a live writer still holds.
@@ -154,7 +154,7 @@ describeWithEnv(
       ).rejects.toThrow("nobody knows what happened");
     });
 
-    test("raises rather than guessing when the ticket names another booking", async () => {
+    it("raises rather than guessing when the ticket names another booking", async () => {
       // A prepared ticket with no finished payment beside it is the shape that
       // must never be answered success: the booking may well be there, mid-write.
       const loaded = await createLoadedListing("Mismatched");

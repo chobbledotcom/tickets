@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import {
   hasSimpleQuestionText,
@@ -20,15 +20,15 @@ const radioQuestion = (text: string): QuestionWithAnswers =>
   });
 
 describe("hasSimpleQuestionText", () => {
-  test("true for plain text", () => {
+  it("true for plain text", () => {
     expect(hasSimpleQuestionText(radioQuestion("What size?"))).toBe(true);
   });
 
-  test("false for bold markdown", () => {
+  it("false for bold markdown", () => {
     expect(hasSimpleQuestionText(radioQuestion("What **size**?"))).toBe(false);
   });
 
-  test("false for multiple paragraphs", () => {
+  it("false for multiple paragraphs", () => {
     expect(hasSimpleQuestionText(radioQuestion("Line 1\n\nLine 2"))).toBe(
       false,
     );
@@ -36,13 +36,13 @@ describe("hasSimpleQuestionText", () => {
 });
 
 describe("questionTextContent", () => {
-  test("returns the raw text for simple markdown (JSX escapes it)", () => {
+  it("returns the raw text for simple markdown (JSX escapes it)", () => {
     const content = questionTextContent(radioQuestion("What size?"));
     // A plain string — JSX will escape it when rendered.
     expect(content).toBe("What size?");
   });
 
-  test("returns a prose div with a stable id for complex markdown", () => {
+  it("returns a prose div with a stable id for complex markdown", () => {
     const content = String(
       questionTextContent(radioQuestion("What **size**?")),
     );
@@ -54,7 +54,7 @@ describe("questionTextContent", () => {
 });
 
 describe("questionWrapper", () => {
-  test("wraps a control in a label for simple text", () => {
+  it("wraps a control in a label for simple text", () => {
     const html = String(
       questionWrapper({ q: radioQuestion("What size?") }, () => (
         <input name="q1" type="text" />
@@ -68,7 +68,7 @@ describe("questionWrapper", () => {
     ]);
   });
 
-  test("does not pass a labelledBy id when the control is inside a label", () => {
+  it("does not pass a labelledBy id when the control is inside a label", () => {
     // Simple text labels the control implicitly via the wrapping <label>, so no
     // aria-labelledby is needed — the factory is called with no id.
     const html = String(
@@ -79,7 +79,7 @@ describe("questionWrapper", () => {
     assert(!html.includes("aria-labelledby"));
   });
 
-  test("wraps a control in a div with prose for complex markdown", () => {
+  it("wraps a control in a div with prose for complex markdown", () => {
     const html = String(
       questionWrapper(
         { listingIds: "100 200", q: radioQuestion("What **size**?") },
@@ -94,7 +94,7 @@ describe("questionWrapper", () => {
     assert(!html.includes('<label class="custom-question">'));
   });
 
-  test("names the control via aria-labelledby for complex markdown", () => {
+  it("names the control via aria-labelledby for complex markdown", () => {
     // The control sits outside any <label>, so it must reference the prose id to
     // stay named for assistive tech.
     const html = String(
@@ -110,7 +110,7 @@ describe("questionWrapper", () => {
 });
 
 describe("questionFieldset", () => {
-  test("wraps controls in a fieldset with a legend for simple text", () => {
+  it("wraps controls in a fieldset with a legend for simple text", () => {
     const html = String(
       questionFieldset({ q: radioQuestion("What size?") }, [
         <label>
@@ -128,7 +128,7 @@ describe("questionFieldset", () => {
     assert(!html.includes("aria-labelledby"));
   });
 
-  test("renders complex fieldset text as prose and names the group by it", () => {
+  it("renders complex fieldset text as prose and names the group by it", () => {
     const html = String(
       questionFieldset(
         { listingIds: "100 200", q: radioQuestion("What **size**?") },

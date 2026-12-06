@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type EnsureInput, ensurePreview } from "#scripts/preview/ensure.ts";
 import {
   apiOn,
@@ -236,7 +236,7 @@ const FAILURES: FailureCase[] = [
 
 describe("ensurePreview", () => {
   for (const scenario of SCENARIOS) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       const bunny = seededBunny(scenario);
 
       const result = await run(bunny);
@@ -245,13 +245,13 @@ describe("ensurePreview", () => {
     });
   }
 
-  test("gives one https when Bunny answers a hostname that holds its scheme", async () => {
+  it("gives one https when Bunny answers a hostname that holds its scheme", async () => {
     const bunny = fakeBunny({ hostnamePrefix: "https://" });
 
     expect(await run(bunny)).toEqual(siteOf(1, true));
   });
 
-  test("changes nothing and reads no database for a complete preview", async () => {
+  it("changes nothing and reads no database for a complete preview", async () => {
     const bunny = fakeBunny();
     await run(bunny);
     bunny.calls.length = 0;
@@ -265,7 +265,7 @@ describe("ensurePreview", () => {
 
   reportsEachFailure(FAILURES, run);
 
-  test("never publishes after a failed secret write", async () => {
+  it("never publishes after a failed secret write", async () => {
     const bunny = fakeBunny({
       fails: { "PUT /compute/script/1/secrets": 500 },
     });

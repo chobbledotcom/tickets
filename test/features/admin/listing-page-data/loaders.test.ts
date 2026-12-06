@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
@@ -66,23 +66,23 @@ const loaded = async (id: number) => {
 
 describeWithEnv("loading a listing's admin page", { db: true }, () => {
   describe("finding the listing", () => {
-    test("is nothing at all for an id that does not exist", async () => {
+    it("is nothing at all for an id that does not exist", async () => {
       expect(await loadListingForPage(999_999)).toBeNull();
     });
 
-    test("carries the listing it found", async () => {
+    it("carries the listing it found", async () => {
       const listing = await createTestListing({ name: "Summer Fete" });
       const found = await loaded(listing.id);
       expect(found.listing.id).toBe(listing.id);
       expect(found.listing.name).toBe("Summer Fete");
     });
 
-    test("a standalone listing's own page is available", async () => {
+    it("a standalone listing's own page is available", async () => {
       const listing = await createTestListing({});
       expect((await loaded(listing.id)).publicPage).toBe("available");
     });
 
-    test("leaves the emailable flag off until the actions tab asks", async () => {
+    it("leaves the emailable flag off until the actions tab asks", async () => {
       // The decrypt behind it is deferred, so loading must not pay for it.
       const listing = await createTestListing({});
       expect((await loaded(listing.id)).hasEmailableAttendees).toBe(false);
@@ -90,7 +90,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("whether anyone can be emailed", () => {
-    test("no, when the listing has no attendees", async () => {
+    it("no, when the listing has no attendees", async () => {
       const listing = await createTestListing({});
       const can = await withTestSession(() =>
         listingHasEmailableAttendees(listing.id),
@@ -98,7 +98,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       expect(can).toBe(false);
     });
 
-    test("yes, once an attendee with an email has booked", async () => {
+    it("yes, once an attendee with an email has booked", async () => {
       const listing = await createTestListing({});
       await createTestAttendee(
         listing.id,
@@ -133,15 +133,15 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       );
     };
 
-    test("lists an attendee who booked", async () => {
+    it("lists an attendee who booked", async () => {
       assertStringIncludes(await rosterFor(), "Ada Lovelace");
     });
 
-    test("ignores a chosen day on a listing not booked by the day", async () => {
+    it("ignores a chosen day on a listing not booked by the day", async () => {
       assertStringIncludes(await rosterFor("date=2026-08-03"), "Ada Lovelace");
     });
 
-    test("resolves a summary note's img#N reference", async () => {
+    it("resolves a summary note's img#N reference", async () => {
       const listing = await createTestListing({});
       const attendee = await createTestAttendee(
         listing.id,
@@ -171,25 +171,25 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the overview panel", () => {
-    test("names the listing", async () => {
+    it("names the listing", async () => {
       const listing = await createTestListing({ name: "Winter Show" });
       const html = await overviewHtml(listing.id);
       assertStringIncludes(html, "Winter Show");
     });
 
-    test("links this listing's own ledger for someone who may see the money", async () => {
+    it("links this listing's own ledger for someone who may see the money", async () => {
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id, true);
       assertStringIncludes(html, `/admin/ledger?listing=${listing.id}`);
     });
 
-    test("keeps the ledger away from someone who may not", async () => {
+    it("keeps the ledger away from someone who may not", async () => {
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id, false);
       assert(!html.includes("/admin/ledger"));
     });
 
-    test("keeps it away by default, so a caller must ask for it", async () => {
+    it("keeps it away by default, so a caller must ask for it", async () => {
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id);
       assert(!html.includes("/admin/ledger"));
@@ -197,14 +197,14 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the activity log", () => {
-    test("records the listing being created", async () => {
+    it("records the listing being created", async () => {
       const listing = await createTestListing({ name: "Logged Listing" });
       const found = await loaded(listing.id);
       const entries = await withTestSession(() => loadListingActivity(found));
       expect(entries.length).toBeGreaterThan(0);
     });
 
-    test("the preview shows the same story, just shorter", async () => {
+    it("the preview shows the same story, just shorter", async () => {
       const listing = await createTestListing({});
       const found = await loaded(listing.id);
       const [preview, full] = await withTestSession(async () => [
@@ -216,7 +216,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the activity preview", () => {
-    test("stops at five entries however long the full log is", async () => {
+    it("stops at five entries however long the full log is", async () => {
       const listing = await createTestListing({});
       // Every booking writes activity, so this takes the log well past five.
       for (let index = 0; index < 7; index++) {
@@ -238,7 +238,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("a listing offered under a parent", () => {
-    test("has no public page of its own", async () => {
+    it("has no public page of its own", async () => {
       const parent = await createTestListing({ name: "The Package" });
       const child = await createTestListing({ name: "The Member" });
       const { listingChildren } = await import("#db/listing-parents.ts");
@@ -247,7 +247,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       expect((await loaded(child.id)).publicPage).toBe("child");
     });
 
-    test("names its children on the parent's roster", async () => {
+    it("names its children on the parent's roster", async () => {
       const parent = await createTestListing({ name: "The Package" });
       const child = await createTestListing({ name: "Distinctive Child" });
       const { listingChildren } = await import("#db/listing-parents.ts");
@@ -263,7 +263,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("a listing booked by the day", () => {
-    test("offers the days its attendees actually booked", async () => {
+    it("offers the days its attendees actually booked", async () => {
       const { createDailyTestListing, bookableStartDates } = await import(
         "#test-utils/db-helpers/listings.ts"
       );
@@ -294,7 +294,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("notes written about a listing's attendees", () => {
-    test("name whoever they are about", async () => {
+    it("name whoever they are about", async () => {
       const listing = await createTestListing({});
       const attendee = await createTestAttendee(
         listing.id,
@@ -310,7 +310,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       expectIncludesAll(html, ["Called about parking", "Noted Person"]);
     });
 
-    test("resolve a note's img#N reference on the overview", async () => {
+    it("resolve a note's img#N reference on the overview", async () => {
       const listing = await createTestListing({});
       const attendee = await createTestAttendee(
         listing.id,
@@ -349,14 +349,14 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       );
     };
 
-    test("names each question the listing asks", async () => {
+    it("names each question the listing asks", async () => {
       await askEveryone("Favourite colour");
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id);
       assertStringIncludes(html, "Favourite colour");
     });
 
-    test("is left out entirely for a listing that asks nothing", async () => {
+    it("is left out entirely for a listing that asks nothing", async () => {
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id);
       assert(!html.includes("Favourite colour"));

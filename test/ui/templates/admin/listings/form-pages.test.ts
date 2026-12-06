@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   adminDuplicateListingPage,
@@ -21,13 +21,13 @@ const newPageFor = (templateId: string): string =>
 describe("adminListingNewPage Advanced section", () => {
   registerListingTemplateHooks();
 
-  test("renders collapsed by default", () => {
+  it("renders collapsed by default", () => {
     const html = adminListingNewPage([], OWNER_SESSION);
     assertStringIncludes(html, '<details class="listing-advanced">');
     assert(!html.includes('<details class="listing-advanced" open>'));
   });
 
-  test("opens when re-rendered with an error", () => {
+  it("opens when re-rendered with an error", () => {
     const html = adminListingNewPage([], OWNER_SESSION, {
       error: "Something went wrong",
     });
@@ -38,7 +38,7 @@ describe("adminListingNewPage Advanced section", () => {
 describe("adminListingNewPage", () => {
   registerListingTemplateHooks();
 
-  test("renders create listing form fields", () => {
+  it("renders create listing form fields", () => {
     const html = adminListingNewPage([], OWNER_SESSION);
     expectIncludesAll(html, [
       "Add Listing",
@@ -52,12 +52,12 @@ describe("adminListingNewPage", () => {
     ]);
   });
 
-  test("renders breadcrumb back link", () => {
+  it("renders breadcrumb back link", () => {
     const html = adminListingNewPage([], OWNER_SESSION);
     expectIncludesAll(html, ['href="/admin/"', "Listings"]);
   });
 
-  test("places the video guide link beside the title", () => {
+  it("places the video guide link beside the title", () => {
     const href =
       "https://assets.example.com/static/guides/abc/create-a-listing/index.html";
     const html = adminListingNewPage([], OWNER_SESSION, {
@@ -79,7 +79,7 @@ describe("adminListingNewPage", () => {
     );
   });
 
-  test("draws each count box at the value its column takes by default", () => {
+  it("draws each count box at the value its column takes by default", () => {
     const html = adminListingNewPage([], OWNER_SESSION);
     for (const [name, value] of [
       ["durationDays", "1"],
@@ -95,20 +95,20 @@ describe("adminListingNewPage", () => {
     }
   });
 
-  test("renders group checkboxes when groups exist", () => {
+  it("renders group checkboxes when groups exist", () => {
     const groups = [testGroup({ id: 2, name: "My Group" })];
     const html = adminListingNewPage(groups, OWNER_SESSION);
     expectIncludesAll(html, ['name="groupIds"', 'value="2"', "My Group"]);
   });
 
-  test("renders error when provided", () => {
+  it("renders error when provided", () => {
     const html = adminListingNewPage([], OWNER_SESSION, {
       error: "Something went wrong",
     });
     assertStringIncludes(html, "Something went wrong");
   });
 
-  test("uses each template's vocabulary", () => {
+  it("uses each template's vocabulary", () => {
     const cases = [
       {
         copy: [
@@ -167,7 +167,7 @@ describe("adminListingNewPage", () => {
     }
   });
 
-  test("uses the inferred vocabulary on a duplicate form", () => {
+  it("uses the inferred vocabulary on a duplicate form", () => {
     const html = adminDuplicateListingPage(
       testListingWithCount({ purchaseOnly: true }),
       [],
@@ -177,7 +177,7 @@ describe("adminListingNewPage", () => {
     expectIncludesAll(html, ["Items &amp; Pricing", "Item price"]);
   });
 
-  test("uses the inferred vocabulary on an edit form", () => {
+  it("uses the inferred vocabulary on an edit form", () => {
     const itemHtml = editPanelHtml(
       testListingWithCount({ purchaseOnly: true }),
     );
@@ -200,7 +200,7 @@ describe("adminListingNewPage", () => {
     return TEMPLATE_CLASSES.filter((name) => html.includes(name));
   };
 
-  test("gives each template's form the classes that hide what it pins", () => {
+  it("gives each template's form the classes that hide what it pins", () => {
     const [templated, hideType, hideDate, noDaily] = TEMPLATE_CLASSES;
     expect({
       "hireable-item": formClasses("hireable-item"),
@@ -215,7 +215,7 @@ describe("adminListingNewPage", () => {
     });
   });
 
-  test("seeds the hireable-item contact fields with phone for delivery contact", () => {
+  it("seeds the hireable-item contact fields with phone for delivery contact", () => {
     expectIncludesAll(newPageFor("hireable-item"), [
       'name="fields" value="email" checked',
       'name="fields" value="phone" checked',
@@ -239,23 +239,23 @@ describe("adminListingNewPage", () => {
     );
   };
 
-  test("seeds every weekday into the hireable-item and day-pass bookable_days", () => {
+  it("seeds every weekday into the hireable-item and day-pass bookable_days", () => {
     expect(tickedDays("hireable-item")).toEqual(WEEK);
     expect(tickedDays("day-pass")).toEqual(WEEK);
   });
 
-  test("seeds one weekday into the weekly-event bookable_days", () => {
+  it("seeds one weekday into the weekly-event bookable_days", () => {
     expect(tickedDays("weekly-event")).toEqual(["Monday"]);
   });
 
-  test("seeds the donation with pay more ticked and no check-in", () => {
+  it("seeds the donation with pay more ticked and no check-in", () => {
     expectIncludesAll(newPageFor("donation"), [
       'name="canPayMore" value="1" checked',
       'name="purchaseOnly" value="1" checked',
     ]);
   });
 
-  test("preserves selected groups on error re-render", () => {
+  it("preserves selected groups on error re-render", () => {
     const groups = [testGroup({ id: 3, name: "Group Three" })];
     const html = adminListingNewPage(groups, OWNER_SESSION, {
       selectedGroupIds: [3],
@@ -263,26 +263,26 @@ describe("adminListingNewPage", () => {
     expectIncludesAll(html, ['value="3"', "checked"]);
   });
 
-  test("carries custom sentinel through as template_id hidden input", () => {
+  it("carries custom sentinel through as template_id hidden input", () => {
     expectIncludesAll(newPageFor("custom"), [
       'name="templateId"',
       'value="custom"',
     ]);
   });
 
-  test("carries the duplicatedFrom hidden input when the rejected create posted it", () => {
+  it("carries the duplicatedFrom hidden input when the rejected create posted it", () => {
     const html = adminListingNewPage([], OWNER_SESSION, {
       values: { duplicatedFrom: "42" },
     });
     expectIncludesAll(html, ['name="duplicatedFrom" type="hidden" value="42"']);
   });
 
-  test("does not render the duplicatedFrom input when not in submitted values", () => {
+  it("does not render the duplicatedFrom input when not in submitted values", () => {
     const html = adminListingNewPage([], OWNER_SESSION, { values: {} });
     assert(!html.includes('name="duplicatedFrom"'));
   });
 
-  test("keeps the use-defaults tick when the rejected create posted it", () => {
+  it("keeps the use-defaults tick when the rejected create posted it", () => {
     settings.setForTest({ listing_defaults: '{"hidden":true}' });
     try {
       const ticked = adminListingNewPage([], OWNER_SESSION, {
@@ -301,7 +301,7 @@ describe("adminListingNewPage", () => {
 describe("adminListingPage edit form pre-fills date and location", () => {
   registerListingTemplateHooks();
 
-  test("empty date shows no pre-filled value in edit form", () => {
+  it("empty date shows no pre-filled value in edit form", () => {
     const html = editPanelHtml(
       testListingWithCount({ attendeeCount: 0, date: "" }),
     );
@@ -309,7 +309,7 @@ describe("adminListingPage edit form pre-fills date and location", () => {
     expectIncludesAll(html, ['name="dateDate"', 'name="dateTime"']);
   });
 
-  test("non-empty date shows formatted split values in edit form", () => {
+  it("non-empty date shows formatted split values in edit form", () => {
     const html = editPanelHtml(
       testListingWithCount({
         attendeeCount: 0,
@@ -320,7 +320,7 @@ describe("adminListingPage edit form pre-fills date and location", () => {
     expectIncludesAll(html, ['value="2026-06-15"', 'value="15:00"']);
   });
 
-  test("pre-fills location in edit form", () => {
+  it("pre-fills location in edit form", () => {
     const html = editPanelHtml(
       testListingWithCount({ attendeeCount: 0, location: "Village Hall" }),
     );
@@ -341,12 +341,12 @@ describe("adminListingEditPage max_price field", () => {
       }),
     );
 
-  test("renders max_price field with value when set", () => {
+  it("renders max_price field with value when set", () => {
     const html = maxPriceEditHtml(50000);
     expectIncludesAll(html, ['name="maxPrice"', 'value="500.00"']);
   });
 
-  test("renders max_price field with 0.00 when zero", () => {
+  it("renders max_price field with 0.00 when zero", () => {
     const html = maxPriceEditHtml(0);
     expectIncludesAll(html, ['name="maxPrice"', 'value="0.00"']);
   });

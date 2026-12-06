@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { settings } from "#db/settings.ts";
@@ -106,7 +106,7 @@ const expectRefusedOrder = async (
 };
 
 describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
-  test("refuses a subscription that a free reservation would book", async () => {
+  it("refuses a subscription that a free reservation would book", async () => {
     await setupStripe();
     await settings.update.bookingFee("0");
     await setPublicReservation("0");
@@ -116,11 +116,11 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     );
   });
 
-  test("refuses a subscription on a site that takes no payment", async () => {
+  it("refuses a subscription on a site that takes no payment", async () => {
     await expectRefusedOrder(await monthlyListing(), NEEDS_STRIPE);
   });
 
-  test("refuses a subscription through the API on a site that takes no payment", async () => {
+  it("refuses a subscription through the API on a site that takes no payment", async () => {
     const listing = await monthlyListing();
     expect(
       await processBooking(listing, CONTACT, 1, null, "http://localhost"),
@@ -128,14 +128,14 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     await expectNoBooking(listing);
   });
 
-  test("refuses a subscription parent through the API on a site that takes no payment", async () => {
+  it("refuses a subscription parent through the API on a site that takes no payment", async () => {
     const { parent, response } = await bookParentThroughApi(1000);
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: t(NEEDS_STRIPE) });
     await expectNoBooking(parent);
   });
 
-  test("refuses a subscription through the API when nothing is paid today", async () => {
+  it("refuses a subscription through the API when nothing is paid today", async () => {
     await setupStripe();
     const listing = await monthlyListing();
     expect(
@@ -144,7 +144,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     await expectNoBooking(listing);
   });
 
-  test("refuses a subscription parent through the API when nothing is paid today", async () => {
+  it("refuses a subscription parent through the API when nothing is paid today", async () => {
     await setupStripe();
     const { parent, response } = await bookParentThroughApi(0);
     expect(response.status).toBe(400);
@@ -152,7 +152,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     await expectNoBooking(parent);
   });
 
-  test("starts a Stripe subscription checkout through the API", async () => {
+  it("starts a Stripe subscription checkout through the API", async () => {
     await setupStripe();
     const listing = await monthlyListing();
     const asked = await withStubbedCheckout(async () => {
@@ -173,7 +173,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     });
   });
 
-  test("starts a Stripe subscription checkout for a parent through the API", async () => {
+  it("starts a Stripe subscription checkout for a parent through the API", async () => {
     await setupStripe();
     const asked = await withStubbedCheckout(async () => {
       const { response } = await bookParentThroughApi(1000);

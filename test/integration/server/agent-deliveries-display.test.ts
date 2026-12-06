@@ -6,7 +6,7 @@
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { setLogisticsAssignments } from "#db/logistics.ts";
 import { settings } from "#db/settings.ts";
@@ -29,7 +29,7 @@ const TEMPLATE_SETTINGS_PATH =
   "/admin/settings-advanced#settings-logistics-run-sheet";
 
 describeWithEnv("server (run sheet display)", { db: true }, () => {
-  test("a servicing event with a logistics agent shows on the run sheet", async () => {
+  it("a servicing event with a logistics agent shows on the run sheet", async () => {
     // Servicing rows carry delivery legs, but the attendee lookup used to keep
     // only regular attendees, so a servicing job never reached the sheet.
     await enableFeature("logistics");
@@ -62,7 +62,7 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
     assert(!html.includes("delivery-phone"));
   });
 
-  test("the owner's body template renders the day's bookings", async () => {
+  it("the owner's body template renders the day's bookings", async () => {
     await enableFeature("logistics");
     const van = await makeVan("Van 8");
     await assignOwnerAgents([van]);
@@ -80,7 +80,7 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
     assert(!html.includes("<strong>Name:</strong>"));
   });
 
-  test("the owner's heading template renders each day's heading", async () => {
+  it("the owner's heading template renders each day's heading", async () => {
     await enableFeature("logistics");
     const van = await makeVan("Van 7");
     await assignOwnerAgents([van]);
@@ -94,7 +94,7 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
     expectIncludesAll(html, ["<h2>today day</h2>", "<h2>tomorrow day</h2>"]);
   });
 
-  test("staff get the template link, and it goes when logistics is off", async () => {
+  it("staff get the template link, and it goes when logistics is off", async () => {
     await enableFeature("logistics");
     assertStringIncludes(await fetchDeliveriesHtml(), TEMPLATE_SETTINGS_PATH);
 
@@ -105,7 +105,7 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
     await enableFeature("logistics");
   });
 
-  test("an agent sees no template link", async () => {
+  it("an agent sees no template link", async () => {
     const van = await makeVan("Van 6");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],

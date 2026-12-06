@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeBookingRowsByTokens } from "#db/attendees/tokens.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -11,11 +11,11 @@ describeWithEnv(
     db: true,
   },
   () => {
-    test("returns an empty list for no tokens", async () => {
+    it("returns an empty list for no tokens", async () => {
       expect(await getAttendeeBookingRowsByTokens([])).toEqual([]);
     });
 
-    test("resolves tokens to booking rows without returning PII", async () => {
+    it("resolves tokens to booking rows without returning PII", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         name: "Narrow",
@@ -41,7 +41,7 @@ describeWithEnv(
       expect("pii_blob" in rows[0]!).toBe(false);
     });
 
-    test("drops no-quantity lines from resolved bookings", async () => {
+    it("drops no-quantity lines from resolved bookings", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         name: "No Qty",

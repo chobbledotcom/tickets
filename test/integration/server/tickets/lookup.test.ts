@@ -10,7 +10,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { verifyAttachmentUrl } from "#shared/attachment-url.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -36,14 +36,14 @@ describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
     });
   });
 
-  test("claims no route for a method other than GET", async () => {
+  it("claims no route for a method other than GET", async () => {
     // Mirrored directly in test/features/tickets/index.test.ts; kept here
     // because the story owns the full refusal contract a scanner sees.
     const response = await awaitTestRequest("/t/some-token", "POST");
     expect(response.status).toBe(404);
   });
 
-  test("gives every attendee its own blind token index", async () => {
+  it("gives every attendee its own blind token index", async () => {
     // The index is what a lookup matches on, so two attendees sharing one
     // would hand a stranger somebody else's ticket, and an empty one would
     // make a ticket unfindable.
@@ -69,7 +69,7 @@ describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
     );
   });
 
-  test("signs the attachment link for the one booking that opened the page", async () => {
+  it("signs the attachment link for the one booking that opened the page", async () => {
     // The link is signed per (listing, attendee) and expires, so a buyer
     // cannot pass it on to reach a file they did not book.
     const { listing, token } = await createTestAttendeeWithToken(
@@ -102,7 +102,7 @@ describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
   });
 
   describe("the QR image at /t/:token/svg", () => {
-    test("serves an SVG that may be cached forever", async () => {
+    it("serves an SVG that may be cached forever", async () => {
       // A ticket's code never changes, so the image is immutable and public:
       // the CDN serves it instead of the app on every scan.
       const { token } = await createTestAttendeeWithToken(

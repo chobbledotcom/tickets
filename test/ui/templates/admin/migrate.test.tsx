@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminMigrateRebuildPaymentsPage } from "#templates/admin/migrate.tsx";
 import {
   OWNER_SESSION,
@@ -9,7 +9,7 @@ import {
 describe("templates > admin migrate rebuild page", () => {
   beforeAll(setupAdminPageTest);
 
-  test("names each row's provider field after its encoded session id", () => {
+  it("names each row's provider field after its encoded session id", () => {
     const html = adminMigrateRebuildPaymentsPage(OWNER_SESSION, {
       page: [
         {

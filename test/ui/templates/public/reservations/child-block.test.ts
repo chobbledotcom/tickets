@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { renderChildBlock } from "#templates/public/reservations/child-block.ts";
@@ -65,7 +65,7 @@ describeWithEnv(
   "public reservations > child block",
   { db: true, triggers: true },
   () => {
-    test("a listing without children renders an empty child block", () => {
+    it("a listing without children renders an empty child block", () => {
       const parent = ticketListing({ id: 101, name: "Standalone" });
 
       expect(
@@ -83,7 +83,7 @@ describeWithEnv(
       ).toBe("");
     });
 
-    test("a rejected multi-child submission re-fills the chosen child", async () => {
+    it("a rejected multi-child submission re-fills the chosen child", async () => {
       await settings.update.terms("You must accept the rules.");
       const { parent, childA, childB } = await makeTwoDefaultChildren({
         maxQuantity: 5,
@@ -113,7 +113,7 @@ describeWithEnv(
       assertStringIncludes(optionsA, 'value="0" selected');
     });
 
-    test("pay-more children render non-required price inputs", async () => {
+    it("pay-more children render non-required price inputs", async () => {
       const { parent, children } = await makeParent({
         children: [
           { canPayMore: true, maxPrice: 5000, unitPrice: 1000 },
@@ -151,7 +151,7 @@ describeWithEnv(
       );
     });
 
-    test("only the active child is selectable", async () => {
+    it("only the active child is selectable", async () => {
       const { parent, children } = await makeParent({
         children: [{}, { canPayMore: true, maxPrice: 5000 }],
       });
@@ -173,7 +173,7 @@ describeWithEnv(
       );
     });
 
-    test("a multi-child selector uses the effective maximum and generic guidance", async () => {
+    it("a multi-child selector uses the effective maximum and generic guidance", async () => {
       const { parent, children } = await makeParent({
         children: [{ maxQuantity: 2 }, { maxQuantity: 2 }],
         parent: { maxQuantity: 2 },
@@ -199,7 +199,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a sole pay-more child renders its price input", async () => {
+    it("a sole pay-more child renders its price input", async () => {
       const { parent, child } = await makeParent({
         children: [{ canPayMore: true, maxPrice: 5000, unitPrice: 1000 }],
       });
@@ -209,7 +209,7 @@ describeWithEnv(
       assertStringIncludes(html, `name="childPrice${parent.id}_${child.id}"`);
     });
 
-    test("a sole free child is informational", async () => {
+    it("a sole free child is informational", async () => {
       const { parent, child } = await makeParent({
         children: [{ maxQuantity: 5, name: "Add-on" }],
         parent: { maxQuantity: 5 },
@@ -233,7 +233,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a sole paid child shows its name and price", async () => {
+    it("a sole paid child shows its name and price", async () => {
       const { parent, child } = await makeParent({
         children: [{ name: "Paid add-on", unitPrice: 1000 }],
       });
@@ -251,7 +251,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a sole hidden child keeps its markers without showing its name", async () => {
+    it("a sole hidden child keeps its markers without showing its name", async () => {
       const { parent, child } = await makeHiddenSoleChild();
 
       const html = await renderHidingChildName(parent, child);
@@ -262,7 +262,7 @@ describeWithEnv(
       expectExcludesAll(html, ["Includes", "Choose an option for"]);
     });
 
-    test("a visible sole child shows its selected attributes", async () => {
+    it("a visible sole child shows its selected attributes", async () => {
       const { parent, child } = await makeParent({
         children: [{ name: "Visible add-on", unitPrice: 1000 }],
       });
@@ -277,7 +277,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a hidden sole child does not show its attributes", async () => {
+    it("a hidden sole child does not show its attributes", async () => {
       const { parent, child } = await makeHiddenSoleChild();
       await giveAdultsAudience(child.id);
 
@@ -285,7 +285,7 @@ describeWithEnv(
       expectExcludesAll(html, ["Audience", "Adults"]);
     });
 
-    test("an all-free multi-child selector hides every price", async () => {
+    it("an all-free multi-child selector hides every price", async () => {
       const { parent, children } = await makeParent({
         children: [
           { name: "Free A", unitPrice: 0 },
@@ -306,7 +306,7 @@ describeWithEnv(
       assert(!html.includes("(£0"));
     });
 
-    test("a mixed-price selector shows every price", async () => {
+    it("a mixed-price selector shows every price", async () => {
       const { parent } = await makeParent({
         children: [
           { name: "Free A", unitPrice: 0 },

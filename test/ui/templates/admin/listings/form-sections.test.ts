@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingFormState } from "#templates/admin/listings/form-sections.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { registerListingTemplateHooks } from "./helpers.ts";
@@ -20,7 +20,7 @@ const formSectionsHtml = (template: { id: string } | null): string =>
 describe("listing form sections", () => {
   registerListingTemplateHooks();
 
-  test("heads the pricing section with the template's words", () => {
+  it("heads the pricing section with the template's words", () => {
     expect(
       [
         { id: "one-off-event" },
@@ -49,7 +49,7 @@ describe("listing form sections", () => {
     ]);
   });
 
-  test("keeps the template's pricing heading out of the other sections", () => {
+  it("keeps the template's pricing heading out of the other sections", () => {
     const html = formSectionsHtml({ id: "donation" });
     assertStringIncludes(html, "<legend>Donations &amp; Pricing</legend>");
     expect(html.includes("<legend>Tickets &amp; Pricing</legend>")).toBe(false);

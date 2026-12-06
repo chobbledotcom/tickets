@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createDatabaseClient } from "#db/database-client.ts";
 import { sql } from "#db/sql.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { hranaTestDatabase, hranaTestFetch } from "#test-utils/hrana.ts";
 
 describe("primary read pipeline", () => {
-  test("uses the configured HTTP URL, credentials, and encryption header", async () => {
+  it("uses the configured HTTP URL, credentials, and encryption header", async () => {
     const requests: {
       url: string;
       method: string;
@@ -42,7 +42,7 @@ describe("primary read pipeline", () => {
     ]);
   });
 
-  test("reads the primary in one HTTP request even when complete batches see a stale replica", async () => {
+  it("reads the primary in one HTTP request even when complete batches see a stale replica", async () => {
     const remote = hranaTestFetch((_sql, _args, primary) =>
       Promise.resolve({
         ...emptyResultSet(),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import { squareAnswer } from "#shared/square/wire.ts";
 
@@ -26,7 +26,7 @@ const expectRefused = (read: () => unknown): void => {
 
 describe("squareAnswer", () => {
   describe("payment", () => {
-    test("reads the fields the money boundary judges a payment by", () => {
+    it("reads the fields the money boundary judges a payment by", () => {
       expect(
         squareAnswer.payment({
           payment: {
@@ -50,7 +50,7 @@ describe("squareAnswer", () => {
 
     // Square leaves the refunded total off a payment nothing has come back on.
     // Absence is the answer, so it stays absent rather than becoming a zero.
-    test("keeps absent money absent", () => {
+    it("keeps absent money absent", () => {
       expect(
         squareAnswer.payment({ payment: { id: "pay_1", status: "PENDING" } }),
       ).toEqual({
@@ -66,7 +66,7 @@ describe("squareAnswer", () => {
 
     // A charge nothing has come back on states its refunded total as zero,
     // and zero is a figure Square gave rather than one it left out.
-    test("reads a zero total as money Square stated", () => {
+    it("reads a zero total as money Square stated", () => {
       expect(
         squareAnswer.payment({
           payment: {
@@ -86,7 +86,7 @@ describe("squareAnswer", () => {
       });
     });
 
-    test("reads an answer carrying no payment as none", () => {
+    it("reads an answer carrying no payment as none", () => {
       expect(squareAnswer.payment({})).toEqual({ payment: null });
     });
 
@@ -98,7 +98,7 @@ describe("squareAnswer", () => {
       ["a blank status", { id: "pay_1", status: "" }],
       ["a blank order id", { id: "pay_1", order_id: "", status: "PAID" }],
     ] as const) {
-      test(`refuses a payment with ${name}`, () => {
+      it(`refuses a payment with ${name}`, () => {
         expectRefused(() => squareAnswer.payment({ payment }));
       });
     }
@@ -115,7 +115,7 @@ describe("squareAnswer", () => {
         { amount: Number.MAX_SAFE_INTEGER + 1, currency: "GBP" },
       ],
     ] as const) {
-      test(`refuses money stated as ${name}`, () => {
+      it(`refuses money stated as ${name}`, () => {
         expectRefused(() =>
           squareAnswer.payment({
             payment: { amount_money: money, id: "pay_1", status: "COMPLETED" },
@@ -126,7 +126,7 @@ describe("squareAnswer", () => {
   });
 
   describe("order", () => {
-    test("reads the order facts a checkout session is rebuilt from", () => {
+    it("reads the order facts a checkout session is rebuilt from", () => {
       expect(
         squareAnswer.order({
           order: {
@@ -160,7 +160,7 @@ describe("squareAnswer", () => {
 
     // Nobody has paid yet, so there is no total to read. Null says that, where
     // a zero would say the order is free.
-    test("reads an order with no total as a total nobody can read", () => {
+    it("reads an order with no total as a total nobody can read", () => {
       expect(squareAnswer.order({ order: { id: "ord_1" } })).toEqual({
         order: {
           createdAt: undefined,
@@ -173,7 +173,7 @@ describe("squareAnswer", () => {
       });
     });
 
-    test("reads a tender with a blank payment as naming no payment", () => {
+    it("reads a tender with a blank payment as naming no payment", () => {
       expect(
         squareAnswer.order({
           order: { id: "ord_1", tenders: [{ id: "t_1", payment_id: "" }] },
@@ -190,7 +190,7 @@ describe("squareAnswer", () => {
       });
     });
 
-    test("reads an answer carrying no order as none", () => {
+    it("reads an answer carrying no order as none", () => {
       expect(squareAnswer.order({})).toEqual({ order: null });
     });
 
@@ -208,7 +208,7 @@ describe("squareAnswer", () => {
         { id: "ord_1", total_money: { amount: 750 } },
       ],
     ] as const) {
-      test(`refuses an order with ${name}`, () => {
+      it(`refuses an order with ${name}`, () => {
         expectRefused(() => squareAnswer.order({ order }));
       });
     }
@@ -217,7 +217,7 @@ describe("squareAnswer", () => {
   describe("paymentLink", () => {
     // Square sends a short and a long address for one checkout page. The long
     // one carries the whole order, so a buyer is sent there.
-    test("prefers the long address over the short one", () => {
+    it("prefers the long address over the short one", () => {
       expect(
         squareAnswer.paymentLink({
           payment_link: {
@@ -236,7 +236,7 @@ describe("squareAnswer", () => {
       });
     });
 
-    test("takes the short address when Square sends only that", () => {
+    it("takes the short address when Square sends only that", () => {
       expect(
         squareAnswer.paymentLink({
           payment_link: {
@@ -295,14 +295,14 @@ describe("squareAnswer", () => {
         },
       ],
     ] as const) {
-      test(`refuses an answer that ${name}`, () => {
+      it(`refuses an answer that ${name}`, () => {
         expectRefused(() => squareAnswer.paymentLink(body));
       });
     }
   });
 
   describe("locations", () => {
-    test("reads each place a merchant takes money at", () => {
+    it("reads each place a merchant takes money at", () => {
       expect(
         squareAnswer.locations({
           locations: [{ id: "L_1", name: "Main", status: "ACTIVE" }],
@@ -310,17 +310,17 @@ describe("squareAnswer", () => {
       ).toEqual({ locations: [{ id: "L_1", name: "Main", status: "ACTIVE" }] });
     });
 
-    test("reads an account with no places as an empty list", () => {
+    it("reads an account with no places as an empty list", () => {
       expect(squareAnswer.locations({})).toEqual({ locations: [] });
     });
 
-    test("refuses a place whose name is not text", () => {
+    it("refuses a place whose name is not text", () => {
       expectRefused(() => squareAnswer.locations({ locations: [{ name: 7 }] }));
     });
   });
 
   describe("refund", () => {
-    test("reads the refund the engine judges the money by", () => {
+    it("reads the refund the engine judges the money by", () => {
       expect(
         squareAnswer.refund({
           refund: {
@@ -368,7 +368,7 @@ describe("squareAnswer", () => {
         },
       ],
     ] as const) {
-      test(`refuses an answer that ${name}`, () => {
+      it(`refuses an answer that ${name}`, () => {
         expectRefused(() => squareAnswer.refund(body));
       });
     }

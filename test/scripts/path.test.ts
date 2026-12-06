@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   inProjectFolders,
   normalizePath,
@@ -8,7 +8,7 @@ import {
 import { projectRoot } from "#scripts/project-root.ts";
 
 describe("script paths", () => {
-  test("normalises separators and project-relative paths", () => {
+  it("normalises separators and project-relative paths", () => {
     expect(normalizePath("specs\\payments/example.feature")).toBe(
       "specs/payments/example.feature",
     );
@@ -20,7 +20,7 @@ describe("script paths", () => {
     );
   });
 
-  test("matches project folders and their children", () => {
+  it("matches project folders and their children", () => {
     const inSpecsOrSource = inProjectFolders(["src", "specs"]);
     expect(inSpecsOrSource("specs")).toBe(true);
     expect(inSpecsOrSource("specs/payments")).toBe(true);

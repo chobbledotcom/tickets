@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { summarizePr } from "#scripts/pr-queue/summary.ts";
 import { makePr, type PrFixture } from "./fixtures.ts";
 
@@ -103,7 +103,7 @@ describe("summarizePr buckets and facts", () => {
     ];
 
     for (const { name, opts, bucket, fact } of cases) {
-      test(name, () => {
+      it(name, () => {
         const s = summarizePr(makePr(opts));
         expect(s.bucket).toBe(bucket);
         expect(s.facts).toEqual([fact]);
@@ -111,7 +111,7 @@ describe("summarizePr buckets and facts", () => {
     }
   });
 
-  test("behind fact names the PR's actual base branch, not always main", () => {
+  it("behind fact names the PR's actual base branch, not always main", () => {
     const s = summarizePr(
       makePr({ baseRefName: "develop", mergeStateStatus: "BEHIND" }),
     );
@@ -137,7 +137,7 @@ describe("summarizePr buckets and facts", () => {
       },
     ];
     for (const { name, opts } of truncationCases) {
-      test(name, () => {
+      it(name, () => {
         const s = summarizePr(makePr(opts));
         expect(s.bucket).toBe("WAITING");
         expect(s.facts).toEqual([TRUNCATION_FACT]);
@@ -145,7 +145,7 @@ describe("summarizePr buckets and facts", () => {
     }
   });
 
-  test("merge state UNKNOWN does not double up while mergeability is also unknown", () => {
+  it("merge state UNKNOWN does not double up while mergeability is also unknown", () => {
     const s = summarizePr(
       makePr({ mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }),
     );
@@ -157,7 +157,7 @@ describe("summarizePr buckets and facts", () => {
   });
 
   describe("bucket precedence and fact order", () => {
-    test("draft outranks conflict — a draft with conflicts still lands in DRAFT", () => {
+    it("draft outranks conflict — a draft with conflicts still lands in DRAFT", () => {
       const s = summarizePr(
         makePr({
           draft: true,
@@ -173,7 +173,7 @@ describe("summarizePr buckets and facts", () => {
       ]);
     });
 
-    test("attention outranks waiting when both apply (behind + pending checks)", () => {
+    it("attention outranks waiting when both apply (behind + pending checks)", () => {
       const s = summarizePr(
         makePr({
           checks: { passing: ["build"], pending: ["test"] },
@@ -188,7 +188,7 @@ describe("summarizePr buckets and facts", () => {
       ]);
     });
 
-    test("checks.unknown is suppressed while conflicting (a conflicting PR's checks are moot)", () => {
+    it("checks.unknown is suppressed while conflicting (a conflicting PR's checks are moot)", () => {
       const s = summarizePr(
         makePr({
           checks: "none",
@@ -202,7 +202,7 @@ describe("summarizePr buckets and facts", () => {
       ]);
     });
 
-    test("merge queue outranks attention — a queued PR with open comments stays QUEUED", () => {
+    it("merge queue outranks attention — a queued PR with open comments stays QUEUED", () => {
       const s = summarizePr(
         makePr({
           mergeQueueEntry: { position: 1, state: "AWAITING_CHECKS" },
@@ -216,7 +216,7 @@ describe("summarizePr buckets and facts", () => {
       ]);
     });
 
-    test("merge-queue fact shows position and human-readable state", () => {
+    it("merge-queue fact shows position and human-readable state", () => {
       const s = summarizePr(
         makePr({ mergeQueueEntry: { position: 3, state: "AWAITING_CHECKS" } }),
       );

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { addPageItem, getItemsForPage } from "#db/site-page-items.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
@@ -25,7 +25,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       return findPage(slug);
     };
 
-    test("adds a listing, a group, and a sub-page", async () => {
+    it("adds a listing, a group, and a sub-page", async () => {
       const page = await seedPage("host");
       const listing = await createTestListing({ name: "L" });
       const group = await createTestGroup({ name: "G", slug: "g-slug" });
@@ -54,7 +54,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       );
     });
 
-    test("pickers omit items already on the page", async () => {
+    it("pickers omit items already on the page", async () => {
       const page = await seedPage("pick");
       const kept = await createTestListing({ name: "Kept" });
       const added = await createTestListing({ name: "Added" });
@@ -72,7 +72,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       assertStringIncludes(html, ">KeptG<");
     });
 
-    test("rejects re-adding an item already on the page", async () => {
+    it("rejects re-adding an item already on the page", async () => {
       const page = await seedPage("nodupe");
       const listing = await createTestListing({ name: "Once" });
       await addPageItem(page.id, "listing", listing.id);
@@ -84,7 +84,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect((await getItemsForPage(page.id)).length).toBe(1);
     });
 
-    test("deleting a listing or group clears its page edges", async () => {
+    it("deleting a listing or group clears its page edges", async () => {
       const page = await seedPage("edges");
       const listing = await createTestListing({ name: "Doomed listing" });
       const group = await createTestGroup({ name: "Doomed group", slug: "dg" });
@@ -100,7 +100,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect((await getItemsForPage(page.id)).length).toBe(0);
     });
 
-    test("edit resolves item labels and flags a missing target", async () => {
+    it("edit resolves item labels and flags a missing target", async () => {
       const page = await seedPage("labels");
       const listing = await createTestListing({ name: "Real Listing" });
       const group = await createTestGroup({ name: "Real Group", slug: "rg" });
@@ -127,7 +127,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       assertStringIncludes(html, "Name spare");
     });
 
-    test("offers only active listings; labels keep inactive ones named", async () => {
+    it("offers only active listings; labels keep inactive ones named", async () => {
       const page = await seedPage("actives");
       const inactive = await createTestListing({ name: "Retired Listing" });
       await addPageItem(page.id, "listing", inactive.id);
@@ -180,7 +180,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect((await getItemsForPage(other.id)).length).toBe(0);
     });
 
-    test("rejects an ineligible / invalid target", async () => {
+    it("rejects an ineligible / invalid target", async () => {
       const page = await seedPage("guarded");
       // A real listing id that doesn't exist → ineligible (not "invalid").
       const bad = await adminFormPost(`${BASE}/${page.id}/items`, {
@@ -204,7 +204,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect((await getItemsForPage(page.id)).length).toBe(0);
     });
 
-    test("rejects nesting a page that already has a parent", async () => {
+    it("rejects nesting a page that already has a parent", async () => {
       const a = await seedPage("pa");
       const b = await seedPage("pb");
       const child = await seedPage("pc");
@@ -218,7 +218,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect((await getItemsForPage(b.id)).length).toBe(0);
     });
 
-    test("removes an item and reorders within a page", async () => {
+    it("removes an item and reorders within a page", async () => {
       const page = await seedPage("rmpage");
       const l1 = await createTestListing({ name: "L1" });
       const l2 = await createTestListing({ name: "L2" });
@@ -256,7 +256,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("item move route 404s on a bad type", async () => {
+    it("item move route 404s on a bad type", async () => {
       const page = await seedPage("bad-move-ref");
       const { response } = await adminFormPost(
         `${BASE}/${page.id}/items/bogus/1/move-before`,
@@ -265,7 +265,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("item routes 404 on a bad ref or missing page", async () => {
+    it("item routes 404 on a bad ref or missing page", async () => {
       const page = await seedPage("refs");
       expect(
         (await adminFormPost(`${BASE}/${page.id}/items/bogus/1/remove`, {}))

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { attributeRecord } from "#shared/records/attributes.ts";
@@ -130,7 +130,7 @@ const CASES: readonly NamedRecordCase[] = [
 
 describe("the name limit every named record applies", () => {
   for (const { create, label = "Name", name } of CASES) {
-    test(`${name} refuses a name past the input limit`, async () => {
+    it(`${name} refuses a name past the input limit`, async () => {
       expect(await create("x".repeat(MAX_INPUT_LENGTH + 1))).toEqual({
         kind: "refused",
         message: t("fields.validation.max_length", {
@@ -152,13 +152,13 @@ describe("the name limit on an update", () => {
   };
   const longName = "x".repeat(MAX_INPUT_LENGTH + 1);
 
-  test("a table record refuses it before reading the row", async () => {
+  it("a table record refuses it before reading the row", async () => {
     expect(await attributeRecord.update(1, { name: longName })).toEqual(
       refusal,
     );
   });
 
-  test("a record with a write command refuses it before its command", async () => {
+  it("a record with a write command refuses it before its command", async () => {
     expect(
       await sitePageRecord.update(1, {
         content: "",

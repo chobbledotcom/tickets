@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { requestBatchCache } from "#shared/request-cache.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -15,7 +15,7 @@ const countingLookup = () => {
 };
 
 describe("requestBatchCache", () => {
-  test("answers every id it is asked for", async () => {
+  it("answers every id it is asked for", async () => {
     const { cache } = countingLookup();
     await withRequestContext(async () => {
       expect([...(await cache.getMany([2, 1]))]).toEqual([
@@ -25,7 +25,7 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("looks up each id once per request", async () => {
+  it("looks up each id once per request", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       await cache.getMany([1, 2]);
@@ -34,7 +34,7 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("only looks up the ids it has not seen yet", async () => {
+  it("only looks up the ids it has not seen yet", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       await cache.getMany([1, 2]);
@@ -51,7 +51,7 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("asks for a repeated id only once", async () => {
+  it("asks for a repeated id only once", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       expect([...(await cache.getMany([5, 5]))]).toEqual([[5, 50]]);
@@ -59,7 +59,7 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("skips the lookup when asked for nothing", async () => {
+  it("skips the lookup when asked for nothing", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       expect([...(await cache.getMany([]))]).toEqual([]);
@@ -67,7 +67,7 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("shares one lookup between overlapping concurrent callers", async () => {
+  it("shares one lookup between overlapping concurrent callers", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       const [first, second] = await Promise.all([
@@ -80,14 +80,14 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("each request starts with nothing remembered", async () => {
+  it("each request starts with nothing remembered", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(() => cache.getMany([1]));
     await withRequestContext(() => cache.getMany([1]));
     expect(asked).toEqual([[1], [1]]);
   });
 
-  test("invalidate drops what this request remembered", async () => {
+  it("invalidate drops what this request remembered", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       await cache.getMany([1]);
@@ -97,14 +97,14 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("looks up every time outside a request", async () => {
+  it("looks up every time outside a request", async () => {
     const { asked, cache } = countingLookup();
     expect([...(await cache.getMany([1]))]).toEqual([[1, 10]]);
     await cache.getMany([1]);
     expect(asked).toEqual([[1], [1]]);
   });
 
-  test("a failed lookup is not remembered, so the next read retries", async () => {
+  it("a failed lookup is not remembered, so the next read retries", async () => {
     let attempts = 0;
     const cache = requestBatchCache<number>((ids) => {
       attempts++;
@@ -120,7 +120,7 @@ describe("requestBatchCache", () => {
     });
   });
 
-  test("throws when the lookup skips an id it was asked for", async () => {
+  it("throws when the lookup skips an id it was asked for", async () => {
     const cache = requestBatchCache<number>(() =>
       Promise.resolve(new Map([[1, 10]])),
     );

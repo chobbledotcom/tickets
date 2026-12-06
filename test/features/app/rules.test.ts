@@ -1,7 +1,7 @@
 // test-groups: run-alone - this suite verifies isolate-lived wake throttling.
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bufferRequestIfNeeded,
   ensureCustomCssResponse,
@@ -19,7 +19,7 @@ const request = (method: string, contentType?: string): Request =>
   });
 
 describe("request rules", () => {
-  test("buffers an eligible request body", async () => {
+  it("buffers an eligible request body", async () => {
     const original = new Request("https://example.com/path", {
       body: "payload",
       headers: { "content-type": "application/json" },
@@ -32,18 +32,18 @@ describe("request rules", () => {
     expect(await buffered.text()).toBe("payload");
   });
 
-  test("keeps an ineligible request unchanged", async () => {
+  it("keeps an ineligible request unchanged", async () => {
     const original = request("POST", "text/plain");
     expect(await bufferRequestIfNeeded(original)).toBe(original);
   });
 
-  test("logs queries only for admin GET requests", () => {
+  it("logs queries only for admin GET requests", () => {
     expect(shouldLogQueries("GET", "admin")).toBe(true);
     expect(shouldLogQueries("POST", "admin")).toBe(false);
     expect(shouldLogQueries("GET", "ticket")).toBe(false);
   });
 
-  test("runs organic maintenance only after safe successful reads", async () => {
+  it("runs organic maintenance only after safe successful reads", async () => {
     const calls: string[] = [];
     const run = (name: string) => () => {
       calls.push(name);
@@ -62,7 +62,7 @@ describe("request rules", () => {
     expect(calls).toEqual(["get", "head"]);
   });
 
-  test("excludes checkout, payment, webhook, and setup paths", async () => {
+  it("excludes checkout, payment, webhook, and setup paths", async () => {
     const calls: string[] = [];
     for (const path of [
       "/api/listing/book",
@@ -88,7 +88,7 @@ describe("request rules", () => {
     expect(calls).toEqual([]);
   });
 
-  test("throttles repeated organic wakes in one warm isolate", async () => {
+  it("throttles repeated organic wakes in one warm isolate", async () => {
     const calls: number[] = [];
     const run = (time: number) => () => {
       calls.push(time);
@@ -99,7 +99,7 @@ describe("request rules", () => {
     expect(calls).toEqual([120_000, 180_000]);
   });
 
-  test("recognizes only the setup path family", () => {
+  it("recognizes only the setup path family", () => {
     expect(isSetupPath("/setup")).toBe(true);
     expect(isSetupPath("/setup/")).toBe(true);
     expect(isSetupPath("/setup/account")).toBe(true);
@@ -107,13 +107,13 @@ describe("request rules", () => {
     expect(isSetupPath("/")).toBe(false);
   });
 
-  test("prefetches settings only outside setup", () => {
+  it("prefetches settings only outside setup", () => {
     expect(shouldPrefetchSettings("/")).toBe(true);
     expect(shouldPrefetchSettings("/setup")).toBe(false);
     expect(shouldPrefetchSettings("/setup/account")).toBe(false);
   });
 
-  test("returns a clean location only for tracked GET requests", () => {
+  it("returns a clean location only for tracked GET requests", () => {
     const tracked = new URL(
       "https://example.com/ticket/one?keep=yes&utm_source=test",
     );
@@ -129,7 +129,7 @@ describe("request rules", () => {
     ).toBeNull();
   });
 
-  test("turns an HTML custom CSS fallback into an empty stylesheet", async () => {
+  it("turns an HTML custom CSS fallback into an empty stylesheet", async () => {
     const response = ensureCustomCssResponse(
       "/custom.css",
       new Response("<h1>Error</h1>", {
@@ -143,7 +143,7 @@ describe("request rules", () => {
     expect(await response.text()).toBe("");
   });
 
-  test("preserves valid CSS, redirects, and responses for other paths", () => {
+  it("preserves valid CSS, redirects, and responses for other paths", () => {
     const css = new Response("body {}", {
       headers: { "content-type": "text/css" },
     });

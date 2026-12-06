@@ -4,7 +4,7 @@
  * owner reads each answer under its line and ticket. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeIds,
   attendeePage,
@@ -59,7 +59,7 @@ describeWithEnv(
   "a question that asks once for each ticket",
   { db: true },
   () => {
-    test("keeps two tickets that share a name", async () => {
+    it("keeps two tickets that share a name", async () => {
       const shop = await ticketShop();
 
       await book(shop, [2, 0], ticketNames(shop, ["Sam", "Sam"]));
@@ -70,7 +70,7 @@ describeWithEnv(
     });
 
     for (const [name, counts, forA, message] of REFUSED) {
-      test(`an order that ${name} is refused, names the ticket, and books nothing`, async () => {
+      it(`an order that ${name} is refused, names the ticket, and books nothing`, async () => {
         const shop = await ticketShop();
 
         const page = await bookAndRead(shop, counts, ticketNames(shop, forA));
@@ -80,7 +80,7 @@ describeWithEnv(
       });
     }
 
-    test("a blank field for a ticket that the order does not take is no answer", async () => {
+    it("a blank field for a ticket that the order does not take is no answer", async () => {
       const shop = await ticketShop();
 
       const sent = await book(
@@ -95,7 +95,7 @@ describeWithEnv(
       );
     });
 
-    test("after an admin lowers a line's quantity, the attendee table and the CSV show only the answers of tickets that the line still books", async () => {
+    it("after an admin lowers a line's quantity, the attendee table and the CSV show only the answers of tickets that the line still books", async () => {
       const { setQuantity, shop } = await bookedTwo();
       const lowered = await setQuantity("1");
       const table = textOf(
@@ -118,7 +118,7 @@ describeWithEnv(
       ]).toEqual([true, true]);
     });
 
-    test("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
+    it("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
       const { setQuantity, shop } = await bookedTwo();
       const raised = await setQuantity("3");
       expect(raised.status).toBe(302);

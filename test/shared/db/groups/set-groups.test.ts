@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import {
   assignListingsToGroup,
@@ -45,7 +45,7 @@ import { testListingInput } from "#test-utils/factories.ts";
 describeWithEnv("db > groups > set group memberships", { db: true }, () => {
   const sorted = (ids: number[]): number[] => ids.toSorted((a, b) => a - b);
 
-  test("changing the group set adds and removes only what differs", async () => {
+  it("changing the group set adds and removes only what differs", async () => {
     const listing = await createTestListing({ name: "Diff Member" });
     const first = await createTestGroup({ name: "Diff One" });
     const second = await createTestGroup({ name: "Diff Two" });
@@ -63,7 +63,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     );
   });
 
-  test("setting the same group set again leaves the memberships alone", async () => {
+  it("setting the same group set again leaves the memberships alone", async () => {
     const { group, listing } = await createGroupWithMember(
       "Unchanged Group",
       "Unchanged Member",
@@ -74,7 +74,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([group.id]);
   });
 
-  test("an empty group set removes every membership", async () => {
+  it("an empty group set removes every membership", async () => {
     const { listing } = await createGroupWithMember(
       "Cleared Group",
       "Cleared Member",
@@ -85,7 +85,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 
-  test("concurrent writes cannot give an empty group mixed listing types", async () => {
+  it("concurrent writes cannot give an empty group mixed listing types", async () => {
     const group = await createTestGroup({ name: "Concurrent Types" });
     const inputs = await Promise.all(
       [
@@ -140,7 +140,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     ).toBe(1);
   });
 
-  test("validates a hidden package membership against children being cleared", async () => {
+  it("validates a hidden package membership against children being cleared", async () => {
     const { child, group, parent } = await createHiddenPackagePair(
       "Combined package update",
       "Combined parent",
@@ -157,7 +157,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("listing-form membership rejects a deleted group", async () => {
+  it("listing-form membership rejects a deleted group", async () => {
     const listing = await createTestListing({ name: "Missing Form Group" });
 
     await expect(
@@ -166,7 +166,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 
-  test("skips the group write when the listing vanished inside the transaction", async () => {
+  it("skips the group write when the listing vanished inside the transaction", async () => {
     // The row write and the join write share one transaction, so a delete
     // that lands between them leaves the membership validation no listing to
     // judge. The write returns and lets the row write's own 404 stand.
@@ -179,7 +179,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     expect(await listingGroupIdsOf(999_999)).toEqual([]);
   });
 
-  test("a package join refuses a listing whose minimum exceeds the pick count", async () => {
+  it("a package join refuses a listing whose minimum exceeds the pick count", async () => {
     // A join grants the default pick count of one; a listing that sells at
     // least two per purchase could never be booked inside the bundle.
     const group = await createHiddenPackageGroup("Batched join package");
@@ -198,7 +198,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     );
   });
 
-  test("a plain group join takes no pick count, so no minimum applies", async () => {
+  it("a plain group join takes no pick count, so no minimum applies", async () => {
     const group = await createTestGroup({ name: "Plain join group" });
     const member = await createTestListing({
       maxQuantity: 10,
@@ -211,7 +211,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("a package join judges an existing member at its stored pick count", async () => {
+  it("a package join judges an existing member at its stored pick count", async () => {
     // The member joined when the minimum was one and now sits at a stored
     // pick count of two; re-adding it beside a new join must judge it at
     // two, not at the default join count of one.
@@ -242,7 +242,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("a package member left out of the list loses its override", async () => {
+  it("a package member left out of the list loses its override", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Package Clear Group",
@@ -289,7 +289,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     return { group, member, outsider };
   };
 
-  test("a submission naming only a non-member is a no-op, not a full wipe", async () => {
+  it("a submission naming only a non-member is a no-op, not a full wipe", async () => {
     const { group, member, outsider } = await packageWithOutsider(
       "Package Outsider Only",
     );
@@ -303,7 +303,7 @@ describeWithEnv("db > groups > set group memberships", { db: true }, () => {
     );
   });
 
-  test("a mixed submission applies the member entry and drops the non-member", async () => {
+  it("a mixed submission applies the member entry and drops the non-member", async () => {
     const { group, member, outsider } =
       await packageWithOutsider("Package Mixed");
 

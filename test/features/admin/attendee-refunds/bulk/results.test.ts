@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
 import { resetI18nForTest } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
@@ -32,7 +32,7 @@ describeWithEnv("server (admin refund-all results)", { db: true }, () => {
   describe("a bulk refund the ledger could not record", () => {
     const errors = setupErrorSpy();
 
-    test("counts it as errored, not refunded, and reports the broken promise", async () => {
+    it("counts it as errored, not refunded, and reports the broken promise", async () => {
       const listing = await createPaidListing();
       const unledgered = await createRefundableAttendee(
         listing.id,
@@ -62,7 +62,7 @@ describeWithEnv("server (admin refund-all results)", { db: true }, () => {
     });
   });
 
-  test("makes one visible step through an oversized listing", async () => {
+  it("makes one visible step through an oversized listing", async () => {
     const listing = await createPaidListing({ maxAttendees: 500 });
     await seedTaggedBatchAttendees(
       listing,
@@ -80,7 +80,7 @@ describeWithEnv("server (admin refund-all results)", { db: true }, () => {
     });
   });
 
-  test("applies copy replacements to a failed refund result", async () => {
+  it("applies copy replacements to a failed refund result", async () => {
     const listing = await createPaidListing();
     await createRefundableAttendee(
       listing.id,
@@ -112,7 +112,7 @@ describeWithEnv("server (admin refund-all results)", { db: true }, () => {
     );
   });
 
-  test("reports one uncertain refund answer in the flash", async () => {
+  it("reports one uncertain refund answer in the flash", async () => {
     const listing = await createPaidListing();
     await createRefundableAttendee(
       listing.id,

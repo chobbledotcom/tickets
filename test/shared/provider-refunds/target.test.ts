@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { sql } from "#db/sql.ts";
@@ -37,7 +37,7 @@ const expectOwnerChoice = async (
 };
 
 describeWithEnv("provider refund target authority", { db: true }, () => {
-  test("a temporarily unavailable validated callback recovers through the same authority", async () => {
+  it("a temporarily unavailable validated callback recovers through the same authority", async () => {
     const target = validatedRefundTarget(
       "txn-unreadable",
       "checkout-unreadable",
@@ -82,7 +82,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     ["missing", { status: "missing" }],
     ["invalid", { reason: "missing_documented_resource", status: "invalid" }],
   ] as const) {
-    test(`${name} callback evidence requires an owner choice without sending`, async () => {
+    it(`${name} callback evidence requires an owner choice without sending`, async () => {
       const target = validatedRefundTarget(
         `txn-${name}-callback`,
         `checkout-${name}-callback`,
@@ -105,7 +105,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     });
   }
 
-  test("persistent provider unavailability has one finite owner-choice deadline", async () => {
+  it("persistent provider unavailability has one finite owner-choice deadline", async () => {
     const target = validatedRefundTarget(
       "txn-unavailable-deadline",
       "checkout-unavailable-deadline",
@@ -124,7 +124,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     expect(refunding.sendCount()).toBe(0);
   });
 
-  test("an unreadable due keyless attempt reaches its required owner choice", async () => {
+  it("an unreadable due keyless attempt reaches its required owner choice", async () => {
     const payment = refundReference("txn-unreadable-after-send");
     let now = 100;
     let unavailable = false;
@@ -158,7 +158,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     expect(sends).toBe(1);
   });
 
-  test("provider money contradicting the callback requires an owner choice", async () => {
+  it("provider money contradicting the callback requires an owner choice", async () => {
     const target = validatedRefundTarget(
       "txn-callback-mismatch",
       "checkout-callback-mismatch",
@@ -184,7 +184,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     });
   });
 
-  test("callback money cannot replace an existing charge amount", async () => {
+  it("callback money cannot replace an existing charge amount", async () => {
     const payment = refundReference("txn-existing-money", "stripe");
     let reads = 0;
     const refunding = notSentRefundProvider("stripe", () => {
@@ -205,7 +205,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     expect(refunding.sendCount()).toBe(1);
   });
 
-  test("a callback binds an admin-created terminal authority before returning", async () => {
+  it("a callback binds an admin-created terminal authority before returning", async () => {
     const payment = refundReference("txn-late-callback", "stripe");
     let providerLoads = 0;
     const provider = completingRefundProvider("stripe");
@@ -238,7 +238,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     expect(providerLoads).toBe(1);
   });
 
-  test("one callback identity cannot reach a different charge", async () => {
+  it("one callback identity cannot reach a different charge", async () => {
     const first = refundReference("txn-callback-owner", "stripe");
     const provider = completingRefundProvider("stripe");
     const dependencies = refundDependencies(provider);
@@ -264,7 +264,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     expect(laterProviderLoads).toBe(0);
   });
 
-  test("concurrent validated charges cannot share one callback or leave phantom work", async () => {
+  it("concurrent validated charges cannot share one callback or leave phantom work", async () => {
     const refunding = completingProviderThatReads(() =>
       Promise.resolve(foundCharge()),
     );

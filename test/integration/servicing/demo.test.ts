@@ -18,7 +18,7 @@
  */
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
@@ -35,7 +35,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 describe("servicing §0 — demo override replaces a servicing name with a servicing reason", () => {
   // Random choice inside applyDemoOverrides is non-deterministic, so the
   // assertion is set-membership over many runs, never an exact value.
-  test("SERVICING_DEMO_FIELDS rewrites a servicing name to a servicing reason, never a DEMO_NAMES person", () => {
+  it("SERVICING_DEMO_FIELDS rewrites a servicing name to a servicing reason, never a DEMO_NAMES person", () => {
     setDemoModeForTest(true);
     try {
       const observed = new Set<string>();
@@ -60,7 +60,7 @@ describe("servicing §0 — demo override replaces a servicing name with a servi
     }
   });
 
-  test("demo override only rewrites fields present in the field map (an empty servicing contact form is untouched)", () => {
+  it("demo override only rewrites fields present in the field map (an empty servicing contact form is untouched)", () => {
     setDemoModeForTest(true);
     try {
       // A servicing form carries only `name` + the booking grid; email/phone
@@ -87,7 +87,7 @@ describe("servicing §0 — demo override replaces a servicing name with a servi
     }
   });
 
-  test("the attendee demo field map's name pool is the people list (control — proves the two pools are distinct)", () => {
+  it("the attendee demo field map's name pool is the people list (control — proves the two pools are distinct)", () => {
     // ATTENDEE_DEMO_FIELDS.name and SERVICING_DEMO_FIELDS.name must point at
     // disjoint pools; a mutant that aliases one to the other fails this.
     expect(ATTENDEE_DEMO_FIELDS.name).toBe(DEMO_NAMES);
@@ -144,7 +144,7 @@ describeWithEnv(
       assertArrayIncludes(DEMO_SERVICING_NAMES, [event?.name]);
     };
 
-    test("creating a servicing event in demo mode stores a demo reason, not the submitted name", async () => {
+    it("creating a servicing event in demo mode stores a demo reason, not the submitted name", async () => {
       // Regression: the create route parsed the form directly and never called
       // applyDemoOverrides, so a demo instance stored the operator's arbitrary
       // name. The submitted name is deliberately NOT a demo reason so the
@@ -158,7 +158,7 @@ describeWithEnv(
       });
     });
 
-    test("editing a servicing event in demo mode overrides the submitted name too", async () => {
+    it("editing a servicing event in demo mode overrides the submitted name too", async () => {
       const listing = await createTestListing({ maxAttendees: 10, name: "L2" });
       // Create outside demo mode so the starting name is the real one.
       const id = await createViaRoute(listing.id, "Boiler Service");
@@ -176,17 +176,17 @@ describeWithEnv(
 );
 
 describe("servicing §0 — DEMO_SERVICING_NAMES is non-empty and distinct", () => {
-  test("no duplicate servicing reasons (a mutant that dupe-fills the list fails)", () => {
+  it("no duplicate servicing reasons (a mutant that dupe-fills the list fails)", () => {
     const distinct = new Set(DEMO_SERVICING_NAMES);
     expect(distinct.size).toBe(DEMO_SERVICING_NAMES.length);
   });
 
-  test("servicing pool parity count with DEMO_NAMES (parity keeps the two feature faces symmetric)", () => {
+  it("servicing pool parity count with DEMO_NAMES (parity keeps the two feature faces symmetric)", () => {
     expect(DEMO_SERVICING_NAMES.length).toBe(DEMO_NAMES.length);
     expect(DEMO_SERVICING_NAMES.length).toBeGreaterThan(0);
   });
 
-  test("every reason reads as a job/reason, not a person-name shape (no spaces between first+last name)", () => {
+  it("every reason reads as a job/reason, not a person-name shape (no spaces between first+last name)", () => {
     // Persons in DEMO_NAMES are "<First> <Last>" (contain a space); servicing
     // reasons are job-shaped ("Deep Clean", "Boiler Service" — still contain a
     // space, so we instead assert none of them coincide with a person).

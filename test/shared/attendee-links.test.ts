@@ -8,7 +8,7 @@
  * (§20 "activity log and calendar share one kind-aware link builder").
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { attendeeAdminPath } from "#shared/attendee-links.ts";
 
@@ -20,12 +20,12 @@ describe("servicing §0 — kind-aware ref link routing", () => {
   ];
 
   for (const [label, kind, expectedPath] of cases) {
-    test(`${label} ⇒ ${expectedPath}`, () => {
+    it(`${label} ⇒ ${expectedPath}`, () => {
       expect(attendeeAdminPath({ id: 42, kind })).toBe(expectedPath);
     });
   }
 
-  test("the two kinds never produce the same route (mutation: swapping the kinds changes both URLs)", () => {
+  it("the two kinds never produce the same route (mutation: swapping the kinds changes both URLs)", () => {
     const servicingPath = attendeeAdminPath({ id: 7, kind: SERVICING_KIND });
     const attendeePath = attendeeAdminPath({ id: 7, kind: ATTENDEE_KIND });
     expect(servicingPath).not.toBe(attendeePath);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
 import { clearAttemptsFor, lockoutActive } from "#db/attempt-lockout.ts";
@@ -26,7 +26,7 @@ const storedLockedUntil = async (
 };
 
 describeWithEnv("attempt lockout", { db: true }, () => {
-  test("no stored lockout reads as not limited", async () => {
+  it("no stored lockout reads as not limited", async () => {
     const hashedIp = await hmacHash("198.51.100.1");
     expect(await lockoutActive("login_attempts", hashedIp, null)).toBe(false);
     expect(await lockoutActive("login_attempts", hashedIp, undefined)).toBe(
@@ -34,7 +34,7 @@ describeWithEnv("attempt lockout", { db: true }, () => {
     );
   });
 
-  test("a future lockout is active and the row is kept", async () => {
+  it("a future lockout is active and the row is kept", async () => {
     using time = new FakeTime(1_800_000_000_000);
     const hashedIp = await hmacHash("198.51.100.2");
     const lockedUntil = time.now + 60_000;
@@ -46,7 +46,7 @@ describeWithEnv("attempt lockout", { db: true }, () => {
     expect(await storedLockedUntil(hashedIp)).toBe(lockedUntil);
   });
 
-  test("an expired lockout is removed so the next attempt starts fresh", async () => {
+  it("an expired lockout is removed so the next attempt starts fresh", async () => {
     using time = new FakeTime(1_800_000_000_000);
     const hashedIp = await hmacHash("198.51.100.3");
     const expired = time.now - 1;
@@ -58,7 +58,7 @@ describeWithEnv("attempt lockout", { db: true }, () => {
     expect(await storedLockedUntil(hashedIp)).toBe(undefined);
   });
 
-  test("cleanup of an expired lockout keeps a fresh lockout another request wrote", async () => {
+  it("cleanup of an expired lockout keeps a fresh lockout another request wrote", async () => {
     using time = new FakeTime(1_800_000_000_000);
     const hashedIp = await hmacHash("198.51.100.4");
     const expired = time.now - 1;
@@ -73,7 +73,7 @@ describeWithEnv("attempt lockout", { db: true }, () => {
     expect(await lockoutActive("login_attempts", hashedIp, fresh)).toBe(true);
   });
 
-  test("clearing one IP removes only that IP's row", async () => {
+  it("clearing one IP removes only that IP's row", async () => {
     const cleared = "198.51.100.5";
     const kept = "198.51.100.6";
     const keptHash = await hmacHash(kept);

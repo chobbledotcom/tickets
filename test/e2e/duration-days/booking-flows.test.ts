@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { checkGroupCapAfterDurationChange } from "#db/attendees/update.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -31,7 +31,7 @@ describeWithEnv("e2e: multi-day bookings — booking flows", { db: true }, () =>
       },
     ];
     for (const { booked, cap, name } of nullCapCases) {
-      test(name, async () => {
+      it(name, async () => {
         const { group, members } = await groupWithMembers({
           cap,
           count: 1,
@@ -45,7 +45,7 @@ describeWithEnv("e2e: multi-day bookings — booking flows", { db: true }, () =>
       });
     }
 
-    test("checkGroupCapAfterDurationChange counts legacy null-start_at attendees via the non-daily clause", async () => {
+    it("checkGroupCapAfterDurationChange counts legacy null-start_at attendees via the non-daily clause", async () => {
       // A daily group listing that had attendees added before it was daily
       // (their start_at is NULL). The SQL counts them via `e.listing_type
       // != 'daily'` — but since the listing IS daily, they're excluded from
@@ -82,7 +82,7 @@ describeWithEnv("e2e: multi-day bookings — booking flows", { db: true }, () =>
      * over-limit day the check reports — which a Cucumber journey may never
      * be the only cover of.
      */
-    test("checkGroupCapAfterDurationChange detects overflow", async () => {
+    it("checkGroupCapAfterDurationChange detects overflow", async () => {
       // Two listings in a group with cap 10, each booked for 6 places on its
       // own day. Extending listing A's stay to span listing B's day pushes
       // that day to 12 — over the limit.

@@ -11,7 +11,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { inOwnTx, ledgerTx } from "#accounting/ledger-tx.ts";
 import { allTransfers } from "#accounting/queries.ts";
@@ -37,7 +37,7 @@ const readModifierRevenue = (modifierId: number): Promise<number> =>
 describe("db > accounting > ledger-tx", () => {
   useTransactionalDb();
 
-  test("read.income reflects sales and correct.income moves it onto the target", async () => {
+  it("read.income reflects sales and correct.income moves it onto the target", async () => {
     await postListingSale({ attendeeId: 1, gross: 5000, listingId: 1 });
     expect(await readIncome(1)).toBe(5000);
 
@@ -45,13 +45,13 @@ describe("db > accounting > ledger-tx", () => {
     expect(await readIncome(1)).toBe(8000);
   });
 
-  test("correct.income raises a figure from zero when nothing was posted yet", async () => {
+  it("correct.income raises a figure from zero when nothing was posted yet", async () => {
     // A correction from a zero baseline: the credit posted is the whole target.
     await inOwnTx(ledgerTx.correct.income)(9, 700);
     expect(await readIncome(9)).toBe(700);
   });
 
-  test("a correction posts one adjustment leg; re-correcting to it posts none", async () => {
+  it("a correction posts one adjustment leg; re-correcting to it posts none", async () => {
     await postListingSale({ attendeeId: 1, gross: 5000, listingId: 1 });
     const beforeCorrection = (await allTransfers()).length;
 
@@ -87,7 +87,7 @@ describe("db > accounting > ledger-tx", () => {
     expect(leg.eventGroup).toBe(await eventGroup(parts));
   };
 
-  test("an income correction is filed under its own kind", async () => {
+  it("an income correction is filed under its own kind", async () => {
     await expectFiledUnderKind(
       ledgerTx.correct.income,
       "income-adjust",
@@ -96,7 +96,7 @@ describe("db > accounting > ledger-tx", () => {
     );
   });
 
-  test("a modifier-revenue correction is filed under its own kind", async () => {
+  it("a modifier-revenue correction is filed under its own kind", async () => {
     await expectFiledUnderKind(
       ledgerTx.correct.modifierRevenue,
       "modifier-revenue-adjust",
@@ -105,7 +105,7 @@ describe("db > accounting > ledger-tx", () => {
     );
   });
 
-  test("an owed correction is filed under its own kind", async () => {
+  it("an owed correction is filed under its own kind", async () => {
     // Crediting the attendee lowers what they owe, so the change is negative.
     await expectFiledUnderKind(
       ledgerTx.correct.owed,
@@ -115,7 +115,7 @@ describe("db > accounting > ledger-tx", () => {
     );
   });
 
-  test("two kinds of correction in the same millisecond both post", async () => {
+  it("two kinds of correction in the same millisecond both post", async () => {
     // Freeze the clock so both posts share one millisecond, and use the same id
     // and the same size of change, so the ONLY thing keeping the two apart is
     // the kind of correction each one is. Without that, the second would hash
@@ -133,7 +133,7 @@ describe("db > accounting > ledger-tx", () => {
     expect(await readIncome(4)).toBe(500);
   });
 
-  test("correct.income lowers income onto a lower target", async () => {
+  it("correct.income lowers income onto a lower target", async () => {
     await postListingSale({ attendeeId: 1, gross: 5000, listingId: 1 });
     // Steering down to 2000 posts a negative delta (a write-off debit) — the
     // reverse direction of the raise above.
@@ -141,7 +141,7 @@ describe("db > accounting > ledger-tx", () => {
     expect(await readIncome(1)).toBe(2000);
   });
 
-  test("correct.owed lowers what an attendee owes onto the target", async () => {
+  it("correct.owed lowers what an attendee owes onto the target", async () => {
     // An unpaid sale leaves attendee 1 owing 5000.
     await postTransfers([
       tx({
@@ -158,7 +158,7 @@ describe("db > accounting > ledger-tx", () => {
     expect(await readOwed(1)).toBe(2000);
   });
 
-  test("correct.owed raises what an attendee owes onto a higher target", async () => {
+  it("correct.owed raises what an attendee owes onto a higher target", async () => {
     await postTransfers([
       tx({
         destination: account("revenue", 1),
@@ -172,7 +172,7 @@ describe("db > accounting > ledger-tx", () => {
     expect(await readOwed(1)).toBe(7000);
   });
 
-  test("correct.modifierRevenue raises a modifier's net revenue onto the target", async () => {
+  it("correct.modifierRevenue raises a modifier's net revenue onto the target", async () => {
     await postModifierLeg({ delta: 1000, modifierId: 3 });
     expect(await readModifierRevenue(3)).toBe(1000);
 
@@ -180,7 +180,7 @@ describe("db > accounting > ledger-tx", () => {
     expect(await readModifierRevenue(3)).toBe(2500);
   });
 
-  test("correct.modifierRevenue lowers a modifier's net revenue onto the target", async () => {
+  it("correct.modifierRevenue lowers a modifier's net revenue onto the target", async () => {
     await postModifierLeg({ delta: 2500, modifierId: 3 });
     // The reverse direction: steering revenue down to 1000 posts a negative delta.
     await inOwnTx(ledgerTx.correct.modifierRevenue)(3, 1000);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   answerModifierQuantities,
   oversubscribedAnswerTiers,
@@ -21,7 +21,7 @@ import { createAnswers } from "./answer-setup.ts";
  */
 describeWithEnv("modifier-resolve answer links", { db: true }, () => {
   describe("setModifierAnswers", () => {
-    test("saves a modifier's answer links idempotently", async () => {
+    it("saves a modifier's answer links idempotently", async () => {
       const [a1, a2] = await createAnswers(2);
       const m = await insertModifier({ name: "Tier" });
       await setModifierAnswers(m.id, [a1!, a2!]);
@@ -36,7 +36,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
   });
 
   describe("answerModifierQuantities", () => {
-    test("sums a whole-order modifier's selections across listings", async () => {
+    it("sums a whole-order modifier's selections across listings", async () => {
       // A whole-order (scope=all) tier linked to two answers, each picked on a
       // different listing — the counts sum across both listings.
       const [a1, a2] = await createAnswers(2);
@@ -54,7 +54,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       expect(quantities).toEqual(new Map([[m.id, 5]]));
     });
 
-    test("counts only selections on a scoped modifier's listings", async () => {
+    it("counts only selections on a scoped modifier's listings", async () => {
       // Scoped to listing 1, but the linked answer is also picked on listing 2
       // (out of scope). Only the listing-1 selection counts, so the modifier
       // isn't inflated to quantity 2.
@@ -74,7 +74,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       expect(quantities).toEqual(new Map([[m.id, 1]]));
     });
 
-    test("ignores an unlinked answer picked alongside a linked one", async () => {
+    it("ignores an unlinked answer picked alongside a linked one", async () => {
       const [linked, unlinked] = await createAnswers(2);
       const m = await insertModifier({ name: "Tier" });
       await patchModifier(m.id, { trigger: "answer" });
@@ -88,7 +88,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       expect(quantities).toEqual(new Map([[m.id, 2]]));
     });
 
-    test("ignores links to inactive or non-answer modifiers", async () => {
+    it("ignores links to inactive or non-answer modifiers", async () => {
       // A link can outlive the modifier being deactivated or re-triggered; such
       // a link must never contribute a quantity.
       const [a1, a2] = await createAnswers(2);
@@ -105,7 +105,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       expect(quantities).toEqual(new Map());
     });
 
-    test("is empty when no answers were selected", async () => {
+    it("is empty when no answers were selected", async () => {
       expect(await answerModifierQuantities(undefined, new Map())).toEqual(
         new Map(),
       );
@@ -114,7 +114,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       );
     });
 
-    test("ignores answers with no linked modifier", async () => {
+    it("ignores answers with no linked modifier", async () => {
       const [answerId] = await createAnswers(1);
       expect(
         await answerModifierQuantities({ "1": [answerId!] }, new Map([[1, 4]])),
@@ -123,7 +123,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
   });
 
   describe("oversubscribedAnswerTiers", () => {
-    test("flags an answer tier requested beyond its stock", async () => {
+    it("flags an answer tier requested beyond its stock", async () => {
       const m = await insertModifier({ name: "VIP tier", stock: 2 });
       await patchModifier(m.id, { trigger: "answer" });
       const items = [checkoutItem()];
@@ -140,7 +140,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("accounts for stock already consumed", async () => {
+    it("accounts for stock already consumed", async () => {
       const m = await insertModifier({ name: "Limited", stock: 5 });
       await patchModifier(m.id, { trigger: "answer" });
       await insertModifierUsage(m.id, 1, 4, 0);
@@ -158,7 +158,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("ignores empty, unlimited, non-answer, and inactive", async () => {
+    it("ignores empty, unlimited, non-answer, and inactive", async () => {
       const items = [checkoutItem()];
       expect(await oversubscribedAnswerTiers(items, {})).toEqual([]);
       const unlimited = await insertModifier({ name: "Unlimited" });
@@ -177,7 +177,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("ignores a tier the cart is too small for", async () => {
+    it("ignores a tier the cart is too small for", async () => {
       // Stock 1, requested 3 — over-subscribed on stock alone — but the tier's
       // minimum subtotal isn't met, so resolveModifiers wouldn't apply it and
       // the booking must not be blocked.
@@ -190,7 +190,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("respects the returning-buyer visit gate", async () => {
+    it("respects the returning-buyer visit gate", async () => {
       const m = await insertModifier({ name: "Loyalty tier", stock: 1 });
       await patchModifier(m.id, { min_visits: 1, trigger: "answer" });
       const items = [checkoutItem()];
@@ -208,7 +208,7 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       ).toEqual(["Loyalty tier"]);
     });
 
-    test("ignores a tier scoped to listings not in the cart", async () => {
+    it("ignores a tier scoped to listings not in the cart", async () => {
       const m = await insertModifier({ name: "L9 tier", stock: 1 });
       await patchModifier(m.id, { scope: "listings", trigger: "answer" });
       await linkModifierListing(m.id, 9);

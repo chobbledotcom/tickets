@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { t } from "#i18n";
@@ -69,7 +69,7 @@ describeWithEnv(
   "duplicating a listing with required children",
   { db: true },
   () => {
-    test("gives the copy the same one child", async () => {
+    it("gives the copy the same one child", async () => {
       const { children, parent } = await parentOf(1, "One Child");
 
       const { copyId } = await duplicate(parent.id, "One Child Copy");
@@ -77,7 +77,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(copyId)).toEqual([children[0]!.id]);
     });
 
-    test("gives the copy every child the source had", async () => {
+    it("gives the copy every child the source had", async () => {
       const { children, parent } = await parentOf(2, "Two Children");
 
       const { copyId } = await duplicate(parent.id, "Two Children Copy");
@@ -87,7 +87,7 @@ describeWithEnv(
       );
     });
 
-    test("says nothing extra when the copy keeps the gate", async () => {
+    it("says nothing extra when the copy keeps the gate", async () => {
       const { parent } = await parentOf(1, "Quiet Copy");
 
       const { message } = await duplicate(parent.id, "Quiet Copy Made");
@@ -98,7 +98,7 @@ describeWithEnv(
 );
 
 describeWithEnv("a plain create is not a duplicate", { db: true }, () => {
-  test("copies nothing when no source is named", async () => {
+  it("copies nothing when no source is named", async () => {
     await parentOf(1, "Not The Source");
 
     const { copyId, message } = await duplicate(null, "Fresh Listing");
@@ -107,7 +107,7 @@ describeWithEnv("a plain create is not a duplicate", { db: true }, () => {
     expect(message).toBe(t("success.listing_created"));
   });
 
-  test("copies nothing when the source gates no listings", async () => {
+  it("copies nothing when the source gates no listings", async () => {
     const source = await createTestListing({ name: "Gateless" });
 
     const { copyId } = await duplicate(source.id, "Gateless Copy");
@@ -117,7 +117,7 @@ describeWithEnv("a plain create is not a duplicate", { db: true }, () => {
 });
 
 describeWithEnv("when the gate cannot be carried over", { db: true }, () => {
-  test("keeps the copy, drops the gate, and names the reason", async () => {
+  it("keeps the copy, drops the gate, and names the reason", async () => {
     // A child that is itself a parent is a shape the editor forbids, but the
     // source already holds it. Re-checking the copy's edge fails, so the copy
     // is made without the gate rather than with an invalid one.
@@ -144,7 +144,7 @@ describeWithEnv("when the gate cannot be carried over", { db: true }, () => {
 });
 
 describeWithEnv("duplicating into a hidden package", { db: true }, () => {
-  test("keeps the copy but drops the gate, and says so", async () => {
+  it("keeps the copy but drops the gate, and says so", async () => {
     const { parent } = await parentOf(1, "Packaged");
     const hidden = await createHiddenPackageGroup("Hidden");
 
@@ -163,7 +163,7 @@ describeWithEnv("duplicating into a hidden package", { db: true }, () => {
     );
   });
 
-  test("keeps the gate when the package shows its members", async () => {
+  it("keeps the gate when the package shows its members", async () => {
     const { children, parent } = await parentOf(1, "Visible Packaged");
     const visible = await createTestGroup({ isPackage: true, name: "Shown" });
 

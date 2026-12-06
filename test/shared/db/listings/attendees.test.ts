@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import {
   getAttendeesByListingIds,
@@ -41,7 +41,7 @@ describeWithEnv(
   "db > listings > batched listing and attendee reads",
   { db: true, triggers: true },
   () => {
-    test("getListingWithAttendeesRaw returns listing with attendees", async () => {
+    it("getListingWithAttendeesRaw returns listing with attendees", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(result?.attendeesRaw[0]?.quantity).toBe(1);
     });
 
-    test("the roster read carries no money columns", async () => {
+    it("the roster read carries no money columns", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await bookedAttendee(listing, "Ada Reed");
 
@@ -78,7 +78,7 @@ describeWithEnv(
       expect("remaining_balance" in (row ?? {})).toBe(false);
     });
 
-    test("occupied dates cover every day a booking spans, once each", async () => {
+    it("occupied dates cover every day a booking spans, once each", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 100,
         maximumDaysAfter: 60,
@@ -96,13 +96,13 @@ describeWithEnv(
       ]);
     });
 
-    test("occupied dates ignore a listing that is not booked daily", async () => {
+    it("occupied dates ignore a listing that is not booked daily", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await createTestAttendee(listing.id, listing.slug, "Ann", "a@test.com");
       expect(await getDailyListingAttendeeDates()).toEqual([]);
     });
 
-    test("reads the attendees of every listing asked for, and none when asked for none", async () => {
+    it("reads the attendees of every listing asked for, and none when asked for none", async () => {
       const first = await createTestListing({ maxAttendees: 10 });
       const second = await createTestListing({ maxAttendees: 10 });
       await createTestAttendee(first.id, first.slug, "Ann", "ann@test.com");
@@ -115,7 +115,7 @@ describeWithEnv(
       expect(await getAttendeesByListingIds([])).toEqual([]);
     });
 
-    test("asking for active lines only drops the emptied ones", async () => {
+    it("asking for active lines only drops the emptied ones", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const kept = await createTestAttendee(
         listing.id,
@@ -150,7 +150,7 @@ describeWithEnv(
       ).toBe(2);
     });
 
-    test("a servicing hold is read only when the wider scope asks for it", async () => {
+    it("a servicing hold is read only when the wider scope asks for it", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await createServicingEvent({
         bookings: [{ listingId: listing.id, quantity: 1 }],
@@ -166,7 +166,7 @@ describeWithEnv(
       expect(wider[0]?.listing_id).toBe(listing.id);
     });
 
-    test("the day view skips a hold that was emptied", async () => {
+    it("the day view skips a hold that was emptied", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 100,
         maximumDaysAfter: 60,
@@ -182,12 +182,12 @@ describeWithEnv(
       expect(onTheDay.map((a) => a.id)).toEqual([booked.id]);
     });
 
-    test("getListingWithAttendeesRaw returns null for non-existent listing", async () => {
+    it("getListingWithAttendeesRaw returns null for non-existent listing", async () => {
       const result = await getListingWithAttendeesRaw(999);
       expect(result).toBeNull();
     });
 
-    test("getListingWithAttendeeRaw returns listing with count fallback", async () => {
+    it("getListingWithAttendeeRaw returns listing with count fallback", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -208,14 +208,14 @@ describeWithEnv(
       expect(result?.listing.attendeeCount).toBe(1);
     });
 
-    test("getListingWithAttendeeRaw has no attendee half when the id is unknown", async () => {
+    it("getListingWithAttendeeRaw has no attendee half when the id is unknown", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const result = await getListingWithAttendeeRaw(listing.id, 999_999);
       expect(result?.listing.id).toBe(listing.id);
       expect(result?.attendeeRows).toEqual([]);
     });
 
-    test("getListingWithAttendeeRaw returns null for non-existent listing", async () => {
+    it("getListingWithAttendeeRaw returns null for non-existent listing", async () => {
       const result = await getListingWithAttendeeRaw(999, 1);
       expect(result).toBeNull();
     });
@@ -223,7 +223,7 @@ describeWithEnv(
     // The roster's check-in acts on the listing in the address, so the paired
     // read must return that listing's booking line — not whichever of the
     // person's lines the scan reaches first.
-    test("getListingWithAttendeeRaw returns the attendee's line for the requested listing", async () => {
+    it("getListingWithAttendeeRaw returns the attendee's line for the requested listing", async () => {
       const { attendee, other } = await brunoOnTwoListings(true);
 
       const result = await getListingWithAttendeeRaw(other.id, attendee.id);
@@ -233,7 +233,7 @@ describeWithEnv(
       expect(row?.listing_id).toBe(other.id);
     });
 
-    test("getListingWithAttendeeRaw has no attendee half when the person holds no booking on the listing", async () => {
+    it("getListingWithAttendeeRaw has no attendee half when the person holds no booking on the listing", async () => {
       const { attendee, other } = await brunoOnTwoListings(false);
 
       const result = await getListingWithAttendeeRaw(other.id, attendee.id);
@@ -243,7 +243,7 @@ describeWithEnv(
 
     // Income is projected from the ledger, not stored, so a loader that skips
     // the projection reports NaN rather than a number.
-    test("getListingWithAttendeesRaw projects ledger income (never NaN)", async () => {
+    it("getListingWithAttendeesRaw projects ledger income (never NaN)", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -265,7 +265,7 @@ describeWithEnv(
       expect(result?.listing.income).toBe(2500);
     });
 
-    test("getListingWithAttendeeRaw projects ledger income (never NaN)", async () => {
+    it("getListingWithAttendeeRaw projects ledger income (never NaN)", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",

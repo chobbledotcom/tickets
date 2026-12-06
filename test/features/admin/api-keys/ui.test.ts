@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
@@ -52,7 +52,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
   };
 
   describe("the create form and page", () => {
-    test("serves the name box with its label, hint, bound, and required flag", async () => {
+    it("serves the name box with its label, hint, bound, and required flag", async () => {
       // The expected attributes are written out here so a changed form
       // definition fails this test instead of moving the expectation along.
       const { apiKeyForm } = await import("#routes/admin/api-keys-form.ts");
@@ -66,12 +66,12 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       ]);
     });
 
-    test("GET /admin/api-keys shows the page", async () => {
+    it("GET /admin/api-keys shows the page", async () => {
       const html = await getApiKeysHtml();
       expectIncludesAll(html, ["API Keys", "Create API key"]);
     });
 
-    test("GET /admin/api-keys shows existing keys with last used date", async () => {
+    it("GET /admin/api-keys shows existing keys with last used date", async () => {
       const { id } = await createTestApiKeyFull("Visible Key");
       await touchApiKeyLastUsed(id);
 
@@ -82,13 +82,13 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       assertStringIncludes(html, `href="/admin/api-keys/${id}"`);
     });
 
-    test("GET /admin/api-keys without success or error params shows no messages", async () => {
+    it("GET /admin/api-keys without success or error params shows no messages", async () => {
       const html = await getApiKeysHtml();
       assert(!html.includes('class="success"'));
       assert(!html.includes('class="error"'));
     });
 
-    test("GET /admin/api-keys/docs returns HTML docs via cookie auth", async () => {
+    it("GET /admin/api-keys/docs returns HTML docs via cookie auth", async () => {
       const cookie = await testCookie();
       const response = await handleRequest(
         mockRequest("/admin/api-keys/docs", { headers: { cookie } }),
@@ -101,23 +101,23 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
   });
 
   describe("flash messages", () => {
-    test("shows a success message from the flash cookie", async () => {
+    it("shows a success message from the flash cookie", async () => {
       const html = await getApiKeysHtml(flashCookieHeader("done"));
       assertStringIncludes(html, "done");
     });
 
-    test("shows an error message from the flash cookie", async () => {
+    it("shows an error message from the flash cookie", async () => {
       const html = await getApiKeysHtml(flashCookieHeader("key failed", false));
       expectIncludesAll(html, ["key failed", "error"]);
     });
 
-    test("shows a success message without a newline (no new key)", async () => {
+    it("shows a success message without a newline (no new key)", async () => {
       const html = await getApiKeysHtml(flashCookieHeader("Key updated"));
       assertStringIncludes(html, "Key updated");
       assert(!html.includes("Copy your API key now"));
     });
 
-    test("a flash that is only a key still shows the copy panel, not a message", async () => {
+    it("a flash that is only a key still shows the copy panel, not a message", async () => {
       // The key sits after the newline; a flash that STARTS with the newline
       // has an empty message and only the key. The copy panel must still
       // appear — the split runs on position 0, which is a found position.
@@ -137,7 +137,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
   describe("creating keys", () => {
     /** POST a key create and assert its error flash, its redirect, and that
      *  no key was stored. */
-    test("POST /admin/api-keys creates a key and redirects with it", async () => {
+    it("POST /admin/api-keys creates a key and redirects with it", async () => {
       const cookie = await testCookie();
 
       // GET the page to get CSRF token
@@ -193,7 +193,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       expect(await storedFeatureEnabled("apiKeys")).toBe(true);
     });
 
-    test("does not create a key when enabling the feature fails", async () => {
+    it("does not create a key when enabling the feature fails", async () => {
       await setAdminFeatureEnabled("apiKeys", false);
       await withFeatureWriteFailure(async () => {
         const response = (
@@ -211,7 +211,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       });
     });
 
-    test("POST /admin/api-keys rejects empty name", async () => {
+    it("POST /admin/api-keys rejects empty name", async () => {
       const response = (await adminFormPost("/admin/api-keys", { name: "" }))
         .response;
 
@@ -219,14 +219,14 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       expectFlash(response, "Name is required", false);
     });
 
-    test("POST /admin/api-keys rejects missing name field", async () => {
+    it("POST /admin/api-keys rejects missing name field", async () => {
       const response = (await adminFormPost("/admin/api-keys", {})).response;
 
       expect(response.status).toBe(302);
       expectFlash(response, "Name is required", false);
     });
 
-    test("POST /admin/api-keys rejects name over 250 characters", async () => {
+    it("POST /admin/api-keys rejects name over 250 characters", async () => {
       const response = (
         await adminFormPost("/admin/api-keys", {
           name: "x".repeat(251),
@@ -237,7 +237,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       expectFlash(response, "Name must be 250 characters or fewer", false);
     });
 
-    test("POST /admin/api-keys redirects when session has no wrapped data key", async () => {
+    it("POST /admin/api-keys redirects when session has no wrapped data key", async () => {
       // Create a session without wrapped_data_key
       const token = generateSecureToken();
       const csrfToken = await signCsrfToken();

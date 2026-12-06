@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
   el,
@@ -53,7 +53,7 @@ describe("scanner messages under the ticket-to-booking rebrand", {
     return String(h.statusEl.textContent);
   };
 
-  test("says booking when the door does not know the ticket", async () => {
+  it("says booking when the door does not know the ticket", async () => {
     const h = fresh();
     using _fetch = stubFetch(() => Response.json({ status: "not_found" }));
 
@@ -69,7 +69,7 @@ describe("scanner messages under the ticket-to-booking rebrand", {
     );
   });
 
-  test("says booking when the ticket has no door at all", () => {
+  it("says booking when the ticket has no door at all", () => {
     const h = fresh();
 
     h.module.sayAnswer(
@@ -83,7 +83,7 @@ describe("scanner messages under the ticket-to-booking rebrand", {
     );
   });
 
-  test("asks how many bookings at the quantity ask", async () => {
+  it("asks how many bookings at the quantity ask", async () => {
     const h = fresh();
     const bodies: unknown[] = [];
     using _fetch = stubFetch((_url, init) => {
@@ -120,13 +120,13 @@ describe("scanner messages under the ticket-to-booking rebrand", {
     await done;
   });
 
-  test("counts one booking on a one-ticket admit", async () => {
+  it("counts one booking on a one-ticket admit", async () => {
     expect(await admittedWords(fresh(), 1, 1)).toBe(
       "Ada checked in for Standard (1 booking)",
     );
   });
 
-  test("counts bookings on a partial admit", async () => {
+  it("counts bookings on a partial admit", async () => {
     expect(await admittedWords(fresh(), 1, 2)).toBe(
       "Ada checked in for Standard (1 of 2 bookings)",
     );

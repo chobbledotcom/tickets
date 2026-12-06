@@ -9,7 +9,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { mapRefund } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
 import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
@@ -29,7 +29,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("a free line of a wholly-reversed order", () => {
-      test("reads refunded when the order's sale came back", async () => {
+      it("reads refunded when the order's sale came back", async () => {
         const { attendeeId, freeId, paidId } = await bookPaidAndFreeOrder();
         await reverseOrderFor(attendeeId, paidId);
 
@@ -37,14 +37,14 @@ describeWithEnv(
         expect(await refundedOn(freeId, attendeeId)).toBe(1);
       });
 
-      test("stays live while the order's sale is still with the provider", async () => {
+      it("stays live while the order's sale is still with the provider", async () => {
         const { attendeeId, freeId, paidId } = await bookPaidAndFreeOrder();
 
         expect(await refundedOn(paidId, attendeeId)).toBe(0);
         expect(await refundedOn(freeId, attendeeId)).toBe(0);
       });
 
-      test("stays live while only SOME of the order's sales came back", async () => {
+      it("stays live while only SOME of the order's sales came back", async () => {
         // Two paid lines and one free line in one order: returning one paid
         // line's money leaves the other paid line live, so the free member's
         // ticket stays live too.
@@ -62,7 +62,7 @@ describeWithEnv(
         expect(await refundedOn(freeId, attendeeId)).toBe(0);
       });
 
-      test("reads refunded once every sale of the order came back", async () => {
+      it("reads refunded once every sale of the order came back", async () => {
         const first = await createPaidListing({ name: "Whole one" });
         const second = await createPaidListing({ name: "Whole two" });
         const { attendeeId, freeId, sales } =
@@ -79,14 +79,14 @@ describeWithEnv(
     });
 
     describe("a free line of an order with no sale legs", () => {
-      test("stays live while nothing was reversed", async () => {
+      it("stays live while nothing was reversed", async () => {
         const { attendeeId, freeId, legs } = await orderWithAFeeAndAFreeLine();
         expect(legs.filter((leg) => leg.kind === "sale")).toEqual([]);
 
         expect(await refundedOn(freeId, attendeeId)).toBe(0);
       });
 
-      test("reads refunded once the fee order itself was reversed", async () => {
+      it("reads refunded once the fee order itself was reversed", async () => {
         const { attendeeId, freeId, legs } = await orderWithAFeeAndAFreeLine();
         await postTransferGroups([
           await mapRefund({ occurredAt: REVERSED_AT, orderLegs: legs }),

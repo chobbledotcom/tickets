@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -21,7 +21,7 @@ describeWithEnv(
   "server > parents gate > quantity matching",
   { db: true, triggers: true },
   () => {
-    test("a multi-child parent rejects when no child is chosen", async () => {
+    it("a multi-child parent rejects when no child is chosen", async () => {
       // With several bookable children there is no auto-select, so submitting no
       // child units leaves the per-parent total at 0 — short of the parent's
       // quantity (1), so the per-unit "choose N more add-on(s)" rejection fires.
@@ -38,7 +38,7 @@ describeWithEnv(
       );
     });
 
-    test("a multi-child parent accepts the chosen child and folds only it", async () => {
+    it("a multi-child parent accepts the chosen child and folds only it", async () => {
       const { parent, childA, childB } = await makeTwoDefaultChildren();
 
       const res = await bookParent(parent.slug, {
@@ -51,7 +51,7 @@ describeWithEnv(
       await expectNoBooking(childA);
     });
 
-    test("parent qty 1 requires exactly one child unit (a sum of 1)", async () => {
+    it("parent qty 1 requires exactly one child unit (a sum of 1)", async () => {
       // With two bookable children and parent quantity 1, the buyer must choose
       // exactly one child unit in total; choosing none rejects, choosing one folds.
       const { parent, childA, childB } = await makeTwoDefaultChildren();
@@ -65,7 +65,7 @@ describeWithEnv(
       await expectNoBooking(childB);
     });
 
-    test("parent qty 2 accepts two units of one child", async () => {
+    it("parent qty 2 accepts two units of one child", async () => {
       // Per-unit model: 2 of one child satisfies a parent quantity of 2 (the old
       // "one child at the parent quantity" special case).
       const { parent, children } = await makeParent({
@@ -84,7 +84,7 @@ describeWithEnv(
       await expectNoBooking(childB);
     });
 
-    test("parent qty 2 accepts one of each child (two folded lines)", async () => {
+    it("parent qty 2 accepts one of each child (two folded lines)", async () => {
       // Per-unit model: a mix of 1 of child A + 1 of child B also satisfies a
       // parent quantity of 2, folding TWO distinct attendee lines (one each).
       const { parent, childA, childB } = await makeTwoDefaultChildren({
@@ -187,7 +187,7 @@ describeWithEnv(
       },
     ];
     for (const c of REJECTION_CASES) {
-      test(c.name, async () => {
+      it(c.name, async () => {
         const { parent, children } = await makeParent({
           children: c.children,
           parent: c.parent,

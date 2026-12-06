@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   EXCLUSIONS_PATH,
   LEGACY_PATH,
@@ -17,7 +17,7 @@ const module = (entries: string[]): string =>
   `${entries.map((entry) => `  "${entry}",`).join("\n")}\n`;
 
 describe("baseEntries", () => {
-  test("reads the data module at the merge base", async () => {
+  it("reads the data module at the merge base", async () => {
     const run = stubRun({
       [lsTree("base123", EXCLUSIONS_PATH)]: holds(EXCLUSIONS_PATH),
       [gitShow("base123", EXCLUSIONS_PATH)]: {
@@ -28,7 +28,7 @@ describe("baseEntries", () => {
     expect(await baseEntries(run, "base123")).toEqual(["src/a.ts"]);
   });
 
-  test("falls back to the gate module the list moved out of", async () => {
+  it("falls back to the gate module the list moved out of", async () => {
     const run = stubRun({
       [lsTree("base123", EXCLUSIONS_PATH)]: {
         code: 0,
@@ -43,7 +43,7 @@ describe("baseEntries", () => {
     expect(await baseEntries(run, "base123")).toEqual(["src/old.ts"]);
   });
 
-  test("answers an empty base when neither file exists there", async () => {
+  it("answers an empty base when neither file exists there", async () => {
     const run = stubRun({
       [lsTree("base123", EXCLUSIONS_PATH)]: { code: 0, stdout: "" },
       [lsTree("base123", LEGACY_PATH)]: { code: 0, stdout: "" },
@@ -51,7 +51,7 @@ describe("baseEntries", () => {
     expect(await baseEntries(run, "base123")).toEqual([]);
   });
 
-  test("surfaces a probe failure that is not a missing path", async () => {
+  it("surfaces a probe failure that is not a missing path", async () => {
     const run = stubRun({
       [lsTree("base123", EXCLUSIONS_PATH)]: {
         code: 128,
@@ -62,7 +62,7 @@ describe("baseEntries", () => {
     await expect(baseEntries(run, "base123")).rejects.toThrow(/bad object/);
   });
 
-  test("surfaces a read failure after the path checks out", async () => {
+  it("surfaces a read failure after the path checks out", async () => {
     const run = stubRun({
       [lsTree("base123", EXCLUSIONS_PATH)]: holds(EXCLUSIONS_PATH),
       [gitShow("base123", EXCLUSIONS_PATH)]: {
@@ -115,20 +115,20 @@ describe("ratchetExit", () => {
     return ratchetExit(run, module(head), runtime, output);
   };
 
-  test("exits 0 and reports nothing added on a clean list", async () => {
+  it("exits 0 and reports nothing added on a clean list", async () => {
     expect(await exitFor(["src/a.ts"], ["src/a.ts"])).toBe(0);
     expect(output.lines).toEqual([
       "The coverage exclusion list adds nothing against origin/main.",
     ]);
   });
 
-  test("exits 1 and names each added entry", async () => {
+  it("exits 1 and names each added entry", async () => {
     expect(await exitFor(["src/a.ts", "src/new.ts"], ["src/a.ts"])).toBe(1);
     assertStringIncludes(output.lines.join("\n"), "src/new.ts");
     assertStringIncludes(output.lines.join("\n"), RATCHET_GUIDE);
   });
 
-  test("fails loudly when an entry hides from the parser", async () => {
+  it("fails loudly when an entry hides from the parser", async () => {
     output.lines.length = 0;
     const run = stubRun({
       "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
@@ -142,14 +142,14 @@ describe("ratchetExit", () => {
     ).rejects.toThrow(/could not read 1 exclusion entries.*src\/b\.ts/s);
   });
 
-  test("fails loudly when origin/main is missing", async () => {
+  it("fails loudly when origin/main is missing", async () => {
     output.lines.length = 0;
     await expect(
       ratchetExit(MISSING_MAIN, module([]), [], output),
     ).rejects.toThrow(/git fetch origin main/);
   });
 
-  test("names the missing origin/main before a hidden entry", async () => {
+  it("names the missing origin/main before a hidden entry", async () => {
     output.lines.length = 0;
     await expect(
       ratchetExit(MISSING_MAIN, HIDDEN_HEAD, HIDDEN_RUNTIME, output),

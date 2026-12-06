@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
@@ -14,7 +14,7 @@ import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestEditorSession } from "#test-utils/session.ts";
 
 describeWithEnv("editor listing images", { db: true, storage: "cdn" }, () => {
-  test("opens the Images tab", async () => {
+  it("opens the Images tab", async () => {
     const { cookie } = await createTestEditorSession();
     const listing = await createTestListing();
     const response = await awaitTestRequest(
@@ -29,7 +29,7 @@ describeWithEnv("editor listing images", { db: true, storage: "cdn" }, () => {
     ]);
   });
 
-  test("selects an existing listing image", async () => {
+  it("selects an existing listing image", async () => {
     const { cookie } = await createTestEditorSession();
     const listing = await createTestListing();
     const image = await makeImage("Editor selected image");

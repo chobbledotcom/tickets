@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { claimOutstandingNotificationFlags } from "#db/attendees/notification-flags.ts";
 import { settings } from "#db/settings.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -37,7 +37,7 @@ describeWithEnv(
   () => {
     const fetch = stubFetchEachTest(() => new Response("{}"));
 
-    test("a concurrent press keeps the owed badge while the default email goes out", async () => {
+    it("a concurrent press keeps the owed badge while the default email goes out", async () => {
       // No press chooses the owed webhooks side, so no webhook fires. Each
       // press's claim leases the owed side and, because the press does not
       // select it, puts its flag straight back. Both presses default to the
@@ -62,7 +62,7 @@ describeWithEnv(
       )(response);
     });
 
-    test("two concurrent presses that both choose the owed webhook each send it", async () => {
+    it("two concurrent presses that both choose the owed webhook each send it", async () => {
       // The claim no longer refuses a press whose choice is not owed, so two
       // presses that both select the webhook side both send it. The first
       // press owns the owed side and clears its flag; the other finds
@@ -163,7 +163,7 @@ describeWithEnv(
       return { flags: await readPendingNotificationFlags(attendeeId) };
     };
 
-    test("a forced webhook accepted after a refused claim's restore leaves the badge up", async () => {
+    it("a forced webhook accepted after a refused claim's restore leaves the badge up", async () => {
       // Press A claims the owed webhook side and holds its delivery open.
       // Press B then finds nothing outstanding, so its claim is empty and
       // its accepted send is a forced one. A's delivery is refused and
@@ -186,7 +186,7 @@ describeWithEnv(
       expect(flags).toEqual({ email: 0, webhooks: 1 });
     });
 
-    test("a forced email accepted after a refused claim's restore leaves the badge up", async () => {
+    it("a forced email accepted after a refused claim's restore leaves the badge up", async () => {
       // The email side of the same race: press A claims both owed sides,
       // selects both, and holds its email delivery. Press B finds nothing
       // outstanding and its accepted email is a forced send. A's refused
@@ -212,7 +212,7 @@ describeWithEnv(
       expect(flags).toEqual({ email: 1, webhooks: 0 });
     });
 
-    test("a refused recovery keeps its flag up and stays retryable", async () => {
+    it("a refused recovery keeps its flag up and stays retryable", async () => {
       await configureTestEmail();
       const { attendee } = await bookWebhookBuyer("Refused Buyer", 0, 1);
       let webhookAttempts = 0;
@@ -249,7 +249,7 @@ describeWithEnv(
       });
     });
 
-    test("a failed activity write releases the claimed flags", async () => {
+    it("a failed activity write releases the claimed flags", async () => {
       // The activity line lands before the delivery queues. When its write is
       // refused, the catch releases the lease, so both captured values go
       // back and a later resend after the obstacle is gone recovers them.
@@ -269,7 +269,7 @@ describeWithEnv(
       await recoverAllSides(attendee.id, "Activity Fault Buyer", "both");
     });
 
-    test("a failed restore keeps the original failure and the lease", async () => {
+    it("a failed restore keeps the original failure and the lease", async () => {
       // The restore is a best-effort bookkeeping write. When the database
       // refuses it too, the press still fails with the original error — not
       // the restore's — and the lease stays held: the claim's zeros stand,
@@ -301,7 +301,7 @@ describeWithEnv(
       );
     });
 
-    test("an unknown provider preserves an email-only recovery's flag", async () => {
+    it("an unknown provider preserves an email-only recovery's flag", async () => {
       // With no webhook URL the protected preparation itself reads the email
       // setup and refuses an unknown stored provider. The lease releases
       // there, so the captured admin value goes back and a repaired provider
@@ -327,7 +327,7 @@ describeWithEnv(
       await recoverAllSides(attendee.id, "Email Provider Fault", "email");
     });
 
-    test("a claim for a missing attendee claims nothing", async () => {
+    it("a claim for a missing attendee claims nothing", async () => {
       // Another admin can delete the attendee between the route's load and
       // the claim. The claim then reads no row and claims nothing, so the
       // press has no owed side to settle.

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import {
   createImageFromUpload,
@@ -42,10 +42,10 @@ const expectStorageNotConfigured = (form: FormData): Promise<void> =>
 describe("admin image upload helper", () => {
   beforeAll(() => ensureMessageGroups(["images", "validation"]));
 
-  test("rejects direct uploads when storage is disabled", () =>
+  it("rejects direct uploads when storage is disabled", () =>
     expectStorageNotConfigured(uploadForm()));
 
-  test("reads a one-byte file as a file, not as a missing one", async () => {
+  it("reads a one-byte file as a file, not as a missing one", async () => {
     const form = new FormData();
     form.set("name", "Tiny upload");
     form.set(
@@ -55,7 +55,7 @@ describe("admin image upload helper", () => {
     await expectStorageNotConfigured(form);
   });
 
-  test("asks for a file when the form sends none, or an empty one", async () => {
+  it("asks for a file when the form sends none, or an empty one", async () => {
     const missing = new FormData();
     missing.set("name", "Missing upload");
     const empty = new FormData();
@@ -69,7 +69,7 @@ describe("admin image upload helper", () => {
     }
   });
 
-  test("sends a failed upload back to its form with an error flash", async () => {
+  it("sends a failed upload back to its form with an error flash", async () => {
     const form = new FormData();
     form.set("name", "Missing upload");
 
@@ -84,7 +84,7 @@ describe("admin image upload helper", () => {
   });
 
   describe("imageMetadataFromForm", () => {
-    test("rejects an over-long image name with the limit named", () => {
+    it("rejects an over-long image name with the limit named", () => {
       // The rendered input caps length in the browser, but a crafted POST
       // skips the browser, so the parser carries the same limit.
       expect(
@@ -95,7 +95,7 @@ describe("admin image upload helper", () => {
       });
     });
 
-    test("rejects an over-long alt text with the limit named", () => {
+    it("rejects an over-long alt text with the limit named", () => {
       expect(
         imageMetadataFromForm(metadataForm("Fine", "A".repeat(251))),
       ).toEqual({
@@ -104,7 +104,7 @@ describe("admin image upload helper", () => {
       });
     });
 
-    test("accepts a name exactly at the limit", () => {
+    it("accepts a name exactly at the limit", () => {
       const atLimit = "N".repeat(MAX_INPUT_LENGTH);
       expect(imageMetadataFromForm(metadataForm(atLimit, ""))).toEqual({
         ok: true,
@@ -112,7 +112,7 @@ describe("admin image upload helper", () => {
       });
     });
 
-    test("keeps the empty-name refusal message", () => {
+    it("keeps the empty-name refusal message", () => {
       expect(imageMetadataFromForm(metadataForm("", "Alt"))).toEqual({
         error: "Image name is required",
         ok: false,

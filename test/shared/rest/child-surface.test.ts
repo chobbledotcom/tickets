@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
@@ -195,7 +195,7 @@ const textCases: TextCase[] = [
 ];
 
 describeWithEnv("one child surface", { db: true }, () => {
-  test("the parent gate hands the loaded parent and body to its handler", async () => {
+  it("the parent gate hands the loaded parent and body to its handler", async () => {
     const seen: unknown[] = [];
     const route: RouteHandlerFn = (request, params) =>
       surface().parent(request, params, (parent, body) => {
@@ -211,7 +211,7 @@ describeWithEnv("one child surface", { db: true }, () => {
   });
 
   for (const textCase of textCases) {
-    test(textCase.name, async () => {
+    it(textCase.name, async () => {
       const seen: unknown[] = [];
       const routes = textRoutes(seen, textCase.refusal);
 
@@ -222,7 +222,7 @@ describeWithEnv("one child surface", { db: true }, () => {
     });
   }
 
-  test("a create without text answers the reader's 400", async () => {
+  it("a create without text answers the reader's 400", async () => {
     const seen: unknown[] = [];
 
     const [status] = await call(textRoutes(seen).create, { attributeId: 1 });
@@ -231,7 +231,7 @@ describeWithEnv("one child surface", { db: true }, () => {
     expect(seen).toEqual([]);
   });
 
-  test("a record child surface answers the roles of its parent page", async () => {
+  it("a record child surface answers the roles of its parent page", async () => {
     const { cookie } = await createTestEditorSession();
     const owned = recordChildSurface<Parent, Option>(
       recordSurfaceOf("holidays"),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -69,7 +69,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     ],
   ]);
 
-  test("defaults max_price to zero", async () => {
+  it("defaults max_price to zero", async () => {
     await expectListingCreated(
       { max_attendees: 10, name: "Default Maximum Price" },
       (listing) => {
@@ -78,7 +78,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("keeps a submitted maximum price", async () => {
+  it("keeps a submitted maximum price", async () => {
     await expectListingCreated(
       { max_attendees: 10, max_price: 1500, name: "Maximum Price" },
       (listing) => {
@@ -87,7 +87,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("rejects a daily child for a new standard parent", async () => {
+  it("rejects a daily child for a new standard parent", async () => {
     const child = await createTestListing({
       listingType: "daily",
       name: "Daily Child",
@@ -104,7 +104,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("rejects a non-array child listing value", async () => {
+  it("rejects a non-array child listing value", async () => {
     const listing = await createTestListing({ name: "Child Array Required" });
 
     await expectListingApiError(
@@ -115,7 +115,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("rejects a fractional child listing ID", async () => {
+  it("rejects a fractional child listing ID", async () => {
     const listing = await createTestListing({ name: "Whole Child IDs" });
 
     await expectListingApiError(
@@ -126,14 +126,14 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("accepts a stored listing id as a child", async () => {
+  it("accepts a stored listing id as a child", async () => {
     const listing = await createTestListing({ name: "Positive Child IDs" });
     const child = await createTestListing({ name: "Positive Child" });
 
     await assertJson(putListingChildren(listing.id, [child.id]), 200);
   });
 
-  test("can join a hidden package while clearing children", async () => {
+  it("can join a hidden package while clearing children", async () => {
     const group = await createTestGroup({
       hidePackageListings: true,
       isPackage: true,
@@ -154,7 +154,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("deletes a listing through its API route", async () => {
+  it("deletes a listing through its API route", async () => {
     const listing = await createTestListing({ name: "Delete Through API" });
 
     await assertJson(
@@ -169,7 +169,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("rejects deletion that would orphan a child-only add-on", async () => {
+  it("rejects deletion that would orphan a child-only add-on", async () => {
     const { thatPage } = await rescuingPageSetup();
 
     await expectListingApiError(
@@ -181,7 +181,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await getListingWithCount(thatPage.id)).not.toBeNull();
   });
 
-  test("rejects inside the write an update that orphans a child-scoped add-on", async () => {
+  it("rejects inside the write an update that orphans a child-scoped add-on", async () => {
     const { group, rescuer } = await groupRescuedChildAddOn();
 
     // The guard runs in the row write's transaction (checkTx), so the refusal
@@ -195,7 +195,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(rescuer.id)).toEqual([group.id]);
   });
 
-  test("reports a missing listing from the delete route", async () => {
+  it("reports a missing listing from the delete route", async () => {
     await assertJson(
       apiRequest("/api/admin/listings/99999", {
         body: { confirm_identifier: "Missing" },
@@ -208,7 +208,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("reports when a listing is already deactivated", async () => {
+  it("reports when a listing is already deactivated", async () => {
     const listing = await createTestListing({ name: "Already Deactivated" });
 
     await assertJson(
@@ -228,7 +228,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("reports when a listing is already active", async () => {
+  it("reports when a listing is already active", async () => {
     const listing = await createTestListing({ name: "Already Active" });
 
     await expectListingApiError(
@@ -239,7 +239,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     );
   });
 
-  test("refuses group IDs for a listing that assigns a built site", async () => {
+  it("refuses group IDs for a listing that assigns a built site", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     const group = await createTestGroup({ name: "API Plan Refusal Group" });
     const plan = await createTestListing({
@@ -257,7 +257,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(plan.id)).toEqual([]);
   });
 
-  test("refuses child listing IDs for a listing that assigns a built site", async () => {
+  it("refuses child listing IDs for a listing that assigns a built site", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     const plan = await createTestListing({
       assignBuiltSite: true,
@@ -275,7 +275,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingChildren.getIds(plan.id)).toEqual([]);
   });
 
-  test("refuses grouping a built-site plan even when the patch omits its flag", async () => {
+  it("refuses grouping a built-site plan even when the patch omits its flag", async () => {
     // The API cannot set assign_built_site, so an earlier flag stored true
     // must survive into the merged update input — not read as absent.
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
@@ -295,7 +295,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(plan.id)).toEqual([]);
   });
 
-  test("accepts clearing the groups of a listing that assigns a built site", async () => {
+  it("accepts clearing the groups of a listing that assigns a built site", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     const group = await createTestGroup({ name: "API Plan Removal Group" });
     const plan = await createTestListing({
@@ -315,7 +315,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(plan.id)).toEqual([]);
   });
 
-  test("keeps the stored membership when an update omits group_ids", async () => {
+  it("keeps the stored membership when an update omits group_ids", async () => {
     const group = await createTestGroup({ name: "Omitted Keep Group" });
     const listing = await createTestListing({
       groupIds: [group.id],
@@ -332,7 +332,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(listing.id)).toEqual([group.id]);
   });
 
-  test("replaces the membership when an update submits group_ids", async () => {
+  it("replaces the membership when an update submits group_ids", async () => {
     const first = await createTestGroup({ name: "Replaced Group" });
     const second = await createTestGroup({ name: "Replacement Group" });
     const listing = await createTestListing({
@@ -350,7 +350,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(listing.id)).toEqual([second.id]);
   });
 
-  test("still refuses a pay-more change on a package member whose groups the patch omits", async () => {
+  it("still refuses a pay-more change on a package member whose groups the patch omits", async () => {
     // The refusal proves validateListingInput still judges the stored groups
     // when the patch omits group_ids.
     const group = await createTestGroup({

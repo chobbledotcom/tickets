@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { TicketDirection } from "#booking/ticket-moves.ts";
 import { moveTickets } from "#db/attendees/update.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -83,7 +83,7 @@ describeWithEnv(
     ];
 
     for (const [name, lineQuantity, ...moves] of lineCases) {
-      test(name, async () => {
+      it(name, async () => {
         const { listing, attendee } = await attendeeOnListing();
         await execute(
           update(tables.listing_attendees, { quantity: lineQuantity }).where({
@@ -97,7 +97,7 @@ describeWithEnv(
       });
     }
 
-    test("answers the tickets each move really moved", async () => {
+    it("answers the tickets each move really moved", async () => {
       const { listing, attendee } = await attendeeOnListing(3);
       const move = { attendeeId: attendee.id, listingId: listing.id };
       await moveTickets("admit", [{ ...move, count: 2 }]);
@@ -112,7 +112,7 @@ describeWithEnv(
       ]);
     });
 
-    test("moves several people in one call, each on their own line", async () => {
+    it("moves several people in one call, each on their own line", async () => {
       const { listing, attendee } = await attendeeOnListing(2);
       const { attendee: other } = await createTestAttendeeDirect(
         listing.id,

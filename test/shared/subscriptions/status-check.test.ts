@@ -2,7 +2,7 @@
  * their VAT, and each row keeps the status Stripe reports. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -115,7 +115,7 @@ const checkWhileStripeAnswersEach = (
 describeWithEnv("subscription status check", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("posts each renewal with its VAT on the day Stripe took it", async () => {
+  it("posts each renewal with its VAT on the day Stripe took it", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripeRenewals(
       "active",
@@ -158,7 +158,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     expect(await statusOf(ada)).toBe("active");
   });
 
-  test("keeps the share of VAT when Stripe takes a different amount", async () => {
+  it("keeps the share of VAT when Stripe takes a different amount", async () => {
     await subscribe("Ada", MONTHLY);
     await withStripeRenewals(
       "active",
@@ -171,7 +171,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     expect(amounts).toEqual([300, 250, 50]);
   });
 
-  test("posts no VAT leg for a plan without VAT", async () => {
+  it("posts no VAT leg for a plan without VAT", async () => {
     await subscribe("Ada", { ...MONTHLY, tax: 0 });
     await withStripeRenewals(
       "active",
@@ -186,7 +186,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     ]);
   });
 
-  test("posts one invoice once however often the check runs", async () => {
+  it("posts one invoice once however often the check runs", async () => {
     await subscribe("Ada", MONTHLY);
     await withStripeRenewals(
       "active",
@@ -199,7 +199,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     expect(await renewalLegs("in_twice")).toHaveLength(3);
   });
 
-  test("refuses the first renewal on an attendee merged during the Stripe read", async () => {
+  it("refuses the first renewal on an attendee merged during the Stripe read", async () => {
     const { source, target, listing2 } = await createMergePair();
     await givePlan(source.id, "sub_merged", { ...MONTHLY, status: "active" });
     let merged = false;
@@ -242,7 +242,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     ]);
   });
 
-  test("records the last renewals of a subscription that ended", async () => {
+  it("records the last renewals of a subscription that ended", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripeRenewals(
       "canceled",
@@ -254,7 +254,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     await expectEndedAfter(ada, "in_last");
   });
 
-  test("records the payment Stripe took just before it reported the end", async () => {
+  it("records the payment Stripe took just before it reported the end", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     let lastPaymentTaken = false;
     await checkWhileStripeAnswers(
@@ -270,7 +270,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     await expectEndedAfter(ada, "in_final");
   });
 
-  test("leaves a status that changed after the check read the row", async () => {
+  it("leaves a status that changed after the check read the row", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await checkWhileStripeAnswers(async (id) => {
       // An owner cancel lands while Stripe answers the check.
@@ -282,7 +282,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     expect(await statusOf(ada)).toBe("canceled");
   });
 
-  test("moves on to the next subscription when Stripe cannot answer", async () => {
+  it("moves on to the next subscription when Stripe cannot answer", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     const bob = await subscribe("Bob", MONTHLY);
     const cy = await subscribe("Cy", MONTHLY);
@@ -325,7 +325,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     ]).toEqual([true, true]);
   });
 
-  test("skips a row whose renewal contradicts its legs, and checks the rows after it", async () => {
+  it("skips a row whose renewal contradicts its legs, and checks the rows after it", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     const bob = await subscribe("Bob", MONTHLY);
     await checkWhileStripeAnswersEach(
@@ -353,7 +353,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("stops the run when a write fails for a reason other than a conflict", async () => {
+  it("stops the run when a write fails for a reason other than a conflict", async () => {
     await subscribe("Ada", MONTHLY);
     await withStripeRenewals("active", [], async () => {
       await withDbFault(
@@ -372,7 +372,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     });
   });
 
-  test("posts every paid invoice after the first, whatever its reason", async () => {
+  it("posts every paid invoice after the first, whatever its reason", async () => {
     await subscribe("Ada", MONTHLY);
     await withStripeRenewals(
       "active",
@@ -399,7 +399,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     expect(counts).toEqual([3, 3, 3, 0]);
   });
 
-  test("leaves out only a renewal in another currency, and logs it", async () => {
+  it("leaves out only a renewal in another currency, and logs it", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripeRenewals(
       "canceled",
@@ -420,7 +420,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("walks the live rows through the subscription index", async () => {
+  it("walks the live rows through the subscription index", async () => {
     expect(
       await queryPlanOfSent("subscription_status", () => runCheck()),
     ).toContain(
@@ -428,7 +428,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
     );
   });
 
-  test("walks the rows in batches from the checkpoint", async () => {
+  it("walks the rows in batches from the checkpoint", async () => {
     const bookings: TestBooking[] = [];
     for (const name of Array.from(
       { length: SUBSCRIPTION_CHECK_BATCH + 1 },

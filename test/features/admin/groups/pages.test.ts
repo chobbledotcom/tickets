@@ -3,7 +3,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
@@ -20,7 +20,7 @@ import {
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("admin group pages", { db: true }, () => {
-  test("lists every group", async () => {
+  it("lists every group", async () => {
     const group = await createTestGroup({ name: "Listed group" });
 
     const response = await adminGet("/admin/groups");
@@ -28,14 +28,14 @@ describeWithEnv("admin group pages", { db: true }, () => {
     assertStringIncludes(await response.text(), group.name);
   });
 
-  test("offers a form for a new group", async () => {
+  it("offers a form for a new group", async () => {
     const response = await adminGet("/admin/groups/new");
 
     expect(response.status).toBe(200);
     assertStringIncludes(await response.text(), 'name="name"');
   });
 
-  test("opens a group's own page", async () => {
+  it("opens a group's own page", async () => {
     const group = await createTestGroup({ name: "Opened group" });
 
     const response = await adminGet(`/admin/groups/${group.id}`);
@@ -43,7 +43,7 @@ describeWithEnv("admin group pages", { db: true }, () => {
     assertStringIncludes(await response.text(), group.name);
   });
 
-  test("sends the operator to the new group's page after creating it", async () => {
+  it("sends the operator to the new group's page after creating it", async () => {
     const { response } = await adminFormPost("/admin/groups", {
       description: "",
       maxAttendees: "0",
@@ -56,7 +56,7 @@ describeWithEnv("admin group pages", { db: true }, () => {
     assertStringIncludes(parseFlashCookie(response).success ?? "", "Group");
   });
 
-  test("sends the operator back to the group list after deleting one", async () => {
+  it("sends the operator back to the group list after deleting one", async () => {
     const group = await createTestGroup({ name: "Deleted group" });
 
     const { response } = await adminFormPost(
@@ -69,7 +69,7 @@ describeWithEnv("admin group pages", { db: true }, () => {
     assertStringIncludes(parseFlashCookie(response).success ?? "", "Group");
   });
 
-  test("deletes a group and frees its listings", async () => {
+  it("deletes a group and frees its listings", async () => {
     const {
       group,
       listings: [listing],

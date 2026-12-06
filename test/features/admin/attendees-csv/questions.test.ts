@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type {
   LineTextAnswer,
   QuestionWithAnswers,
@@ -128,7 +128,7 @@ const lineAnswerCsv = (
   ).split("\n");
 
 describe("CSV with custom questions", () => {
-  test("appends question text columns after the ticket URL column", () => {
+  it("appends question text columns after the ticket URL column", () => {
     const [header] = csvWithQuestions(
       [testAttendee()],
       [SIZE_Q, DIET_Q],
@@ -137,7 +137,7 @@ describe("CSV with custom questions", () => {
     expect(header!.endsWith(",T-shirt Size,Dietary Requirements")).toBe(true);
   });
 
-  test("renders the selected answer text in the column for its question", () => {
+  it("renders the selected answer text in the column for its question", () => {
     const alice = testAttendee({ id: 1, name: "Alice" });
     const bob = testAttendee({ id: 2, name: "Bob" });
     const [, aliceRow, bobRow] = csvWithQuestions(
@@ -153,13 +153,13 @@ describe("CSV with custom questions", () => {
     expect(bobRow!.endsWith(",Large,None")).toBe(true);
   });
 
-  test("renders free-text answers from the text-answer map", () => {
+  it("renders free-text answers from the text-answer map", () => {
     const [header, row] = freeTextCsv("Coeliac, no nuts");
     expect(header!.endsWith(",Notes")).toBe(true);
     expect(row!.endsWith(',"Coeliac, no nuts"')).toBe(true);
   });
 
-  test("leaves a free-text column blank when the attendee gave no text answer", () => {
+  it("leaves a free-text column blank when the attendee gave no text answer", () => {
     const [, row] = generateAttendeesCsv(
       [testAttendee({ id: 1 })],
       false,
@@ -173,12 +173,12 @@ describe("CSV with custom questions", () => {
     expect(row!.endsWith(",")).toBe(true);
   });
 
-  test("stops a free-text answer that starts like a spreadsheet formula", () => {
+  it("stops a free-text answer that starts like a spreadsheet formula", () => {
     const [, row] = freeTextCsv("=2+5*9");
     expect(row!.endsWith(',"\t=2+5*9"')).toBe(true);
   });
 
-  test("leaves the question column blank when the attendee did not answer it", () => {
+  it("leaves the question column blank when the attendee did not answer it", () => {
     const [, row] = csvWithQuestions(
       [testAttendee({ id: 1 })],
       [SIZE_Q, DIET_Q],
@@ -188,7 +188,7 @@ describe("CSV with custom questions", () => {
     expect(row!.endsWith(",Small,")).toBe(true);
   });
 
-  test("leaves all question columns blank when the attendee map has no entry", () => {
+  it("leaves all question columns blank when the attendee map has no entry", () => {
     const [, row] = csvWithQuestions(
       [testAttendee({ id: 1 })],
       [SIZE_Q, DIET_Q],
@@ -197,7 +197,7 @@ describe("CSV with custom questions", () => {
     expect(row!.endsWith(",,")).toBe(true);
   });
 
-  test("escapes commas in question text", () => {
+  it("escapes commas in question text", () => {
     const commaQuestion = question(3, "Name, as printed on ticket", [
       { id: 30, text: "Y" },
     ]);
@@ -209,7 +209,7 @@ describe("CSV with custom questions", () => {
     assertStringIncludes(header ?? "", '"Name, as printed on ticket"');
   });
 
-  test("escapes commas in answer text", () => {
+  it("escapes commas in answer text", () => {
     const q = question(4, "Allergies", [
       { id: 40, text: "Nuts, dairy" },
       { id: 41, text: "None" },
@@ -222,7 +222,7 @@ describe("CSV with custom questions", () => {
     assertStringIncludes(row ?? "", '"Nuts, dairy"');
   });
 
-  test("escapes quotes in answer text per RFC 4180", () => {
+  it("escapes quotes in answer text per RFC 4180", () => {
     const q = question(5, "Quote", [{ id: 50, text: 'She said "hi"' }]);
     const [, row] = csvWithQuestions(
       [testAttendee({ id: 1 })],
@@ -232,7 +232,7 @@ describe("CSV with custom questions", () => {
     assertStringIncludes(row ?? "", '"She said ""hi"""');
   });
 
-  test("ignores answer IDs that do not belong to any of the provided questions", () => {
+  it("ignores answer IDs that do not belong to any of the provided questions", () => {
     const [, row] = csvWithQuestions(
       [testAttendee({ id: 1 })],
       [SIZE_Q],
@@ -243,7 +243,7 @@ describe("CSV with custom questions", () => {
     assert(!(row ?? "").includes("undefined"));
   });
 
-  test("leaves a free-text cell empty when the attendee wrote nothing", () => {
+  it("leaves a free-text cell empty when the attendee wrote nothing", () => {
     const [, row] = generateAttendeesCsv(
       [testAttendee({ id: 1 })],
       false,
@@ -253,7 +253,7 @@ describe("CSV with custom questions", () => {
     expect(row!.endsWith(",")).toBe(true);
   });
 
-  test("omits question columns entirely when questionData is not provided", () => {
+  it("omits question columns entirely when questionData is not provided", () => {
     const [header, row] = generateAttendeesCsv([testAttendee()]).split("\n");
     // The header should end with "Order URL" — no trailing question columns
     expect(header!.endsWith("Order URL")).toBe(true);
@@ -330,7 +330,7 @@ describe("CSV with custom questions", () => {
     headerEnd,
     rowEnds,
   ] of LINE_CSVS) {
-    test(name, () => {
+    it(name, () => {
       const lines = lineAnswerCsv([asked], quantity, answers).slice(0, 3);
       const ends = [headerEnd, ...rowEnds];
 
@@ -403,7 +403,7 @@ describe("CSV with custom questions", () => {
   ];
 
   for (const [name, asked, rows, answers, rowEnds] of ROW_CSVS) {
-    test(`an attendee with ${name} exports each row with its own answers`, () => {
+    it(`an attendee with ${name} exports each row with its own answers`, () => {
       const lines = generateAttendeesCsv(
         rows.map((row) => testAttendee({ id: 1, ...row })),
         false,
@@ -424,7 +424,7 @@ describe("CSV with custom questions", () => {
       ]);
     });
   }
-  test("scopes per-ticket columns to listings that ask the question", () => {
+  it("scopes per-ticket columns to listings that ask the question", () => {
     const lines = generateAttendeesCsv(
       [
         testAttendee({ id: 1, listing_id: 1, name: "Alice", quantity: 2 }),

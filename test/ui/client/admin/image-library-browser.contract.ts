@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Locator, Page } from "playwright";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -87,7 +87,7 @@ describeWithBrowser(
   "the served image library",
   { db: true, storage: "local" },
   (contract) => {
-    test("keeps a tall form reachable, preserves edits on reopen, and saves through the real POST", async () => {
+    it("keeps a tall form reachable, preserves edits on reopen, and saves through the real POST", async () => {
       await withImageModal(
         contract,
         async (page, dialog) => {
@@ -162,7 +162,7 @@ describeWithBrowser(
       );
     });
 
-    test("keeps the window size when More listings opens", async () => {
+    it("keeps the window size when More listings opens", async () => {
       for (const name of [
         "Listing 1",
         "Listing 2",
@@ -191,7 +191,7 @@ describeWithBrowser(
       );
     });
 
-    test("saves once when the operator clicks again before the response", async () => {
+    it("saves once when the operator clicks again before the response", async () => {
       await withImageModal(contract, async (page, dialog) => {
         failOnDialog(page);
         await dialog.locator('input[name="name"]').fill("Updated");
@@ -241,7 +241,7 @@ describeWithBrowser(
       });
     });
 
-    test("opens the full login page after the session expires", async () => {
+    it("opens the full login page after the session expires", async () => {
       await uploadImage();
       await withSignedInPage(
         contract.browser,
@@ -258,7 +258,7 @@ describeWithBrowser(
       );
     });
 
-    test("opens the standalone edit page from the keyboard", async () => {
+    it("opens the standalone edit page from the keyboard", async () => {
       await uploadImage();
       await withSignedInPage(
         contract.browser,
@@ -281,7 +281,7 @@ describeWithBrowser(
       );
     });
 
-    test("shows the full-screen form and its save control on a phone", async () => {
+    it("shows the full-screen form and its save control on a phone", async () => {
       await uploadImage();
       await withSignedInPage(
         contract.browser,

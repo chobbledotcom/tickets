@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   offTerminationSignals,
@@ -23,15 +23,15 @@ const expectBothTerminationSignals = (
   ]);
 };
 
-test("registers the termination handler for interrupt and terminate signals", () => {
+it("registers the termination handler for interrupt and terminate signals", () => {
   expectBothTerminationSignals("addSignalListener", onTerminationSignals);
 });
 
-test("unregisters the termination handler for interrupt and terminate signals", () => {
+it("unregisters the termination handler for interrupt and terminate signals", () => {
   expectBothTerminationSignals("removeSignalListener", offTerminationSignals);
 });
 
-test("continues to SIGTERM after SIGINT registration throws", () => {
+it("continues to SIGTERM after SIGINT registration throws", () => {
   const calls: Deno.Signal[] = [];
   using _signal = stub(Deno, "addSignalListener", ((signal: Deno.Signal) => {
     calls.push(signal);
@@ -41,7 +41,7 @@ test("continues to SIGTERM after SIGINT registration throws", () => {
   expect(calls).toEqual(["SIGINT", "SIGTERM"]);
 });
 
-test("continues to SIGTERM after SIGINT removal throws", () => {
+it("continues to SIGTERM after SIGINT removal throws", () => {
   const calls: Deno.Signal[] = [];
   using _signal = stub(Deno, "removeSignalListener", ((signal: Deno.Signal) => {
     calls.push(signal);

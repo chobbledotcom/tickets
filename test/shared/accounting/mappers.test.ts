@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   BOOKING_FEE_INCOME,
@@ -36,7 +36,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(attendeeAccount(3))(legs)).toBe(attendeeOwed);
   };
 
-  test("books gross, modifiers, fee and payment; a paid booking nets to zero", async () => {
+  it("books gross, modifiers, fee and payment; a paid booking nets to zero", async () => {
     const legs = (await mapBooking(facts(paidBookingNettingToZero))).map(
       asTransfer,
     );
@@ -51,7 +51,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(WORLD)(legs)).toBe(-7850);
   });
 
-  test("posts a surcharge as a positive attendee→modifier leg, a discount the other way", async () => {
+  it("posts a surcharge as a positive attendee→modifier leg, a discount the other way", async () => {
     // balanceOf can't tell the two branches apart — flipping the ends and
     // negating the amount nets the same — so assert the leg's direction and its
     // positive amount directly.
@@ -75,7 +75,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(discount.destination).toEqual(attendeeAccount(3));
   });
 
-  test("leaves a deposit booking owing the remainder", async () => {
+  it("leaves a deposit booking owing the remainder", async () => {
     const legs = (
       await mapBooking(
         facts({ amountPaid: 2000, lines: [{ gross: 10000, listingId: 1 }] }),
@@ -84,7 +84,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(attendeeAccount(3))(legs)).toBe(-8000); // owes £80
   });
 
-  test("shares one event group and emits a distinct reference per leg", async () => {
+  it("shares one event group and emits a distinct reference per leg", async () => {
     const legs = await mapBooking(
       facts({ amountPaid: 5000, lines: [{ gross: 5000, listingId: 1 }] }),
     );
@@ -92,7 +92,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(new Set(legs.map((l) => l.reference)).size).toBe(legs.length);
   });
 
-  test("is deterministic across calls (idempotent references)", async () => {
+  it("is deterministic across calls (idempotent references)", async () => {
     const input = facts({
       amountPaid: 5000,
       lines: [{ gross: 5000, listingId: 1 }],
@@ -104,7 +104,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("aggregates multiple lines for one listing into a single sale leg", async () => {
+  it("aggregates multiple lines for one listing into a single sale leg", async () => {
     const legs = await mapBooking(
       facts({
         amountPaid: 5000,
@@ -120,7 +120,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(new Set(legs.map((l) => l.reference)).size).toBe(legs.length);
   });
 
-  test("rejects a negative line gross", async () => {
+  it("rejects a negative line gross", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapBooking(facts({ lines: [{ gross: -100, listingId: 1 }] })),
@@ -129,21 +129,21 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("rejects a negative booking fee", async () => {
+  it("rejects a negative booking fee", async () => {
     assertStringIncludes(
       await rejectionMessage(mapBooking(facts({ bookingFee: -10 }))),
       "negative bookingFee",
     );
   });
 
-  test("rejects a negative amount paid", async () => {
+  it("rejects a negative amount paid", async () => {
     assertStringIncludes(
       await rejectionMessage(mapBooking(facts({ amountPaid: -50 }))),
       "negative amountPaid",
     );
   });
 
-  test("rejects a non-finite (NaN) gross", async () => {
+  it("rejects a non-finite (NaN) gross", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapBooking(facts({ lines: [{ gross: Number.NaN, listingId: 1 }] })),
@@ -152,7 +152,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("rejects a fractional line gross (minor units must be integers)", async () => {
+  it("rejects a fractional line gross (minor units must be integers)", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapBooking(facts({ lines: [{ gross: 10.5, listingId: 1 }] })),
@@ -161,7 +161,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("rejects a fractional modifier delta", async () => {
+  it("rejects a fractional modifier delta", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapBooking(facts({ modifiers: [{ delta: -2.5, modifierId: 7 }] })),
@@ -170,7 +170,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("rejects a non-finite modifier delta", async () => {
+  it("rejects a non-finite modifier delta", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapBooking(
@@ -181,21 +181,21 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("rejects an empty event id", async () => {
+  it("rejects an empty event id", async () => {
     assertStringIncludes(
       await rejectionMessage(mapBooking(facts({ eventId: "" }))),
       "empty eventId",
     );
   });
 
-  test("rejects a whitespace-only event id", async () => {
+  it("rejects a whitespace-only event id", async () => {
     assertStringIncludes(
       await rejectionMessage(mapBooking(facts({ eventId: "   " }))),
       "empty eventId",
     );
   });
 
-  test("drops zero-amount legs (a free booking posts nothing)", async () => {
+  it("drops zero-amount legs (a free booking posts nothing)", async () => {
     const legs = await mapBooking(
       facts({
         lines: [{ gross: 0, listingId: 1 }],
@@ -205,7 +205,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(legs).toEqual([]);
   });
 
-  test("posts every one-unit leg — the smallest money there is", async () => {
+  it("posts every one-unit leg — the smallest money there is", async () => {
     // A gross, fee and payment of exactly 1 minor unit must survive the
     // zero-drop guard, not fall through it.
     const legs: readonly TransferInput[] = await mapBooking(
@@ -220,7 +220,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(soleLegOf("payment")(legs).amount).toBe(1);
   });
 
-  test("posts a one-unit surcharge and discount at their smallest size", async () => {
+  it("posts a one-unit surcharge and discount at their smallest size", async () => {
     const surcharge = theModifierLeg(
       await mapBooking(facts({ modifiers: [{ delta: 1, modifierId: 11 }] })),
     );
@@ -239,7 +239,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(discount.destination).toEqual(attendeeAccount(3));
   });
 
-  test("joins every invalid fact into one report, comma-separated", async () => {
+  it("joins every invalid fact into one report, comma-separated", async () => {
     expect(
       await rejectionMessage(
         mapBooking(facts({ amountPaid: -50, bookingFee: -10, eventId: "" })),
@@ -249,7 +249,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     );
   });
 
-  test("adds a vat leg on top in add-to-total mode: sale stays ex-VAT, total includes the tax", async () => {
+  it("adds a vat leg on top in add-to-total mode: sale stays ex-VAT, total includes the tax", async () => {
     const legs = (
       await mapBooking(
         facts({
@@ -268,7 +268,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(TAX_VAT)(legs)).toBe(2000);
   });
 
-  test("splits VAT out of an inclusive total so income stays ex-VAT", async () => {
+  it("splits VAT out of an inclusive total so income stays ex-VAT", async () => {
     const legs = (
       await mapBooking(
         facts({
@@ -285,7 +285,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(TAX_VAT)(legs)).toBe(2000);
   });
 
-  test("splits an inclusive VAT total across several sale legs by largest remainder", async () => {
+  it("splits an inclusive VAT total across several sale legs by largest remainder", async () => {
     const legs = (
       await mapBooking(
         facts({
@@ -308,7 +308,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(attendeeAccount(3))(legs)).toBe(-12000);
   });
 
-  test("keeps discount legs whole when splitting an inclusive total", async () => {
+  it("keeps discount legs whole when splitting an inclusive total", async () => {
     const legs = (
       await mapBooking(
         facts({
@@ -332,7 +332,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(attendeeAccount(3))(legs)).toBe(-11200);
   });
 
-  test("charges VAT on the net modifier base, not the booking fee", async () => {
+  it("charges VAT on the net modifier base, not the booking fee", async () => {
     const legs = (
       await mapBooking(
         facts({
@@ -357,7 +357,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(balanceOf(attendeeAccount(3))(legs)).toBe(0);
   });
 
-  test("posts no vat leg when a discount wipes out the taxable base", async () => {
+  it("posts no vat leg when a discount wipes out the taxable base", async () => {
     const legs = await mapBooking(
       facts({
         amountPaid: 0,
@@ -369,7 +369,7 @@ describeWithEnv("accounting > mapBooking", { encryptionKey: true }, () => {
     expect(legs.some((leg) => leg.kind === "vat")).toBe(false);
   });
 
-  test("rejects a negative VAT rate", async () => {
+  it("rejects a negative VAT rate", async () => {
     assertStringIncludes(
       await rejectionMessage(
         mapBooking(

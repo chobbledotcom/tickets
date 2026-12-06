@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { addDays } from "#shared/dates.ts";
 import {
@@ -29,7 +29,7 @@ describeWithEnv(
   () => {
     enablePublicOrder();
 
-    test("a buyer-chosen length is judged on its start day alone", async () => {
+    it("a buyer-chosen length is judged on its start day alone", async () => {
       const start = orderDate();
       // Two days long at most, but the buyer picks; the gallery cannot know
       // which, so it must judge the start day only.
@@ -51,7 +51,7 @@ describeWithEnv(
       });
     });
 
-    test("a day the site is closed is offered to nobody", async () => {
+    it("a day the site is closed is offered to nobody", async () => {
       const start = orderDate();
       const daily = await createDailyTestListing({
         maxAttendees: 5,
@@ -71,7 +71,7 @@ describeWithEnv(
       });
     });
 
-    test("a listing whose sale has ended cannot be added", async () => {
+    it("a listing whose sale has ended cannot be added", async () => {
       // Plenty of room, but the sale closed yesterday: room alone is not
       // enough to offer it.
       const closed = await createTestListing({
@@ -85,7 +85,7 @@ describeWithEnv(
       expect(data.states[`listing:${closed.id}`]?.state).not.toBe("available");
     });
 
-    test("a package can be added on its own", async () => {
+    it("a package can be added on its own", async () => {
       const group = await createTestGroup({ isPackage: true, name: "Bundle" });
       const member = await createTestListing({
         groupId: group.id,

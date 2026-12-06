@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const WORKFLOW_PATH = ".github/workflows/publish-guides.yml";
@@ -13,7 +13,7 @@ const DEPLOY_WORKFLOWS = [
 ];
 
 describe("publish guide videos", () => {
-  test("the manual workflow runs the shared action in the chosen environment", async () => {
+  it("the manual workflow runs the shared action in the chosen environment", async () => {
     const workflow = await Deno.readTextFile(WORKFLOW_PATH);
 
     expect(workflow).toMatch(/environment: \$\{\{ inputs\.environment \}\}/);
@@ -24,7 +24,7 @@ describe("publish guide videos", () => {
     ]);
   });
 
-  test("the action captures the guide evidence before it publishes", async () => {
+  it("the action captures the guide evidence before it publishes", async () => {
     const action = await Deno.readTextFile(ACTION_PATH);
 
     expect(action).toContain("deno task guide:evidence");
@@ -36,7 +36,7 @@ describe("publish guide videos", () => {
   });
 
   for (const path of DEPLOY_WORKFLOWS) {
-    test(`${path} publishes the guide videos before its build`, async () => {
+    it(`${path} publishes the guide videos before its build`, async () => {
       const workflow = await Deno.readTextFile(path);
 
       expect(workflow).toContain(

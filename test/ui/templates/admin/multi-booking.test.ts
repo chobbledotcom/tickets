@@ -5,7 +5,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminListingsPage } from "#templates/admin/dashboard.tsx";
 import {
   OWNER_SESSION,
@@ -38,15 +38,15 @@ describe("adminListingsPage multi-booking link", () => {
     testListingWithCount({ fields: "email,phone", id: 2, slug: "cd34e" }),
   ];
 
-  test("does not show multi-booking section with zero listings", () => {
+  it("does not show multi-booking section with zero listings", () => {
     expectNoMultiBookingLink([]);
   });
 
-  test("does not show multi-booking section with one active listing", () => {
+  it("does not show multi-booking section with one active listing", () => {
     expectNoMultiBookingLink([testListingWithCount({ id: 1, slug: "ab12c" })]);
   });
 
-  test("shows multi-booking section with two active listings", () => {
+  it("shows multi-booking section with two active listings", () => {
     expectListingsPageShows(
       [
         testListingWithCount({ id: 1, name: "Listing A", slug: "ab12c" }),
@@ -58,7 +58,7 @@ describe("adminListingsPage multi-booking link", () => {
     );
   });
 
-  test("renders the builder below the deactivated listings", () => {
+  it("renders the builder below the deactivated listings", () => {
     const html = adminListingsPage(
       [
         testListingWithCount({ active: true, id: 1, slug: "ab12c" }),
@@ -72,14 +72,14 @@ describe("adminListingsPage multi-booking link", () => {
     );
   });
 
-  test("does not count inactive listings toward threshold", () => {
+  it("does not count inactive listings toward threshold", () => {
     expectNoMultiBookingLink([
       testListingWithCount({ active: true, id: 1, slug: "ab12c" }),
       testListingWithCount({ active: false, id: 2, slug: "cd34e" }),
     ]);
   });
 
-  test("excludes inactive listings from checkboxes", () => {
+  it("excludes inactive listings from checkboxes", () => {
     const html = expectListingsPageShows(
       [
         testListingWithCount({
@@ -107,7 +107,7 @@ describe("adminListingsPage multi-booking link", () => {
     assert(!html.includes('data-multi-booking-slug="cd34e"'));
   });
 
-  test("excludes listings without standalone pages from checkboxes", () => {
+  it("excludes listings without standalone pages from checkboxes", () => {
     const html = adminListingsPage(
       [
         testListingWithCount({
@@ -141,7 +141,7 @@ describe("adminListingsPage multi-booking link", () => {
     assert(!html.includes('data-multi-booking-slug="cd34e"'));
   });
 
-  test("renders checkboxes with slug data attributes", () => {
+  it("renders checkboxes with slug data attributes", () => {
     expectListingsPageShows(
       twoListings,
       'data-multi-booking-slug="ab12c"',
@@ -149,7 +149,7 @@ describe("adminListingsPage multi-booking link", () => {
     );
   });
 
-  test("renders URL input with domain data attribute", () => {
+  it("renders URL input with domain data attribute", () => {
     expectListingsPageShows(
       twoListings,
       'data-domain="localhost"',
@@ -160,11 +160,11 @@ describe("adminListingsPage multi-booking link", () => {
     );
   });
 
-  test("is collapsed by default via details element", () => {
+  it("is collapsed by default via details element", () => {
     expectListingsPageShows(twoListings, "<details>", "<summary>");
   });
 
-  test("renders embed code inputs", () => {
+  it("renders embed code inputs", () => {
     expectListingsPageShows(
       twoListingsWithFields,
       "data-multi-booking-embed-script",
@@ -176,7 +176,7 @@ describe("adminListingsPage multi-booking link", () => {
     );
   });
 
-  test("checkboxes include data-fields attribute for embed code generation", () => {
+  it("checkboxes include data-fields attribute for embed code generation", () => {
     expectListingsPageShows(
       twoListingsWithFields,
       'data-fields="email"',
@@ -184,7 +184,7 @@ describe("adminListingsPage multi-booking link", () => {
     );
   });
 
-  test("keeps the builder based on every active listing while a filter narrows the table", () => {
+  it("keeps the builder based on every active listing while a filter narrows the table", () => {
     const venue = (optionId: number) => ({
       id: 10,
       name: "Venue",

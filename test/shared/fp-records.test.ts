@@ -1,17 +1,17 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { refusalOf, withoutKey, withoutKeys } from "#shared/fp-records.ts";
 
 describe("record helpers", () => {
-  test("refusalOf builds a function that throws its message", () => {
+  it("refusalOf builds a function that throws its message", () => {
     expect(refusalOf("No such row")).toThrow("No such row");
   });
 
-  test("withoutKey leaves out the one key and keeps the rest", () => {
+  it("withoutKey leaves out the one key and keeps the rest", () => {
     expect(withoutKey("secret")({ id: 1, secret: "x" })).toEqual({ id: 1 });
   });
 
-  test("withoutKeys leaves out each key of the set and keeps the rest", () => {
+  it("withoutKeys leaves out each key of the set and keeps the rest", () => {
     const strip = withoutKeys(new Set(["a", "c", "absent"]));
 
     expect(strip({ a: 1, b: 2, c: 3 })).toEqual({ b: 2 });

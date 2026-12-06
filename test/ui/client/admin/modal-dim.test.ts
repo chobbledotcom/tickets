@@ -2,7 +2,7 @@
  * focus, and everything else is dim. */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import { fireEvent, requireElement } from "#test-utils/happy-dom.ts";
 import {
@@ -43,7 +43,7 @@ const pressPage = (window: Window): void => {
 describe("the admin modal shell's dim", () => {
   afterEach(cleanupModals);
 
-  test("dims the page and the windows that do not have the focus", () => {
+  it("dims the page and the windows that do not have the focus", () => {
     const window = page();
     expectDim(window, undefined, []);
 
@@ -55,7 +55,7 @@ describe("the admin modal shell's dim", () => {
     expectDim(window, "true", ["first"]);
   });
 
-  test("a press on the page gives the page the focus and closes nothing", () => {
+  it("a press on the page gives the page the focus and closes nothing", () => {
     const { window } = twoWindows();
 
     pressPage(window);
@@ -65,7 +65,7 @@ describe("the admin modal shell's dim", () => {
     expect(dialogsIn(window).every((dialog) => dialog.open)).toBe(true);
   });
 
-  test("a press inside a window gives it the focus back", () => {
+  it("a press inside a window gives it the focus back", () => {
     const { first, window } = twoWindows();
     pressPage(window);
 
@@ -76,7 +76,7 @@ describe("the admin modal shell's dim", () => {
     expect(stackOf(window)).toEqual([1001, 1000]);
   });
 
-  test("focus that moves out of the windows and back moves the dim", () => {
+  it("focus that moves out of the windows and back moves the dim", () => {
     const { dialog: first, window } = oneWindow();
     const outside = window.document.createElement("button");
     window.document.body.append(outside);
@@ -88,7 +88,7 @@ describe("the admin modal shell's dim", () => {
     expectDim(window, "true", []);
   });
 
-  test("a press on a page control that stops its events still moves the focus", () => {
+  it("a press on a page control that stops its events still moves the focus", () => {
     const window = page();
     open(window);
     const control = window.document.createElement("button");
@@ -100,7 +100,7 @@ describe("the admin modal shell's dim", () => {
     expect(dimmed(window).page).toBe("false");
   });
 
-  test("opening or raising a window gives it the focus from the page", () => {
+  it("opening or raising a window gives it the focus from the page", () => {
     const window = page();
     open(window);
     pressPage(window);
@@ -114,7 +114,7 @@ describe("the admin modal shell's dim", () => {
     expectDim(window, "true", ["first"]);
   });
 
-  test("clears the dim when the last window closes", () => {
+  it("clears the dim when the last window closes", () => {
     const { first, second, window } = twoWindows();
 
     requireElement<HTMLButtonElement>(second, ".admin-modal-close").click();

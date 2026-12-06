@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -9,7 +9,7 @@ import { expectModifierUsage, insertModifier } from "#test-utils/modifiers.ts";
 import { bookingIntent, trustedPayment } from "./helpers.ts";
 
 describeWithEnv("payment processing modifiers", { db: true }, () => {
-  test("records and logs a code discount after the booking commits", async () => {
+  it("records and logs a code discount after the booking commits", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 1000,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { linkStoredImage } from "#test/integration/server/images/helpers.ts";
@@ -62,7 +62,7 @@ describeWithEnv(
         return calls;
       };
 
-      test("keeps linked reusable image files when listing is deleted", async () => {
+      it("keeps linked reusable image files when listing is deleted", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await linkStoredImage(listing.id, "listing-image.jpg");
 
@@ -79,7 +79,7 @@ describeWithEnv(
         expect(deleted).toBeNull();
       });
 
-      test("deletes attachment from storage when listing is deleted", async () => {
+      it("deletes attachment from storage when listing is deleted", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await updateListing(listing.id, {
           attachmentName: "doc.pdf",
@@ -93,10 +93,10 @@ describeWithEnv(
         );
         expect(
           fetchCalls.find((url) => url.includes("listing-attachment.pdf")),
-        ).not.toBeUndefined();
+        ).not.toBe(undefined);
       });
 
-      test("deletes attachment but keeps image when listing is deleted", async () => {
+      it("deletes attachment but keeps image when listing is deleted", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await linkStoredImage(listing.id, "both-image.jpg");
         await updateListing(listing.id, {
@@ -114,10 +114,10 @@ describeWithEnv(
         ).toEqual([]);
         expect(
           fetchCalls.find((url) => url.includes("both-attachment.pdf")),
-        ).not.toBeUndefined();
+        ).not.toBe(undefined);
       });
 
-      test("succeeds when linked image storage deletion would fail during listing deletion", async () => {
+      it("succeeds when linked image storage deletion would fail during listing deletion", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await linkStoredImage(listing.id, "failing-image.jpg");
 
@@ -145,7 +145,7 @@ describeWithEnv(
         });
       });
 
-      test("skips storage cleanup when listing has no image or attachment", async () => {
+      it("skips storage cleanup when listing has no image or attachment", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
 
         await withStorageMock(async (fetchCalls) => {

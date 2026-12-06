@@ -14,7 +14,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   describeWithBrowser,
   withSignedInPage,
@@ -27,7 +27,7 @@ describeWithBrowser(
   "the scanner service worker's registration on the served scanner page",
   { db: true },
   (contract) => {
-    test("registers under the page's CSP and receives the /admin/ scope", async () => {
+    it("registers under the page's CSP and receives the /admin/ scope", async () => {
       // The suite's beforeEach opens the test database, so the listing is
       // created here and not in beforeAll.
       const { id: listingId } = await createTestListing();
@@ -43,9 +43,9 @@ describeWithBrowser(
           // The script's own directory is already the widest scope the browser
           // grants, so no allowance header is needed. Its presence would say
           // the worker moved out of /admin/.
-          expect(
-            workerResponse.headers()["service-worker-allowed"],
-          ).toBeUndefined();
+          expect(workerResponse.headers()["service-worker-allowed"]).toBe(
+            undefined,
+          );
 
           // The registration the scanner page makes once the offline door
           // lands. A policy that refuses a same-origin worker rejects it.

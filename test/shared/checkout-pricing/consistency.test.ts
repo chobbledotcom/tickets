@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
@@ -221,12 +221,12 @@ describeWithEnv(
     // both paths regardless, but this keeps the cases easy to reason about.
     useSetting({ booking_fee: "0" });
 
-    test("a whole-order fixed surcharge re-prices identically", async () => {
+    it("a whole-order fixed surcharge re-prices identically", async () => {
       const specs = await parkingFixedSurchargeExpectConsistent();
       expect(specs[0]?.name).toBe("Parking");
     });
 
-    test("a percentage discount keeps its negative value through the round-trip", async () => {
+    it("a percentage discount keeps its negative value through the round-trip", async () => {
       await insertModifier({
         calcKind: "percent",
         calcValue: 10,
@@ -239,7 +239,7 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("a multiplier re-prices identically", async () => {
+    it("a multiplier re-prices identically", async () => {
       await insertModifier({
         calcKind: "multiply",
         calcValue: 1.5,
@@ -252,7 +252,7 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("a listing-scoped modifier rebuilds its listing ids (which refs don't store)", async () => {
+    it("a listing-scoped modifier rebuilds its listing ids (which refs don't store)", async () => {
       const m = await insertModifier({
         calcKind: "percent",
         calcValue: 20,
@@ -267,7 +267,7 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("listing-scoped modifier resolution batches scope links", async () => {
+    it("listing-scoped modifier resolution batches scope links", async () => {
       const modifiers = await Promise.all(
         [1, 2, 3].map(async (listingId) => {
           const m = await insertModifier({
@@ -297,7 +297,7 @@ describeWithEnv(
       expect(scopeQueries).toHaveLength(1);
     });
 
-    test("a code modifier is re-applied on the webhook without re-entering the code", async () => {
+    it("a code modifier is re-applied on the webhook without re-entering the code", async () => {
       const m = await insertModifier({
         calcKind: "fixed",
         calcValue: 8,
@@ -314,7 +314,7 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("an opt-in add-on keeps its chosen quantity", async () => {
+    it("an opt-in add-on keeps its chosen quantity", async () => {
       const m = await insertModifier({
         calcKind: "fixed",
         calcValue: 4,
@@ -330,7 +330,7 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("a stock-clamped add-on charges the clamped quantity, not the requested one", async () => {
+    it("a stock-clamped add-on charges the clamped quantity, not the requested one", async () => {
       const m = await insertModifier({
         calcKind: "fixed",
         calcValue: 4,
@@ -348,7 +348,7 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("a visit-gated modifier re-prices identically for the same visit count", async () => {
+    it("a visit-gated modifier re-prices identically for the same visit count", async () => {
       await insertModifier({
         calcKind: "fixed",
         calcValue: 5,
@@ -362,7 +362,7 @@ describeWithEnv(
       await expectConsistent(items, specs, { ctx: { visits: 2 } });
     });
 
-    test("several modifiers on a multi-item cart re-price identically", async () => {
+    it("several modifiers on a multi-item cart re-price identically", async () => {
       await insertModifier({
         calcKind: "fixed",
         calcValue: 5,
@@ -397,14 +397,14 @@ describeWithEnv(
       await expectConsistent(items, specs);
     });
 
-    test("a reservation deposit combined with a modifier re-prices identically", async () => {
+    it("a reservation deposit combined with a modifier re-prices identically", async () => {
       const specs = await parkingFixedSurchargeExpectConsistent({
         overrides: { reservationAmount: "10%" },
       });
       expect(specs[0]?.name).toBe("Parking");
     });
 
-    test("an answer-triggered modifier round-trips through metadata refs like an add-on", async () => {
+    it("an answer-triggered modifier round-trips through metadata refs like an add-on", async () => {
       // A pricing-tier modifier wired to a question answer.
       const answerId = await createAnswer();
       const tier = await insertModifier({
@@ -431,7 +431,7 @@ describeWithEnv(
       await expectConsistent(items, publicSpecs);
     });
 
-    test("a stock-clamped answer modifier re-prices on its clamped quantity", async () => {
+    it("a stock-clamped answer modifier re-prices on its clamped quantity", async () => {
       // Selecting the answer on 5 tickets, but only 2 in stock: the resolve
       // clamps the quantity to 2 and that clamped count is what the refs carry,
       // so the webhook re-prices the same total instead of refunding a good
@@ -460,7 +460,7 @@ describeWithEnv(
       await expectConsistent(items, publicSpecs);
     });
 
-    test("property: random modifier mixes re-price identically on both paths", async () => {
+    it("property: random modifier mixes re-price identically on both paths", async () => {
       // A repeatable PRNG so a failure is reproducible from the seed.
       const rng = makeRng(0x5eed1234);
       const db = getDb();

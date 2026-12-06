@@ -9,7 +9,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -46,7 +46,7 @@ const wrappedKeyOf = async (username: string): Promise<string | null> => {
 };
 
 describeWithEnv("inviting a user", { db: true }, () => {
-  test("hands the owner a join link on the users page", async () => {
+  it("hands the owner a join link on the users page", async () => {
     const { response } = await invite("newmanager");
 
     const location = response.headers.get("location")!;
@@ -55,7 +55,7 @@ describeWithEnv("inviting a user", { db: true }, () => {
     expect(parseFlashCookie(response).success).toBe(t("success.user_invited"));
   });
 
-  test("says the invite went and writes it to the log", async () => {
+  it("says the invite went and writes it to the log", async () => {
     const { response } = await invite("loggedinvite", "manager");
 
     expect(response.status).toBe(302);
@@ -64,7 +64,7 @@ describeWithEnv("inviting a user", { db: true }, () => {
     ]);
   });
 
-  test("shows the link on the page the owner lands on", async () => {
+  it("shows the link on the page the owner lands on", async () => {
     const { response } = await invite("linkedinvite");
     const location = response.headers.get("location")!;
 
@@ -73,7 +73,7 @@ describeWithEnv("inviting a user", { db: true }, () => {
     assertStringIncludes(html, "/join/");
   });
 
-  test("shows no link when the owner opens the list on its own", async () => {
+  it("shows no link when the owner opens the list on its own", async () => {
     await invite("noticedinvite");
 
     const html = await (await adminGet(LIST_PATH)).text();
@@ -83,13 +83,13 @@ describeWithEnv("inviting a user", { db: true }, () => {
 });
 
 describeWithEnv("which invites carry the data key", { db: true }, () => {
-  test("a manager's does, so they can read attendee details later", async () => {
+  it("a manager's does, so they can read attendee details later", async () => {
     await invite("keyedmanager", "manager");
 
     expect(await wrappedKeyOf("keyedmanager")).not.toBe(null);
   });
 
-  test("an editor's does not, which is how they never gain it", async () => {
+  it("an editor's does not, which is how they never gain it", async () => {
     await invite("keylesseditor", "editor");
 
     expect(await wrappedKeyOf("keylesseditor")).toBe(null);
@@ -97,7 +97,7 @@ describeWithEnv("which invites carry the data key", { db: true }, () => {
 });
 
 describeWithEnv("an invite that cannot be made", { db: true }, () => {
-  test("refuses a username somebody already has", async () => {
+  it("refuses a username somebody already has", async () => {
     await invite("taken");
 
     const { response } = await invite("taken");
@@ -109,7 +109,7 @@ describeWithEnv("an invite that cannot be made", { db: true }, () => {
     )(response);
   });
 
-  test("refuses one the form itself will not accept", async () => {
+  it("refuses one the form itself will not accept", async () => {
     const { response } = await invite("someone", "bogus");
 
     await expectFlashRedirect(
@@ -124,7 +124,7 @@ describeWithEnv("removing a user", { db: true }, () => {
   const idOf = async (username: string): Promise<number> =>
     (await getUserByUsername(username))!.id;
 
-  test("asks the owner to type the username", async () => {
+  it("asks the owner to type the username", async () => {
     await invite("typeme");
     const id = await idOf("typeme");
 
@@ -133,7 +133,7 @@ describeWithEnv("removing a user", { db: true }, () => {
     expectIncludesAll(html, ["Username", "typeme"]);
   });
 
-  test("removes one whose username was typed exactly", async () => {
+  it("removes one whose username was typed exactly", async () => {
     await invite("goner");
     const id = await idOf("goner");
 
@@ -145,7 +145,7 @@ describeWithEnv("removing a user", { db: true }, () => {
     expect(await getUserByUsername("goner")).toBe(null);
   });
 
-  test("refuses a username that does not match", async () => {
+  it("refuses a username that does not match", async () => {
     await invite("exactly");
     const id = await idOf("exactly");
 
@@ -161,7 +161,7 @@ describeWithEnv("removing a user", { db: true }, () => {
     expect(await getUserByUsername("exactly")).not.toBe(null);
   });
 
-  test("refuses the owner their own account", async () => {
+  it("refuses the owner their own account", async () => {
     const owner = (await getUserByUsername(TEST_ADMIN_USERNAME))!;
 
     const { response } = await adminFormPost(
@@ -173,7 +173,7 @@ describeWithEnv("removing a user", { db: true }, () => {
     assertStringIncludes(await response.text(), t("error.cannot_delete_self"));
   });
 
-  test("answers 404 for a user that is not there", async () => {
+  it("answers 404 for a user that is not there", async () => {
     const { response } = await adminFormPost(`${LIST_PATH}/99999/delete`, {
       confirmIdentifier: "ghost",
     });
@@ -187,7 +187,7 @@ describeWithEnv(
   "an invite the session cannot carry a key for",
   { db: true },
   () => {
-    test("is refused back to the form, saying to log in again", async () => {
+    it("is refused back to the form, saying to log in again", async () => {
       // The owner's session normally holds the wrapped key. A session that lost
       // it cannot wrap the invite's copy, so the invite is refused rather than
       // creating a user who could never read attendee details.
@@ -221,7 +221,7 @@ describeWithEnv(
   "what the users page shows about an invite",
   { db: true },
   () => {
-    test("marks an outstanding invite as invited, not expired", async () => {
+    it("marks an outstanding invite as invited, not expired", async () => {
       await invite("stillopen");
 
       const html = await (await adminGet(LIST_PATH)).text();
@@ -230,14 +230,14 @@ describeWithEnv(
       assert(!html.includes(t("users.status.expired")));
     });
 
-    test("marks the owner, who has joined, as active", async () => {
+    it("marks the owner, who has joined, as active", async () => {
       const html = await (await adminGet(LIST_PATH)).text();
 
       assertStringIncludes(html, t("users.status.active"));
       assert(!html.includes(t("users.status.expired")));
     });
 
-    test("marks an invite whose week ran out as expired", async () => {
+    it("marks an invite whose week ran out as expired", async () => {
       await invite("ranout");
       const user = (await getUserByUsername("ranout"))!;
       // The stored expiry is encrypted per row, so it is written back the same
@@ -268,7 +268,7 @@ describeWithEnv("choosing which vans an agent drives", { db: true }, () => {
     return { userId: (await getUserByUsername(username))!.id, van };
   };
 
-  test("posts the choice back to the agent user's own tab", async () => {
+  it("posts the choice back to the agent user's own tab", async () => {
     const { userId } = await agentUserWithVan("vandriver");
 
     const html = await (await adminGet(`${LIST_PATH}/${userId}/agents`)).text();
@@ -276,7 +276,7 @@ describeWithEnv("choosing which vans an agent drives", { db: true }, () => {
     assertStringIncludes(html, `action="${LIST_PATH}/${userId}/agents"`);
   });
 
-  test("says the choice was saved and writes it to the log", async () => {
+  it("says the choice was saved and writes it to the log", async () => {
     const { userId, van } = await agentUserWithVan("loggeddriver");
 
     const { response } = await adminFormPost(`${LIST_PATH}/${userId}/agents`, {
@@ -291,7 +291,7 @@ describeWithEnv("choosing which vans an agent drives", { db: true }, () => {
 });
 
 describeWithEnv("a users page shown with an error", { db: true }, () => {
-  test("carries no join link, because no invite was made", async () => {
+  it("carries no join link, because no invite was made", async () => {
     // The error page renders the same users screen, so it must not show the
     // invite box a successful invite fills in.
     const { enableFeature } = await import("#test-utils/settings.ts");
@@ -310,7 +310,7 @@ describeWithEnv("a users page shown with an error", { db: true }, () => {
 });
 
 describeWithEnv("the page for inviting somebody", { db: true }, () => {
-  test("is served at its own path", async () => {
+  it("is served at its own path", async () => {
     const response = await adminGet(NEW_PATH);
 
     expect(response.status).toBe(200);

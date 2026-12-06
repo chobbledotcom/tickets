@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { costAccount, revenueAccount, WORLD } from "#accounting/accounts.ts";
 import { bookingEventGroup } from "#accounting/mappers.ts";
 import { postTransfers } from "#accounting/store.ts";
@@ -73,7 +73,7 @@ const loadStaleScopePricing = async (scope: "groups" | "listings") => {
 };
 
 describeWithEnv("paid order snapshot IO", { db: true }, () => {
-  test("loads one paid line in one database call", async () => {
+  it("loads one paid line in one database call", async () => {
     const listing = await createTestListing({ unitPrice: 500 });
     const intent = bookingIntent([{ e: listing.id, p: 500, q: 1 }]);
 
@@ -84,7 +84,7 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
     expect(calls).toBe(1);
   });
 
-  test("loads many paid lines in the same one database call", async () => {
+  it("loads many paid lines in the same one database call", async () => {
     const first = await createTestListing({ unitPrice: 500 });
     const second = await createTestListing({ unitPrice: 700 });
     const intent = bookingIntent([
@@ -98,7 +98,7 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
     expect(calls).toBe(1);
   });
 
-  test("does not take an owner from another ledger event", async () => {
+  it("does not take an owner from another ledger event", async () => {
     const listing = await createTestListing({ unitPrice: 500 });
     const { attendee } = await createTestAttendeeDirect(
       listing.id,
@@ -130,7 +130,7 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
     expect(snapshot.ledger).toEqual({ status: "orphaned" });
   });
 
-  test("loads a standalone listing when optional selections are empty", async () => {
+  it("loads a standalone listing when optional selections are empty", async () => {
     const listing = await createTestListing({ name: "Standalone" });
 
     const snapshot = await loadPaidOrderSnapshot(
@@ -143,7 +143,7 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
     expect(snapshot.modifierSpecs).toEqual([]);
   });
 
-  test("ignores stale group links for a listing-scoped modifier", async () => {
+  it("ignores stale group links for a listing-scoped modifier", async () => {
     const { listingLink, modifier, pricing, snapshot } =
       await loadStaleScopePricing("listings");
 
@@ -171,7 +171,7 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
     expect(pricing.total).toBe(4100);
   });
 
-  test("ignores stale listing links for a group-scoped modifier", async () => {
+  it("ignores stale listing links for a group-scoped modifier", async () => {
     const { groupLink, modifier, pricing, snapshot } =
       await loadStaleScopePricing("groups");
 
@@ -199,7 +199,7 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
     expect(pricing.total).toBe(4300);
   });
 
-  test("loads every paid order fact from one consistent snapshot", async () => {
+  it("loads every paid order fact from one consistent snapshot", async () => {
     const pkg = await createHiddenPackageGroup("Snapshot package");
     const parent = await createDailyTestListing({
       customisableDays: true,

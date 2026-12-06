@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { addDays } from "#shared/dates.ts";
@@ -45,7 +45,7 @@ describeWithEnv(
         return attendee;
       };
 
-      test("shows Group Customers row when listing is in a capped group", async () => {
+      it("shows Group Customers row when listing is in a capped group", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -83,7 +83,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows the tightest capped group when a listing is in several", async () => {
+      it("shows the tightest capped group when a listing is in several", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -135,7 +135,7 @@ describeWithEnv(
         assert(!html.includes(`href="/admin/groups/${looser.id}"`));
       });
 
-      test("omits Group Customers row when group is uncapped", async () => {
+      it("omits Group Customers row when group is uncapped", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -154,7 +154,7 @@ describeWithEnv(
         const html = await response.text();
         assert(!html.includes("Group Customers"));
       });
-      test("shows attendee answers in the roster when questions assigned", async () => {
+      it("shows attendee answers in the roster when questions assigned", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Q Listing",
@@ -178,7 +178,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows the whole-listing answer aggregate on the Overview tab", async () => {
+      it("shows the whole-listing answer aggregate on the Overview tab", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Overview Answers Listing",
@@ -196,7 +196,7 @@ describeWithEnv(
         const html = await response.text();
         expectIncludesAll(html, ["Size", "Small (1)"]);
       });
-      test("shows the Group Customers row on the roster's per-date capacity for a daily listing in a capped group", async () => {
+      it("shows the Group Customers row on the roster's per-date capacity for a daily listing in a capped group", async () => {
         const bookingDate = addDays(testDate(todayInTz("UTC")), 1);
         const group = await createTestGroup({
           maxAttendees: 20,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { runApi } from "#cli/run.ts";
 import { records } from "#db/record-table.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -17,7 +17,7 @@ describeWithEnv("CLI attendee statuses", { db: true }, () => {
   const run = (args: string[]) =>
     runApi(args, runDeps(ADMIN_API_RESOURCES, adminApiTestTransport));
 
-  test("lists attendee statuses with their flags and amount", async () => {
+  it("lists attendee statuses with their flags and amount", async () => {
     await createStatus("VIP");
 
     const listed = await run(["list", "attendee-statuses"]);
@@ -35,7 +35,7 @@ describeWithEnv("CLI attendee statuses", { db: true }, () => {
     });
   });
 
-  test("creates a status and lists it back", async () => {
+  it("creates a status and lists it back", async () => {
     const created = await run([
       "create",
       "attendee-statuses",

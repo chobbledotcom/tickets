@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import {
   backfillListingPrices,
@@ -19,7 +19,7 @@ import {
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("listing base-mirror sync", { db: true }, () => {
-  test("admin create/edit keep the base row synced from unit_price", async () => {
+  it("admin create/edit keep the base row synced from unit_price", async () => {
     // The real admin form path writes base from the unit_price column mirror.
     const listing = await createTestListing({ unitPrice: 750 });
     expect(await priceRows(listing.id)).toEqual([
@@ -31,11 +31,11 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     ]);
   });
 
-  test("backfill rebuilds the base rows from unit_price", async () => {
+  it("backfill rebuilds the base rows from unit_price", async () => {
     await expectBackfillRebuildsBaseRows(() => backfillListingPrices());
   });
 
-  test("a source row whose price is not a number fails the backfill loudly", async () => {
+  it("a source row whose price is not a number fails the backfill loudly", async () => {
     // SQLite stores whatever survives the column's affinity: a price that
     // reached the column as text is a drifted shape the read must refuse, not
     // pass through to the base row as-is.
@@ -46,7 +46,7 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     await expect(backfillListingPrices()).rejects.toThrow("Invalid type");
   });
 
-  test("syncListingPricesForIds rebuilds base rows for the given listings only", async () => {
+  it("syncListingPricesForIds rebuilds base rows for the given listings only", async () => {
     const a = await createTestListing({ unitPrice: 300 });
     const b = await createTestListing({ unitPrice: 700 });
     await queryAll(sql`DELETE FROM listing_prices WHERE price_type = 'base'`);
@@ -59,7 +59,7 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     ]);
   });
 
-  test("syncListingPricesForIds rebuilds a single listing, and only it", async () => {
+  it("syncListingPricesForIds rebuilds a single listing, and only it", async () => {
     const only = await createTestListing({ unitPrice: 450 });
     const untouched = await createTestListing({ unitPrice: 800 });
     // The other listing's mirror is left deliberately stale. Syncing one id
@@ -82,12 +82,12 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     ]);
   });
 
-  test("syncListingPricesForIds is a no-op for an empty id list", async () => {
+  it("syncListingPricesForIds is a no-op for an empty id list", async () => {
     await syncListingPricesForIds([]);
     expect(await priceRows(987656)).toEqual([]);
   });
 
-  test("the bulk sync maps a NULL column to zero", async () => {
+  it("the bulk sync maps a NULL column to zero", async () => {
     const listing = await createTestListing({ unitPrice: 640 });
     await queryAll(
       sql`UPDATE listings SET unit_price = NULL WHERE id = ${listing.id}`,
@@ -100,12 +100,12 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     ]);
   });
 
-  test("syncListingPrices is a no-op for a listing that does not exist", async () => {
+  it("syncListingPrices is a no-op for a listing that does not exist", async () => {
     await syncListingPrices(987654);
     expect(await priceRows(987654)).toEqual([]);
   });
 
-  test("a source row that is not a number fails the sync loudly", async () => {
+  it("a source row that is not a number fails the sync loudly", async () => {
     const listing = await createTestListing({ unitPrice: 750 });
     await queryAll(
       sql`UPDATE listings SET unit_price = 'free' WHERE id = ${listing.id}`,
@@ -119,7 +119,7 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     ]);
   });
 
-  test("syncListingPrices mirrors the column in one database call", async () => {
+  it("syncListingPrices mirrors the column in one database call", async () => {
     // One batch does the whole job: the source rows are read, the guarded
     // delete and insert run beside them, and the parse above validates the
     // read — a single database round trip.
@@ -136,7 +136,7 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     ]);
   });
 
-  test("a page of listings syncs in one batch per page", async () => {
+  it("a page of listings syncs in one batch per page", async () => {
     // The guarded delete and insert for each listing ride one batch with the
     // source read, however many listings the page holds.
     const listings: { id: number; unitPrice: number }[] = [];
@@ -156,7 +156,7 @@ describeWithEnv("listing base-mirror sync", { db: true }, () => {
     }
   });
 
-  test("syncListingPrices maps a NULL column to zero", async () => {
+  it("syncListingPrices maps a NULL column to zero", async () => {
     const listing = await createTestListing({ unitPrice: 640 });
     await queryAll(
       sql`UPDATE listings SET unit_price = NULL WHERE id = ${listing.id}`,

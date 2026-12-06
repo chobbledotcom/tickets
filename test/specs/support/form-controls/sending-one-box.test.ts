@@ -7,7 +7,7 @@
 
 import { AssertionError } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { sendOneBox } from "#test/specs/support/form-controls.ts";
 import { recordingPage } from "#test-utils/test-browser/helpers.ts";
@@ -48,7 +48,7 @@ describe("sending one box", () => {
       what: "clears a box that started ticked, sending nothing for it",
     },
   ]) {
-    test(way.what, async () => {
+    it(way.what, async () => {
       expect((await save(way.box, way.tick)).getAll(BOX)).toEqual(way.received);
     });
   }
@@ -75,7 +75,7 @@ describe("sending one box", () => {
       what: "refuses a box the page does not offer at all",
     },
   ]) {
-    test(way.what, async () => {
+    it(way.what, async () => {
       const { browser, sent } = recordingPage(page(way.box));
       await expect(
         sendOneBox(browser, browser.currentHtml, BOX, way.tick),

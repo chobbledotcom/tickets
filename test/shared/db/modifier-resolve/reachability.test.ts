@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { reachablePageIds } from "#db/modifier-resolve.ts";
 
 /**
@@ -10,24 +10,24 @@ import { reachablePageIds } from "#db/modifier-resolve.ts";
  */
 
 describe("reachablePageIds", () => {
-  test("keeps a listing that is live and is not a hidden child", () => {
+  it("keeps a listing that is live and is not a hidden child", () => {
     const pages = reachablePageIds([{ active: true, id: 1 }], new Set());
     expect([...pages]).toEqual([1]);
   });
 
-  test("drops a listing that is switched off", () => {
+  it("drops a listing that is switched off", () => {
     // An inactive listing serves no public page, so it cannot carry an add-on
     // even though nothing hides it.
     const pages = reachablePageIds([{ active: false, id: 1 }], new Set());
     expect([...pages]).toEqual([]);
   });
 
-  test("drops a live listing that is a hidden child", () => {
+  it("drops a live listing that is a hidden child", () => {
     const pages = reachablePageIds([{ active: true, id: 1 }], new Set([1]));
     expect([...pages]).toEqual([]);
   });
 
-  test("keeps only the pages that pass both rules", () => {
+  it("keeps only the pages that pass both rules", () => {
     const pages = reachablePageIds(
       [
         { active: true, id: 1 },

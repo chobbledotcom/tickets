@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
@@ -25,34 +25,34 @@ describeWithEnv("server (admin site nav)", { db: true }, () => {
       ]);
     };
 
-    test("homepage shows subnav with Homepage, Contact and Order links", async () => {
+    it("homepage shows subnav with Homepage, Contact and Order links", async () => {
       await expectSubnav("/admin/site");
     });
 
-    test("contact page shows subnav with Homepage, Contact and Order links", async () => {
+    it("contact page shows subnav with Homepage, Contact and Order links", async () => {
       await expectSubnav("/admin/site/contact");
     });
 
-    test("order page shows subnav with Homepage, Contact and Order links", async () => {
+    it("order page shows subnav with Homepage, Contact and Order links", async () => {
       await expectSubnav("/admin/site/order");
     });
   });
 
   describe("admin nav", () => {
-    test("shows Site link when public site is enabled", async () => {
+    it("shows Site link when public site is enabled", async () => {
       await enablePublicSite();
       const response = await adminGet("/admin/site");
       const html = await response.text();
       assertStringIncludes(html, 'href="/admin/site"');
     });
 
-    test("shows the reviews editor while reviews are off", async () => {
+    it("shows the reviews editor while reviews are off", async () => {
       await enablePublicSite();
       const html = await (await adminGet("/admin/site")).text();
       expectIncludesAll(html, ['href="/admin/site/reviews"', ">Reviews<"]);
     });
 
-    test("hides Site link when public site is disabled", async () => {
+    it("hides Site link when public site is disabled", async () => {
       const response = await adminGet("/admin/settings");
       const html = await response.text();
       assert(!html.includes('href="/admin/site"'));

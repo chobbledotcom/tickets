@@ -4,7 +4,7 @@
  *  `bookable_alone` child's row. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { foldReserveByChildId } from "#templates/public/reservations/child-pricing.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -47,7 +47,7 @@ describe("foldReserveByChildId", () => {
       remaining ?? new Map(),
     );
 
-  test("reserves nothing for a parent its children cannot serve", () => {
+  it("reserves nothing for a parent its children cannot serve", () => {
     // The parent sells at least 3 per booking, but its only child can serve
     // 2: no fold through this parent can ever book, so the child's standalone
     // row keeps its whole capacity.
@@ -56,7 +56,7 @@ describe("foldReserveByChildId", () => {
     expect(page(parent, [child], groupIds([1, 2]))).toEqual(new Map([[2, 0]]));
   });
 
-  test("does not count an unavailable child's places toward the fold", () => {
+  it("does not count an unavailable child's places toward the fold", () => {
     // The active child serves 2 and the parent needs 3: the fold can never
     // book through this parent, so the active child's standalone row keeps
     // its whole capacity. The unavailable child's spare places must not
@@ -79,13 +79,13 @@ describe("foldReserveByChildId", () => {
     expect(page(parent, [active, inactive])).toEqual(new Map([[2, 0]]));
   });
 
-  test("holds back the parent's ceiling when it can fold", () => {
+  it("holds back the parent's ceiling when it can fold", () => {
     const parent = listing(1, "Base unit", 1, 10);
     const child = listing(2, "Add-on", 1, 5);
     expect(page(parent, [child], groupIds([1, 2]))).toEqual(new Map([[2, 10]]));
   });
 
-  test("meets the minimum through children that share one pool", () => {
+  it("meets the minimum through children that share one pool", () => {
     // Two children drawing pairs from a pool of four serve two parent
     // tickets together — exactly the minimum — so the parent folds and
     // reserves.

@@ -1,7 +1,7 @@
 import { unreachable } from "@std/assert";
 import { expect } from "@std/expect";
 import { dirname, join, resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { denoCliDeps, runGradeCodeCli } from "#scripts/grade-code/cli.ts";
 import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
@@ -9,7 +9,7 @@ import { tempDir } from "#test-utils/files.ts";
 import { CLEAN_CODE, ioWith } from "./support.ts";
 
 describe("denoCliDeps", () => {
-  test("reads, classifies and writes real source files", async () => {
+  it("reads, classifies and writes real source files", async () => {
     using dir = tempDir();
     const code = `${dir.path}/code.ts`;
     await Deno.writeTextFile(code, CLEAN_CODE);
@@ -22,7 +22,7 @@ describe("denoCliDeps", () => {
     expect(await Deno.readTextFile(`${dir.path}/out.txt`)).toBe("kept");
   });
 
-  test("selects exactly authored TypeScript from a mixed isolated tree", async () => {
+  it("selects exactly authored TypeScript from a mixed isolated tree", async () => {
     using dir = tempDir();
     const names = [
       "entry.ts",
@@ -51,7 +51,7 @@ describe("denoCliDeps", () => {
     );
   });
 
-  test("selects every maintained model and pure helper with either root spelling", async () => {
+  it("selects every maintained model and pure helper with either root spelling", async () => {
     const expected = VERIFICATION_MODULES.map((entry) =>
       resolve("verification", `${entry.module}.tla`),
     ).sort();
@@ -61,7 +61,7 @@ describe("denoCliDeps", () => {
     }
   });
 
-  test("the clock and delay respect the same elapsed time", async () => {
+  it("the clock and delay respect the same elapsed time", async () => {
     const start = Date.UTC(2026, 0, 1);
     using time = new FakeTime(start);
     const deps = denoCliDeps();
@@ -84,7 +84,7 @@ describe("denoCliDeps", () => {
     });
   });
 
-  test("the real CLI grades a source without a secret or paid request", async () => {
+  it("the real CLI grades a source without a secret or paid request", async () => {
     const deps = denoCliDeps();
     deps.readSecret = unreachable;
     deps.grade.fetchText = unreachable;

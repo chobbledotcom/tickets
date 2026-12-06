@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import checkoutStagesMigration from "#db/migrations/2026-07-15_checkout_stages.ts";
 import dropCheckoutStageRevisionsMigration from "#db/migrations/2026-07-16_drop_checkout_stage_revisions.ts";
@@ -26,7 +26,7 @@ describeWithEnv(
   "db > checkout stage schema",
   { db: true, triggers: true },
   () => {
-    test("the migration declares only the checkout stage schema objects", () => {
+    it("the migration declares only the checkout stage schema objects", () => {
       expectMigrationIdentity(checkoutStagesMigration(context), {
         description: "Add dormant checkout stage storage.",
         id: "2026-07-15_checkout_stages",
@@ -40,7 +40,7 @@ describeWithEnv(
       });
     });
 
-    test("the migration creates only the checkout stage table and indexes", async () => {
+    it("the migration creates only the checkout stage table and indexes", async () => {
       await getDb().execute(sql`DROP TABLE checkout_stages`);
 
       await runMigration();
@@ -122,7 +122,7 @@ describeWithEnv(
       expect(revisionColumns.rows).toEqual([]);
     });
 
-    test("a stage cannot be stored without a payment session id", async () => {
+    it("a stage cannot be stored without a payment session id", async () => {
       await expect(
         getDb().execute(sql`INSERT INTO checkout_stages
           (payment_session_id, attendee_id, provider, ticket_tokens, state, created_at)
@@ -134,7 +134,7 @@ describeWithEnv(
       expect(Number(result.rows[0]?.count)).toBe(0);
     });
 
-    test("the cleanup migration declares the legacy table absent", () => {
+    it("the cleanup migration declares the legacy table absent", () => {
       expectMigrationIdentity(
         dropCheckoutStageRevisionsMigration(cleanupContext),
         {
@@ -145,7 +145,7 @@ describeWithEnv(
       );
     });
 
-    test("the cleanup migration atomically removes legacy revision storage and reruns safely", async () => {
+    it("the cleanup migration atomically removes legacy revision storage and reruns safely", async () => {
       await getDb().execute(
         sql`CREATE TABLE checkout_stage_revisions (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL)`,
       );
@@ -169,7 +169,7 @@ describeWithEnv(
       expect(legacyObjects.rows).toEqual([]);
     });
 
-    test("the cleanup migration verification rejects a surviving legacy table", async () => {
+    it("the cleanup migration verification rejects a surviving legacy table", async () => {
       await getDb().execute(
         sql`CREATE TABLE checkout_stage_revisions (id INTEGER PRIMARY KEY)`,
       );

@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { recreateTable } from "#db/migrations/schema-sync.ts";
 import { sql, sqlName } from "#db/sql.ts";
@@ -60,7 +60,7 @@ describe("db > recreateTable atomicity", () => {
       )
     ).rows.map((row) => String(row.name));
 
-  test("rolls the entire rebuild back when the UNIQUE index cannot be built", async () => {
+  it("rolls the entire rebuild back when the UNIQUE index cannot be built", async () => {
     // Two rows share a username_index, so re-creating the UNIQUE index fails.
     await seedLegacyUsers(["dup", "dup"]);
 
@@ -86,7 +86,7 @@ describe("db > recreateTable atomicity", () => {
     expect(staged.rows.length).toBe(0);
   });
 
-  test("commits the rebuilt table together with its UNIQUE index on success", async () => {
+  it("commits the rebuilt table together with its UNIQUE index on success", async () => {
     await seedLegacyUsers(["only"]);
 
     await recreateTable("users");
@@ -102,7 +102,7 @@ describe("db > recreateTable atomicity", () => {
     ]);
   });
 
-  test("creates a current schema table when it is absent from the live database", async () => {
+  it("creates a current schema table when it is absent from the live database", async () => {
     await getDb().execute(sql`DROP TABLE holidays`);
 
     await recreateTable("holidays");

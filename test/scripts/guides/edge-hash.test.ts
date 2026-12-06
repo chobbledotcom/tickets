@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import sharp from "sharp";
 import {
   EDGE_HASH_PATTERN,
@@ -23,7 +23,7 @@ const blockAt = (left: number, top: number): Uint8Array => {
 };
 
 describe("guide edge hash", () => {
-  test("marks the cell left of each dark block on every row it covers", () => {
+  it("marks the cell left of each dark block on every row it covers", () => {
     // The block covers grid columns 1 and 2 on grid rows 0 to 3. Column 0 is
     // brighter than column 1, so bit 0 of each 15-bit row is set.
     const bits = [...edgeHash(blockAt(2, 0))]
@@ -36,7 +36,7 @@ describe("guide edge hash", () => {
     expect(bits).toEqual([0, 15, 30, 45]);
   });
 
-  test("reads a flat page as a page without edges", async () => {
+  it("reads a flat page as a page without edges", async () => {
     const png = new Uint8Array(
       await sharp({
         create: {
@@ -54,7 +54,7 @@ describe("guide edge hash", () => {
     expect(EDGE_HASH_PATTERN.test(hash)).toBe(true);
   });
 
-  test("scores the share of edges both pages hold", () => {
+  it("scores the share of edges both pages hold", () => {
     expect(
       [
         [hashOf("f"), hashOf("f")],
@@ -66,7 +66,7 @@ describe("guide edge hash", () => {
     expect(freshnessPercent(0.876)).toBe(88);
   });
 
-  test("scores a nudged block between a match and a moved one", () => {
+  it("scores a nudged block between a match and a moved one", () => {
     const original = edgeHash(blockAt(2, 0));
     // One pixel right, the block half fills a cell, which adds a second edge.
     const nudged = edgeHash(blockAt(3, 0));
@@ -76,7 +76,7 @@ describe("guide edge hash", () => {
     ).toEqual([1, 0.5, 0]);
   });
 
-  test("refuses a thumbnail of the wrong size and a malformed hash", () => {
+  it("refuses a thumbnail of the wrong size and a malformed hash", () => {
     expect(() => edgeHash(new Uint8Array(4))).toThrow(
       "An edge hash needs 1024 thumbnail bytes, not 4",
     );

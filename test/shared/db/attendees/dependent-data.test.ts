@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeRemovalStatements } from "#db/attendees/delete.ts";
 import { ATTENDEE_DATA_RULES } from "#db/attendees/dependent-data.ts";
 import { APP_SCHEMA } from "#db/migrations/schema/index.ts";
@@ -30,7 +30,7 @@ const directAttendeeFields = APP_SCHEMA.flatMap(([table, definition]) =>
 ).sort();
 
 describe("attendee dependent data", () => {
-  test("classifies every schema column that names an attendee", () => {
+  it("classifies every schema column that names an attendee", () => {
     const classified = ATTENDEE_DATA_RULES.flatMap((rule) =>
       rule.kind === "direct" ? [`${rule.table}.${rule.field}`] : [],
     ).sort();
@@ -38,7 +38,7 @@ describe("attendee dependent data", () => {
     expect(classified).toEqual(directAttendeeFields);
   });
 
-  test("classifies every durable payment table, including indirect children", () => {
+  it("classifies every durable payment table, including indirect children", () => {
     const paymentTableNames: string[] = paymentTables
       .map(([name]) => name)
       .sort();
@@ -52,7 +52,7 @@ describe("attendee dependent data", () => {
     expect(classified).toEqual(paymentTableNames);
   });
 
-  test("points every single-column and joined rule at real schema columns", () => {
+  it("points every single-column and joined rule at real schema columns", () => {
     for (const rule of ATTENDEE_DATA_RULES) {
       const columns = requireColumns(rule.table);
       if (rule.kind === "direct") {
@@ -72,7 +72,7 @@ describe("attendee dependent data", () => {
     notes: ["entity_type", "entity_id"],
   };
 
-  test("points every record-naming rule at the columns its shape needs", () => {
+  it("points every record-naming rule at the columns its shape needs", () => {
     for (const rule of ATTENDEE_DATA_RULES) {
       const targetColumns = TARGET_COLUMNS[rule.kind];
       if (targetColumns === undefined) continue;
@@ -83,7 +83,7 @@ describe("attendee dependent data", () => {
     }
   });
 
-  test("deletes joined children before their attendee-owned parent", () => {
+  it("deletes joined children before their attendee-owned parent", () => {
     for (const rule of ATTENDEE_DATA_RULES) {
       if (rule.kind !== "through") continue;
       const childIndex = ATTENDEE_DATA_RULES.indexOf(rule);
@@ -95,7 +95,7 @@ describe("attendee dependent data", () => {
     }
   });
 
-  test("builds one production change for every non-retained rule", () => {
+  it("builds one production change for every non-retained rule", () => {
     const attendeeIds = sql`SELECT id FROM chosen WHERE id IN (${12}, ${13})`;
     const statements = attendeeRemovalStatements(attendeeIds);
     const removalRules = ATTENDEE_DATA_RULES.filter(

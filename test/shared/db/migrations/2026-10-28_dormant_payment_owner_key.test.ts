@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import dormantPaymentOwnerKey from "#db/migrations/2026-10-28_dormant_payment_owner_key.ts";
 import { applySchemaChanges, syncIndexes } from "#db/migrations/schema-sync.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   "db > migrations > dormant payment owner key",
   { db: true },
   () => {
-    test("refuses to rebuild a dormant table that holds payment history", async () => {
+    it("refuses to rebuild a dormant table that holds payment history", async () => {
       await storeOneSession("not-empty");
 
       await expect(migration().up()).rejects.toThrow(
@@ -43,7 +43,7 @@ describeWithEnv(
       );
     });
 
-    test("rebuilds the empty tables demanding owner-key ciphertext", async () => {
+    it("rebuilds the empty tables demanding owner-key ciphertext", async () => {
       // The tables sit empty on every live site. The migration drops them so
       // the declarative apply can recreate them from SCHEMA with the new
       // checks — a table that already exists can only gain columns, never a
@@ -74,7 +74,7 @@ describeWithEnv(
       );
     });
 
-    test("rebuilds a dormant table when it is the only one left", async () => {
+    it("rebuilds a dormant table when it is the only one left", async () => {
       // A part-upgraded site can be down to one dormant table. Counting its
       // rows and dropping it must still happen, or the release keeps the old
       // shape and the apply has nothing to rebuild from.
@@ -104,7 +104,7 @@ describeWithEnv(
           'none', 'none', 'none')`);
     });
 
-    test("recreates the dormant tables' indexes", async () => {
+    it("recreates the dormant tables' indexes", async () => {
       await getDb().execute(
         sql`DROP INDEX IF EXISTS idx_payment_sessions_reference`,
       );
@@ -117,7 +117,7 @@ describeWithEnv(
       expect(result.rows.length).toBe(1);
     });
 
-    test("declares every object it owns", () => {
+    it("declares every object it owns", () => {
       // Anything left off this list is never verified, so a partial upgrade
       // would record itself as applied.
       expect(migration().requires).toEqual({

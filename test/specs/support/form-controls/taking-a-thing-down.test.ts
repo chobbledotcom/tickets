@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { takeDownFromActions } from "#test/specs/support/form-controls.ts";
 
@@ -47,20 +47,20 @@ describe("taking a thing down from its own page", () => {
     return page;
   };
 
-  test("follows the Actions tab, then the delete link", async () => {
+  it("follows the Actions tab, then the delete link", async () => {
     expect((await afterTakingDown()).followed).toEqual([
       t("entity.tab.actions"),
       "Delete page",
     ]);
   });
 
-  test("types the name into the box the page asks for", async () => {
+  it("types the name into the box the page asks for", async () => {
     expect((await afterTakingDown()).sent).toEqual([
       { confirmIdentifier: "Directions" },
     ]);
   });
 
-  test("hands back what the site said", async () => {
+  it("hands back what the site said", async () => {
     expect(await takeDown(pageWithActions())).toBe("Page deleted");
   });
 });

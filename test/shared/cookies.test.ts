@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { parseCookies } from "#routes/url.ts";
 import {
   isSecureMode,
@@ -38,17 +38,17 @@ const expectSecureCookieAttributes = (cookie: string) => {
 describe("isSecureMode", () => {
   afterEach(() => resetEffectiveDomain());
 
-  test("returns true for non-localhost domains", () => {
+  it("returns true for non-localhost domains", () => {
     setEffectiveDomainForTest("example.com");
     expect(isSecureMode()).toBe(true);
   });
 
-  test("returns false for localhost", () => {
+  it("returns false for localhost", () => {
     setEffectiveDomainForTest("localhost");
     expect(isSecureMode()).toBe(false);
   });
 
-  test("returns false for loopback IP hosts", () => {
+  it("returns false for loopback IP hosts", () => {
     setEffectiveDomainForTest("127.0.0.1");
     expect(isSecureMode()).toBe(false);
 
@@ -60,12 +60,12 @@ describe("isSecureMode", () => {
 describe("getSessionCookieName", () => {
   afterEach(() => resetEffectiveDomain());
 
-  test("returns __Host-session in secure mode", () => {
+  it("returns __Host-session in secure mode", () => {
     setEffectiveDomainForTest("example.com");
     expect(getSessionCookieName()).toBe("__Host-session");
   });
 
-  test("returns 'session' in dev mode", () => {
+  it("returns 'session' in dev mode", () => {
     setEffectiveDomainForTest("localhost");
     expect(getSessionCookieName()).toBe("session");
   });
@@ -74,7 +74,7 @@ describe("getSessionCookieName", () => {
 describe("buildSessionCookie", () => {
   afterEach(() => resetEffectiveDomain());
 
-  test("includes __Host-session in secure mode with all required attributes", () => {
+  it("includes __Host-session in secure mode with all required attributes", () => {
     setEffectiveDomainForTest("example.com");
     const cookie = buildSessionCookie("test-token");
     assertStringIncludes(cookie, "__Host-session=test-token");
@@ -82,7 +82,7 @@ describe("buildSessionCookie", () => {
     assertStringIncludes(cookie, "Max-Age=86400");
   });
 
-  test("includes 'session' in dev mode without Secure flag", () => {
+  it("includes 'session' in dev mode without Secure flag", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildSessionCookie("test-token");
     assertStringIncludes(cookie, "session=test-token");
@@ -90,14 +90,14 @@ describe("buildSessionCookie", () => {
     assertStringIncludes(cookie, "Max-Age=86400");
   });
 
-  test("keeps loopback request hosts in dev cookie mode", () => {
+  it("keeps loopback request hosts in dev cookie mode", () => {
     seedEffectiveDomainHost(new URL("http://127.0.0.1:38123/admin/"));
     const cookie = buildSessionCookie("test-token");
     assertStringIncludes(cookie, "session=test-token");
     expectDevCookieAttributes(cookie);
   });
 
-  test("respects custom maxAge", () => {
+  it("respects custom maxAge", () => {
     setEffectiveDomainForTest("example.com");
     const cookie = buildSessionCookie("test-token", { maxAge: 3600 });
     assertStringIncludes(cookie, "Max-Age=3600");
@@ -107,7 +107,7 @@ describe("buildSessionCookie", () => {
 describe("clearSessionCookie", () => {
   afterEach(() => resetEffectiveDomain());
 
-  test("includes __Host-session in secure mode with Max-Age=0", () => {
+  it("includes __Host-session in secure mode with Max-Age=0", () => {
     setEffectiveDomainForTest("example.com");
     const cookie = clearSessionCookie();
     assertStringIncludes(cookie, "__Host-session=");
@@ -115,7 +115,7 @@ describe("clearSessionCookie", () => {
     assertStringIncludes(cookie, "Max-Age=0");
   });
 
-  test("includes 'session' in dev mode without Secure flag", () => {
+  it("includes 'session' in dev mode without Secure flag", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = clearSessionCookie();
     assertStringIncludes(cookie, "session=");
@@ -127,13 +127,13 @@ describe("clearSessionCookie", () => {
 describe("buildFlashCookie", () => {
   afterEach(() => resetEffectiveDomain());
 
-  test("keys cookie name by flash ID", () => {
+  it("keys cookie name by flash ID", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildFlashCookie("abc123", "Saved", true);
     expect(cookie).toMatch(/^flash_abc123=/);
   });
 
-  test("encodes success message as JSON", () => {
+  it("encodes success message as JSON", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildFlashCookie("abc123", "Saved", true);
     assertStringIncludes(
@@ -142,7 +142,7 @@ describe("buildFlashCookie", () => {
     );
   });
 
-  test("encodes error message as JSON", () => {
+  it("encodes error message as JSON", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildFlashCookie("abc123", "Failed", false);
     assertStringIncludes(
@@ -151,13 +151,13 @@ describe("buildFlashCookie", () => {
     );
   });
 
-  test("sets short Max-Age", () => {
+  it("sets short Max-Age", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildFlashCookie("abc123", "Saved", true);
     assertStringIncludes(cookie, "Max-Age=10");
   });
 
-  test("embeds the form re-fill token when provided", () => {
+  it("embeds the form re-fill token when provided", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildFlashCookie(
       "abc123",
@@ -179,7 +179,7 @@ describe("buildFlashCookie", () => {
 describe("clearFlashCookie", () => {
   afterEach(() => resetEffectiveDomain());
 
-  test("clears the keyed cookie with Max-Age=0", () => {
+  it("clears the keyed cookie with Max-Age=0", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = clearFlashCookie("abc123");
     expect(cookie).toMatch(/^flash_abc123=/);
@@ -188,7 +188,7 @@ describe("clearFlashCookie", () => {
 });
 
 describe("parseFlashValue", () => {
-  test("parses success flash value", () => {
+  it("parses success flash value", () => {
     const encoded = JSON.stringify({ m: "Listing created", t: "s" });
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
@@ -199,7 +199,7 @@ describe("parseFlashValue", () => {
     });
   });
 
-  test("parses error flash value", () => {
+  it("parses error flash value", () => {
     const encoded = JSON.stringify({ m: "Something went wrong", t: "e" });
     expect(parseFlashValue(encoded)).toEqual({
       error: "Something went wrong",
@@ -210,7 +210,7 @@ describe("parseFlashValue", () => {
     });
   });
 
-  test("parses info flash value", () => {
+  it("parses info flash value", () => {
     const encoded = JSON.stringify({ m: "You've unsubscribed", t: "i" });
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
@@ -221,7 +221,7 @@ describe("parseFlashValue", () => {
     });
   });
 
-  test("decodes URL-encoded values", () => {
+  it("decodes URL-encoded values", () => {
     const encoded = encodeURIComponent(
       JSON.stringify({ m: "Hello world", t: "s" }),
     );
@@ -234,7 +234,7 @@ describe("parseFlashValue", () => {
     });
   });
 
-  test("parses flash with result", () => {
+  it("parses flash with result", () => {
     const encoded = JSON.stringify({ m: "Created", r: "abc123", t: "s" });
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
@@ -245,12 +245,12 @@ describe("parseFlashValue", () => {
     });
   });
 
-  test("surfaces the form re-fill token when present", () => {
+  it("surfaces the form re-fill token when present", () => {
     const encoded = JSON.stringify({ f: "stash-token", m: "Failed", t: "e" });
     expect(parseFlashValue(encoded).formToken).toBe("stash-token");
   });
 
-  test("throws for invalid format", () => {
+  it("throws for invalid format", () => {
     expect(() => parseFlashValue("invalid")).toThrow();
   });
 });
@@ -259,25 +259,25 @@ describe("parseCookies", () => {
   const reqWithCookies = (cookie: string) =>
     new Request("http://localhost/", { headers: { cookie } });
 
-  test("parses simple key=value pairs", () => {
+  it("parses simple key=value pairs", () => {
     const cookies = parseCookies(reqWithCookies("session=abc; lang=en"));
     expect(cookies.get("session")).toBe("abc");
     expect(cookies.get("lang")).toBe("en");
   });
 
-  test("returns empty map for no cookie header", () => {
+  it("returns empty map for no cookie header", () => {
     const cookies = parseCookies(new Request("http://localhost/"));
     expect(cookies.size).toBe(0);
   });
 
-  test("preserves equals signs in cookie values", () => {
+  it("preserves equals signs in cookie values", () => {
     const cookies = parseCookies(
       reqWithCookies("token=eyJhbGci.payload.sig=="),
     );
     expect(cookies.get("token")).toBe("eyJhbGci.payload.sig==");
   });
 
-  test("handles URI-encoded flash cookie values", () => {
+  it("handles URI-encoded flash cookie values", () => {
     const payload = encodeURIComponent(JSON.stringify({ m: "Saved", t: "s" }));
     const cookies = parseCookies(reqWithCookies(`flash_abc=${payload}`));
     expect(cookies.get("flash_abc")).toBe(payload);

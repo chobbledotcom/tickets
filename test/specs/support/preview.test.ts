@@ -7,7 +7,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decryptAdminLevel, getAllUsers } from "#db/users.ts";
 import { readSpecCatalog } from "#scripts/specs/catalog.ts";
 import { namedThings } from "#test/specs/support/memory.ts";
@@ -34,13 +34,13 @@ const declaredActors = async (): Promise<string[]> => {
 /** The Feature must still name the editor. The journey test holds the rows to
  * the same actor, so the tag and the session change together or not at all. */
 describe("the preview story's declared actor", () => {
-  test("the story names the editor", async () => {
+  it("the story names the editor", async () => {
     expect(await declaredActors()).toContain("editor");
   });
 });
 
 describeWithEnv("the preview journey's actor", { db: true }, () => {
-  test("the editor's own session drives the preview", async () => {
+  it("the editor's own session drives the preview", async () => {
     const world: TicketsWorld = worldWith({ things: namedThings() });
 
     await previewsText(world, "# Hello");

@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { SNAPSHOT_PROGRESS } from "#scripts/database-snapshot-lib.ts";
 import { createSnapshotProgressOutput } from "#scripts/database-snapshot-output.ts";
 
 describe("database snapshot progress output", () => {
-  test("writes stable progress lines when output is redirected", () => {
+  it("writes stable progress lines when output is redirected", () => {
     const output: string[] = [];
     const progress = createSnapshotProgressOutput({
       terminal: false,
@@ -21,7 +21,7 @@ describe("database snapshot progress output", () => {
     );
   });
 
-  test("refreshes elapsed time on an active terminal line", async () => {
+  it("refreshes elapsed time on an active terminal line", async () => {
     using time = new FakeTime(0);
     const output: string[] = [];
     const progress = createSnapshotProgressOutput({
@@ -44,7 +44,7 @@ describe("database snapshot progress output", () => {
     );
   });
 
-  test("can stop before progress starts", () => {
+  it("can stop before progress starts", () => {
     const progress = createSnapshotProgressOutput({
       terminal: true,
       write: () => {
@@ -52,6 +52,6 @@ describe("database snapshot progress output", () => {
       },
     });
 
-    progress.stop();
+    expect(() => progress.stop()).not.toThrow();
   });
 });

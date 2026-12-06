@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
@@ -95,7 +95,7 @@ describeWithEnv(
         return savedAnswerIds(ids.attendeeId);
       };
 
-      test("edit page renders questions from every booked event", async () => {
+      it("edit page renders questions from every booked event", async () => {
         const { attendeeId } = await setupMultiEventQuestions();
         const response = await awaitTestRequest(
           `/admin/attendees/${attendeeId}`,
@@ -107,7 +107,7 @@ describeWithEnv(
         expectIncludesAll(html, ["Shirt size?", "Meal choice?"]);
       });
 
-      test("saving an edit preserves answers for every booked event", async () => {
+      it("saving an edit preserves answers for every booked event", async () => {
         const ids = await setupMultiEventQuestions();
 
         // Submit both answers, as the rendered (pre-checked) form would.
@@ -121,7 +121,7 @@ describeWithEnv(
         expect(saved.has(ids.aB.id)).toBe(true);
       });
 
-      test("never persists an answer id the admin didn't have as an option", async () => {
+      it("never persists an answer id the admin didn't have as an option", async () => {
         const ids = await setupMultiEventQuestions();
 
         // Valid answer for qA; a bogus id for qB that isn't one of its options.
@@ -132,7 +132,7 @@ describeWithEnv(
         expect(saved.has(99999)).toBe(false);
       });
 
-      test("editing one attendee's answers leaves another attendee's untouched", async () => {
+      it("editing one attendee's answers leaves another attendee's untouched", async () => {
         const event = await createTestListing({
           maxAttendees: 10,
           name: "Shared",
@@ -178,7 +178,7 @@ describeWithEnv(
       });
     });
 
-    test("rejects an over-length optional free-text answer", async () => {
+    it("rejects an over-length optional free-text answer", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Free text listing",

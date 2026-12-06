@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import {
   adminBlockedRefundAttendeePage,
   adminPaymentReviewPage,
@@ -19,7 +19,7 @@ import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 describe("attendee payment details panel", () => {
   beforeEach(setupAdminPageTest);
 
-  test("renders nothing when there is no payment and no refresh control", () => {
+  it("renders nothing when there is no payment and no refresh control", () => {
     expect(
       PaymentDetails({
         attendee: testAttendee(),
@@ -36,7 +36,7 @@ describe("attendee payment details panel", () => {
     ).toBeNull();
   });
 
-  test("names the payment, the amount paid, and the refund state", () => {
+  it("names the payment, the amount paid, and the refund state", () => {
     const html = String(
       PaymentDetails({
         attendee: testAttendee({
@@ -57,7 +57,7 @@ describe("attendee payment details panel", () => {
     assert(!html.includes("Balance outstanding"));
   });
 
-  test("a hex-looking price parses as decimal, so nothing was paid", () => {
+  it("a hex-looking price parses as decimal, so nothing was paid", () => {
     // parseInt(x, 10) reads "0x1A" as 0; a zero radix would read it as 26.
     const html = String(
       PaymentDetails({
@@ -79,7 +79,7 @@ describe("attendee payment details panel", () => {
     assertStringIncludes(penny, "Amount Paid:");
   });
 
-  test("the refunded state shows the refund badge", () => {
+  it("the refunded state shows the refund badge", () => {
     const html = String(
       PaymentDetails({
         attendee: testAttendee({ payment_id: "pi_9", refunded: true }),
@@ -91,7 +91,7 @@ describe("attendee payment details panel", () => {
     assert(!html.includes("Not refunded"));
   });
 
-  test("an outstanding balance links the ledger only for permitted viewers", () => {
+  it("an outstanding balance links the ledger only for permitted viewers", () => {
     const owed = testAttendee({
       payment_id: "pi_5",
       remaining_balance: 400,
@@ -132,7 +132,7 @@ describe("attendee payment details panel", () => {
     assertStringIncludes(penny, "Balance outstanding");
   });
 
-  test("a refresh control offers the refresh form or names the failure", () => {
+  it("a refresh control offers the refresh form or names the failure", () => {
     const refreshable = String(
       PaymentDetails({
         attendee: testAttendee({ payment_id: "pi_7" }),
@@ -164,7 +164,7 @@ describe("attendee payment details panel", () => {
 describe("attendee refund confirmation pages", () => {
   beforeEach(setupAdminPageTest);
 
-  test("the single-attendee refund page names the person and the warning", () => {
+  it("the single-attendee refund page names the person and the warning", () => {
     const html = adminRefundAttendeePage(
       // 0x1A parses as decimal 0 under radix 10: an unparsable-looking price
       // must not show as paid, which a zero radix would read as 26.
@@ -182,7 +182,7 @@ describe("attendee refund confirmation pages", () => {
     assertStringIncludes(html, '<a class="active" href="/admin/"');
   });
 
-  test("the blocked refund page keeps the facts but sends nothing", () => {
+  it("the blocked refund page keeps the facts but sends nothing", () => {
     const blocked = adminBlockedRefundAttendeePage(
       { attendee: testAttendee({ payment_id: "pi_3", price_paid: "700" }) },
       OWNER_SESSION,
@@ -197,7 +197,7 @@ describe("attendee refund confirmation pages", () => {
     assert(!blocked.includes('type="submit"'));
   });
 
-  test("the payment-review page carries its identity and confirm word", () => {
+  it("the payment-review page carries its identity and confirm word", () => {
     const html = adminPaymentReviewPage(
       {
         attendee: testAttendee({ payment_id: "pi_4", price_paid: "800" }),
@@ -216,7 +216,7 @@ describe("attendee refund confirmation pages", () => {
     assert(!html.includes("<strong>Amount Paid:</strong>"));
   });
 
-  test("the resend-notification page is safe, paid-aware, and explains itself", () => {
+  it("the resend-notification page is safe, paid-aware, and explains itself", () => {
     const html = adminResendNotificationPage(
       {
         attendee: testAttendee({ payment_id: "pi_6", price_paid: "1" }),
@@ -238,7 +238,7 @@ describe("attendee refund confirmation pages", () => {
     assert(!html.includes('class="danger"'));
   });
 
-  test("the resend-notification page offers the three send choices when a webhook exists", () => {
+  it("the resend-notification page offers the three send choices when a webhook exists", () => {
     const html = adminResendNotificationPage(
       { attendee: testAttendee(), hasWebhook: true },
       OWNER_SESSION,
@@ -254,7 +254,7 @@ describe("attendee refund confirmation pages", () => {
     assert(!html.includes('type="hidden" value="email"'));
   });
 
-  test("the refund-all page warns per the count and the blocker's reason", () => {
+  it("the refund-all page warns per the count and the blocker's reason", () => {
     const listing = testListingWithCount({ id: 5, name: "Camp" });
     const blocked = adminRefundAllAttendeesPage(
       listing,
@@ -287,7 +287,7 @@ describe("attendee refund confirmation pages", () => {
     assert(!ready.includes("Try again later."));
   });
 
-  test("the confirmation pages carry the owed-send pills beside the name", () => {
+  it("the confirmation pages carry the owed-send pills beside the name", () => {
     // AttendeeDetails serves the refund, payment-review and re-send
     // confirmations, so the pills render there too. A person still owed a
     // send shows it at the decision point; a settled person never does.

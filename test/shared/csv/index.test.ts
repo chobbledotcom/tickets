@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type Column, CSV } from "#shared/csv/index.ts";
 
 type Person = { name: string; age: number };
@@ -9,11 +9,11 @@ const columns: Column<Person>[] = [
 ];
 
 describe("CSV.generate", () => {
-  test("emits just the header when there are no items", () => {
+  it("emits just the header when there are no items", () => {
     expect(CSV.generate([], columns)).toBe("Name,Age");
   });
 
-  test("emits one line per item, reading each cell via its column", () => {
+  it("emits one line per item, reading each cell via its column", () => {
     const csv = CSV.generate(
       [
         { age: 30, name: "Alice" },
@@ -24,7 +24,7 @@ describe("CSV.generate", () => {
     expect(csv).toBe("Name,Age\nAlice,30\nBob,25");
   });
 
-  test("escapes headers and cells with commas, quotes or newlines", () => {
+  it("escapes headers and cells with commas, quotes or newlines", () => {
     const csv = CSV.generate(
       [{ value: 'a "x"\nb' }],
       [{ header: "A,B", value: (r: { value: string }) => r.value }],
@@ -32,13 +32,13 @@ describe("CSV.generate", () => {
     expect(csv).toBe('"A,B"\n"a ""x""\nb"');
   });
 
-  test("throws when given no columns", () => {
+  it("throws when given no columns", () => {
     expect(() => CSV.generate([{ a: 1 }], [])).toThrow(
       "at least one column is required",
     );
   });
 
-  test("allows duplicate headers (e.g. two same-named questions)", () => {
+  it("allows duplicate headers (e.g. two same-named questions)", () => {
     const csv = CSV.generate(
       [{ a: "1", b: "2" }],
       [
@@ -49,7 +49,7 @@ describe("CSV.generate", () => {
     expect(csv).toBe("Q,Q\n1,2");
   });
 
-  test("preserves empty cells while escaping every RFC 4180 special character", () => {
+  it("preserves empty cells while escaping every RFC 4180 special character", () => {
     const csv = CSV.generate(
       [
         { note: "", title: "plain" },
@@ -76,7 +76,7 @@ describe("CSV.generate formula safety", () => {
     { header: "Value", value: (row) => row.value },
   ];
 
-  test("puts a tab in front of every character that can start a formula", () => {
+  it("puts a tab in front of every character that can start a formula", () => {
     const inertCells: [string, string][] = [
       ["=SUM(A1:A2)", '"\t=SUM(A1:A2)"'],
       ["+44 20 7946", '"\t+44 20 7946"'],
@@ -95,7 +95,7 @@ describe("CSV.generate formula safety", () => {
     }
   });
 
-  test("quotes the tab marker so a tab-delimited import cannot split it", () => {
+  it("quotes the tab marker so a tab-delimited import cannot split it", () => {
     // Unquoted, `⇥=cmd` splits into an empty field and a live `=cmd` when a
     // reader takes tabs as delimiters. The quotes keep marker and value one
     // field under every reader.
@@ -104,21 +104,21 @@ describe("CSV.generate formula safety", () => {
     );
   });
 
-  test("puts a tab in front of a carriage return that starts a cell", () => {
+  it("puts a tab in front of a carriage return that starts a cell", () => {
     // The CR also trips RFC 4180 quoting, so both guards apply to it.
     expect(CSV.generate([{ value: "\rcmd" }], valueColumn)).toBe(
       'Value\n"\t\rcmd"',
     );
   });
 
-  test("puts a tab in front of a line feed that starts a cell", () => {
+  it("puts a tab in front of a line feed that starts a cell", () => {
     // Same shape as the CR case: LF trips RFC 4180 quoting too.
     expect(CSV.generate([{ value: "\n=cmd" }], valueColumn)).toBe(
       'Value\n"\t\n=cmd"',
     );
   });
 
-  test("leaves cells that cannot start a formula alone", () => {
+  it("leaves cells that cannot start a formula alone", () => {
     const csv = CSV.generate(
       [{ value: "a=b" }, { value: "1+1" }, { value: "Bob" }, { value: "" }],
       valueColumn,
@@ -126,13 +126,13 @@ describe("CSV.generate formula safety", () => {
     expect(csv).toBe("Value\na=b\n1+1\nBob\n");
   });
 
-  test("stops a formula and quotes the cell when it also has a comma", () => {
+  it("stops a formula and quotes the cell when it also has a comma", () => {
     expect(CSV.generate([{ value: "=a,b" }], valueColumn)).toBe(
       'Value\n"\t=a,b"',
     );
   });
 
-  test("puts a tab in front of a formula character that starts a header", () => {
+  it("puts a tab in front of a formula character that starts a header", () => {
     expect(CSV.generate([], [{ header: "=Total", value: () => "" }])).toBe(
       '"\t=Total"',
     );

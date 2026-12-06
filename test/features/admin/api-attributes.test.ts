@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getAllAttributesWithOptions,
   getAttributeWithOptions,
@@ -27,7 +27,7 @@ import {
 
 describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   describe("GET /api/admin/attributes", () => {
-    test("lists attributes with their options", async () => {
+    it("lists attributes with their options", async () => {
       const attribute = await createTestAttribute("Guest Capacity");
       await createTestAttributeOption(attribute.id, "20-200 guests", 0);
       await createTestAttributeOption(attribute.id, "50-300 guests", 1);
@@ -41,7 +41,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       });
     });
 
-    test("returns empty array when no attributes exist", async () => {
+    it("returns empty array when no attributes exist", async () => {
       await assertJson(apiRequest("/api/admin/attributes"), 200, (body) => {
         expect(body.attributes).toEqual([]);
       });
@@ -49,7 +49,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   });
 
   describe("GET /api/admin/attributes/:attributeId", () => {
-    test("returns one attribute with its options", async () => {
+    it("returns one attribute with its options", async () => {
       const attribute = await createTestAttribute("Player Count");
       const option = await createTestAttributeOption(
         attribute.id,
@@ -76,7 +76,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   });
 
   describe("POST /api/admin/attributes", () => {
-    test("creates an attribute with an empty option list", async () => {
+    it("creates an attribute with an empty option list", async () => {
       await assertJson(
         apiRequest("/api/admin/attributes", {
           body: { name: "Game Length" },
@@ -93,7 +93,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       expect(all.map((attribute) => attribute.name)).toEqual(["Game Length"]);
     });
 
-    test("places each new attribute after the stored ones", async () => {
+    it("places each new attribute after the stored ones", async () => {
       const first = await assertJson(
         apiRequest("/api/admin/attributes", {
           body: { name: "First" },
@@ -113,7 +113,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       );
     });
 
-    test("returns error when name is missing", async () => {
+    it("returns error when name is missing", async () => {
       await assertJson(
         apiRequest("/api/admin/attributes", { body: {}, method: "POST" }),
         400,
@@ -125,7 +125,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   });
 
   describe("PUT /api/admin/attributes/:attributeId", () => {
-    test("renames an attribute and keeps its options", async () => {
+    it("renames an attribute and keeps its options", async () => {
       const attribute = await createTestAttribute("Old Name");
       await createTestAttributeOption(attribute.id, "Kept", 0);
 
@@ -144,7 +144,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       );
     });
 
-    test("rejects a supplied non-string name instead of coercing it", async () => {
+    it("rejects a supplied non-string name instead of coercing it", async () => {
       // The shared update parser stringifies whatever it finds; the declared
       // body type promises a string, so a number, an object, and null are a
       // 400 rather than a stored "[object Object]".
@@ -163,7 +163,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       }
     });
 
-    test("returns 404 for a non-existent attribute", async () => {
+    it("returns 404 for a non-existent attribute", async () => {
       await assertJson(
         apiRequest("/api/admin/attributes/99999", {
           body: { name: "Nope" },
@@ -176,12 +176,12 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       );
     });
 
-    test("rejects an empty name", async () => {
+    it("rejects an empty name", async () => {
       const attribute = await createTestAttribute();
       await expectRejectsEmptyName(`/api/admin/attributes/${attribute.id}`);
     });
 
-    test("reads a stored empty name as an update, not a create", async () => {
+    it("reads a stored empty name as an update, not a create", async () => {
       // Only a write outside this API can store an empty name, but the update
       // path must still treat such a row as existing: an absent name falls back
       // to the stored value (and fails as "cannot be empty"), not to the
@@ -201,7 +201,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/attributes/:attributeId", () => {
-    test("deletes an attribute, its options, and the listing links", async () => {
+    it("deletes an attribute, its options, and the listing links", async () => {
       const attribute = await createTestAttribute("To Delete");
       const option = await createTestAttributeOption(attribute.id, "Used", 0);
       const listing = await createListingWithOption(option.id);
@@ -220,7 +220,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
   // reject managers too (a cookie-authenticated manager would otherwise reach
   // owner-gated operations through the API).
   describe("owner-only authorization", () => {
-    test("rejects a manager listing attributes with 403 Forbidden", async () => {
+    it("rejects a manager listing attributes with 403 Forbidden", async () => {
       const res = await handleRequest(
         requestAsSession("/api/admin/attributes", {
           cookie: await createTestManagerSession(),
@@ -230,7 +230,7 @@ describeWithAttributes("Admin API - Attributes", { db: true }, () => {
       expect(res.status).toBe(403);
     });
 
-    test("accepts an owner cookie session", async () => {
+    it("accepts an owner cookie session", async () => {
       await assertJson(
         handleRequest(
           requestAsSession("/api/admin/attributes", {

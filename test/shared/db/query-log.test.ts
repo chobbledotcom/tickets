@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { returnsNext, stub } from "@std/testing/mock";
 import {
   countDatabaseRoundTrip,
@@ -33,14 +33,14 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("query-log", () => {
   describe("enableQueryLog resets previous entries", () => {
-    test("does not record before logging is enabled", async () => {
+    it("does not record before logging is enabled", async () => {
       await withRequestContext(async () => {
         await trackSql("SELECT hidden", () => Promise.resolve());
         expect(getQueryLog()).toEqual([]);
       });
     });
 
-    test("clears log on enable", async () => {
+    it("clears log on enable", async () => {
       await withRequestContext(async () => {
         enableQueryLog();
         await trackSql("SELECT old", () => Promise.resolve());
@@ -53,7 +53,7 @@ describe("query-log", () => {
   });
 
   describe("getQueryLog returns a snapshot", () => {
-    test("returned array is independent of internal state", async () => {
+    it("returned array is independent of internal state", async () => {
       await withRequestContext(async () => {
         enableQueryLog();
         await trackSql("SELECT 1", () => Promise.resolve());
@@ -75,54 +75,54 @@ describe("query-log", () => {
       startedAtMs: number;
     } => ({ durationMs, sql: "SELECT 1", startedAtMs });
 
-    test("is zero with no queries", () => {
+    it("is zero with no queries", () => {
       expect(sqlWallClockMs([])).toBe(0);
     });
 
-    test("equals the duration of a single query", () => {
+    it("equals the duration of a single query", () => {
       expect(sqlWallClockMs([entry(100, 5)])).toBe(5);
     });
 
-    test("sums durations of disjoint (sequential) queries", () => {
+    it("sums durations of disjoint (sequential) queries", () => {
       // [100,105] then [200,210] never overlap → 5 + 10.
       expect(sqlWallClockMs([entry(100, 5), entry(200, 10)])).toBe(15);
     });
 
-    test("counts overlapping (concurrent) time only once", () => {
+    it("counts overlapping (concurrent) time only once", () => {
       // [100,110] and [105,115] overlap → union is [100,115] = 15ms,
       // not the 20ms a naive sum of durations would report.
       expect(sqlWallClockMs([entry(100, 10), entry(105, 10)])).toBe(15);
     });
 
-    test("counts one query fully contained in another only once", () => {
+    it("counts one query fully contained in another only once", () => {
       // [100,120] contains [105,110] → union stays 20ms.
       expect(sqlWallClockMs([entry(100, 20), entry(105, 5)])).toBe(20);
     });
 
-    test("sorts by start time when a contained query is listed first", () => {
+    it("sorts by start time when a contained query is listed first", () => {
       expect(sqlWallClockMs([entry(105, 5), entry(100, 20)])).toBe(20);
     });
 
-    test("counts a shared batch round-trip window once", () => {
+    it("counts a shared batch round-trip window once", () => {
       // Batch statements share one [start, start+elapsed] window.
       const batch = [entry(100, 10), entry(100, 10), entry(100, 10)];
       expect(sqlWallClockMs(batch)).toBe(10);
     });
 
-    test("merges intervals regardless of insertion order", () => {
+    it("merges intervals regardless of insertion order", () => {
       // Entries are appended in completion order, so the helper must sort.
       expect(sqlWallClockMs([entry(200, 10), entry(100, 5)])).toBe(15);
     });
   });
 
   describe("getQueryLogStartTime", () => {
-    test("returns 0 before logging is enabled", async () => {
+    it("returns 0 before logging is enabled", async () => {
       await withRequestContext(async () => {
         expect(getQueryLogStartTime()).toBe(0);
       });
     });
 
-    test("records start time when enableQueryLog is called", async () => {
+    it("records start time when enableQueryLog is called", async () => {
       await withRequestContext(async () => {
         const before = performance.now();
         enableQueryLog();
@@ -133,7 +133,7 @@ describe("query-log", () => {
       });
     });
 
-    test("resets start time on subsequent enableQueryLog calls", async () => {
+    it("resets start time on subsequent enableQueryLog calls", async () => {
       await withRequestContext(async () => {
         enableQueryLog();
         const first = getQueryLogStartTime();
@@ -143,7 +143,7 @@ describe("query-log", () => {
       });
     });
 
-    test("each enable assigns the fresh clock value, never accumulates it", async () => {
+    it("each enable assigns the fresh clock value, never accumulates it", async () => {
       // Stubbing the clock pins the exact value the second enable must store:
       // a re-assignment yields 2000, whereas an accumulating `+=` would carry
       // the first reading forward to 3000.
@@ -162,7 +162,7 @@ describe("query-log", () => {
   });
 
   describe("footer debug visibility", () => {
-    test("is hidden by default and shown only after enableFooterDebug", async () => {
+    it("is hidden by default and shown only after enableFooterDebug", async () => {
       // A fresh request context must not expose the staff-only debug footer
       // (default `false`); enabling it flips the flag to exactly `true`.
       await withRequestContext(async () => {
@@ -174,7 +174,7 @@ describe("query-log", () => {
   });
 
   describe("trackSql recording", () => {
-    test("records duration and start time when logging is enabled", async () => {
+    it("records duration and start time when logging is enabled", async () => {
       await withRequestContext(async () => {
         enableQueryLog();
         const before = performance.now();
@@ -188,7 +188,7 @@ describe("query-log", () => {
       });
     });
 
-    test("records the elapsed difference, not a ratio, of the clock readings", async () => {
+    it("records the elapsed difference, not a ratio, of the clock readings", async () => {
       // Pin the start/end clock readings so the recorded duration is the exact
       // subtraction (1005 - 1000 = 5). A `now() / start` regression would log
       // ~1.005 instead, so the precise value guards the arithmetic.
@@ -225,7 +225,7 @@ describe("query-log", () => {
       }
     };
 
-    test("mirrors a completed statement, omitting bound values", async () => {
+    it("mirrors a completed statement, omitting bound values", async () => {
       const logs = await captureSqlLogs(() =>
         trackSql("SELECT name FROM users WHERE id = ?", () =>
           Promise.resolve("ok"),
@@ -238,7 +238,7 @@ describe("query-log", () => {
       ).toBe(true);
     });
 
-    test("collapses whitespace so a multi-line statement logs on one line", async () => {
+    it("collapses whitespace so a multi-line statement logs on one line", async () => {
       const logs = await captureSqlLogs(() =>
         trackSql("SELECT\n  id\nFROM   users", () => Promise.resolve("ok")),
       );
@@ -263,13 +263,13 @@ describe("query-log", () => {
       return last;
     };
 
-    test("allows a read to repeat up to the threshold", async () => {
+    it("allows a read to repeat up to the threshold", async () => {
       await withRequestContext(async () => {
         expect(await readSelectOne(N_PLUS_ONE_THRESHOLD)).toBe("ok");
       });
     });
 
-    test("throws when the same read crosses the threshold", async () => {
+    it("throws when the same read crosses the threshold", async () => {
       await withRequestContext(async () => {
         for (let i = 0; i < N_PLUS_ONE_THRESHOLD; i++) {
           await trackSql("SELECT 1", () => Promise.resolve("ok"));
@@ -280,7 +280,7 @@ describe("query-log", () => {
       });
     });
 
-    test("does not count writes toward the guard", async () => {
+    it("does not count writes toward the guard", async () => {
       await withRequestContext(async () => {
         let last: unknown;
         for (let i = 0; i < N_PLUS_ONE_THRESHOLD * 2; i++) {
@@ -292,7 +292,7 @@ describe("query-log", () => {
       });
     });
 
-    test("counts each distinct read separately", async () => {
+    it("counts each distinct read separately", async () => {
       await withRequestContext(async () => {
         let last: unknown;
         for (let i = 0; i < N_PLUS_ONE_THRESHOLD; i++) {
@@ -303,11 +303,11 @@ describe("query-log", () => {
       });
     });
 
-    test("does not enforce outside a request scope", async () => {
+    it("does not enforce outside a request scope", async () => {
       expect(await readSelectOne(N_PLUS_ONE_THRESHOLD + 1)).toBe("ok");
     });
 
-    test("does not count reads that inherit a finished request's context", async () => {
+    it("does not count reads that inherit a finished request's context", async () => {
       // A continuation registered inside a request keeps the request's async
       // context when it runs later — the runtime can hand that context to work
       // that starts long after the request finished (observed after a forced
@@ -328,7 +328,7 @@ describe("query-log", () => {
       expect(await afterRequest).toBe("ok"); // must not throw N+1
     });
 
-    test("notify mode reports the violation instead of throwing", async () => {
+    it("notify mode reports the violation instead of throwing", async () => {
       const errorSpy = stub(console, "error");
       setN1GuardNotifyOnly(true);
       try {
@@ -354,13 +354,13 @@ describe("query-log", () => {
       }
     };
 
-    test("allows exactly the Bunny subrequest limit", async () => {
+    it("allows exactly the Bunny subrequest limit", async () => {
       await withRequestContext(async () => {
         expect(() => countRoundTrips(BUNNY_SUBREQUEST_LIMIT)).not.toThrow();
       });
     });
 
-    test("blocks every call beyond the Bunny subrequest limit", async () => {
+    it("blocks every call beyond the Bunny subrequest limit", async () => {
       await withRequestContext(async () => {
         countRoundTrips(BUNNY_SUBREQUEST_LIMIT);
         expect(() => countDatabaseRoundTrip("call 51")).toThrow(
@@ -372,19 +372,19 @@ describe("query-log", () => {
       });
     });
 
-    test("starts a fresh count for each request", async () => {
+    it("starts a fresh count for each request", async () => {
       const fillBudget = (): void => countRoundTrips(BUNNY_SUBREQUEST_LIMIT);
       await withRequestContext(fillBudget);
-      await expect(withRequestContext(fillBudget)).resolves.toBeUndefined();
+      await expect(withRequestContext(fillBudget)).resolves.toBe(undefined);
     });
 
-    test("does not restrict database work outside a request", () => {
+    it("does not restrict database work outside a request", () => {
       expect(() =>
         countRoundTrips(BUNNY_SUBREQUEST_LIMIT + 1, "startup"),
       ).not.toThrow();
     });
 
-    test("counts database calls in the combined subrequest budget", () => {
+    it("counts database calls in the combined subrequest budget", () => {
       runWithSubrequestBudget(() => {
         countDatabaseRoundTrip("scheduled claim");
         expect(getSubrequestUsage()).toEqual({
@@ -395,7 +395,7 @@ describe("query-log", () => {
       });
     });
 
-    test("blocks a plain call once the subrequest allowance is spent", () => {
+    it("blocks a plain call once the subrequest allowance is spent", () => {
       // Enforcement is the default: only a caller that names its call as
       // cleanup (enforceBudget: false) gets past a spent allowance.
       runWithSubrequestBudget(() =>
@@ -415,7 +415,7 @@ describe("query-log", () => {
     beforeEach(() => setN1GuardNotifyOnly(null));
     afterEach(() => setN1GuardNotifyOnly(null));
 
-    test("allows up to the threshold of statements in a transaction", async () => {
+    it("allows up to the threshold of statements in a transaction", async () => {
       await withRequestContext(async () => {
         expect(() => {
           for (let i = 1; i <= TRANSACTION_ROUNDTRIP_THRESHOLD; i++) {
@@ -425,7 +425,7 @@ describe("query-log", () => {
       });
     });
 
-    test("throws when a transaction crosses the threshold", async () => {
+    it("throws when a transaction crosses the threshold", async () => {
       await withRequestContext(async () => {
         expect(() =>
           enforceTransactionRoundTripGuard(
@@ -438,7 +438,7 @@ describe("query-log", () => {
       });
     });
 
-    test("fires once: counts past the crossing point are a no-op", async () => {
+    it("fires once: counts past the crossing point are a no-op", async () => {
       await withRequestContext(async () => {
         expect(() =>
           enforceTransactionRoundTripGuard(
@@ -449,7 +449,7 @@ describe("query-log", () => {
       });
     });
 
-    test("does not enforce outside a request scope (migrations exempt)", () => {
+    it("does not enforce outside a request scope (migrations exempt)", () => {
       // No runWithQueryLogContext: a startup migration rebuilding a table in one
       // big transaction must not trip the guard.
       expect(() =>
@@ -460,7 +460,7 @@ describe("query-log", () => {
       ).not.toThrow();
     });
 
-    test("notify mode reports the violation instead of throwing", async () => {
+    it("notify mode reports the violation instead of throwing", async () => {
       const errorSpy = stub(console, "error");
       setN1GuardNotifyOnly(true);
       try {

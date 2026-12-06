@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { resolveRecipientEmails } from "#shared/bulk-email.ts";
 import {
@@ -64,7 +64,7 @@ const reaches = async (
   (await resolveRecipientEmails(target, await getTestPrivateKey())).toSorted();
 
 describeWithEnv("bulk-email listing-day target", { db: true }, () => {
-  test("parses a day from query and form fields", async () => {
+  it("parses a day from query and form fields", async () => {
     const listing = await createDailyTestListing({ name: "Term" });
     const expected = {
       day: MONDAY,
@@ -84,7 +84,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     ).resolves.toEqual(expected);
   });
 
-  test("round-trips through the query string it is linked by", async () => {
+  it("round-trips through the query string it is linked by", async () => {
     const listing = await createDailyTestListing({ name: "Term" });
     const target = {
       day: MONDAY,
@@ -97,7 +97,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     ).resolves.toEqual(target);
   });
 
-  test("a request that names no day is still the whole listing", async () => {
+  it("a request that names no day is still the whole listing", async () => {
     const listing = await createDailyTestListing({ name: "Term" });
     const expected = { kind: "listing", listingId: listing.id };
 
@@ -109,7 +109,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     ).resolves.toEqual(expected);
   });
 
-  test("refuses a day it cannot honour rather than reaching more people", async () => {
+  it("refuses a day it cannot honour rather than reaching more people", async () => {
     const listing = await createDailyTestListing({ name: "Term" });
     const id = String(listing.id);
 
@@ -137,7 +137,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("carries the listing and the day through the compose form", async () => {
+  it("carries the listing and the day through the compose form", async () => {
     const listing = await createDailyTestListing({ name: "Term" });
 
     expect(
@@ -155,7 +155,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     });
   });
 
-  test("names the listing and the day it is aimed at", async () => {
+  it("names the listing and the day it is aimed at", async () => {
     const listing = await createDailyTestListing({ name: "Term" });
 
     await expect(
@@ -168,7 +168,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     });
   });
 
-  test("names a day whose listing has since gone", async () => {
+  it("names a day whose listing has since gone", async () => {
     await expect(
       describeTarget(
         { day: MONDAY, kind: "listing-day", listingId: 999999 },
@@ -179,7 +179,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     });
   });
 
-  test("reaches the people booked on that day and nobody else", async () => {
+  it("reaches the people booked on that day and nobody else", async () => {
     const listing = await bookedOnTwoDays();
 
     expect(
@@ -191,7 +191,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     ).toEqual(["rachel@example.com"]);
   });
 
-  test("a booking covering several days answers to each of them", async () => {
+  it("a booking covering several days answers to each of them", async () => {
     const listing = await createDailyTestListing({ name: "Hall" });
     await bookDays(listing.id, "Priya", "priya@example.com", MONDAY, 3);
 
@@ -209,7 +209,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
     }
   });
 
-  test("the whole listing still reaches every day", async () => {
+  it("the whole listing still reaches every day", async () => {
     const listing = await bookedOnTwoDays();
 
     expect(await reaches({ kind: "listing", listingId: listing.id })).toEqual([

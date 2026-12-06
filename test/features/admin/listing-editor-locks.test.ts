@@ -2,7 +2,7 @@
  *  field box the writer's page hides is refused, whoever crafted it. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getStoredListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { buildUpdateListingResource } from "#routes/admin/listings-form.ts";
@@ -37,7 +37,7 @@ const readEdit = async (
 };
 
 describeWithEnv("listing editor field locks", { db: true }, () => {
-  test("an editor's form that sends the webhook or the bookable state is refused", async () => {
+  it("an editor's form that sends the webhook or the bookable state is refused", async () => {
     const refusal = { error: t("fields.validation.unshown_field"), ok: false };
     expect([
       await readEdit("editor", { webhookUrl: "https://attacker.example" }),
@@ -46,7 +46,7 @@ describeWithEnv("listing editor field locks", { db: true }, () => {
     ]).toEqual([refusal, refusal, refusal]);
   });
 
-  test("an owner's form sets the webhook, and no form ever reads the bookable state", async () => {
+  it("an owner's form sets the webhook, and no form ever reads the bookable state", async () => {
     const webhook = await readEdit("owner", {
       webhookUrl: "https://owner.example/hook",
     });

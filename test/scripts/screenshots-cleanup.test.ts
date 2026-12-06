@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withWholePaintGroups } from "#scripts/screenshots/layers.ts";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 
 describe("screenshot cleanup", () => {
-  test("removes the route when the document style cannot be added", async () => {
+  it("removes the route when the document style cannot be added", async () => {
     const styleError = new Error("style failed");
     let unroutes = 0;
     const page = {
@@ -21,7 +21,7 @@ describe("screenshot cleanup", () => {
     expect(unroutes).toBe(1);
   });
 
-  test("keeps the capture error when removing paint marks also fails", async () => {
+  it("keeps the capture error when removing paint marks also fails", async () => {
     const captureError = new Error("capture failed");
     const cleanupError = new Error("mark cleanup failed");
     let evaluations = 0;

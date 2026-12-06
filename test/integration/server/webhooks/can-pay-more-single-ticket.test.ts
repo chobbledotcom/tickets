@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
@@ -15,7 +15,7 @@ describeWithEnv(
   "server webhooks > can_pay_more (single-ticket)",
   { db: true },
   () => {
-    test("single-ticket can_pay_more accepts amount above minimum price", async () => {
+    it("single-ticket can_pay_more accepts amount above minimum price", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -45,7 +45,7 @@ describeWithEnv(
       await expectAttendeeWithPricePaid(listing.id, 2500);
     });
 
-    test("single-ticket can_pay_more keeps and refunds amount below minimum price", async () => {
+    it("single-ticket can_pay_more keeps and refunds amount below minimum price", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -81,7 +81,7 @@ describeWithEnv(
       );
     });
 
-    test("single-ticket can_pay_more keeps and refunds amount above maximum price", async () => {
+    it("single-ticket can_pay_more keeps and refunds amount above maximum price", async () => {
       await setupStripe();
 
       const listing = await createTestListing({

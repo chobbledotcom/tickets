@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { handleRequest } from "#routes";
@@ -32,7 +32,7 @@ const johnSession = (sessionId: string, items: string, amountTotal: number) =>
 
 describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
   describe("ticket purchase confirmation", () => {
-    test("an unsigned session for an unknown listing is ignored without refunding", async () => {
+    it("an unsigned session for an unknown listing is ignored without refunding", async () => {
       const { spy } = await import("@std/testing/mock");
       const { stripeApi } = await import("#shared/stripe.ts");
       await setupStripe();
@@ -64,7 +64,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("creates attendee and shows success when payment verified", async () => {
+    it("creates attendee and shows success when payment verified", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -152,7 +152,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         });
     };
 
-    test("a parent's thank-you URL survives a folded paid child (multi-listing)", async () => {
+    it("a parent's thank-you URL survives a folded paid child (multi-listing)", async () => {
       // A single parent with a configured thank_you_url folds a required paid
       // child, so the completed booking has TWO unique listing ids. The default
       // success rule drops thank_you_url for multi-listing orders; the explicit
@@ -175,7 +175,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("a parent's direct-render booking keeps its ticket URL on reload", async () => {
+    it("a parent's direct-render booking keeps its ticket URL on reload", async () => {
       // The explicit-thank-you (parent) booking renders the success page directly
       // from session_id (no token in the URL). Re-hitting the same provider
       // callback lands on the already-processed branch; the ticket token must be
@@ -212,7 +212,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("concurrent confirmation requests create one paid attendee", async () => {
+    it("concurrent confirmation requests create one paid attendee", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -283,7 +283,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("handles multiple quantity purchase", async () => {
+    it("handles multiple quantity purchase", async () => {
       await setupStripe();
 
       const listing = await createTestListing({

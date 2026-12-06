@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -34,7 +34,7 @@ import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
 
 describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   describe("CRUD", () => {
-    test("groups.table create, update, read, deleteById", async () => {
+    it("groups.table create, update, read, deleteById", async () => {
       const created = await createTestGroup({
         name: "DB Group",
         slug: "db-group",
@@ -56,7 +56,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(await records.groups.find(created.id)).toBeNull();
     });
 
-    test("getAllGroups returns decrypted groups ordered by id", async () => {
+    it("getAllGroups returns decrypted groups ordered by id", async () => {
       const g1 = await createTestGroup({ name: "Group A", slug: "group-a" });
       const g2 = await createTestGroup({ name: "Group B", slug: "group-b" });
       const allGroups = await groups.getAll();
@@ -67,7 +67,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(allGroups[1]?.name).toBe("Group B");
     });
 
-    test("getGroupBySlugIndex returns group or null", async () => {
+    it("getGroupBySlugIndex returns group or null", async () => {
       const group = await createTestGroup({
         name: "Index Group",
         slug: "idx-group",
@@ -78,7 +78,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(await getGroupBySlugIndex("missing")).toBeNull();
     });
 
-    test("isGroupSlugTaken checks both groups and listings", async () => {
+    it("isGroupSlugTaken checks both groups and listings", async () => {
       const groupSlug = "taken-by-group";
       const created = await createTestGroup({
         name: "Taken",
@@ -92,7 +92,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(await isGroupSlugTaken(listing.slug)).toBe(true);
     });
 
-    test("getListingsByGroupIds batches active members by group id", async () => {
+    it("getListingsByGroupIds batches active members by group id", async () => {
       const populated = await createTestGroup({
         name: "Populated",
         slug: "batch-populated",
@@ -135,7 +135,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(activeMember?.attendeeCount).toBe(3);
     });
 
-    test("getListingsByGroupIds maps a memberless group to an empty list", async () => {
+    it("getListingsByGroupIds maps a memberless group to an empty list", async () => {
       const bare = await createTestGroup({ name: "Bare", slug: "batch-bare" });
       const byGroup = await getListingsByGroupIds([bare.id], true);
       expect(byGroup.get(bare.id)).toEqual([]);
@@ -143,7 +143,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect((await getListingsByGroupIds([], true)).size).toBe(0);
     });
 
-    test("resetGroupListings removes every membership row", async () => {
+    it("resetGroupListings removes every membership row", async () => {
       const { group, listing } = await groupWithListing(
         { name: "Reset Group", slug: "reset-group" },
         "Reset Listing",
@@ -154,7 +154,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   });
 
   describe("getPackageDisplaysByIds", () => {
-    test("loads several package displays in one round trip", async () => {
+    it("loads several package displays in one round trip", async () => {
       const pkg = await createTestGroup({
         isPackage: true,
         name: "Bundle",
@@ -186,7 +186,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       );
     });
 
-    test("returns no displays when no ids are requested", async () => {
+    it("returns no displays when no ids are requested", async () => {
       const { roundTrips, value } = await runAndCountRoundTrips(() =>
         getPackageDisplaysByIds([]),
       );
@@ -195,7 +195,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(value).toEqual(new Map());
     });
 
-    test("does not query for standalone package markers", async () => {
+    it("does not query for standalone package markers", async () => {
       const { roundTrips, value } = await runAndCountRoundTrips(() =>
         getPackageDisplaysByIds([0, 0, -1]),
       );
@@ -204,7 +204,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(value).toEqual(new Map());
     });
 
-    test("reflects package changes after cache invalidation", async () => {
+    it("reflects package changes after cache invalidation", async () => {
       const pkg = await createTestGroup({
         isPackage: true,
         name: "Changed Bundle",
@@ -225,11 +225,11 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   });
 
   describe("anyListingInPackageGroup", () => {
-    test("is false for empty input (no query)", async () => {
+    it("is false for empty input (no query)", async () => {
       expect(await anyListingInPackageGroup([])).toBe(false);
     });
 
-    test("is true only for a member of a package group", async () => {
+    it("is true only for a member of a package group", async () => {
       const pkg = await createTestGroup({ isPackage: true, name: "Pkg" });
       const member = await createTestListing({ groupId: pkg.id, name: "Mem" });
       const regular = await createTestGroup({ name: "Reg" });
@@ -244,11 +244,11 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   });
 
   describe("anyHiddenPackageGroup", () => {
-    test("is false for empty input (no query)", async () => {
+    it("is false for empty input (no query)", async () => {
       expect(await anyHiddenPackageGroup([])).toBe(false);
     });
 
-    test("is true only for a package that hides its listings", async () => {
+    it("is true only for a package that hides its listings", async () => {
       const hidden = await createHiddenPackageGroup("Hidden Package Check");
       const plain = await createTestGroup({ name: "Plain Group Check" });
       // A package that shows its listings has nothing to conceal.
@@ -264,12 +264,12 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   });
 
   describe("getGroupPackagePricesByGroupIds", () => {
-    test("returns an empty map for no group ids (no query)", async () => {
+    it("returns an empty map for no group ids (no query)", async () => {
       const result = await getGroupPackagePricesByGroupIds([]);
       expect(result.size).toBe(0);
     });
 
-    test("groups membership rows by group id in one query", async () => {
+    it("groups membership rows by group id in one query", async () => {
       const a = await createTestGroup({
         isPackage: true,
         name: "A",
@@ -302,7 +302,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   });
 
   describe("package_price override states", () => {
-    test("stores null (no override), 0 (free), and a positive override distinctly", async () => {
+    it("stores null (no override), 0 (free), and a positive override distinctly", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Tri",

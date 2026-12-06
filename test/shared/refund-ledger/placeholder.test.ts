@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
 import { bookingEventGroup } from "#accounting/mappers.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -51,7 +51,7 @@ describeWithEnv("refund-ledger > recordPlaceholderRefund", { db: true }, () => {
     ]);
   };
 
-  test("records the cash round-trip with no sale leg, netting to zero", async () => {
+  it("records the cash round-trip with no sale leg, netting to zero", async () => {
     expect(
       await recordPlaceholderRefund(PLACEHOLDER, "price_changed", true),
     ).toEqual({ posted: true });
@@ -74,7 +74,7 @@ describeWithEnv("refund-ledger > recordPlaceholderRefund", { db: true }, () => {
     expect(balanceOf(attendeeAccount(PLACEHOLDER.attendeeId))(legs)).toBe(0);
   });
 
-  test("posts only the payment when no refund completed", async () => {
+  it("posts only the payment when no refund completed", async () => {
     expect(
       await recordPlaceholderRefund(PLACEHOLDER, "charge_mismatch", false),
     ).toEqual({ posted: true });
@@ -87,7 +87,7 @@ describeWithEnv("refund-ledger > recordPlaceholderRefund", { db: true }, () => {
     );
   });
 
-  test("rolls back the payment when the refund reference conflicts", async () => {
+  it("rolls back the payment when the refund reference conflicts", async () => {
     await blockLeg("refund-blocker", await refundReference());
 
     expect(
@@ -104,7 +104,7 @@ describeWithEnv("refund-ledger > recordPlaceholderRefund", { db: true }, () => {
     assertStringIncludes(errors.lastMessage() ?? "", "attendee=7");
   });
 
-  test("logs and does not throw when the payment reference conflicts", async () => {
+  it("logs and does not throw when the payment reference conflicts", async () => {
     await blockLeg("payment-blocker", await paymentReference());
     expect(
       await recordPlaceholderRefund(PLACEHOLDER, "sold_out", true),
@@ -112,7 +112,7 @@ describeWithEnv("refund-ledger > recordPlaceholderRefund", { db: true }, () => {
     assertStringIncludes(errors.lastMessage() ?? "", "E_LEDGER_POST");
   });
 
-  test("reports a payment-only conflict as not posted", async () => {
+  it("reports a payment-only conflict as not posted", async () => {
     await blockLeg("payment-only-blocker", await paymentReference());
     expect(
       await recordPlaceholderRefund(PLACEHOLDER, "charge_mismatch", false),

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { execute } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -247,7 +247,7 @@ describeWithEnv(
   },
   () => {
     for (const [name, arrange, blob, fragment] of REFUSED_IMPORTS) {
-      test(name, async () => {
+      it(name, async () => {
         await arrange();
         const result = await importCatalog({ ...blob, version: 1 });
         if (result.ok) throw new Error(`${name}: the import was accepted`);
@@ -255,7 +255,7 @@ describeWithEnv(
       });
     }
 
-    test("strips webhook URL and use-defaults for an editor import", async () => {
+    it("strips webhook URL and use-defaults for an editor import", async () => {
       const imported = await importedListing(
         await editorExportCopy(),
         "editor",
@@ -263,7 +263,7 @@ describeWithEnv(
       expect([imported.webhookUrl, imported.useDefaults]).toEqual(["", false]);
     });
 
-    test("keeps the webhook URL for a non-editor import", async () => {
+    it("keeps the webhook URL for a non-editor import", async () => {
       const imported = await importedListing(
         {
           kind: "listing",
@@ -279,24 +279,24 @@ describeWithEnv(
       expect(imported.webhookUrl).toBe("https://example.com/hook");
     });
 
-    test("refuses a built-site plan listing whatever the builder configuration", async () => {
+    it("refuses a built-site plan listing whatever the builder configuration", async () => {
       await expectPlanImportRefused("No Builder");
       using _builderOn = withEnv({ CAN_BUILD_SITES: "true" });
       await expectPlanImportRefused("Builder On");
     });
 
-    test("clears uses-logistics when logistics is disabled", async () => {
+    it("clears uses-logistics when logistics is disabled", async () => {
       await expect(importLogisticsListing("Logi Off")).rejects.toThrow(
         "usesLogistics needs logistics turned on",
       );
     });
 
-    test("keeps uses-logistics when logistics is enabled", async () => {
+    it("keeps uses-logistics when logistics is enabled", async () => {
       settings.setForTest(featureSetting("logistics"));
       expect(await importLogisticsListing("Logi On")).toBe(true);
     });
 
-    test("refuses package overrides for a non-package group membership", async () => {
+    it("refuses package overrides for a non-package group membership", async () => {
       await createTestGroup({ name: "Regular Group" });
       const message = importRefusal(
         await importCatalog({
@@ -314,7 +314,7 @@ describeWithEnv(
       ]);
     });
 
-    test("refuses member overrides when importing a non-package group", async () => {
+    it("refuses member overrides when importing a non-package group", async () => {
       await createTestListing({ name: "Plain Member", unitPrice: 800 });
       const message = importRefusal(
         await importCatalog({
@@ -332,7 +332,7 @@ describeWithEnv(
       ]);
     });
 
-    test("refuses to export a stored day price above the listing duration", async () => {
+    it("refuses to export a stored day price above the listing duration", async () => {
       // A stored row can hold a price the form never reads, because the admin
       // API does not bound day prices by the duration. The export refuses it
       // with a message that names the field, rather than shipping a blob the
@@ -357,7 +357,7 @@ describeWithEnv(
       }
     });
 
-    test("imports a plain membership in a group that is not a package", async () => {
+    it("imports a plain membership in a group that is not a package", async () => {
       const group = await createTestGroup({ name: "Plain Group" });
       const result = await importCatalog({
         groups: [{ group: "Plain Group" }],
@@ -373,7 +373,7 @@ describeWithEnv(
       expect(row.quantity).toBe(1);
     });
 
-    test("imports a listing with many parents in one batched insert", async () => {
+    it("imports a listing with many parents in one batched insert", async () => {
       // More parents than the per-request N+1 guard (25) and the transaction
       // round-trip cap (~30) would allow one query/insert each — proves the
       // batched nested-parent check and the set-wise edge insert.
@@ -399,7 +399,7 @@ describeWithEnv(
       ).toBe(30);
     });
 
-    test("imports a listing that belongs to many groups", async () => {
+    it("imports a listing that belongs to many groups", async () => {
       // More groups than the per-request N+1 guard (25) would allow one
       // compatibility SELECT each — proves group-compat validation batch-loads the
       // siblings for every referenced group instead of one query per group. Insert
@@ -421,7 +421,7 @@ describeWithEnv(
       ).toBe(30);
     });
 
-    test("imports a child listing that also belongs to a regular group", async () => {
+    it("imports a child listing that also belongs to a regular group", async () => {
       // A child (has a parent) that joins a non-package group exercises the
       // package-membership guard over a real, non-package group set — it must find
       // no package and let the parent edge through.
@@ -443,7 +443,7 @@ describeWithEnv(
       ).toBe(1);
     });
 
-    test("hides the webhook URL from an editor export", async () => {
+    it("hides the webhook URL from an editor export", async () => {
       const listing = await createTestListing({
         name: "Hooked",
         webhookUrl: "https://example.com/hook",
@@ -459,7 +459,7 @@ describeWithEnv(
       expect(ownerBlob.listing.webhookUrl).toBe("https://example.com/hook");
     });
 
-    test("batches many memberships into at most two statements", async () => {
+    it("batches many memberships into at most two statements", async () => {
       // The interactive transaction caps at 30 statements, so a large group's
       // memberships must not be one statement each. membershipStatements collapses
       // them into one group_listings insert plus one group_day insert.

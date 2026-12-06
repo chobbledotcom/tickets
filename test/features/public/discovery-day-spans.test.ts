@@ -3,7 +3,7 @@
  *  capacity-side suites live in discovery.test.ts; these tests own the daily
  *  span, weekday, and static-cap cases. */
 
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import {
@@ -17,7 +17,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("public listing cards (/listings)", () => {
-      test("a daily parent + daily child sharing a 1-cap group is sold out date-less (static cap)", async () => {
+      it("a daily parent + daily child sharing a 1-cap group is sold out date-less (static cap)", async () => {
         // A daily child's per-date group-remaining is unknown without a
         // submitted date, so the dynamic combined-demand check cannot see the
         // shortage. But a group whose STATIC cap is below the parent+child
@@ -32,7 +32,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a daily parent + daily child sharing a 2-cap group stays bookable date-less", async () => {
+      it("a daily parent + daily child sharing a 2-cap group stays bookable date-less", async () => {
         // Static cap 2 meets the parent+child minimum; a daily child's per-date
         // remaining is deferred to the submit fold — so discovery keeps the Book
         // link rather than over-suppressing on a group that can hold the pair.
@@ -44,7 +44,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("a daily parent + daily child in a 4-cap group below a minimum of three are sold out", async () => {
+      it("a daily parent + daily child in a 4-cap group below a minimum of three are sold out", async () => {
         // Both members count per date, so the date-less remaining map carries
         // no entry for their group and the allocation sees no pool. The static
         // cap (4) is the date-independent fact the pair check reads, and the
@@ -66,7 +66,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a customisable parent offering only a 2-day span is sold out when its child serves no 2-day run", async () => {
+      it("a customisable parent offering only a 2-day span is sold out when its child serves no 2-day run", async () => {
         // The parent is CUSTOMISABLE but only prices a 2-day booking, so it has
         // NO one-day option. Its only child is a daily add-on bookable on
         // Mondays alone — it has a one-day Monday start but no Mon–Tue run. A
@@ -87,7 +87,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a fixed one-day child under a 2-day-only parent is sold out", async () => {
+      it("a fixed one-day child under a 2-day-only parent is sold out", async () => {
         // The parent is CUSTOMISABLE but only prices a 2-day booking, so the
         // form books one 2-day span. The child is a FIXED one-day daily
         // listing, and the fold serves a fixed child only its own span —
@@ -108,7 +108,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a customisable 2-day parent stays bookable when its child serves the 2-day run", async () => {
+      it("a customisable 2-day parent stays bookable when its child serves the 2-day run", async () => {
         // Same 2-day-only customisable parent, but the child is a
         // CUSTOMISABLE daily listing priced for the 2-day span, so the count
         // the form books is one the child serves and the run its calendar
@@ -134,7 +134,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("a fixed multi-day daily parent whose only child can't fit the span is sold out", async () => {
+      it("a fixed multi-day daily parent whose only child can't fit the span is sold out", async () => {
         // The parent is a FIXED 3-day daily listing, so its children inherit a
         // 3-day span at the till. Its only child is a customisable daily add-on
         // that can be booked single days but never a 3-consecutive-day run (only
@@ -146,14 +146,14 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a fixed multi-day daily parent whose child can fit the span is advertised", async () => {
+      it("a fixed multi-day daily parent whose child can fit the span is advertised", async () => {
         // Same fixed 3-day parent, but the child can be booked any weekday, so a
         // Mon–Wed 3-day run is valid — the parent keeps its Book link.
         const { parent } = await makeThreeDayParent();
         await assertBookable(parent.slug);
       });
 
-      test("a daily parent whose only child has disjoint bookable weekdays is sold out", async () => {
+      it("a daily parent whose only child has disjoint bookable weekdays is sold out", async () => {
         // Both are single-day daily listings, but the parent is bookable only on
         // Mondays and its only child only on Tuesdays. The child has a bookable
         // start on its own calendar (Tuesday), so a child-calendar-only check
@@ -177,7 +177,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("a daily parent whose child shares a bookable weekday stays advertised", async () => {
+      it("a daily parent whose child shares a bookable weekday stays advertised", async () => {
         // The child is bookable on a weekday the parent also offers (Monday), so
         // there is an overlapping date the gate can serve — the parent keeps its
         // Book link (the overlap is satisfied, not over-eager).
@@ -198,7 +198,7 @@ describeWithEnv(
         await assertBookable(parent.slug);
       });
 
-      test("two children that need different day counts do not sum on one date", async () => {
+      it("two children that need different day counts do not sum on one date", async () => {
         // The parent's form books ONE day count, and the fold serves only the
         // children that support that exact span. The one-day child holds two
         // places and the three-day child holds two, so no single day count
@@ -235,7 +235,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("two children that serve the minimum on different dates do not sum", async () => {
+      it("two children that serve the minimum on different dates do not sum", async () => {
         // The parent sells at least three per purchase. Each child offers two
         // units, but only on its own weekday: no single date carries three
         // child units, so summing the two ceilings (four) would advertise a
@@ -266,7 +266,7 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
-      test("two children that serve the minimum together on one date stay advertised", async () => {
+      it("two children that serve the minimum together on one date stay advertised", async () => {
         // Both children fold on the parent's Monday: two units each make four,
         // which covers the minimum of three on one date, so the parent keeps
         // its Book link.

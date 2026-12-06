@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isBulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 
 describe("bulk email targets", () => {
-  test("accepts every target kind", () => {
+  it("accepts every target kind", () => {
     expect(isBulkEmailTarget({ audience: "active", kind: "audience" })).toBe(
       true,
     );
@@ -18,7 +18,7 @@ describe("bulk email targets", () => {
     expect(isBulkEmailTarget({ kind: "attendee", token: "tok123" })).toBe(true);
   });
 
-  test("rejects incomplete and invalid targets", () => {
+  it("rejects incomplete and invalid targets", () => {
     for (const target of [
       { audience: "bogus", kind: "audience" },
       { kind: "audience" },

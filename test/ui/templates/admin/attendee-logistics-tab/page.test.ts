@@ -8,7 +8,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { updateListing } from "#db/listings/records.ts";
@@ -35,7 +35,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("attendee Logistics tab (GET)", { db: true }, () => {
-  test("renders the address form, pin inputs, and a hidden map when unpinned", async () => {
+  it("renders the address form, pin inputs, and a hidden map when unpinned", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Tab Person", [{ listingId: listing.id }]);
     const html = await logisticsTabHtml(id);
@@ -48,7 +48,7 @@ describeWithEnv("attendee Logistics tab (GET)", { db: true }, () => {
     ]);
   });
 
-  test("the tab strip links to the Logistics tab", async () => {
+  it("the tab strip links to the Logistics tab", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Strip Person", [{ listingId: listing.id }]);
     const html = await logisticsTabHtml(id);
@@ -60,7 +60,7 @@ describeWithEnv("attendee Logistics tab (GET)", { db: true }, () => {
 });
 
 describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
-  test("saves the address and pin, preserving the rest of the PII blob", async () => {
+  it("saves the address and pin, preserving the rest of the PII blob", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const result = await attendeesApi.createAttendeeAtomic({
       bookings: [{ listingId: listing.id }],
@@ -96,7 +96,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     expect(saved.ticket_token).toBe(created.ticket_token);
   });
 
-  test("a pinned attendee renders the pin values and a visible map", async () => {
+  it("a pinned attendee renders the pin values and a visible map", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Visible Map", [{ listingId: listing.id }]);
     await adminFormPost(`/admin/attendees/${id}/logistics`, {
@@ -111,7 +111,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     assertStringIncludes(html, "data-logistics-map");
   });
 
-  test("blank coordinates clear the pin", async () => {
+  it("blank coordinates clear the pin", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Unpin", [{ listingId: listing.id }]);
     await adminFormPost(`/admin/attendees/${id}/logistics`, {
@@ -131,7 +131,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     expect(saved.lng).toBe("");
   });
 
-  test("an invalid pair re-renders at 400 with the error and saves nothing", async () => {
+  it("an invalid pair re-renders at 400 with the error and saves nothing", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Bad Pin", [{ listingId: listing.id }]);
 
@@ -152,7 +152,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     expect(saved.lat).toBe("");
   });
 
-  test("an over-long address re-renders at 400 with the address error", async () => {
+  it("an over-long address re-renders at 400 with the address error", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Long Address", [{ listingId: listing.id }]);
 
@@ -168,7 +168,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     assertStringIncludes(await response.text(), "250");
   });
 
-  test("saves the start/end selectors for a delivered listing", async () => {
+  it("saves the start/end selectors for a delivered listing", async () => {
     const { id, listing, van } = await deliveredListingSetup(
       "Tab Van",
       "Legs Person",
@@ -194,7 +194,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     });
   });
 
-  test("stored assignments survive a save while the selectors are not shown", async () => {
+  it("stored assignments survive a save while the selectors are not shown", async () => {
     settings.setForTest(featureSetting("logistics"));
     const listing = await createTestListing({ maxAttendees: 10 });
     await updateListing(listing.id, { usesLogistics: true });

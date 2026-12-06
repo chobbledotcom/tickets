@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   findRedundantArg,
   type Site,
@@ -12,21 +12,21 @@ describe("findRedundantArg", () => {
     line,
   });
 
-  test("ignores built-in callees like padStart", () => {
+  it("ignores built-in callees like padStart", () => {
     const sites = [site(["2", "'0'"]), site(["2", "'0'"]), site(["2", "'0'"])];
     expect(findRedundantArg("padStart", sites)).toBe(null);
   });
 
-  test("ignores the built-in at(-1) last-element idiom", () => {
+  it("ignores the built-in at(-1) last-element idiom", () => {
     const sites = [site(["-1"]), site(["-1"]), site(["-1"])];
     expect(findRedundantArg("at", sites)).toBe(null);
   });
 
-  test("ignores callees with fewer than three call sites", () => {
+  it("ignores callees with fewer than three call sites", () => {
     expect(findRedundantArg("foo", [site(["1"]), site(["1"])])).toBe(null);
   });
 
-  test("flags a position that is always the same constant", () => {
+  it("flags a position that is always the same constant", () => {
     const sites = [
       site(["1"], 10, "a.ts"),
       site(["1"], 20, "b.ts"),
@@ -37,22 +37,22 @@ describe("findRedundantArg", () => {
     );
   });
 
-  test("respects the allowed-constant-args list (parseInt radix)", () => {
+  it("respects the allowed-constant-args list (parseInt radix)", () => {
     const sites = [site(["x", "10"]), site(["y", "10"]), site(["z", "10"])];
     expect(findRedundantArg("parseInt", sites)).toBe(null);
   });
 
-  test("does not flag a position holding non-literal arguments", () => {
+  it("does not flag a position holding non-literal arguments", () => {
     const sites = [site(["a"]), site(["b"]), site(["c"])];
     expect(findRedundantArg("foo", sites)).toBe(null);
   });
 
-  test("does not flag constants that differ across call sites", () => {
+  it("does not flag constants that differ across call sites", () => {
     const sites = [site(["1"]), site(["2"]), site(["3"])];
     expect(findRedundantArg("foo", sites)).toBe(null);
   });
 
-  test("checks later positions when an earlier one varies", () => {
+  it("checks later positions when an earlier one varies", () => {
     const sites = [
       site(["a", "9"], 1, "a.ts"),
       site(["b", "9"], 2, "a.ts"),
@@ -63,7 +63,7 @@ describe("findRedundantArg", () => {
     );
   });
 
-  test("only inspects positions present in every call site", () => {
+  it("only inspects positions present in every call site", () => {
     // Shared arity is 1 (the second site stops after arg #0), so the constant
     // `"9"` at position #1 of the two wider sites is never inspected. Position
     // #0 varies across all three sites, so nothing is flagged — proving a
@@ -73,7 +73,7 @@ describe("findRedundantArg", () => {
     expect(findRedundantArg("foo", sites)).toBe(null);
   });
 
-  test("appends an ellipsis when there are more than four call sites", () => {
+  it("appends an ellipsis when there are more than four call sites", () => {
     const sites = [
       site(["1"], 1, "f1.ts"),
       site(["1"], 1, "f2.ts"),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { listingChildren } from "#db/listing-parents.ts";
 import { handleRequest } from "#routes";
@@ -19,7 +19,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("package child configuration drift", { db: true }, () => {
-  test("a child edge removed mid-checkout refunds instead of booking a stale bundle", async () => {
+  it("a child edge removed mid-checkout refunds instead of booking a stale bundle", async () => {
     await setupStripe();
     const { child, group, other, parent } = await packageWithChild(
       "Drift Kit",
@@ -51,7 +51,7 @@ describeWithEnv("package child configuration drift", { db: true }, () => {
     expect(await bookingRows(parent.id)).toHaveLength(0);
   });
 
-  test("a child edge added mid-checkout refunds instead of booking without the add-on", async () => {
+  it("a child edge added mid-checkout refunds instead of booking without the add-on", async () => {
     await setupStripe();
     const group = await createTestGroup({ isPackage: true, name: "Grown Kit" });
     const member = await createTestListing({

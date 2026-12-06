@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { hashPassword, hmacHash } from "#crypto/hashing.ts";
 import { execute, getDb } from "#db/client.ts";
@@ -28,7 +28,7 @@ import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("users CRUD", () => {
-    test("reads authentication fields fresh for every authorization", async () => {
+    it("reads authentication fields fresh for every authorization", async () => {
       const queries: string[] = [];
       const restore = recordQueries(queries);
       try {
@@ -52,7 +52,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       ]);
     });
 
-    test("createTestDbWithSetup creates the owner user", async () => {
+    it("createTestDbWithSetup creates the owner user", async () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(user).not.toBeNull();
       expect(user!.id).toBe(1);
@@ -65,18 +65,18 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(username).toBe(TEST_ADMIN_USERNAME);
     });
 
-    test("verifyUserPassword returns hash for correct password", () =>
+    it("verifyUserPassword returns hash for correct password", () =>
       assertAdminPasswordVerifies());
 
-    test("verifyUserPassword returns null for wrong password", () =>
+    it("verifyUserPassword returns null for wrong password", () =>
       assertAdminPasswordRejects());
 
-    test("getUserByUsername returns null for nonexistent user", async () => {
+    it("getUserByUsername returns null for nonexistent user", async () => {
       const user = await getUserByUsername("nonexistent");
       expect(user).toBeNull();
     });
 
-    test("getAllUsers returns all users", async () => {
+    it("getAllUsers returns all users", async () => {
       const users = await getAllUsers();
       expect(users.length).toBe(1);
       expect(users[0]!.id).toBe(1);
@@ -84,7 +84,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("invited users", () => {
-    test("createInvitedUser creates user with invite code", async () => {
+    it("createInvitedUser creates user with invite code", async () => {
       const inviteHash = await hashPassword("invite123");
       const expiry = new Date(Date.now() + 86400000).toISOString();
 
@@ -106,7 +106,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(username).toBe("invitee");
     });
 
-    test("isInviteValid returns true for valid invite", async () => {
+    it("isInviteValid returns true for valid invite", async () => {
       const expiry = new Date(Date.now() + 86400000).toISOString();
       const user = await createInvitedUser(
         "invitee",
@@ -119,7 +119,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(valid).toBe(true);
     });
 
-    test("isInviteValid returns false for expired invite", async () => {
+    it("isInviteValid returns false for expired invite", async () => {
       const expiry = new Date(Date.now() - 1000).toISOString();
       const user = await createInvitedUser(
         "expired-user",
@@ -134,7 +134,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("isInviteExpired", () => {
-    test("returns true for expired invite", async () => {
+    it("returns true for expired invite", async () => {
       const expiry = new Date(Date.now() - 1000).toISOString();
       const user = await createInvitedUser(
         "expired-check",
@@ -146,7 +146,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(await isInviteExpired(user)).toBe(true);
     });
 
-    test("returns false for valid invite", async () => {
+    it("returns false for valid invite", async () => {
       const expiry = new Date(Date.now() + 86400000).toISOString();
       const user = await createInvitedUser(
         "valid-check",
@@ -158,14 +158,14 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(await isInviteExpired(user)).toBe(false);
     });
 
-    test("returns false for user without invite code", async () => {
+    it("returns false for user without invite code", async () => {
       const owner = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(await isInviteExpired(owner!)).toBe(false);
     });
   });
 
   describe("db/users.ts edge cases", () => {
-    test("verifyUserPassword returns null when user has empty password_hash", async () => {
+    it("verifyUserPassword returns null when user has empty password_hash", async () => {
       const user = await createInvitedUser(
         "nopwd",
         "manager",
@@ -176,13 +176,13 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(result).toBeNull();
     });
 
-    test("isInviteValid returns false when invite_code_hash is null", async () => {
+    it("isInviteValid returns false when invite_code_hash is null", async () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       const valid = await isInviteValid(user!);
       expect(valid).toBe(false);
     });
 
-    test("isInviteValid returns false when invite was already used (empty decrypted hash)", async () => {
+    it("isInviteValid returns false when invite was already used (empty decrypted hash)", async () => {
       const expiry = new Date(Date.now() + 86400000).toISOString();
       const user = await createInvitedUser(
         "used-invite",
@@ -202,7 +202,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(valid).toBe(false);
     });
 
-    test("isInviteValid returns false when invite_expiry is null", async () => {
+    it("isInviteValid returns false when invite_expiry is null", async () => {
       const usernameIdx = await hmacHash("no-expiry-user");
       await getDb().execute(
         insertInto(tables.users, {
@@ -222,7 +222,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(valid).toBe(false);
     });
 
-    test("decryptAdminLevel throws when admin_level decrypts to invalid value", async () => {
+    it("decryptAdminLevel throws when admin_level decrypts to invalid value", async () => {
       const usernameIdx = await hmacHash("badlevel-user");
       await getDb().execute(
         insertInto(tables.users, {
@@ -243,7 +243,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("isInviteValid returns false when invite_expiry decrypts to empty string", async () => {
+    it("isInviteValid returns false when invite_expiry decrypts to empty string", async () => {
       const usernameIdx = await hmacHash("empty-expiry-user");
       await getDb().execute(
         insertInto(tables.users, {

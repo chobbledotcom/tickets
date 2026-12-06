@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
@@ -75,7 +75,7 @@ describeWithEnv(
   },
   () => {
     describe("POST /admin/listing (stray image upload field)", () => {
-      test("ignores image when creating a new listing", async () => {
+      it("ignores image when creating a new listing", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 
@@ -91,13 +91,13 @@ describeWithEnv(
               name: "photo.png",
             },
           );
-          expect(created).not.toBeUndefined();
+          expect(created).not.toBe(undefined);
           expect(created?.imageUrl).toBe("");
           expect(created?.imageThumbUrl).toBe("");
         });
       });
 
-      test("does not validate ignored image field when creating listing", async () => {
+      it("does not validate ignored image field when creating listing", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 
@@ -113,14 +113,14 @@ describeWithEnv(
               name: "test.pdf",
             },
           );
-          expect(created).not.toBeUndefined();
+          expect(created).not.toBe(undefined);
           expect(created?.imageUrl).toBe("");
         });
       });
     });
 
     describe("POST /admin/listing (attachment upload via create form)", () => {
-      test("uploads attachment when creating a new listing", async () => {
+      it("uploads attachment when creating a new listing", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
 

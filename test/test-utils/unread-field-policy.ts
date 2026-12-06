@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type FindingIdentity,
   findingIdentityKey,
@@ -22,7 +22,7 @@ export const testRefusedEntries = (
   cases: readonly [name: string, changed: object, message: string][],
 ): void => {
   for (const [name, changed, message] of cases) {
-    test(`refuses ${name}`, () => {
+    it(`refuses ${name}`, () => {
       expect(() =>
         parse({ "src/shared/api.ts": [{ ...entry, ...changed }] }),
       ).toThrow(`src/shared/api.ts / 0 / ${message}`);

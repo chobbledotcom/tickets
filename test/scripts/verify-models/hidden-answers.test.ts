@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { observeHiddenAnswers } from "#scripts/verify-models/hidden-answers.ts";
 import { registeredModel } from "./registered-model.ts";
 
@@ -9,7 +9,7 @@ const [bookedDeleteData, staleSnapshotDeleteData, missedHiddenWarningData] =
   controls.map((control) => control.data);
 
 describe("hidden answers model producer", () => {
-  test("observes every state and snapshot with consistent warning and delete outcomes", async () => {
+  it("observes every state and snapshot with consistent warning and delete outcomes", async () => {
     const { deleteFacts, warningFacts } = await observeHiddenAnswers();
 
     expect(warningFacts).toHaveLength(12);
@@ -60,7 +60,7 @@ describe("hidden answers model producer", () => {
     }
   });
 
-  test("emits the HiddenAnswersData TLA module and distinct negative controls", async () => {
+  it("emits the HiddenAnswersData TLA module and distinct negative controls", async () => {
     const clean = await hiddenAnswersModelData();
     const booked = await bookedDeleteData!();
     const stale = await staleSnapshotDeleteData!();

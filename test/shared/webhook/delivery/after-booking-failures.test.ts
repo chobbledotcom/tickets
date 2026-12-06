@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   builtSites,
@@ -32,7 +32,7 @@ const loggedIncident = (
   );
 
 describeWithEnv("registration follow-up failures", { db: true }, () => {
-  test("reports an assignment arm that throws after a booking", async () => {
+  it("reports an assignment arm that throws after a booking", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     // The hidden monthly tier the assignment's validation gate requires.
     await createTestListing({
@@ -71,7 +71,7 @@ describeWithEnv("registration follow-up failures", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("reports a renewal arm that throws after a booking", async () => {
+  it("reports a renewal arm that throws after a booking", async () => {
     await insertBuiltSite("Renewable", "renew.test", "", "", false, "77");
     const site = (await builtSites.getAll()).find(
       ({ name }) => name === "Renewable",

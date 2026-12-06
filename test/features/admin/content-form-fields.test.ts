@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   contentSlugField,
   defineContentForms,
@@ -20,7 +20,7 @@ const forms = defineContentForms({
 });
 
 describe("content form fields", () => {
-  test("the create form asks for name, slug, SEO meta, extras, then content", () => {
+  it("the create form asks for name, slug, SEO meta, extras, then content", () => {
     expect(forms.createForm.fields.map((f) => f.name)).toEqual([
       "name",
       "slug",
@@ -31,7 +31,7 @@ describe("content form fields", () => {
     ]);
   });
 
-  test("the name field is required text capped at the declared name limit", () => {
+  it("the name field is required text capped at the declared name limit", () => {
     const name = forms.createForm.fields[0];
     expect(JSON.parse(JSON.stringify(name))).toEqual({
       label: "Thing name",
@@ -42,7 +42,7 @@ describe("content form fields", () => {
     });
   });
 
-  test("the SEO Title and SEO Description fields keep their declared caps", () => {
+  it("the SEO Title and SEO Description fields keep their declared caps", () => {
     const byName = new Map(forms.createForm.fields.map((f) => [f.name, f]));
     expect(byName.get("metaTitle")).toMatchObject({
       maxlength: 64,
@@ -54,7 +54,7 @@ describe("content form fields", () => {
     });
   });
 
-  test("the content field is a markdown textarea with the declared content cap", () => {
+  it("the content field is a markdown textarea with the declared content cap", () => {
     const content = forms.createForm.fields.at(-1);
     expect(content).toMatchObject({
       markdown: true,
@@ -64,7 +64,7 @@ describe("content form fields", () => {
     });
   });
 
-  test("only the edit form's slug links to the public page", () => {
+  it("only the edit form's slug links to the public page", () => {
     const createSlug = forms.createForm.fields[1] as {
       publicLinkPath?: (slug: string) => string;
     };
@@ -75,7 +75,7 @@ describe("content form fields", () => {
     expect(editSlug.publicLinkPath?.("abc")).toBe("/thing/abc");
   });
 
-  test("seoContentInput maps the form values to the input columns", () => {
+  it("seoContentInput maps the form values to the input columns", () => {
     expect(
       seoContentInput({
         content: "Body",

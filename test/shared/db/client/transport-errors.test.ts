@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { execute, setDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -37,7 +37,7 @@ describe("db > client transport retry", () => {
 
   afterEach(() => setDb(null));
 
-  test("a read whose connection closes before the answer retries and returns rows", async () => {
+  it("a read whose connection closes before the answer retries and returns rows", async () => {
     let attempts = 0;
     setDb(
       stubClient({
@@ -54,7 +54,7 @@ describe("db > client transport retry", () => {
     expect(result.rows.map((row) => ({ ok: row.ok }))).toEqual([{ ok: 1 }]);
   });
 
-  test("a write that cannot connect once retries a single time and completes", async () => {
+  it("a write that cannot connect once retries a single time and completes", async () => {
     let attempts = 0;
     setDb(
       stubClient({
@@ -75,7 +75,7 @@ describe("db > client transport retry", () => {
     expect(result.rowsAffected).toBe(0);
   });
 
-  test("a Connect failure earns its single retry on a read and on a write, never the ladder", async () => {
+  it("a Connect failure earns its single retry on a read and on a write, never the ladder", async () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
@@ -128,7 +128,7 @@ describe("db > client transport retry", () => {
       title: "a TypeError without a transport marker fails at once on a write",
     },
   ]) {
-    test(title, async () => {
+    it(title, async () => {
       let attempts = 0;
       setDb(
         stubClient({

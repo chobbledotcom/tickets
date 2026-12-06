@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type Alias,
   bestSpelling,
@@ -23,7 +23,7 @@ const expectSpellings = (
   cases: readonly SpellingCase[],
 ): void => {
   for (const [name, aliases, given, expected] of cases) {
-    test(name, () => {
+    it(name, () => {
       expect(read(aliases, given)).toBe(expected);
     });
   }
@@ -121,7 +121,7 @@ describe("bestSpelling", () => {
 });
 
 describe("formatIssue", () => {
-  test("names the file and line before the message", () => {
+  it("names the file and line before the message", () => {
     expect(formatIssue("src/a.ts", { line: 7, message: "went wrong" })).toBe(
       "src/a.ts:7 went wrong",
     );

@@ -1,17 +1,17 @@
 import { assert } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { assertAdminHtml, expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("integration: header image in layout", { db: true }, () => {
-  test("no header image rendered by default", async () => {
+  it("no header image rendered by default", async () => {
     const html = await assertAdminHtml("/admin/settings");
     assert(!html.includes('class="header-image"'));
   });
 
-  test("header image rendered in page when set via DB", async () => {
+  it("header image rendered in page when set via DB", async () => {
     await settings.update.headerImageUrl("my-header.jpg");
 
     const response = await adminGet("/admin/settings");
@@ -23,7 +23,7 @@ describeWithEnv("integration: header image in layout", { db: true }, () => {
     );
   });
 
-  test("header image removed from page after clearing", async () => {
+  it("header image removed from page after clearing", async () => {
     await settings.update.headerImageUrl("temp-header.jpg");
     await settings.update.headerImageUrl("");
 

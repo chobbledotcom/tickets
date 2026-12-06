@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestBuiltSite,
@@ -16,7 +16,7 @@ describeWithEnv(
     env: { CAN_BUILD_SITES: "true" },
   },
   () => {
-    test("orders by read-only deadline with the address's sort, undated last", async () => {
+    it("orders by read-only deadline with the address's sort, undated last", async () => {
       const later = await createTestBuiltSite({ name: "Later" });
       const sooner = await createTestBuiltSite({ name: "Sooner" });
       await createTestBuiltSite({ name: "Undated" });
@@ -33,7 +33,7 @@ describeWithEnv(
       expect(body.indexOf("Later")).toBeLessThan(body.indexOf("Undated"));
     });
 
-    test("falls back to name order for an unknown sort", async () => {
+    it("falls back to name order for an unknown sort", async () => {
       await createTestBuiltSite({ name: "Zulu" });
       await createTestBuiltSite({ name: "Alpha" });
       const response = await adminGet("/admin/built-sites?sort=nonsense");

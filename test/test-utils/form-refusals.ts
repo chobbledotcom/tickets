@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectErrorFlash } from "#test-utils/assertions.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -10,7 +10,7 @@ export const testRejectsEmptyField = (
   path: string,
   body: Record<string, string>,
 ): void => {
-  test(name, async () => {
+  it(name, async () => {
     const { response } = await adminFormPost(path, body);
     expectErrorFlash(response, "required");
   });

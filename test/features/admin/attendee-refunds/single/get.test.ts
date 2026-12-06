@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   setBookingLineQuantity,
   setupRefundTest,
@@ -14,13 +14,13 @@ import { setupListingAndLogin, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refunds)", { db: true }, () => {
   describe("GET /admin/listing/:listingId/attendee/:attendeeId/refund", () => {
-    test("returns 404 for non-existent attendee", async () => {
+    it("returns 404 for non-existent attendee", async () => {
       const { cookie } = await setupListingAndLogin({ maxAttendees: 100 });
       const response = await awaitTestRequest(refundUrl(999), { cookie });
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 for an orphan attendee with no home listing", async () => {
+    it("returns 404 for an orphan attendee with no home listing", async () => {
       // The attendee-scoped route loads the attendee's home listing; an
       // attendee whose bookings are all gone has none, so the action 404s.
       const { attendee } = await attendeeWithoutBookings("John Doe");
@@ -30,7 +30,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("shows error when attendee has no payment", async () => {
+    it("shows error when attendee has no payment", async () => {
       const attendee = await attendeeWithoutPayment();
 
       const response = await awaitTestRequest(refundUrl(attendee.id), {
@@ -39,7 +39,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       await expectHtmlResponse(response, 400, "no payment to refund");
     });
 
-    test("shows refund confirmation page for paid attendee", async () => {
+    it("shows refund confirmation page for paid attendee", async () => {
       const ctx = await setupRefundTest("pi_test_123");
       const response = await awaitTestRequest(refundUrl(ctx.attendee.id), {
         cookie: ctx.cookie,
@@ -54,7 +54,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       );
     });
 
-    test("shows no-payment error when the attendee has no active booking line", async () => {
+    it("shows no-payment error when the attendee has no active booking line", async () => {
       const ctx = await setupRefundTest("pi_no_quantity_get");
       await setBookingLineQuantity(ctx.attendee.id, ctx.listing.id, 0);
 
@@ -65,7 +65,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       await expectHtmlResponse(response, 400, "no payment to refund");
     });
 
-    test("includes returnUrl as hidden field when provided", async () => {
+    it("includes returnUrl as hidden field when provided", async () => {
       const ctx = await setupRefundTest("pi_test_return");
       const url = `${refundUrl(ctx.attendee.id)}?return_url=${encodeURIComponent(
         "/admin/calendar#attendees",

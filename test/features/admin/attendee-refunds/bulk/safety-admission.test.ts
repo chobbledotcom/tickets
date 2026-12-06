@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { execute, getDb, setDb } from "#db/client.ts";
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -189,7 +189,7 @@ describeWithEnv(
     beforeEach(() => setN1GuardNotifyOnly(true));
     afterEach(() => setN1GuardNotifyOnly(null));
 
-    test("a review on the last payment stops every provider send", async () => {
+    it("a review on the last payment stops every provider send", async () => {
       await expectBlockerStopsRefundAll(
         "pi_review_last_",
         REVIEWED_SET_SIZE,
@@ -197,7 +197,7 @@ describeWithEnv(
       );
     });
 
-    test("a blocker explains why Refund All is unavailable without offering its form", async () => {
+    it("a blocker explains why Refund All is unavailable without offering its form", async () => {
       const listing = await createPaidListing({ maxAttendees: 500 });
       await seedTaggedBatchAttendees(listing, "pi_blocked_page_", 2);
       await putReviewOnLastPayment(listing.id, 2);
@@ -217,7 +217,7 @@ describeWithEnv(
       assert(!html.includes("Refund All Customers"));
     });
 
-    test("a review after the first refund batch stops every provider send", async () => {
+    it("a review after the first refund batch stops every provider send", async () => {
       await expectBlockerStopsRefundAll(
         "pi_review_after_batch_",
         EXPECTED_REFUND_ALL_PAGE_SIZE + 1,
@@ -225,7 +225,7 @@ describeWithEnv(
       );
     });
 
-    test("unrecorded money after the first batch stops every provider send", async () => {
+    it("unrecorded money after the first batch stops every provider send", async () => {
       await expectBlockerStopsRefundAll(
         "pi_unrecorded_after_batch_",
         EXPECTED_REFUND_ALL_PAGE_SIZE + 1,
@@ -233,7 +233,7 @@ describeWithEnv(
       );
     });
 
-    test("a review on a settled payment does not block another candidate", async () => {
+    it("a review on a settled payment does not block another candidate", async () => {
       const listing = await createPaidListing();
       const settled = await createRefundableAttendee(
         listing.id,
@@ -272,7 +272,7 @@ describeWithEnv(
       });
     });
 
-    test("more claims than one batch retire a bounded batch without deadlocking", async () => {
+    it("more claims than one batch retire a bounded batch without deadlocking", async () => {
       const listing = await createPaidListing({ maxAttendees: 500 });
       await seedTaggedBatchAttendees(
         listing,
@@ -293,7 +293,7 @@ describeWithEnv(
       expect(states.filter((state) => state === "claim")).toHaveLength(1);
     });
 
-    test("throws when a selected current payment disappears while loading", async () => {
+    it("throws when a selected current payment disappears while loading", async () => {
       const listing = await createPaidListing();
       const attendee = await createPaidTestAttendee(
         listing.id,
@@ -325,7 +325,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("a reference becoming incomplete after batch admission stops before any send", async () => {
+    it("a reference becoming incomplete after batch admission stops before any send", async () => {
       const listing = await createPaidListing();
       const attendee = await createRefundableAttendee(
         listing.id,
@@ -351,7 +351,7 @@ describeWithEnv(
       );
     });
 
-    test("a selected PII-only payment stops an indexed sibling before any send", async () => {
+    it("a selected PII-only payment stops an indexed sibling before any send", async () => {
       const listing = await createPaidListing();
       const attendee = await createPaidTestAttendee(
         listing.id,

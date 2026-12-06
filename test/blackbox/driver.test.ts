@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   createApp,
   inProcess,
@@ -45,7 +45,7 @@ const FORM = `<form method="POST" action="/save">
 </form>`;
 
 describe("driver forms", () => {
-  test("sends the hidden fields of the page, with the named fields replaced", async () => {
+  it("sends the hidden fields of the page, with the named fields replaced", async () => {
     const { requests, target } = formServer(FORM, "saved");
     const result = await createApp(target).submit(
       "/edit",
@@ -64,7 +64,7 @@ describe("driver forms", () => {
     expect(await sent.text()).toBe("csrfToken=token-1&title=New");
   });
 
-  test("adds a field that the form does not hold, after the others", async () => {
+  it("adds a field that the form does not hold, after the others", async () => {
     const { requests, target } = formServer(FORM);
     await createApp(target).submit("/save", { extra: "1" });
     expect(await requests[1]!.text()).toBe(
@@ -72,13 +72,13 @@ describe("driver forms", () => {
     );
   });
 
-  test("leaves out a field named with null, as an unticked box", async () => {
+  it("leaves out a field named with null, as an unticked box", async () => {
     const { requests, target } = formServer(FORM);
     await createApp(target).submit("/save", { gone: null, title: null });
     expect(await requests[1]!.text()).toBe("csrfToken=token-1");
   });
 
-  test("returns the headers of the answer", async () => {
+  it("returns the headers of the answer", async () => {
     const { target } = scripted(
       () => new Response("x", { headers: { "x-answer": "kept" } }),
     );
@@ -86,7 +86,7 @@ describe("driver forms", () => {
     expect(got.headers.get("x-answer")).toBe("kept");
   });
 
-  test("sends multipart when the form asks for it", async () => {
+  it("sends multipart when the form asks for it", async () => {
     const multipart = FORM.replace(
       'method="POST"',
       'method="POST" enctype="multipart/form-data"',
@@ -100,7 +100,7 @@ describe("driver forms", () => {
     ]);
   });
 
-  test("presses a button by its formaction, and sends its name and value", async () => {
+  it("presses a button by its formaction, and sends its name and value", async () => {
     const withButtons = FORM.replace(
       "</form>",
       `<button type="submit" formaction="/save/2/move" name="anchor" value="7">Up</button>
@@ -128,7 +128,7 @@ describe("driver forms", () => {
     ]);
   });
 
-  test("fails and lists the forms when the page offers no form with that action", async () => {
+  it("fails and lists the forms when the page offers no form with that action", async () => {
     const { target } = formServer(
       `${FORM}<form action="/other"></form><form></form>`,
     );
@@ -139,7 +139,7 @@ describe("driver forms", () => {
     );
   });
 
-  test("fails with none listed when the page holds no form", async () => {
+  it("fails with none listed when the page holds no form", async () => {
     const { target } = formServer("<p>no form</p>");
     await expect(createApp(target).submit("/edit")).rejects.toThrow(
       'The page offers no form with action "/edit". Forms: none.',
@@ -148,7 +148,7 @@ describe("driver forms", () => {
 });
 
 describe("driver cookies", () => {
-  test("keeps a cookie that a response sets, and sends it next time", async () => {
+  it("keeps a cookie that a response sets, and sends it next time", async () => {
     const { requests, target } = cookieServer({
       "/in": "session=abc; Path=/; HttpOnly",
     });
@@ -162,7 +162,7 @@ describe("driver cookies", () => {
     ]);
   });
 
-  test("drops a cookie that a response expires", async () => {
+  it("drops a cookie that a response expires", async () => {
     const { target } = cookieServer({
       "/in": "session=abc; Path=/",
       "/out": "session=; Max-Age=0; Path=/",
@@ -173,13 +173,13 @@ describe("driver cookies", () => {
     expect(app.cookieHeader()).toBe("");
   });
 
-  test("starts from a cookie header", async () => {
+  it("starts from a cookie header", async () => {
     const { requests, target } = cookieServer({});
     await createApp(target, "a=1; b=two=2").get("/");
     expect(requests[0]!.headers.get("cookie")).toBe("a=1; b=two=2");
   });
 
-  test("reports a redirect without following it", async () => {
+  it("reports a redirect without following it", async () => {
     const { requests, target } = scripted(
       () =>
         new Response(null, { headers: { location: "/admin" }, status: 302 }),
@@ -194,7 +194,7 @@ describe("driver cookies", () => {
 });
 
 describe("overHttp", () => {
-  test("sends the path, the query, the cookie and the body to the origin, and follows no redirect", async () => {
+  it("sends the path, the query, the cookie and the body to the origin, and follows no redirect", async () => {
     const seen: {
       body: string;
       cookie: string | null;
@@ -239,13 +239,13 @@ describe("overHttp", () => {
 });
 
 describeWithEnv("driver against the app", { db: true }, () => {
-  test("shows the login form to a visitor who has not logged in", async () => {
+  it("shows the login form to a visitor who has not logged in", async () => {
     const result = await createApp(inProcess).get("/admin/");
     expect(result.status).toBe(200);
     expect(result.html).toContain('action="/admin/login"');
   });
 
-  test("logs the owner in through the login form", async () => {
+  it("logs the owner in through the login form", async () => {
     const app = createApp(inProcess);
     const login = await app.logIn();
     expect(login.status).toBe(302);
@@ -255,7 +255,7 @@ describeWithEnv("driver against the app", { db: true }, () => {
     expect(after.html).not.toContain('action="/admin/login"');
   });
 
-  test("keeps a visitor out when the password is wrong", async () => {
+  it("keeps a visitor out when the password is wrong", async () => {
     const app = createApp(inProcess);
     await app.logIn("jo", "not-the-password");
     const after = await app.get("/admin/");

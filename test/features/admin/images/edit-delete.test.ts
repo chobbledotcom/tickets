@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
@@ -127,7 +127,7 @@ describeWithEnv(
       await expectImageName(image.id, imageName);
     };
 
-    test("answers the record's vanished or refused image writes", async () => {
+    it("answers the record's vanished or refused image writes", async () => {
       const cases = [
         {
           expected: { status: 404 },
@@ -152,7 +152,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/images/:id/edit", () => {
-      test("renders selected listing and group links", async () => {
+      it("renders selected listing and group links", async () => {
         const { group, image, listing } = await imageOnListingAndGroup(
           "Shared",
           "Image listing",
@@ -173,7 +173,7 @@ describeWithEnv(
         );
       });
 
-      test("answers the modal view with the edit body alone", async () => {
+      it("answers the modal view with the edit body alone", async () => {
         const image = await makeImage("Modal body");
 
         const body = await (
@@ -191,7 +191,7 @@ describeWithEnv(
         expect(body).not.toMatch(/<html|Edit Modal body|admin-nav/);
       });
 
-      test("lists a deactivated listing muted at the end of its row", async () => {
+      it("lists a deactivated listing muted at the end of its row", async () => {
         const image = await makeImage("Fading");
         const retired = await createDeactivatedTestListing({
           name: "Retired listing",
@@ -210,7 +210,7 @@ describeWithEnv(
         expect(retiredIndex).toBeGreaterThan(liveIndex);
       });
 
-      test("redirects away from edit when storage is disabled", async () => {
+      it("redirects away from edit when storage is disabled", async () => {
         const image = await makeImage("Disabled edit");
 
         await withStorageDisabled(async () => {
@@ -225,7 +225,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/images/:id/edit", () => {
-      test("rejects empty image names", async () => {
+      it("rejects empty image names", async () => {
         const image = await makeImage("Named");
         const { cookie, response } = await postImageEdit(image, [
           ["name", ""],
@@ -241,7 +241,7 @@ describeWithEnv(
         await expectImageName(image.id, "Named");
       });
 
-      test("updates image metadata and linked items", async () => {
+      it("updates image metadata and linked items", async () => {
         const { group, image, listing } = await imageBesideListingAndGroup(
           "Original",
           "Editable listing",
@@ -276,7 +276,7 @@ describeWithEnv(
         ]);
       });
 
-      test("keeps an existing item image order during metadata-only saves", async () => {
+      it("keeps an existing item image order during metadata-only saves", async () => {
         const listing = await createTestListing({
           name: "Stable edit listing",
         });
@@ -295,7 +295,7 @@ describeWithEnv(
         ]);
       });
 
-      test("rejects direct metadata saves when storage is disabled", async () => {
+      it("rejects direct metadata saves when storage is disabled", async () => {
         const image = await makeImage("Storage-off edit");
 
         await withStorageDisabled(async () => {
@@ -315,7 +315,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/images/:id/delete", () => {
-      test("redirects away from delete confirmation when storage is disabled", async () => {
+      it("redirects away from delete confirmation when storage is disabled", async () => {
         const image = await makeImage("Disabled delete");
 
         await withStorageDisabled(async () => {
@@ -328,7 +328,7 @@ describeWithEnv(
         });
       });
 
-      test("rejects direct deletes when storage is disabled", async () => {
+      it("rejects direct deletes when storage is disabled", async () => {
         const image = await makeImage("Storage-off delete");
         const { cookie, request } = await deleteRequest(image);
 
@@ -344,7 +344,7 @@ describeWithEnv(
         await expectImageName(image.id, "Storage-off delete");
       });
 
-      test("requires the image name, then deletes storage files and image rows", async () => {
+      it("requires the image name, then deletes storage files and image rows", async () => {
         const image = await makeImage("Discard");
         const mismatchRequest = await deleteRequest(image, "wrong");
 
@@ -378,7 +378,7 @@ describeWithEnv(
         ]);
       });
 
-      test("keeps the image row when storage cleanup fails", async () => {
+      it("keeps the image row when storage cleanup fails", async () => {
         const image = await makeImage("Storage failure");
         const { cookie, request } = await deleteRequest(image);
 

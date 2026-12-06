@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   entryCountFor,
   MAX_FILES_PER_ENTRY,
@@ -29,17 +29,17 @@ const withFiles = async (
 };
 
 describe("entryCountFor", () => {
-  test("keeps one entry while the files fit in one isolate", () => {
+  it("keeps one entry while the files fit in one isolate", () => {
     expect(entryCountFor(MAX_FILES_PER_ENTRY)).toBe(1);
   });
 
-  test("adds an entry as soon as they do not fit", () => {
+  it("adds an entry as soon as they do not fit", () => {
     expect(entryCountFor(MAX_FILES_PER_ENTRY + 1)).toBe(2);
   });
 });
 
 describe("planIsolateEntries", () => {
-  test("hands a single file through without writing an entry", async () => {
+  it("hands a single file through without writing an entry", async () => {
     const { paths, root } = await withFiles({ "a.test.ts": groupable });
     const plan = await planIsolateEntries(paths, root);
     expect(plan.runArgs).toEqual(paths);
@@ -48,13 +48,13 @@ describe("planIsolateEntries", () => {
     await Deno.remove(root, { recursive: true });
   });
 
-  test("hands no files through without writing an entry", async () => {
+  it("hands no files through without writing an entry", async () => {
     const plan = await planIsolateEntries([]);
     expect(plan.runArgs).toEqual([]);
     await plan.cleanup();
   });
 
-  test("replaces several shareable files with one entry that imports them", async () => {
+  it("replaces several shareable files with one entry that imports them", async () => {
     const { paths, root } = await withFiles({
       "a.test.ts": groupable,
       "b.test.ts": groupable,
@@ -74,7 +74,7 @@ describe("planIsolateEntries", () => {
     await Deno.remove(root, { recursive: true });
   });
 
-  test("runs a file with a global hook alongside the entry, not inside it", async () => {
+  it("runs a file with a global hook alongside the entry, not inside it", async () => {
     const { paths, root } = await withFiles({
       "a.test.ts": groupable,
       "b.test.ts": groupable,
@@ -91,7 +91,7 @@ describe("planIsolateEntries", () => {
     await Deno.remove(root, { recursive: true });
   });
 
-  test("hands files through when only one of them can share an isolate", async () => {
+  it("hands files through when only one of them can share an isolate", async () => {
     const { paths, root } = await withFiles({
       "a.test.ts": groupable,
       "b.test.ts": globalHook,
@@ -102,7 +102,7 @@ describe("planIsolateEntries", () => {
     await Deno.remove(root, { recursive: true });
   });
 
-  test("splits more files than one entry may hold into several entries", async () => {
+  it("splits more files than one entry may hold into several entries", async () => {
     const bodies = Object.fromEntries(
       Array.from({ length: MAX_FILES_PER_ENTRY + 2 }, (_, i) => [
         `f${i}.test.ts`,
@@ -148,11 +148,11 @@ describe("planIsolateEntries", () => {
     }
   };
 
-  test("cleanup tolerates an entry that is already gone", async () => {
+  it("cleanup tolerates an entry that is already gone", async () => {
     expect(await cleanupErrorAfter((entry) => Deno.remove(entry))).toBeNull();
   });
 
-  test("cleanup surfaces a failure that is not a missing entry", async () => {
+  it("cleanup surfaces a failure that is not a missing entry", async () => {
     // A directory in place of the entry file fails removal for a different
     // reason, so cleanup must not swallow it.
     const error = await cleanupErrorAfter(async (entry) => {

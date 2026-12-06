@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
@@ -45,7 +45,7 @@ const expectFreeListingRedirectsToThanks = async (): Promise<void> => {
 
 describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
   describe("payment routes", () => {
-    test("returns 404 for unsupported method on payment routes", async () => {
+    it("returns 404 for unsupported method on payment routes", async () => {
       const response = await awaitTestRequest("/payment/success", {
         data: {},
         method: "POST",
@@ -58,7 +58,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
     // These tests use the stripe-mock host and port chosen by the harness.
     // Stripe keys are now set via environment variables
 
-    test("lets Stripe checkout failures propagate", async () => {
+    it("lets Stripe checkout failures propagate", async () => {
       // Set a fake Stripe key to enable payments, and make a paid listing
       const listing = await setupPaidListing(1000, "sk_test_fake_key");
 
@@ -71,7 +71,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       ).rejects.toThrow(ProviderCheckoutError);
     });
 
-    test("shows specific error when payment provider returns validation error", async () => {
+    it("shows specific error when payment provider returns validation error", async () => {
       const listing = await setupPaidListing(1000);
 
       // Mock createCheckoutSession to return a validation error result
@@ -104,11 +104,11 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       }
     });
 
-    test("free ticket still works when payments enabled", async () => {
+    it("free ticket still works when payments enabled", async () => {
       await expectFreeListingRedirectsToThanks();
     });
 
-    test("a hidden listing submit keeps its robots policy", async () => {
+    it("a hidden listing submit keeps its robots policy", async () => {
       await setupStripe("sk_test_fake_key");
       const listing = await createTestListing({
         hidden: true,
@@ -126,7 +126,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     });
 
-    test("free customisable-days booking reserves the chosen number of days", async () => {
+    it("free customisable-days booking reserves the chosen number of days", async () => {
       await setupStripe("sk_test_fake_key");
 
       const listing = await createTestListing({
@@ -146,7 +146,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       expectRedirect(response, "https://example.com/thanks");
     });
 
-    test("rejects a booking with no day count chosen for a customisable listing", async () => {
+    it("rejects a booking with no day count chosen for a customisable listing", async () => {
       await setupStripe("sk_test_fake_key");
 
       const listing = await createTestListing({
@@ -169,7 +169,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("creates a checkout session for a customisable-days listing priced by day count", async () => {
+    it("creates a checkout session for a customisable-days listing priced by day count", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -198,7 +198,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       }
     });
 
-    test("carries a selected add-on and entered promo code into the checkout intent", async () => {
+    it("carries a selected add-on and entered promo code into the checkout intent", async () => {
       const listing = await setupPaidListing(1000);
 
       // An opt-in add-on and a promo-code discount, both whole-order. A second
@@ -251,11 +251,11 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       }
     });
 
-    test("zero price ticket is treated as free", async () => {
+    it("zero price ticket is treated as free", async () => {
       await expectFreeListingRedirectsToThanks();
     });
 
-    test("redirects to Stripe checkout with stripe-mock", async () => {
+    it("redirects to Stripe checkout with stripe-mock", async () => {
       const listing = await setupPaidListing(1);
 
       const response = await submitTicketForm(listing.slug, {
@@ -270,7 +270,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       assertStringIncludes(location ?? "", "checkout.stripe.com");
     });
 
-    test("rejects paid listing registration when sold out before payment", async () => {
+    it("rejects paid listing registration when sold out before payment", async () => {
       await setupStripe();
 
       // Create paid listing with only 1 spot

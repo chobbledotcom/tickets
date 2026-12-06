@@ -3,7 +3,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -29,18 +29,18 @@ const expectCalendarFeed = async (
 };
 
 describeWithEnv("calendar attendee feeds", { db: true }, () => {
-  test("returns not found when disabled", async () => {
+  it("returns not found when disabled", async () => {
     const response = await handleRequest(mockRequest("/caldav/events.ics"));
     expect(response.status).toBe(404);
   });
 
-  test("rejects unauthenticated requests when enabled", async () => {
+  it("rejects unauthenticated requests when enabled", async () => {
     await settings.update.calendarFeedsEnabled(true);
     const response = await handleRequest(mockRequest("/caldav/events.ics"));
     expect(response.status).toBe(401);
   });
 
-  test("serves a cookie session without a CSRF header", async () => {
+  it("serves a cookie session without a CSRF header", async () => {
     const { getTestSession } = await import("#test-utils/session.ts");
     const { createTestAttendee } = await import(
       "#test-utils/db-helpers/attendees.ts"
@@ -69,7 +69,7 @@ describeWithEnv("calendar attendee feeds", { db: true }, () => {
     );
   });
 
-  test("returns attendee-grouped events for API keys", async () => {
+  it("returns attendee-grouped events for API keys", async () => {
     const { createTestApiKeyFull, requestAsApiKey } = await import(
       "#test-utils/session.ts"
     );
@@ -104,7 +104,7 @@ describeWithEnv("calendar attendee feeds", { db: true }, () => {
     });
   });
 
-  test("returns listing-grouped events for API keys", async () => {
+  it("returns listing-grouped events for API keys", async () => {
     const { createTestApiKeyFull, requestAsApiKey } = await import(
       "#test-utils/session.ts"
     );
@@ -131,7 +131,7 @@ describeWithEnv("calendar attendee feeds", { db: true }, () => {
     });
   });
 
-  test("omits dateless bookings and falls back to attendee id for blank names", async () => {
+  it("omits dateless bookings and falls back to attendee id for blank names", async () => {
     const { createTestApiKeyFull, requestAsApiKey } = await import(
       "#test-utils/session.ts"
     );
@@ -158,7 +158,7 @@ describeWithEnv("calendar attendee feeds", { db: true }, () => {
     });
   });
 
-  test("limits agent API keys to assigned attendees", async () => {
+  it("limits agent API keys to assigned attendees", async () => {
     const { createApiKey } = await import("#db/api-keys.ts");
     const { createUser } = await import("#db/users.ts");
     const { setLogisticsAssignments } = await import("#db/logistics.ts");

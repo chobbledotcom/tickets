@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import noteEntitiesGroupListing from "#db/migrations/2026-10-27_note_entities_group_listing.ts";
 import { MIGRATION_IDS } from "#db/migrations/registry.ts";
@@ -42,7 +42,7 @@ describeWithEnv(
   "db > migrations > 2026-10-27_note_entities_group_listing",
   { db: true },
   () => {
-    test("rebuilds system_notes so its CHECK accepts group and listing notes", async () => {
+    it("rebuilds system_notes so its CHECK accepts group and listing notes", async () => {
       await downgradeToAttendeeOnlyNotes();
       await execute(
         sql`INSERT INTO system_notes (entity_type, entity_id, type, note) VALUES ('attendee', 7, 'owner', 'kept')`,
@@ -66,7 +66,7 @@ describeWithEnv(
       );
     });
 
-    test("leaves an already-rebuilt table alone", async () => {
+    it("leaves an already-rebuilt table alone", async () => {
       await downgradeToAttendeeOnlyNotes();
       await runMigration();
 
@@ -85,7 +85,7 @@ describeWithEnv(
   },
 );
 
-test("registers the migration after the one before it", () => {
+it("registers the migration after the one before it", () => {
   const index = MIGRATION_IDS.indexOf("2026-10-27_note_entities_group_listing");
   expect(MIGRATION_IDS[index - 1]).toBe(
     "2026-10-26_attendees_pending_flags_index",

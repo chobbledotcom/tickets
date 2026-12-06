@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { contactPage, publicSitePage } from "#templates/public/basic-pages.tsx";
@@ -29,7 +29,7 @@ describe("the public contact page", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders the shared contact email field and message box", async () => {
+  it("renders the shared contact email field and message box", async () => {
     // A per-request saved-form slot: another suite's contact POST cannot
     // leave an "email" value behind, so the echo would appear here if the
     // slot leaked across requests.
@@ -52,7 +52,7 @@ describe("the public contact page", () => {
     ]);
   });
 
-  test("loads the contact script only when a botpoison key is configured", () => {
+  it("loads the contact script only when a botpoison key is configured", () => {
     const withKey = contactPage({
       botpoisonPublicKey: "pk_example",
       formActive: true,
@@ -76,7 +76,7 @@ describe("the public contact page", () => {
     assert(!withoutKey.includes("data-botpoison-public-key"));
   });
 
-  test("keeps the form off when the contact form is disabled", () => {
+  it("keeps the form off when the contact form is disabled", () => {
     const html = contactPage({
       botpoisonPublicKey: "",
       formActive: false,
@@ -89,7 +89,7 @@ describe("the public contact page", () => {
     assert(!html.includes("Send us a message"));
   });
 
-  test("prefixes the contact title with the site title", () => {
+  it("prefixes the contact title with the site title", () => {
     const html = contactPage({
       botpoisonPublicKey: "",
       formActive: false,
@@ -100,7 +100,7 @@ describe("the public contact page", () => {
     assertStringIncludes(html, "<title>Contact - Teeside Walks</title>");
   });
 
-  test("shows the site's contact text as markdown prose", () => {
+  it("shows the site's contact text as markdown prose", () => {
     const html = contactPage({
       botpoisonPublicKey: "",
       content: "## Find us\nCall first.",
@@ -120,7 +120,7 @@ describe("the public home page", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders the site title, its content, and the login footer", () => {
+  it("renders the site title, its content, and the login footer", () => {
     const html = publicSitePage(
       "home",
       nav(),
@@ -138,7 +138,7 @@ describe("the public home page", () => {
     ]);
   });
 
-  test("falls back to the bare title and the no-content note", () => {
+  it("falls back to the bare title and the no-content note", () => {
     const html = publicSitePage("home", nav(), "", "");
 
     assertStringIncludes(html, "<title>Home</title>");
@@ -147,7 +147,7 @@ describe("the public home page", () => {
     expect(html).not.toMatch(/<h1/);
   });
 
-  test("labels the terms page by the site's dictionary title", () => {
+  it("labels the terms page by the site's dictionary title", () => {
     const html = publicSitePage("terms", nav(), "Teeside Walks", "Be kind.");
 
     assertStringIncludes(

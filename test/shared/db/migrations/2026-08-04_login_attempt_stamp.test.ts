@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { getDb } from "#db/client.ts";
 import loginAttemptStampMigration from "#db/migrations/2026-08-04_login_attempt_stamp.ts";
@@ -26,7 +26,7 @@ const storedStamp = async (ip: string): Promise<number> => {
 };
 
 describeWithEnv("db > migrations > login attempt stamp", { db: true }, () => {
-  test("declares its identity, column, and index", () => {
+  it("declares its identity, column, and index", () => {
     expectMigrationIdentity(loginAttemptStampMigration(context), {
       description: "Track when each login-attempt row was last touched.",
       id: "2026-08-04_login_attempt_stamp",
@@ -37,7 +37,7 @@ describeWithEnv("db > migrations > login attempt stamp", { db: true }, () => {
     });
   });
 
-  test("starts the clock on rows that predate the stamp", async () => {
+  it("starts the clock on rows that predate the stamp", async () => {
     using _time = new FakeTime(1_800_000_000_000);
     await insertRow("legacy-row", 0);
 
@@ -48,7 +48,7 @@ describeWithEnv("db > migrations > login attempt stamp", { db: true }, () => {
     expect(await storedStamp("legacy-row")).toBe(1_800_000_000_000);
   });
 
-  test("leaves already-stamped rows alone", async () => {
+  it("leaves already-stamped rows alone", async () => {
     await insertRow("stamped-row", 1_700_000_000_000);
 
     await runMigration();

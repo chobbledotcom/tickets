@@ -4,7 +4,7 @@
  * test/features/api/payment-processing/metadata/sealed-order.test.ts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { parsePriceProof, verifyPrice } from "#shared/payment-signature.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
@@ -13,7 +13,7 @@ import { CARD_PROVIDERS, withProof } from "#test-utils/sealed-checkout.ts";
 
 describeWithEnv("sealed checkout order", { db: true }, () => {
   for (const provider of CARD_PROVIDERS) {
-    test(`${provider} stores only a token, the first listing, and a proof`, async () => {
+    it(`${provider} stores only a token, the first listing, and a proof`, async () => {
       const { wire } = await withProof(
         checkoutIntent({
           items: [
@@ -36,7 +36,7 @@ describeWithEnv("sealed checkout order", { db: true }, () => {
       expect(JSON.stringify(wire)).not.toContain("buyer@example.com");
     });
 
-    test(`${provider} proof covers the token and the listing`, async () => {
+    it(`${provider} proof covers the token and the listing`, async () => {
       const { metadata, total } = await withProof(checkoutIntent(), provider);
       const proof = parsePriceProof(metadata.price_proof)!;
 
@@ -53,7 +53,7 @@ describeWithEnv("sealed checkout order", { db: true }, () => {
       }
     });
 
-    test(`${provider} gives each checkout its own token`, async () => {
+    it(`${provider} gives each checkout its own token`, async () => {
       const first = await withProof(checkoutIntent(), provider);
       const second = await withProof(checkoutIntent(), provider);
 
@@ -61,7 +61,7 @@ describeWithEnv("sealed checkout order", { db: true }, () => {
     });
   }
 
-  test("sumup keeps the whole record, proof included, in its own staged row", async () => {
+  it("sumup keeps the whole record, proof included, in its own staged row", async () => {
     const { metadata, total } = await withProof(
       checkoutIntent({
         phone: "07700900000",
@@ -78,7 +78,7 @@ describeWithEnv("sealed checkout order", { db: true }, () => {
     expect(await verifyPrice(metadata, proof.total, proof.sig)).toBe(true);
   });
 
-  test("hashes the renewal token before it rests anywhere", async () => {
+  it("hashes the renewal token before it rests anywhere", async () => {
     const { metadata } = await withProof(
       checkoutIntent({ siteToken: "plain-token-xyz" }),
       "sumup",
@@ -88,7 +88,7 @@ describeWithEnv("sealed checkout order", { db: true }, () => {
     expect(JSON.stringify(metadata)).not.toContain("plain-token-xyz");
   });
 
-  test("omits the renewal index when there is no renewal token", async () => {
+  it("omits the renewal index when there is no renewal token", async () => {
     const { metadata } = await withProof(checkoutIntent(), "sumup");
 
     expect(metadata.site_token_index).toBe("");

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
   ATTENDEES_PAGE_SIZE,
@@ -36,7 +36,7 @@ const newestPage = (page = 0): Promise<AttendeesPage> =>
   getAttendeesPage({ listingIds: null, page, sort: "newest" });
 
 describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
-  test("returns a short page whole, with no next page", async () => {
+  it("returns a short page whole, with no next page", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, 3);
 
@@ -46,7 +46,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     expect(distinctIds(page.rows)).toHaveLength(3);
   });
 
-  test("returns a page past the data empty, with no next page", async () => {
+  it("returns a page past the data empty, with no next page", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, 2);
 
@@ -56,7 +56,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     expect(page.rows).toEqual([]);
   });
 
-  test("one attendee past the page size reports the next page", async () => {
+  it("one attendee past the page size reports the next page", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, ATTENDEES_PAGE_SIZE + 1);
 
@@ -72,7 +72,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     );
   });
 
-  test("the second page holds exactly the overflow attendee", async () => {
+  it("the second page holds exactly the overflow attendee", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, ATTENDEES_PAGE_SIZE + 1);
 
@@ -82,7 +82,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     expect(distinctIds(page.rows)).toHaveLength(1);
   });
 
-  test("keeps every line of an attendee inside one page", async () => {
+  it("keeps every line of an attendee inside one page", async () => {
     const listing = await createTestListing();
     const other = await createTestListing();
     const third = await createTestListing();
@@ -107,7 +107,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     expect(page.rows.length).toBe(ATTENDEES_PAGE_SIZE + 1);
   });
 
-  test("a full page of distinct attendees has no next page", async () => {
+  it("a full page of distinct attendees has no next page", async () => {
     // Exactly PAGE_SIZE distinct attendees, one of them holding two lines:
     // the duplicate lines must not inflate the attendance count into a
     // phantom next page, and no attendee's line may be trimmed away.
@@ -128,7 +128,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     expect(page.rows.filter((row) => row.id === multiLineId).length).toBe(2);
   });
 
-  test("the first page holds the newest attendees when more than a page exists", async () => {
+  it("the first page holds the newest attendees when more than a page exists", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, ATTENDEES_PAGE_SIZE + 1);
     // One attendee booked after every filler: the newest id of all. The first
@@ -153,7 +153,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     assert(!ids.includes(newest - ATTENDEES_PAGE_SIZE - 1));
   });
 
-  test("newest sorts attendee ids falling; oldest rising", async () => {
+  it("newest sorts attendee ids falling; oldest rising", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, 3);
 
@@ -176,7 +176,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     );
   });
 
-  test("filters to the given listings' attendees only", async () => {
+  it("filters to the given listings' attendees only", async () => {
     const listing = await createTestListing();
     const other = await createTestListing();
     await seedFillerAttendees(listing.id, 2);
@@ -192,7 +192,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     expect(page.rows.every((row) => row.listing_id === listing.id)).toBe(true);
   });
 
-  test("an empty listing filter matches nothing", async () => {
+  it("an empty listing filter matches nothing", async () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, 2);
 

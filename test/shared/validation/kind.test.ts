@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { kindObject } from "#shared/validation/kind.ts";
 
 describe("a choice that is only its own name", () => {
-  test("accepts exactly its own kind", () => {
+  it("accepts exactly its own kind", () => {
     expect(
       v.parse(kindObject("multiple_charges"), {
         kind: "multiple_charges",
@@ -12,7 +12,7 @@ describe("a choice that is only its own name", () => {
     ).toEqual({ kind: "multiple_charges" });
   });
 
-  test("refuses another kind's name", () => {
+  it("refuses another kind's name", () => {
     expect(
       v.safeParse(kindObject("multiple_charges"), {
         kind: "partial_refund",
@@ -20,7 +20,7 @@ describe("a choice that is only its own name", () => {
     ).toBe(false);
   });
 
-  test("refuses extra fields, so an arm carrying data cannot pose as a bare name", () => {
+  it("refuses extra fields, so an arm carrying data cannot pose as a bare name", () => {
     expect(
       v.safeParse(kindObject("multiple_charges"), {
         detail: "smuggled",

@@ -2,7 +2,7 @@ import * as crossFetch from "npm:cross-fetch@4.1.0";
 import * as nodeFetch from "npm:node-fetch@3.3.2";
 import type { Client } from "@libsql/client";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { createDatabaseClient, PROXY_ENV_NAMES } from "#db/database-client.ts";
 import { sql } from "#db/sql.ts";
@@ -188,7 +188,7 @@ const expectRejectedAndUndispatched = async (
 };
 
 describe("database connection pool", () => {
-  test("requests within the idle window reuse one real connection", async () => {
+  it("requests within the idle window reuse one real connection", async () => {
     await using loopback = openLoopback();
     const client = createDatabaseClient({ url: loopback.url });
     await client.batch([sql`SELECT 1`], "write");
@@ -199,7 +199,7 @@ describe("database connection pool", () => {
     expect(new Set(loopback.connections).size).toBe(1);
   });
 
-  test("a request after the idle window opens a fresh connection", async () => {
+  it("a request after the idle window opens a fresh connection", async () => {
     await using loopback = openLoopback();
     const client = createDatabaseClient({ url: loopback.url });
     await client.execute(sql`SELECT 1`);
@@ -211,7 +211,7 @@ describe("database connection pool", () => {
     expect(loopback.connections[0]).not.toBe(loopback.connections[1]);
   });
 
-  test("a reply held past the idle window still returns", async () => {
+  it("a reply held past the idle window still returns", async () => {
     await using loopback = openLoopback(PAST_THE_IDLE_WINDOW_MS);
     const client = createDatabaseClient({ url: loopback.url });
     const result = await client.execute(sql`SELECT 1`);
@@ -222,7 +222,7 @@ describe("database connection pool", () => {
     expect(new Set(loopback.connections).size).toBe(1);
   });
 
-  test("close is safe to repeat, and reconnect opens a fresh pool", async () => {
+  it("close is safe to repeat, and reconnect opens a fresh pool", async () => {
     using watched = watchPools();
     const client = openClient();
     await client.execute(sql`SELECT 1`);
@@ -237,13 +237,13 @@ describe("database connection pool", () => {
     expect(watched.usedPools).toEqual(watched.pools.map(({ pool }) => pool));
   });
 
-  test("a client closed before any request opens no pool", () => {
+  it("a client closed before any request opens no pool", () => {
     using watched = watchPools();
     openClient().close();
     expect(watched.pools).toEqual([]);
   });
 
-  test("a proxy deployment skips the custom pool", async () => {
+  it("a proxy deployment skips the custom pool", async () => {
     using watched = watchPools();
     process.env.HTTPS_PROXY = "http://proxy.test:8080";
     const client = openClient();
@@ -255,7 +255,7 @@ describe("database connection pool", () => {
     expect(watched.pools).toEqual([]);
   });
 
-  test("a close on the proxy path rejects the request before it dispatches", async () => {
+  it("a close on the proxy path rejects the request before it dispatches", async () => {
     using watched = watchPools();
     process.env.HTTPS_PROXY = "http://proxy.test:8080";
     const client = openClient();
@@ -264,7 +264,7 @@ describe("database connection pool", () => {
     await expectRejectedAndUndispatched(pending, watched);
   });
 
-  test("a reconnect on the proxy path rejects the suspended request", async () => {
+  it("a reconnect on the proxy path rejects the suspended request", async () => {
     using watched = watchPools();
     process.env.HTTPS_PROXY = "http://proxy.test:8080";
     const client = openClient();
@@ -331,7 +331,7 @@ describe("database connection pool", () => {
     }
   });
 
-  test("a caller's own fetch replaces the pool", async () => {
+  it("a caller's own fetch replaces the pool", async () => {
     using watched = watchPools();
     const remote = hranaTestFetch();
     const client = createDatabaseClient({
@@ -345,7 +345,7 @@ describe("database connection pool", () => {
     expect(remote.requests.length).toBe(1);
   });
 
-  test("a local database opens no pool", async () => {
+  it("a local database opens no pool", async () => {
     using watched = watchPools();
     const client = createDatabaseClient({ url: ":memory:" });
     await client.execute(sql`SELECT 1`);
@@ -353,7 +353,7 @@ describe("database connection pool", () => {
     expect(watched.pools).toEqual([]);
   });
 
-  test("close during the body read rejects the request before it dispatches", async () => {
+  it("close during the body read rejects the request before it dispatches", async () => {
     await withCloseDuringRead(async ({ pending, watched }) => {
       await expect(pending).rejects.toThrow("The database client is closed");
       expect(watched.usedPools).toEqual([]);
@@ -361,7 +361,7 @@ describe("database connection pool", () => {
     });
   });
 
-  test("work started after a reconnect dispatches on the fresh pool", async () => {
+  it("work started after a reconnect dispatches on the fresh pool", async () => {
     await withCloseDuringRead(async ({ client, pending, watched }) => {
       client.reconnect();
       const fresh = await client.execute(sql`SELECT 2`);

@@ -12,7 +12,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
   cameraFakes,
@@ -65,7 +65,7 @@ describe("scanner camera", {
     total: quantity,
   });
 
-  test("shows the scanning line and paces the loop behind the cooldown", async () => {
+  it("shows the scanning line and paces the loop behind the cooldown", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -107,7 +107,7 @@ describe("scanner camera", {
     expect(fakes.scheduledDelay()).toBe(150);
   });
 
-  test("waits for a still-loading camera without drawing a frame", async () => {
+  it("waits for a still-loading camera without drawing a frame", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(2);
@@ -122,7 +122,7 @@ describe("scanner camera", {
     expect(fakes.drawn).toEqual([[h.video, 0, 0]]);
   });
 
-  test("admits one decoded ticket, then keeps scanning", async () => {
+  it("admits one decoded ticket, then keeps scanning", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -172,7 +172,7 @@ describe("scanner camera", {
     expect(fakes.scheduledDelay()).toBe(150);
   });
 
-  test("never admits a second ticket while one scan is still running", async () => {
+  it("never admits a second ticket while one scan is still running", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -204,7 +204,7 @@ describe("scanner camera", {
     assertStringIncludes(h.statusEl.className, "scanner-status-fade-out");
   });
 
-  test("says so when a code carries no ticket token", async () => {
+  it("says so when a code carries no ticket token", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -226,7 +226,7 @@ describe("scanner camera", {
     expect(fakes.reads.length).toBeGreaterThan(1);
   });
 
-  test("paces every later scan behind the last frame's cooldown", async () => {
+  it("paces every later scan behind the last frame's cooldown", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -260,7 +260,7 @@ describe("scanner camera", {
     expect(started.posts()).toBe(3);
   });
 
-  test("deduplicates a ticket until its window closes", async () => {
+  it("deduplicates a ticket until its window closes", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -291,7 +291,7 @@ describe("scanner camera", {
     expect(started.posts()).toBe(3);
   });
 
-  test("fails over to the network message when the scan cannot be sent", async () => {
+  it("fails over to the network message when the scan cannot be sent", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -311,7 +311,7 @@ describe("scanner camera", {
     expect(fakes.reads.length).toBeGreaterThan(1);
   });
 
-  test("cancels the previous status's fade when a later status replaces it", async () => {
+  it("cancels the previous status's fade when a later status replaces it", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -328,7 +328,7 @@ describe("scanner camera", {
     assert(!h.statusEl.className.includes("scanner-status-fade-out"));
   });
 
-  test("fades a warning status out after its delay", async () => {
+  it("fades a warning status out after its delay", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -363,7 +363,7 @@ describe("scanner camera", {
     expect(h.statusEl.classList.contains("scanner-status-warning")).toBe(false);
   });
 
-  test("releases the camera tracks when the page hides", async () => {
+  it("releases the camera tracks when the page hides", async () => {
     const h = fresh();
     using fakes = cameraFakes(h);
     fakes.ready(4);
@@ -389,7 +389,7 @@ describe("scanner camera", {
     ],
   ];
   for (const [what, globals] of degraded) {
-    test(`keeps the camera working when ${what}`, async () => {
+    it(`keeps the camera working when ${what}`, async () => {
       const h = fresh(globals);
       using fakes = cameraFakes(h);
       fakes.ready(4);
@@ -404,7 +404,7 @@ describe("scanner camera", {
     });
   }
 
-  test("fails loudly on a page the template did not render whole", () => {
+  it("fails loudly on a page the template did not render whole", () => {
     // Re-running the bundle on a page missing an element names the element
     // instead of wiring half a scanner.
     for (const id of [

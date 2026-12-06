@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
@@ -47,7 +47,7 @@ describeWithEnv(
   "server (reservation deposit at checkout)",
   { db: true },
   () => {
-    test("reservation balance page shows cash paid and the discounted full price", async () => {
+    it("reservation balance page shows cash paid and the discounted full price", async () => {
       const listing = await setupReservationListing({
         bookingFee: "0",
         reservationAmount: "10%",
@@ -95,7 +95,7 @@ describeWithEnv(
       }
     });
 
-    test("keeps and refunds a sold-out reservation add-on as a quantity-0 placeholder", async () => {
+    it("keeps and refunds a sold-out reservation add-on as a quantity-0 placeholder", async () => {
       const listing = await setupReservationListing({
         bookingFee: "0",
         reservationAmount: "10%",
@@ -143,7 +143,7 @@ describeWithEnv(
       }
     });
 
-    test("fails when no public-default status is configured", async () => {
+    it("fails when no public-default status is configured", async () => {
       const listing = await setupReservationListing();
       // Clear the public-default flag so the required lookup fails.
       await getDb().execute(
@@ -155,7 +155,7 @@ describeWithEnv(
       );
     });
 
-    test("charges no deposit when the amount is zero, leaving the full balance", async () => {
+    it("charges no deposit when the amount is zero, leaving the full balance", async () => {
       const listing = await setupReservationListing({
         bookingFee: "10",
         reservationAmount: "0",
@@ -180,7 +180,7 @@ describeWithEnv(
       expect(summary.reservationSubtotal).toBe(1000);
     });
 
-    test("zero-deposit reservations without a fee skip the provider but keep the full balance", async () => {
+    it("zero-deposit reservations without a fee skip the provider but keep the full balance", async () => {
       const listing = await setupReservationListing({ bookingFee: "0" });
       const statusId = await setPublicReservation("0");
 
@@ -191,7 +191,7 @@ describeWithEnv(
       expect(attendee.statusId).toBe(statusId);
     });
 
-    test("reservation discounts reduce the paid deposit and remaining balance", async () => {
+    it("reservation discounts reduce the paid deposit and remaining balance", async () => {
       const listing = await setupReservationListing({ bookingFee: "0" });
       const statusId = await setPublicReservation("10%");
       const modifier = await insertModifier({

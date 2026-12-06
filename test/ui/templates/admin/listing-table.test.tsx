@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   configurableTableLayouts,
@@ -35,7 +35,7 @@ const cell = (key: ListingColumnKey, listing: ListingWithCount): string =>
 describe("listingTable", () => {
   beforeAll(setupAdminPageTest);
 
-  test("keeps configurable table keys separate at compile time and at run time", () => {
+  it("keeps configurable table keys separate at compile time and at run time", () => {
     const renderAttendees = () =>
       AttendeeTable({
         allowedDomain: "example.com",
@@ -68,7 +68,7 @@ describe("listingTable", () => {
     expect(renderListings).toThrow('Column "listings" is not in the table');
   });
 
-  test("returns the stored values used by Liquid filters", () => {
+  it("returns the stored values used by Liquid filters", () => {
     const listing = testListingWithCount({
       cost: 200,
       date: "2026-04-10",
@@ -95,11 +95,11 @@ describe("listingTable", () => {
     ).toEqual([7, 1200, 200, 1000, "2026-04-10", 450, 12]);
   });
 
-  test("returns an empty raw date when the listing has no date", () => {
+  it("returns an empty raw date when the listing has no date", () => {
     expect(rawValue("date", testListingWithCount({ date: "" }))).toBe("");
   });
 
-  test("shows the description as plain text", () => {
+  it("shows the description as plain text", () => {
     const listing = testListingWithCount({
       description:
         "## Bath bombs\n\nand [shizz](https://x.test) ![nerves](img#4)",
@@ -108,7 +108,7 @@ describe("listingTable", () => {
     expect(cell("description", listing)).toBe("Bath bombs and shizz");
   });
 
-  test("renders optional listing values", () => {
+  it("renders optional listing values", () => {
     const listing = testListingWithCount({
       created: "2026-04-05T12:00:00Z",
       date: "2026-04-10",
@@ -129,7 +129,7 @@ describe("listingTable", () => {
     );
   });
 
-  test("renders an explicit column selection", () => {
+  it("renders an explicit column selection", () => {
     const html = String(
       renderListingsTableSection({
         columnKeys: ["location"],
@@ -142,7 +142,7 @@ describe("listingTable", () => {
     assert(!html.includes("Listing name"));
   });
 
-  test("renders a supported editor column", () => {
+  it("renders a supported editor column", () => {
     const html = String(
       renderListingsTableSection({
         columnKeys: ["name"],
@@ -156,7 +156,7 @@ describe("listingTable", () => {
     assert(!html.includes("Revenue"));
   });
 
-  test("marks inactive listing rows", () => {
+  it("marks inactive listing rows", () => {
     const html = String(
       renderListingsTableSection({
         emptyText: "None",
@@ -167,7 +167,7 @@ describe("listingTable", () => {
     assertStringIncludes(html, '<tr class="inactive-row">');
   });
 
-  test("keeps the linked thumbnail when a name filter is present", () => {
+  it("keeps the linked thumbnail when a name filter is present", () => {
     const html = String(
       renderListingsTableSection({
         columnKeys: ["name"],
@@ -190,7 +190,7 @@ describe("listingTable", () => {
     assert(!html.includes(">GALA<"));
   });
 
-  test("uses the requested CSV export path", () => {
+  it("uses the requested CSV export path", () => {
     const html = String(
       ListingsTableBlock({
         csvExport: true,
@@ -203,7 +203,7 @@ describe("listingTable", () => {
     assert(!html.includes('href="/admin/listings/csv"'));
   });
 
-  test("uses the default CSV export path", () => {
+  it("uses the default CSV export path", () => {
     const html = String(ListingsTableBlock({ csvExport: true, listings: [] }));
 
     assertStringIncludes(html, 'href="/admin/listings/csv"');

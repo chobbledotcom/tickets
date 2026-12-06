@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import type { FetchReply } from "#test-utils/fetch-stub.ts";
 import { unreadableResponse, withStripeWire } from "./fixtures.ts";
@@ -44,7 +44,7 @@ const expectInternalErrorPropagates = async (
 };
 
 describe("Stripe transport errors", () => {
-  test("returns structured error fields from a non-ok response", async () => {
+  it("returns structured error fields from a non-ok response", async () => {
     const error = await balanceErrorFrom(
       Response.json(
         {
@@ -79,7 +79,7 @@ describe("Stripe transport errors", () => {
     );
   });
 
-  test("fails loudly on invalid success JSON", async () => {
+  it("fails loudly on invalid success JSON", async () => {
     const error = await balanceErrorFrom(new Response("not json"));
 
     expect((error as Error).message).toBe(
@@ -87,7 +87,7 @@ describe("Stripe transport errors", () => {
     );
   });
 
-  test("fails loudly on an invalid success shape", async () => {
+  it("fails loudly on an invalid success shape", async () => {
     const error = await balanceErrorFrom(Response.json({ livemode: "no" }));
 
     expect((error as Error).message).toBe(
@@ -95,7 +95,7 @@ describe("Stripe transport errors", () => {
     );
   });
 
-  test("fails loudly on an invalid error response", async () => {
+  it("fails loudly on an invalid error response", async () => {
     const error = await balanceErrorFrom(
       new Response("not json", { status: 400 }),
     );
@@ -107,7 +107,7 @@ describe("Stripe transport errors", () => {
     });
   });
 
-  test("reports valid JSON with a malformed error shape as a protocol error", async () => {
+  it("reports valid JSON with a malformed error shape as a protocol error", async () => {
     const error = await balanceErrorFrom(
       Response.json({ error: {} }, { status: 400 }),
     );
@@ -119,7 +119,7 @@ describe("Stripe transport errors", () => {
     });
   });
 
-  test("reports a connection failure after the configured retries", async () => {
+  it("reports a connection failure after the configured retries", async () => {
     const { error, sent, waits } = await failingBalance(
       new TypeError("private network detail"),
       1,
@@ -134,7 +134,7 @@ describe("Stripe transport errors", () => {
     expect(waits).toEqual([500]);
   });
 
-  test("propagates an unexpected fetch implementation error", async () => {
+  it("propagates an unexpected fetch implementation error", async () => {
     await expectInternalErrorPropagates(
       "broken request instrumentation",
       (internal) => internal,
@@ -143,7 +143,7 @@ describe("Stripe transport errors", () => {
 
   // Every provider aborts through `AbortSignal.timeout`, so an abort is a
   // timeout whatever name the runtime gives it.
-  test("reports a transport abort as a timeout", async () => {
+  it("reports a transport abort as a timeout", async () => {
     for (const name of ["TimeoutError", "AbortError"]) {
       const { error, sent } = await failingBalance(
         new DOMException("stopped", name),
@@ -159,7 +159,7 @@ describe("Stripe transport errors", () => {
     }
   });
 
-  test("retries a timeout while reading the response body", async () => {
+  it("retries a timeout while reading the response body", async () => {
     let calls = 0;
     const balance = await withStripeWire(
       [
@@ -178,7 +178,7 @@ describe("Stripe transport errors", () => {
     expect(calls).toBe(2);
   });
 
-  test("reports the exact connection failure after response body retries end", async () => {
+  it("reports the exact connection failure after response body retries end", async () => {
     const { error, sent, waits } = await failingBalance(
       () => unreadableResponse(new TypeError("private body detail")),
       2,
@@ -193,14 +193,14 @@ describe("Stripe transport errors", () => {
     expect(waits).toEqual([500, 500]);
   });
 
-  test("propagates an unexpected response body implementation error", async () => {
+  it("propagates an unexpected response body implementation error", async () => {
     await expectInternalErrorPropagates(
       "broken response instrumentation",
       (internal) => () => unreadableResponse(internal),
     );
   });
 
-  test("escapes resource IDs and encodes GET parameters", async () => {
+  it("escapes resource IDs and encodes GET parameters", async () => {
     const sent = await withStripeWire(
       [
         Response.json({
@@ -225,6 +225,6 @@ describe("Stripe transport errors", () => {
     expect(sent.url).toBe(
       "https://api.stripe.com/v1/payment_intents/pi%2Funsafe?expand[0]=latest_charge",
     );
-    expect(sent.init.body).toBeUndefined();
+    expect(sent.init.body).toBe(undefined);
   });
 });

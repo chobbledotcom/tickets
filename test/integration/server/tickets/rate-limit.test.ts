@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { clearTokenAttempts } from "#db/token-attempts.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -54,7 +54,7 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
       "/t/some-token/svg",
     ],
   ] as const) {
-    test(what, async () => {
+    it(what, async () => {
       await startClean();
 
       await expectEachStatus(pathFor, MAX_TOKEN_404S, 404);
@@ -63,7 +63,7 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     });
   }
 
-  test("never locks out on repeated tries of one wrong code", async () => {
+  it("never locks out on repeated tries of one wrong code", async () => {
     // Somebody following a stale link hits the same wrong code over and over;
     // only DISTINCT codes look like guessing.
     await startClean();
@@ -77,7 +77,7 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     await expectStatus("/t/other-invalid", 404);
   });
 
-  test("never counts a ticket that was found", async () => {
+  it("never counts a ticket that was found", async () => {
     await startClean();
     const { token } = await createTestAttendeeWithToken("Hal", "hal@test.com");
 
@@ -86,7 +86,7 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     await expectStatus(`/t/${token}`, 200);
   });
 
-  test("clears earlier misses once a ticket is found", async () => {
+  it("clears earlier misses once a ticket is found", async () => {
     // Mistyping a code a few times and then getting it right is a person with
     // a ticket, so the count starts again rather than staying one miss from a
     // lockout for the rest of the window.

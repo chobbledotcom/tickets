@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
 import { handleRequest } from "#routes";
 import {
@@ -29,7 +29,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
   };
 
   describe("per-key pages", () => {
-    test("GET /admin/api-keys/:id shows the summary and canonical tab links", async () => {
+    it("GET /admin/api-keys/:id shows the summary and canonical tab links", async () => {
       const { id } = await createTestApiKeyFull("Managed Key");
 
       // A never-used key shows the "Never" placeholder for last used.
@@ -47,7 +47,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
       ]);
     });
 
-    test("GET /admin/api-keys/:id shows the last-used date once the key is used", async () => {
+    it("GET /admin/api-keys/:id shows the last-used date once the key is used", async () => {
       const { id } = await createTestApiKeyFull("Managed Key");
 
       await touchApiKeyLastUsed(id);
@@ -57,7 +57,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
       assertStringIncludes(html, String(new Date().getFullYear()));
     });
 
-    test("GET /admin/api-keys/:id/actions shows the delete action", async () => {
+    it("GET /admin/api-keys/:id/actions shows the delete action", async () => {
       const { id } = await createTestApiKeyFull("Managed Key");
       const cookie = await testCookie();
 
@@ -74,7 +74,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
       ]);
     });
 
-    test("GET /admin/api-keys/:id rejects an unknown tab", async () => {
+    it("GET /admin/api-keys/:id rejects an unknown tab", async () => {
       const { id } = await createTestApiKeyFull("Managed Key");
       const cookie = await testCookie();
 
@@ -85,7 +85,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("read-only mode keeps the summary but hides the actions tab", async () => {
+    it("read-only mode keeps the summary but hides the actions tab", async () => {
       using _env = withEnv({
         READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
       });
@@ -113,7 +113,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
     // Sits beside the story `@story:access.letting-another-system-in`,
     // which walks the same journey. This keeps the delete route's own line
     // covered: a Cucumber run does not feed the coverage gate.
-    test("POST /admin/api-keys/:id/delete removes a key with name confirmation", async () => {
+    it("POST /admin/api-keys/:id/delete removes a key with name confirmation", async () => {
       const { id } = await createTestApiKeyFull("Doomed Key");
 
       const response = (
@@ -130,7 +130,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
       expect(await getApiKeysForUser(1)).toEqual([]);
     });
 
-    test("mismatched-name POST re-renders the page with the error notice", async () => {
+    it("mismatched-name POST re-renders the page with the error notice", async () => {
       const { id } = await createTestApiKeyFull("My Key");
 
       const post = (
@@ -154,7 +154,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
       expect(errorIndex).toBeGreaterThan(navIndex);
     });
 
-    test("GET /admin/api-keys/:id/delete shows confirmation page", async () => {
+    it("GET /admin/api-keys/:id/delete shows confirmation page", async () => {
       const { id } = await createTestApiKeyFull("Confirm Key");
 
       const cookie = await testCookie();

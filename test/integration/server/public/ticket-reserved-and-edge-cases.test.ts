@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
@@ -34,14 +34,14 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("404 handling", () => {
-      test("returns 404 for unknown routes", async () => {
+      it("returns 404 for unknown routes", async () => {
         const response = await handleRequest(mockRequest("/unknown/path"));
         expect(response.status).toBe(404);
       });
     });
 
     describe("GET /ticket/reserved", () => {
-      test("shows reservation success page", async () => {
+      it("shows reservation success page", async () => {
         const html = await assertPublicHtml(
           "/ticket/reserved",
           "Thank you for your order",
@@ -49,7 +49,7 @@ describeWithEnv(
         assert(!html.includes("view your ticket"));
       });
 
-      test("shows ticket link when tokens are provided", async () => {
+      it("shows ticket link when tokens are provided", async () => {
         // The page now resolves tokens and only shows the CTA for a real
         // (quantity > 0) line, so use a genuine attendee token.
         const { token } = await createTestAttendeeWithToken(
@@ -63,7 +63,7 @@ describeWithEnv(
         );
       });
 
-      test("includes iframe-resizer child script when iframe=true", async () => {
+      it("includes iframe-resizer child script when iframe=true", async () => {
         await assertPublicHtml(
           "/ticket/reserved?tokens=abc123&iframe=true",
           "iframe-resizer-child.js",
@@ -71,12 +71,12 @@ describeWithEnv(
         );
       });
 
-      test("excludes iframe-resizer child script without iframe param", async () => {
+      it("excludes iframe-resizer child script without iframe param", async () => {
         const html = await assertPublicHtml("/ticket/reserved?tokens=abc123");
         assert(!html.includes("iframe-resizer-child.js"));
       });
 
-      test("shows email notice when email sending is configured", async () => {
+      it("shows email notice when email sending is configured", async () => {
         // The email notice only appears alongside a real ticket CTA, so use a
         // genuine attendee token.
         const { token } = await createTestAttendeeWithToken(
@@ -95,7 +95,7 @@ describeWithEnv(
         );
       });
 
-      test("does not show email notice when email is not configured", async () => {
+      it("does not show email notice when email is not configured", async () => {
         const html = await assertPublicHtml(
           "/ticket/reserved?tokens=abc123",
           "Thank you for your order",
@@ -105,7 +105,7 @@ describeWithEnv(
     });
 
     describe("POST /ticket/:slug (free listing without thank_you_url)", () => {
-      test("shows inline success page when no thank_you_url", async () => {
+      it("shows inline success page when no thank_you_url", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "", // No thank_you_url
@@ -119,7 +119,7 @@ describeWithEnv(
         expectReservedRedirectWithTokens(response);
       });
 
-      test("propagates iframe=true in redirect to reserved page", async () => {
+      it("propagates iframe=true in redirect to reserved page", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "",
@@ -146,7 +146,7 @@ describeWithEnv(
     });
 
     describe("ticket paid flow", () => {
-      test("redirects to checkout for ticket paid listings", async () => {
+      it("redirects to checkout for ticket paid listings", async () => {
         await setupStripe();
 
         const listing1 = await createTestListing({
@@ -174,7 +174,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("shows error when no tickets selected in ticket paid form", async () => {
+      it("shows error when no tickets selected in ticket paid form", async () => {
         await setupStripe();
 
         const listing1 = await createTestListing({
@@ -209,7 +209,7 @@ describeWithEnv(
     });
 
     describe("ticket free flow (capacity exceeded)", () => {
-      test("shows error when free ticket atomic create fails capacity", async () => {
+      it("shows error when free ticket atomic create fails capacity", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -248,7 +248,7 @@ describeWithEnv(
         }
       });
 
-      test("ticket free registration succeeds for both listings", async () => {
+      it("ticket free registration succeeds for both listings", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -276,7 +276,7 @@ describeWithEnv(
     });
 
     describe("POST /ticket/:slug1+:slug2 (unsupported method)", () => {
-      test("returns 404 for PUT on ticket route", async () => {
+      it("returns 404 for PUT on ticket route", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           name: "Multi Put 1",

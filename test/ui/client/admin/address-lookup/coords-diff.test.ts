@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { setupPanel } from "#src/ui/client/admin/address-lookup.ts";
 import { forEachMatch } from "#src/ui/client/dom.ts";
 import {
@@ -74,7 +74,7 @@ describe("address lookup fills the pin inputs", () => {
     };
   };
 
-  test("choosing a located address fills lat/lng and fires input events", async () => {
+  it("choosing a located address fills lat/lng and fires input events", async () => {
     let latInputs = 0;
     let lngInputs = 0;
     const { form, lat, lng } = await searchAndChoose(LOCATED);
@@ -93,7 +93,7 @@ describe("address lookup fills the pin inputs", () => {
     expect(lngInputs).toBe(1);
   });
 
-  test("an unlocated address clears a previously saved pin", async () => {
+  it("an unlocated address clears a previously saved pin", async () => {
     // A pin left over from the old address must never save against the new
     // one — the operator sets a fresh location instead.
     const { lat, lng } = await searchAndChoose(
@@ -107,7 +107,7 @@ describe("address lookup fills the pin inputs", () => {
     expect(lng.value).toBe("");
   });
 
-  test("a response without matches also clears a saved pin", async () => {
+  it("a response without matches also clears a saved pin", async () => {
     const { lat, lng } = await searchAndChoose(
       { addresses: ["10 Downing Street, LONDON"] },
       formSpec(["50.0", "1.0"]),
@@ -116,14 +116,14 @@ describe("address lookup fills the pin inputs", () => {
     expect(lng.value).toBe("");
   });
 
-  test("a page without pin inputs still fills the textarea", async () => {
+  it("a page without pin inputs still fills the textarea", async () => {
     const { form } = await searchAndChoose(LOCATED, addressFormSpec());
     expect(form.querySelector("textarea")!.value).toBe(
       "10 Downing Street, LONDON",
     );
   });
 
-  test("choosing a changed address shows the differences notice", async () => {
+  it("choosing a changed address shows the differences notice", async () => {
     const { form } = await searchAndChoose(
       LOCATED,
       formSpec(),

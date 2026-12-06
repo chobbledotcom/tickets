@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { CONFIG_KEYS } from "#shared/settings/registry.ts";
 import {
   choiceSettingOptions,
@@ -44,19 +44,19 @@ const EXPECTED_VALUE_ROWS = [
 /* jscpd:ignore-end */
 
 describe("settings values", () => {
-  test("declares exactly the switch and choice settings", () => {
+  it("declares exactly the switch and choice settings", () => {
     expect(VALUE_SETTING_DEFINITIONS.map(valueRow)).toEqual(
       EXPECTED_VALUE_ROWS,
     );
   });
 
-  test("takes each default from its setting entry", () => {
+  it("takes each default from its setting entry", () => {
     expect(VALUE_SETTING_DEFAULTS).toEqual(
       Object.fromEntries(EXPECTED_VALUE_ROWS.map((row) => [row[0], row[2]])),
     );
   });
 
-  test("lists choice options in the declared order with their labels", () => {
+  it("lists choice options in the declared order with their labels", () => {
     expect(
       choiceSettingOptions(CONFIG_KEYS.THEME, {
         dark: "label.dark",

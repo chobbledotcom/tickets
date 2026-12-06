@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -57,7 +57,7 @@ describeRuleCases("the status rule", statusRule, [
 ]);
 
 describeRecord(statusRecord, "Customer status", "Name", () => {
-  test("creates a status and logs it with the status name", async () => {
+  it("creates a status and logs it with the status name", async () => {
     await expectWrittenAndLogged(
       statusRecord.create(statusInput("Waiting")),
       { isReservation: false, name: "Waiting" },
@@ -65,7 +65,7 @@ describeRecord(statusRecord, "Customer status", "Name", () => {
     );
   });
 
-  test("refuses to create a status the rule refuses", async () => {
+  it("refuses to create a status the rule refuses", async () => {
     await expectRefused(
       statusRecord.create(
         statusInput("Both", { isPaidDefault: true, isReservation: true }),
@@ -74,7 +74,7 @@ describeRecord(statusRecord, "Customer status", "Name", () => {
     );
   });
 
-  test("updates the status it names and logs it", async () => {
+  it("updates the status it names and logs it", async () => {
     const id = await createStatus("Before");
 
     await expectWrittenAndLogged(
@@ -84,7 +84,7 @@ describeRecord(statusRecord, "Customer status", "Name", () => {
     );
   });
 
-  test("refuses an update that clears the only paid default", async () => {
+  it("refuses an update that clears the only paid default", async () => {
     const [confirmed] = await attendeeStatuses.getAll();
     if (confirmed === undefined) throw new Error("no default status");
 
@@ -99,18 +99,18 @@ describeRecord(statusRecord, "Customer status", "Name", () => {
 
   testMissingUpdate(statusRecord, statusInput("Gone"));
 
-  test("deletes a status nothing holds and logs it", async () => {
+  it("deletes a status nothing holds and logs it", async () => {
     await expectCreateThenDelete(statusRecord, statusInput("Spare"), [
       "Customer status 'Spare' deleted",
       "Customer status 'Spare' created",
     ]);
   });
 
-  test("answers not-found for a delete of a missing status", async () => {
+  it("answers not-found for a delete of a missing status", async () => {
     expect(await statusRecord.remove(999)).toEqual({ kind: "not-found" });
   });
 
-  test("moves the attendees to the status a delete names", async () => {
+  it("moves the attendees to the status a delete names", async () => {
     const { attendee } = await setupListingAndAttendee();
     const [confirmed] = await attendeeStatuses.getAll();
     if (confirmed === undefined) throw new Error("no default status");

@@ -13,7 +13,7 @@
  *     `createServicingEvent(buildDuplicateServicingInput(original))`.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -60,7 +60,7 @@ describeWithEnv(
   "servicing §18 — duplicating a service event",
   { db: true },
   () => {
-    test("the duplicate copies name and all listing bookings", async () => {
+    it("the duplicate copies name and all listing bookings", async () => {
       const { a, b, event: original } = await createAnnualInspectionPair();
       const copy = await duplicateServicingEvent(original.id);
       expect(copy.id).not.toBe(original.id);
@@ -69,7 +69,7 @@ describeWithEnv(
       expect((await servicingRowsForListing(b.id))[0]!.quantity).toBe(1);
     });
 
-    test("a duplicated service event holds capacity independently (two holds, not one)", async () => {
+    it("a duplicated service event holds capacity independently (two holds, not one)", async () => {
       const { original, listing } = await createHoldOnNewDailyListing(
         "Original",
         2,
@@ -87,7 +87,7 @@ describeWithEnv(
       );
     });
 
-    test("the duplicate mints a fresh token and copies no contact data, kind stays servicing", async () => {
+    it("the duplicate mints a fresh token and copies no contact data, kind stays servicing", async () => {
       const { original, listing } =
         await createHoldOnNewDailyListing("Annual Inspection");
       const copy = await duplicateServicingEvent(original.id);
@@ -101,7 +101,7 @@ describeWithEnv(
       });
     });
 
-    test("duplicate-then-edit is independent of the original", async () => {
+    it("duplicate-then-edit is independent of the original", async () => {
       const { original, listing } =
         await createHoldOnNewDailyListing("Original");
       const copy = await duplicateServicingEvent(original.id);
@@ -118,14 +118,14 @@ describeWithEnv(
       ).toEqual([1, 4]);
     });
 
-    test("duplicating a missing servicing event reports not found", async () => {
+    it("duplicating a missing servicing event reports not found", async () => {
       await expectRejects(duplicateServicingEvent(999_999), /not found/);
     });
   },
 );
 
 describe("servicing §18 — duplicate reuses the shared duplicate helper, not a bespoke copy", () => {
-  test("buildDuplicateServicingInput carries the original's name and bookings", () => {
+  it("buildDuplicateServicingInput carries the original's name and bookings", () => {
     // The input helper copies the name + bookings; the servicing KIND is forced
     // at creation by normalizedCreateInput, not carried on the input (an
     // end-to-end duplicate producing a servicing-kind event is covered above).

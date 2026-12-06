@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 
@@ -26,7 +26,7 @@ const row = <Type extends "owner" | "system">(
 
 describeWithEnv("db > notes > sealing", { db: true }, () => {
   describe("sealing a note", () => {
-    test("seals a system note so the data key alone opens it", async () => {
+    it("seals a system note so the data key alone opens it", async () => {
       const sealed = await sealNote("system", "system secret");
 
       expect(sealed.startsWith("enc:")).toBe(true);
@@ -34,7 +34,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
       expect(await decrypt(sealed as EnvKeyEncrypted)).toBe("system secret");
     });
 
-    test("seals an owner note so only the owner key opens it", async () => {
+    it("seals an owner note so only the owner key opens it", async () => {
       const sealed = await sealNote("owner", "owner secret");
 
       expect(sealed.startsWith("hyb:")).toBe(true);
@@ -49,7 +49,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
   });
 
   describe("opening a note", () => {
-    test("opens each kind the way it was sealed", async () => {
+    it("opens each kind the way it was sealed", async () => {
       const sealed = [
         row("system", await sealNote("system", "from the app"), 1),
         row("owner", await sealNote("owner", "from the operator"), 2),
@@ -63,7 +63,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
       ]);
     });
 
-    test("keeps everything about the note except its sealed text", async () => {
+    it("keeps everything about the note except its sealed text", async () => {
       const sealed = row("system", await sealNote("system", "kept"), 12);
 
       const opened = await openNote(sealed, await getTestPrivateKey());
@@ -71,7 +71,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
       expect(opened).toEqual({ ...sealed, note: "kept" });
     });
 
-    test("opens a batch in the order it was given", async () => {
+    it("opens a batch in the order it was given", async () => {
       const sealed = await Promise.all(
         ["first", "second", "third"].map(async (text, index) =>
           row("system", await sealNote("system", text), index + 1),
@@ -87,7 +87,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
       ]);
     });
 
-    test("opens nothing when given nothing", async () => {
+    it("opens nothing when given nothing", async () => {
       expect(await openNotes([], await getTestPrivateKey())).toEqual([]);
     });
   });

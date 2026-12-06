@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
@@ -131,11 +131,11 @@ describeWithEnv("the record page answers", { db: true }, () => {
     ],
   });
 
-  test("an update of a vanished row answers 404", async () => {
+  it("an update of a vanished row answers 404", async () => {
     expect((await editAs(pagesFor({}, { update: missing }))).status).toBe(404);
   });
 
-  test("a surface with no edit page serves no edit route", () => {
+  it("a surface with no edit page serves no edit route", () => {
     const pages = pagesForRecord({ surface: "invoices" });
 
     expect(Object.keys(pages).toSorted()).toEqual([
@@ -145,7 +145,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
     ]);
   });
 
-  test("the list page renders the rows and the success flash", async () => {
+  it("the list page renders the rows and the success flash", async () => {
     const seen: unknown[] = [];
     await expectFlashPage("/admin/holidays", "listGet", {
       renderList: (rows, session, success) => {
@@ -157,7 +157,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
     expect(seen).toEqual([[[{ id: 7, name: "Widget" }], "owner", "Saved"]]);
   });
 
-  test("the new page renders the error flash", async () => {
+  it("the new page renders the error flash", async () => {
     const seen: unknown[] = [];
     await expectFlashPage("/admin/holidays/new", "newGet", {
       renderNew: (session, error) => {
@@ -169,7 +169,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
     expect(seen).toEqual([["owner", "Bad"]]);
   });
 
-  test("a create parses the create form, not the edit form", async () => {
+  it("a create parses the create form, not the edit form", async () => {
     const created: Input[] = [];
     const pages = pagesFor(
       { editForm: form("Edited name"), form: form("Created name") },
@@ -186,7 +186,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
     expect(created).toEqual([{ name: "Created name" }]);
   });
 
-  test("an override replaces the generated route", () => {
+  it("an override replaces the generated route", () => {
     const listGet = () => Promise.resolve(new Response("mine"));
 
     expect(pagesFor({ overrides: { listGet } })["GET /admin/holidays"]).toBe(

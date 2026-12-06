@@ -4,7 +4,7 @@
  */
 
 import { assert } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminListingsPage } from "#templates/admin/dashboard.tsx";
 import {
   OWNER_SESSION,
@@ -16,7 +16,7 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 describe("the listings page group bar", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders one entry per stored group", () => {
+  it("renders one entry per stored group", () => {
     const html = adminListingsPage(
       [testListingWithCount({ name: "Active Show" })],
       OWNER_SESSION,
@@ -41,7 +41,7 @@ describe("the listings page group bar", () => {
     ]);
   });
 
-  test("marks the chosen group and points the CSV export at it", () => {
+  it("marks the chosen group and points the CSV export at it", () => {
     const html = adminListingsPage(
       [testListingWithCount({ name: "Active Show" })],
       OWNER_SESSION,
@@ -57,7 +57,7 @@ describe("the listings page group bar", () => {
     ]);
   });
 
-  test("renders no group bar when the site stores no groups", () => {
+  it("renders no group bar when the site stores no groups", () => {
     const html = adminListingsPage(
       [testListingWithCount({ name: "Active Show" })],
       OWNER_SESSION,

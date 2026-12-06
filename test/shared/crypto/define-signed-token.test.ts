@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   defineSignedToken,
   type ExpiringPayload,
@@ -38,53 +38,53 @@ describe("defineSignedToken", () => {
     setupTestEncryptionKey();
   });
 
-  test("signs a token with the scheme prefix", async () => {
+  it("signs a token with the scheme prefix", async () => {
     const token = await toy.sign("ctx", { e: nowS() + 50, x: 7 });
     expect(token.startsWith("toy1.")).toBe(true);
   });
 
-  test("verifies a token it signed, returning the typed payload", async () => {
+  it("verifies a token it signed, returning the typed payload", async () => {
     const token = await toy.sign("ctx", { e: nowS() + 50, x: 7 });
     const payload = await toy.verify("ctx", token);
     expect(payload).toEqual({ e: expect.any(Number), x: 7 });
   });
 
-  test("rejects a token verified under a different context", async () => {
+  it("rejects a token verified under a different context", async () => {
     // The context is bound into the HMAC message, so a token minted for one
     // context must not verify for another even with an untouched signature.
     const token = await toy.sign("ctx-a", { e: nowS() + 50, x: 7 });
     expect(await toy.verify("ctx-b", token)).toBeNull();
   });
 
-  test("rejects a token without the scheme prefix", async () => {
+  it("rejects a token without the scheme prefix", async () => {
     expect(await toy.verify("ctx", "other1.abc.def")).toBeNull();
   });
 
-  test("rejects a token with a tampered signature", async () => {
+  it("rejects a token with a tampered signature", async () => {
     const token = await toy.sign("ctx", { e: nowS() + 50, x: 7 });
     const [, encoded] = token.split(".");
     expect(await toy.verify("ctx", `toy1.${encoded}.deadbeef`)).toBeNull();
   });
 
-  test("rejects a correctly-signed payload that is not an object", async () => {
+  it("rejects a correctly-signed payload that is not an object", async () => {
     const token = await forge("ctx", 42);
     expect(await toy.verify("ctx", token)).toBeNull();
   });
 
-  test("rejects a correctly-signed payload of the wrong shape", async () => {
+  it("rejects a correctly-signed payload of the wrong shape", async () => {
     // Valid HMAC and a valid expiry, but the required `x` field is missing, so
     // the scheme's structural guard must reject before the expiry check.
     const token = await forge("ctx", { e: nowS() + 50 });
     expect(await toy.verify("ctx", token)).toBeNull();
   });
 
-  test("rejects an expired token", async () => {
+  it("rejects an expired token", async () => {
     // Signature and shape are valid; only the expiry is in the past.
     const token = await toy.sign("ctx", { e: nowS() - 10, x: 7 });
     expect(await toy.verify("ctx", token)).toBeNull();
   });
 
-  test("rejects a token dated implausibly far in the future", async () => {
+  it("rejects a token dated implausibly far in the future", async () => {
     const token = await toy.sign("ctx", { e: nowS() + MAX_AGE_S + 1000, x: 7 });
     expect(await toy.verify("ctx", token)).toBeNull();
   });

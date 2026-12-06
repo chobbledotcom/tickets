@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ATTENDEE,
   REVENUE,
@@ -51,7 +51,7 @@ const figure = (adds: string, subtracts: string, scope = ""): string =>
   `(SELECT ${signed(adds, subtracts)} FROM transfers AS leg WHERE ${scope}((${adds}) OR (${subtracts})))`;
 
 describe("ledgerLegs", () => {
-  test("reads the ledger under the word leg", () => {
+  it("reads the ledger under the word leg", () => {
     expect(ledgerLegs().select((row) => ({ id: row.id })).sql).toBe(
       "SELECT leg.id AS id FROM transfers AS leg",
     );
@@ -66,12 +66,12 @@ describe("onAccount", () => {
   ] as const;
 
   for (const [role, type, id, idText] of sides) {
-    test(`matches the ${role} side of a ${type} account with the id CAST to TEXT`, () => {
+    it(`matches the ${role} side of a ${type} account with the id CAST to TEXT`, () => {
       expect(onAccount(role, type, id)(leg).sql).toBe(side(role, type, idText));
     });
   }
 
-  test("binds an id that is text", () => {
+  it("binds an id that is text", () => {
     expect(onAccount("dest", ATTENDEE, "7")(leg)).toEqual(
       sql`leg.dest_type = 'attendee' AND leg.dest_id = CAST(${"7"} AS TEXT)`,
     );
@@ -85,7 +85,7 @@ const saleLegText =
   " AND leg.event_group = la.ledger_event_group";
 
 describe("saleLeg", () => {
-  test("scopes a gross sale leg: kind + attendee source + revenue dest + event group", () => {
+  it("scopes a gross sale leg: kind + attendee source + revenue dest + event group", () => {
     expect(
       saleLeg(la.attendeeId, la.listingId, la.ledgerEventGroup)(leg).sql,
     ).toBe(saleLegText);
@@ -93,7 +93,7 @@ describe("saleLeg", () => {
 });
 
 describe("paymentLegExists", () => {
-  test("asks for a payment leg into the attendee in the event group", () => {
+  it("asks for a payment leg into the attendee in the event group", () => {
     expect(paymentLegExists(la.attendeeId, la.ledgerEventGroup).sql).toBe(
       `EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = '${KIND.payment}'` +
         ` AND ${side("dest", ATTENDEE, "la.attendee_id")}` +
@@ -103,7 +103,7 @@ describe("paymentLegExists", () => {
 });
 
 describe("signedSum", () => {
-  test("adds the rows of the first test, subtracts the rows of the second, zero otherwise", () => {
+  it("adds the rows of the first test, subtracts the rows of the second, zero otherwise", () => {
     expect(
       signedSum(
         onAccount("dest", ATTENDEE, a.id),
@@ -114,7 +114,7 @@ describe("signedSum", () => {
     );
   });
 
-  test("keeps the values the tests bind", () => {
+  it("keeps the values the tests bind", () => {
     expect(
       signedSum(
         onAccount("dest", ATTENDEE, "a"),
@@ -125,7 +125,7 @@ describe("signedSum", () => {
 });
 
 describe("bookingSaleTotalSubquery", () => {
-  test("sums the sale leg and the tax corrections of the booking", () => {
+  it("sums the sale leg and the tax corrections of the booking", () => {
     const credit = `${side("source", ATTENDEE, "la.attendee_id")} AND ${side("dest", REVENUE, "la.listing_id")}`;
     const debit = `${side("dest", ATTENDEE, "la.attendee_id")} AND ${side("source", REVENUE, "la.listing_id")}`;
     const corrected =
@@ -145,7 +145,7 @@ const attendeeIn = side("dest", ATTENDEE, "a.id");
 const attendeeOut = side("source", ATTENDEE, "a.id");
 
 describe("accountBalanceSubquery", () => {
-  test("is a bare signed-sum subquery over the account's own legs", () => {
+  it("is a bare signed-sum subquery over the account's own legs", () => {
     expect(accountBalanceSubquery(ATTENDEE, a.id).sql).toBe(
       figure(attendeeIn, attendeeOut),
     );
@@ -153,7 +153,7 @@ describe("accountBalanceSubquery", () => {
 });
 
 describe("externalCashBalanceSubquery", () => {
-  test("adds cash received and subtracts cash returned", () => {
+  it("adds cash received and subtracts cash returned", () => {
     const world = (role: string): string =>
       `leg.${role}_type = '${WORLD.type}' AND leg.${role}_id = '${WORLD.id}'`;
     expect(externalCashBalanceSubquery(ATTENDEE, a.id).sql).toBe(
@@ -181,13 +181,13 @@ describe("order amount subqueries", () => {
     KIND.vat,
   ];
 
-  test("keeps fees and manual charges out of the reservation subtotal", () => {
+  it("keeps fees and manual charges out of the reservation subtotal", () => {
     expect(reservationSubtotalSubquery(ATTENDEE, a.id).sql).toBe(
       expectedTotal(reservationKinds),
     );
   });
 
-  test("includes fees, VAT and manual charges in the full order total", () => {
+  it("includes fees, VAT and manual charges in the full order total", () => {
     expect(orderTotalSubquery(ATTENDEE, a.id).sql).toBe(
       expectedTotal([...reservationKinds, KIND.fee, MANUAL_ATTENDEE_CHARGE]),
     );
@@ -195,13 +195,13 @@ describe("order amount subqueries", () => {
 });
 
 describe("attendeeOwedSubquery", () => {
-  test("is the negation of the attendee's balance subquery", () => {
+  it("is the negation of the attendee's balance subquery", () => {
     expect(attendeeOwedSubquery(a.id).sql).toBe(
       `-${accountBalanceSubquery(ATTENDEE, a.id).sql}`,
     );
   });
 
-  test("scopes to the attendee account type, not revenue", () => {
+  it("scopes to the attendee account type, not revenue", () => {
     const { sql: text } = attendeeOwedSubquery(a.id);
     expect(text.startsWith("-(SELECT")).toBe(true);
     assertStringIncludes(text, `leg.dest_type = '${ATTENDEE}'`);
@@ -210,19 +210,19 @@ describe("attendeeOwedSubquery", () => {
 });
 
 describe("modifierLeg", () => {
-  test("reads the modifier from the side that holds it", () => {
+  it("reads the modifier from the side that holds it", () => {
     expect(modifierLeg.accountId(leg).sql).toBe(
       "CASE WHEN leg.dest_type = 'modifier' THEN leg.dest_id ELSE leg.source_id END",
     );
   });
 
-  test("adds a surcharge and subtracts a discount", () => {
+  it("adds a surcharge and subtracts a discount", () => {
     expect(modifierLeg.signedAmount(leg).sql).toBe(
       signed("leg.dest_type = 'modifier'", "leg.source_type = 'modifier'"),
     );
   });
 
-  test("keeps the modifier legs only", () => {
+  it("keeps the modifier legs only", () => {
     expect(modifierLeg.filter(leg).sql).toBe(`leg.kind = '${KIND.modifier}'`);
   });
 });

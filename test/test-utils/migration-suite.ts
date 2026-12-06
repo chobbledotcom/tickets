@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { applySchemaChanges } from "#db/migrations/schema-sync.ts";
 import type { Migration, MigrationContext } from "#db/migrations/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -28,7 +28,7 @@ export const describeMigrationSuite = (
 ): void => {
   const context = buildMigrationContext({ applySchemaChanges });
   describeWithEnv(`db > migrations > ${names.title}`, { db: true }, () => {
-    test(names.identityTest, () => {
+    it(names.identityTest, () => {
       expectMigrationIdentity(migrationOf(context), identity);
     });
     body(() => migrationOf(context).up());

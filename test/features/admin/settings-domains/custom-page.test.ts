@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -13,17 +13,17 @@ import { mockRequestWithHost } from "#test-utils/mocks.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 describeCustomDomain("custom domain settings page", (enable) => {
-  test("hides the custom domain form when Bunny CDN is not configured", async () => {
+  it("hides the custom domain form when Bunny CDN is not configured", async () => {
     assert(!(await advancedPageHtml()).includes('id="settings-custom-domain"'));
   });
 
-  test("shows the custom domain form when Bunny CDN is configured", async () => {
+  it("shows the custom domain form when Bunny CDN is configured", async () => {
     enable();
     const html = await advancedPageHtml();
     expectIncludesAll(html, ['id="settings-custom-domain"', "Custom domain"]);
   });
 
-  test("leads with the host subdomain section, above the custom domain section", async () => {
+  it("leads with the host subdomain section, above the custom domain section", async () => {
     enable();
     using _env = withEnv({
       BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets.test",
@@ -36,7 +36,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
     );
   });
 
-  test("hides validation when no custom domain is saved", async () => {
+  it("hides validation when no custom domain is saved", async () => {
     enable();
     assert(
       !(await advancedPageHtml()).includes(
@@ -45,7 +45,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
     );
   });
 
-  test("shows validation instructions for a saved domain", async () => {
+  it("shows validation instructions for a saved domain", async () => {
     enable();
     await settings.update.customDomain("tickets.example.com");
     const html = await advancedPageHtml();
@@ -61,7 +61,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
     ]);
   });
 
-  test("shows the last validation time without the warning", async () => {
+  it("shows the last validation time without the warning", async () => {
     enable();
     const cookie = await testCookie();
     const token = cookie.split("=").slice(1).join("=");

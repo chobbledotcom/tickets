@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { renderReport } from "#scripts/pr-queue/render.ts";
 import type { Bucket, PrSummary } from "#scripts/pr-queue/types.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -20,7 +20,7 @@ const summary = (over: Partial<PrSummary> & { bucket: Bucket }): PrSummary => ({
 });
 
 describe("renderReport", () => {
-  test("an empty queue announces no open pull requests", () => {
+  it("an empty queue announces no open pull requests", () => {
     const out = renderReport("o/n", [], clock);
     expectIncludesAll(out, [
       "PR queue — o/n — 0 open",
@@ -28,7 +28,7 @@ describe("renderReport", () => {
     ]);
   });
 
-  test("the header names every bucket count in order, comma-separated", () => {
+  it("the header names every bucket count in order, comma-separated", () => {
     const out = renderReport(
       "o/n",
       [
@@ -45,7 +45,7 @@ describe("renderReport", () => {
     );
   });
 
-  test("renders groups in most-pressing-first order regardless of input order", () => {
+  it("renders groups in most-pressing-first order regardless of input order", () => {
     const out = renderReport(
       "o/n",
       [
@@ -62,7 +62,7 @@ describe("renderReport", () => {
     expect(waitingIdx).toBeLessThan(readyIdx);
   });
 
-  test("the status line names the branch and PR number, then ends facts with a full stop", () => {
+  it("the status line names the branch and PR number, then ends facts with a full stop", () => {
     const out = renderReport(
       "o/n",
       [
@@ -86,7 +86,7 @@ describe("renderReport", () => {
     ]);
   });
 
-  test("multiple facts for one PR are joined with '; ' and end in a full stop", () => {
+  it("multiple facts for one PR are joined with '; ' and end in a full stop", () => {
     const out = renderReport(
       "o/n",
       [
@@ -100,7 +100,7 @@ describe("renderReport", () => {
     assertStringIncludes(out, "is still a draft; has failing checks (test).");
   });
 
-  test("a merge-queued PR renders under the IN MERGE QUEUE group", () => {
+  it("a merge-queued PR renders under the IN MERGE QUEUE group", () => {
     const out = renderReport(
       "o/n",
       [summary({ bucket: "QUEUED", facts: ["is in GitHub's merge queue"] })],
@@ -109,7 +109,7 @@ describe("renderReport", () => {
     assertStringIncludes(out, "IN MERGE QUEUE (1)");
   });
 
-  test("the report is a header followed by a blank line before the first group", () => {
+  it("the report is a header followed by a blank line before the first group", () => {
     // renderReport joins its lines with newlines and separates each group with a
     // leading blank line; this pins both the "\n" join and that blank spacer.
     const lines = renderReport(
@@ -121,7 +121,7 @@ describe("renderReport", () => {
     expect(lines.length).toBeGreaterThan(2);
   });
 
-  test("PRs older than a week show a day-count age and are flagged stale", () => {
+  it("PRs older than a week show a day-count age and are flagged stale", () => {
     const out = renderReport(
       "o/n",
       [summary({ bucket: "WAITING", updatedAt: "2026-06-01T00:00:00Z" })],
@@ -131,7 +131,7 @@ describe("renderReport", () => {
     assertStringIncludes(out, "39d ago, stale");
   });
 
-  test("a PR updated seconds ago still reads at least '1m ago'", () => {
+  it("a PR updated seconds ago still reads at least '1m ago'", () => {
     // 30 seconds floors to 0 minutes; the age is clamped up to a minimum of 1.
     const out = renderReport(
       "o/n",
@@ -142,7 +142,7 @@ describe("renderReport", () => {
     assert(!out.includes("0m ago"));
   });
 
-  test("a PR updated today is not flagged stale", () => {
+  it("a PR updated today is not flagged stale", () => {
     const out = renderReport(
       "o/n",
       [summary({ bucket: "READY", updatedAt: "2026-07-10T11:00:00Z" })],
@@ -152,7 +152,7 @@ describe("renderReport", () => {
     expect(out.includes("stale")).toBe(false);
   });
 
-  test("a PR updated only minutes ago is tagged with an 'm ago' suffix", () => {
+  it("a PR updated only minutes ago is tagged with an 'm ago' suffix", () => {
     // 12:55 is five minutes before the 13:00 clock — under an hour, so the
     // age falls through the days/hours branches to the minutes one.
     const out = renderReport(
@@ -165,7 +165,7 @@ describe("renderReport", () => {
     assert(!out.includes("d ago"));
   });
 
-  test("within one bucket, the most recently updated PR is listed first", () => {
+  it("within one bucket, the most recently updated PR is listed first", () => {
     // Two READY PRs: the 12:00 one is more recent than the 10:00 one, so it
     // must surface at the top of the group even though it was added second.
     const out = renderReport(
@@ -189,7 +189,7 @@ describe("renderReport", () => {
     expect(out.indexOf("newer")).toBeLessThan(out.indexOf("older"));
   });
 
-  test("output is deterministic for a fixed clock (same input ⇒ same output)", () => {
+  it("output is deterministic for a fixed clock (same input ⇒ same output)", () => {
     const input = [
       summary({
         bucket: "ATTENTION",

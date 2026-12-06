@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
@@ -160,7 +160,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("GET /admin/attendees/:attendeeId overview", () => {
-      test("a plan booking shows no site assigned yet until a site is claimed", () =>
+      it("a plan booking shows no site assigned yet until a site is claimed", () =>
         withSitePlans(async () => {
           const listing = await planListing("Site Plan");
           const attendee = await createTestAttendee(
@@ -185,7 +185,7 @@ describeWithEnv(
           assert(!after.includes("no site is assigned yet"));
         }));
 
-      test("decrypts the attendee once to find a plan buyer's warning", () =>
+      it("decrypts the attendee once to find a plan buyer's warning", () =>
         withSitePlans(async () => {
           const plain = await plainListing();
           const plan = await planListing("Site Plan");
@@ -198,7 +198,7 @@ describeWithEnv(
         }));
 
       for (const [name, paymentId, afterSale, shown] of PAID_PLAN_CASES) {
-        test(name, () =>
+        it(name, () =>
           withSitePlans(async () => {
             const plan = await planListing("Site Plan");
             const attendee = await createPaidTestAttendee(
@@ -217,7 +217,7 @@ describeWithEnv(
         );
       }
 
-      test("a claim on a refunded plan row still serves the active plan", () =>
+      it("a claim on a refunded plan row still serves the active plan", () =>
         withSitePlans(async () => {
           const refundedPlan = await planListing("Refunded Plan");
           const activePlan = await planListing("Active Plan");
@@ -253,7 +253,7 @@ describeWithEnv(
           assert(!html.includes("no site is assigned yet"));
         }));
 
-      test("a refunded first plan row does not make an incomplete second row owe a site", () =>
+      it("a refunded first plan row does not make an incomplete second row owe a site", () =>
         withSitePlans(async () => {
           const refundedPlan = await planListing("Refunded Plan");
           const unpaidPlan = await planListing("Unpaid Plan");
@@ -277,7 +277,7 @@ describeWithEnv(
           assert(!html.includes("no site is assigned yet"));
         }));
 
-      test("one site serves a combined purchase of two plan listings", () =>
+      it("one site serves a combined purchase of two plan listings", () =>
         withSitePlans(async () => {
           const first = await planListing("First Plan");
           const second = await planListing("Second Plan");
@@ -302,7 +302,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/attendees lists many plan buyers", () => {
-      test("sums up their warnings inside the database call budget", () =>
+      it("sums up their warnings inside the database call budget", () =>
         withSitePlans(async () => {
           const plan = await planListing("Site Plan");
           const buyers = 45;
@@ -317,7 +317,7 @@ describeWithEnv(
           );
         }));
 
-      test("reads no encrypted attendee details to find a plan buyer's warning", () =>
+      it("reads no encrypted attendee details to find a plan buyer's warning", () =>
         withSitePlans(async () => {
           const plain = await plainListing();
           await createPaidTestAttendee(
@@ -339,7 +339,7 @@ describeWithEnv(
           );
         }));
 
-      test("clears the plan warning on the attendees list once a built site is assigned", () =>
+      it("clears the plan warning on the attendees list once a built site is assigned", () =>
         withSitePlans(async () => {
           const plan = await planListing("Site Plan");
           const buyer = await createPaidTestAttendee(
@@ -363,7 +363,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/listing/:id/attendees lists plan buyers", () => {
-      test("reads the payment references once, for one buyer and for many", () =>
+      it("reads the payment references once, for one buyer and for many", () =>
         withSitePlans(async () => {
           const plan = await planListing("Site Plan");
           await addPlanBuyers(plan.id, "roster", 0, 1);

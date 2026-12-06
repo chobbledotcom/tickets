@@ -7,7 +7,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,7 +25,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("RSS/ICS feeds", () => {
-      test("omits a child and a no-bookable-child parent, keeps a normal one", async () => {
+      it("omits a child and a no-bookable-child parent, keeps a normal one", async () => {
         const { child } = await makeParent({
           children: [{ name: "FeedChild" }],
           parent: { name: "FeedParent" },
@@ -43,7 +43,7 @@ describeWithEnv(
         expectIncludesAll(rss, ["FeedPlain", `/ticket/${plain.slug}`]);
       });
 
-      test("omits a visible child item from the feed", async () => {
+      it("omits a visible child item from the feed", async () => {
         const { child } = await makeParent({
           children: [{ name: "VisChild" }],
           parent: { name: "VisParent" },
@@ -60,7 +60,7 @@ describeWithEnv(
     });
 
     describe("admin multi-booking link builder", () => {
-      test("excludes children from the selectable checkboxes", async () => {
+      it("excludes children from the selectable checkboxes", async () => {
         const { parent, child } = await makeParent({
           children: [{ name: "MbChild" }],
           parent: { name: "MbParent" },
@@ -76,7 +76,7 @@ describeWithEnv(
     });
 
     describe("per-listing share / QR generators", () => {
-      test("the child detail page suppresses the share/QR affordances", async () => {
+      it("the child detail page suppresses the share/QR affordances", async () => {
         const { child } = await makeParent({
           children: [{ name: "QrChild" }],
           parent: { name: "QrParent" },
@@ -98,7 +98,7 @@ describeWithEnv(
         assert(!body.includes(`embed-iframe-${child.id}`));
       });
 
-      test("a parent detail page keeps its share/QR affordances", async () => {
+      it("a parent detail page keeps its share/QR affordances", async () => {
         const { parent } = await makeParent({
           children: [{ name: "QrChild" }],
           parent: { name: "QrParent" },
@@ -116,7 +116,7 @@ describeWithEnv(
         ]);
       });
 
-      test("the child QR generator route 404s", async () => {
+      it("the child QR generator route 404s", async () => {
         const { child } = await makeParent({
           children: [{ name: "QrChild" }],
           parent: { name: "QrParent" },
@@ -129,7 +129,7 @@ describeWithEnv(
         expect(json.status).toBe(404);
       });
 
-      test("the public child QR image route 404s", async () => {
+      it("the public child QR image route 404s", async () => {
         const { child } = await makeParent({
           children: [{ name: "QrChild" }],
           parent: { name: "QrParent" },

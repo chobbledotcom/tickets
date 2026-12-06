@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   transfersByAccount,
   transfersByAccounts,
@@ -15,7 +15,7 @@ const world = account("external", "world");
 describe("db > accounting > balance queries", () => {
   useTransactionalDb();
 
-  test("accountBalance nets credits minus debits, zero when untouched", async () => {
+  it("accountBalance nets credits minus debits, zero when untouched", async () => {
     const attendee = account("attendee", 9);
     const revenue = account("revenue", 9);
     await postTransfers([
@@ -32,7 +32,7 @@ describe("db > accounting > balance queries", () => {
     expect(await accountBalance(account("revenue", 404))).toBe(0);
   });
 
-  test("SQL balance agrees with the in-memory projection", async () => {
+  it("SQL balance agrees with the in-memory projection", async () => {
     const attendee = account("attendee", 5);
     const revenue = account("revenue", 5);
     await postTransfers([
@@ -50,7 +50,7 @@ describe("db > accounting > balance queries", () => {
     }
   });
 
-  test("reads several account types once and returns empty requested accounts", async () => {
+  it("reads several account types once and returns empty requested accounts", async () => {
     const attendee = account("attendee", 6);
     const revenue = account("revenue", 6);
     const untouched = account("attendee", 404);

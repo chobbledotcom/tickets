@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   armRefundSend,
   markRefundCompleted,
@@ -55,7 +55,7 @@ const partialReturnOwnerChoice = (): Extract<
 };
 
 describe("payment > declared refund authority lifecycle", () => {
-  test("every state declares exactly which provider evidence it accepts", () => {
+  it("every state declares exactly which provider evidence it accepts", () => {
     const actions = [
       "check_provider",
       "observe_pending",
@@ -85,7 +85,7 @@ describe("payment > declared refund authority lifecycle", () => {
     }
   });
 
-  test("unfinished work blocks deletion but can move with its indexed row", () => {
+  it("unfinished work blocks deletion but can move with its indexed row", () => {
     const armed = armRefundSend(ready(), 2, 20);
     const observing = markRefundObservationDue(armed, 3, 30);
 
@@ -103,7 +103,7 @@ describe("payment > declared refund authority lifecycle", () => {
     }
   });
 
-  test("ambiguous money names the required owner exit", () => {
+  it("ambiguous money names the required owner exit", () => {
     const state = markRefundOwnerChoiceNeeded(
       armRefundSend(ready(), 2, 20),
       40,
@@ -121,7 +121,7 @@ describe("payment > declared refund authority lifecycle", () => {
     });
   });
 
-  test("partial money names the required owner exit", () => {
+  it("partial money names the required owner exit", () => {
     // A settled partial return is an owner decision, not a recheck — the
     // old "check again" exit was a provable no-op (unchanged provider money
     // writes nothing), so it only ever cleared by moving real money at the
@@ -137,14 +137,14 @@ describe("payment > declared refund authority lifecycle", () => {
     });
   });
 
-  test("partial money admits only the returned choice", () => {
+  it("partial money admits only the returned choice", () => {
     // "Not sent" would re-arm a send that pays the returned part twice.
     expect(refundOwnerChoices(partialReturnOwnerChoice())).toEqual([
       "provider_confirmed_returned",
     ]);
   });
 
-  test("confirming a partial return completes with the partial money", () => {
+  it("confirming a partial return completes with the partial money", () => {
     const resolved = resolveRefundOwnerChoice(partialReturnOwnerChoice(), {
       decidedAt: 60,
       kind: "provider_confirmed_returned",
@@ -162,7 +162,7 @@ describe("payment > declared refund authority lifecycle", () => {
     ).toBe(true);
   });
 
-  test("inconclusive evidence names provider recheck as its only exit", () => {
+  it("inconclusive evidence names provider recheck as its only exit", () => {
     const state = markRefundProviderConflict(ready(), 40, {
       captured: { amount: 2_500, currency: "GBP" },
       kind: "wait",
@@ -178,7 +178,7 @@ describe("payment > declared refund authority lifecycle", () => {
     });
   });
 
-  test("returned money stays protected until local books are recorded", () => {
+  it("returned money stays protected until local books are recorded", () => {
     const completed = markRefundCompleted(ready(), 40, "provider");
     expect(refundLifecycleFor(completed)).toMatchObject({
       blocks: { delete: true, merge: false },
@@ -197,7 +197,7 @@ describe("payment > declared refund authority lifecycle", () => {
     });
   });
 
-  test("the most urgent blocking state supplies one move refusal", () => {
+  it("the most urgent blocking state supplies one move refusal", () => {
     const ownerChoice = markRefundOwnerChoiceNeeded(
       armRefundSend(ready(), 2, 20),
       40,
@@ -224,7 +224,7 @@ describe("payment > declared refund authority lifecycle", () => {
     expect(refundMoveRefusalOrNull([recorded], "delete")).toBeNull();
   });
 
-  test("provider-check recovery rejects an inconsistent state", () => {
+  it("provider-check recovery rejects an inconsistent state", () => {
     let kindReads = 0;
     const inconsistent = new Proxy(ready(), {
       get: (target, property, receiver) => {
@@ -241,7 +241,7 @@ describe("payment > declared refund authority lifecycle", () => {
     );
   });
 
-  test("provider-check recovery rejects a conclusive not-sent decision", () => {
+  it("provider-check recovery rejects a conclusive not-sent decision", () => {
     const providerCheck = markRefundProviderConflict(ready(), 40, {
       captured: { amount: 2_500, currency: "GBP" },
       kind: "wait",
@@ -263,7 +263,7 @@ describe("payment > declared refund authority lifecycle", () => {
     );
   });
 
-  test("the SQL guard is derived from every blocking stored state", () => {
+  it("the SQL guard is derived from every blocking stored state", () => {
     const work =
       "((charge.refund_state_name = 'completed' AND charge.refund_local_state = 'due') OR " +
       "charge.refund_state_name = 'needs_owner_choice' OR " +

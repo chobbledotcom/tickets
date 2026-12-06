@@ -13,7 +13,7 @@
  */
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -36,7 +36,7 @@ const roomAWithBoiler = async () => {
 };
 
 describeWithEnv("servicing — the service event form", { db: true }, () => {
-  test("the create page pre-fills listings selected from the calendar checker", async () => {
+  it("the create page pre-fills listings selected from the calendar checker", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 5,
       name: "Room A",
@@ -50,7 +50,7 @@ describeWithEnv("servicing — the service event form", { db: true }, () => {
     expectIncludesAll(body, ['name="startDate"', 'value="2099-07-01"']);
   });
 
-  test("the edit page renders saved booking quantities", async () => {
+  it("the edit page renders saved booking quantities", async () => {
     const { id, listing } = await roomAWithBoiler();
     const body = await renderAdminPage(`/admin/servicing/${id}`);
     expect(body).toMatch(

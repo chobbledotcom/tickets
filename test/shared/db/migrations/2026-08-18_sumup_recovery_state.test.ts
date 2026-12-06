@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import sumupRecoveryMigration from "#db/migrations/2026-08-18_sumup_recovery_state.ts";
 import { applySchemaChanges, syncIndexes } from "#db/migrations/schema-sync.ts";
@@ -33,7 +33,7 @@ const storedRow = async (index: string) => {
 };
 
 describeWithEnv("db > migrations > sumup recovery state", { db: true }, () => {
-  test("declares its identity, columns, and index", () => {
+  it("declares its identity, columns, and index", () => {
     const migration = sumupRecoveryMigration(context);
     expect({ id: migration.id, requires: migration.requires }).toEqual({
       id: "2026-08-18_sumup_recovery_state",
@@ -44,7 +44,7 @@ describeWithEnv("db > migrations > sumup recovery state", { db: true }, () => {
     });
   });
 
-  test("leaves a row that never got a checkout id as staged", async () => {
+  it("leaves a row that never got a checkout id as staged", async () => {
     await insertLegacyRow("idx_no_id", "");
 
     await runMigration();
@@ -55,7 +55,7 @@ describeWithEnv("db > migrations > sumup recovery state", { db: true }, () => {
     expect(row.nextCheckAt).toBeNull();
   });
 
-  test("puts a live checkout in the queue, due straight away", async () => {
+  it("puts a live checkout in the queue, due straight away", async () => {
     // This is the backlog the feature exists to work through: rows that were
     // already staged when the site upgraded and were never asked about.
     await insertLegacyRow("idx_live", "co_upgraded");
@@ -73,7 +73,7 @@ describeWithEnv("db > migrations > sumup recovery state", { db: true }, () => {
     expect(dueAt).toBeLessThanOrEqual(after);
   });
 
-  test("derives a state the row reader accepts for every row", async () => {
+  it("derives a state the row reader accepts for every row", async () => {
     await insertLegacyRow("idx_a", "");
     await insertLegacyRow("idx_b", "co_b");
 
@@ -93,7 +93,7 @@ describeWithEnv("db > migrations > sumup recovery state", { db: true }, () => {
     }
   });
 
-  test("does not reopen a row a check has already answered", async () => {
+  it("does not reopen a row a check has already answered", async () => {
     // A verify retry can re-run the migration. It must not drag a finished
     // row back into the queue.
     await insertLegacyRow("idx_done", "co_done");

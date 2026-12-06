@@ -7,7 +7,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectLoginRedirectWithReturn } from "#test-utils/login-redirect.ts";
@@ -24,12 +24,12 @@ const bodyOf = async (path: string, cookie: string): Promise<string> => {
 };
 
 describeWithEnv("admin segment dispatch", { db: true }, () => {
-  test("a path under no declared segment gets a 404", async () => {
+  it("a path under no declared segment gets a 404", async () => {
     const response = await awaitTestRequest("/admin/no-such-area");
     expect(response.status).toBe(404);
   });
 
-  test("a repeat hit on a settings segment succeeds twice", async () => {
+  it("a repeat hit on a settings segment succeeds twice", async () => {
     // A segment builds its router once and keeps it. Both hits must be signed
     // in: a signed-out one is refused before the router is ever built, so it
     // would pass whether or not the second hit can reuse the first's router.
@@ -40,12 +40,12 @@ describeWithEnv("admin segment dispatch", { db: true }, () => {
     expect(second.status).toBe(200);
   });
 
-  test("a signed-out visitor is sent to the login flow with the page asked for", async () => {
+  it("a signed-out visitor is sent to the login flow with the page asked for", async () => {
     const response = await awaitTestRequest("/admin/settings");
     expectLoginRedirectWithReturn("/admin/settings")(response);
   });
 
-  test("a signed-out visitor still reaches the login pages", async () => {
+  it("a signed-out visitor still reaches the login pages", async () => {
     // These two segments are how somebody signs in, so they must answer
     // without a session rather than send the visitor back to themselves.
     for (const path of ["/admin/", "/admin/login"]) {
@@ -54,7 +54,7 @@ describeWithEnv("admin segment dispatch", { db: true }, () => {
     }
   });
 
-  test("a signed-out check-in is refused as JSON, not redirected", async () => {
+  it("a signed-out check-in is refused as JSON, not redirected", async () => {
     // The scanner posts check-ins here and reads the answer as JSON, so this
     // path must skip the redirect every other signed-out page gets.
     const response = await handleRequest(
@@ -71,7 +71,7 @@ describeWithEnv("admin segment dispatch", { db: true }, () => {
     );
   });
 
-  test("a signed-in visitor reaches a protected page", async () => {
+  it("a signed-in visitor reaches a protected page", async () => {
     const { cookie } = await getTestSession();
     const response = await awaitTestRequest("/admin/users", { cookie });
     expect(response.status).toBe(200);
@@ -79,12 +79,12 @@ describeWithEnv("admin segment dispatch", { db: true }, () => {
 });
 
 describeWithEnv("the admin footer's query log", { db: true }, () => {
-  test("opens for staff reading a page", async () => {
+  it("opens for staff reading a page", async () => {
     const { cookie } = await getTestSession();
     assertStringIncludes(await bodyOf("/admin/users", cookie), "debug-menu");
   });
 
-  test("stays shut for an editor", async () => {
+  it("stays shut for an editor", async () => {
     // The log exposes every query the page ran; only staff may read it.
     const { cookie } = await createTestEditorSession();
     assert(!(await bodyOf("/admin/listings", cookie)).includes("debug-menu"));

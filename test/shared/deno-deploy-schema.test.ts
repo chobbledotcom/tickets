@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   DenoAppEnvVarsSchema,
@@ -8,7 +8,7 @@ import {
   DenoRevisionStatusSchema,
 } from "#shared/deno-deploy-schema.ts";
 
-test("accepts every documented revision status", () => {
+it("accepts every documented revision status", () => {
   expect(
     DenoRevisionStatusSchema.options.map((status) =>
       v.parse(DenoRevisionSchema, { id: "revision-1", status }),
@@ -22,7 +22,7 @@ test("accepts every documented revision status", () => {
   ]);
 });
 
-test("accepts every documented revision failure reason", () => {
+it("accepts every documented revision failure reason", () => {
   expect(
     ["error", "cancelled", "timed_out", "skipped"].map((failure_reason) =>
       v.parse(DenoRevisionSchema, {
@@ -39,7 +39,7 @@ test("accepts every documented revision failure reason", () => {
   ]);
 });
 
-test("rejects unknown revision states and missing identities", () => {
+it("rejects unknown revision states and missing identities", () => {
   expect(() =>
     v.parse(DenoRevisionSchema, { id: "revision-1", status: "running" }),
   ).toThrow();
@@ -48,7 +48,7 @@ test("rejects unknown revision states and missing identities", () => {
   expect(() => v.parse(DenoAppIdentitySchema, { id: "app-1" })).toThrow();
 });
 
-test("reads app environment variables with their secret flag", () => {
+it("reads app environment variables with their secret flag", () => {
   expect(
     v.parse(DenoAppEnvVarsSchema, {
       env_vars: [{ contexts: "all", id: "env-1", key: "DB_URL", secret: true }],
@@ -59,7 +59,7 @@ test("reads app environment variables with their secret flag", () => {
   expect(() => v.parse(DenoAppEnvVarsSchema, {})).toThrow();
 });
 
-test("requires a plain entry's value and a secret's flag", () => {
+it("requires a plain entry's value and a secret's flag", () => {
   expect(
     v.parse(DenoAppEnvVarsSchema, {
       env_vars: [
@@ -97,7 +97,7 @@ test("requires a plain entry's value and a secret's flag", () => {
   ).toThrow();
 });
 
-test("requires the documented id and contexts on every entry", () => {
+it("requires the documented id and contexts on every entry", () => {
   // The app GET's records identify themselves and name their contexts, so a
   // body that drops either is outside the contract, not an unnamed value.
   expect(() =>

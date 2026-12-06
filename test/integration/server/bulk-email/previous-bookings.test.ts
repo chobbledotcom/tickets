@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -12,7 +12,7 @@ import {
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server previous bookings", { db: true }, () => {
-  test("the contact summary reports the capped number shown", async () => {
+  it("the contact summary reports the capped number shown", async () => {
     const listing = await createTestListing({
       maxAttendees: 200,
       name: "Many Previous",
@@ -46,7 +46,7 @@ describeWithEnv("server previous bookings", { db: true }, () => {
     );
   });
 
-  test("the total value does not add owed balance to the gross booking value", async () => {
+  it("the total value does not add owed balance to the gross booking value", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       name: "Owed Previous",

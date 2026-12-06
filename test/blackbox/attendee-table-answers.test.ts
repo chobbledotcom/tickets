@@ -2,7 +2,7 @@
  * listing, and marks a changed one. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   addQuestion,
@@ -23,7 +23,7 @@ const answerCells = (html: string): string[] =>
   );
 
 describeWithEnv("listing answers in the attendee table", { db: true }, () => {
-  test("shows a listing answer, then marks it changed after an edit", async () => {
+  it("shows a listing answer, then marks it changed after an edit", async () => {
     const { api, discoA, owner } = await openDiscos();
     const line = await addQuestion(owner, "Pupil name", "listing", discoA);
     const created = await api.post("/api/admin/attendees", {
@@ -50,7 +50,7 @@ describeWithEnv("listing answers in the attendee table", { db: true }, () => {
     expect(await listingPage()).toContain("Ava Lee (changed)");
   });
 
-  test("shows a booking answer when no question asks for each listing", async () => {
+  it("shows a booking answer when no question asks for each listing", async () => {
     const { api, discoA, owner } = await openDiscos();
     const note = await addQuestion(owner, "Booking note", "booking", discoA);
     await api.post("/api/admin/attendees", {
@@ -64,7 +64,7 @@ describeWithEnv("listing answers in the attendee table", { db: true }, () => {
     expect(textOf(page.html)).toContain("Call first");
   });
 
-  test("shows on each date's row only the answer given for that date", async () => {
+  it("shows on each date's row only the answer given for that date", async () => {
     const { api, fair, owner, question } = await openDailyFair(
       "Pupil name",
       "listing",

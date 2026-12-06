@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   guideVideoFor,
   guideVideoOrigins,
@@ -14,19 +14,19 @@ const VIDEOS = {
 };
 
 describe("parseGuideVideoAssetsJson", () => {
-  test("reads the workflow's map and treats a blank value as none", () => {
+  it("reads the workflow's map and treats a blank value as none", () => {
     expect(parseGuideVideoAssetsJson(JSON.stringify(VIDEOS))).toEqual(VIDEOS);
     expect(parseGuideVideoAssetsJson("{}")).toEqual({});
     expect(parseGuideVideoAssetsJson("  ")).toEqual({});
     expect(parseGuideVideoAssetsJson(undefined)).toEqual({});
   });
 
-  test("accepts a site path for a local preview", () => {
+  it("accepts a site path for a local preview", () => {
     const local = { slug: { video: "/guide-videos/slug" } };
     expect(parseGuideVideoAssetsJson(JSON.stringify(local))).toEqual(local);
   });
 
-  test("rejects an insecure, relative, or protocol-relative video address", () => {
+  it("rejects an insecure, relative, or protocol-relative video address", () => {
     for (const video of [
       "http://cdn.example.com/x.mp4",
       "guide-videos/x",
@@ -40,7 +40,7 @@ describe("parseGuideVideoAssetsJson", () => {
 });
 
 describe("resolveGuideVideos", () => {
-  test("prefers the baked map and falls back to the environment", () => {
+  it("prefers the baked map and falls back to the environment", () => {
     expect(
       resolveGuideVideos(
         VIDEOS,
@@ -53,7 +53,7 @@ describe("resolveGuideVideos", () => {
 });
 
 describe("guideVideoFor", () => {
-  test("names the video for a published guide and nothing for the rest", () => {
+  it("names the video for a published guide and nothing for the rest", () => {
     expect(guideVideoFor(VIDEOS, "create-a-listing")).toEqual(
       VIDEOS["create-a-listing"],
     );
@@ -62,7 +62,7 @@ describe("guideVideoFor", () => {
 });
 
 describe("guideVideoOrigins", () => {
-  test("lists each distinct origin once and skips a site path", () => {
+  it("lists each distinct origin once and skips a site path", () => {
     expect(
       guideVideoOrigins({
         ...VIDEOS,

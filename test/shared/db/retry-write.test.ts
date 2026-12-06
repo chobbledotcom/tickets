@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { retryWrite } from "#db/retry-write.ts";
 
-test("retryWrite returns the first revision-fenced write that succeeds", async () => {
+it("retryWrite returns the first revision-fenced write that succeeds", async () => {
   let attempts = 0;
   const result = await retryWrite("failed", () => {
     attempts += 1;
@@ -13,7 +13,7 @@ test("retryWrite returns the first revision-fenced write that succeeds", async (
   expect(attempts).toBe(3);
 });
 
-test("retryWrite fails after four lost races", async () => {
+it("retryWrite fails after four lost races", async () => {
   let attempts = 0;
   await expect(
     retryWrite("Could not save", () => {

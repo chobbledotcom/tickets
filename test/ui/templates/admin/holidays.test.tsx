@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { Holiday } from "#db/holidays.ts";
 import {
   getHolidayPages,
@@ -24,7 +24,7 @@ describe("holiday templates", () => {
   beforeAll(setupAdminPageTest);
 
   describe("holidayPages.listPage (resource factory list page)", () => {
-    test("renders the add-holiday action and guide link in the action row", () => {
+    it("renders the add-holiday action and guide link in the action row", () => {
       const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         'href="/admin/holidays/new"',
@@ -33,7 +33,7 @@ describe("holiday templates", () => {
       ]);
     });
 
-    test("renders the table with name links and start/end columns", () => {
+    it("renders the table with name links and start/end columns", () => {
       const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         '<a class="active" href="/admin/holidays">Holidays</a>',
@@ -44,7 +44,7 @@ describe("holiday templates", () => {
       ]);
     });
 
-    test("renders the empty state when there are no holidays", () => {
+    it("renders the empty state when there are no holidays", () => {
       const html = getHolidayPages().listPage([], OWNER_SESSION);
       // The empty-state paragraph; assert no edit links (the only /admin/holidays
       // links are the nav link and the add action).
@@ -52,7 +52,7 @@ describe("holiday templates", () => {
       assert(!html.includes('href="/admin/holidays/42"'));
     });
 
-    test("renders the success flash when a success message is passed", () => {
+    it("renders the success flash when a success message is passed", () => {
       const html = getHolidayPages().listPage(
         [],
         OWNER_SESSION,
@@ -61,7 +61,7 @@ describe("holiday templates", () => {
       assertStringIncludes(html, "Holiday deleted");
     });
 
-    test("shows holiday data without write links in read-only mode", () => {
+    it("shows holiday data without write links in read-only mode", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
       const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       assertStringIncludes(html, "Christmas");
@@ -71,7 +71,7 @@ describe("holiday templates", () => {
   });
 
   describe("holidayPages.newPage (resource factory new page)", () => {
-    test("renders the create form posting to the base path with the add fields", () => {
+    it("renders the create form posting to the base path with the add fields", () => {
       const html = getHolidayPages().newPage(OWNER_SESSION);
       expectIncludesAll(html, [
         'action="/admin/holidays"',
@@ -83,7 +83,7 @@ describe("holiday templates", () => {
       ]);
     });
 
-    test("renders the error flash when an error is passed", () => {
+    it("renders the error flash when an error is passed", () => {
       const html = getHolidayPages().newPage(
         OWNER_SESSION,
         "Start date is required",
@@ -93,7 +93,7 @@ describe("holiday templates", () => {
   });
 
   describe("HolidayEditPanel", () => {
-    test("renders the edit form with prefilled values", () => {
+    it("renders the edit form with prefilled values", () => {
       const html = String(HolidayEditPanel({ holiday }));
       expectIncludesAll(html, [
         'action="/admin/holidays/42/edit"',
@@ -103,7 +103,7 @@ describe("holiday templates", () => {
       ]);
     });
 
-    test("renders a submitted error and values", () => {
+    it("renders a submitted error and values", () => {
       const html = String(
         HolidayEditPanel({
           error: "Date error",
@@ -125,7 +125,7 @@ describe("holiday templates", () => {
   });
 
   describe("holidayDeletePage (delete table confirmation)", () => {
-    test("renders the type-the-name form, its dates, and the error flash", () => {
+    it("renders the type-the-name form, its dates, and the error flash", () => {
       const html = holidayDeletePage(
         holiday,
         OWNER_SESSION,

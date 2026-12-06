@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -10,7 +10,7 @@ describeWithEnv(
   "server > parents booking — Stage B shared child",
   { db: true, triggers: true },
   () => {
-    test(
+    it(
       "Stage B: free booking of a child under two parents creates" +
         " two rows with distinct parentListingId",
       async () => {

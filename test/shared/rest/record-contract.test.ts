@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestination } from "#shared/admin-surface.ts";
@@ -55,7 +55,7 @@ const API_RECORD_AUDIENCES: readonly [
 ];
 
 describe("the record surface law", () => {
-  test("every JSON record derives its audiences from its page routes", () => {
+  it("every JSON record derives its audiences from its page routes", () => {
     const audiences = API_RECORD_AUDIENCES.map(([name, record]) => {
       if (!record.api) throw new Error(`${record.list} declares no JSON entry`);
       return [name, jsonAudienceFor(record.list), deleteAudienceFor(record)];
@@ -70,7 +70,7 @@ describe("the record surface law", () => {
     );
   });
 
-  test("a record in a record area takes its route ids from the area", () => {
+  it("a record in a record area takes its route ids from the area", () => {
     expect(recordSurfaceOf("settingsStatuses")).toEqual({
       deleteDestination: "statusDelete",
       detail: "status",
@@ -82,7 +82,7 @@ describe("the record surface law", () => {
     });
   });
 
-  test("a record outside a record area names its own routes and has no record page", () => {
+  it("a record outside a record area names its own routes and has no record page", () => {
     const named = { deleteDestination: "imageDelete", list: "images" } as const;
     expect(recordSurfaceOf(named)).toBe(named);
     expect(() => recordPageIds(imageRecord)).toThrow(
@@ -96,18 +96,18 @@ describe("the record surface law", () => {
     );
   });
 
-  test("a record with no delete route takes the collection's delete audience", () => {
+  it("a record with no delete route takes the collection's delete audience", () => {
     expect(deleteAudienceFor({ list: "images" })).toEqual(ALL_ROLES);
     expect(deleteAudienceFor({ list: "groups" })).toEqual(OWNER_MANAGER);
   });
 
-  test("a declared delete route wins over the collection's delete path", () => {
+  it("a declared delete route wins over the collection's delete path", () => {
     expect(
       deleteAudienceFor({ deleteDestination: "statusDelete", list: "images" }),
     ).toEqual(OWNER);
   });
 
-  test("every record names a page route the surface declares", () => {
+  it("every record names a page route the surface declares", () => {
     for (const [, record] of API_RECORD_AUDIENCES) {
       expect(adminDestination(record.list).pattern).toContain("/admin/");
     }

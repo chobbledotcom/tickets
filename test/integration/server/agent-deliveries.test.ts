@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -29,7 +29,7 @@ import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("server (agent deliveries)", { db: true }, () => {
-  test("agent sees their run sheet for today", async () => {
+  it("agent sees their run sheet for today", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -53,7 +53,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     ]);
   });
 
-  test("a one-day hire is collected the same day it is dropped off", async () => {
+  it("a one-day hire is collected the same day it is dropped off", async () => {
     const html = await agentHireDeliveriesHtml(1, "a13", "agent13");
     // Both legs fall in the Today section, before the Tomorrow heading.
     const tomorrowIdx = html.indexOf("Tomorrow");
@@ -63,7 +63,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(html, "Nothing scheduled");
   });
 
-  test("a two-day hire is collected the day after it is dropped off", async () => {
+  it("a two-day hire is collected the day after it is dropped off", async () => {
     const html = await agentHireDeliveriesHtml(2, "a14", "agent14");
     // Drop-off is in the Today section; collection moves to the Tomorrow one.
     const tomorrowIdx = html.indexOf("Tomorrow");
@@ -71,7 +71,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expect(html.indexOf("Collection")).toBeGreaterThan(tomorrowIdx);
   });
 
-  test("agent with no assigned agents sees a prompt", async () => {
+  it("agent with no assigned agents sees a prompt", async () => {
     const { cookie } = await createTestAgentSession({
       token: "a2",
       username: "agent2",
@@ -81,7 +81,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(await response.text(), "no logistics agents assigned");
   });
 
-  test("agent with agents but no bookings sees empty state", async () => {
+  it("agent with agents but no bookings sees empty state", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -92,7 +92,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(await response.text(), "No deliveries scheduled");
   });
 
-  test("agent can mark a leg done and see it reflected", async () => {
+  it("agent can mark a leg done and see it reflected", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -126,7 +126,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(await reverted.text(), "Mark done");
   });
 
-  test("marking a leg the agent does not own is rejected", async () => {
+  it("marking a leg the agent does not own is rejected", async () => {
     const van = await makeVan("Van 1");
     const otherVan = await makeVan("Van 2");
     const { cookie } = await createTestAgentSession({
@@ -150,7 +150,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(location, "flash");
   });
 
-  test("marking with a date outside today or tomorrow is rejected", async () => {
+  it("marking with a date outside today or tomorrow is rejected", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -172,7 +172,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(await after.text(), "Mark done");
   });
 
-  test("marking with missing ids is rejected", async () => {
+  it("marking with missing ids is rejected", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -187,7 +187,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectRedirect(response, "/admin/deliveries");
   });
 
-  test("marking with an invalid kind is rejected", async () => {
+  it("marking with an invalid kind is rejected", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -204,7 +204,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectRedirect(response, "/admin/deliveries");
   });
 
-  test("visiting /admin redirects agents to their run sheet", async () => {
+  it("visiting /admin redirects agents to their run sheet", async () => {
     const { cookie } = await createTestAgentSession({
       token: "a9",
       username: "agent9",
@@ -215,7 +215,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectRedirect(response, "/admin/deliveries");
   });
 
-  test("login page redirects logged-in agents to their run sheet", async () => {
+  it("login page redirects logged-in agents to their run sheet", async () => {
     const { cookie } = await createTestAgentSession({
       token: "a10",
       username: "agent10",
@@ -226,7 +226,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectRedirect(response, "/admin/deliveries");
   });
 
-  test("agents can log out", async () => {
+  it("agents can log out", async () => {
     const { cookie } = await createTestAgentSession({
       token: "a11",
       username: "agent11",
@@ -241,12 +241,12 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expect(response.status).toBe(302);
   });
 
-  test("unauthenticated visitors are redirected away from the run sheet", async () => {
+  it("unauthenticated visitors are redirected away from the run sheet", async () => {
     const response = await handleRequest(mockRequest("/admin/deliveries"));
     expect(response.status).toBe(302);
   });
 
-  test("staff can view the run sheet and see the staff nav and Calendar submenu", async () => {
+  it("staff can view the run sheet and see the staff nav and Calendar submenu", async () => {
     await enableFeature("logistics");
     const html = await fetchDeliveriesHtml();
     // Staff (unlike agents) get the full navigation and the Calendar submenu
@@ -254,12 +254,12 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectIncludesAll(html, ['id="main-nav"', 'href="/admin/deliveries"']);
   });
 
-  test("staff with no assigned agents see the no-agents prompt", async () => {
+  it("staff with no assigned agents see the no-agents prompt", async () => {
     const html = await fetchDeliveriesHtml();
     assertStringIncludes(html, "no logistics agents assigned");
   });
 
-  test("staff can open a future date and see that day's deliveries", async () => {
+  it("staff can open a future date and see that day's deliveries", async () => {
     const van = await makeVan("Van 1");
     await assignOwnerAgents([van]);
     const today = testDate(todayInTz(settings.timezone));
@@ -272,7 +272,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectIncludesAll(html, ["Future Castle", formatDateLabel(future)]);
   });
 
-  test("staff can mark a leg done on a future date they opened", async () => {
+  it("staff can mark a leg done on a future date they opened", async () => {
     // Agents are pinned to today/tomorrow, but staff may open any date — so a
     // mark on a far-future run-sheet day must be accepted, not rejected as an
     // out-of-window date.
@@ -300,7 +300,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assertStringIncludes(html, "Mark not done");
   });
 
-  test("staff run sheet offers a date picker linking to their delivery dates", async () => {
+  it("staff run sheet offers a date picker linking to their delivery dates", async () => {
     const van = await makeVan("Van 1");
     await assignOwnerAgents([van]);
     const future = addDays(testDate(todayInTz(settings.timezone)), 10);
@@ -315,7 +315,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     ]);
   });
 
-  test("an agent cannot steer the date — the ?date= param is ignored", async () => {
+  it("an agent cannot steer the date — the ?date= param is ignored", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
@@ -339,7 +339,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     assert(!html.includes("date-picker"));
   });
 
-  test("logging in as an agent lands on the run sheet", async () => {
+  it("logging in as an agent lands on the run sheet", async () => {
     const van = await makeVan("Van 1");
     await createTestAgentSession({
       agentIds: [van],

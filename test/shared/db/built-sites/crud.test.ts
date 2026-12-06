@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import {
   builtSites,
@@ -17,7 +17,7 @@ import { wrapDbClient } from "#test-utils/record-queries.ts";
 import { builtSiteFormInput, storedSiteRow } from "./fixtures.ts";
 
 describeWithEnv("built-site records", { db: true }, () => {
-  test("reads back every built site", async () => {
+  it("reads back every built site", async () => {
     await insertBuiltSite("Site A", "a.bunny.run");
     await insertBuiltSite("Site B", "b.bunny.run");
     expect((await builtSites.getAll()).map((site) => site.name)).toEqual([
@@ -26,7 +26,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     ]);
   });
 
-  test("finds a site by id, and finds nothing for an id with no site", async () => {
+  it("finds a site by id, and finds nothing for an id with no site", async () => {
     const site = await createBuiltSite(builtSiteFormInput());
 
     expect(await findBuiltSiteById(site.id)).toMatchObject({
@@ -36,7 +36,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     expect(await findBuiltSiteById(site.id + 1)).toBeNull();
   });
 
-  test("stores the site data from the input in the blob", async () => {
+  it("stores the site data from the input in the blob", async () => {
     const { blob } = await storedSiteRow({
       assignable: false,
       dbToken: "tok123",
@@ -54,13 +54,13 @@ describeWithEnv("built-site records", { db: true }, () => {
     });
   });
 
-  test("stores the empty value of each field that the input leaves out", async () => {
+  it("stores the empty value of each field that the input leaves out", async () => {
     const row = await storedSiteRow({});
     expect(row.assignable).toBe(0);
     expect(row.blob).toMatchObject({ n: "", u: "" });
   });
 
-  test("a site stored from no fields reads back with every default", async () => {
+  it("a site stored from no fields reads back with every default", async () => {
     expect(await createBuiltSite({})).toMatchObject({
       assignable: false,
       assignedAttendeeId: null,
@@ -83,12 +83,12 @@ describeWithEnv("built-site records", { db: true }, () => {
     });
   });
 
-  test("stores true assignable as one", async () => {
+  it("stores true assignable as one", async () => {
     const row = await storedSiteRow(builtSiteFormInput({ assignable: true }));
     expect(row.assignable).toBe(1);
   });
 
-  test("update preserves the existing name", async () => {
+  it("update preserves the existing name", async () => {
     const site = await createBuiltSite(builtSiteFormInput());
     const updated = await updateBuiltSite(site.id, () => ({
       siteUrl: "new.bunny.run",
@@ -97,7 +97,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     expect(updated?.siteUrl).toBe("new.bunny.run");
   });
 
-  test("update preserves the existing site URL", async () => {
+  it("update preserves the existing site URL", async () => {
     const site = await createBuiltSite(builtSiteFormInput());
     const updated = await updateBuiltSite(site.id, () => ({
       name: "Updated",
@@ -106,7 +106,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     expect(updated?.siteUrl).toBe("original.bunny.run");
   });
 
-  test("update preserves credentials not included in the edit", async () => {
+  it("update preserves credentials not included in the edit", async () => {
     const site = await createBuiltSite(
       builtSiteFormInput({
         dbToken: "tok123",
@@ -124,7 +124,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     });
   });
 
-  test("update changes hosting id when provided", async () => {
+  it("update changes hosting id when provided", async () => {
     const site = await createBuiltSite(
       builtSiteFormInput({ hostingId: "111" }),
     );
@@ -133,11 +133,11 @@ describeWithEnv("built-site records", { db: true }, () => {
     ).toMatchObject({ hostingId: "222" });
   });
 
-  test("update returns null for a missing id", async () => {
+  it("update returns null for a missing id", async () => {
     expect(await updateBuiltSite(999, () => ({ name: "Test" }))).toBeNull();
   });
 
-  test("reads from the primary before updating a newly written site", async () => {
+  it("reads from the primary before updating a newly written site", async () => {
     const site = await createBuiltSite(builtSiteFormInput());
     const primaryReads: boolean[] = [];
     const restore = wrapDbClient({
@@ -166,7 +166,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     expect(primaryReads).toEqual([true]);
   });
 
-  test("update preserves stored state and advances its revision", async () => {
+  it("update preserves stored state and advances its revision", async () => {
     const row = await insertBuiltSite(
       "Stateful",
       "stateful.example.test",
@@ -193,7 +193,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     });
   });
 
-  test("concurrent edits preserve both changes", async () => {
+  it("concurrent edits preserve both changes", async () => {
     const site = await createBuiltSite(builtSiteFormInput());
     await Promise.all([
       updateBuiltSite(site.id, () => ({ name: "Renamed" })),
@@ -206,7 +206,7 @@ describeWithEnv("built-site records", { db: true }, () => {
     });
   });
 
-  test("the required primary read throws for a site id that is gone", async () => {
+  it("the required primary read throws for a site id that is gone", async () => {
     await expect(requireBuiltSiteByIdPrimary(987654)).rejects.toThrow(
       "Built site 987654 not found",
     );

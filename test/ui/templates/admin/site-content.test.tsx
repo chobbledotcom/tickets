@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -13,7 +13,7 @@ describe("contentEntityEditPanel", () => {
     render: draw,
   });
 
-  test("renders one entity's edit form posting to its update route", () => {
+  it("renders one entity's edit form posting to its update route", () => {
     const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
       nameForm((values) => `<input name="name" value="${values.name}">`),
@@ -27,7 +27,7 @@ describe("contentEntityEditPanel", () => {
     ]);
   });
 
-  test("pre-fills only the boxes the form draws", () => {
+  it("pre-fills only the boxes the form draws", () => {
     const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
       nameForm((values) => `<pre>${JSON.stringify(values)}</pre>`),
@@ -38,7 +38,7 @@ describe("contentEntityEditPanel", () => {
     );
   });
 
-  test("a rejected edit shows the message over the submitted values", () => {
+  it("a rejected edit shows the message over the submitted values", () => {
     const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
       nameForm((values) => `<i>${values.name}</i>`),

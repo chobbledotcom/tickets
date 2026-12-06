@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { detectRelativeImport } from "#test/scripts/code-quality/relative-import.ts";
 import { testCases } from "#test-utils/test-cases.ts";
 
@@ -11,7 +11,7 @@ describe("detectRelativeImport", () => {
     `src/a.ts:1: ${snippet}... (use a # alias instead of a ../ relative import)`,
   ];
 
-  test("flags a single-line dynamic import", () => {
+  it("flags a single-line dynamic import", () => {
     expect(detect('const mod = await import("../b.ts");')).toEqual(
       violation('import("../b.ts"'),
     );
@@ -37,7 +37,7 @@ describe("detectRelativeImport", () => {
       'export type { Foo } from "../b.ts";',
     ],
   ] as const) {
-    test(name, () => {
+    it(name, () => {
       expect(detect(source)).toEqual(violation(source.replace(/;$/, "")));
     });
   }
@@ -113,7 +113,7 @@ describe("detectRelativeImport", () => {
     detect,
   );
 
-  test("reports every offending import, not just the first", () => {
+  it("reports every offending import, not just the first", () => {
     expect(detect('import "../a.ts";\nimport { y } from "../b.ts";')).toEqual([
       'src/a.ts:1: import "../a.ts"... (use a # alias instead of a ../ relative import)',
       'src/a.ts:2: import { y } from "../b.ts"... (use a # alias instead of a ../ relative import)',
@@ -197,7 +197,7 @@ describe("detectRelativeImport", () => {
     detect,
   );
 
-  test("does not flag a re-export from a sibling or package", () => {
+  it("does not flag a re-export from a sibling or package", () => {
     expect(detect('export { x } from "./b.ts";')).toEqual([]);
     expect(detect('export { x } from "valibot";')).toEqual([]);
   });
@@ -219,12 +219,12 @@ describe("detectRelativeImport", () => {
       "import { x } from `../pages/",
     ],
   ] as const) {
-    test(name, () => {
+    it(name, () => {
       expect(detect(source)).toEqual(violation(snippet));
     });
   }
 
-  test("does not flag a template specifier without a parent-walking prefix", () => {
+  it("does not flag a template specifier without a parent-walking prefix", () => {
     expect(detect("import `./pages/${name}.ts`;")).toEqual([]);
     expect(detect("import { x } from `pages/${name}.ts`;")).toEqual([]);
   });

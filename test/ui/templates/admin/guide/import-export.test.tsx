@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   CATALOG_BUNDLE_EXAMPLE_JSON,
   CATALOG_GROUP_EXAMPLE_JSON,
@@ -8,7 +8,7 @@ import { renderGuideSections } from "#templates/admin/guide/components.tsx";
 import { importExportSections } from "#templates/admin/guide/import-export.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-test("the catalog examples are labelled and code-fenced", () => {
+it("the catalog examples are labelled and code-fenced", () => {
   /** What a `<code>` body shows: JSX escapes double quotes as entities. */
   const shown = (code: string): string => code.replaceAll('"', "&quot;");
   const html = String(renderGuideSections(importExportSections()));
@@ -21,7 +21,7 @@ test("the catalog examples are labelled and code-fenced", () => {
   ]);
 });
 
-test("the section keeps its anchor id and its promo copy joins cleanly", () => {
+it("the section keeps its anchor id and its promo copy joins cleanly", () => {
   const html = String(renderGuideSections(importExportSections()));
   // The footer deep-links use /admin/guide#import-export.
   expectIncludesAll(html, [

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
@@ -46,7 +46,7 @@ const importStoredListing = async (listing: Record<string, unknown>) => {
 };
 
 describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
-  test("refuses a listing day price above its duration", async () => {
+  it("refuses a listing day price above its duration", async () => {
     // The form only reads day_price_1..durationDays; a "5" price on a 2-day
     // listing is dead weight, so the file is refused rather than storing a
     // price a later duration bump would activate.
@@ -69,7 +69,7 @@ describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
     }
   });
 
-  test("keeps a day price when no duration is given (defaults to 1)", async () => {
+  it("keeps a day price when no duration is given (defaults to 1)", async () => {
     // No durationDays → the bound is the default of 1, so a 1-day price is
     // inside it.
     const stored = await importStoredListing({
@@ -82,7 +82,7 @@ describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
     expect(stored.dayPrices[1]).toBe(1000);
   });
 
-  test("rejects a listing-import package day-override for an unoffered span", async () => {
+  it("rejects a listing-import package day-override for an unoffered span", async () => {
     // The new listing offers 1- and 2-day bookings; its package membership can't
     // carry a 5-day override.
     await createTestGroup({ isPackage: true, name: "Host Pkg" });
@@ -92,7 +92,7 @@ describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
     assertStringIncludes(result.error, "5-day");
   });
 
-  test("accepts a listing-import package day-override for an offered span", async () => {
+  it("accepts a listing-import package day-override for an offered span", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Host Pkg 2",
@@ -112,7 +112,7 @@ describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
     );
   });
 
-  test("accepts a package join that declares no day-price override", async () => {
+  it("accepts a package join that declares no day-price override", async () => {
     // No `dayPrices` on the membership: the override checker refuses nothing
     // without reading the member's offered spans, and no group day prices
     // are written for the member.

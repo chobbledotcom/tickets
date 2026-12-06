@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
@@ -20,7 +20,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
   describe("the site forms", () => {
     // The expected labels, hints, and names are written out here so a changed
     // form definition fails this test instead of moving the expectation along.
-    test("serves the home form boxes with their labels and hints", async () => {
+    it("serves the home form boxes with their labels and hints", async () => {
       const { siteHomeForm } = await import("#templates/fields/site.ts");
       const html = siteHomeForm.render();
       expectIncludesAll(html, [
@@ -45,7 +45,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       ]);
     });
 
-    test("serves the contact form box with its label", async () => {
+    it("serves the contact form box with its label", async () => {
       const { SITE_PAGE_FORMS } = await import("#templates/fields/site.ts");
       const html = SITE_PAGE_FORMS.contact.text.form.render();
       inputNamed(html, "contactPageText");
@@ -54,7 +54,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
   });
 
   describe("GET /admin/site", () => {
-    test("shows homepage editor when authenticated", async () => {
+    it("shows homepage editor when authenticated", async () => {
       const response = await adminGet("/admin/site");
       await expectHtmlResponse(
         response,
@@ -66,7 +66,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       );
     });
 
-    test("displays existing values", async () => {
+    it("displays existing values", async () => {
       await settings.update.websiteTitle("My Listings");
       await settings.update.homepageText("Welcome!");
       const response = await adminGet("/admin/site");
@@ -74,7 +74,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       expectIncludesAll(html, ["My Listings", "Welcome!"]);
     });
 
-    test("displays success message from flash cookie", async () => {
+    it("displays success message from flash cookie", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/site?flash=${FLASH_TEST_ID}`,
@@ -86,7 +86,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       assertStringIncludes(html, "Homepage updated");
     });
 
-    test("displays error message from flash cookie", async () => {
+    it("displays error message from flash cookie", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/site?flash=${FLASH_TEST_ID}`,
@@ -100,7 +100,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
   });
 
   describe("POST /admin/site", () => {
-    test("saves website title and homepage text", async () => {
+    it("saves website title and homepage text", async () => {
       const { response } = await adminFormPost("/admin/site", {
         homepageText: "Welcome!",
         websiteTitle: "My Site",
@@ -111,7 +111,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       expect(settings.homepageText).toBe("Welcome!");
     });
 
-    test("saving Site content does not publish Site", async () => {
+    it("saving Site content does not publish Site", async () => {
       const { response } = await adminFormPost("/admin/site", {
         homepageText: "Draft",
         websiteTitle: "Draft site",
@@ -120,7 +120,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       expect(settings.features.site).toBe(false);
     });
 
-    test("clears values when empty", async () => {
+    it("clears values when empty", async () => {
       await settings.update.websiteTitle("Old Title");
       await settings.update.homepageText("Old Text");
       const { response } = await adminFormPost("/admin/site", {
@@ -132,7 +132,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       expect(settings.homepageText).toBe("");
     });
 
-    test("rejects title exceeding max length", async () => {
+    it("rejects title exceeding max length", async () => {
       const { response } = await adminFormPost("/admin/site", {
         homepageText: "",
         websiteTitle: "x".repeat(MAX_INPUT_LENGTH + 1),
@@ -144,7 +144,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects homepage text exceeding max length", async () => {
+    it("rejects homepage text exceeding max length", async () => {
       const { response } = await adminFormPost("/admin/site", {
         homepageText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
         websiteTitle: "",
@@ -156,7 +156,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       )(response);
     });
 
-    test("saves the complete website title at the shared limit", async () => {
+    it("saves the complete website title at the shared limit", async () => {
       const title = "x".repeat(MAX_INPUT_LENGTH);
       const { response } = await adminFormPost("/admin/site", {
         websiteTitle: title,
@@ -165,7 +165,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       expect(settings.websiteTitle).toBe(title);
     });
 
-    test("handles missing fields gracefully", async () => {
+    it("handles missing fields gracefully", async () => {
       const { response } = await adminFormPost("/admin/site");
       expect(response.status).toBe(302);
     });

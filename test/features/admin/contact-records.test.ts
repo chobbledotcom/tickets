@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import { queryAll } from "#db/client.ts";
 import {
@@ -48,7 +48,7 @@ const readContactRecords = async (
 };
 
 describeWithEnv("attendee contact records", { db: true }, () => {
-  test("returns the shared empty record when both contact channels are blank", async () => {
+  it("returns the shared empty record when both contact channels are blank", async () => {
     const records = await readContactRecords(
       testAttendee({ email: "  ", phone: "" }),
     );
@@ -56,7 +56,7 @@ describeWithEnv("attendee contact records", { db: true }, () => {
     expect(records).toEqual({ email: null, phone: null });
   });
 
-  test("loads the one saved channel without inventing the blank channel", async () => {
+  it("loads the one saved channel without inventing the blank channel", async () => {
     const email = "history@example.com";
     const hash = await hashEmail(email);
     await saveContactRecord(hash, SAVED_RECORD);
@@ -74,7 +74,7 @@ describeWithEnv("attendee contact records", { db: true }, () => {
     });
   });
 
-  test("ignores a whitespace email while loading a phone record", async () => {
+  it("ignores a whitespace email while loading a phone record", async () => {
     const phone = "+447700900123";
     const hash = await hashPhone(phone);
 

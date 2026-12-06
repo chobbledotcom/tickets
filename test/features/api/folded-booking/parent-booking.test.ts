@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { buildTicketListing } from "#booking/model.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
@@ -129,7 +129,7 @@ const stubFoldedCheckout = async (
 };
 
 describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
-  test("folds a free parent+child into a booking that owes nothing", async () => {
+  it("folds a free parent+child into a booking that owes nothing", async () => {
     const { body, attendee, child, parent } = await foldProviderless(0);
     // The free path returns an owed amount of 0 and a ticket link (not a
     // checkout URL): amountOwed's exact value pins the branch taken.
@@ -139,7 +139,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect(childRow?.parent_listing_id).toBe(parent.id);
   });
 
-  test("folds a paid child into a provider-less booking that owes the full value", async () => {
+  it("folds a paid child into a provider-less booking that owes the full value", async () => {
     const { body, attendee } = await foldProviderless(1500);
     // amountOwed carries the full folded value — the provider-less owed path.
     expect(body.booking?.amountOwed).toBe(1500);
@@ -147,7 +147,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect(attendee.remaining_balance).toBe(1500);
   });
 
-  test("records even a one-penny folded order in the owed ledger", async () => {
+  it("records even a one-penny folded order in the owed ledger", async () => {
     // The `remainingBalance > 0` gate must fire for the smallest non-zero
     // folded total (a £0.01 child): the owed ledger order is posted, so the
     // ledger-projected balance (not just the denormalized column) is 1.
@@ -158,7 +158,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     );
   });
 
-  test("returns a checkout URL for a folded paid order and carries the fold on the intent", async () => {
+  it("returns a checkout URL for a folded paid order and carries the fold on the intent", async () => {
     const { parent, child } = await makeParent({
       children: [{ maxAttendees: 10, unitPrice: 500 }],
       parent: {
@@ -179,7 +179,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect("dayCount" in (intent ?? {})).toBe(false);
   });
 
-  test("charges a pay-more parent's custom price on the folded checkout line", async () => {
+  it("charges a pay-more parent's custom price on the folded checkout line", async () => {
     const { parent, child } = await makeParent({
       children: [{ maxAttendees: 10, unitPrice: 500 }],
       parent: {
@@ -199,7 +199,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect("thankYouUrl" in (intent ?? {})).toBe(false);
   });
 
-  test("carries the folded dayCount when a customisable child is folded in", async () => {
+  it("carries the folded dayCount when a customisable child is folded in", async () => {
     const { parent, child } = await makeCustomisableDailyParent();
     const date = (await bookableStartDates(parent.id))[0]!;
     const { intent } = await stubFoldedCheckout(
@@ -211,7 +211,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expectCapturedItemPriced(intent, child, 3000);
   });
 
-  test("books a free folded order owing nothing when a provider is configured", async () => {
+  it("books a free folded order owing nothing when a provider is configured", async () => {
     // Payments enabled but the whole folded order is free, so it takes the
     // no-charge path and owes nothing — the provider is never invoked.
     const { parent, child } = await makeProviderlessParent(0);
@@ -221,7 +221,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect(calls()).toBe(0);
   });
 
-  test("opens checkout for a one-penny folded paid order", async () => {
+  it("opens checkout for a one-penny folded paid order", async () => {
     // The `total > 0` gate must fire for the smallest non-zero folded total
     // (a £0.01 child with a provider): a checkout session opens rather than
     // the order silently taking the free path.
@@ -230,7 +230,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect(body.booking?.checkoutUrl).toBe(STUB_CHECKOUT_URL);
   });
 
-  test("rejects a malformed children array with a 400", async () => {
+  it("rejects a malformed children array with a 400", async () => {
     const { parent } = await makeProviderlessParent(0);
     const response = await bookParent(parent, {
       children: "not-an-array",
@@ -242,7 +242,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect((await response.json()).error).toMatch(/children.*array/i);
   });
 
-  test("rejects a customisable parent with a 400 pointing to the website", async () => {
+  it("rejects a customisable parent with a 400 pointing to the website", async () => {
     const { parent } = await makeParent({
       children: [{ maxAttendees: 10, unitPrice: 0 }],
       parent: {
@@ -260,7 +260,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     );
   });
 
-  test("completes a one-listing folded booking without error", async () => {
+  it("completes a one-listing folded booking without error", async () => {
     // A one-listing fold (e.g. a one-member package with no children) produces
     // one attendee entry. completeFoldedBooking reads entries[0], so the mutant
     // entries[0] → entries[1] would throw on a single-entry array. This test
@@ -296,7 +296,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect(body.booking?.ticketUrl).toMatch(/^\/t\//);
   });
 
-  test("sells a monthly package member as ordinary tickets", async () => {
+  it("sells a monthly package member as ordinary tickets", async () => {
     // The JSON API sells ordinary purchases: a member that counts months per
     // unit still checks out as tickets — renewal months belong to the site's
     // /renew page, which is the only surface carrying a renewal context.
@@ -344,7 +344,7 @@ describeWithEnv(
   () => {
     const fetchSpy = stubWebhookFetch();
 
-    test("says the person booked online", async () => {
+    it("says the person booked online", async () => {
       const { parent, child } = await makeParent({
         children: [{ maxAttendees: 10, unitPrice: 500 }],
         parent: {

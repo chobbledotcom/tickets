@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Result } from "#shared/result.ts";
 import { createTursoApi } from "#shared/turso-api.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,7 +31,7 @@ const assertExistsAnswer = async (
 describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
   const client = () => createTursoApi("client-token");
 
-  test("deleteDatabase DELETEs the slugged database at its org path", async () => {
+  it("deleteDatabase DELETEs the slugged database at its org path", async () => {
     const seen: { init?: RequestInit | undefined; url?: string } = {};
     await withMocks(
       () =>
@@ -51,7 +51,7 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("deleteDatabase reports a failed delete", async () => {
+  it("deleteDatabase reports a failed delete", async () => {
     await withMocks(
       () => stubFetch(new Response("refused", { status: 500 })),
       async () => {
@@ -64,7 +64,7 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("a delete stays runnable after its caller was interrupted, while an ordinary call carries the signal", async () => {
+  it("a delete stays runnable after its caller was interrupted, while an ordinary call carries the signal", async () => {
     const controller = new AbortController();
     controller.abort();
     const seen: { init?: RequestInit | undefined } = {};
@@ -94,7 +94,7 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("databaseExists answers true, false on 404, and an error otherwise", async () => {
+  it("databaseExists answers true, false on 404, and an error otherwise", async () => {
     const replies: {
       body: string;
       expected: boolean | "error";
@@ -113,7 +113,7 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     }
   });
 
-  test("listGroups and listOrganizations name what Turso offered", async () => {
+  it("listGroups and listOrganizations name what Turso offered", async () => {
     await withMocks(
       () =>
         stubFetch((url) =>
@@ -152,7 +152,7 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("create posts to the databases collection and mints its token with POST", async () => {
+  it("create posts to the databases collection and mints its token with POST", async () => {
     const seen: { method?: string | undefined; url?: string | undefined }[] =
       [];
     await withMocks(
@@ -192,7 +192,7 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("a failing or malformed list names the operation that broke", async () => {
+  it("a failing or malformed list names the operation that broke", async () => {
     await withMocks(
       () => stubFetch(() => new Response("refused", { status: 500 })),
       async () => {

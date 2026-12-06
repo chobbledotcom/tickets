@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { openCheckoutBundle } from "#db/checkout-bundles.ts";
@@ -40,7 +40,7 @@ const intent = (
 });
 
 describeWithEnv("checkout session creation", { db: true }, () => {
-  test("refuses a subscription order that the provider cannot take, before any request", async () => {
+  it("refuses a subscription order that the provider cannot take, before any request", async () => {
     const create = spy(() =>
       Promise.resolve({ id: "cs_never", url: "https://pay.example" }),
     );
@@ -65,7 +65,7 @@ describeWithEnv("checkout session creation", { db: true }, () => {
     expect(create.calls.length).toBe(0);
   });
 
-  test("keeps Square checkout text only in its linked sealed order", async () => {
+  it("keeps Square checkout text only in its linked sealed order", async () => {
     await configureSquare({ locationId: "L_test" });
     const orderId = "sq_sealed_text";
     const textAnswers = { booking: [{ questionId: 7, text: "Coming by bus" }] };

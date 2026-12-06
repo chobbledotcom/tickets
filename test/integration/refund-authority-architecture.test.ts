@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PAYMENT_ROW_LIFECYCLE } from "#payment/admit-move.ts";
 import { refundLifecycleFor } from "#payment/refund-authority-lifecycle.ts";
 import { REFUND_NODES } from "#payment/refund-machine-spec.ts";
@@ -78,7 +78,7 @@ const refundLifecycles = () =>
   );
 
 describe("provider-refund architecture", () => {
-  test("only the durable engine can import the money-send permit mint", async () => {
+  it("only the durable engine can import the money-send permit mint", async () => {
     expect(
       pathsContaining(await sourceFiles(), /authorizeDurableRefundSend/),
     ).toEqual([
@@ -87,7 +87,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("only the engine and provider adapters call a refund boundary", async () => {
+  it("only the engine and provider adapters call a refund boundary", async () => {
     expect(pathsContaining(await sourceFiles(), /\.refundCharge\s*\(/)).toEqual(
       [
         "shared/provider-refunds/send.ts",
@@ -97,7 +97,7 @@ describe("provider-refund architecture", () => {
     );
   });
 
-  test("only provider adapters call their refund APIs", async () => {
+  it("only provider adapters call their refund APIs", async () => {
     expect(
       pathsContaining(
         await sourceFiles(),
@@ -110,7 +110,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("only readiness, durable authority, and adapters read charges", async () => {
+  it("only readiness, durable authority, and adapters read charges", async () => {
     expect(pathsContaining(await sourceFiles(), /\.readCharge\s*\(/)).toEqual([
       "features/admin/refunds/readiness.ts",
       "shared/provider-refunds/state.ts",
@@ -120,7 +120,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("the pre-cutover whole-checkout lookup stays confined to session retrieval", async () => {
+  it("the pre-cutover whole-checkout lookup stays confined to session retrieval", async () => {
     expect(
       pathsContaining(
         await sourceFiles(),
@@ -133,13 +133,13 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("recognizes every ambient or raw refund-provider choice", () => {
+  it("recognizes every ambient or raw refund-provider choice", () => {
     for (const form of AMBIENT_REFUND_PROVIDER_FORMS) {
       expect(couldChooseAmbientRefundProvider(form)).toBe(true);
     }
   });
 
-  test("refund commands, recovery, callbacks, and UI cannot choose a provider", async () => {
+  it("refund commands, recovery, callbacks, and UI cannot choose a provider", async () => {
     expect(
       pathsMatching(
         refundFacingSource(await sourceFiles()),
@@ -148,7 +148,7 @@ describe("provider-refund architecture", () => {
     ).toEqual([]);
   });
 
-  test("ambient and raw provider selectors stay at reviewed boundaries", async () => {
+  it("ambient and raw provider selectors stay at reviewed boundaries", async () => {
     const files = await sourceFiles();
     expect(pathsContaining(files, /\bgetActivePaymentProvider\b/)).toEqual([
       "features/public/ticket-payment.ts",
@@ -174,7 +174,7 @@ describe("provider-refund architecture", () => {
     ).toEqual(["shared/payments.ts"]);
   });
 
-  test("the provider-qualified loader belongs only to readiness and authority", async () => {
+  it("the provider-qualified loader belongs only to readiness and authority", async () => {
     expect(
       pathsContaining(await sourceFiles(), /\bloadRefundProvider\b/),
     ).toEqual([
@@ -183,7 +183,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("single and listing-wide refunds share one batch command", async () => {
+  it("single and listing-wide refunds share one batch command", async () => {
     expect(
       pathsContaining(await sourceFiles(), /processRefundBatch\s*\(/),
     ).toEqual([
@@ -192,7 +192,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("refund and refresh share one readiness command", async () => {
+  it("refund and refresh share one readiness command", async () => {
     const files = await sourceFiles();
     expect(pathsContaining(files, /\bprepareRefundReadiness\b/)).toEqual([
       "features/admin/refunds/provider.ts",
@@ -206,13 +206,13 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("recognizes a parallel authority regardless of declaration form", () => {
+  it("recognizes a parallel authority regardless of declaration form", () => {
     for (const form of PARALLEL_AUTHORITY_FORMS) {
       expect(couldBuildRefundAuthority(form)).toBe(true);
     }
   });
 
-  test("test authority building blocks stay at reviewed boundaries", async () => {
+  it("test authority building blocks stay at reviewed boundaries", async () => {
     const files = (await codeFilesUnder(testRoot)).filter(
       ({ path }) => !REFUND_AUTHORITY_ARCHITECTURE_FILES.has(path),
     );
@@ -221,7 +221,7 @@ describe("provider-refund architecture", () => {
     );
   });
 
-  test("lower send mechanisms have one production call chain", async () => {
+  it("lower send mechanisms have one production call chain", async () => {
     const source = await sourceFiles();
     const tests = (await codeFilesUnder(testRoot)).filter(
       ({ path }) => !REFUND_AUTHORITY_ARCHITECTURE_FILES.has(path),
@@ -238,7 +238,7 @@ describe("provider-refund architecture", () => {
     }
   });
 
-  test("only provider API modules call their refund clients", async () => {
+  it("only provider API modules call their refund clients", async () => {
     expect(
       pathsContaining(
         await sourceFiles(),
@@ -251,7 +251,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("only the authority identity and transition stores write refund rows", async () => {
+  it("only the authority identity and transition stores write refund rows", async () => {
     expect(
       pathsContaining(
         await sourceFiles(),
@@ -263,7 +263,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("only a provider-validated payment can mint an attendee payment anchor", async () => {
+  it("only a provider-validated payment can mint an attendee payment anchor", async () => {
     expect(
       pathsContaining(
         await sourceFiles(),
@@ -272,7 +272,7 @@ describe("provider-refund architecture", () => {
     ).toEqual(["features/api/payment-processing/store-refund.ts"]);
   });
 
-  test("only old-row reads and collision checks recognize untagged references", async () => {
+  it("only old-row reads and collision checks recognize untagged references", async () => {
     expect(
       pathsContaining(await sourceFiles(), /kind:\s*["']untagged["']/),
     ).toEqual([
@@ -281,7 +281,7 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("only immutable schema history names the legacy returned-payment column", async () => {
+  it("only immutable schema history names the legacy returned-payment column", async () => {
     expect(
       pathsContaining(await sourceFiles(), /provider_refunded_at/),
     ).toEqual([
@@ -290,13 +290,13 @@ describe("provider-refund architecture", () => {
     ]);
   });
 
-  test("no legacy refund-warning authority can return", async () => {
+  it("no legacy refund-warning authority can return", async () => {
     expect(
       pathsContaining(await sourceFiles(), /["']refund_warning["']/),
     ).toEqual([]);
   });
 
-  test("deleted refund paths cannot return", async () => {
+  it("deleted refund paths cannot return", async () => {
     expect(
       pathsContaining(
         await sourceFiles(),
@@ -305,7 +305,7 @@ describe("provider-refund architecture", () => {
     ).toEqual([]);
   });
 
-  test("every blocking state names a real clearer and reachable owner route", async () => {
+  it("every blocking state names a real clearer and reachable owner route", async () => {
     const files = await sourceFiles();
     for (const lifecycle of refundLifecycles()) {
       expect(
@@ -320,7 +320,7 @@ describe("provider-refund architecture", () => {
     }
   });
 
-  test("every attendee-row hold names its clearer and registered route", async () => {
+  it("every attendee-row hold names its clearer and registered route", async () => {
     const files = await sourceFiles();
     for (const lifecycle of Object.values(PAYMENT_ROW_LIFECYCLE)) {
       expect(

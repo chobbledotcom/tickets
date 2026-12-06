@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   findAttendeeIdByPhoneIndex,
   setAttendeePhoneIndexIfEmpty,
@@ -19,13 +19,13 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
 
 describeWithEnv("sms phone index", { encryptionKey: true }, () => {
-  test("normalizeForIndex keeps the last 9 digits", () => {
+  it("normalizeForIndex keeps the last 9 digits", () => {
     expect(normalizeForIndex("+44 7700 900123")).toBe("700900123");
     expect(normalizeForIndex("07700900123")).toBe("700900123");
     expect(normalizeForIndex("")).toBe("");
   });
 
-  test("computePhoneIndex matches across formats and is empty for empty", async () => {
+  it("computePhoneIndex matches across formats and is empty for empty", async () => {
     const a = await computePhoneIndex("+447700900123");
     const b = await computePhoneIndex("07700 900123");
     expect(a).toBe(b);
@@ -42,7 +42,7 @@ describeWithEnv("db > attendee phone index", { db: true }, () => {
     return row!.phone_index;
   };
 
-  test("setAttendeePhoneIndexIfEmpty fills an empty column, for that attendee only", async () => {
+  it("setAttendeePhoneIndexIfEmpty fills an empty column, for that attendee only", async () => {
     const attendee = await createTestAttendeeWithPhone();
     const { attendee: other } = await createTestAttendeeDirect(
       (await createTestListing({ maxAttendees: 100 })).id,
@@ -58,7 +58,7 @@ describeWithEnv("db > attendee phone index", { db: true }, () => {
     expect(await storedPhoneIndex(other.id)).toBe("");
   });
 
-  test("setAttendeePhoneIndexIfEmpty never overwrites an existing index", async () => {
+  it("setAttendeePhoneIndexIfEmpty never overwrites an existing index", async () => {
     const attendee = await createTestAttendeeWithPhone();
     const idx = await computePhoneIndex("+447700900123");
     await setAttendeePhoneIndexIfEmpty(attendee.id, idx);
@@ -71,7 +71,7 @@ describeWithEnv("db > attendee phone index", { db: true }, () => {
     expect(await storedPhoneIndex(attendee.id)).toBe(idx);
   });
 
-  test("setAttendeePhoneIndexIfEmpty with an empty index leaves the row unset", async () => {
+  it("setAttendeePhoneIndexIfEmpty with an empty index leaves the row unset", async () => {
     const attendee = await createTestAttendeeWithPhone();
 
     await setAttendeePhoneIndexIfEmpty(attendee.id, "");
@@ -79,7 +79,7 @@ describeWithEnv("db > attendee phone index", { db: true }, () => {
     expect(await storedPhoneIndex(attendee.id)).toBe("");
   });
 
-  test("set is idempotent and lookup finds the attendee", async () => {
+  it("set is idempotent and lookup finds the attendee", async () => {
     const attendee = await createTestAttendeeWithPhone();
     const idx = await computePhoneIndex("+447700900123");
 
@@ -92,7 +92,7 @@ describeWithEnv("db > attendee phone index", { db: true }, () => {
     expect(await findAttendeeIdByPhoneIndex("nope")).toBeNull();
   });
 
-  test("lookup ignores servicing rows even if a phone index exists", async () => {
+  it("lookup ignores servicing rows even if a phone index exists", async () => {
     const service = await createServicingHold();
     const idx = await computePhoneIndex("+447700900321");
 

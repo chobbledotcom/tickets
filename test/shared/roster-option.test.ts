@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   matchingPeople,
   SEARCH_MAX_RESULTS,
@@ -11,12 +11,12 @@ import {
 const person = (name: string) => ({ name });
 
 describe("the door's shared name search", () => {
-  test("takes its minimum and its cap from one declaration", () => {
+  it("takes its minimum and its cap from one declaration", () => {
     expect(SEARCH_MIN_LENGTH).toBe(2);
     expect(SEARCH_MAX_RESULTS).toBe(20);
   });
 
-  test("answers the people whose name holds the text, in name order", () => {
+  it("answers the people whose name holds the text, in name order", () => {
     expect(
       matchingPeople(
         [person("Zoe Archer"), person("Ada Lane"), person("Bea Cole")],
@@ -25,13 +25,13 @@ describe("the door's shared name search", () => {
     ).toEqual([person("Ada Lane"), person("Bea Cole"), person("Zoe Archer")]);
   });
 
-  test("ignores the case of both the name and the text", () => {
+  it("ignores the case of both the name and the text", () => {
     expect(matchingPeople([person("Ada Lane")], "ADA")).toEqual([
       person("Ada Lane"),
     ]);
   });
 
-  test("answers at most the cap, taking the first in name order", () => {
+  it("answers at most the cap, taking the first in name order", () => {
     const crowd = Array.from({ length: SEARCH_MAX_RESULTS + 5 }, (_, index) =>
       person(`Filler ${String.fromCharCode(97 + index)}`),
     );
@@ -41,7 +41,7 @@ describe("the door's shared name search", () => {
     expect(found).toEqual(crowd.slice(0, SEARCH_MAX_RESULTS));
   });
 
-  test("answers nobody when no name holds the text", () => {
+  it("answers nobody when no name holds the text", () => {
     expect(matchingPeople([person("Ada Lane")], "zoe")).toEqual([]);
   });
 });

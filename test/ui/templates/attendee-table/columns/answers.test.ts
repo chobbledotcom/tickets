@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import {
   attendeeTableSuite,
@@ -37,37 +37,37 @@ attendeeTableSuite(() => {
       }),
     );
 
-  test("renders the Answers header when question data is provided", () => {
+  it("renders the Answers header when question data is provided", () => {
     assertStringIncludes(renderAnswers(1), "<th>Answers</th>");
   });
 
-  test("renders answer text in the answer cell", () => {
+  it("renders answer text in the answer cell", () => {
     const html = renderAnswers(1);
     expectIncludesAll(html, ['class="answers-cell"', "Small, Red"]);
   });
 
-  test("puts questions and answers in the tooltip", () => {
+  it("puts questions and answers in the tooltip", () => {
     assertStringIncludes(renderAnswers(1), 'title="Size?: Small, Color?: Red"');
   });
 
-  test("renders an empty answer for an attendee with no answers", () => {
+  it("renders an empty answer for an attendee with no answers", () => {
     const html = renderAnswers(999);
     expectIncludesAll(html, ['class="answers-cell"', 'title=""']);
   });
 
-  test("renders only the answers saved for an attendee", () => {
+  it("renders only the answers saved for an attendee", () => {
     const html = renderAnswers(2);
     assertStringIncludes(html, "Large");
     assert(!html.includes('title="Size?: Small'));
   });
 
-  test("omits Answers when question data is absent", () => {
+  it("omits Answers when question data is absent", () => {
     const html = render(makeOpts());
     assert(!html.includes("<th>Answers</th>"));
     assert(!html.includes("answers-cell"));
   });
 
-  test("omits Answers when the question list is empty", () => {
+  it("omits Answers when the question list is empty", () => {
     const html = render(
       makeOpts({
         questionData: { attendeeAnswerMap: new Map(), questions: [] },
@@ -76,7 +76,7 @@ attendeeTableSuite(() => {
     assert(!html.includes("<th>Answers</th>"));
   });
 
-  test("counts Answers in an empty table layout", () => {
+  it("counts Answers in an empty table layout", () => {
     const html = render(makeOpts({ questionData, rows: [] }));
     expectIncludesAll(html, [
       "<th>Answers</th>",

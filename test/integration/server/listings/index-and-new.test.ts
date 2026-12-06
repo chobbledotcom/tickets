@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   expectHtmlResponse,
@@ -16,7 +16,7 @@ import { featureSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("server listings > index and new", { db: true }, () => {
   describe("GET /admin/listings", () => {
-    test("renders active listings before deactivated listings", async () => {
+    it("renders active listings before deactivated listings", async () => {
       const active = await createTestListing({ name: "Active Show" });
       const deactivated = await createTestListing({ name: "Old Show" });
       await deactivateTestListing(deactivated.id);
@@ -36,7 +36,7 @@ describeWithEnv("server listings > index and new", { db: true }, () => {
   });
 
   describe("GET /admin/listing/new", () => {
-    test("renders type picker when authenticated (no template param)", async () => {
+    it("renders type picker when authenticated (no template param)", async () => {
       const response = await adminGet("/admin/listing/new");
       const html = await expectHtmlResponse(
         response,
@@ -79,7 +79,7 @@ describeWithEnv("server listings > index and new", { db: true }, () => {
       }
     });
 
-    test("renders create listing form with template=custom", async () => {
+    it("renders create listing form with template=custom", async () => {
       const response = await adminGet("/admin/listing/new?template=custom");
       await expectHtmlResponse(
         response,
@@ -89,7 +89,7 @@ describeWithEnv("server listings > index and new", { db: true }, () => {
       );
     });
 
-    test("renders create listing form with a named template param", async () => {
+    it("renders create listing form with a named template param", async () => {
       const response = await adminGet(
         "/admin/listing/new?template=one-off-event",
       );
@@ -101,7 +101,7 @@ describeWithEnv("server listings > index and new", { db: true }, () => {
       );
     });
 
-    test("redirects to picker when a logistics template is requested but logistics is disabled", async () => {
+    it("redirects to picker when a logistics template is requested but logistics is disabled", async () => {
       settings.setForTest(featureSetting());
       const response = await adminGet(
         "/admin/listing/new?template=hireable-item",

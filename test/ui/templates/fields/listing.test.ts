@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   listingForm,
@@ -11,14 +11,14 @@ import { expectInvalid, expectValid } from "#test-utils/validation.ts";
 import { CONTACT_FIELDS, ListingTypeSchema, MAX_DURATION_DAYS } from "#types";
 
 describe("listing form required fields", () => {
-  test("rejects missing listing name", () => {
+  it("rejects missing listing name", () => {
     const { name: _, ...withoutName } = baseListingForm;
     expectInvalid("Listing name is required")(ownerFields(), withoutName);
   });
 });
 
 describe("listing form description", () => {
-  test("rejects description exceeding max length", () => {
+  it("rejects description exceeding max length", () => {
     expectInvalid(
       `Description must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
     )(
@@ -27,7 +27,7 @@ describe("listing form description", () => {
     );
   });
 
-  test("accepts description at and below max length", () => {
+  it("accepts description at and below max length", () => {
     expectValid(
       ownerFields(),
       listingForm({ description: "a".repeat(MAX_TEXTAREA_LENGTH) }),
@@ -40,7 +40,7 @@ describe("listing form URL fields", () => {
   /** The two URL boxes the page draws. Both take a public https address. */
   const URL_BOXES = ["thankYouUrl", "webhookUrl"] as const;
 
-  test("accepts public https URLs", () => {
+  it("accepts public https URLs", () => {
     for (const field of URL_BOXES) {
       expectValid(
         ownerFields(),
@@ -49,7 +49,7 @@ describe("listing form URL fields", () => {
     }
   });
 
-  test("rejects http, IPs and javascript protocols", () => {
+  it("rejects http, IPs and javascript protocols", () => {
     for (const field of URL_BOXES) {
       for (const url of [
         "http://example.com",
@@ -64,7 +64,7 @@ describe("listing form URL fields", () => {
     }
   });
 
-  test("rejects malformed URLs", () => {
+  it("rejects malformed URLs", () => {
     for (const field of URL_BOXES) {
       expectInvalid("URL must use https://")(
         ownerFields(),
@@ -101,7 +101,7 @@ describe("listing form URL fields", () => {
     "not-a-valid-url",
   ];
 
-  test("rejects a host that is not a public domain", () => {
+  it("rejects a host that is not a public domain", () => {
     for (const url of BLOCKED_HOSTS) {
       expectInvalid("URL must use https://")(
         ownerFields(),
@@ -110,7 +110,7 @@ describe("listing form URL fields", () => {
     }
   });
 
-  test("accepts public domains", () => {
+  it("accepts public domains", () => {
     for (const url of [
       "https://app.example.net/webhook",
       "https://hooks.example.org/webhook",
@@ -121,14 +121,14 @@ describe("listing form URL fields", () => {
 });
 
 describe("listing form contact fields setting", () => {
-  test("rejects unknown contact field name", () => {
+  it("rejects unknown contact field name", () => {
     expectInvalid("Invalid contact field: invalid")(
       ownerFields(),
       listingForm({ fields: ["invalid"] }),
     );
   });
 
-  test("accepts known contact field values", () => {
+  it("accepts known contact field values", () => {
     // Derived from the schema, so a new ContactField member is covered here the
     // moment it is added — no hand-maintained list to forget to update.
     for (const value of CONTACT_FIELDS) {
@@ -137,7 +137,7 @@ describe("listing form contact fields setting", () => {
     expectValid(ownerFields(), listingForm({ fields: ["email", "phone"] }));
   });
 
-  test("warns that buyers won't be emailed their order confirmation without email collection", () => {
+  it("warns that buyers won't be emailed their order confirmation without email collection", () => {
     const fieldsField = ownerFields().find((f) => f.name === "fields")!;
     expectIncludesAll(fieldsField.hintHtml, [
       "<strong>",
@@ -147,7 +147,7 @@ describe("listing form contact fields setting", () => {
 });
 
 describe("listing form listing_type", () => {
-  test("accepts standard and daily, rejects anything else", () => {
+  it("accepts standard and daily, rejects anything else", () => {
     // Every declared listing type is accepted; the schema is the source of truth.
     for (const value of ListingTypeSchema.options) {
       expectValid(ownerFields(), listingForm({ listingType: value }));
@@ -158,7 +158,7 @@ describe("listing form listing_type", () => {
     );
   });
 
-  test("accepts empty value (optional field)", () => {
+  it("accepts empty value (optional field)", () => {
     const values = expectValid(ownerFields(), listingForm());
     expect(values.listingType).toBeNull();
   });
@@ -166,7 +166,7 @@ describe("listing form listing_type", () => {
 
 describe("listing form duration_days", () => {
   for (const value of ["1", String(MAX_DURATION_DAYS)]) {
-    test(`accepts ${JSON.stringify(value)}`, () => {
+    it(`accepts ${JSON.stringify(value)}`, () => {
       expectValid(ownerFields(), listingForm({ durationDays: value }));
     });
   }
@@ -181,14 +181,14 @@ describe("listing form duration_days", () => {
     ["1.5", "Booking duration (days) must be a whole number."],
   ];
   for (const [value, error] of invalid) {
-    test(`rejects ${JSON.stringify(value)}`, () => {
+    it(`rejects ${JSON.stringify(value)}`, () => {
       expectInvalid(error)(ownerFields(), listingForm({ durationDays: value }));
     });
   }
 });
 
 describe("listing form bookable_days", () => {
-  test("accepts valid day names", () => {
+  it("accepts valid day names", () => {
     expectValid(
       ownerFields(),
       listingForm({ bookableDays: ["Monday", "Wednesday", "Friday"] }),
@@ -209,20 +209,20 @@ describe("listing form bookable_days", () => {
     );
   });
 
-  test("rejects invalid day name", () => {
+  it("rejects invalid day name", () => {
     expectInvalid(
       "Invalid day: Funday. Use: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday",
     )(ownerFields(), listingForm({ bookableDays: ["Monday", "Funday"] }));
   });
 
-  test("rejects empty-after-trimming value", () => {
+  it("rejects empty-after-trimming value", () => {
     expectInvalid("At least one day is required")(
       ownerFields(),
       listingForm({ bookableDays: "," }),
     );
   });
 
-  test("accepts empty value (optional field)", () => {
+  it("accepts empty value (optional field)", () => {
     const values = expectValid(ownerFields(), listingForm());
     expect(values.bookableDays).toBe("");
   });

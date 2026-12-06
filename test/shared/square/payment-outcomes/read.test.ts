@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -30,14 +30,14 @@ const readFailure = async (
 
 describeSquare(() => {
   describe("readPayment", () => {
-    test("keeps an unconfigured provider retryable", async () => {
+    it("keeps an unconfigured provider retryable", async () => {
       expect(await squareApi.readPayment("pay_123")).toEqual({
         reason: "not_configured",
         status: "unavailable",
       });
     });
 
-    test("returns the named payment and preserves absent refund money", async () => {
+    it("returns the named payment and preserves absent refund money", async () => {
       expect(
         await readFrom({
           amountMoney: { amount: 5000n, currency: "GBP" },
@@ -60,7 +60,7 @@ describeSquare(() => {
     // Square states a money object with both halves or not at all. A half of
     // one is an answer we cannot read, and reading it as "nothing was
     // refunded" would tell the refund guard money is still owed.
-    test("refuses money Square only partly states", async () => {
+    it("refuses money Square only partly states", async () => {
       const read = await withSquareAnswer(
         {
           payment: {
@@ -77,7 +77,7 @@ describeSquare(() => {
       });
     });
 
-    test("reads the money Square states into minor units", async () => {
+    it("reads the money Square states into minor units", async () => {
       const read = await withSquareAnswer(
         {
           payment: {
@@ -101,14 +101,14 @@ describeSquare(() => {
       });
     });
 
-    test("refuses a success response without its documented payment", async () => {
+    it("refuses a success response without its documented payment", async () => {
       expect(await readFrom(null)).toEqual({
         reason: "missing_documented_resource",
         status: "invalid",
       });
     });
 
-    test("refuses a payment Square named with no id", async () => {
+    it("refuses a payment Square named with no id", async () => {
       const read = await withSquareAnswer(
         { payment: { id: "", status: "COMPLETED" } },
         () => squareApi.readPayment("pay_123"),
@@ -119,21 +119,21 @@ describeSquare(() => {
       });
     });
 
-    test("refuses a payment with another id", async () => {
+    it("refuses a payment with another id", async () => {
       expect(await readFrom({ id: "pay_other", status: "COMPLETED" })).toEqual({
         reason: "mismatched_id",
         status: "invalid",
       });
     });
 
-    test("refuses an undocumented payment status", async () => {
+    it("refuses an undocumented payment status", async () => {
       expect(await readFrom({ id: "pay_123", status: "REFUNDED" })).toEqual({
         reason: "unsupported_status",
         status: "invalid",
       });
     });
 
-    test("reads every documented non-completed status", async () => {
+    it("reads every documented non-completed status", async () => {
       for (const status of ["APPROVED", "PENDING", "CANCELED", "FAILED"]) {
         expect(await readFrom({ id: "pay_123", status })).toEqual({
           resource: {
@@ -149,7 +149,7 @@ describeSquare(() => {
     });
 
     for (const [statusCode, expected] of providerReadHttpCases) {
-      test(`classifies HTTP ${statusCode}`, async () => {
+      it(`classifies HTTP ${statusCode}`, async () => {
         expect(
           await readFailure(
             transportError.answered(providerDetail.square(), statusCode),
@@ -159,7 +159,7 @@ describeSquare(() => {
     }
 
     for (const reason of ["network_error", "timeout"] as const) {
-      test(`classifies a ${reason} connection failure`, async () => {
+      it(`classifies a ${reason} connection failure`, async () => {
         expect(
           await readFailure(
             transportError.unreachable(providerDetail.square(), reason),
@@ -171,7 +171,7 @@ describeSquare(() => {
       });
     }
 
-    test("classifies invalid JSON as malformed", async () => {
+    it("classifies invalid JSON as malformed", async () => {
       expect(
         await readFailure(transportError.unusable(providerDetail.square())),
       ).toEqual({
@@ -180,14 +180,14 @@ describeSquare(() => {
       });
     });
 
-    test("classifies schema failure as malformed", async () => {
+    it("classifies schema failure as malformed", async () => {
       expect(await readFailure(squareBoundaryValidationError())).toEqual({
         reason: "malformed_response",
         status: "invalid",
       });
     });
 
-    test("does not relabel an unknown internal failure as a network error", async () => {
+    it("does not relabel an unknown internal failure as a network error", async () => {
       await expect(readFailure(new Error("internal bug"))).rejects.toThrow(
         "internal bug",
       );

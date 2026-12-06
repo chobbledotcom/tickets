@@ -212,7 +212,7 @@ Then(
     // The resend is the delivery's own landing again: nobody is admitted
     // twice, and a delivery the booking supplied names no shortfall.
     expect(this.doorAnswer?.status).toBe("already_checked_in");
-    expect(this.doorAnswer?.overAdmission).toBeUndefined();
+    expect(this.doorAnswer?.overAdmission).toBe(undefined);
   },
 );
 

@@ -3,7 +3,7 @@
  * the typed text in checkout_pending_answers. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { releasedTextMeta } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,7 +25,7 @@ describeWithEnv(
   "server webhooks > a checkout from the released build",
   { db: true },
   () => {
-    test("books a paid session in the released shape with its staged text, and takes the staged row back", async () => {
+    it("books a paid session in the released shape with its staged text, and takes the staged row back", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 5,

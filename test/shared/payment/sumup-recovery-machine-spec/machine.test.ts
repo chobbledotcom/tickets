@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseSumupRecoveryState,
   RECOVERY_CHECKABLE_NODES,
@@ -41,7 +41,7 @@ describe("sumup recovery machine", () => {
   registerConformanceSweep(spec);
   registerTableChecks(spec, { events: 9, nodes: 5, shapes: 5 });
 
-  test("a row that may hold money is never deleted on age alone", () => {
+  it("a row that may hold money is never deleted on age alone", () => {
     expect(unaccountedNodes.map((node) => node.id)).toEqual([
       "waiting",
       "owed",
@@ -52,7 +52,7 @@ describe("sumup recovery machine", () => {
     }
   });
 
-  test("a row that may hold money always has something that will act on it", () => {
+  it("a row that may hold money always has something that will act on it", () => {
     for (const node of unaccountedNodes) {
       const acting = RECOVERY_EVENTS.filter(
         (event) =>
@@ -63,7 +63,7 @@ describe("sumup recovery machine", () => {
     }
   });
 
-  test("a row that may hold money can still reach a closed answer", () => {
+  it("a row that may hold money can still reach a closed answer", () => {
     for (const node of unaccountedNodes) {
       const closing = RECOVERY_EVENTS.filter((event) =>
         RECOVERY_TERMINAL.includes(
@@ -74,39 +74,39 @@ describe("sumup recovery machine", () => {
     }
   });
 
-  test("the closed nodes are exactly the two that answer nothing", () => {
+  it("the closed nodes are exactly the two that answer nothing", () => {
     expect([...RECOVERY_TERMINAL].sort()).toEqual(["finished", "unpaid"]);
   });
 
-  test("only unanswered rows stay in the recovery queue", () => {
+  it("only unanswered rows stay in the recovery queue", () => {
     expect(RECOVERY_CHECKABLE_NODES).toEqual(["waiting", "owed"]);
   });
 
-  test("only rows with a final money answer can be pruned", () => {
+  it("only rows with a final money answer can be pruned", () => {
     expect(RECOVERY_PRUNABLE_NODES).toEqual(["staged", "unpaid", "finished"]);
   });
 
-  test("exactly the two settle answers stand for money moving", () => {
+  it("exactly the two settle answers stand for money moving", () => {
     expect(
       RECOVERY_EVENTS.filter((event) => event.movesMoney).map(({ id }) => id),
     ).toEqual(["read_paid_settled", "read_paid_unsettled"]);
   });
 
-  test("the operator always hears about rows that owe money", () => {
+  it("the operator always hears about rows that owe money", () => {
     expect(RECOVERY_UNANSWERED_NODES).toEqual(["owed"]);
   });
 
-  test("the operator hears about old rows whose money is unknown", () => {
+  it("the operator hears about old rows whose money is unknown", () => {
     expect(RECOVERY_UNANSWERED_WHEN_OLD_NODES).toEqual(["waiting"]);
   });
 
-  test("every node id is a word the row reader accepts", () => {
+  it("every node id is a word the row reader accepts", () => {
     for (const node of RECOVERY_NODES) {
       expect(parseSumupRecoveryState(node.id), node.id).toBe(node.id);
     }
   });
 
-  test("refuses a stored word the machine does not have", () => {
+  it("refuses a stored word the machine does not have", () => {
     // A row carrying a word nothing here wrote means the database and this
     // code disagree, which must be raised rather than worked around.
     expect(() => parseSumupRecoveryState("abandoned")).toThrow(

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
@@ -13,7 +13,7 @@ import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("db > attendee answers > mixed answers", { db: true }, () => {
-  test("replaces choices and typed text for several attendees in one database call", async () => {
+  it("replaces choices and typed text for several attendees in one database call", async () => {
     const {
       large: lastChoice,
       listing,

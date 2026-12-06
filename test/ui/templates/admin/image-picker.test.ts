@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -26,7 +26,7 @@ const inputsOf = (html: string) =>
 describe("the image picker template", () => {
   beforeAll(setupAdminPageTest);
 
-  test("the upload form posts multipart to the images route", () => {
+  it("the upload form posts multipart to the images route", () => {
     const html = String(ImagePickerTemplate());
     const [form] = /<form[^>]*>/.exec(html) ?? [""];
 
@@ -36,7 +36,7 @@ describe("the image picker template", () => {
     );
   });
 
-  test("the upload fields stay empty after a failed page save", async () => {
+  it("the upload fields stay empty after a failed page save", async () => {
     // A listing form that fails validation renders again with its saved
     // values. Its name field shares the upload's field name.
     const html = await withSubmittedValues(
@@ -51,7 +51,7 @@ describe("the image picker template", () => {
     expect(textarea?.[1]).toBe("");
   });
 
-  test("the picker's upload form carries its own fields", () => {
+  it("the picker's upload form carries its own fields", () => {
     const fields = inputsOf(String(ImagePickerTemplate())).map(
       ({ name, required, type }) => ({ name, required, type }),
     );
@@ -68,7 +68,7 @@ describe("the image picker template", () => {
     ).toBe(true);
   });
 
-  test("the picker carries the parts that the browser wires", () => {
+  it("the picker carries the parts that the browser wires", () => {
     // The browser finds the title, the picker, and the grid by these marks.
     // The window around the picker is the shared admin modal, so the picker
     // holds no dialog and no close control of its own.
@@ -81,7 +81,7 @@ describe("the image picker template", () => {
     expect(html).not.toContain("<dialog");
   });
 
-  test("the picker carries one note for each grid state", () => {
+  it("the picker carries one note for each grid state", () => {
     const notes = [
       ...String(ImagePickerTemplate()).matchAll(
         /<p class="md-image-note" data-note="([^"]+)">([^<]*)<\/p>/g,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import enabledFeaturesMigration from "#db/migrations/2026-07-15_enabled_features.ts";
 import { FIRST_FEATURE_TRIGGER_NAMES } from "#db/migrations/schema/admin-feature-triggers.ts";
@@ -34,12 +34,12 @@ describeWithEnv(
   "db > migrations > 2026-07-15_enabled_features",
   { db: true },
   () => {
-    test("stores every feature disabled when no feature is in use", async () => {
+    it("stores every feature disabled when no feature is in use", async () => {
       await runMigration();
       expect(await storedFeatures()).toEqual(DEFAULT_ENABLED_FEATURES);
     });
 
-    test("enables features that already have saved records", async () => {
+    it("enables features that already have saved records", async () => {
       await seedFeatureRecords();
 
       await runMigration();
@@ -47,7 +47,7 @@ describeWithEnv(
       expect(await storedFeatures()).toEqual(SEEDED_FEATURE_RECORDS);
     });
 
-    test("moves old feature settings and removes their rows", async () => {
+    it("moves old feature settings and removes their rows", async () => {
       await execute(
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('has_logistics', 'true')`,
       );
@@ -73,7 +73,7 @@ describeWithEnv(
       ).toBeNull();
     });
 
-    test("counts a logistics listing and stays idempotent", async () => {
+    it("counts a logistics listing and stays idempotent", async () => {
       await execute(
         sql`INSERT INTO listings (created, max_attendees, uses_logistics) VALUES ('2026-07-15', 10, 1)`,
       );
@@ -85,7 +85,7 @@ describeWithEnv(
       });
     });
 
-    test("keeps Site enabled when the migration runs again", async () => {
+    it("keeps Site enabled when the migration runs again", async () => {
       await execute(
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('show_public_site', 'true')`,
       );
@@ -97,7 +97,7 @@ describeWithEnv(
       });
     });
 
-    test("keeps every explicit feature choice when the migration runs again", async () => {
+    it("keeps every explicit feature choice when the migration runs again", async () => {
       const enabled = Object.fromEntries(
         Object.keys(DEFAULT_ENABLED_FEATURES).map((key) => [key, true]),
       ) as typeof DEFAULT_ENABLED_FEATURES;
@@ -110,7 +110,7 @@ describeWithEnv(
       expect(await storedFeatures()).toEqual(enabled);
     });
 
-    test("reads a setting written before a later feature existed", async () => {
+    it("reads a setting written before a later feature existed", async () => {
       const { externalSources: _newFeature, ...previousFeatures } =
         DEFAULT_ENABLED_FEATURES;
       await execute(
@@ -125,7 +125,7 @@ describeWithEnv(
       });
     });
 
-    test("keeps its recorded marker identity", () => {
+    it("keeps its recorded marker identity", () => {
       const migration = enabledFeaturesMigration(context);
       expect(migration.id).toBe("2026-07-15_enabled_features");
       expect(migration.description).toBe(

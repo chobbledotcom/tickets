@@ -1,7 +1,7 @@
 import type { Client, Transaction } from "@libsql/client";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
@@ -36,14 +36,14 @@ describe("database client delegation", () => {
     };
   };
 
-  test("delegates scripts through the shared limit", async () => {
+  it("delegates scripts through the shared limit", async () => {
     using remote = hranaTestDatabase();
     await remote.client.executeMultiple("SELECT 1;");
     expect(remote.requests).toEqual([["sequence", "close"]]);
     expect(remote.envelopes[0]!.requests[0]!.sql).toBe("SELECT 1;");
   });
 
-  test("delegates migration batches through the shared limit", async () => {
+  it("delegates migration batches through the shared limit", async () => {
     using remote = hranaTestDatabase();
     expect(await remote.client.migrate([sql`SELECT 2`])).toHaveLength(1);
     expect(remote.requests).toEqual([["batch", "close"]]);
@@ -55,7 +55,7 @@ describe("database client delegation", () => {
     );
   });
 
-  test("delegates interactive transactions through the shared limit", async () => {
+  it("delegates interactive transactions through the shared limit", async () => {
     using remote = hranaTestDatabase();
     const transaction = await remote.client.transaction("write");
     expect((await transaction.execute(sql`SELECT 3`)).rows).toEqual([]);
@@ -67,7 +67,7 @@ describe("database client delegation", () => {
     ]);
   });
 
-  test("shares the configured concurrency limit between pipeline and native reads", async () => {
+  it("shares the configured concurrency limit between pipeline and native reads", async () => {
     using db = blockingConcurrencyDatabase();
     const { firstStarted, release, remote, time } = db;
     const first = remote.client.batch([sql`SELECT 1`], "write");
@@ -87,7 +87,7 @@ describe("database client delegation", () => {
   });
 
   for (const mode of [undefined, "read", "deferred"] as const) {
-    test(`delegates SELECT batches in ${mode ?? "default"} mode`, async () => {
+    it(`delegates SELECT batches in ${mode ?? "default"} mode`, async () => {
       const primaries: boolean[] = [];
       using remote = hranaTestDatabase({
         select: (_sql, _args, primary) => {
@@ -122,7 +122,7 @@ describe("database client delegation", () => {
     ],
     ["PRAGMA table_info(listings)"],
   ]) {
-    test(`delegates native write batches: ${statements.join(", ")}`, async () => {
+    it(`delegates native write batches: ${statements.join(", ")}`, async () => {
       using remote = hranaTestDatabase();
       expect(await remote.client.batch(statements, "write")).toHaveLength(
         statements.length,
@@ -165,7 +165,7 @@ describe("database client delegation", () => {
     return { closed: transaction.closed, requests: remote.requests };
   };
 
-  test("keeps interactive transaction statements inside the shared limit", async () => {
+  it("keeps interactive transaction statements inside the shared limit", async () => {
     const { closed, requests } = await queueBehindHeldSlot(
       (tx) =>
         Promise.all([tx.execute(sql`SELECT 2`), tx.batch([sql`SELECT 3`])]),
@@ -175,7 +175,7 @@ describe("database client delegation", () => {
     expect(closed).toBe(true);
   });
 
-  test("keeps interactive transaction scripts inside the shared limit", async () => {
+  it("keeps interactive transaction scripts inside the shared limit", async () => {
     // A first-operation script sends BEGIN and the sequence as two requests.
     const { closed, requests } = await queueBehindHeldSlot(
       (tx) => tx.executeMultiple("SELECT 2; SELECT 3;"),
@@ -186,7 +186,7 @@ describe("database client delegation", () => {
   });
 
   for (const close of ["commit", "rollback"] as const) {
-    test(`${close === "commit" ? "commits" : "rolls back"} a transaction even while the shared limit is occupied`, async () => {
+    it(`${close === "commit" ? "commits" : "rolls back"} a transaction even while the shared limit is occupied`, async () => {
       using db = blockingConcurrencyDatabase();
       const { firstStarted, release, remote, time } = db;
       const transaction = await remote.client.transaction("write");
@@ -206,7 +206,7 @@ describe("database client delegation", () => {
     });
   }
 
-  test("delegates interactive transaction scripts through the shared limit", async () => {
+  it("delegates interactive transaction scripts through the shared limit", async () => {
     using remote = hranaTestDatabase();
     const transaction = await remote.client.transaction("write");
     await transaction.executeMultiple("SELECT 4;");
@@ -215,7 +215,7 @@ describe("database client delegation", () => {
     expect(remote.requests).toHaveLength(3);
   });
 
-  test("keeps local reads and writes on the native SQLite client", async () => {
+  it("keeps local reads and writes on the native SQLite client", async () => {
     using local = hranaTestDatabase({ config: { url: "file::memory:" } });
     expect(local.client.protocol).toBe("file");
     const results = await local.client.batch(
@@ -237,7 +237,7 @@ describe("database client delegation", () => {
     expect(local.client.closed).toBe(true);
   });
 
-  test("delegates execute with its native receiver", async () => {
+  it("delegates execute with its native receiver", async () => {
     using remote = hranaTestDatabase();
     const execute = remote.client.execute;
     expect((await execute(sql`SELECT 1`)).toJSON().rows).toEqual([]);
@@ -248,7 +248,7 @@ describe("database client delegation", () => {
 });
 
 describe("primary read stream lifecycle", () => {
-  test("uses a fresh closed stream for each repeated call", async () => {
+  it("uses a fresh closed stream for each repeated call", async () => {
     using remote = hranaTestDatabase();
     const statements: Parameters<Client["batch"]>[0] = [
       "WITH chosen AS (SELECT 1) SELECT * FROM chosen",
@@ -270,7 +270,7 @@ describe("primary read stream lifecycle", () => {
     ]);
   });
 
-  test("closes an empty primary read batch in one request", async () => {
+  it("closes an empty primary read batch in one request", async () => {
     using remote = hranaTestDatabase();
     expect(await remote.client.batch([], "write")).toEqual([]);
     expect(remote.requests).toEqual([
@@ -279,7 +279,7 @@ describe("primary read stream lifecycle", () => {
   });
 
   for (const opened of [false, true]) {
-    test(`close refuses new work with ${opened ? "an active" : "no"} pipeline client`, async () => {
+    it(`close refuses new work with ${opened ? "an active" : "no"} pipeline client`, async () => {
       using remote = hranaTestDatabase();
       if (opened) await remote.client.batch([sql`SELECT 1`], "write");
       remote.client.close();
@@ -299,7 +299,7 @@ describe("primary read stream lifecycle", () => {
     });
   }
 
-  test("reconnect creates a usable pipeline after close", async () => {
+  it("reconnect creates a usable pipeline after close", async () => {
     using remote = hranaTestDatabase();
     remote.client.reconnect();
     await remote.client.batch([sql`SELECT 1`], "write");
@@ -320,7 +320,7 @@ describe("primary read stream lifecycle", () => {
   });
 
   for (const secondFails of [false, true]) {
-    test(`concurrent streams stay independent when the second call ${secondFails ? "fails" : "succeeds"}`, async () => {
+    it(`concurrent streams stay independent when the second call ${secondFails ? "fails" : "succeeds"}`, async () => {
       const firstStarted = Promise.withResolvers<void>();
       const releaseFirst = Promise.withResolvers<void>();
       using remote = hranaTestDatabase({

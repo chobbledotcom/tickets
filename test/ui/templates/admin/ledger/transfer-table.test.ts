@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import {
   MANUAL_ATTENDEE_CHARGE,
@@ -20,7 +20,7 @@ import { attendeeLinkRefs, names, renderLedger, transfer } from "./helpers.ts";
 describe("LedgerTable", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders each money change with a translated event, time and amount", () => {
+  it("renders each money change with a translated event, time and amount", () => {
     const refs = names({
       attendees: attendeeLinkRefs([[1, "Ada"]]),
       listings: new Map([[1, "Concert"]]),
@@ -41,12 +41,12 @@ describe("LedgerTable", () => {
     ]);
   });
 
-  test("explains a money change with no event type", () => {
+  it("explains a money change with no event type", () => {
     const html = renderLedger([transfer({})], names(), "dual");
     assertStringIncludes(html, "<td>No type</td>");
   });
 
-  test("treats a synthetic empty event type as absent", () => {
+  it("treats a synthetic empty event type as absent", () => {
     // The store maps a kindless stored row back to an omitted kind, so "" only
     // arises synthetically — it must still read as "no kind", never a blank cell.
     const html = renderLedger([transfer({ kind: "" })], names(), "dual");
@@ -54,7 +54,7 @@ describe("LedgerTable", () => {
     assert(!html.includes("<td></td>"));
   });
 
-  test("uses a safe translated label for an unknown opaque event type", () => {
+  it("uses a safe translated label for an unknown opaque event type", () => {
     const html = renderLedger(
       [transfer({ kind: "future_money_change" })],
       names(),
@@ -64,7 +64,7 @@ describe("LedgerTable", () => {
     assert(!html.includes("future_money_change"));
   });
 
-  test("has a translated detailed-view label for every known event type", () => {
+  it("has a translated detailed-view label for every known event type", () => {
     const cases = [
       [KIND.adjustment, "Correction"],
       [KIND.fee, "Order fee"],
@@ -104,12 +104,12 @@ describe("LedgerTable", () => {
     }
   });
 
-  test("renders the empty state row spanning all four columns", () => {
+  it("renders the empty state row spanning all four columns", () => {
     const html = renderLedger([], names(), "dual");
     expectIncludesAll(html, ['colspan="4"', "No money changes yet."]);
   });
 
-  test("escapes a stored name so PII cannot inject markup", () => {
+  it("escapes a stored name so PII cannot inject markup", () => {
     const refs = names({
       attendees: attendeeLinkRefs([[1, "<script>x</script>"]]),
     });
@@ -118,7 +118,7 @@ describe("LedgerTable", () => {
     assert(!html.includes("<script>x</script>"));
   });
 
-  test("links manual-entry amounts to the edit page when a return URL is supplied", () => {
+  it("links manual-entry amounts to the edit page when a return URL is supplied", () => {
     const html = renderLedger(
       [transfer({ id: 77, kind: MANUAL_ATTENDEE_PAYMENT })],
       names(),
@@ -131,7 +131,7 @@ describe("LedgerTable", () => {
     ]);
   });
 
-  test("does not link manual-entry amounts without a return URL", () => {
+  it("does not link manual-entry amounts without a return URL", () => {
     const html = renderLedger(
       [transfer({ id: 77, kind: MANUAL_ATTENDEE_PAYMENT })],
       names(),

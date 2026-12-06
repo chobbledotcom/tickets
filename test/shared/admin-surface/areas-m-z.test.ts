@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { AREAS_M_Z } from "#shared/admin-surface/areas-m-z.ts";
 import { foldAdminAreas } from "#shared/admin-surface/definitions.ts";
 
@@ -180,13 +180,13 @@ const PATHS = {
 /* jscpd:ignore-end */
 
 describe("the M-Z admin areas", () => {
-  test("declare each route at its own path", () => {
+  it("declare each route at its own path", () => {
     expect(
       Object.fromEntries(routes.map((route) => [route.id, route.pattern])),
     ).toEqual(PATHS);
   });
 
-  test("serve each area under the segments its paths name", () => {
+  it("serve each area under the segments its paths name", () => {
     expect(areas).toEqual({
       markdownPreview: ["markdown-preview"],
       migrate: ["migrate"],
@@ -219,7 +219,7 @@ describe("the M-Z admin areas", () => {
     });
   });
 
-  test("keep the scans and the support page open in read-only mode", () => {
+  it("keep the scans and the support page open in read-only mode", () => {
     expect(routesDeclaring("readOnlyWrite")).toEqual([
       ["groupScan", "read-only"],
       ["listingScan", "read-only"],
@@ -228,16 +228,16 @@ describe("the M-Z admin areas", () => {
     expect(routes.filter((route) => route.readOnlyGet)).toEqual([]);
   });
 
-  test("land a status save on the status page, and a list save on the list", () => {
+  it("land a status save on the status page, and a list save on the list", () => {
     expect(routesDeclaring("afterSave")).toEqual([["statusEdit", "status"]]);
   });
 
-  test("let only the owner see modifier revenue", () => {
+  it("let only the owner see modifier revenue", () => {
     expect(destinations.modifierRevenue?.audience).toEqual(["owner"]);
     expect(destinations.modifierEdit?.audience).toEqual(["owner", "manager"]);
   });
 
-  test("name the record each record area serves", () => {
+  it("name the record each record area serves", () => {
     expect(AREAS_M_Z.questions.record).toEqual({
       detail: "question",
       list: "questions",

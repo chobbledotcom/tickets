@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildCapacityCondition,
   capacityConditionFor,
@@ -39,7 +39,7 @@ const capacityStatement = (
 ) => buildCapacityCondition(...args);
 
 describe("dateToRange", () => {
-  test("returns exact half-open UTC timestamps", () => {
+  it("returns exact half-open UTC timestamps", () => {
     expect(dateToRange(DAY).startAt).toBe("2026-05-01T00:00:00Z");
     expect(dateToRange(DAY).endAt).toBe("2026-05-02T00:00:00.000Z");
     expect(dateToRange(DAY, 3).endAt).toBe("2026-05-04T00:00:00.000Z");
@@ -47,7 +47,7 @@ describe("dateToRange", () => {
 });
 
 describe("buildCapacityCondition", () => {
-  test("date-less: exactly the running-total listing cap plus the group pool guard", () => {
+  it("date-less: exactly the running-total listing cap plus the group pool guard", () => {
     const cond = capacityStatement(LISTING, QTY, null);
     expect(cond.args).toEqual([LISTING, QTY]);
     expect(flatSql(cond.sql)).toBe(
@@ -55,7 +55,7 @@ describe("buildCapacityCondition", () => {
     );
   });
 
-  test("date-less with exclusion: the group count carries a real exclusion subquery", () => {
+  it("date-less with exclusion: the group count carries a real exclusion subquery", () => {
     const cond = capacityStatement(LISTING, QTY, null, EXCLUDE);
     expect(occurrences(cond.sql, "- COALESCE((")).toBe(2);
     assertStringIncludes(
@@ -65,12 +65,12 @@ describe("buildCapacityCondition", () => {
     assert(!cond.sql.includes("undefined"));
   });
 
-  test("date-less with exclusion: both counts subtract the attendee's rows", () => {
+  it("date-less with exclusion: both counts subtract the attendee's rows", () => {
     const cond = capacityStatement(LISTING, QTY, null, EXCLUDE);
     expect(cond.args).toEqual([LISTING, EXCLUDE, QTY]);
   });
 
-  test("dated: every listing-type predicate comes from the rule table", () => {
+  it("dated: every listing-type predicate comes from the rule table", () => {
     const cond = capacityStatement(LISTING, QTY, DAY);
     expectIncludesAll(cond.sql, [
       capacityRuleTypeSql(
@@ -92,14 +92,14 @@ describe("buildCapacityCondition", () => {
     expect(cond.args).toEqual([LISTING, ...dayRangeArgs(DAY), QTY]);
   });
 
-  test("dated: exactly the per-date listing cap plus the split group pool guard", () => {
+  it("dated: exactly the per-date listing cap plus the split group pool guard", () => {
     const cond = capacityStatement(LISTING, QTY, DAY);
     expect(flatSql(cond.sql)).toBe(
       "((SELECT CASE WHEN listing.listing_type IN ('daily') THEN COALESCE((SELECT SUM(attendee.quantity) FROM listing_attendees AS attendee WHERE attendee.listing_id = ?1 AND attendee.start_at < ?2 AND attendee.end_at > ?3), 0) ELSE listing.booked_quantity END FROM listings AS listing WHERE listing.id = ?1) + ?4) <= (SELECT listing.max_attendees FROM listings AS listing WHERE listing.id = ?1 AND listing.active = 1) AND NOT EXISTS (SELECT 1 FROM group_listings AS groupListing JOIN groups AS groupRow ON groupRow.id = groupListing.group_id WHERE groupListing.listing_id = ?1 AND groupRow.max_attendees > 0 AND ((COALESCE((SELECT SUM(memberListing.booked_quantity) FROM listings AS memberListing JOIN group_listings AS memberLink ON memberLink.listing_id = memberListing.id WHERE memberLink.group_id = groupRow.id AND memberListing.listing_type IN ('standard')), 0) + COALESCE((SELECT SUM(attendee.quantity) FROM listing_attendees AS attendee JOIN group_listings AS memberLink ON memberLink.listing_id = attendee.listing_id JOIN listings AS memberListing ON memberListing.id = attendee.listing_id WHERE memberLink.group_id = groupRow.id AND memberListing.listing_type IN ('daily') AND attendee.start_at < ?2 AND attendee.end_at > ?3), 0)) + ?4) > groupRow.max_attendees)",
     );
   });
 
-  test("dated with exclusion: excludes the attendee in listing and group counts", () => {
+  it("dated with exclusion: excludes the attendee in listing and group counts", () => {
     const cond = capacityStatement(LISTING, QTY, DAY, EXCLUDE);
     // One exclusion in the listing count, one in the group's per-date count —
     // and the group's date-less members are excluded via their own subquery.
@@ -118,7 +118,7 @@ describe("buildCapacityCondition", () => {
     expect(cond.args).toEqual([LISTING, EXCLUDE, endAt, startAt, QTY]);
   });
 
-  test("multi-day: one clause per day, each with its own day's range", () => {
+  it("multi-day: one clause per day, each with its own day's range", () => {
     const cond = capacityStatement(LISTING, QTY, DAY, undefined, 3);
     // Three per-day clauses, so two AND joints between them.
     expect(occurrences(flatSql(cond.sql), ") AND (")).toBe(2);
@@ -131,13 +131,13 @@ describe("buildCapacityCondition", () => {
     ]);
   });
 
-  test("a non-positive duration is normalized to one day", () => {
+  it("a non-positive duration is normalized to one day", () => {
     expect(capacityStatement(LISTING, QTY, DAY, undefined, 0)).toEqual(
       capacityStatement(LISTING, QTY, DAY, undefined, 1),
     );
   });
 
-  test("a zero-quantity line's condition refuses nothing", () => {
+  it("a zero-quantity line's condition refuses nothing", () => {
     // The no-op contract at the builder: a line that books no places carries
     // the trivially-true clause, so no full or inactive listing can strand
     // it — while any real quantity still gets the full condition.

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   "webhook signed price oracle — mismatch & package overrides",
   { db: true },
   () => {
-    test("a mismatch whose refund reports failure but already settled is acknowledged", async () => {
+    it("a mismatch whose refund reports failure but already settled is acknowledged", async () => {
       const listing = await setupWithListing();
       // The payment IS already fully refunded, so no refund is sent at all —
       // the money is back, which is success rather than a 503 retry loop:
@@ -54,7 +54,7 @@ describeWithEnv(
 
     // ---- package pricing revalidation -----------------------------------------
 
-    test("a package booking is priced against the override, not the base price", async () => {
+    it("a package booking is priced against the override, not the base price", async () => {
       const { group, listing } = await setupPackage();
       // Signed at the override (1500), not the 5000 base — only the package path
       // makes this validate; the base-price check would refund it.
@@ -68,7 +68,7 @@ describeWithEnv(
       );
     });
 
-    test("an explicit-free package member (override 0) completes at £0", async () => {
+    it("an explicit-free package member (override 0) completes at £0", async () => {
       const { group, listing } = await setupPackage();
       // Override the member to free (0) — distinct from "no override", which would
       // re-price at the 5000 base and refund a £0 booking. The signed £0 line must
@@ -86,7 +86,7 @@ describeWithEnv(
       );
     });
 
-    test("a no-override package member refunds a £0 booking (charges its base)", async () => {
+    it("a no-override package member refunds a £0 booking (charges its base)", async () => {
       const { group, listing } = await setupPackage();
       // No override (null) → the member keeps its 5000 base, so a signed £0 line
       // no longer matches and must take the price_changed refund path.
@@ -100,7 +100,7 @@ describeWithEnv(
       );
     });
 
-    test("a package booking refunds when the override changed after checkout", async () => {
+    it("a package booking refunds when the override changed after checkout", async () => {
       const { group, listing } = await setupPackage();
       const metadata = packageMetadata(group.id, listing.id, 1500);
       // Operator raises the override after the buyer signed at 1500.
@@ -157,7 +157,7 @@ describeWithEnv(
       );
     };
 
-    test("a customisable package's webhook accepts the signed per-day override price", async () => {
+    it("a customisable package's webhook accepts the signed per-day override price", async () => {
       // The webhook is the authoritative money path (the buyer may never hit the
       // redirect), so day-count revalidation must run here too: the 2-day span is
       // package-overridden to 1000, and a session signed at 1000 books.
@@ -172,7 +172,7 @@ describeWithEnv(
       );
     });
 
-    test("a customisable package's webhook refunds when the per-day override changed after checkout", async () => {
+    it("a customisable package's webhook refunds when the per-day override changed after checkout", async () => {
       const { group, listing } = await setupCustomisablePackage();
       const metadata = await customisableMetadata(group.id, listing.id, 1000);
       // Operator reprices the 2-day span after the buyer signed at 1000.
@@ -188,7 +188,7 @@ describeWithEnv(
       );
     });
 
-    test("a package booking refunds when the group is no longer a package", async () => {
+    it("a package booking refunds when the group is no longer a package", async () => {
       const { group, listing } = await setupPackage();
       const metadata = packageMetadata(group.id, listing.id, 1500);
       // The package flag is cleared, so the member revalidates at its 5000 base
@@ -197,7 +197,7 @@ describeWithEnv(
       await expectPackageRefund("cs_pkg_unflagged", listing.id, metadata);
     });
 
-    test("a package booking refunds when a member was added after checkout", async () => {
+    it("a package booking refunds when a member was added after checkout", async () => {
       const { group, listing } = await setupPackage();
       const metadata = packageMetadata(group.id, listing.id, 1500);
       // A second member joins the bundle after the buyer signed a one-line order,
@@ -214,7 +214,7 @@ describeWithEnv(
       await expectPackageRefund("cs_pkg_member_added", listing.id, metadata);
     });
 
-    test("a package booking refunds when a free member's override turns paid mid-payment", async () => {
+    it("a package booking refunds when a free member's override turns paid mid-payment", async () => {
       await setupStripe();
       const group = await createTestGroup({
         isPackage: true,

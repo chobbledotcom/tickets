@@ -1,6 +1,6 @@
 import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import {
   execute,
   executeBatch,
@@ -91,7 +91,7 @@ describeWithEnv("db > client write invalidation", { db: true }, () => {
   ];
 
   for (const { fired, gate, key, name } of updateCases) {
-    test(name, async () => {
+    it(name, async () => {
       await execute(settingsInsert(key, "seed"));
       expect(await firingsFor(() => execute(updateValue(key)), gate)).toBe(
         fired,
@@ -141,13 +141,13 @@ describeWithEnv("db > client write invalidation", { db: true }, () => {
   ];
 
   for (const { name, key, gate, seed, write, fired } of writeCases) {
-    test(name, async () => {
+    it(name, async () => {
       if (seed) await execute(settingsInsert(key, "seed"));
       expect(await firingsFor(() => execute(write(key)), gate)).toBe(fired);
     });
   }
 
-  test("a committed batch invalidates for each written statement", async () => {
+  it("a committed batch invalidates for each written statement", async () => {
     expect(
       await firingsFor(() =>
         executeBatch([
@@ -158,7 +158,7 @@ describeWithEnv("db > client write invalidation", { db: true }, () => {
     ).toBe(2);
   });
 
-  test("executeBatchWithoutCacheInvalidation writes without firing invalidators", async () => {
+  it("executeBatchWithoutCacheInvalidation writes without firing invalidators", async () => {
     expect(
       await firingsFor(() =>
         executeBatchWithoutCacheInvalidation([
@@ -199,7 +199,7 @@ describeWithEnv("db > client write invalidation", { db: true }, () => {
     };
   };
 
-  test("a single statement inside withTransaction invalidates only after commit", async () => {
+  it("a single statement inside withTransaction invalidates only after commit", async () => {
     // Suspend commit and wait until it is actually invoked: invalidation must
     // not fire while the transaction is still open, only once commit resolves.
     const pending = pendingCommit();
@@ -221,7 +221,7 @@ describeWithEnv("db > client write invalidation", { db: true }, () => {
     expect(counter.fired).toBe(1);
   });
 
-  test("a batch inside withTransaction invalidates only after commit", async () => {
+  it("a batch inside withTransaction invalidates only after commit", async () => {
     const pending = pendingCommit();
     using _txStub = stubTransaction({
       batch: () => Promise.resolve([emptyResultSet()] as ResultSet[]),

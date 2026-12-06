@@ -7,7 +7,7 @@
  *   page. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
 import {
   addGlowPack,
@@ -252,7 +252,7 @@ describeWithEnv(
   { db: true },
   () => {
     for (const [name, build] of SHAPES) {
-      test(`${name}: the page asks each, an order that answers each is booked, and each answer shows once`, async () => {
+      it(`${name}: the page asks each, an order that answers each is booked, and each answer shows once`, async () => {
         const discos = await openDiscos();
         const [shop, shape] = await build(discos);
 
@@ -275,7 +275,7 @@ describeWithEnv(
     }
 
     for (const [[name, build], listingName] of REFUSALS) {
-      test(`${name}: an order that leaves out the answer for ${listingName} is refused, and books nothing`, async () => {
+      it(`${name}: an order that leaves out the answer for ${listingName} is refused, and books nothing`, async () => {
         const discos = await openDiscos();
         const [shop, shape] = await build(discos);
         const owed = requireValue(shape.owed, `${name} owes no answer`);

@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getRefundCandidates } from "#routes/admin/refunds/candidates.ts";
@@ -96,7 +96,7 @@ const refundableAttendee = async (
 };
 
 describeWithEnv("admin refunds > who a run picks up", { db: true }, () => {
-  test("leaves an attendee whose money is all back and settled", async () => {
+  it("leaves an attendee whose money is all back and settled", async () => {
     const settled = await alreadyReturned("sess_settled", "pi_settled");
 
     expect(await candidateIds([settled])).toEqual([]);
@@ -107,14 +107,14 @@ describeWithEnv("admin refunds > who a run picks up", { db: true }, () => {
   // refuses the attendee's delete AND their merge, and it tells the operator to
   // re-run the refund — but they were no longer picked up, so no re-run could
   // ever reach them. The person was stuck for good.
-  test("picks up an attendee a run is still holding", async () => {
+  it("picks up an attendee a run is still holding", async () => {
     const stuck = await alreadyReturned("sess_stuck", "pi_stuck");
     await holdRow("sess_stuck", stuck.id);
 
     expect(await candidateIds([stuck])).toEqual([stuck.id]);
   });
 
-  test("chooses each ticket holder once after dropping no-quantity rows", async () => {
+  it("chooses each ticket holder once after dropping no-quantity rows", async () => {
     const repeated = await refundableAttendee(
       "sess_repeated_candidate",
       "pi_repeated_candidate",
@@ -134,7 +134,7 @@ describeWithEnv("admin refunds > who a run picks up", { db: true }, () => {
     ).toEqual([repeated.id, peer.id]);
   });
 
-  test("refuses to turn incomplete old payment history into candidates", async () => {
+  it("refuses to turn incomplete old payment history into candidates", async () => {
     const attendee = await refundableAttendee(
       "sess_unindexed_candidate",
       "pi_unindexed_candidate",
@@ -150,7 +150,7 @@ describeWithEnv("admin refunds > who a run picks up", { db: true }, () => {
     );
   });
 
-  test("refuses a payment whose provider was never recorded", async () => {
+  it("refuses a payment whose provider was never recorded", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     const attendee = bookedAttendee(
       await bookAttendee(listing, {

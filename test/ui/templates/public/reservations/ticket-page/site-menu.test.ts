@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
@@ -30,7 +30,7 @@ describe("ticketPage (site menu)", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("shows the site menu above the form on a normal page", () => {
+  it("shows the site menu above the form on a normal page", () => {
     const html = ticketPage({
       listings: [ticketListing({ name: "Listing" })],
       nav: navProps(),
@@ -43,7 +43,7 @@ describe("ticketPage (site menu)", () => {
     ]);
   });
 
-  test("drops the site menu in iframe mode even when one is supplied", async () => {
+  it("drops the site menu in iframe mode even when one is supplied", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const html = ticketPage({

@@ -12,7 +12,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { invalidateUsersCache } from "#db/users.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
@@ -29,7 +29,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings", () => {
-    test("rejects missing required fields", async () => {
+    it("rejects missing required fields", async () => {
       const { response } = await adminFormPost("/admin/settings", {
         currentPassword: "",
         newPassword: "",
@@ -39,7 +39,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("required"), false);
     });
 
-    test("rejects password shorter than 8 characters", async () => {
+    it("rejects password shorter than 8 characters", async () => {
       // The browser's own minlength rule blocks this send; only a crafted
       // POST can reach the server-side length check.
       const { response } = await adminFormPost("/admin/settings", {
@@ -55,7 +55,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("rejects a new password past the input length", async () => {
+    it("rejects a new password past the input length", async () => {
       // The chosen credential is capped at the input length server-side, the
       // same limit the browser's maxlength rule offers.
       const { response } = await adminFormPost("/admin/settings", {
@@ -71,7 +71,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("checks an over-long current password instead of refusing it by length", async () => {
+    it("checks an over-long current password instead of refusing it by length", async () => {
       // Regression: when the free-text default capped password inputs, a
       // current password longer than 250 characters failed FIELD validation
       // with the length message, so an owner whose existing credential ran
@@ -91,7 +91,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("rejects incorrect current password", async () => {
+    it("rejects incorrect current password", async () => {
       const { response } = await adminFormPost("/admin/settings", {
         currentPassword: "wrongpassword",
         newPassword: "newpassword123",
@@ -105,7 +105,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("rejects mismatched passwords", async () => {
+    it("rejects mismatched passwords", async () => {
       const { response } = await adminFormPost("/admin/settings", {
         currentPassword: TEST_ADMIN_PASSWORD,
         newPassword: "newpassword123",
@@ -115,7 +115,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("do not match"), false);
     });
 
-    test("clears the session and records the change in the activity log", async () => {
+    it("clears the session and records the change in the activity log", async () => {
       const { response } = await adminFormPost("/admin/settings", {
         currentPassword: TEST_ADMIN_PASSWORD,
         newPassword: "newpassword123",
@@ -140,7 +140,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("returns error when password update fails", async () => {
+    it("returns error when password update fails", async () => {
       // Corrupt the wrapped_data_key so updateUserPassword fails to unwrap it
       const { getDb } = await import("#db/client.ts");
       await getDb().execute(

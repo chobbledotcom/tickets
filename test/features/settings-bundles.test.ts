@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { CONFIG_KEYS } from "#db/settings.ts";
 import {
   assertSettingsReadsDeclared,
@@ -23,43 +23,43 @@ describe("settings bundles", () => {
     "/payment/callback",
     "/renew/1",
   ]) {
-    test(`loads the atomic tax policy for ${path}`, () => {
+    it(`loads the atomic tax policy for ${path}`, () => {
       assertArrayIncludes(settingsForPath(path), [CONFIG_KEYS.TAX]);
     });
   }
-  test("extracts the first path segment without its leading slash", () => {
+  it("extracts the first path segment without its leading slash", () => {
     expect(getPrefix("/admin/settings")).toBe("admin");
   });
 
-  test("loads the schema hash for admin routes", () => {
+  it("loads the schema hash for admin routes", () => {
     assertArrayIncludes(settingsForPath("/admin"), ["db_schema_hash"]);
   });
 
-  test("loads the admin bundle for the welcome-dismiss POST", () => {
+  it("loads the admin bundle for the welcome-dismiss POST", () => {
     assertArrayIncludes(settingsForPath("/admin/welcome/dismiss"), [
       CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY,
     ]);
   });
 
-  test("keeps the home page bundle narrower than the full settings list", () => {
+  it("keeps the home page bundle narrower than the full settings list", () => {
     assert(
       !settingsForPath("/").includes(CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY),
     );
   });
 
-  test("loads only the infra settings for the setup paths", () => {
+  it("loads only the infra settings for the setup paths", () => {
     const bundle = settingsForPath("/setup");
     assert(bundle.includes(CONFIG_KEYS.PUBLIC_KEY));
     assert(!bundle.includes(CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY));
   });
 
-  test("uses the full settings list for inherited object property names", () => {
+  it("uses the full settings list for inherited object property names", () => {
     assertArrayIncludes(settingsForPath("/constructor"), [
       CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY,
     ]);
   });
 
-  test("does not reserve a settings bundle for the early scheduled route", () => {
+  it("does not reserve a settings bundle for the early scheduled route", () => {
     assertArrayIncludes(settingsForPath("/scheduled"), [
       CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY,
     ]);
@@ -76,7 +76,7 @@ describe("settings bundles", () => {
     // never reach for that provider's stored key: the key is not declared on
     // an ordinary page, and reading it turns the page into a 500.
     for (const provider of PAYMENT_PROVIDER_IDS) {
-      test(`asks whether ${provider} is in a sandbox without an undeclared read`, () => {
+      it(`asks whether ${provider} is in a sandbox without an undeclared read`, () => {
         setSettingsAuditEnabled(true);
         withRequestContext(() => {
           recordSettingsLoaded(settingsForPath("/listings"));

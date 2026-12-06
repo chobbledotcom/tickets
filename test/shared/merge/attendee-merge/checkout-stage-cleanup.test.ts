@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch, queryAll } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -12,7 +12,7 @@ import { insertCheckoutStage } from "#test-utils/checkout-stages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("attendee merge service", { db: true }, () => {
-  test("removes checkout stages for both merged attendees", async () => {
+  it("removes checkout stages for both merged attendees", async () => {
     const { source, target } = await createMergePair();
     await insertCheckoutStage(target.id, "stage-merge-target");
     await insertCheckoutStage(source.id, "stage-merge-source");

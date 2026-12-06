@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
@@ -16,22 +16,22 @@ const MONTHLY = { recurringInterval: "month", recurringPrice: 500 } as const;
 describeWithEnv("recurring plan rule", { db: true }, () => {
   beforeEach(() => setupStripe());
 
-  test("lets an ordinary ticket through", () => {
+  it("lets an ordinary ticket through", () => {
     expect(recurringPlanError(inputFor({}))).toBeNull();
     expect(withPlan({ recurringInterval: "", recurringPrice: 0 })).toBeNull();
   });
 
-  test("lets a priced plan with a frequency through", () => {
+  it("lets a priced plan with a frequency through", () => {
     expect(withPlan(MONTHLY)).toBeNull();
   });
 
-  test("asks for a price when only the frequency is set", () => {
+  it("asks for a price when only the frequency is set", () => {
     expect(withPlan({ recurringInterval: "week", recurringPrice: 0 })).toBe(
       t("error.recurring_price_required"),
     );
   });
 
-  test("refuses a price that is not a whole amount above zero", () => {
+  it("refuses a price that is not a whole amount above zero", () => {
     for (const recurringPrice of [-1, 2.5]) {
       expect(withPlan({ recurringInterval: "year", recurringPrice })).toBe(
         t("error.recurring_price_required"),
@@ -39,7 +39,7 @@ describeWithEnv("recurring plan rule", { db: true }, () => {
     }
   });
 
-  test("asks for a frequency when only the price is set", () => {
+  it("asks for a frequency when only the price is set", () => {
     expect(withPlan({ recurringInterval: "", recurringPrice: 500 })).toBe(
       t("error.recurring_interval_required"),
     );
@@ -48,7 +48,7 @@ describeWithEnv("recurring plan rule", { db: true }, () => {
     );
   });
 
-  test("needs a ticket price for the first payment", () => {
+  it("needs a ticket price for the first payment", () => {
     expect(withPlan({ ...MONTHLY, unitPrice: 0 })).toBe(
       t("error.recurring_needs_ticket_price"),
     );
@@ -57,7 +57,7 @@ describeWithEnv("recurring plan rule", { db: true }, () => {
     );
   });
 
-  test("needs Stripe to charge the plan", async () => {
+  it("needs Stripe to charge the plan", async () => {
     await settings.update.setPaymentProviderNone();
     expect(withPlan(MONTHLY)).toBe(t("error.recurring_needs_stripe"));
     expect(withPlan({ recurringInterval: "", recurringPrice: 0 })).toBeNull();

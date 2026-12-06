@@ -1,6 +1,16 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
-import { findIssues } from "#scripts/check-alias-exports/rules.ts";
+import { describe, it } from "@std/testing/bdd";
+import { resolveExports } from "#scripts/check-aliases/bindings.ts";
+import { lineColumnAt } from "#scripts/line-column.ts";
+import { parseProgram } from "#scripts/parse-program.ts";
+
+const resolvedFor = (file: string, content: string) =>
+  resolveExports(parseProgram(file, content), content).map((entry) => ({
+    exported: entry.exported,
+    foreign: entry.foreign,
+    line: lineColumnAt(content, entry.start).line,
+    target: entry.target,
+  }));
 
 describe("alias export resolution", () => {
   const cases: [
@@ -172,22 +182,10 @@ describe("alias export resolution", () => {
       ["clause", `${declaration}\nexport { ${exported} };`, 3],
     ] as const;
     for (const [form, source, line] of forms) {
-      test(`${name} (${form})`, () => {
+      it(`${name} (${form})`, () => {
         const content = `${setup}\n${source}`;
-        const issues = findIssues("resolution.ts", content);
-        expect(issues).toEqual(
-          target === null
-            ? []
-            : [
-                {
-                  exported,
-                  fix: `export ${target} itself, and let callers use it`,
-                  line,
-                  problem: `"${exported}" renames the imported ${target}`,
-                  rule: "alias-export",
-                  target,
-                },
-              ],
+        expect(resolvedFor("resolution.ts", content)).toEqual(
+          target === null ? [] : [{ exported, foreign: false, line, target }],
         );
       });
     }
@@ -196,9 +194,9 @@ describe("alias export resolution", () => {
 
 describe("direct export identities", () => {
   for (const clause of [false, true]) {
-    test(`restores a renamed import directly (${clause ? "type" : "value"})`, () => {
+    it(`restores a renamed import directly (${clause ? "type" : "value"})`, () => {
       expect(
-        findIssues(
+        resolvedFor(
           "restore.ts",
           `
         import ${clause ? "type " : ""}{ Token as Local } from "./model.ts";
@@ -209,8 +207,8 @@ describe("direct export identities", () => {
     });
 
     for (const originalDefault of [false, true]) {
-      test(`default export retains original identity (${clause ? "clause" : "inline"}, ${originalDefault ? "default" : "named"})`, () => {
-        const issues = findIssues(
+      it(`default export retains original identity (${clause ? "clause" : "inline"}, ${originalDefault ? "default" : "named"})`, () => {
+        const resolved = resolvedFor(
           "default.ts",
           `
           import ${originalDefault ? "Local" : "{ Token as Local }"} from "./model.ts";
@@ -218,7 +216,7 @@ describe("direct export identities", () => {
         `,
         );
         expect(
-          issues.map(({ exported, target }) => ({ exported, target })),
+          resolved.map(({ exported, target }) => ({ exported, target })),
         ).toEqual(
           originalDefault ? [] : [{ exported: "default", target: "Token" }],
         );

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { type SqlSlot, sql, sqlName, sqlNames, sqlRows } from "#db/sql.ts";
 
@@ -147,7 +147,7 @@ export const describeAggregateTriggerCases = (
   const writes = rowWrites(fixture.rows);
   for (const item of cases) {
     if ("row" in item) {
-      test(item.name, async () => {
+      it(item.name, async () => {
         const from = await fixture.createParent();
         const to = await fixture.createParent();
         await seedAggregateRows(fixture.rows, from.id, [item.row]);
@@ -157,7 +157,7 @@ export const describeAggregateTriggerCases = (
       });
       continue;
     }
-    test(item.name, async () => {
+    it(item.name, async () => {
       const parent = await fixture.createParent();
       await seedAggregateRows(fixture.rows, parent.id, item.seed);
       for (const step of item.steps) {

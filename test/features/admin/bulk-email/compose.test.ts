@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   seedDailyListingBookedOnOneDay,
   seedListingWithAttendees,
@@ -17,7 +17,7 @@ import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv("server bulk email > compose", { db: true }, () => {
   describe("GET /admin/emails", () => {
-    test("renders the compose page for an owner", async () => {
+    it("renders the compose page for an owner", async () => {
       expectHtmlResponse(
         await adminGet("/admin/emails"),
         200,
@@ -26,7 +26,7 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       );
     });
 
-    test("shows the disabled notice when no own provider is configured", async () => {
+    it("shows the disabled notice when no own provider is configured", async () => {
       const html = await (await adminGet("/admin/emails")).text();
       expectIncludesAll(html, [
         "Heads up",
@@ -35,13 +35,13 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       ]);
     });
 
-    test("hides the disabled notice when a bulk provider is configured", async () => {
+    it("hides the disabled notice when a bulk provider is configured", async () => {
       useResend();
       const html = await (await adminGet("/admin/emails")).text();
       assert(!html.includes("Heads up"));
     });
 
-    test("targets a single listing via ?listing", async () => {
+    it("targets a single listing via ?listing", async () => {
       const listing = await seedListingWithAttendees();
       const html = await (
         await adminGet(`/admin/emails?listing=${listing.id}`)
@@ -56,7 +56,7 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
         adminGet("/admin/emails?listing=abc"),
     });
 
-    test("falls back to the default audience for an unknown one", async () => {
+    it("falls back to the default audience for an unknown one", async () => {
       expectHtmlResponse(
         await adminGet("/admin/emails?audience=bogus"),
         200,
@@ -64,14 +64,14 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       );
     });
 
-    test("accepts an explicit valid audience", async () => {
+    it("accepts an explicit valid audience", async () => {
       const html = await (
         await adminGet("/admin/emails?audience=upcoming")
       ).text();
       assertStringIncludes(html, '<option selected value="upcoming">');
     });
 
-    test("prefills a saved draft and counts a single recipient", async () => {
+    it("prefills a saved draft and counts a single recipient", async () => {
       const listing = await seedSingleAttendeeListing();
       await adminFormPost("/admin/emails/preview", {
         body: "Saved body",
@@ -90,7 +90,7 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       assert(!html.includes("recipients"));
     });
 
-    test("targets one day of a listing via ?listing&day", async () => {
+    it("targets one day of a listing via ?listing&day", async () => {
       const listing = await seedDailyListingBookedOnOneDay();
       const html = await (
         await adminGet(`/admin/emails?listing=${listing.id}&day=2026-03-02`)
@@ -101,7 +101,7 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       );
     });
 
-    test("404s for a day it cannot honour", async () => {
+    it("404s for a day it cannot honour", async () => {
       const listing = await seedDailyListingBookedOnOneDay();
       for (const query of [
         `listing=${listing.id}&day=not-a-day`,

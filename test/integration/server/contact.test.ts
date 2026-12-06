@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -121,7 +121,7 @@ describeWithEnv(
   { db: true, env: BOTPOISON_ENV },
   () => {
     describe("GET /contact", () => {
-      test("renders the form with the public key when active", async () => {
+      it("renders the form with the public key when active", async () => {
         const html = await renderActiveContactForm();
         expectIncludesAll(html, [
           'data-botpoison-public-key="pk_test_public"',
@@ -130,21 +130,21 @@ describeWithEnv(
         ]);
       });
 
-      test("loads the bundled contact widget script", async () => {
+      it("loads the bundled contact widget script", async () => {
         await activateContactForm();
         const response = await handleRequest(mockRequest("/contact"));
         const html = await response.text();
         assertStringIncludes(html, "/contact.js");
       });
 
-      test("shows the Contact link in the public nav even without text", async () => {
+      it("shows the Contact link in the public nav even without text", async () => {
         await activateContactForm();
         const response = await handleRequest(mockRequest("/"));
         const html = await response.text();
         assertStringIncludes(html, 'href="/contact"');
       });
 
-      test("renders both contact text and the form together", async () => {
+      it("renders both contact text and the form together", async () => {
         await activateContactForm();
         await settings.update.contactPageText("Reach us anytime");
         const response = await handleRequest(mockRequest("/contact"));
@@ -155,7 +155,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows the website title heading when one is configured", async () => {
+      it("shows the website title heading when one is configured", async () => {
         await activateContactForm();
         await settings.update.websiteTitle("Acme Tickets");
         const response = await handleRequest(mockRequest("/contact"));
@@ -166,7 +166,7 @@ describeWithEnv(
         ]);
       });
 
-      test("renders a success flash after a redirect", async () => {
+      it("renders a success flash after a redirect", async () => {
         await activateContactForm();
         const response = await awaitTestRequest(
           `/contact?flash=${FLASH_TEST_ID}`,
@@ -176,7 +176,7 @@ describeWithEnv(
         assertStringIncludes(html, "Message sent");
       });
 
-      test("renders an error flash after a redirect", async () => {
+      it("renders an error flash after a redirect", async () => {
         await activateContactForm();
         const response = await awaitTestRequest(
           `/contact?flash=${FLASH_TEST_ID}`,
@@ -186,19 +186,19 @@ describeWithEnv(
         assertStringIncludes(html, "Please enter a message.");
       });
 
-      test("404s when the form is off and there is no contact text", async () => {
+      it("404s when the form is off and there is no contact text", async () => {
         await enablePublicSite();
         const response = await handleRequest(mockRequest("/contact"));
         expect(response.status).toBe(404);
       });
 
-      test("omits the form when the toggle is off", async () => {
+      it("omits the form when the toggle is off", async () => {
         await enablePublicSite();
         await settings.update.businessEmail(CONTACT_OWNER_EMAIL);
         await expectContactFormOmitted();
       });
 
-      test("omits the form when no business email is set", async () => {
+      it("omits the form when no business email is set", async () => {
         await enablePublicSite();
         await settings.update.contactFormEnabled(true);
         await expectContactFormOmitted();
@@ -206,7 +206,7 @@ describeWithEnv(
     });
 
     describe("Content-Security-Policy", () => {
-      test("allows the Botpoison API in connect-src when configured", async () => {
+      it("allows the Botpoison API in connect-src when configured", async () => {
         const response = await handleRequest(mockRequest("/"));
         const csp = getHeader(response, "content-security-policy");
         assertStringIncludes(
@@ -221,7 +221,7 @@ describeWithEnv(
     // also tells them. The rest are guards no visitor could reach through the
     // form at all.
     describe("POST /contact", () => {
-      test("delivers a submission whose puzzle was solved and verified", async () => {
+      it("delivers a submission whose puzzle was solved and verified", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: true }, async (mock) => {
           const response = await postContactForm({
@@ -238,7 +238,7 @@ describeWithEnv(
         });
       });
 
-      test("does not send and flashes an error when verification fails", async () => {
+      it("does not send and flashes an error when verification fails", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: false }, async (mock) => {
           const response = await postContactForm({
@@ -256,7 +256,7 @@ describeWithEnv(
         });
       });
 
-      test("flashes an error when the message cannot be delivered", async () => {
+      it("flashes an error when the message cannot be delivered", async () => {
         await activateContactForm();
         await withContactFetch(
           { botpoisonOk: true, emailStatus: 500 },
@@ -276,14 +276,14 @@ describeWithEnv(
         );
       });
 
-      test("rejects an invalid email without verifying", async () => {
+      it("rejects an invalid email without verifying", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: true }, async (mock) => {
           await expectInvalidEmailRejected(mock, { _botpoison: "solved" });
         });
       });
 
-      test("rejects an empty message", async () => {
+      it("rejects an empty message", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: true }, async () => {
           const response = await postContactForm({
@@ -296,7 +296,7 @@ describeWithEnv(
         });
       });
 
-      test("rejects a message that exceeds the maximum length", async () => {
+      it("rejects a message that exceeds the maximum length", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: true }, async (mock) => {
           const response = await postContactForm({
@@ -314,7 +314,7 @@ describeWithEnv(
         });
       });
 
-      test("redirects to login when the public site is disabled", async () => {
+      it("redirects to login when the public site is disabled", async () => {
         await activateContactForm();
         await setAdminFeatureEnabled("site", false);
         const response = await handleRequest(
@@ -326,7 +326,7 @@ describeWithEnv(
         expectRedirect(response, "/admin/login");
       });
 
-      test("redirects with an error on an invalid CSRF token", async () => {
+      it("redirects with an error on an invalid CSRF token", async () => {
         await activateContactForm();
         const response = await handleRequest(
           mockFormRequest("/contact", {
@@ -340,7 +340,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("Invalid"), false);
       });
 
-      test("404s when the form is not active", async () => {
+      it("404s when the form is not active", async () => {
         await enablePublicSite();
         const response = await handleRequest(
           mockFormRequest("/contact", {
@@ -353,7 +353,7 @@ describeWithEnv(
     });
 
     describe("GET /contact.js", () => {
-      test("serves the bundled widget as JavaScript", async () => {
+      it("serves the bundled widget as JavaScript", async () => {
         const response = await handleRequest(mockRequest("/contact.js"));
         expect(response.status).toBe(200);
         assertStringIncludes(
@@ -364,13 +364,13 @@ describeWithEnv(
     });
 
     describe("contact route dispatch", () => {
-      test("404s sub-paths under /contact", async () => {
+      it("404s sub-paths under /contact", async () => {
         await activateContactForm();
         const response = await handleRequest(mockRequest("/contact/extra"));
         expect(response.status).toBe(404);
       });
 
-      test("404s unsupported methods on /contact", async () => {
+      it("404s unsupported methods on /contact", async () => {
         await activateContactForm();
         const response = await handleRequest(
           mockRequest("/contact", { method: "PUT" }),
@@ -385,14 +385,14 @@ describeWithEnv(
   "server (public contact form, Botpoison not configured)",
   { db: true },
   () => {
-    test("renders the form without the Botpoison widget", async () => {
+    it("renders the form without the Botpoison widget", async () => {
       const html = await renderActiveContactForm();
       expectIncludesAll(html, ['name="email"', 'name="message"']);
       assert(!html.includes("data-botpoison-public-key"));
       assert(!html.includes("/contact.js"));
     });
 
-    test("accepts a submission without verification and emails the owner", async () => {
+    it("accepts a submission without verification and emails the owner", async () => {
       await activateContactForm();
       await withContactFetch({ botpoisonOk: false }, async (mock) => {
         const response = await postContactForm({
@@ -409,14 +409,14 @@ describeWithEnv(
       });
     });
 
-    test("still validates the email field", async () => {
+    it("still validates the email field", async () => {
       await activateContactForm();
       await withContactFetch({ botpoisonOk: false }, async (mock) => {
         await expectInvalidEmailRejected(mock);
       });
     });
 
-    test("404s when the form is not enabled", async () => {
+    it("404s when the form is not enabled", async () => {
       await enablePublicSite();
       await settings.update.businessEmail(CONTACT_OWNER_EMAIL);
       const response = await handleRequest(
@@ -428,7 +428,7 @@ describeWithEnv(
       expect(response.status).toBe(404);
     });
 
-    test("omits the Botpoison connect-src from the CSP", async () => {
+    it("omits the Botpoison connect-src from the CSP", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/"));
       const csp = getHeader(response, "content-security-policy");

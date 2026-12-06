@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   encodeDer,
   encodeInteger,
@@ -45,7 +45,7 @@ const expectCertificateError = (bytes: Uint8Array, message: string): void => {
 };
 
 describe("Apple Wallet certificates", () => {
-  test("extracts signing fields from the fixed RSA certificate", () => {
+  it("extracts signing fields from the fixed RSA certificate", () => {
     const parsed = readAppleCertificate(generateTestCerts().signingCert);
     expect(parsed.serialNumber).toEqual(new Uint8Array([0x02, 0x01, 0x02]));
     expect(parsed.issuer[0]).toBe(0x30);
@@ -53,14 +53,14 @@ describe("Apple Wallet certificates", () => {
     expect(parsed.bytes.length).toBeGreaterThan(500);
   });
 
-  test("accepts v1 certificates without an explicit version", () => {
+  it("accepts v1 certificates without an explicit version", () => {
     const encoded = certificate(body(undefined, false));
     const parsed = readAppleCertificate(pemFor("CERTIFICATE", encoded));
     expect(parsed.serialNumber).toEqual(encodeInteger(42));
     expect(parsed.issuer).toEqual(encodeSequence([encodeInteger(7)]));
   });
 
-  test("accepts the alternate X509 certificate label", async () => {
+  it("accepts the alternate X509 certificate label", async () => {
     const pem = generateTestCerts().signingCert.replaceAll(
       "CERTIFICATE",
       "X509 CERTIFICATE",
@@ -68,12 +68,12 @@ describe("Apple Wallet certificates", () => {
     expect(await isValidAppleCertificate(pem)).toBe(true);
   });
 
-  test("rejects a certificate whose RSA key is too small to use", async () => {
+  it("rejects a certificate whose RSA key is too small to use", async () => {
     const pem = pemFor("CERTIFICATE", certificate(body()));
     expect(await isValidAppleCertificate(pem)).toBe(false);
   });
 
-  test("rejects a certificate with the wrong outer fields", () => {
+  it("rejects a certificate with the wrong outer fields", () => {
     expectCertificateError(
       encodeSequence([encodeSequence(body())]),
       "Invalid certificate fields",
@@ -93,7 +93,7 @@ describe("Apple Wallet certificates", () => {
     expectCertificateError(encodeInteger(1), "Invalid certificate");
   });
 
-  test("rejects missing and mistagged certificate body fields", () => {
+  it("rejects missing and mistagged certificate body fields", () => {
     expectCertificateError(certificate([]), "Certificate has no serial number");
     const wrongSerial = body();
     wrongSerial[1] = encodeSequence([]);
@@ -103,7 +103,7 @@ describe("Apple Wallet certificates", () => {
     );
   });
 
-  test("rejects every mistagged certificate body field", () => {
+  it("rejects every mistagged certificate body field", () => {
     for (const [index, label] of [
       [2, "signature algorithm"],
       [3, "issuer"],
@@ -120,7 +120,7 @@ describe("Apple Wallet certificates", () => {
     }
   });
 
-  test("rejects a non-RSA public key", () => {
+  it("rejects a non-RSA public key", () => {
     const ecAlgorithm = encodeSequence([encodeOid("1.2.840.10045.2.1")]);
     const publicKey = encodeSequence([ecAlgorithm, bitString()]);
     expectCertificateError(
@@ -129,15 +129,15 @@ describe("Apple Wallet certificates", () => {
     );
   });
 
-  test("accepts a non-RSA certificate as an intermediate", () => {
+  it("accepts a non-RSA certificate as an intermediate", () => {
     expect(isValidCertificate(nonRsaCertificatePem())).toBe(true);
   });
 
-  test("rejects a malformed intermediate", () => {
+  it("rejects a malformed intermediate", () => {
     expect(isValidCertificate("not-a-certificate")).toBe(false);
   });
 
-  test("rejects incomplete public-key information", () => {
+  it("rejects incomplete public-key information", () => {
     const noAlgorithm = encodeSequence([]);
     expectCertificateError(
       certificate(body(noAlgorithm)),
@@ -155,7 +155,7 @@ describe("Apple Wallet certificates", () => {
     );
   });
 
-  test("returns false instead of suppressing malformed certificate details", async () => {
+  it("returns false instead of suppressing malformed certificate details", async () => {
     expect(await isValidAppleCertificate("not a certificate")).toBe(false);
   });
 });

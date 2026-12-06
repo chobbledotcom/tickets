@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import {
@@ -26,7 +26,7 @@ const createSite = async (name: string) =>
   (await writtenRow(builtSiteRecord.create(siteInput(name)))).id;
 
 describeRecord(builtSiteRecord, "Built site", "Built site name", () => {
-  test("creates a built site and logs it with the site name", async () => {
+  it("creates a built site and logs it with the site name", async () => {
     await expectWrittenAndLogged(
       builtSiteRecord.create(siteInput("Shop")),
       { name: "Shop" },
@@ -35,7 +35,7 @@ describeRecord(builtSiteRecord, "Built site", "Built site name", () => {
     expect(await listedNames(builtSiteRecord)).toEqual(["Shop"]);
   });
 
-  test("updates the one site it names and logs it", async () => {
+  it("updates the one site it names and logs it", async () => {
     await createSite("First");
     const second = await createSite("Second");
 
@@ -56,7 +56,7 @@ describeRecord(builtSiteRecord, "Built site", "Built site name", () => {
 
   testMissingUpdate(builtSiteRecord, siteInput("Gone"));
 
-  test("deletes a built site and logs it with the site name", async () => {
+  it("deletes a built site and logs it with the site name", async () => {
     await expectCreateThenDelete(builtSiteRecord, siteInput("Old"), [
       "Built site 'Old' deleted",
       "Built site 'Old' created",

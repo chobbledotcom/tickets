@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { groupPages } from "#templates/admin/groups/pages.tsx";
 import {
   OWNER_SESSION,
@@ -20,7 +20,7 @@ const GROUP = testGroup({
 describe("admin groups pages", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders populated rows with safe staff detail links and the guide", () => {
+  it("renders populated rows with safe staff detail links and the guide", () => {
     const second = testGroup({ id: 8, name: "Summer", slug: "summer" });
     const html = groupPages.listPage([GROUP, second], OWNER_SESSION);
 
@@ -36,7 +36,7 @@ describe("admin groups pages", () => {
     assertStringIncludes(html, 'href="/admin/guide#packages"');
   });
 
-  test("links an editor to the group and hides the forbidden staff guide", () => {
+  it("links an editor to the group and hides the forbidden staff guide", () => {
     // The group page opens on the first tab its viewer can see, so an editor
     // following this link lands on Edit.
     const html = groupPages.listPage([GROUP], EDITOR_SESSION);
@@ -49,13 +49,13 @@ describe("admin groups pages", () => {
     assert(!html.includes("Packages guide"));
   });
 
-  test("marks the groups list as the section the page belongs to", () => {
+  it("marks the groups list as the section the page belongs to", () => {
     const html = groupPages.listPage([GROUP], OWNER_SESSION);
 
     assertStringIncludes(html, '<a class="active" href="/admin/groups">');
   });
 
-  test("renders the empty state without an empty table", () => {
+  it("renders the empty state without an empty table", () => {
     const html = groupPages.listPage([], OWNER_SESSION, "Group deleted.");
 
     expectIncludesAll(html, ["Group deleted.", "No groups configured."]);
@@ -63,7 +63,7 @@ describe("admin groups pages", () => {
     assertStringIncludes(html, 'href="/admin/guide#packages"');
   });
 
-  test("renders the create form with empty group fields and no editable slug", () => {
+  it("renders the create form with empty group fields and no editable slug", () => {
     const html = groupPages.newPage(OWNER_SESSION, "Fix the group.");
 
     expectIncludesAll(html, [

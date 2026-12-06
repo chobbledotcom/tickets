@@ -3,7 +3,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -45,13 +45,13 @@ const fieldsOf = (endpoint: RouteEndpoint): readonly Field[] => {
 };
 
 describe("CUSTOM_SETTINGS_FIELDS", () => {
-  test("covers exactly the custom endpoints the settings routes use", () => {
+  it("covers exactly the custom endpoints the settings routes use", () => {
     expect(Object.keys(CUSTOM_SETTINGS_FIELDS).sort()).toEqual(
       [...ROUTE_ENDPOINTS].sort(),
     );
   });
 
-  test("declares every field name exactly once within its form", () => {
+  it("declares every field name exactly once within its form", () => {
     for (const formId of routeEndpoints()) {
       const names = fieldsOf(formId).map((field) => field.name);
       expect(new Set(names).size, formId).toBe(names.length);
@@ -59,7 +59,7 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
     }
   });
 
-  test("labels each field from the catalog key that names it", () => {
+  it("labels each field from the catalog key that names it", () => {
     expect(byName(fieldsOf("customDomain"), "customDomain").label).toBe(
       en["settings.advanced.domain_label"],
     );
@@ -71,7 +71,7 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
     );
   });
 
-  test("caps every secret at the limit its input kind accepts", () => {
+  it("caps every secret at the limit its input kind accepts", () => {
     // The email templates carry their own cap. The tests below pin it.
     const capped = routeEndpoints().filter(
       (name) => !name.startsWith("emailTemplates"),
@@ -91,7 +91,7 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
     }
   });
 
-  test("names each provider's secret field where its save route reads it", () => {
+  it("names each provider's secret field where its save route reads it", () => {
     const secretFields = {
       square: PAYMENT_PROVIDERS.square.secretField,
       stripe: PAYMENT_PROVIDERS.stripe.secretField,
@@ -108,7 +108,7 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
 });
 
 describe("emailTemplateSettingsFields", () => {
-  test("declares the subject line and both bodies", () => {
+  it("declares the subject line and both bodies", () => {
     const fields = emailTemplateSettingsFields();
     expect(fields.map((field) => field.name)).toEqual([
       "subject",
@@ -122,7 +122,7 @@ describe("emailTemplateSettingsFields", () => {
     ]);
   });
 
-  test("caps the subject like an input and the bodies like templates", () => {
+  it("caps the subject like an input and the bodies like templates", () => {
     const fields = emailTemplateSettingsFields();
     expect(settingsFieldAttributes(fields, "subject")).toEqual({
       maxlength: MAX_INPUT_LENGTH,
@@ -138,7 +138,7 @@ describe("emailTemplateSettingsFields", () => {
 });
 
 describe("settingsFieldAttributes", () => {
-  test("answers a named field's browser limit", () => {
+  it("answers a named field's browser limit", () => {
     expect(
       settingsFieldAttributes(fieldsOf("email"), "emailFromAddress"),
     ).toEqual({ maxlength: MAX_INPUT_LENGTH, name: "emailFromAddress" });
@@ -147,7 +147,7 @@ describe("settingsFieldAttributes", () => {
     ).toEqual({ maxlength: MAX_TEXTAREA_LENGTH, name: "heading" });
   });
 
-  test("throws for a name no declared field carries", () => {
+  it("throws for a name no declared field carries", () => {
     expect(() => settingsFieldAttributes(fieldsOf("email"), "nope")).toThrow(
       "Settings field does not exist: nope",
     );

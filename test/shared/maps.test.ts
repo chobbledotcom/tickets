@@ -1,32 +1,32 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { appleMapsUrl, googleMapsUrl, mapLinks } from "#shared/maps.ts";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-test("googleMapsUrl encodes the query", () => {
+it("googleMapsUrl encodes the query", () => {
   expect(googleMapsUrl("1 High St, Town")).toBe(
     "https://www.google.com/maps/search/?api=1&query=1%20High%20St%2C%20Town",
   );
 });
 
-test("appleMapsUrl encodes the query", () => {
+it("appleMapsUrl encodes the query", () => {
   expect(appleMapsUrl("1 High St, Town")).toBe(
     "https://maps.apple.com/?q=1%20High%20St%2C%20Town",
   );
 });
 
-test("mapLinks returns Google then Apple for a non-blank query", () => {
+it("mapLinks returns Google then Apple for a non-blank query", () => {
   const links = mapLinks("Somewhere");
   expect(links.map((l) => l.provider)).toEqual(["Google", "Apple"]);
 });
 
-test("mapLinks returns nothing for a blank/whitespace query", () => {
+it("mapLinks returns nothing for a blank/whitespace query", () => {
   expect(mapLinks("")).toEqual([]);
   expect(mapLinks("   ")).toEqual([]);
 });
 
-test("MapsLinks renders both provider links for an address", () => {
+it("MapsLinks renders both provider links for an address", () => {
   const html = String(MapsLinks({ query: "1 High St" }));
   expectIncludesAll(html, [
     "maps:",
@@ -39,6 +39,6 @@ test("MapsLinks renders both provider links for an address", () => {
   ]);
 });
 
-test("MapsLinks renders nothing for a blank address", () => {
+it("MapsLinks renders nothing for a blank address", () => {
   expect(MapsLinks({ query: "" })).toBeNull();
 });

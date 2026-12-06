@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   ListingOverviewPanel,
   overviewStatsFromAttendees,
@@ -18,7 +18,7 @@ describe("adminListingQuestionsPage", () => {
   beforeAll(setupQuestionPageTest);
   afterAll(resetFeaturePageTest);
 
-  test("shows empty state when no questions exist", () => {
+  it("shows empty state when no questions exist", () => {
     const listing = testListingWithCount({ id: 1, name: "My Listing" });
     const html = String(
       ListingQuestionsPanel({
@@ -34,7 +34,7 @@ describe("adminListingQuestionsPage", () => {
     );
   });
 
-  test("shows singular option count for question with one answer", () => {
+  it("shows singular option count for question with one answer", () => {
     const listing = testListingWithCount({ id: 1, name: "My Listing" });
     const questions = [
       testQuestion({
@@ -58,7 +58,7 @@ describe("adminListingQuestionsPage", () => {
     assert(!html.includes("1 options"));
   });
 
-  test("shows Manage questions link below form", () => {
+  it("shows Manage questions link below form", () => {
     const listing = testListingWithCount({ id: 1, name: "My Listing" });
     const questions = [
       testQuestion({
@@ -80,7 +80,7 @@ describe("adminListingQuestionsPage", () => {
     expectIncludesAll(html, ['href="/admin/questions"', "Manage questions"]);
   });
 
-  test("lists option names in parentheses", () => {
+  it("lists option names in parentheses", () => {
     const listing = testListingWithCount({ id: 1, name: "My Listing" });
     const questions = [
       testQuestion({
@@ -108,7 +108,7 @@ describe("adminListingPage with questionData", () => {
   beforeAll(setupQuestionPageTest);
   afterAll(resetFeaturePageTest);
 
-  test("renders answer summary rows in details table", () => {
+  it("renders answer summary rows in details table", () => {
     const listing = testListingWithCount({ id: 1, name: "E" });
     const html = String(
       ListingOverviewPanel({

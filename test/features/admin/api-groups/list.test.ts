@@ -2,7 +2,7 @@
 // page (groups.ts). Kept in the mutation gate's changed set so groups.ts's
 // whole-file mutants meet their real covering tests.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -19,7 +19,7 @@ import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Groups", { db: true }, () => {
   describe("GET /api/admin/groups", () => {
-    test("lists all groups", async () => {
+    it("lists all groups", async () => {
       await createTestGroup({ name: "Group A" });
       await createTestGroup({ name: "Group B" });
 
@@ -32,13 +32,13 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       });
     });
 
-    test("returns empty array when no groups", async () => {
+    it("returns empty array when no groups", async () => {
       await assertJson(apiRequest("/api/admin/groups"), 200, (body) => {
         expect(body.groups).toEqual([]);
       });
     });
 
-    test("lists a hidden group and reading it keeps it hidden", async () => {
+    it("lists a hidden group and reading it keeps it hidden", async () => {
       const hidden = await createTestGroup({
         hidden: true,
         name: "Hidden Season",
@@ -58,7 +58,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect(stored).toEqual({ hidden: true });
     });
 
-    test("batch-hydrates package_members (and day_prices) across the list", async () => {
+    it("batch-hydrates package_members (and day_prices) across the list", async () => {
       const withMember = await packagedGroup("Listed", 700);
       const emptyPackage = await createTestGroup({
         isPackage: true,
@@ -104,7 +104,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
   // manager must retain group access via the JSON API — unlike owner-only
   // holidays. Guards against accidentally over-restricting the group API.
   describe("manager authorization", () => {
-    test("allows a manager to list groups", async () => {
+    it("allows a manager to list groups", async () => {
       await createTestGroup({ name: "Manager-visible" });
       const res = await requestAsManager("/api/admin/groups");
       expect(res.status).toBe(200);

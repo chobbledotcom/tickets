@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { panelTab } from "#routes/admin/entity-write-tab.ts";
 import { defineSiteContentPage } from "#routes/admin/site-content-page.ts";
@@ -36,7 +36,7 @@ const page = defineSiteContentPage<Leaflet>({
 });
 
 describeWithEnv("a site content page", { db: true }, () => {
-  test("opens on the edit tab and titles itself with the record", async () => {
+  it("opens on the edit tab and titles itself with the record", async () => {
     setupTestEncryptionKey();
     const session = await getTestAuthSession();
 
@@ -50,7 +50,7 @@ describeWithEnv("a site content page", { db: true }, () => {
     ]);
   });
 
-  test("puts the extra tabs between edit and actions", async () => {
+  it("puts the extra tabs between edit and actions", async () => {
     const session = await getTestAuthSession();
 
     const html = await (await page.renderPage(session, 3, "")).text();
@@ -62,7 +62,7 @@ describeWithEnv("a site content page", { db: true }, () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  test("leaves out the images tab when no storage is configured", async () => {
+  it("leaves out the images tab when no storage is configured", async () => {
     // The tab would open a picture manager with nowhere to put pictures.
     const session = await getTestAuthSession();
 
@@ -71,7 +71,7 @@ describeWithEnv("a site content page", { db: true }, () => {
     assert(!html.includes('href="/admin/site/pages/3/images"'));
   });
 
-  test("adds the images tab once a storage zone is configured", async () => {
+  it("adds the images tab once a storage zone is configured", async () => {
     const session = await getTestAuthSession();
 
     const html = await withStorageEnabled(async () =>
@@ -81,7 +81,7 @@ describeWithEnv("a site content page", { db: true }, () => {
     assertStringIncludes(html, 'href="/admin/site/pages/3/images">Images</a>');
   });
 
-  test("links the guide section the page belongs to", async () => {
+  it("links the guide section the page belongs to", async () => {
     const session = await getTestAuthSession();
 
     const html = await (await page.renderPage(session, 3, "")).text();
@@ -89,7 +89,7 @@ describeWithEnv("a site content page", { db: true }, () => {
     assertStringIncludes(html, 'href="/admin/guide#public-site"');
   });
 
-  test("offers deleting the record on the actions tab", async () => {
+  it("offers deleting the record on the actions tab", async () => {
     const session = await getTestAuthSession();
 
     const html = await (await page.renderPage(session, 3, "actions")).text();
@@ -97,7 +97,7 @@ describeWithEnv("a site content page", { db: true }, () => {
     assertStringIncludes(html, 'href="/admin/site/pages/3/delete"');
   });
 
-  test("answers 404 for a record that is not there", async () => {
+  it("answers 404 for a record that is not there", async () => {
     const session = await getTestAuthSession();
 
     expect((await page.renderPage(session, 404, "")).status).toBe(404);

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { unique } from "#fp";
 import { projectRoot } from "#scripts/project-root.ts";
 
@@ -70,13 +70,13 @@ const expectedInstallCall = [
 ];
 
 describe("the shared dependency install policy", () => {
-  test("installs once with a frozen lockfile and the scripted packages from deno.lock", async () => {
+  it("installs once with a frozen lockfile and the scripted packages from deno.lock", async () => {
     const { calls, success } = await runInstallScript(0);
     expect(success).toBe(true);
     expect(calls).toEqual([expectedInstallCall]);
   });
 
-  test("fails when the install fails", async () => {
+  it("fails when the install fails", async () => {
     const { calls, success } = await runInstallScript(1);
     expect(success).toBe(false);
     expect(calls).toEqual([expectedInstallCall]);

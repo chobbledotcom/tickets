@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
 import { requireEntityImport } from "#test-utils/catalog-import.ts";
@@ -118,7 +118,7 @@ const importRefusals: ImportRefusal[] = [
 // the main catalog-transfer suite's cumulative per-request read count over the
 // N+1 guard.
 describeWithEnv("catalog-transfer field validation", { db: true }, () => {
-  test("imports a minimum quantity and stores it", async () => {
+  it("imports a minimum quantity and stores it", async () => {
     const imported = await importStoredListing({
       maxAttendees: 1,
       maxQuantity: 5,
@@ -128,7 +128,7 @@ describeWithEnv("catalog-transfer field validation", { db: true }, () => {
     expect(imported.minQuantity).toBe(2);
   });
 
-  test("defaults an absent minimum quantity to the stored 1", async () => {
+  it("defaults an absent minimum quantity to the stored 1", async () => {
     const imported = await importStoredListing({
       maxAttendees: 1,
       name: "No Floor",
@@ -137,12 +137,12 @@ describeWithEnv("catalog-transfer field validation", { db: true }, () => {
   });
 
   for (const { contains, label, listing } of importRefusals) {
-    test(label, async () => {
+    it(label, async () => {
       await expectListingImportError({ maxAttendees: 1, ...listing }, contains);
     });
   }
 
-  test("stores each UTC datetime as a full instant, fractional seconds kept", async () => {
+  it("stores each UTC datetime as a full instant, fractional seconds kept", async () => {
     const timed = await importStoredListing({
       closesAt: "2026-06-01T12:00:00Z",
       date: "2026-06-02T09:00Z",
@@ -161,7 +161,7 @@ describeWithEnv("catalog-transfer field validation", { db: true }, () => {
     ]);
   });
 
-  test("stores a null closesAt as no closing time, and the column default max price", async () => {
+  it("stores a null closesAt as no closing time, and the column default max price", async () => {
     const imported = await importStoredListing({
       closesAt: null,
       maxAttendees: 1,
@@ -170,7 +170,7 @@ describeWithEnv("catalog-transfer field validation", { db: true }, () => {
     expect([imported.closesAt, imported.maxPrice]).toEqual([null, 0]);
   });
 
-  test("accepts valid bookable day names", async () => {
+  it("accepts valid bookable day names", async () => {
     const imported = await importStoredListing({
       bookableDays: ["Monday", "Wednesday"],
       listingType: "daily",

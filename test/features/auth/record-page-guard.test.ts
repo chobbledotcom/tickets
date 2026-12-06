@@ -3,7 +3,7 @@
  * to everyone. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { recordPageGuardFor } from "#routes/auth.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
@@ -13,7 +13,7 @@ import { createTestEditorSession } from "#test-utils/session.ts";
 const LISTING_PATH = "/admin/listing/1";
 
 describeWithEnv("recordPageGuardFor", { db: true }, () => {
-  test("admits a role the record's folded floor admits, and refuses the rest", async () => {
+  it("admits a role the record's folded floor admits, and refuses the rest", async () => {
     // The listing page's floor is its content audience: an editor passes the
     // gate (and meets the missing record's 404), a scanner never gets that
     // far.
@@ -30,7 +30,7 @@ describeWithEnv("recordPageGuardFor", { db: true }, () => {
     ).toBe(403);
   });
 
-  test("an explicitly empty audience closes the page to everyone", async () => {
+  it("an explicitly empty audience closes the page to everyone", async () => {
     const guard = recordPageGuardFor(
       {
         area: "listings",

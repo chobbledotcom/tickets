@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import {
@@ -52,7 +52,7 @@ const renderBanner = (
 beforeAll(setupTestEncryptionKey);
 
 describe("attendee page blocks", () => {
-  test("keeps each contact record as a semantic section", () => {
+  it("keeps each contact record as a semantic section", () => {
     const html = String(
       ContactHistory({
         attendee: testAttendee({ email: "jane@example.com" }),
@@ -81,7 +81,7 @@ describe("attendee page blocks", () => {
     );
   });
 
-  test("omits PreviousBookingsPanel when empty and renders rows when present", () => {
+  it("omits PreviousBookingsPanel when empty and renders rows when present", () => {
     expect(PreviousBookingsPanel({ bookings: [] })).toBeNull();
     const html = String(
       PreviousBookingsPanel({
@@ -105,11 +105,11 @@ describe("attendee page blocks", () => {
     ]);
   });
 
-  test("omits the banner when the attendee has one status and no notes", () => {
+  it("omits the banner when the attendee has one status and no notes", () => {
     expect(renderBanner([attendeeStatus()])).toBeNull();
   });
 
-  test("keeps the status and notes in one related banner block", () => {
+  it("keeps the status and notes in one related banner block", () => {
     const html = String(
       renderBanner(
         [
@@ -131,7 +131,7 @@ describe("attendee page blocks", () => {
     );
   });
 
-  test("keeps notes visible when there is only one status", () => {
+  it("keeps notes visible when there is only one status", () => {
     const html = String(renderBanner([attendeeStatus()], [OWNER_NOTE]));
 
     expect(html).toMatch(
@@ -140,7 +140,7 @@ describe("attendee page blocks", () => {
     assert(!html.includes("attendee-status"));
   });
 
-  test("keeps a note's ledger link for owners but demotes it for other admins", () => {
+  it("keeps a note's ledger link for owners but demotes it for other admins", () => {
     const ledgerNote: SystemNote = {
       ...OWNER_NOTE,
       note: "Refunded. Please check the [ledger](/admin/ledger/attendee/1).",
@@ -158,7 +158,7 @@ describe("attendee page blocks", () => {
     assertStringIncludes(ownerHtml, 'href="/admin/ledger/attendee/1"');
   });
 
-  test("omits the payment block when the attendee has no payment", () => {
+  it("omits the payment block when the attendee has no payment", () => {
     expect(
       PaymentDetails({
         attendee: testAttendee({ payment_id: "" }),
@@ -168,7 +168,7 @@ describe("attendee page blocks", () => {
     ).toBeNull();
   });
 
-  test("shows indexed payment recovery without a legacy payment id", () => {
+  it("shows indexed payment recovery without a legacy payment id", () => {
     const html = String(
       PaymentDetails({
         attendee: testAttendee({ id: 7, payment_id: "" }),
@@ -187,7 +187,7 @@ describe("attendee page blocks", () => {
     assert(!html.includes("Payment ID:"));
   });
 
-  test("does not promise refresh for an unindexed legacy payment", () => {
+  it("does not promise refresh for an unindexed legacy payment", () => {
     const html = String(
       PaymentDetails({
         attendee: testAttendee({ id: 8, payment_id: "pi_legacy" }),
@@ -200,7 +200,7 @@ describe("attendee page blocks", () => {
     assert(!html.includes("/refresh-payment"));
   });
 
-  test("explains an older provider-unknown payment without a dead form", () => {
+  it("explains an older provider-unknown payment without a dead form", () => {
     const message = "This older payment needs manual recovery.";
     const html = String(
       PaymentDetails({

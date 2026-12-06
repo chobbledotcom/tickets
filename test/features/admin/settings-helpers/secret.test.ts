@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { fn } from "@std/expect/fn";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import {
   type ErrorPageFn,
@@ -34,32 +34,32 @@ const makeSecret = (
 };
 
 describe("processSecretField", () => {
-  test("returns 'unchanged' for the mask sentinel", () => {
+  it("returns 'unchanged' for the mask sentinel", () => {
     expect(processSecretField(formFrom({ key: MASK_SENTINEL }), "key")).toEqual(
       { action: "unchanged" },
     );
   });
 
-  test("returns 'cleared' for empty string", () => {
+  it("returns 'cleared' for empty string", () => {
     expect(processSecretField(formFrom({ key: "" }), "key")).toEqual({
       action: "cleared",
     });
   });
 
-  test("returns 'cleared' for whitespace-only string", () => {
+  it("returns 'cleared' for whitespace-only string", () => {
     // getString trims, so "   " becomes "" which is falsy → cleared
     expect(processSecretField(formFrom({ key: "   " }), "key")).toEqual({
       action: "cleared",
     });
   });
 
-  test("returns 'cleared' when field is absent from form", () => {
+  it("returns 'cleared' when field is absent from form", () => {
     expect(processSecretField(formFrom({}), "key")).toEqual({
       action: "cleared",
     });
   });
 
-  test("returns 'provided' with trimmed value for a non-empty non-sentinel string", () => {
+  it("returns 'provided' with trimmed value for a non-empty non-sentinel string", () => {
     expect(
       processSecretField(formFrom({ key: "  sk_test_123  " }), "key"),
     ).toEqual({ action: "provided", value: "sk_test_123" });
@@ -69,19 +69,19 @@ describe("processSecretField", () => {
 describe("saveSecret", () => {
   const updateSpy = () => mockFn((_value: string) => Promise.resolve());
 
-  test("saves a provided secret", async () => {
+  it("saves a provided secret", async () => {
     const update = updateSpy();
     await saveSecret({ action: "provided", value: "new-secret" }, update);
     expect(update).toHaveBeenCalledWith("new-secret");
   });
 
-  test("does not save an unchanged secret even when clearing is allowed", async () => {
+  it("does not save an unchanged secret even when clearing is allowed", async () => {
     const update = updateSpy();
     await saveSecret({ action: "unchanged" }, update, { clearable: true });
     expect(update).not.toHaveBeenCalled();
   });
 
-  test("clears an empty secret only when clearing is allowed", async () => {
+  it("clears an empty secret only when clearing is allowed", async () => {
     const requiredUpdate = updateSpy();
     await saveSecret({ action: "cleared" }, requiredUpdate);
     expect(requiredUpdate).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     mockErrorPage = makeMockErrorPage();
   });
 
-  test("redirects with 'unchanged' flash and skips save for sentinel value", async () => {
+  it("redirects with 'unchanged' flash and skips save for sentinel value", async () => {
     const { handler, saveFn } = makeSecret();
     const res = await runHandler(
       handler,
@@ -114,7 +114,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     expectFlash(res, "API key unchanged");
   });
 
-  test("returns error when required field is cleared", async () => {
+  it("returns error when required field is cleared", async () => {
     const { handler, saveFn } = makeSecret();
     const res = await runHandler(handler, { api_key: "" }, mockErrorPage);
 
@@ -126,7 +126,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     );
   });
 
-  test("saves, logs, and flashes 'updated successfully' for a new value", async () => {
+  it("saves, logs, and flashes 'updated successfully' for a new value", async () => {
     const { handler, saveFn } = makeSecret();
     const res = await runHandler(
       handler,
@@ -140,7 +140,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     expectFlash(res, "API key updated successfully");
   });
 
-  test("calls errorPage and skips save when validation fails", async () => {
+  it("calls errorPage and skips save when validation fails", async () => {
     const { handler, saveFn } = makeSecret({
       validate: (v) =>
         !v.startsWith("sk_") ? "Key must start with sk_" : null,
@@ -172,7 +172,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     ];
 
     for (const { name, value } of ADVANCED_VALUES) {
-      test(name, async () => {
+      it(name, async () => {
         const { handler } = makeSecret({ endpoint: "resetDatabase" });
         const res = await runHandler(
           handler,

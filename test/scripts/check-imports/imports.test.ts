@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ImportLine,
   topLevelImports,
@@ -9,7 +9,7 @@ const importsIn = (source: string, file = "sample.ts"): ImportLine[] =>
   topLevelImports(file, source);
 
 describe("topLevelImports", () => {
-  test("records the line, specifier, and names-only shape", () => {
+  it("records the line, specifier, and names-only shape", () => {
     expect(importsIn('import { a } from "#types";\n')).toEqual([
       {
         line: 1,
@@ -21,7 +21,7 @@ describe("topLevelImports", () => {
     ]);
   });
 
-  test("reports a wrapped import at the line it starts on", () => {
+  it("reports a wrapped import at the line it starts on", () => {
     const source = 'const x = 1;\nimport {\n  a,\n  b,\n} from "#types";\n';
     expect(importsIn(source)).toEqual([
       {
@@ -34,19 +34,19 @@ describe("topLevelImports", () => {
     ]);
   });
 
-  test("counts a type-only import as names-only", () => {
+  it("counts a type-only import as names-only", () => {
     expect(importsIn('import type { A } from "#types";')[0]?.namesOnly).toBe(
       true,
     );
   });
 
-  test("marks a type-only import as erased before anything runs", () => {
+  it("marks a type-only import as erased before anything runs", () => {
     expect(importsIn('import type { A } from "#types";')[0]?.typeOnly).toBe(
       true,
     );
   });
 
-  test("erases an inline type import that names only types", () => {
+  it("erases an inline type import that names only types", () => {
     expect(importsIn('import { type A } from "#types";')[0]?.typeOnly).toBe(
       true,
     );
@@ -55,35 +55,35 @@ describe("topLevelImports", () => {
     ).toBe(true);
   });
 
-  test("keeps an import that mixes a type name with a value name", () => {
+  it("keeps an import that mixes a type name with a value name", () => {
     expect(importsIn('import { type A, b } from "#types";')[0]?.typeOnly).toBe(
       false,
     );
   });
 
-  test("keeps a default or namespace import at run time", () => {
+  it("keeps a default or namespace import at run time", () => {
     expect(importsIn('import t from "#types";')[0]?.typeOnly).toBe(false);
     expect(importsIn('import * as t from "#types";')[0]?.typeOnly).toBe(false);
   });
 
-  test("marks a value import as surviving to run time", () => {
+  it("marks a value import as surviving to run time", () => {
     expect(importsIn('import { a } from "#types";')[0]?.typeOnly).toBe(false);
   });
 
-  test("records a side-effect import", () => {
+  it("records a side-effect import", () => {
     const [entry] = importsIn('import "#types";');
     expect(entry?.specifier).toBe("#types");
     expect(entry?.namesOnly).toBe(false);
   });
 
-  test("counts an empty named import as names-only", () => {
+  it("counts an empty named import as names-only", () => {
     expect(importsIn('import {} from "#types";')[0]?.namesOnly).toBe(true);
     expect(importsIn('import /* from {} */ "#types";')[0]?.namesOnly).toBe(
       false,
     );
   });
 
-  test("ends an import with no semicolon", () => {
+  it("ends an import with no semicolon", () => {
     expect(importsIn('import { a } from "#types"')).toEqual([
       {
         line: 1,
@@ -95,7 +95,7 @@ describe("topLevelImports", () => {
     ]);
   });
 
-  test("reads a from whose specifier waits on the next line", () => {
+  it("reads a from whose specifier waits on the next line", () => {
     const expected = [
       {
         line: 1,
@@ -114,7 +114,7 @@ describe("topLevelImports", () => {
     expect(importsIn('import { A }\nfrom\n"#shared/a.ts"')).toEqual(expected);
   });
 
-  test("reads the declaration source past comments", () => {
+  it("reads the declaration source past comments", () => {
     const expected = [
       {
         line: 1,
@@ -148,12 +148,12 @@ describe("topLevelImports", () => {
     expect(importsIn(spanning)).toEqual(expected);
   });
 
-  test("rejects a recovered declaration tree", () => {
+  it("rejects a recovered declaration tree", () => {
     const source = 'import { x } from "./right.ts"; /* trailing note';
     expect(() => importsIn(source)).toThrow("Unterminated multiline comment");
   });
 
-  test("does not read an import from inside a template", () => {
+  it("does not read an import from inside a template", () => {
     const source = [
       "const guide = `Before:",
       "text ${`inner",
@@ -172,22 +172,22 @@ describe("topLevelImports", () => {
     ]);
   });
 
-  test("keeps a module address that carries its own slashes", () => {
+  it("keeps a module address that carries its own slashes", () => {
     const source = 'import { x } from "https://deno.land/x/mod.ts"; // note';
     expect(importsIn(source)[0]?.specifier).toBe("https://deno.land/x/mod.ts");
   });
 
-  test("records a re-export", () => {
+  it("records a re-export", () => {
     const [entry] = importsIn('export { a } from "#types";');
     expect(entry?.reExport).toBe(true);
     expect(entry?.specifier).toBe("#types");
   });
 
-  test("records an indented import", () => {
+  it("records an indented import", () => {
     expect(importsIn('  import { a } from "#types";')).toHaveLength(1);
   });
 
-  test("reads no import from inside a continued string", () => {
+  it("reads no import from inside a continued string", () => {
     const source = [
       "const sample = 'text\\",
       'import { x } from "./wrong.ts";\\',
@@ -196,60 +196,60 @@ describe("topLevelImports", () => {
     expect(importsIn(source)).toEqual([]);
   });
 
-  test("keeps imports past patterns with comment-like text", () => {
+  it("keeps imports past patterns with comment-like text", () => {
     for (const value of ["/[/*]/", "! /[/*]/"]) {
       const source = `const kinds = ${value};\nimport { a } from "#types";`;
       expect(importsIn(source)[0]?.specifier).toBe("#types");
     }
   });
 
-  test("keeps imports past division after asserted or quoted values", () => {
+  it("keeps imports past division after asserted or quoted values", () => {
     for (const value of ["total!", "amount`6`", '"6"', "'6'"]) {
       const source = `const ratio = ${value} / divisor;\nimport { a } from "#types";`;
       expect(importsIn(source)[0]?.specifier).toBe("#types");
     }
   });
 
-  test("records a star re-export", () => {
+  it("records a star re-export", () => {
     expect(importsIn('export * from "#types";')[0]?.specifier).toBe("#types");
   });
 
-  test("marks a type-only re-export as erased", () => {
+  it("marks a type-only re-export as erased", () => {
     expect(importsIn('export type { A } from "#types";')[0]?.typeOnly).toBe(
       true,
     );
   });
 
-  test("erases an inline type re-export that names only types", () => {
+  it("erases an inline type re-export that names only types", () => {
     expect(importsIn('export { type A } from "#types";')[0]?.typeOnly).toBe(
       true,
     );
   });
 
-  test("keeps an empty named import and re-export at run time", () => {
+  it("keeps an empty named import and re-export at run time", () => {
     expect(importsIn('import {} from "#types";')[0]?.typeOnly).toBe(false);
     expect(importsIn('export {} from "#types";')[0]?.typeOnly).toBe(false);
   });
 
-  test("names no module for a local export", () => {
+  it("names no module for a local export", () => {
     expect(importsIn("export { a };\n")).toEqual([]);
   });
 
-  test("reads the import after a local export", () => {
+  it("reads the import after a local export", () => {
     const source = 'export { a };\nimport { b } from "#types";\n';
     expect(importsIn(source)[0]?.line).toBe(2);
   });
 
-  test("marks an import as not a re-export", () => {
+  it("marks an import as not a re-export", () => {
     expect(importsIn('import { a } from "#types";')[0]?.reExport).toBe(false);
   });
 
-  test("does not count namespace or default imports as names-only", () => {
+  it("does not count namespace or default imports as names-only", () => {
     expect(importsIn('import * as t from "#types";')[0]?.namesOnly).toBe(false);
     expect(importsIn('import t from "#types";')[0]?.namesOnly).toBe(false);
   });
 
-  test("keeps reading after a side-effect import", () => {
+  it("keeps reading after a side-effect import", () => {
     const source = 'import "#shared/boot.ts";\nimport { a } from "#types";\n';
     expect(importsIn(source).map((entry) => entry.specifier)).toEqual([
       "#shared/boot.ts",
@@ -257,7 +257,7 @@ describe("topLevelImports", () => {
     ]);
   });
 
-  test("uses the TypeScript dialect selected by the file path", () => {
+  it("uses the TypeScript dialect selected by the file path", () => {
     const source = 'const value = <Thing>input;\nimport "#types";';
     expect(importsIn(source, "sample.ts")[0]?.specifier).toBe("#types");
   });

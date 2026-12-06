@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   isSet,
   known,
@@ -9,7 +9,7 @@ import {
 import { settings } from "#db/settings.ts";
 
 describe("db > settings namespace", () => {
-  test("adds every property of the part to the target", () => {
+  it("adds every property of the part to the target", () => {
     const target = { alreadyHere: "kept" };
 
     const merged = withProperties(target, { added: "new" });
@@ -23,7 +23,7 @@ describe("db > settings namespace", () => {
     });
   });
 
-  test("keeps a getter a getter, so it reads the value at read time", () => {
+  it("keeps a getter a getter, so it reads the value at read time", () => {
     let stored = "first";
     const part = {
       get live(): string {
@@ -39,13 +39,13 @@ describe("db > settings namespace", () => {
     expect(merged.live).toBe("second");
   });
 
-  test("keeps the generated getters enumerable", () => {
+  it("keeps the generated getters enumerable", () => {
     const getters = snapGetters({ theme: "theme" });
 
     expect(Object.keys(getters)).toEqual(["theme"]);
   });
 
-  test("reads an is-set getter from the snapshot", () => {
+  it("reads an is-set getter from the snapshot", () => {
     const getters = snapGetters({ hasKey: isSet("superuser_choice") });
 
     settings.setForTest({ superuser_choice: "enabled" });
@@ -58,7 +58,7 @@ describe("db > settings namespace", () => {
     }
   });
 
-  test("reads a known-value getter through its guard and fallback", () => {
+  it("reads a known-value getter through its guard and fallback", () => {
     const getters = snapGetters({
       country: known({
         fallback: "US",

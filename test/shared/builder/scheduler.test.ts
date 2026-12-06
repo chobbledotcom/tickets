@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builderApi, type PreparedBuildSite } from "#shared/builder.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
@@ -41,7 +41,7 @@ describeWithEnv(
       );
     };
 
-    test("creates a distinct 256-bit key for every child", async () => {
+    it("creates a distinct 256-bit key for every child", async () => {
       const calls: string[] = [];
       const retained: PreparedBuildSite[] = [];
       stubHosting(calls);
@@ -62,7 +62,7 @@ describeWithEnv(
       );
     });
 
-    test("retains the generated key before publishing", async () => {
+    it("retains the generated key before publishing", async () => {
       const calls: string[] = [];
       stubHosting(calls);
 
@@ -79,7 +79,7 @@ describeWithEnv(
       ]);
     });
 
-    test("does not publish when durable retention fails", async () => {
+    it("does not publish when durable retention fails", async () => {
       const calls: string[] = [];
       stubHosting(calls);
 
@@ -94,7 +94,7 @@ describeWithEnv(
       expect(calls.some((call) => call === "publish")).toBe(false);
     });
 
-    test("retains before publishing even when publishing fails", async () => {
+    it("retains before publishing even when publishing fails", async () => {
       const calls: string[] = [];
       const retained: PreparedBuildSite[] = [];
       stubHosting(calls);

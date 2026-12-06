@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const LOGIN_FORM = 'action="/admin/login"';
 
 describeWithEnv("logging out", { db: true }, () => {
-  test("the logout page asks to confirm with a form that posts", async () => {
+  it("the logout page asks to confirm with a form that posts", async () => {
     const app = createApp(inProcess);
     await app.logIn();
     const page = await app.get("/admin/logout");
@@ -17,7 +17,7 @@ describeWithEnv("logging out", { db: true }, () => {
     );
   });
 
-  test("the session cookie from before the logout no longer opens the admin", async () => {
+  it("the session cookie from before the logout no longer opens the admin", async () => {
     const app = createApp(inProcess);
     await app.logIn();
     const cookieBefore = app.cookieHeader();

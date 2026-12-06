@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
@@ -56,13 +56,13 @@ describeWithEnv(
         );
       };
 
-      test("POST without CSRF token returns 403", async () => {
+      it("POST without CSRF token returns 403", async () => {
         const site = await createTestBuiltSite({ name: "CSRF Test Site" });
         const response = await postDeadlineBump(site.id, {});
         expect(response.status).toBe(403);
       });
 
-      test("POST for a missing site returns 404 once the form passes the gate", async () => {
+      it("POST for a missing site returns 404 once the form passes the gate", async () => {
         const { csrfToken } = await getTestSession();
         const response = await postDeadlineBump(999999, {
           csrfToken,
@@ -114,7 +114,7 @@ describeWithEnv(
       };
     };
 
-    test("backfills secrets missing from the live list and logs the change", async () => {
+    it("backfills secrets missing from the live list and logs the change", async () => {
       const site = await createTestBuiltSite({
         dbToken: "tok",
         dbUrl: "libsql://u",
@@ -146,7 +146,7 @@ describeWithEnv(
       }
     });
 
-    test("never overwrites a secret that already exists on the site", async () => {
+    it("never overwrites a secret that already exists on the site", async () => {
       const site = await createTestBuiltSite({
         dbToken: "tok",
         dbUrl: "libsql://u",
@@ -173,7 +173,7 @@ describeWithEnv(
       }
     });
 
-    test("sends the Botpoison keys' values to the site's secret store", async () => {
+    it("sends the Botpoison keys' values to the site's secret store", async () => {
       const site = await createTestBuiltSite({
         dbToken: "tok",
         dbUrl: "libsql://u",
@@ -226,7 +226,7 @@ describeWithEnv(
       return { secrets: stubSecrets(present), site };
     };
 
-    test("stops the copy when the site holds half a pair", async () => {
+    it("stops the copy when the site holds half a pair", async () => {
       using _env = withEnv({
         BOTPOISON_PUBLIC_KEY: "pk_live_a1",
         BOTPOISON_SECRET_KEY: "sk_live_b2",
@@ -250,7 +250,7 @@ describeWithEnv(
       }
     });
 
-    test("completes the pair when the operator confirms", async () => {
+    it("completes the pair when the operator confirms", async () => {
       using _env = withEnv({
         BOTPOISON_PUBLIC_KEY: "pk_live_a1",
         BOTPOISON_SECRET_KEY: "sk_live_b2",
@@ -277,7 +277,7 @@ describeWithEnv(
       }
     });
 
-    test("reports nothing to do when every expected secret is present", async () => {
+    it("reports nothing to do when every expected secret is present", async () => {
       const site = await createTestBuiltSite({
         dbToken: "tok",
         dbUrl: "libsql://u",
@@ -300,7 +300,7 @@ describeWithEnv(
       }
     });
 
-    test("surfaces an error when a secret cannot be set", async () => {
+    it("surfaces an error when a secret cannot be set", async () => {
       const site = await createTestBuiltSite({
         hostingId: "7103",
         name: "Push Fail Site",
@@ -326,7 +326,7 @@ describeWithEnv(
       }
     });
 
-    test("returns 404 for a non-existent built site", async () => {
+    it("returns 404 for a non-existent built site", async () => {
       const { response } = await adminFormPost(
         "/admin/built-sites/999999/add-secrets",
       );

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
@@ -34,7 +34,7 @@ describeWithEnv(
     });
 
     describe("redirect after create/edit", () => {
-      test("create redirects to group detail page", async () => {
+      it("create redirects to group detail page", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
         const response = await handleRequest(
@@ -55,7 +55,7 @@ describeWithEnv(
         expectFlash(response, "Group created");
       });
 
-      test("edit redirects to group detail page", async () => {
+      it("edit redirects to group detail page", async () => {
         const group = await createTestGroup({
           name: "Edit Redir",
           slug: "edit-redir",
@@ -84,7 +84,7 @@ describeWithEnv(
     });
 
     describe("group max_attendees", () => {
-      test("creates group with max_attendees", async () => {
+      it("creates group with max_attendees", async () => {
         const group = await createTestGroup({
           maxAttendees: 50,
           name: "Capped",
@@ -93,7 +93,7 @@ describeWithEnv(
         expect(group.maxAttendees).toBe(50);
       });
 
-      test("creates group without max_attendees defaults to 0", async () => {
+      it("creates group without max_attendees defaults to 0", async () => {
         const group = await createTestGroup({
           name: "Uncapped",
           slug: "uncapped",
@@ -101,7 +101,7 @@ describeWithEnv(
         expect(group.maxAttendees).toBe(0);
       });
 
-      test("edit form shows max_attendees field", async () => {
+      it("edit form shows max_attendees field", async () => {
         const group = await createTestGroup({
           maxAttendees: 25,
           name: "Edit Max",
@@ -115,7 +115,7 @@ describeWithEnv(
         );
       });
 
-      test("updates max_attendees via edit", async () => {
+      it("updates max_attendees via edit", async () => {
         const group = await createTestGroup({
           maxAttendees: 10,
           name: "Update Max",
@@ -126,7 +126,7 @@ describeWithEnv(
         expect(updated.maxAttendees).toBe(30);
       });
 
-      test("detail page shows Group Customers with cap when set", async () => {
+      it("detail page shows Group Customers with cap when set", async () => {
         const group = await createTestGroup({
           maxAttendees: 100,
           name: "Detail Max",
@@ -140,7 +140,7 @@ describeWithEnv(
         );
       });
 
-      test("detail page shows Group Customers with no-cap note when uncapped", async () => {
+      it("detail page shows Group Customers with no-cap note when uncapped", async () => {
         const group = await createTestGroup({
           name: "Detail No Max",
           slug: "detail-no-max",
@@ -155,11 +155,11 @@ describeWithEnv(
     });
 
     describe("nav link", () => {
-      test("groups link visible to owners", async () => {
+      it("groups link visible to owners", async () => {
         await assertAdminHtml("/admin/groups", "/admin/groups", "Groups");
       });
 
-      test("groups link visible to managers", async () => {
+      it("groups link visible to managers", async () => {
         const response = await awaitTestRequest("/admin/", {
           cookie: await createTestManagerSession("mgr-groups-nav"),
         });

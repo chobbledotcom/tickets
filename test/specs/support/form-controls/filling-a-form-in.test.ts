@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 
 describe("filling a form in and sending it", () => {
@@ -356,7 +356,7 @@ describe("filling a form in and sending it", () => {
   ];
 
   for (const example of FILLINGS) {
-    test(example.what, async () => {
+    it(example.what, async () => {
       const page = pageOffering(example.offering);
       const filledIn = sendOn(page, example.typed, example.ticked);
       if (example.refusedWith === undefined) {

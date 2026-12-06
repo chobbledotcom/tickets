@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { paymentCompletionDeliveriesTable } from "#db/migrations/schema/payments/completion-deliveries.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -12,7 +12,7 @@ import { expectAccepted, expectRefused } from "./refuses.ts";
 const [, table] = paymentCompletionDeliveriesTable;
 
 describe("the messages sent after a payment", () => {
-  test("is one row per message per payment", () => {
+  it("is one row per message per payment", () => {
     expectSchemaColumns(
       paymentCompletionDeliveriesTable,
       "payment_completion_deliveries",
@@ -20,11 +20,11 @@ describe("the messages sent after a payment", () => {
     );
   });
 
-  test("answers nothing for a column the table does not declare", () => {
+  it("answers nothing for a column the table does not declare", () => {
     expect(columnSql(table, "no_such_column")).toBe("");
   });
 
-  test("demands the message be hidden, because it holds the buyer's details", () => {
+  it("demands the message be hidden, because it holds the buyer's details", () => {
     // Name, email, phone and address travel in here, so the table refuses a
     // plain one rather than trusting every writer to hide it.
     assertStringIncludes(columnSql(table, "data"), "GLOB 'hyb:1:?*:?*:?*'");
@@ -37,7 +37,7 @@ describe("the messages sent after a payment", () => {
     ["lets a message wait until it has been sent", "completed_at", "INTEGER"],
   ]);
 
-  test("cannot send the same message for a payment twice", () => {
+  it("cannot send the same message for a payment twice", () => {
     // Without this the buyer could be emailed twice by two workers.
     expect(table.indexes).toContainEqual({
       columns: ["payment_id", "delivery_key"],
@@ -46,7 +46,7 @@ describe("the messages sent after a payment", () => {
     });
   });
 
-  test("can find the messages still waiting to be sent", () => {
+  it("can find the messages still waiting to be sent", () => {
     expect(table.indexes).toContainEqual({
       columns: ["payment_id", "completed_at", "id"],
       name: "idx_payment_completion_deliveries_pending",
@@ -68,18 +68,18 @@ describeWithEnv("db > message rules", { db: true }, () => {
     ["behind an upper-case envelope", "HYB:1:a:b:c"],
     ["wearing an envelope with nothing in it", "hyb:1:Jane Smith"],
   ] as const) {
-    test(`refuses a message ${name}`, async () => {
+    it(`refuses a message ${name}`, async () => {
       await expectRefused(aMessage("plain", data));
     });
   }
 
-  test("refuses a message that is bytes only reading like an envelope", async () => {
+  it("refuses a message that is bytes only reading like an envelope", async () => {
     await expectRefused(sql`INSERT INTO payment_completion_deliveries
         (payment_id, delivery_key, data)
         VALUES ('pay_1', 'bytes', ${new TextEncoder().encode("hyb:1:a:b:c")})`);
   });
 
-  test("accepts a message that is hidden", async () => {
+  it("accepts a message that is hidden", async () => {
     await expectAccepted(aMessage("hidden", "hyb:1:a:b:c"));
   });
 });

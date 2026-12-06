@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
@@ -14,7 +14,7 @@ describeWithEnv(
   "server public > robots.txt settings failures",
   { db: true, triggers: true },
   () => {
-    test("rethrows a settings failure that is not a missing table", async () => {
+    it("rethrows a settings failure that is not a missing table", async () => {
       // Only the missing-table case is the pre-setup state. Anything else is
       // a real failure and stays loud.
       using _stub = stub(settings, "loadKeys", () =>
@@ -25,7 +25,7 @@ describeWithEnv(
       );
     });
 
-    test("answers from the database until the settings table is gone", async () => {
+    it("answers from the database until the settings table is gone", async () => {
       await enablePublicSite();
       const before = await handleRequest(mockRequest("/robots.txt"));
       expect(await before.text()).toBe(

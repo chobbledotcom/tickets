@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type CartFacts,
   cartConflictMessages,
@@ -14,11 +14,11 @@ const facts = (over: Partial<CartFacts>): CartFacts => ({
 });
 
 describe("cartConflictMessages", () => {
-  test("an empty page has no conflicts", () => {
+  it("an empty page has no conflicts", () => {
     expect(cartConflictMessages(facts({}))).toEqual([]);
   });
 
-  test("a single item with no dates is not a cart conflict", () => {
+  it("a single item with no dates is not a cart conflict", () => {
     // The date selector's own "no dates" copy already covers it.
     expect(
       cartConflictMessages(
@@ -27,7 +27,7 @@ describe("cartConflictMessages", () => {
     ).toEqual([]);
   });
 
-  test("names the item with no dates instead of blaming the mix", () => {
+  it("names the item with no dates instead of blaming the mix", () => {
     expect(
       cartConflictMessages(
         facts({
@@ -42,7 +42,7 @@ describe("cartConflictMessages", () => {
     ]);
   });
 
-  test("stays quiet when every item is dateless — there are no others to book", () => {
+  it("stays quiet when every item is dateless — there are no others to book", () => {
     // The selectors' plain "no dates" copy covers a fully dead page; naming
     // items and saying "book the others" would be an impossible instruction.
     expect(
@@ -57,7 +57,7 @@ describe("cartConflictMessages", () => {
     ).toEqual([]);
   });
 
-  test("names every item with no dates, in one plural message", () => {
+  it("names every item with no dates, in one plural message", () => {
     expect(
       cartConflictMessages(
         facts({
@@ -76,7 +76,7 @@ describe("cartConflictMessages", () => {
     ]);
   });
 
-  test("names every item when each has dates but none are shared", () => {
+  it("names every item when each has dates but none are shared", () => {
     expect(
       cartConflictMessages(
         facts({
@@ -94,7 +94,7 @@ describe("cartConflictMessages", () => {
     ]);
   });
 
-  test("stays quiet when the items share a date", () => {
+  it("stays quiet when the items share a date", () => {
     expect(
       cartConflictMessages(
         facts({
@@ -107,7 +107,7 @@ describe("cartConflictMessages", () => {
     ).toEqual([]);
   });
 
-  test("names every item when no booking length suits them all", () => {
+  it("names every item when no booking length suits them all", () => {
     expect(
       cartConflictMessages(
         facts({
@@ -122,7 +122,7 @@ describe("cartConflictMessages", () => {
     ]);
   });
 
-  test("stays quiet when the items share a booking length", () => {
+  it("stays quiet when the items share a booking length", () => {
     expect(
       cartConflictMessages(
         facts({
@@ -135,7 +135,7 @@ describe("cartConflictMessages", () => {
     ).toEqual([]);
   });
 
-  test("a single customisable item is not a length conflict", () => {
+  it("a single customisable item is not a length conflict", () => {
     expect(
       cartConflictMessages(
         facts({ lengthItems: [{ dayCounts: [2], name: "Tent" }] }),
@@ -143,7 +143,7 @@ describe("cartConflictMessages", () => {
     ).toEqual([]);
   });
 
-  test("lists a date conflict and a length conflict together, dates first", () => {
+  it("lists a date conflict and a length conflict together, dates first", () => {
     expect(
       cartConflictMessages({
         dateItems: [

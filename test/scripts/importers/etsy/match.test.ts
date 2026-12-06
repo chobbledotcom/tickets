@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   chooseListing,
   cleanListingName,
@@ -32,7 +32,7 @@ const choose = (overrides: Record<string, unknown> = {}) =>
   } as Parameters<typeof chooseListing>[0]);
 
 describe("Etsy listing matching", () => {
-  test("cleans a title to its product segment", () => {
+  it("cleans a title to its product segment", () => {
     expect(
       [
         "Organic Face Cream | Handmade | Vegan",
@@ -42,13 +42,13 @@ describe("Etsy listing matching", () => {
     ).toEqual(["Organic Face Cream", "Rosy Christmas Spa Gift Box", ""]);
   });
 
-  test("keeps an all-filler title and scores empty text", () => {
+  it("keeps an all-filler title and scores empty text", () => {
     expect(cleanListingName("Spa Gift Box")).toBe("Spa Gift Box");
     expect(diceScore("", "")).toBe(1);
     expect(jaccardScore("", "")).toBe(1);
   });
 
-  test("refuses a fuzzy tie", () => {
+  it("refuses a fuzzy tie", () => {
     const choice = choose({
       listings: FUZZY_TIE,
       minScore: 0.1,
@@ -57,14 +57,14 @@ describe("Etsy listing matching", () => {
     expect(choice).toMatchObject({ kind: "ambiguous" });
   });
 
-  test("matches one exact folded name", () => {
+  it("matches one exact folded name", () => {
     expect(choose()).toEqual({
       kind: "exact",
       listing: { id: 1, name: "Organic Face Cream" },
     });
   });
 
-  test("refuses two exact names", () => {
+  it("refuses two exact names", () => {
     expect(
       choose({
         listings: [
@@ -81,7 +81,7 @@ describe("Etsy listing matching", () => {
     });
   });
 
-  test("uses the Etsy link before a name", () => {
+  it("uses the Etsy link before a name", () => {
     expect(choose({ linkedId: 2 })).toMatchObject({
       kind: "linked",
       listing: { id: 2 },
@@ -92,7 +92,7 @@ describe("Etsy listing matching", () => {
     });
   });
 
-  test("finds one clear fuzzy match", () => {
+  it("finds one clear fuzzy match", () => {
     const choice = choose({
       listings: [{ id: 1, name: "Organic Face Cream" }],
       title: "Organic Face Cream Deluxe | Handmade",
@@ -104,17 +104,17 @@ describe("Etsy listing matching", () => {
     }
   });
 
-  test("creates when fuzzy matching is off or the score is too low", () => {
+  it("creates when fuzzy matching is off or the score is too low", () => {
     const title = "Organic Face Cream Deluxe | Handmade";
     expect(choose({ fuzzy: false, title })).toEqual({ kind: "create" });
     expect(choose({ minScore: 1.01, title })).toEqual({ kind: "create" });
   });
 
-  test("refuses a row without a title", () => {
+  it("refuses a row without a title", () => {
     expect(choose({ title: " " })).toEqual({ kind: "no-title" });
   });
 
-  test("scores exact and partial names", () => {
+  it("scores exact and partial names", () => {
     expect(diceScore("Organic Face Cream", "Organic Face Cream")).toBe(1);
     expect(jaccardScore("Rosy Glow", "Rosy Glow Oil")).toBeCloseTo(2 / 3);
     expect(scoreListing("Organic Face Cream", "Organic Face Cream")).toBe(1);

@@ -1,6 +1,6 @@
 import { assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { askProvider } from "#payment/provider-call.ts";
 
 type Account = { token: string };
@@ -16,7 +16,7 @@ const neverRead = (): never => {
 };
 
 describe("provider call", () => {
-  test("does not ask an unconfigured provider anything", async () => {
+  it("does not ask an unconfigured provider anything", async () => {
     expect(
       await askProvider({
         account: null,
@@ -28,7 +28,7 @@ describe("provider call", () => {
     ).toBe("nothing is set up");
   });
 
-  test("hands the account to the call and to the reading", async () => {
+  it("hands the account to the call and to the reading", async () => {
     expect(
       await askProvider({
         account,
@@ -40,7 +40,7 @@ describe("provider call", () => {
     ).toBe("K:k");
   });
 
-  test("gives a failed call the meaning its failure reader proves", async () => {
+  it("gives a failed call the meaning its failure reader proves", async () => {
     expect(
       await askProvider({
         account,
@@ -52,7 +52,7 @@ describe("provider call", () => {
     ).toBe("refused: 429");
   });
 
-  test("re-raises a failure the provider does not own", async () => {
+  it("re-raises a failure the provider does not own", async () => {
     const ours = new Error("a bug of ours");
     await assertRejects(
       () =>
@@ -70,7 +70,7 @@ describe("provider call", () => {
 
   // The reading step runs outside the catch, so a bug there stays our error
   // instead of being handed to the failure reader as a provider answer.
-  test("does not read a broken reading step as a provider failure", async () => {
+  it("does not read a broken reading step as a provider failure", async () => {
     await assertRejects(
       () =>
         askProvider({
@@ -87,7 +87,7 @@ describe("provider call", () => {
     );
   });
 
-  test("keeps an answer of nothing, because only a read calls that missing", async () => {
+  it("keeps an answer of nothing, because only a read calls that missing", async () => {
     expect(
       await askProvider({
         account,

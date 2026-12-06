@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { requireTouchingRelationshipsTx } from "#db/listing-relationship-validation.ts";
@@ -16,7 +16,7 @@ describeWithEnv(
   "db > listing-parents > touching relationship checks",
   { db: true },
   () => {
-    test("checks incoming parent edges", async () => {
+    it("checks incoming parent edges", async () => {
       const { child } = await standardParentWithDailyChildEdge();
 
       await expect(check(child.id)).rejects.toThrow(
@@ -24,7 +24,7 @@ describeWithEnv(
       );
     });
 
-    test("checks outgoing child edges", async () => {
+    it("checks outgoing child edges", async () => {
       const parent = await createTestListing({ name: "Renewal parent" });
       const child = await createTestListing({ name: "Standard child" });
       await updateListing(parent.id, { monthsPerUnit: 1 });
@@ -35,10 +35,10 @@ describeWithEnv(
       );
     });
 
-    test("accepts a listing without edges", async () => {
+    it("accepts a listing without edges", async () => {
       const listing = await createTestListing({ name: "Standalone listing" });
 
-      await expect(check(listing.id)).resolves.toBeUndefined();
+      await expect(check(listing.id)).resolves.toBe(undefined);
     });
   },
 );

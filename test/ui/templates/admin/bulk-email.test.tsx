@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { bulkEmailTemplateDeletePage } from "#templates/admin/bulk-email.tsx";
 import {
   OWNER_SESSION,
@@ -12,7 +12,7 @@ const template = { id: 9, subject: "March offers & news" };
 describe("bulkEmailTemplateDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the heading, intro, and prompt for the named template", () => {
+  it("renders the heading, intro, and prompt for the named template", () => {
     const html = bulkEmailTemplateDeletePage(template, OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -25,7 +25,7 @@ describe("bulkEmailTemplateDeletePage", () => {
     ]);
   });
 
-  test("renders a dangerous submit button", () => {
+  it("renders a dangerous submit button", () => {
     const html = bulkEmailTemplateDeletePage(template, OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -35,7 +35,7 @@ describe("bulkEmailTemplateDeletePage", () => {
     ]);
   });
 
-  test("renders a rejected-submit error", () => {
+  it("renders a rejected-submit error", () => {
     const html = bulkEmailTemplateDeletePage(
       template,
       OWNER_SESSION,

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { initSentry } from "#shared/sentry.ts";
@@ -42,7 +42,7 @@ describeSquare(() => {
   const errors = setupErrorSpy();
 
   describe("refundCharge failures", () => {
-    test("states that no request left when Square is not configured", async () => {
+    it("states that no request left when Square is not configured", async () => {
       expect(await squareApi.refundCharge(request)).toEqual({
         kind: "not_sent",
         reason: "not_configured",
@@ -50,7 +50,7 @@ describeSquare(() => {
     });
 
     for (const [status, expected] of providerRefundHttpCases) {
-      test(`classifies HTTP ${status} without guessing`, async () => {
+      it(`classifies HTTP ${status} without guessing`, async () => {
         expect(
           await outcomeWhen(
             transportError.answered(providerDetail.square(), status),
@@ -60,7 +60,7 @@ describeSquare(() => {
     }
 
     for (const reason of ["network_error", "timeout"] as const) {
-      test(`keeps a ${reason} connection failure uncertain`, async () => {
+      it(`keeps a ${reason} connection failure uncertain`, async () => {
         expect(
           await outcomeWhen(
             transportError.unreachable(providerDetail.square(), reason),
@@ -72,7 +72,7 @@ describeSquare(() => {
       });
     }
 
-    test("names invalid JSON as a malformed response", async () => {
+    it("names invalid JSON as a malformed response", async () => {
       expect(
         await outcomeWhen(transportError.unusable(providerDetail.square())),
       ).toEqual({
@@ -81,14 +81,14 @@ describeSquare(() => {
       });
     });
 
-    test("names a boundary validation failure as malformed", async () => {
+    it("names a boundary validation failure as malformed", async () => {
       expect(await outcomeWhen(squareBoundaryValidationError())).toEqual({
         kind: "uncertain",
         reason: "malformed_response",
       });
     });
 
-    test("keeps a provider body out of refund diagnostics", async () => {
+    it("keeps a provider body out of refund diagnostics", async () => {
       using _env = withEnv({
         NTFY_URL: undefined,
         SENTRY_URL: "https://square@bugs.example.test/2",
@@ -130,7 +130,7 @@ describeSquare(() => {
       }
     });
 
-    test("does not relabel an unknown internal failure as a network error", async () => {
+    it("does not relabel an unknown internal failure as a network error", async () => {
       await expect(outcomeWhen(new Error("internal bug"))).rejects.toThrow(
         "internal bug",
       );

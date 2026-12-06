@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseSnapshotArgs,
   readSnapshotRequest,
@@ -16,18 +16,18 @@ const envReader =
     values[key];
 
 describe("database snapshot options", () => {
-  test("accepts one output path", () => {
+  it("accepts one output path", () => {
     expect(parseSnapshotArgs(["--out", "backups/site.sqlite"])).toEqual({
       outputPath: "backups/site.sqlite",
     });
   });
 
-  test("returns help without an output path", () => {
+  it("returns help without an output path", () => {
     expect(parseSnapshotArgs(["--help"])).toBeNull();
     expect(parseSnapshotArgs(["-h"])).toBeNull();
   });
 
-  test("rejects missing, blank, duplicate, and extra output arguments", () => {
+  it("rejects missing, blank, duplicate, and extra output arguments", () => {
     const invalidArguments = [
       [],
       ["--out"],
@@ -43,7 +43,7 @@ describe("database snapshot options", () => {
     }
   });
 
-  test("reads remote database credentials", () => {
+  it("reads remote database credentials", () => {
     using _env = withEnv({
       DB_TOKEN: "secret-token",
       DB_URL: "libsql://site.example.com",
@@ -55,7 +55,7 @@ describe("database snapshot options", () => {
     });
   });
 
-  test("prefers database credentials from .env over shell values", () =>
+  it("prefers database credentials from .env over shell values", () =>
     withTempDir(async (dir) => {
       const envPath = join(dir, ".env");
       await Deno.writeTextFile(
@@ -76,7 +76,7 @@ describe("database snapshot options", () => {
       });
     }));
 
-  test("uses shell credentials when .env is absent", () =>
+  it("uses shell credentials when .env is absent", () =>
     withTempDir(
       async (dir) =>
         await expect(
@@ -95,7 +95,7 @@ describe("database snapshot options", () => {
         }),
     ));
 
-  test("rejects missing database credentials", () => {
+  it("rejects missing database credentials", () => {
     expect(() =>
       readSnapshotRequest(
         { outputPath: "site.sqlite" },
@@ -116,7 +116,7 @@ describe("database snapshot options", () => {
     ).toThrow("DB_TOKEN environment variable is required");
   });
 
-  test("rejects local, insecure, and malformed database URLs", () => {
+  it("rejects local, insecure, and malformed database URLs", () => {
     for (const dbUrl of [
       ":memory:",
       "file:site.sqlite",
@@ -137,7 +137,7 @@ describe("database snapshot options", () => {
     }
   });
 
-  test("accepts each supported remote database protocol", () => {
+  it("accepts each supported remote database protocol", () => {
     for (const dbUrl of [
       "libsql://site.example.com",
       "libsql://site.example.com:8080?tls=0&tls=1",

@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ATTENDEES_PAGE_SIZE } from "#db/attendees/queries.ts";
 import { expectHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,7 +19,7 @@ import { makeListing, seedListingFilterPair } from "./helpers.ts";
 
 describeWithEnv("the attendees browser rows", { db: true }, () => {
   describe("grouped rows", () => {
-    test("groups an attendee's bookings into one row, listings in display order", async () => {
+    it("groups an attendee's bookings into one row, listings in display order", async () => {
       const beta = await makeListing("Beta Show");
       const alpha = await makeListing("Alpha Show");
       // Booked in reverse-alphabetical order; the cell must follow the
@@ -45,7 +45,7 @@ describeWithEnv("the attendees browser rows", { db: true }, () => {
       expect(nameLinks?.length).toBe(1);
     });
 
-    test("sums the ticket quantity across a grouped row's bookings", async () => {
+    it("sums the ticket quantity across a grouped row's bookings", async () => {
       const first = await makeListing("First Show");
       const second = await makeListing("Second Show");
       await createMultiBookingAttendee("QtyPerson", "qty@example.com", [
@@ -60,21 +60,21 @@ describeWithEnv("the attendees browser rows", { db: true }, () => {
   });
 
   describe("paging", () => {
-    test("a page beyond the last one has no attendees on it", async () => {
+    it("a page beyond the last one has no attendees on it", async () => {
       await seedListingFilterPair();
       await expectHtml(await adminGet("/admin/attendees?page=50"), {
         notContains: ["AliceOne", "BobTwo"],
       });
     });
 
-    test("a page number that is not a number is treated as the first page", async () => {
+    it("a page number that is not a number is treated as the first page", async () => {
       await seedListingFilterPair();
       await expectHtml(await adminGet("/admin/attendees?page=abc"), {
         contains: ["AliceOne"],
       });
     });
 
-    test("clamps a non-positive page number to the first page", async () => {
+    it("clamps a non-positive page number to the first page", async () => {
       const listing = await makeListing("Gala Night");
       await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
 
@@ -85,7 +85,7 @@ describeWithEnv("the attendees browser rows", { db: true }, () => {
       assert(!html.includes('rel="prev"'));
     });
 
-    test("shows the whole page with no paging links when the attendees exactly fill it", async () => {
+    it("shows the whole page with no paging links when the attendees exactly fill it", async () => {
       const listing = await makeListing("Full Page", ATTENDEES_PAGE_SIZE * 2);
       // Created first = oldest = the row a broken hasNext would trim off.
       await createTestAttendeeDirect(
@@ -102,7 +102,7 @@ describeWithEnv("the attendees browser rows", { db: true }, () => {
       assert(!html.includes('rel="prev"'));
     });
 
-    test("paginates by attendee, keeping a grouped row's bookings together", async () => {
+    it("paginates by attendee, keeping a grouped row's bookings together", async () => {
       const listing = await makeListing("Big Listing", ATTENDEES_PAGE_SIZE * 2);
       const other = await makeListing("Other Show", ATTENDEES_PAGE_SIZE * 2);
       // Oldest registration is created first, so it lands on the second page —

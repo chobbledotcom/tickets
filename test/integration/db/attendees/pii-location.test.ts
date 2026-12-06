@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   buildPiiBlob,
   decryptPiiBlob,
@@ -32,13 +32,13 @@ const basePii = {
 };
 
 describeWithEnv("db > attendees > pii pinned location", { db: true }, () => {
-  test("an unpinned blob carries no la/lo keys at all", () => {
+  it("an unpinned blob carries no la/lo keys at all", () => {
     const blob = JSON.parse(buildPiiBlob(basePii));
     expect("la" in blob).toBe(false);
     expect("lo" in blob).toBe(false);
   });
 
-  test("a pinned blob round-trips its coordinates through parse", () => {
+  it("a pinned blob round-trips its coordinates through parse", () => {
     const parsed = parsePiiBlob(
       buildPiiBlob({ ...basePii, lat: "57.147740", lng: "-2.096323" }),
     );
@@ -46,7 +46,7 @@ describeWithEnv("db > attendees > pii pinned location", { db: true }, () => {
     expect(parsed.lo).toBe("-2.096323");
   });
 
-  test("a pinned blob decrypts back to its exact coordinates", async () => {
+  it("a pinned blob decrypts back to its exact coordinates", async () => {
     const encrypted = await encryptPiiBlob(
       buildPiiBlob({ ...basePii, lat: "57.147740", lng: "-2.096323" }),
       settings.publicKey,
@@ -61,7 +61,7 @@ describeWithEnv("db > attendees > pii pinned location", { db: true }, () => {
     expect(pii.address).toBe(basePii.address);
   });
 
-  test("a blob saved before pins existed decrypts to empty coordinates", async () => {
+  it("a blob saved before pins existed decrypts to empty coordinates", async () => {
     const encrypted = await encryptPiiBlob(
       buildPiiBlob(basePii),
       settings.publicKey,
@@ -75,7 +75,7 @@ describeWithEnv("db > attendees > pii pinned location", { db: true }, () => {
     expect(pii.lng).toBe("");
   });
 
-  test("a public booking stores no pinned location", async () => {
+  it("a public booking stores no pinned location", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const result = await bookAttendee(listing, {
       address: "123 Main St, Springfield",

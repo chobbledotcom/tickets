@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getActiveHolidays, holidays } from "#db/holidays.ts";
 import { settings } from "#db/settings.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -8,7 +8,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
 
 describeWithEnv("db > holidays", { db: true }, () => {
-  test("keeps only holidays that have not finished", async () => {
+  it("keeps only holidays that have not finished", async () => {
     await createTestHoliday({
       endDate: "2020-01-01",
       name: "Long Gone",
@@ -18,7 +18,7 @@ describeWithEnv("db > holidays", { db: true }, () => {
     expect(await getActiveHolidays()).toEqual([]);
   });
 
-  test("counts a holiday that ends today as still active", async () => {
+  it("counts a holiday that ends today as still active", async () => {
     // The filter reads end_date >= today: a holiday's last day is bookable.
     const today = todayInTz(settings.timezone);
     await createTestHoliday({
@@ -34,7 +34,7 @@ describeWithEnv("db > holidays", { db: true }, () => {
     );
   });
 
-  test("lists every stored holiday by start date", async () => {
+  it("lists every stored holiday by start date", async () => {
     await createTestHoliday({
       endDate: "2020-01-01",
       name: "Long Gone",

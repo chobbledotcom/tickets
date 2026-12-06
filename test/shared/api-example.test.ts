@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { toPublicListing } from "#routes/api/public-listing.ts";
 import {
   API_AVAILABILITY_EXAMPLE_JSON,
@@ -19,7 +19,7 @@ import {
 } from "#shared/api-example.ts";
 
 describe("API example", () => {
-  test("toPublicListing output matches the documented example", () => {
+  it("toPublicListing output matches the documented example", () => {
     const result = toPublicListing(
       API_EXAMPLE_LISTING,
       false,
@@ -29,7 +29,7 @@ describe("API example", () => {
     expect(result).toEqual(API_EXAMPLE_PUBLIC_LISTING);
   });
 
-  test("example has all PublicListing keys", () => {
+  it("example has all PublicListing keys", () => {
     const result = toPublicListing(
       API_EXAMPLE_LISTING,
       false,
@@ -41,13 +41,13 @@ describe("API example", () => {
     expect(exampleKeys).toEqual(resultKeys);
   });
 
-  test("list example JSON is valid and contains the listing", () => {
+  it("list example JSON is valid and contains the listing", () => {
     const parsed = JSON.parse(API_LIST_EXAMPLE_JSON);
     expect(parsed.listings).toHaveLength(1);
     expect(parsed.listings[0].name).toBe(API_EXAMPLE_LISTING.name);
   });
 
-  test("the single listing example is the listing itself", () => {
+  it("the single listing example is the listing itself", () => {
     const parsed = JSON.parse(API_SINGLE_EXAMPLE_JSON);
 
     expect(parsed.listing.name).toBe(API_EXAMPLE_LISTING.name);
@@ -56,12 +56,12 @@ describe("API example", () => {
     expect("availableDates" in parsed.listing).toBe(false);
   });
 
-  test("availability example JSON is valid", () => {
+  it("availability example JSON is valid", () => {
     const parsed = JSON.parse(API_AVAILABILITY_EXAMPLE_JSON);
     expect(parsed.available).toBe(true);
   });
 
-  test("free booking example JSON has ticketToken and ticketUrl", () => {
+  it("free booking example JSON has ticketToken and ticketUrl", () => {
     const parsed = JSON.parse(API_BOOK_FREE_EXAMPLE_JSON);
     expect(typeof parsed.booking.ticketToken).toBe("string");
     expect(typeof parsed.booking.ticketUrl).toBe("string");
@@ -70,12 +70,12 @@ describe("API example", () => {
     expect(parsed.booking.amountOwed).toBe(0);
   });
 
-  test("paid booking example JSON has checkoutUrl", () => {
+  it("paid booking example JSON has checkoutUrl", () => {
     const parsed = JSON.parse(API_BOOK_PAID_EXAMPLE_JSON);
     expect(typeof parsed.booking.checkoutUrl).toBe("string");
   });
 
-  test("booking request example JSON has required fields", () => {
+  it("booking request example JSON has required fields", () => {
     const parsed = JSON.parse(API_BOOK_REQUEST_JSON);
     expect(typeof parsed.name).toBe("string");
     expect(typeof parsed.email).toBe("string");

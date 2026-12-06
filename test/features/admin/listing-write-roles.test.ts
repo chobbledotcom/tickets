@@ -2,7 +2,7 @@
 // read, delete, deactivate, and reactivate pages each declare an audience, and
 // the API routes allow exactly those roles.
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -55,7 +55,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
       }
     });
 
-  test("admits an editor creating a listing", async () => {
+  it("admits an editor creating a listing", async () => {
     // The create route answers through the post-write response path, so the
     // editor's money-free read applies here too.
     await expectMoneyFreeAnswer(
@@ -69,7 +69,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     );
   });
 
-  test("admits an editor updating a listing", async () => {
+  it("admits an editor updating a listing", async () => {
     const listing = await createTestListing({ name: "Editor Edit" });
     const editor = await editorSession();
 
@@ -82,7 +82,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     );
   });
 
-  test("refuses an agent with 403 and creates nothing", async () => {
+  it("refuses an agent with 403 and creates nothing", async () => {
     const agent = await createTestAgentSession();
     const response = await jsonWrite(
       { cookie: agent.cookie, csrfToken: await signCsrfToken() },
@@ -94,7 +94,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     expect(await getListingWithCount(0)).toBeNull();
   });
 
-  test("refuses an editor deleting a listing and keeps it", async () => {
+  it("refuses an editor deleting a listing and keeps it", async () => {
     const listing = await createTestListing({ name: "Editor Delete" });
     const editor = await editorSession();
 
@@ -108,7 +108,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     expect(await getListingWithCount(listing.id)).not.toBeNull();
   });
 
-  test("refuses an editor deactivating a listing and keeps it active", async () => {
+  it("refuses an editor deactivating a listing and keeps it active", async () => {
     const listing = await createTestListing({ name: "Editor Toggle" });
     const editor = await editorSession();
 
@@ -127,7 +127,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
   // the registration webhook posts full attendee PII to the URL) and offers no
   // active control (only staff deactivate or reactivate). The JSON body must
   // obey the same locks for editors, not silently accept the fields.
-  test("refuses an editor update that names a locked field, and changes nothing", async () => {
+  it("refuses an editor update that names a locked field, and changes nothing", async () => {
     const listing = await createTestListing({
       name: "Editor Lock",
       webhookUrl: "https://hooks.example.com/stored",
@@ -158,7 +158,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     ]);
   });
 
-  test("refuses an editor create that names a locked field", async () => {
+  it("refuses an editor create that names a locked field", async () => {
     const response = await jsonWrite(
       await editorSession(),
       "POST",
@@ -177,7 +177,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     ]);
   });
 
-  test("deactivates a normal listing through the update body for staff", async () => {
+  it("deactivates a normal listing through the update body for staff", async () => {
     const listing = await createTestListing({ name: "Manager Active Set" });
     const managerCookie = await createTestManagerSession();
 
@@ -239,7 +239,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
 
   // The dashboard's editor table is money-free (listing-table.tsx), so the
   // editor's API answers hide the staff-only money totals too.
-  test("hides staff money totals from editor reads", async () => {
+  it("hides staff money totals from editor reads", async () => {
     const listing = await createTestListing({ name: "Editor Money Read" });
     const editor = await editorSession();
     const moneyFields = ["cost", "income", "profit"] as const;
@@ -250,7 +250,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     }
   });
 
-  test("keeps staff money totals in staff reads", async () => {
+  it("keeps staff money totals in staff reads", async () => {
     const listing = await createTestListing({ name: "Manager Money Read" });
     const managerCookie = await createTestManagerSession();
 
@@ -274,7 +274,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
   // The editor form hides webhook_url and use_defaults, and the write parser
   // freezes both: the stored webhook receives attendee PII and its URL can
   // carry credentials. The read answers hide the stored values too.
-  test("hides locked webhook fields from editor answers", async () => {
+  it("hides locked webhook fields from editor answers", async () => {
     const listing = await createTestListing({
       name: "Editor Webhook Read",
       useDefaults: false,

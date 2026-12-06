@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   blackboxTestsOf,
   buildMutationTestMap,
@@ -10,7 +10,7 @@ import {
 import { projectRoot } from "#scripts/project-root.ts";
 
 describe("mutation test map", () => {
-  test("selects all direct tests and only changed integration tests", () => {
+  it("selects all direct tests and only changed integration tests", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -33,7 +33,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("does not use another source's mirrored tests as fallback tests", () => {
+  it("does not use another source's mirrored tests as fallback tests", () => {
     expect(
       buildMutationTestMap(
         ["src/shared/a.ts", "src/shared/b.tsx"],
@@ -61,7 +61,7 @@ describe("mutation test map", () => {
     });
   });
 
-  test("mirrors a tooling source to its test/ path", () => {
+  it("mirrors a tooling source to its test/ path", () => {
     expect(
       buildMutationTestMap(
         ["scripts/test-subjects.ts"],
@@ -78,7 +78,7 @@ describe("mutation test map", () => {
     });
   });
 
-  test("keeps explicit integration tests for the later stage", () => {
+  it("keeps explicit integration tests for the later stage", () => {
     const result = buildMutationTestMap(
       ["src/shared/a.ts"],
       ["test/shared/a.test.ts", "test/integration/app.test.ts"],
@@ -88,7 +88,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("keeps a mirrored integration path in the integration stage", () => {
+  it("keeps a mirrored integration path in the integration stage", () => {
     expect(
       buildMutationTestMap(
         ["src/integration/app.ts"],
@@ -100,7 +100,7 @@ describe("mutation test map", () => {
     });
   });
 
-  test("gives a child test to the child source", () => {
+  it("gives a child test to the child source", () => {
     const result = buildMutationTestMap(
       ["src/db/attendees.ts", "src/db/attendees/kind.ts"],
       ["test/db/attendees/kind.test.ts"],
@@ -114,7 +114,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("removes duplicate paths", () => {
+  it("removes duplicate paths", () => {
     const result = buildMutationTestMap(
       ["src/ui/scanner.ts", "src/ui/scanner.ts"],
       ["test/ui/scanner.test.ts", "test/ui/scanner.test.ts"],
@@ -127,7 +127,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("rejects a similarly named sibling instead of treating it as integration", () => {
+  it("rejects a similarly named sibling instead of treating it as integration", () => {
     expect(() =>
       buildMutationTestMap(
         ["src/db/attendees.ts"],
@@ -136,7 +136,7 @@ describe("mutation test map", () => {
     ).toThrow("Mutation tests must mirror a selected source");
   });
 
-  test("maps absolute paths inside the project", () => {
+  it("maps absolute paths inside the project", () => {
     const result = buildMutationTestMap(
       [`${projectRoot}/src/shared/a.ts`],
       [`${projectRoot}/test/shared/a.test.ts`],
@@ -146,7 +146,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("maps paths with mixed Windows and Unix separators", () => {
+  it("maps paths with mixed Windows and Unix separators", () => {
     const result = buildMutationTestMap(
       ["src\\shared/a.ts"],
       ["test/shared\\a.test.ts", "test\\integration/app.test.ts"],
@@ -162,7 +162,7 @@ describe("mutation test map", () => {
     });
   });
 
-  test("rejects misplaced legacy tests with every offending path", () => {
+  it("rejects misplaced legacy tests with every offending path", () => {
     expect(() =>
       buildMutationTestMap(
         ["src/shared/a.ts"],
@@ -171,7 +171,7 @@ describe("mutation test map", () => {
     ).toThrow("test/lib/a.test.ts\ntest/shared/other.test.ts");
   });
 
-  test("keeps explicit end-to-end tests in the integration stage", () => {
+  it("keeps explicit end-to-end tests in the integration stage", () => {
     const result = buildMutationTestMap(
       ["src/shared/a.ts"],
       ["test/shared/a.test.ts", "test/e2e/booking.test.ts"],
@@ -179,7 +179,7 @@ describe("mutation test map", () => {
     expect(result.integrationTestFiles).toEqual(["test/e2e/booking.test.ts"]);
   });
 
-  test("keeps changed Cucumber Features in the integration stage", () => {
+  it("keeps changed Cucumber Features in the integration stage", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -195,7 +195,7 @@ describe("mutation test map", () => {
     ).toEqual(["specs/payments/a.feature"]);
   });
 
-  test("runs all Features when shared Cucumber code changes", () => {
+  it("runs all Features when shared Cucumber code changes", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -213,7 +213,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("requires mutable sources to have a mirror-located direct test", () => {
+  it("requires mutable sources to have a mirror-located direct test", () => {
     expect(() =>
       requireDirectMutationTests("src/shared/a.ts", 1, [], []),
     ).toThrow(
@@ -222,7 +222,7 @@ describe("mutation test map", () => {
     );
   });
 
-  test("accepts a single direct test file", () => {
+  it("accepts a single direct test file", () => {
     expect(
       requireDirectMutationTests(
         "src/shared/a.ts",
@@ -233,7 +233,7 @@ describe("mutation test map", () => {
     ).toBe(undefined);
   });
 
-  test("runs all Features when shared Cucumber support code changes", () => {
+  it("runs all Features when shared Cucumber support code changes", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -243,13 +243,13 @@ describe("mutation test map", () => {
     ).toEqual(["test/shared/a.test.ts", "specs/payments/a.feature"]);
   });
 
-  test("allows sources without operators to omit a direct test", () => {
+  it("allows sources without operators to omit a direct test", () => {
     expect(requireDirectMutationTests("src/shared/types.ts", 0, [], [])).toBe(
       undefined,
     );
   });
 
-  test("selects every black-box test, and no driver or helper file", () => {
+  it("selects every black-box test, and no driver or helper file", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -268,7 +268,7 @@ describe("mutation test map", () => {
     ]);
   });
 
-  test("runs black-box tests in the integration stage, after the direct tests", () => {
+  it("runs black-box tests in the integration stage, after the direct tests", () => {
     const map = buildMutationTestMap(
       ["src/shared/a.ts"],
       ["test/shared/a.test.ts", "test/blackbox/logout.test.ts"],
@@ -278,7 +278,7 @@ describe("mutation test map", () => {
     expect(blackboxTestsOf(map)).toEqual(["test/blackbox/logout.test.ts"]);
   });
 
-  test("leaves the other integration tests out of the black-box list", () => {
+  it("leaves the other integration tests out of the black-box list", () => {
     const map = buildMutationTestMap(
       ["src/shared/a.ts"],
       ["test/shared/a.test.ts", "test/integration/flow.test.ts"],
@@ -286,7 +286,7 @@ describe("mutation test map", () => {
     expect(blackboxTestsOf(map)).toEqual([]);
   });
 
-  test("lets a source stand on the black-box tests alone", () => {
+  it("lets a source stand on the black-box tests alone", () => {
     expect(
       requireDirectMutationTests(
         "src/shared/a.ts",
@@ -297,7 +297,7 @@ describe("mutation test map", () => {
     ).toBe(undefined);
   });
 
-  test("leaves an unrelated test file out of the strict map", () => {
+  it("leaves an unrelated test file out of the strict map", () => {
     const map = directTestMapFor(
       ["src/shared/a.ts"],
       ["test/shared/a.test.ts", "test/serve-app.test.ts"],

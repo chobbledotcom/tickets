@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
@@ -37,17 +37,17 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:id/edit", () => {
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const { response } = await submitListingEdit(999, UPDATED_BOXES);
       expect(response.status).toBe(404);
     });
 
-    test("validates required fields", async () => {
+    it("validates required fields", async () => {
       const { response } = await saveFirstListing({ name: "" });
       await expectHtmlResponse(response, 400, "Listing name is required");
     });
 
-    test("updates listing when authenticated", async () => {
+    it("updates listing when authenticated", async () => {
       const { response, updated } = await saveFirstListing({
         maxAttendees: "200",
         maxQuantity: "5",
@@ -65,7 +65,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
       ]).toEqual([200, "https://example.com/updated", 2000]);
     });
 
-    test("updates listing running totals from the edit form", async () => {
+    it("updates listing running totals from the edit form", async () => {
       const { response, updated } = await saveFirstListing({
         bookedQuantity: "12",
         ticketsCount: "4",
@@ -76,7 +76,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
       expect([updated?.attendeeCount, updated?.ticketsCount]).toEqual([12, 4]);
     });
 
-    test("rejects invalid listing running totals", async () => {
+    it("rejects invalid listing running totals", async () => {
       const { response } = await saveFirstListing({
         bookedQuantity: "-1",
         ticketsCount: "4",
@@ -88,7 +88,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
       );
     });
 
-    test("refuses a webhook URL when updating listing in demo mode", async () => {
+    it("refuses a webhook URL when updating listing in demo mode", async () => {
       setDemoModeForTest(true);
       const { response, updated } = await saveFirstListing({
         maxAttendees: "200",

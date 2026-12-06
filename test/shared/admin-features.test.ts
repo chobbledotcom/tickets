@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ADMIN_FEATURES,
   enabledFeaturesWithUsage,
@@ -84,24 +84,24 @@ const featureDefinition = ([
 });
 
 describe("admin features", () => {
-  test("defines the complete feature list in display order", () => {
+  it("defines the complete feature list in display order", () => {
     expect(sqlText(ADMIN_FEATURES)).toEqual(
       EXPECTED_FEATURES.map(featureDefinition),
     );
   });
 
-  test("defaults every feature to disabled", () => {
+  it("defaults every feature to disabled", () => {
     expect(Object.keys(DEFAULT_ENABLED_FEATURES)).toEqual(
       EXPECTED_FEATURES.map(([key]) => key),
     );
     expect(Object.values(DEFAULT_ENABLED_FEATURES)).not.toContain(true);
   });
 
-  test("uses the defaults when the setting has not been stored", () => {
+  it("uses the defaults when the setting has not been stored", () => {
     expect(parseEnabledFeatures("")).toEqual(DEFAULT_ENABLED_FEATURES);
   });
 
-  test("serializes and parses the complete strict setting", () => {
+  it("serializes and parses the complete strict setting", () => {
     const enabled = setFeatureEnabled(
       DEFAULT_ENABLED_FEATURES,
       "apiKeys",
@@ -113,14 +113,14 @@ describe("admin features", () => {
     });
   });
 
-  test("does not mutate the previous setting when one feature changes", () => {
+  it("does not mutate the previous setting when one feature changes", () => {
     const enabled = setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true);
     expect(enabled).not.toBe(DEFAULT_ENABLED_FEATURES);
     expect(DEFAULT_ENABLED_FEATURES.money).toBe(false);
     expect(enabled.money).toBe(true);
   });
 
-  test("shows configured features and features with saved records", () => {
+  it("shows configured features and features with saved records", () => {
     const configured = setFeatureEnabled(
       DEFAULT_ENABLED_FEATURES,
       "money",
@@ -138,7 +138,7 @@ describe("admin features", () => {
     });
   });
 
-  test("rejects malformed, extra, and non-boolean settings", () => {
+  it("rejects malformed, extra, and non-boolean settings", () => {
     const invalidValues = [
       "not json",
       JSON.stringify({ ...DEFAULT_ENABLED_FEATURES, money: "true" }),
@@ -149,14 +149,14 @@ describe("admin features", () => {
     }
   });
 
-  test("reads a feature the stored setting lacks as off", () => {
+  it("reads a feature the stored setting lacks as off", () => {
     expect(parseEnabledFeatures(JSON.stringify({ money: true }))).toEqual({
       ...DEFAULT_ENABLED_FEATURES,
       money: true,
     });
   });
 
-  test("identifies an invalid setting without retaining its value", () => {
+  it("identifies an invalid setting without retaining its value", () => {
     let thrown: unknown;
     try {
       parseEnabledFeatures(
@@ -173,13 +173,13 @@ describe("admin features", () => {
     expect(error.cause).toBe(undefined);
   });
 
-  test("names the setting when serialization rejects invalid features", () => {
+  it("names the setting when serialization rejects invalid features", () => {
     expect(() =>
       serializeEnabledFeatures(JSON.parse('{"money":"yes"}')),
     ).toThrow(/^Invalid value for stored JSON in settings\.enabled_features$/);
   });
 
-  test("finds a feature by slug and returns null for an unknown slug", () => {
+  it("finds a feature by slug and returns null for an unknown slug", () => {
     expect(featureBySlug("site")?.key).toBe("site");
     expect(featureBySlug("unknown")).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getSteps } from "#scripts/precommit/steps.ts";
 
 const TEST_WORKFLOW_PATH = ".github/workflows/test.yml";
@@ -28,7 +28,7 @@ const taskSteps = (body: string): string[] =>
   });
 
 describe("precommit steps", () => {
-  test("runs exactly the tasks getSteps lists, in the jobs that mirror it", async () => {
+  it("runs exactly the tasks getSteps lists, in the jobs that mirror it", async () => {
     // A step added to getSteps() but not to the workflow never runs for a
     // contributor who relies on PR checks — the label gate landed exactly
     // that way once. The workflow claims to mirror this list, so the suite
@@ -51,7 +51,7 @@ describe("precommit steps", () => {
     expect(taskSteps(jobBody(workflow, "test-shards"))).toEqual([suiteTask]);
   });
 
-  test("summarises the slow-tests report when it exists and when it does not", async () => {
+  it("summarises the slow-tests report when it exists and when it does not", async () => {
     const coverageStep = getSteps().find(
       (step) => step.name === "test:coverage",
     );

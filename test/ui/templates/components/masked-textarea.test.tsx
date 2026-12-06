@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { MaskedTextarea } from "#templates/components/masked-textarea.tsx";
 
 describe("MaskedTextarea", () => {
-  test("shows the mask sentinel body for a stored credential", () => {
+  it("shows the mask sentinel body for a stored credential", () => {
     const html = String(
       MaskedTextarea({
         configured: true,
@@ -21,7 +21,7 @@ describe("MaskedTextarea", () => {
     );
   });
 
-  test("renders an empty body when the credential is not stored", () => {
+  it("renders an empty body when the credential is not stored", () => {
     const html = String(
       MaskedTextarea({
         configured: false,
@@ -38,7 +38,7 @@ describe("MaskedTextarea", () => {
     assert(!html.includes(MASK_SENTINEL));
   });
 
-  test("keeps a declared maxlength over the textarea default", () => {
+  it("keeps a declared maxlength over the textarea default", () => {
     const html = String(
       MaskedTextarea({
         configured: false,

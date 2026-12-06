@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import type {
@@ -52,7 +52,7 @@ const render = (diff: AttendeeMergeDiff): string =>
   );
 
 describe("MergeDecisionTables", () => {
-  test("renders escaped PII choices with semantic row headers", () => {
+  it("renders escaped PII choices with semantic row headers", () => {
     const html = render(
       diffWith({
         piiFields: [
@@ -92,7 +92,7 @@ describe("MergeDecisionTables", () => {
     assert(!html.includes('name="piiAddress" type="radio" value="source"'));
   });
 
-  test("renders every required choice for a conflicting answer", () => {
+  it("renders every required choice for a conflicting answer", () => {
     const html = render(
       diffWith({
         answerItems: [
@@ -118,7 +118,7 @@ describe("MergeDecisionTables", () => {
     ]);
   });
 
-  test("labels non-conflicting answers without rendering controls", () => {
+  it("labels non-conflicting answers without rendering controls", () => {
     const html = render(
       diffWith({
         answerItems: [
@@ -154,7 +154,7 @@ describe("MergeDecisionTables", () => {
     assert(!html.includes('name="answer12"'));
   });
 
-  test("renders booking conflicts and paid money controls", () => {
+  it("renders booking conflicts and paid money controls", () => {
     const paidStart = "2027-02-02T00:00:00.000Z";
     const paidKey = `7:${paidStart}:3:4`;
     const html = render(
@@ -215,7 +215,7 @@ describe("MergeDecisionTables", () => {
     assert(!html.includes('name="booking9:null:0:0"'));
   });
 
-  test("omits decision columns when every booking can move", () => {
+  it("omits decision columns when every booking can move", () => {
     const html = render(
       diffWith({
         bookingItems: [
@@ -238,7 +238,7 @@ describe("MergeDecisionTables", () => {
     assert(!html.includes("Custom Question Answers"));
   });
 
-  test("fails clearly when a conflict has no target booking", () => {
+  it("fails clearly when a conflict has no target booking", () => {
     expect(() =>
       render(
         diffWith({

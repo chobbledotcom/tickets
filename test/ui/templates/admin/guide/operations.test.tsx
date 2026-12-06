@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
@@ -28,7 +28,7 @@ const imagesSection = (): GuideSection => {
 };
 
 describe("operations guide schema", () => {
-  test("states the image size limit the site actually uses", () => {
+  it("states the image size limit the site actually uses", () => {
     const html = String(renderGuideSections([imagesSection()]));
     assertStringIncludes(
       html,
@@ -36,7 +36,7 @@ describe("operations guide schema", () => {
     );
   });
 
-  test("says the custom CSS change appears when you save it", () => {
+  it("says the custom CSS change appears when you save it", () => {
     const html = String(
       renderGuideSections([
         sections.find(({ titleKey }) => titleKey === "customising_your_site")!,
@@ -49,7 +49,7 @@ describe("operations guide schema", () => {
     assert(!html.includes("cached for up to an hour"));
   });
 
-  test("keeps every operations section in its intended order", () => {
+  it("keeps every operations section in its intended order", () => {
     expect(sections.map(({ id, titleKey }) => ({ id, titleKey }))).toEqual([
       { id: "servicing", titleKey: "servicing" },
       { id: "logistics", titleKey: "logistics" },
@@ -64,7 +64,7 @@ describe("operations guide schema", () => {
     ]);
   });
 
-  test("keeps the two table references as custom entries between the FAQs", () => {
+  it("keeps the two table references as custom entries between the FAQs", () => {
     expect(
       columnOrderSection().entries.map((entry) =>
         typeof entry === "string"
@@ -81,7 +81,7 @@ describe("operations guide schema", () => {
     ]);
   });
 
-  test("renders each custom table answer with its own default and notes", () => {
+  it("renders each custom table answer with its own default and notes", () => {
     const html = String(renderGuideSections([columnOrderSection()]));
     const listingStart = html.indexOf(t("guide.q.listing_table_columns"));
     const attendeeStart = html.indexOf(t("guide.q.attendee_table_columns"));
@@ -110,7 +110,7 @@ describe("operations guide schema", () => {
     assertStringIncludes(attendeeAnswer, "<code>{{email}}</code>");
   });
 
-  test("states the run sheet's template link and its service events", () => {
+  it("states the run sheet's template link and its service events", () => {
     const html = String(renderGuideSections(sections));
     expectIncludesAll(html, [
       "A service event that uses an agent also shows on the sheet",
@@ -121,7 +121,7 @@ describe("operations guide schema", () => {
     ]);
   });
 
-  test("states the image library's order", () => {
+  it("states the image library's order", () => {
     const html = String(renderGuideSections([imagesSection()]));
     expectIncludesAll(html, [
       "The tiles run in name order, A to Z",

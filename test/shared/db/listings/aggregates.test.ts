@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   adjustListingIncome,
@@ -27,7 +27,7 @@ const recalculationFor = async (listingId: number) => {
 
 describeWithEnv("db > listing aggregates", { db: true }, () => {
   describe("getListingAggregateRecalculation", () => {
-    test("pairs each stored total with the one rebuilt from bookings", async () => {
+    it("pairs each stored total with the one rebuilt from bookings", async () => {
       const listing = await createListingWithDriftedTotals();
       const recalculation = await recalculationFor(listing.id);
       expect(recalculation).toEqual({
@@ -36,7 +36,7 @@ describeWithEnv("db > listing aggregates", { db: true }, () => {
       });
     });
 
-    test("reads zero from a listing nobody booked", async () => {
+    it("reads zero from a listing nobody booked", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const recalculation = await recalculationFor(listing.id);
       expect(recalculation.bookedQuantity.recalculated).toBe(0);
@@ -45,7 +45,7 @@ describeWithEnv("db > listing aggregates", { db: true }, () => {
   });
 
   describe("listingAggregates.update", () => {
-    test("writes every editable total, and only for the named listing", async () => {
+    it("writes every editable total, and only for the named listing", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const other = await createTestListing({ maxAttendees: 10 });
       await listingAggregates.update(listing.id, {
@@ -64,7 +64,7 @@ describeWithEnv("db > listing aggregates", { db: true }, () => {
   });
 
   describe("listingAggregates.reset", () => {
-    test("rebuilds only the named column", async () => {
+    it("rebuilds only the named column", async () => {
       const listing = await createListingWithDriftedTotals();
       await listingAggregates.reset(listing.id, ["bookedQuantity"]);
       expect(await storedTotals(listing.id)).toEqual({
@@ -73,7 +73,7 @@ describeWithEnv("db > listing aggregates", { db: true }, () => {
       });
     });
 
-    test("rebuilds every column when all are named", async () => {
+    it("rebuilds every column when all are named", async () => {
       const listing = await createListingWithDriftedTotals();
       await listingAggregates.reset(listing.id, [
         "bookedQuantity",
@@ -85,7 +85,7 @@ describeWithEnv("db > listing aggregates", { db: true }, () => {
       });
     });
 
-    test("changes nothing when no column is named", async () => {
+    it("changes nothing when no column is named", async () => {
       const listing = await createListingWithDriftedTotals();
       await listingAggregates.reset(listing.id, []);
       expect(await storedTotals(listing.id)).toEqual({
@@ -96,13 +96,13 @@ describeWithEnv("db > listing aggregates", { db: true }, () => {
   });
 
   describe("adjustListingIncome", () => {
-    test("moves projected income to the requested amount", async () => {
+    it("moves projected income to the requested amount", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await adjustListingIncome(listing.id, 2500);
       expect((await getListingWithCount(listing.id))?.income).toBe(2500);
     });
 
-    test("is a no-op when the income already matches", async () => {
+    it("is a no-op when the income already matches", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await adjustListingIncome(listing.id, 2500);
       await adjustListingIncome(listing.id, 2500);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   bookingAssignmentKey,
@@ -63,18 +63,18 @@ describe("generateCalendarCsv", () => {
   });
   afterAll(resetEffectiveDomain);
 
-  test("generates the base header for an empty export", () => {
+  it("generates the base header for an empty export", () => {
     expect(generateCalendarCsv([])).toBe(CALENDAR_HEADER);
   });
 
-  test("omits empty listing date and location columns", () => {
+  it("omits empty listing date and location columns", () => {
     expect(generateCalendarCsv([calAttendee()]).split("\n")).toEqual([
       CALENDAR_HEADER,
       CALENDAR_ROW,
     ]);
   });
 
-  test("shows an inclusive date range for a multi-day booking", () => {
+  it("shows an inclusive date range for a multi-day booking", () => {
     expect(
       generateCalendarCsv([calAttendee({ end_date: "2026-03-18" })]).split(
         "\n",
@@ -85,7 +85,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("includes exact listing date cells when only some rows have a listing date", () => {
+  it("includes exact listing date cells when only some rows have a listing date", () => {
     const csv = generateCalendarCsv([
       calAttendee({ listingDate: "2026-06-15T14:00:00.000Z" }),
       calAttendee({ id: 2, listingName: "Plain Listing" }),
@@ -97,7 +97,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("includes exact listing location cells when only some rows have a location", () => {
+  it("includes exact listing location cells when only some rows have a location", () => {
     const csv = generateCalendarCsv([
       calAttendee({ listingLocation: "Village Hall" }),
       calAttendee({ id: 2, listingName: "Plain Listing" }),
@@ -109,7 +109,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("includes the booking date in its exact column", () => {
+  it("includes the booking date in its exact column", () => {
     const csv = generateCalendarCsv([calAttendee({ date: "2026-03-20" })]);
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
@@ -117,7 +117,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("escapes a listing name containing a comma", () => {
+  it("escapes a listing name containing a comma", () => {
     const csv = generateCalendarCsv([
       calAttendee({ listingName: "Listing, Special" }),
     ]);
@@ -127,7 +127,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("includes the exact standard attendee cells", () => {
+  it("includes the exact standard attendee cells", () => {
     const csv = generateCalendarCsv([
       calAttendee({
         checked_in: 1,
@@ -143,7 +143,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("generates multiple exact rows", () => {
+  it("generates multiple exact rows", () => {
     const csv = generateCalendarCsv([
       calAttendee(),
       calAttendee({
@@ -159,7 +159,7 @@ describe("generateCalendarCsv", () => {
     ]);
   });
 
-  test("leaves the exact booking date cell blank when the date is null", () => {
+  it("leaves the exact booking date cell blank when the date is null", () => {
     const csv = generateCalendarCsv([calAttendee({ date: null })]);
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
@@ -168,12 +168,12 @@ describe("generateCalendarCsv", () => {
   });
 
   describe("logistics columns", () => {
-    test("omits logistics columns with no context", () => {
+    it("omits logistics columns with no context", () => {
       const csv = generateCalendarCsv([calAttendee({ id: 1, listing_id: 1 })]);
       expect(csv.split("\n")).toEqual([CALENDAR_HEADER, CALENDAR_ROW]);
     });
 
-    test("adds agent, time, and map columns for a logistics booking", () => {
+    it("adds agent, time, and map columns for a logistics booking", () => {
       const att = calAttendee({ address: "1 High St", id: 7, listing_id: 1 });
       const logistics: CalendarLogisticsCsv = {
         agentNames: new Map([
@@ -200,7 +200,7 @@ describe("generateCalendarCsv", () => {
       ]);
     });
 
-    test("leaves logistics columns blank for a non-logistics row", () => {
+    it("leaves logistics columns blank for a non-logistics row", () => {
       const att = calAttendee({ address: "1 High St", id: 7, listing_id: 2 });
       const logistics: CalendarLogisticsCsv = {
         agentNames: new Map(),
@@ -212,7 +212,7 @@ describe("generateCalendarCsv", () => {
       expect(csv.split("\n")).toEqual([CALENDAR_HEADER, CALENDAR_ADDRESS_ROW]);
     });
 
-    test("blanks the logistics columns for a non-logistics row in a mixed export", () => {
+    it("blanks the logistics columns for a non-logistics row in a mixed export", () => {
       const logisticsRow = calAttendee({
         address: "1 High St",
         id: 7,
@@ -234,7 +234,7 @@ describe("generateCalendarCsv", () => {
       ]);
     });
 
-    test("tolerates a missing assignment and an unknown agent id", () => {
+    it("tolerates a missing assignment and an unknown agent id", () => {
       const withUnknownAgent = calAttendee({ id: 7, listing_id: 1 });
       const withoutAssignment = calAttendee({ id: 8, listing_id: 1 });
       const logistics: CalendarLogisticsCsv = {
@@ -259,7 +259,7 @@ describe("generateCalendarCsv", () => {
       ]);
     });
 
-    test("omits map links when a logistics booking has no address", () => {
+    it("omits map links when a logistics booking has no address", () => {
       const att = calAttendee({ address: "", id: 7, listing_id: 1 });
       const csv = generateCalendarCsv([att], vanALogistics());
       expect(csv.split("\n")).toEqual([
@@ -270,7 +270,7 @@ describe("generateCalendarCsv", () => {
   });
 
   describe("servicing policy", () => {
-    test("marks servicing rows as 'Service event' and omits their dead /t/ ticket URL", () => {
+    it("marks servicing rows as 'Service event' and omits their dead /t/ ticket URL", () => {
       // The calendar includes servicing holds (operator decision), so the CSV
       // includes them too — but marked by a Type column and with no followable
       // ticket URL: a servicing token's `/t/:token` 404s (kind filter), and a dead
@@ -298,7 +298,7 @@ describe("generateCalendarCsv", () => {
       ]);
     });
 
-    test("keeps a servicing row as 'Service event' on a logistics listing", () => {
+    it("keeps a servicing row as 'Service event' on a logistics listing", () => {
       const service = calAttendee({
         id: 1,
         kind: SERVICING_KIND,

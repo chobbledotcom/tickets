@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -47,23 +47,23 @@ const failed = (...problems: string[]): Outcome => ({
 });
 
 describe("the workflow secret check", () => {
-  test("passes when every named value is set", async () => {
+  it("passes when every named value is set", async () => {
     expect(await check({ KEY: "a", URL: "b" }, ["KEY", "URL"])).toEqual(passed);
   });
 
-  test("names every missing value, not only the first", async () => {
+  it("names every missing value, not only the first", async () => {
     expect(await check({ URL: "b" }, ["KEY", "URL", "TOKEN"])).toEqual(
       failed("KEY is not set.", "TOKEN is not set."),
     );
   });
 
-  test("counts a blank value as not set", async () => {
+  it("counts a blank value as not set", async () => {
     expect(await check({ KEY: " \t" }, ["KEY"])).toEqual(
       failed("KEY is not set."),
     );
   });
 
-  test("--if requires its list only when the name is set", async () => {
+  it("--if requires its list only when the name is set", async () => {
     const args = ["--if", "BACKUP", "ZONE,ZONE_KEY"];
     expect(await check({}, args)).toEqual(passed);
     expect(await check({ BACKUP: "yes", ZONE: "z" }, args)).toEqual(
@@ -74,7 +74,7 @@ describe("the workflow secret check", () => {
     ).toEqual(passed);
   });
 
-  test("--unless requires its list only when the name is not set", async () => {
+  it("--unless requires its list only when the name is not set", async () => {
     const args = ["--unless", "KEY", "SITE_URL"];
     expect(await check({ KEY: "a" }, args)).toEqual(passed);
     expect(await check({}, args)).toEqual(
@@ -85,7 +85,7 @@ describe("the workflow secret check", () => {
     );
   });
 
-  test("--together accepts all of a group or none of it", async () => {
+  it("--together accepts all of a group or none of it", async () => {
     const args = ["--together", "CDN_URL,CDN_ZONE,CDN_KEY"];
     expect(await check({}, args)).toEqual(passed);
     expect(
@@ -98,7 +98,7 @@ describe("the workflow secret check", () => {
     );
   });
 
-  test("reports the problems of every rule in one run", async () => {
+  it("reports the problems of every rule in one run", async () => {
     const outcome = await check({ A: "1", CDN_URL: "u" }, [
       "KEY",
       "--if",
@@ -117,7 +117,7 @@ describe("the workflow secret check", () => {
     );
   });
 
-  test("refuses a rule it does not know or cannot read", async () => {
+  it("refuses a rule it does not know or cannot read", async () => {
     expect(await check({}, ["--sometimes", "KEY"])).toEqual({
       code: 2,
       stderr: ["Unknown option: --sometimes"],

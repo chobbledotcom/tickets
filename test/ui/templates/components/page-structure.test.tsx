@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   PageBlock,
   PageRegions,
 } from "#templates/components/page-structure.tsx";
 
 describe("page structure components", () => {
-  test("separates page regions from related content blocks", () => {
+  it("separates page regions from related content blocks", () => {
     const html = String(
       <PageRegions className="example-page">
         <PageBlock className="example-block" id="details">
@@ -22,7 +22,7 @@ describe("page structure components", () => {
     );
   });
 
-  test("uses only the base classes when no optional attributes are supplied", () => {
+  it("uses only the base classes when no optional attributes are supplied", () => {
     expect(String(<PageRegions>content</PageRegions>)).toBe(
       '<div class="page-regions">content</div>',
     );
@@ -31,7 +31,7 @@ describe("page structure components", () => {
     );
   });
 
-  test("preserves semantic regions when a block requests one", () => {
+  it("preserves semantic regions when a block requests one", () => {
     expect(String(<PageBlock as="section">content</PageBlock>)).toBe(
       '<section class="page-block">content</section>',
     );

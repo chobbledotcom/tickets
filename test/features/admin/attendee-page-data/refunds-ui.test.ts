@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import {
   buildCreateForm,
@@ -34,7 +34,7 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       return { booking, key: `${booking.listing_id}||0|0` };
     };
 
-    test("groups package paths by listing and keeps zero-price overrides", () => {
+    it("groups package paths by listing and keeps zero-price overrides", () => {
       const paths: PackagePath[] = [
         {
           groupId: 10,
@@ -69,7 +69,7 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       );
     });
 
-    test("builds edit no-quantity lines and blank create lines", () => {
+    it("builds edit no-quantity lines and blank create lines", () => {
       const listing = testListingWithCount({ id: 1, name: "Line listing" });
       const unselected = testListingWithCount({
         id: 2,
@@ -157,7 +157,7 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       expect(create.statusId).toBe(null);
     });
 
-    test("builds duration warnings only for over-duration daily lines", async () => {
+    it("builds duration warnings only for over-duration daily lines", async () => {
       const daily = await createDailyTestListing({
         durationDays: 1,
         name: "Daily warning listing",
@@ -192,7 +192,7 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       expect(standardData.topWarnings).toEqual([]);
     });
 
-    test("builds daily overbook warnings with date-aware spans", async () => {
+    it("builds daily overbook warnings with date-aware spans", async () => {
       const nextDateDaily = await createDailyTestListing({
         maxAttendees: 1,
         name: "Next date daily",
@@ -255,7 +255,7 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       assertStringIncludes(spanData.topWarnings[0] ?? "", spanDaily.name);
     });
 
-    test("renders active listings plus inactive listings the attendee already books", async () => {
+    it("renders active listings plus inactive listings the attendee already books", async () => {
       const active = await createPaidListing({ name: "Active listing" });
       const inactiveBooked = await createPaidListing({
         name: "Inactive booked listing",

@@ -1,35 +1,35 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { IntlMessageFormat } from "intl-messageformat";
 import { buildReplacer } from "#shared/rebrand.ts";
 
 describe("buildReplacer", () => {
-  test("is an identity replacer when unset", () => {
+  it("is an identity replacer when unset", () => {
     expect(buildReplacer(undefined)("Foo bar")).toBe("Foo bar");
   });
 
-  test("is an identity replacer for an empty spec", () => {
+  it("is an identity replacer for an empty spec", () => {
     expect(buildReplacer("")("Foo bar")).toBe("Foo bar");
   });
 
-  test("is an identity replacer when no pair is valid", () => {
+  it("is an identity replacer when no pair is valid", () => {
     // "nopipe" has no "|", so there is nothing to replace.
     expect(buildReplacer("nopipe")("nopipe")).toBe("nopipe");
   });
 
-  test("replaces a lowercase substring with the lowercase form", () => {
+  it("replaces a lowercase substring with the lowercase form", () => {
     expect(buildReplacer("foo|bar")("foobar")).toBe("barbar");
   });
 
-  test("copies title-case capitalisation from the source", () => {
+  it("copies title-case capitalisation from the source", () => {
     expect(buildReplacer("foo|bar")("Foo")).toBe("Bar");
   });
 
-  test("matches case-insensitively but keeps each occurrence's own case", () => {
+  it("matches case-insensitively but keeps each occurrence's own case", () => {
     expect(buildReplacer("foo|bar")("Foo and foo")).toBe("Bar and bar");
   });
 
-  test("normalises the spec's replacement so the source's case wins", () => {
+  it("normalises the spec's replacement so the source's case wins", () => {
     // The replacement is written title-case in the spec, but the source
     // word's capitalisation — not the spec's — decides the output.
     const replace = buildReplacer("foo|Bar");
@@ -37,32 +37,32 @@ describe("buildReplacer", () => {
     expect(replace("Foo")).toBe("Bar");
   });
 
-  test("applies every configured pair", () => {
+  it("applies every configured pair", () => {
     expect(buildReplacer("foo|bar,baz|bee")("Foo baz")).toBe("Bar bee");
   });
 
-  test("skips blank and half-written pairs without dropping later ones", () => {
+  it("skips blank and half-written pairs without dropping later ones", () => {
     // Empty pair (",,") and a missing replacement ("baz|") are both ignored,
     // so "baz" survives untouched while "foo" is still replaced.
     expect(buildReplacer("foo|bar,,baz|")("foo baz")).toBe("bar baz");
   });
 
-  test("uses the first definition when a term is repeated", () => {
+  it("uses the first definition when a term is repeated", () => {
     expect(buildReplacer("foo|bar,foo|qux")("foo")).toBe("bar");
   });
 
-  test("prefers the longest matching term", () => {
+  it("prefers the longest matching term", () => {
     // Without longest-first ordering "foo" would match and leave "bar".
     expect(buildReplacer("foo|x,foobar|y")("foobar")).toBe("y");
   });
 
-  test("treats regex metacharacters in a term literally", () => {
+  it("treats regex metacharacters in a term literally", () => {
     const replace = buildReplacer("a.c|x");
     expect(replace("a.c")).toBe("x");
     expect(replace("abc")).toBe("abc");
   });
 
-  test("rebrands a link's label but not its href or tag markup", () => {
+  it("rebrands a link's label but not its href or tag markup", () => {
     // The visible "Attendees" is rewritten; the <a> tag and its
     // /admin/attendees href are protected so the link keeps working.
     expect(
@@ -72,7 +72,7 @@ describe("buildReplacer", () => {
     ).toBe('<a href="/admin/attendees">Guests</a>');
   });
 
-  test("leaves route examples inside <code> intact while rebranding prose", () => {
+  it("leaves route examples inside <code> intact while rebranding prose", () => {
     // The plus-separated slugs in the code example must survive verbatim even
     // though "listing" is not slash-adjacent; surrounding prose still changes.
     expect(
@@ -93,7 +93,7 @@ describe("buildReplacer", () => {
       }).format(values),
     );
 
-  test("rebrands copy inside ICU plural sub-messages", () => {
+  it("rebrands copy inside ICU plural sub-messages", () => {
     const rebranded = buildReplacer("ticket|booking")(
       "{count, plural, one {# ticket} other {# tickets}}",
     );
@@ -101,7 +101,7 @@ describe("buildReplacer", () => {
     expect(format(rebranded, { count: 3 })).toBe("3 bookings");
   });
 
-  test("never rebrands an ICU argument name, even when it matches a term", () => {
+  it("never rebrands an ICU argument name, even when it matches a term", () => {
     // The handler supplies the value under the argument's exact name, so a
     // rebrand pair like "listing|event" must not touch `{listings, …}` —
     // only the copy inside the branches.
@@ -113,7 +113,7 @@ describe("buildReplacer", () => {
     expect(format(rebranded, { listings: 3 })).toBe("Created 3 events.");
   });
 
-  test("rebrands a sub-message that is a single bare word", () => {
+  it("rebrands a sub-message that is a single bare word", () => {
     // "one {listing}" looks exactly like an argument reference, but it is
     // copy inside a plural branch and must still be rebranded.
     const rebranded = buildReplacer("listing|event")(
@@ -123,7 +123,7 @@ describe("buildReplacer", () => {
     expect(format(rebranded, { count: 2 })).toBe("events");
   });
 
-  test("rebrands select branches while keeping the selector working", () => {
+  it("rebrands select branches while keeping the selector working", () => {
     const rebranded = buildReplacer("ticket|booking")(
       "{kind, select, single {A ticket} other {Some tickets}}",
     );
@@ -131,7 +131,7 @@ describe("buildReplacer", () => {
     expect(format(rebranded, { kind: "bulk" })).toBe("Some bookings");
   });
 
-  test("keeps a plain argument intact while rebranding the copy around it", () => {
+  it("keeps a plain argument intact while rebranding the copy around it", () => {
     const rebranded = buildReplacer("attendee|guest")(
       "The attendee {attendee} checked in.",
     );
@@ -140,7 +140,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("keeps a <code> example intact when an argument splits it", () => {
+  it("keeps a <code> example intact when an argument splits it", () => {
     // The argument cuts the <code> span into two literal nodes; the second
     // half must stay protected, while the prose after the span rebrands.
     const rebranded = buildReplacer("listing|event")(
@@ -151,7 +151,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("keeps ICU apostrophe escaping working in a rebranded template", () => {
+  it("keeps ICU apostrophe escaping working in a rebranded template", () => {
     // '' is an escaped literal apostrophe; the rebranded template must keep
     // it as one, not turn it into a quote that swallows the argument.
     const rebranded = buildReplacer("listing|event")(
@@ -162,7 +162,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("keeps a tag's attributes intact when an argument splits the tag", () => {
+  it("keeps a tag's attributes intact when an argument splits the tag", () => {
     // The argument sits inside the href, cutting the <a> tag across three
     // nodes. The route in the href must survive; the link's visible label
     // and the prose after it still rebrand.
@@ -174,7 +174,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("every plural branch starts inside the same open <code> span", () => {
+  it("every plural branch starts inside the same open <code> span", () => {
     // The whole plural sits inside one <code> example. The first branch must
     // not leak state that unprotects the later branches: both keep their
     // code text verbatim, and the prose after the span still rebrands.
@@ -189,7 +189,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("a <code> opener split before its > still protects the example", () => {
+  it("a <code> opener split before its > still protects the example", () => {
     // The argument sits inside the opening tag itself, so the scanner only
     // learns the tag is <code> once its > arrives in a later node.
     const rebranded = buildReplacer("listing|event")(
@@ -200,7 +200,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("a tag split across three nodes keeps its middle part verbatim", () => {
+  it("a tag split across three nodes keeps its middle part verbatim", () => {
     // Two arguments inside one href leave a literal that is entirely inside
     // the tag — no < or > of its own — and it must not be rebranded.
     const rebranded = buildReplacer("listing|event")(
@@ -211,7 +211,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("a > inside a quoted attribute does not end the tag early", () => {
+  it("a > inside a quoted attribute does not end the tag early", () => {
     // HTML allows > in a quoted value; the whole tag, title and href alike,
     // must pass through untouched while the label and prose rebrand.
     expect(
@@ -223,7 +223,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("a quoted attribute split by an argument keeps its later > as text", () => {
+  it("a quoted attribute split by an argument keeps its later > as text", () => {
     // The argument splits the title's quoted value; the > after it is still
     // inside the quote, so the tag only ends at the real closing bracket.
     const rebranded = buildReplacer("listing|event")(
@@ -234,7 +234,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("a branch closing a <code> span does not unprotect its siblings", () => {
+  it("a branch closing a <code> span does not unprotect its siblings", () => {
     // Each branch closes the code span itself, so the copy after the close
     // rebrands inside every branch — including the later ones, which must
     // still open inside the span.
@@ -249,14 +249,14 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("the closing bracket of a split tag is markup, never copy", () => {
+  it("the closing bracket of a split tag is markup, never copy", () => {
     // With a replacement term of ">" the bracket would be rewritten if it
     // ever passed through the prose path; it must stay part of the tag.
     const rebranded = buildReplacer(">|]")('Text <b data-n="{n}">bold');
     expect(format(rebranded, { n: 1 })).toBe('Text <b data-n="1">bold');
   });
 
-  test("copy after a plural whose branches close a span uses the first branch's exit", () => {
+  it("copy after a plural whose branches close a span uses the first branch's exit", () => {
     // Every branch closes the <code> span, so the copy after the plural is
     // prose again and must rebrand.
     const rebranded = buildReplacer("listing|event")(
@@ -270,7 +270,7 @@ describe("buildReplacer", () => {
     );
   });
 
-  test("branches that disagree resolve to the first branch's exit state", () => {
+  it("branches that disagree resolve to the first branch's exit state", () => {
     // Branch "a" opens a code span it never closes; "other" opens nothing.
     // The first branch's exit carries forward, so the trailing copy stays
     // protected whichever branch the value picks.

@@ -7,7 +7,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
@@ -41,7 +41,7 @@ const isCheckedIn = async (
 };
 
 describeWithEnv("checking an attendee in", { db: true }, () => {
-  test("marks them in, then out again on a second press", async () => {
+  it("marks them in, then out again on a second press", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Ada Lovelace",
     });
@@ -57,7 +57,7 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
     expect(afterOut).toBe(false);
   });
 
-  test("returns to the roster, keeping the filter it came from", async () => {
+  it("returns to the roster, keeping the filter it came from", async () => {
     // The roster's form threads its filtered view through, so the operator
     // lands back on the list they were working through.
     const { attendee, listing } = await setupListingAndAttendee({
@@ -74,7 +74,7 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
     )(response);
   });
 
-  test("returns where the form asked when it named a page", async () => {
+  it("returns where the form asked when it named a page", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Alan Turing",
     });
@@ -91,7 +91,7 @@ describeWithEnv("checking an attendee in", { db: true }, () => {
 });
 
 describeWithEnv("adding an attendee by hand", { db: true }, () => {
-  test("adds them and lands on the roster they were added to", async () => {
+  it("adds them and lands on the roster they were added to", async () => {
     const { listing } = await setupListingAndAttendee({ name: "Existing" });
 
     const { response } = await adminFormPost(
@@ -105,7 +105,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     )(response);
   });
 
-  test("owes the email the listing collects, and no webhooks", async () => {
+  it("owes the email the listing collects, and no webhooks", async () => {
     // A hand-added attendee never gets an email from the add itself, so the
     // email flag stays up until a Re-send notification is accepted. Webhooks
     // are never owed for a hand-added attendee.
@@ -130,7 +130,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     expect(row).toEqual({ email_pending: 2, webhooks_pending: 0 });
   });
 
-  test("owes no email when the listing collects none", async () => {
+  it("owes no email when the listing collects none", async () => {
     const { listing } = await setupListingAndAttendee({ name: "Existing" });
 
     const { response } = await adminFormPost(
@@ -146,7 +146,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     expect(row).toEqual({ email_pending: 0 });
   });
 
-  test("refuses more places than the listing has left", async () => {
+  it("refuses more places than the listing has left", async () => {
     const { listing } = await setupListingAndAttendee({
       listing: { maxAttendees: 1 },
       name: "Took The Only Place",
@@ -164,7 +164,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     )(response);
   });
 
-  test("turns a form with no name away with the reason", async () => {
+  it("turns a form with no name away with the reason", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     const { response } = await adminFormPost(
@@ -179,7 +179,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     )(response);
   });
 
-  test("writes the addition in the listing's history", async () => {
+  it("writes the addition in the listing's history", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     await adminFormPost(`/admin/listing/${listing.id}/attendee`, {
@@ -193,7 +193,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
     ]);
   });
 
-  test("stores the details the listing never asked for as empty", async () => {
+  it("stores the details the listing never asked for as empty", async () => {
     const phoneOnly = await createTestListing({ fields: "phone" });
     const emailOnly = await createTestListing({ fields: "email" });
 
@@ -262,7 +262,7 @@ describeWithEnv("the days an added attendee stays", { db: true }, () => {
   ];
 
   for (const { form, listing: makeListing, name, stay } of stayCases) {
-    test(name, async () => {
+    it(name, async () => {
       const listing = await makeListing();
 
       const { response } = await adminFormPost(
@@ -293,7 +293,7 @@ describeWithEnv("the days an added attendee stays", { db: true }, () => {
 });
 
 describeWithEnv("clearing an incomplete payment", { db: true }, () => {
-  test("refuses when the attendee's payment is not incomplete", async () => {
+  it("refuses when the attendee's payment is not incomplete", async () => {
     // The free booking above paid nothing to leave incomplete, so the action
     // has nothing to clear and says so instead of deleting the row.
     const { attendee, listing } = await setupListingAndAttendee({
@@ -307,7 +307,7 @@ describeWithEnv("clearing an incomplete payment", { db: true }, () => {
     });
   });
 
-  test("removes a payment that never completed and says so", async () => {
+  it("removes a payment that never completed and says so", async () => {
     const { attendee, listing } = await stuckPaidAttendee();
 
     await expectClearOutcome(listing, attendee, {

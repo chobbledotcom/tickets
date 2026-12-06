@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
   expectFlashRedirect,
@@ -16,7 +16,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("holiday entity page", { db: true }, () => {
   describe("GET /admin/holidays/:id", () => {
-    test("shows the edit tab by default", async () => {
+    it("shows the edit tab by default", async () => {
       const holiday = await createTestHoliday({
         endDate: "2026-12-26",
         name: "Christmas",
@@ -38,7 +38,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
       );
     });
 
-    test("returns 404 for an unknown tab", async () => {
+    it("returns 404 for an unknown tab", async () => {
       const holiday = await createTestHoliday();
       const response = await adminGet(`/admin/holidays/${holiday.id}/unknown`);
       expectStatus(404)(response);
@@ -46,7 +46,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/:id/edit", () => {
-    test("shows edit form with pre-filled values", async () => {
+    it("shows edit form with pre-filled values", async () => {
       const holiday = await createTestHoliday({
         endDate: "2026-12-26",
         name: "Christmas",
@@ -65,7 +65,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("POST /admin/holidays/:id/edit", () => {
-    test("updates holiday", async () => {
+    it("updates holiday", async () => {
       const holiday = await createTestHoliday({ name: "Christmas" });
       const { response } = await adminFormPost(
         `/admin/holidays/${holiday.id}/edit`,
@@ -85,7 +85,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
       });
     });
 
-    test("shows a date-range error with submitted values", async () => {
+    it("shows a date-range error with submitted values", async () => {
       const holiday = await createTestHoliday();
       const { response } = await adminFormPost(
         `/admin/holidays/${holiday.id}/edit`,
@@ -104,7 +104,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
       );
     });
 
-    test("shows a field error on edit", async () => {
+    it("shows a field error on edit", async () => {
       const holiday = await createTestHoliday();
       const { response } = await adminFormPost(
         `/admin/holidays/${holiday.id}/edit`,
@@ -124,7 +124,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/:id/actions", () => {
-    test("shows the delete action", async () => {
+    it("shows the delete action", async () => {
       const holiday = await createTestHoliday({ name: "Christmas" });
       const response = await adminGet(`/admin/holidays/${holiday.id}/actions`);
       await expectHtmlResponse(
@@ -138,7 +138,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/:id/delete", () => {
-    test("shows delete confirmation page", async () => {
+    it("shows delete confirmation page", async () => {
       const holiday = await createTestHoliday({ name: "Christmas" });
       const response = await adminGet(`/admin/holidays/${holiday.id}/delete`);
       await expectHtmlResponse(
@@ -152,13 +152,13 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("POST /admin/holidays/:id/delete", () => {
-    test("deletes holiday with correct name confirmation", async () => {
+    it("deletes holiday with correct name confirmation", async () => {
       const holiday = await createTestHoliday({ name: "To Delete" });
       await deleteTestHoliday(holiday.id);
       expect(await records.holidays.find(holiday.id)).toBeNull();
     });
 
-    test("name confirmation is case-insensitive", async () => {
+    it("name confirmation is case-insensitive", async () => {
       const holiday = await createTestHoliday({ name: "Christmas Day" });
       const { response } = await adminFormPost(
         `/admin/holidays/${holiday.id}/delete`,

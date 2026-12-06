@@ -2,7 +2,7 @@
  *  no defaults for, a webhook in the demo, and a box whose feature is off. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { buildCreateListingResource } from "#routes/admin/listings-form.ts";
@@ -13,7 +13,7 @@ import { featureSetting, withSetting } from "#test-utils/settings.ts";
 import { createListing, listingForm, updateListing } from "./helpers.ts";
 
 describeWithEnv("listings form closed boxes", { db: true }, () => {
-  test("the use-defaults tick is saved while the site holds defaults, and refused while its box is hidden", async () => {
+  it("the use-defaults tick is saved while the site holds defaults, and refused while its box is hidden", async () => {
     const hidden = await buildCreateListingResource(
       listingForm({ useDefaults: "1" }),
       listingFormView("owner"),
@@ -28,7 +28,7 @@ describeWithEnv("listings form closed boxes", { db: true }, () => {
     ]);
   });
 
-  test("demo mode refuses a webhook address, normal mode keeps it", async () => {
+  it("demo mode refuses a webhook address, normal mode keeps it", async () => {
     const hook = "https://example.com/hook";
     const real = await createListing({ webhookUrl: hook });
     expect(real.webhookUrl).toBe(hook);
@@ -43,7 +43,7 @@ describeWithEnv("listings form closed boxes", { db: true }, () => {
     }
   });
 
-  test("a builder or logistics box is refused while its feature is off", async () => {
+  it("a builder or logistics box is refused while its feature is off", async () => {
     const refusal = t("fields.validation.unshown_field");
     await expect(createListing({ assignBuiltSite: "1" })).rejects.toThrow(
       refusal,
@@ -51,7 +51,7 @@ describeWithEnv("listings form closed boxes", { db: true }, () => {
     await expect(createListing({ usesLogistics: "" })).rejects.toThrow(refusal);
   });
 
-  test("a logistics choice is kept when the feature is on", () =>
+  it("a logistics choice is kept when the feature is on", () =>
     withSetting(featureSetting("logistics"), async () => {
       const on = await createListing({ usesLogistics: "1" });
       expect(on.usesLogistics).toBe(true);
@@ -60,7 +60,7 @@ describeWithEnv("listings form closed boxes", { db: true }, () => {
       expect(off.usesLogistics).toBe(false);
     }));
 
-  test("an edit saved while logistics is off keeps the stored logistics choice", async () => {
+  it("an edit saved while logistics is off keeps the stored logistics choice", async () => {
     const row = await withSetting(featureSetting("logistics"), () =>
       createListing({ usesLogistics: "1" }),
     );

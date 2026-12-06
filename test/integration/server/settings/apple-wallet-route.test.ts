@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { unzipSync } from "fflate";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
 import { getHeader } from "#test-utils/assertions.ts";
@@ -55,17 +55,17 @@ const setWalletEnvVars = () =>
   });
 
 describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
-  test("returns 404 when Apple Wallet is not configured", async () => {
+  it("returns 404 when Apple Wallet is not configured", async () => {
     const token = await walletAliceToken();
     await expectWalletPass404(`/wallet/${token}.pkpass`);
   });
 
-  test("returns 404 for invalid token", async () => {
+  it("returns 404 for invalid token", async () => {
     await configureAppleWallet();
     await expectWalletPass404("/wallet/nonexistent-token.pkpass");
   });
 
-  test("returns 404 for orphaned attendee with no listing links", async () => {
+  it("returns 404 for orphaned attendee with no listing links", async () => {
     await configureAppleWallet();
     const { token } = await attendeeWithoutBookings(
       "Orphan",
@@ -74,30 +74,30 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     await expectWalletPass404(`/wallet/${token}.pkpass`);
   });
 
-  test("returns 404 for multi-token request", async () => {
+  it("returns 404 for multi-token request", async () => {
     await configureAppleWallet();
     await expectMultiTokenPass404(
       (first, second) => `/wallet/${first}+${second}.pkpass`,
     );
   });
 
-  test("returns 404 without .pkpass extension", async () => {
+  it("returns 404 without .pkpass extension", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     await expectWalletPass404(`/wallet/${token}`);
   });
 
-  test("returns pkpass with correct content type", async () => {
+  it("returns pkpass with correct content type", async () => {
     await configureAppleWallet();
     await expectValidPkpassForNewAttendee();
   });
 
-  test("returns pkpass with cache-control headers", async () => {
+  it("returns pkpass with cache-control headers", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const response = await fetchPkpassResponse(token);
     expectWalletCacheControl(response);
   });
 
-  test("returns pkpass with inline content-disposition for iOS compatibility", async () => {
+  it("returns pkpass with inline content-disposition for iOS compatibility", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const response = await fetchPkpassResponse(token);
     const disposition = getHeader(response, "Content-Disposition");
@@ -105,7 +105,7 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     assertStringIncludes(disposition, "ticket.pkpass");
   });
 
-  test("returns pkpass with Content-Length header for iOS compatibility", async () => {
+  it("returns pkpass with Content-Length header for iOS compatibility", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const response = await fetchPkpassResponse(token);
     const contentLength = response.headers.get("Content-Length");
@@ -114,7 +114,7 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     expect(Number(contentLength)).toBe(body.byteLength);
   });
 
-  test("pkpass is a valid ZIP containing pass.json, manifest.json, and signature", async () => {
+  it("pkpass is a valid ZIP containing pass.json, manifest.json, and signature", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const response = await fetchPkpassResponse(token);
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -125,7 +125,7 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     );
   });
 
-  test("pass.json contains correct listing data", async () => {
+  it("pass.json contains correct listing data", async () => {
     await configureAppleWallet();
     const { listing, token } = await createTestAttendeeWithToken(
       "Alice",
@@ -141,7 +141,7 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     expect(passJson.eventTicket.primaryFields[0].value).toBe(listing.name);
   });
 
-  test("pass.json includes webServiceURL and authenticationToken for auto-updates", async () => {
+  it("pass.json includes webServiceURL and authenticationToken for auto-updates", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const passJson = await parsePkpassJson(token);
     expect(passJson.webServiceURL).toBe("https://localhost");
@@ -149,12 +149,12 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     expect(passJson.authenticationToken.length).toBeGreaterThanOrEqual(16);
   });
 
-  test("returns null for non-GET methods", async () => {
+  it("returns null for non-GET methods", async () => {
     const { routeWallet } = await import("#routes/wallet/index.ts");
     await expectPassRouteIgnoresNonGet(routeWallet, "/wallet/some-token");
   });
 
-  test("wallet route works with env var config", async () => {
+  it("wallet route works with env var config", async () => {
     using _env = setWalletEnvVars();
     const { token } = await expectValidPkpassForNewAttendee();
 
@@ -165,13 +165,13 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
 });
 
 describeWithEnv("ticket view wallet link", { db: true }, () => {
-  test("does not show wallet link when Apple Wallet is not configured", async () => {
+  it("does not show wallet link when Apple Wallet is not configured", async () => {
     const token = await walletAliceToken();
     const body = await fetchWalletTicketBody(token);
     expectOmitsAll(body, ["wallet-link", "Apple Wallet"]);
   });
 
-  test("shows wallet link when Apple Wallet is configured", async () => {
+  it("shows wallet link when Apple Wallet is configured", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const body = await fetchWalletTicketBody(token);
     assertStringIncludes(body, "wallet-link");
@@ -179,7 +179,7 @@ describeWithEnv("ticket view wallet link", { db: true }, () => {
     assertStringIncludes(body, `/wallet/${token}.pkpass`);
   });
 
-  test("ticket view shows wallet link with env var config", async () => {
+  it("ticket view shows wallet link with env var config", async () => {
     using _env = setWalletEnvVars();
     const token = await walletAliceToken();
     const body = await fetchWalletTicketBody(token);

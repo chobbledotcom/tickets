@@ -10,7 +10,7 @@
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   expectHtmlResponse,
@@ -37,7 +37,7 @@ const DAILY = {
 
 describeWithEnv("listings type filter", { db: true }, () => {
   describe("admin listings dashboard", () => {
-    test("filters the listing table to purchase-only listings", async () => {
+    it("filters the listing table to purchase-only listings", async () => {
       const standard = await createTestListing({ name: "Standard One" });
       const merch = await createTestListing({
         name: "Merch",
@@ -50,7 +50,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       assertStringIncludes(html, "No check-in");
     });
 
-    test("treats an unknown type as 'all'", async () => {
+    it("treats an unknown type as 'all'", async () => {
       const standard = await createTestListing({ name: "Standard One" });
       const daily = await createTestListing({ name: "Daily One", ...DAILY });
       const response = await adminGet("/admin?type=bogus");
@@ -66,7 +66,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
     // wording link and dropping the wording altogether leave the very same rows
     // on the page. The mirror claim — a kind link keeping the chosen wording —
     // is told by the story, which narrows twice and reads what is left.
-    test("a wording link keeps the chosen listing type", async () => {
+    it("a wording link keeps the chosen listing type", async () => {
       const daily = await createTestListing({ name: "Daily Hard", ...DAILY });
       const difficulty = await createTestAttributeWithOptions("Difficulty", [
         "Easy",
@@ -106,7 +106,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       optionId: number,
     ): string => `${path}?attribute_${attributeId}=${optionId}`;
 
-    test("filters listings by selected listing attribute", async () => {
+    it("filters listings by selected listing attribute", async () => {
       const { shown, hidden, difficulty } = await setupFilteredPair([
         "Shown",
         "Hidden",
@@ -121,7 +121,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       assert(!html.includes(`href="/admin/listing/${hidden.id}"`));
     });
 
-    test("CSV export link carries the active attribute filter", async () => {
+    it("CSV export link carries the active attribute filter", async () => {
       const listing = await createTestListing({ name: "Filtered CSV" });
       const difficulty = await createTestAttributeWithOptions("Difficulty", [
         "Easy",
@@ -138,7 +138,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       assertStringIncludes(html, `href="/admin/listings/csv?${filterParam}"`);
     });
 
-    test("CSV export respects attribute filter", async () => {
+    it("CSV export respects attribute filter", async () => {
       const { difficulty } = await setupFilteredPair([
         "CSV Shown",
         "CSV Hidden",
@@ -163,7 +163,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       await enablePublicSite();
     });
 
-    test("shows selected listing attributes on listing cards", async () => {
+    it("shows selected listing attributes on listing cards", async () => {
       const listing = await createTestListing({ name: "Attribute Card" });
       const difficulty = await createTestAttributeWithOptions("Difficulty", [
         "Easy",
@@ -181,7 +181,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       assert(!html.includes("Showing:"));
     });
 
-    test("shows selected listing attributes on a single ticket page", async () => {
+    it("shows selected listing attributes on a single ticket page", async () => {
       const listing = await createTestListing({ name: "Ticket Attribute" });
       const difficulty = await createTestAttributeWithOptions("Difficulty", [
         "Easy",
@@ -198,7 +198,7 @@ describeWithEnv("listings type filter", { db: true }, () => {
       );
     });
 
-    test("shows each listing's attributes on a multi-listing ticket page", async () => {
+    it("shows each listing's attributes on a multi-listing ticket page", async () => {
       const listing1 = await createTestListing({ name: "Multi Attribute One" });
       const listing2 = await createTestListing({ name: "Multi Attribute Two" });
       const format = await createTestAttributeWithOptions("Format", [

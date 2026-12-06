@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,7 +31,7 @@ describeWithEnv("catalog import refusal messages", { db: true }, () => {
     return decodeURIComponent(flash);
   };
 
-  test("a customisable-days and pay-more clash is explained, not a server error", async () => {
+  it("a customisable-days and pay-more clash is explained, not a server error", async () => {
     const flash = await importAndReadFlash({
       kind: "listing",
       listing: {
@@ -51,7 +51,7 @@ describeWithEnv("catalog import refusal messages", { db: true }, () => {
     assertStringIncludes(flash, t("error.customisable_days_with_pay_more"));
   });
 
-  test("a group type clash is explained, not a server error", async () => {
+  it("a group type clash is explained, not a server error", async () => {
     const group = await createTestGroup({ name: "Import Type Group" });
     await createTestListing({
       groupId: group.id,

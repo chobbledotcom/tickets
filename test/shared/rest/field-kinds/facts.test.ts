@@ -1,7 +1,7 @@
 /** The record of each field kind, read entry by entry. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
 import type { FieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_DURATION_DAYS } from "#types";
@@ -60,7 +60,7 @@ const requiredText = plain(TEXT, {
 });
 
 describe("FIELD_KINDS", () => {
-  test("each entry answers its own facts", () => {
+  it("each entry answers its own facts", () => {
     expect(Object.fromEntries(ENTRIES.map(factsOf))).toEqual({
       contactFields: plain(
         { form: "contact_fields" },
@@ -180,7 +180,7 @@ describe("FIELD_KINDS", () => {
     });
   });
 
-  test("a new weekday list does not share the declared array", () => {
+  it("a new weekday list does not share the declared array", () => {
     const declared = ["monday"];
     const box = boxOf("weekdays", { default: declared });
     expect(FIELD_KINDS.weekdays.newRow(box)).not.toBe(declared);

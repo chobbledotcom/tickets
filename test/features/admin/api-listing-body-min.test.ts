@@ -5,7 +5,7 @@
  *  api-listing-body suite to keep both under the ~400-line target. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bodyToCreateInput,
   bodyToUpdateInput,
@@ -15,7 +15,7 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 
 describeWithEnv("Admin API - listing min_quantity", { db: true }, () => {
   describe("bodyToCreateInput", () => {
-    test("omits the field when the body is absent", async () => {
+    it("omits the field when the body is absent", async () => {
       // Absent means the stored default of 1 applies at insert; mapping a
       // key here would freeze today's default into every API create.
       const result = await bodyToCreateInput({
@@ -29,7 +29,7 @@ describeWithEnv("Admin API - listing min_quantity", { db: true }, () => {
   });
 
   describe("bodyToUpdateInput", () => {
-    test("keeps the stored value when the body omits it", async () => {
+    it("keeps the stored value when the body omits it", async () => {
       const existing = testListingWithCount({
         maxAttendees: 10,
         minQuantity: 3,
@@ -42,7 +42,7 @@ describeWithEnv("Admin API - listing min_quantity", { db: true }, () => {
       if (result.ok) expect(result.value.minQuantity).toBe(3);
     });
 
-    test("maps a submitted value over the stored one", async () => {
+    it("maps a submitted value over the stored one", async () => {
       const existing = testListingWithCount({
         maxAttendees: 10,
         maxQuantity: 5,

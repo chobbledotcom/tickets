@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import { columnOrThrow } from "#shared/tables/definition.ts";
@@ -32,7 +32,7 @@ const rawValue = (key: AttendeeColumnKey, row: AttendeeTableRow): unknown => {
 };
 
 attendeeTableSuite(() => {
-  test("renders only specified columns in template order", () => {
+  it("renders only specified columns in template order", () => {
     const html = render(
       makeOpts({
         columnLayout: attendeeTable.layout.parse(
@@ -44,13 +44,13 @@ attendeeTableSuite(() => {
     expect(headersOf(html)).toEqual(["Name", "Qty", "Ordered"]);
   });
 
-  test("rejects an invalid template before rendering", () => {
+  it("rejects an invalid template before rendering", () => {
     expect(() => attendeeTable.layout.parse("{{invalid_column}}")).toThrow(
       'Unknown column "invalid_column"',
     );
   });
 
-  test("hides a data-dependent template column with no data", () => {
+  it("hides a data-dependent template column with no data", () => {
     const attendee = testAttendee({ email: "" });
     const html = render(
       makeOpts({
@@ -64,7 +64,7 @@ attendeeTableSuite(() => {
     assert(!html.includes("<th>Email</th>"));
   });
 
-  test("reorders columns as specified", () => {
+  it("reorders columns as specified", () => {
     const attendee = testAttendee({ email: "a@b.com" });
     const html = render(
       makeOpts({
@@ -78,7 +78,7 @@ attendeeTableSuite(() => {
     expect(headersOf(html)).toEqual(["Qty", "Name", "Email"]);
   });
 
-  test("applies a date filter to Registered", () => {
+  it("applies a date filter to Registered", () => {
     const attendee = testAttendee({ created: "2026-04-10T14:00:00Z" });
     const html = render(
       makeOpts({
@@ -92,7 +92,7 @@ attendeeTableSuite(() => {
     assertStringIncludes(html, "April 10, 2026");
   });
 
-  test("renders the complete default Registered format", () => {
+  it("renders the complete default Registered format", () => {
     const attendee = testAttendee({ created: "2026-04-10T14:00:00Z" });
     const html = render(
       makeOpts({
@@ -105,7 +105,7 @@ attendeeTableSuite(() => {
     assert(!html.includes("April 10, 2026"));
   });
 
-  test("keeps the attendee link when a name filter is present", () => {
+  it("keeps the attendee link when a name filter is present", () => {
     const attendee = testAttendee({ id: 7, name: "Jane" });
     const html = render(
       makeOpts({
@@ -119,7 +119,7 @@ attendeeTableSuite(() => {
     assert(!html.includes(">JANE<"));
   });
 
-  test("keeps the attendee quantity when a filter is present", () => {
+  it("keeps the attendee quantity when a filter is present", () => {
     const attendee = testAttendee({ quantity: 3 });
     const html = render(
       makeOpts({
@@ -133,7 +133,7 @@ attendeeTableSuite(() => {
     assert(!html.includes('<td class="col-quantity">5</td>'));
   });
 
-  test("returns raw attendee values for Liquid filters", () => {
+  it("returns raw attendee values for Liquid filters", () => {
     const row = makeRow({
       attendee: testAttendee({
         date: "2026-04-10",

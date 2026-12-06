@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   auditEquivalentMutants,
   type EquivalentAuditDeps,
@@ -23,7 +23,7 @@ const auditWithPassingGates = (
   );
 
 describe("the audit's distinguishing-input phase", () => {
-  test("prunes an unconfirmed record when a direct test kills its mutant", async () => {
+  it("prunes an unconfirmed record when a direct test kills its mutant", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(state.sourceFile, `${source}// Source edit.\n`);
@@ -59,7 +59,7 @@ describe("the audit's distinguishing-input phase", () => {
     );
   });
 
-  test("keeps an entry the distinguishing tests do not kill", async () => {
+  it("keeps an entry the distinguishing tests do not kill", async () => {
     const state = await setup();
     using _dir = state.dir;
     const originalIgnore = await Deno.readTextFile(state.ignoreFile);
@@ -77,7 +77,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(await Deno.readTextFile(state.ignoreFile)).toBe(originalIgnore);
   });
 
-  test("does not run direct tests for a mutant that fails lint", async () => {
+  it("does not run direct tests for a mutant that fails lint", async () => {
     const state = await setup();
     using _dir = state.dir;
     let lintCalls = 0;

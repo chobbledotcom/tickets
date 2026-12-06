@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
@@ -31,7 +31,7 @@ describeWithEnv(
       `/admin/built-sites/${id}/support-message`;
 
     describe("the Support message tab", () => {
-      test("loads the markdown editor with the current value", async () => {
+      it("loads the markdown editor with the current value", async () => {
         const site = await createTestBuiltSite({
           hostingId: "8100",
           name: "Reader Site",
@@ -43,7 +43,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, "Support message", "# Ask us");
       });
 
-      test("renders the editor with an empty value when none is set", async () => {
+      it("renders the editor with an empty value when none is set", async () => {
         const site = await createTestBuiltSite({
           hostingId: "8101",
           name: "Empty Site",
@@ -61,7 +61,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows the read error on the panel on Bunny failure", async () => {
+      it("shows the read error on the panel on Bunny failure", async () => {
         const site = await createTestBuiltSite({
           hostingId: "8102",
           name: "Failure Site",
@@ -80,7 +80,7 @@ describeWithEnv(
         );
       });
 
-      test("resolves the stashed draft's img#N reference on the read-only panel", async () => {
+      it("resolves the stashed draft's img#N reference on the read-only panel", async () => {
         const site = await createTestBuiltSite({
           hostingId: "8104",
           name: "Draft Site",
@@ -112,7 +112,7 @@ describeWithEnv(
         assert(!html.includes("img#"));
       });
 
-      test("renders the current message as Markdown when read-only", async () => {
+      it("renders the current message as Markdown when read-only", async () => {
         const site = await createTestBuiltSite({
           hostingId: "8103",
           name: "Read-only Site",
@@ -130,7 +130,7 @@ describeWithEnv(
         assert(!html.includes('name="supportMessage"'));
       });
 
-      test("opens the tab for a Deno-hosted site too", async () => {
+      it("opens the tab for a Deno-hosted site too", async () => {
         const site = await createTestBuiltSite({
           hostingId: "app-9",
           hostingProvider: "deno",

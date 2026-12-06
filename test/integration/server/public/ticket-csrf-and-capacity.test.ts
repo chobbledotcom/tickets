@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { twoListingsAttendees } from "#test/integration/server/attendee-read-helpers.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
@@ -18,7 +18,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("routes/public.ts (ticket CSRF)", () => {
-      test("ticket POST rejects invalid CSRF token", async () => {
+      it("ticket POST rejects invalid CSRF token", async () => {
         const [listing1, listing2] = await createListingPair(
           { maxAttendees: 50, name: "Multi Csrf 1" },
           { maxAttendees: 50, name: "Multi Csrf 2" },
@@ -36,7 +36,7 @@ describeWithEnv(
     });
 
     describe("routes/public.ts (withPaymentProvider onMissing path)", () => {
-      test("shows payment not configured error for ticket when no provider", async () => {
+      it("shows payment not configured error for ticket when no provider", async () => {
         await setupStripe();
 
         const [listing1, listing2] = await createListingPair(
@@ -70,7 +70,7 @@ describeWithEnv(
     });
 
     describe("POST ticket capacity check via atomic create", () => {
-      test("shows error for free ticket when atomic create fails", async () => {
+      it("shows error for free ticket when atomic create fails", async () => {
         const [listing1, listing2] = await createListingPair(
           { maxAttendees: 50, name: "Multi Free Atomic 1" },
           { maxAttendees: 50, name: "Multi Free Atomic 2" },
@@ -105,7 +105,7 @@ describeWithEnv(
     });
 
     describe("routes/public.ts (ticket quantity field missing from form)", () => {
-      test("defaults to 0 when quantity field is absent from ticket form", async () => {
+      it("defaults to 0 when quantity field is absent from ticket form", async () => {
         const [listing1, listing2] = await createListingPair(
           { maxAttendees: 50, maxQuantity: 5, name: "Multi Nofield 1" },
           { maxAttendees: 50, maxQuantity: 5, name: "Multi Nofield 2" },
@@ -133,7 +133,7 @@ describeWithEnv(
     });
 
     describe("routes/public.ts (withPaymentProvider onMissing ticket)", () => {
-      test("shows payment not configured error when provider returns null for ticket", async () => {
+      it("shows payment not configured error when provider returns null for ticket", async () => {
         await setupStripe();
 
         const [listing1, listing2] = await createListingPair(

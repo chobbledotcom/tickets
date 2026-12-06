@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { getDb } from "#db/client.ts";
 import maintenanceMigration from "#db/migrations/2026-07-18_maintenance_tasks.ts";
@@ -34,7 +34,7 @@ describeWithEnv(
   "db > migrations > scheduled maintenance tasks",
   { db: true },
   () => {
-    test("declares its id, description, and schema requirements", () => {
+    it("declares its id, description, and schema requirements", () => {
       const migration = maintenanceMigration(context);
       expect(migration.id).toBe("2026-07-18_maintenance_tasks");
       expect(migration.description).toBe(
@@ -47,7 +47,7 @@ describeWithEnv(
       });
     });
 
-    test("moves old due times and removes every old marker", async () => {
+    it("moves old due times and removes every old marker", async () => {
       await getDb().batch(
         [
           sql`DROP TABLE maintenance_tasks`,
@@ -82,7 +82,7 @@ describeWithEnv(
       expect(markers.rows).toEqual([]);
     });
 
-    test("uses database migration time when old markers are invalid", async () => {
+    it("uses database migration time when old markers are invalid", async () => {
       using _time = new FakeTime(1_800_000_000_000);
       await getDb().batch(
         [
@@ -104,7 +104,7 @@ describeWithEnv(
       ]);
     });
 
-    test("adds a revision fence to existing built sites", async () => {
+    it("adds a revision fence to existing built sites", async () => {
       await getDb().execute(sql`DROP TABLE maintenance_tasks`);
       await runMigration();
 
@@ -117,7 +117,7 @@ describeWithEnv(
       );
     });
 
-    test("does not reschedule a backfill that was already complete", async () => {
+    it("does not reschedule a backfill that was already complete", async () => {
       await getDb().batch(
         [
           sql`DROP TABLE maintenance_tasks`,

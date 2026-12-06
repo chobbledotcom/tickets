@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -20,7 +20,7 @@ describeRecord(
   "Logistics agent",
   "Logistics agent name",
   () => {
-    test("creates an agent and logs it with the agent name", async () => {
+    it("creates an agent and logs it with the agent name", async () => {
       expect(await logisticsAgentRecord.create({ name: "Van 1" })).toEqual({
         kind: "written",
         row: { id: 1, name: "Van 1" },
@@ -30,7 +30,7 @@ describeRecord(
       ]);
     });
 
-    test("deletes an agent and clears every booking and user link to it", async () => {
+    it("deletes an agent and clears every booking and user link to it", async () => {
       const agent = await records.logistics_agents.insert({ name: "Van 2" });
       const listing = await createTestListing({ name: "Delivery" });
       await createAttendeeOn(listing, "Ann", "ann@example.com");

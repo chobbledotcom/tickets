@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import {
@@ -22,7 +22,7 @@ const expectSquareLocationAbsent = async (): Promise<void> => {
 };
 
 describeWithEnv("writeRawBatch", { db: true }, () => {
-  test("persists multiple settings in one batch and mirrors the cache", async () => {
+  it("persists multiple settings in one batch and mirrors the cache", async () => {
     await writeRawBatch([
       [CONFIG_KEYS.SQUARE_LOCATION_ID, "loc_test"],
       [CONFIG_KEYS.SUMUP_MERCHANT_CODE, "mc_test"],
@@ -42,13 +42,13 @@ describeWithEnv("writeRawBatch", { db: true }, () => {
     expect(settings.sumup.merchantCode).toBe("mc_test");
   });
 
-  test("throws on an empty batch", async () => {
+  it("throws on an empty batch", async () => {
     await expect(writeRawBatch([])).rejects.toThrow(
       "Cannot write an empty settings batch",
     );
   });
 
-  test("marks every key loaded so getCachedRaw reads succeed", async () => {
+  it("marks every key loaded so getCachedRaw reads succeed", async () => {
     await writeRawBatch([
       [CONFIG_KEYS.SQUARE_LOCATION_ID, "loc_a"],
       [CONFIG_KEYS.SUMUP_MERCHANT_CODE, "mc_a"],
@@ -59,7 +59,7 @@ describeWithEnv("writeRawBatch", { db: true }, () => {
 });
 
 describeWithEnv("writeRaw", { db: true }, () => {
-  test("persists a setting and mirrors the cache", async () => {
+  it("persists a setting and mirrors the cache", async () => {
     await writeRaw(CONFIG_KEYS.SQUARE_LOCATION_ID, "loc_single");
     expect(settings.getCachedRaw(CONFIG_KEYS.SQUARE_LOCATION_ID)).toBe(
       "loc_single",
@@ -69,7 +69,7 @@ describeWithEnv("writeRaw", { db: true }, () => {
     expect(settings.square.locationId).toBe("loc_single");
   });
 
-  test("registers audit-loaded keys", async () => {
+  it("registers audit-loaded keys", async () => {
     await withRequestContext(async () => {
       await writeRaw(CONFIG_KEYS.SQUARE_LOCATION_ID, "audit_one");
       await writeRawBatch([[CONFIG_KEYS.SUMUP_MERCHANT_CODE, "audit_two"]]);
@@ -79,13 +79,13 @@ describeWithEnv("writeRaw", { db: true }, () => {
     });
   });
 
-  test("writeOrDelete persists an empty value by deleting the row", async () => {
+  it("writeOrDelete persists an empty value by deleting the row", async () => {
     await writeRaw(CONFIG_KEYS.SQUARE_LOCATION_ID, "del_target");
     await writeOrDelete(CONFIG_KEYS.SQUARE_LOCATION_ID, "");
     await expectSquareLocationAbsent();
   });
 
-  test("written keys are not refilled later in the same request", async () => {
+  it("written keys are not refilled later in the same request", async () => {
     settings.invalidateCache();
     await withRequestContext(async () => {
       await settings.loadKeys([CONFIG_KEYS.PAYMENT_PROVIDER]);
@@ -118,7 +118,7 @@ describeWithEnv("writeRaw", { db: true }, () => {
 });
 
 describeWithEnv("deleteRaw", { db: true }, () => {
-  test("deletes a setting and clears it from the cache", async () => {
+  it("deletes a setting and clears it from the cache", async () => {
     await writeRaw(CONFIG_KEYS.SQUARE_LOCATION_ID, "loc_del");
     expect(settings.getCachedRaw(CONFIG_KEYS.SQUARE_LOCATION_ID)).toBe(
       "loc_del",
@@ -129,7 +129,7 @@ describeWithEnv("deleteRaw", { db: true }, () => {
 });
 
 describeWithEnv("settings write audit", { db: true }, () => {
-  test("writeRaw marks the key loaded so snap() audit passes", async () => {
+  it("writeRaw marks the key loaded so snap() audit passes", async () => {
     await withRequestContext(async () => {
       await writeRaw(CONFIG_KEYS.SQUARE_LOCATION_ID, "audit_snap");
       settings.square.locationId;
@@ -137,7 +137,7 @@ describeWithEnv("settings write audit", { db: true }, () => {
     });
   });
 
-  test("writeRawBatch marks every key loaded so snap() audit passes", async () => {
+  it("writeRawBatch marks every key loaded so snap() audit passes", async () => {
     await withRequestContext(async () => {
       await writeRawBatch([
         [CONFIG_KEYS.SQUARE_LOCATION_ID, "audit_batch"],

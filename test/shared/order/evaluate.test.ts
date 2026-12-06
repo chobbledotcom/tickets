@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   listingOption,
   type OrderOption,
@@ -26,7 +26,7 @@ const judgeTwoListings = (
   );
 
 describe("listingOption", () => {
-  test("books the listing's minimum as its units under its own key", () => {
+  it("books the listing's minimum as its units under its own key", () => {
     const built = listingOption(
       {
         id: 5,
@@ -43,7 +43,7 @@ describe("listingOption", () => {
     expect([...built.unitsByListingId]).toEqual([[5, 3]]);
   });
 
-  test("a daily listing needs a date; bookability passes through", () => {
+  it("a daily listing needs a date; bookability passes through", () => {
     const built = listingOption(
       {
         id: 5,
@@ -59,7 +59,7 @@ describe("listingOption", () => {
 });
 
 describe("packageOption", () => {
-  test("books every member at its per-package quantity, defaulting to 1", () => {
+  it("books every member at its per-package quantity, defaulting to 1", () => {
     const built = packageOption(
       { id: 7, name: "Party Bundle" },
       [
@@ -78,7 +78,7 @@ describe("packageOption", () => {
     ]);
   });
 
-  test("needs a date when any member is daily", () => {
+  it("needs a date when any member is daily", () => {
     const built = packageOption(
       { id: 7, name: "Party Bundle" },
       [
@@ -93,7 +93,7 @@ describe("packageOption", () => {
 });
 
 describe("evaluateOrder — plain availability", () => {
-  test("options fit when pools cover them, including an exact fit", () => {
+  it("options fit when pools cover them, including an exact fit", () => {
     const states = judgeTwoListings([1, 5], []);
     expect(kindsOf(states)).toEqual({
       "listing:1": "available",
@@ -101,7 +101,7 @@ describe("evaluateOrder — plain availability", () => {
     });
   });
 
-  test("a listing absent from every pool is unlimited", () => {
+  it("a listing absent from every pool is unlimited", () => {
     const states = evaluateOrder(
       [option("listing:9", [[9, 4]])],
       pools(),
@@ -111,7 +111,7 @@ describe("evaluateOrder — plain availability", () => {
     expect(states.get("listing:9")).toEqual({ kind: "available" });
   });
 
-  test("an option that never fits today is unavailable, not blocked", () => {
+  it("an option that never fits today is unavailable, not blocked", () => {
     const states = evaluateOrder(
       [option("listing:1", [[1, 1]])],
       pools({ remainingByListingId: new Map([[1, 0]]) }),
@@ -121,7 +121,7 @@ describe("evaluateOrder — plain availability", () => {
     expect(states.get("listing:1")).toEqual({ kind: "unavailable" });
   });
 
-  test("an option that is not bookable alone is unavailable despite stock", () => {
+  it("an option that is not bookable alone is unavailable despite stock", () => {
     const states = evaluateOrder(
       [option("listing:1", [[1, 1]], { bookableAlone: false })],
       pools({ remainingByListingId: new Map([[1, 5]]) }),
@@ -131,7 +131,7 @@ describe("evaluateOrder — plain availability", () => {
     expect(states.get("listing:1")).toEqual({ kind: "unavailable" });
   });
 
-  test("a selected listing commits its minimum, not one unit", () => {
+  it("a selected listing commits its minimum, not one unit", () => {
     // The Continue prefill opens the booking page at each selected listing's
     // minimum, so the gallery must judge the cart the visitor actually gets:
     // a 3-minimum listing leaves none of the shared pool for the next
@@ -171,7 +171,7 @@ describe("evaluateOrder — plain availability", () => {
 });
 
 describe("evaluateOrder — dates", () => {
-  test("a date-needing option waits for a date, then is judged", () => {
+  it("a date-needing option waits for a date, then is judged", () => {
     const daily = option("listing:1", [[1, 1]], { needsDate: true });
     const poolset = pools({ remainingByListingId: new Map([[1, 0]]) });
     expect(evaluateOrder([daily], poolset, [], false).get("listing:1")).toEqual(
@@ -205,14 +205,14 @@ describe("evaluateOrder — selections and cart order", () => {
     kind: "blocked",
   };
 
-  test("a selected option reports selected", () => {
+  it("a selected option reports selected", () => {
     const states = judgeOnePool([option("listing:1", [[1, 1]])], 1, [
       "listing:1",
     ]);
     expect(states.get("listing:1")).toEqual({ kind: "selected" });
   });
 
-  test("unknown selected keys are ignored", () => {
+  it("unknown selected keys are ignored", () => {
     const states = judgeOnePool([option("listing:1", [[1, 1]])], 1, [
       "listing:999",
     ]);
@@ -220,7 +220,7 @@ describe("evaluateOrder — selections and cart order", () => {
     expect(states.size).toBe(1);
   });
 
-  test("an earlier selection blocks a later option and is named", () => {
+  it("an earlier selection blocks a later option and is named", () => {
     const states = judgeOnePool(
       [bundle("package:7", "Party Bundle"), option("listing:1", [[1, 1]])],
       1,
@@ -230,7 +230,7 @@ describe("evaluateOrder — selections and cart order", () => {
     expect(states.get("listing:1")).toEqual(blockedByParty);
   });
 
-  test("overlap alone is no conflict — both paths book while stock covers them", () => {
+  it("overlap alone is no conflict — both paths book while stock covers them", () => {
     // Two bundles and the listing's own card all book listing 1. With three
     // units left, selecting two paths still leaves the third available.
     const states = judgeOnePool(
@@ -249,7 +249,7 @@ describe("evaluateOrder — selections and cart order", () => {
     });
   });
 
-  test("blocking names the earliest committed selection on the short pool", () => {
+  it("blocking names the earliest committed selection on the short pool", () => {
     const states = judgeOnePool(
       [
         bundle("package:7", "Party Bundle"),
@@ -262,7 +262,7 @@ describe("evaluateOrder — selections and cart order", () => {
     expect(states.get("package:8")).toEqual(blockedByParty);
   });
 
-  test("a selection that no longer fits still counts against the cart", () => {
+  it("a selection that no longer fits still counts against the cart", () => {
     // Both selections claim the single unit: the booking page is the
     // authority, so both stay selected and later options see the full demand.
     const states = judgeOnePool(
@@ -278,7 +278,7 @@ describe("evaluateOrder — selections and cart order", () => {
     expect(states.get("package:8")).toEqual(blockedByParty);
   });
 
-  test("a selection that cannot book alone holds no capacity", () => {
+  it("a selection that cannot book alone holds no capacity", () => {
     const states = judgeOnePool(
       [
         option("package:7", [[1, 1]], { bookableAlone: false }),
@@ -291,14 +291,14 @@ describe("evaluateOrder — selections and cart order", () => {
     expect(states.get("listing:1")).toEqual({ kind: "available" });
   });
 
-  test("a selection leaves unrelated pools exactly as they were", () => {
+  it("a selection leaves unrelated pools exactly as they were", () => {
     // Listing 2's pool is empty from the start; committing listing 1's demand
     // must not disturb it — it stays plainly unavailable, never "available".
     const states = judgeTwoListings([5, 0], ["listing:1"]);
     expect(states.get("listing:2")).toEqual({ kind: "unavailable" });
   });
 
-  test("a date-needing selection holds nothing until a date is chosen", () => {
+  it("a date-needing selection holds nothing until a date is chosen", () => {
     const options = [
       option("package:7", [[1, 1]], { name: "Party Bundle", needsDate: true }),
       option("listing:1", [[1, 1]]),
@@ -323,7 +323,7 @@ describe("evaluateOrder — group pools", () => {
       remainingByGroupId: new Map([[9, 1]]),
     });
 
-  test("a package's demand on a shared group pool sums across its members", () => {
+  it("a package's demand on a shared group pool sums across its members", () => {
     // One package books both members, so its summed demand (2) can never fit.
     const states = evaluateOrder(
       [
@@ -339,7 +339,7 @@ describe("evaluateOrder — group pools", () => {
     expect(states.get("package:7")).toEqual({ kind: "unavailable" });
   });
 
-  test("group pool contention blocks across different listings", () => {
+  it("group pool contention blocks across different listings", () => {
     const states = evaluateOrder(
       [
         option("listing:1", [[1, 1]], { name: "Morning Slot" }),
@@ -356,7 +356,7 @@ describe("evaluateOrder — group pools", () => {
     });
   });
 
-  test("a listing in several groups must fit them all", () => {
+  it("a listing in several groups must fit them all", () => {
     const states = evaluateOrder(
       [option("listing:1", [[1, 1]])],
       pools({

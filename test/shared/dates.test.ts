@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   addDays,
   addMonthsIso,
@@ -18,79 +18,79 @@ import { useSetting } from "#test-utils/settings.ts";
 describe("dates", () => {
   useSetting({ timezone: "UTC" });
   describe("addDays", () => {
-    test("adds positive days to a date", () => {
+    it("adds positive days to a date", () => {
       expect(addDays(testDate("2026-01-01"), 5)).toBe("2026-01-06");
     });
 
-    test("adds zero days returns same date", () => {
+    it("adds zero days returns same date", () => {
       expect(addDays(testDate("2026-06-15"), 0)).toBe("2026-06-15");
     });
 
-    test("handles month boundary", () => {
+    it("handles month boundary", () => {
       expect(addDays(testDate("2026-01-30"), 3)).toBe("2026-02-02");
     });
 
-    test("handles year boundary", () => {
+    it("handles year boundary", () => {
       expect(addDays(testDate("2026-12-30"), 5)).toBe("2027-01-04");
     });
 
-    test("handles large number of days", () => {
+    it("handles large number of days", () => {
       expect(addDays(testDate("2026-01-01"), 365)).toBe("2027-01-01");
     });
   });
 
   describe("addMonthsIso", () => {
-    test("clamps Jan 31 + 1mo to Feb 28", () => {
+    it("clamps Jan 31 + 1mo to Feb 28", () => {
       expect(addMonthsIso("2026-01-31T12:00:00.000Z", 1)).toBe(
         "2026-02-28T12:00:00.000Z",
       );
     });
 
-    test("clamps Jan 31 + 1mo to Feb 29 in leap year", () => {
+    it("clamps Jan 31 + 1mo to Feb 29 in leap year", () => {
       expect(addMonthsIso("2024-01-31T12:00:00.000Z", 1)).toBe(
         "2024-02-29T12:00:00.000Z",
       );
     });
 
-    test("clamps to Feb 28 in a non-leap century year (1900)", () => {
+    it("clamps to Feb 28 in a non-leap century year (1900)", () => {
       // 1900 is divisible by 100 but not 400, so it is NOT a leap year.
       expect(addMonthsIso("1900-01-31T12:00:00.000Z", 1)).toBe(
         "1900-02-28T12:00:00.000Z",
       );
     });
 
-    test("clamps to Feb 29 in a leap century year (2000)", () => {
+    it("clamps to Feb 29 in a leap century year (2000)", () => {
       // 2000 is divisible by 400, so it IS a leap year.
       expect(addMonthsIso("2000-01-31T12:00:00.000Z", 1)).toBe(
         "2000-02-29T12:00:00.000Z",
       );
     });
 
-    test("clamps Mar 31 + 1mo to Apr 30", () => {
+    it("clamps Mar 31 + 1mo to Apr 30", () => {
       expect(addMonthsIso("2026-03-31T00:00:00.000Z", 1)).toBe(
         "2026-04-30T00:00:00.000Z",
       );
     });
 
-    test("year rollover Dec 15 + 1mo", () => {
+    it("year rollover Dec 15 + 1mo", () => {
       expect(addMonthsIso("2026-12-15T00:00:00.000Z", 1)).toBe(
         "2027-01-15T00:00:00.000Z",
       );
     });
 
-    test("12-month renewal", () => {
+    it("12-month renewal", () => {
       expect(addMonthsIso("2026-05-17T00:00:00.000Z", 12)).toBe(
         "2027-05-17T00:00:00.000Z",
       );
     });
 
-    test("zero months returns canonical ISO string", () => {
+    it("zero months returns canonical ISO string", () => {
       expect(addMonthsIso("2026-05-17T09:30:00.000Z", 0)).toBe(
         "2026-05-17T09:30:00.000Z",
       );
     });
 
-    test("preserves time component", () => {
+    it("preserves time component", () => {
       expect(addMonthsIso("2026-01-15T14:30:45.123Z", 2)).toBe(
         "2026-03-15T14:30:45.123Z",
       );
@@ -125,7 +125,7 @@ describe("dates", () => {
       };
     };
 
-    test("returns dates filtered by bookable days", () => {
+    it("returns dates filtered by bookable days", () => {
       const listing = testListing({
         bookableDays: ["Monday"],
         listingType: "daily",
@@ -154,7 +154,7 @@ describe("dates", () => {
       { endDate: end, id: 1, name, startDate: start },
     ];
 
-    test("excludes holidays", () => {
+    it("excludes holidays", () => {
       const holidayDate = addDays(testDate(today()), 1);
       const dates = getAvailableDates(
         dailyListingWithAllDays(),
@@ -163,7 +163,7 @@ describe("dates", () => {
       assert(!dates.includes(holidayDate));
     });
 
-    test("excludes holiday ranges", () => {
+    it("excludes holiday ranges", () => {
       const holidayStart = addDays(testDate(today()), 1);
       const holidayEnd = addDays(testDate(today()), 3);
       const dates = getAvailableDates(
@@ -175,7 +175,7 @@ describe("dates", () => {
       assert(!dates.includes(holidayEnd));
     });
 
-    test("respects minimum_days_before", () => {
+    it("respects minimum_days_before", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -188,7 +188,7 @@ describe("dates", () => {
       expect(earliest >= addDays(testDate(today()), 3)).toBe(true);
     });
 
-    test("uses 730 days when maximum_days_after is 0 (unlimited)", () => {
+    it("uses 730 days when maximum_days_after is 0 (unlimited)", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -202,7 +202,7 @@ describe("dates", () => {
       expect(latest >= addDays(testDate(today()), 700)).toBe(true);
     });
 
-    test("respects maximum_days_after when non-zero", () => {
+    it("respects maximum_days_after when non-zero", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -215,7 +215,7 @@ describe("dates", () => {
       expect(latest <= addDays(testDate(today()), 7)).toBe(true);
     });
 
-    test("returns empty array when no bookable days match", () => {
+    it("returns empty array when no bookable days match", () => {
       // Pick a day name that is not in the 7-day range from today.
       const listing = testListing({
         bookableDays: [],
@@ -228,7 +228,7 @@ describe("dates", () => {
       expect(dates).toEqual([]);
     });
 
-    test("excludes multi-day start dates whose range covers a holiday", () => {
+    it("excludes multi-day start dates whose range covers a holiday", () => {
       const holidayStart = addDays(testDate(today()), 3);
       const holidays = [
         {
@@ -254,7 +254,7 @@ describe("dates", () => {
       assertArrayIncludes(dates, [addDays(testDate(today()), 4)]);
     });
 
-    test("durationOverride filters by the given span instead of duration_days", () => {
+    it("durationOverride filters by the given span instead of duration_days", () => {
       // duration_days (5) is the max, but a customisable listing's date list
       // is built per day, so every bookable start appears.
       const { listing, holidays } = overrideListingWithDay2Holiday();
@@ -270,7 +270,7 @@ describe("dates", () => {
       ]);
     });
 
-    test("durationOverride of 0 is clamped to one day, not treated as absent", () => {
+    it("durationOverride of 0 is clamped to one day, not treated as absent", () => {
       // An explicit 0 is a provided override (clamped to the 1-day minimum),
       // distinct from omitting it, which falls back to duration_days.
       // `0 ?? duration_days` keeps the 0.
@@ -293,11 +293,11 @@ describe("dates", () => {
         minimumDaysBefore: 0,
       });
 
-    test("accepts a holiday-free range within the booking window", () => {
+    it("accepts a holiday-free range within the booking window", () => {
       expect(isBookingRangeValid(dailyAllDays(), today(), 3, [])).toBe(true);
     });
 
-    test("rejects a range that overlaps a holiday", () => {
+    it("rejects a range that overlaps a holiday", () => {
       const holidayDay = addDays(testDate(today()), 2);
       const holidays = [
         { endDate: holidayDay, id: 1, name: "H", startDate: holidayDay },
@@ -307,7 +307,7 @@ describe("dates", () => {
       );
     });
 
-    test("rejects a range that runs past the booking window", () => {
+    it("rejects a range that runs past the booking window", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -317,7 +317,7 @@ describe("dates", () => {
       expect(isBookingRangeValid(listing, today(), 5, [])).toBe(false);
     });
 
-    test("rejects a start date before the earliest bookable date", () => {
+    it("rejects a start date before the earliest bookable date", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -327,7 +327,7 @@ describe("dates", () => {
       expect(isBookingRangeValid(listing, today(), 1, [])).toBe(false);
     });
 
-    test("rejects a range that hits a non-bookable weekday", () => {
+    it("rejects a range that hits a non-bookable weekday", () => {
       // Only Mondays are bookable, so a 2-day span from a Monday includes
       // Tuesday and must be rejected.
       const listing = testListing({
@@ -342,7 +342,7 @@ describe("dates", () => {
   });
 
   describe("getNextBookableDate", () => {
-    test("returns the first available date", () => {
+    it("returns the first available date", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -354,7 +354,7 @@ describe("dates", () => {
       expect(result).toBe(today());
     });
 
-    test("returns null when no bookable days configured", () => {
+    it("returns null when no bookable days configured", () => {
       const listing = testListing({
         bookableDays: [],
         listingType: "daily",
@@ -365,7 +365,7 @@ describe("dates", () => {
       expect(getNextBookableDate(listing, [])).toBeNull();
     });
 
-    test("skips start dates whose multi-day range extends past the window", () => {
+    it("skips start dates whose multi-day range extends past the window", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         durationDays: 3,
@@ -382,7 +382,7 @@ describe("dates", () => {
       assert(!dates.includes(addDays(testDate(today()), 4)));
     });
 
-    test("skips holidays", () => {
+    it("skips holidays", () => {
       const todayStr = today();
       const holidays = [
         { endDate: todayStr, id: 1, name: "Holiday", startDate: todayStr },
@@ -399,7 +399,7 @@ describe("dates", () => {
       expect(result).toBe(addDays(testDate(todayStr), 1));
     });
 
-    test("respects minimum_days_before", () => {
+    it("respects minimum_days_before", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -411,7 +411,7 @@ describe("dates", () => {
       expect(result).toBe(addDays(testDate(today()), 3));
     });
 
-    test("returns null when all dates fall on holidays", () => {
+    it("returns null when all dates fall on holidays", () => {
       const start = addDays(testDate(today()), 1);
       const end = addDays(testDate(today()), 3);
       const holidays = [
@@ -428,7 +428,7 @@ describe("dates", () => {
       expect(getNextBookableDate(listing, holidays)).toBeNull();
     });
 
-    test("uses 730 days when maximum_days_after is 0", () => {
+    it("uses 730 days when maximum_days_after is 0", () => {
       const listing = testListing({
         bookableDays: [...VALID_DAY_NAMES],
         listingType: "daily",
@@ -440,7 +440,7 @@ describe("dates", () => {
       expect(result).toBe(today());
     });
 
-    test("returns first matching day when only specific days are bookable", () => {
+    it("returns first matching day when only specific days are bookable", () => {
       const listing = testListing({
         bookableDays: ["Monday"],
         listingType: "daily",

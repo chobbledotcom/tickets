@@ -15,7 +15,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Page } from "playwright";
 import * as v from "valibot";
 import { t } from "#i18n";
@@ -127,7 +127,7 @@ describeWithBrowser(
       }),
     });
 
-    test("a scan made without a connection waits in the queue and checks in when the connection returns", async () => {
+    it("a scan made without a connection waits in the queue and checks in when the connection returns", async () => {
       const door = await seedDoor("Offline door", "Ceilidh");
       const { page, close, deliveries } = await openDoor(contract, door, {
         Ada: door.attendee.ticket_token,
@@ -150,7 +150,7 @@ describeWithBrowser(
       }
     });
 
-    test("the switch queues scans, refuses a ticket the list does not hold, and survives a reload", async () => {
+    it("the switch queues scans, refuses a ticket the list does not hold, and survives a reload", async () => {
       const door = await seedDoor("Manual door", "Ceilidh");
       const { page, close, deliveries } = await openDoor(contract, door, {
         Ada: door.attendee.ticket_token,
@@ -207,7 +207,7 @@ describeWithBrowser(
       }
     });
 
-    test("a replayed check-in the booking could not fully supply alerts with the numbers", async () => {
+    it("a replayed check-in the booking could not fully supply alerts with the numbers", async () => {
       const door = await seedDoor("Replay door", "Ceilidh");
       const bea = await bookTestAttendee(
         [{ listingId: door.listing.id, quantity: HELD_PLACES }],

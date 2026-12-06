@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   currencyFromText,
   htmlToText,
@@ -41,7 +41,7 @@ const refusesSnapshot = (text: string): string =>
   refusalOf(() => parseSnapshotText(text));
 
 describe("Etsy snapshot", () => {
-  test("normalises an actor row", () => {
+  it("normalises an actor row", () => {
     expect(normalizeActorRows([actorRow()])).toEqual([
       {
         description: "Soft skin\n\nCalm mind",
@@ -57,7 +57,7 @@ describe("Etsy snapshot", () => {
     ]);
   });
 
-  test("keeps the last copy of a repeated Etsy id", () => {
+  it("keeps the last copy of a repeated Etsy id", () => {
     const rows = normalizeActorRows([
       actorRow({ title: "First" }),
       actorRow({ title: "Second" }),
@@ -65,24 +65,24 @@ describe("Etsy snapshot", () => {
     expect(rows.map((row) => row.title)).toEqual(["Second"]);
   });
 
-  test("refuses a row without a whole listing id", () => {
+  it("refuses a row without a whole listing id", () => {
     expect(refusesRows([{ title: "No id" }])).toContain("invalid");
     expect(refusesRows([{ id: "abc", title: "Bad id" }])).toContain(
       "whole listing id",
     );
   });
 
-  test("refuses a malformed dataset", () => {
+  it("refuses a malformed dataset", () => {
     expect(refusesRows({ items: [] })).toContain("list of items");
   });
 
-  test("reads the price currency from a symbol or code", () => {
+  it("reads the price currency from a symbol or code", () => {
     expect(
       ["US$12.00", "C$12.00", "EUR 12.00", "12.00"].map(currencyFromText),
     ).toEqual(["USD", "CAD", "EUR", null]);
   });
 
-  test("reads a numeric id and drops a bad review count", () => {
+  it("reads a numeric id and drops a bad review count", () => {
     expect(
       normalizeActorRows([actorRow({ id: 123, reviewCount: -1 })])[0],
     ).toMatchObject({ id: "123", reviewCount: null });
@@ -94,7 +94,7 @@ describe("Etsy snapshot", () => {
     ).toMatchObject({ reviewCount: null });
   });
 
-  test("uses plain description and defaults for missing fields", () => {
+  it("uses plain description and defaults for missing fields", () => {
     expect(
       normalizeActorRows([
         {
@@ -114,7 +114,7 @@ describe("Etsy snapshot", () => {
     });
   });
 
-  test("uses the actor's formatted description", () => {
+  it("uses the actor's formatted description", () => {
     expect(
       normalizeActorRows([
         {
@@ -133,7 +133,7 @@ describe("Etsy snapshot", () => {
     ).toBe("Soft skin\n\nCalm mind");
   });
 
-  test("reads a price and drops a bad one", () => {
+  it("reads a price and drops a bad one", () => {
     expect(parsePrice("Now£1,234.50")).toEqual({
       amount: 1234.5,
       currency: "GBP",
@@ -145,19 +145,19 @@ describe("Etsy snapshot", () => {
     expect(parsePrice("9".repeat(400))).toBeNull();
   });
 
-  test("turns description HTML into text", () => {
+  it("turns description HTML into text", () => {
     expect(
       htmlToText("<p>One &amp; two</p><ul><li>Three</li></ul><br>Four"),
     ).toBe("One & two\n\n\u2022 Three\n\nFour");
     expect(htmlToText("<p>&amp;lt;</p>")).toBe("&lt;");
   });
 
-  test("round-trips a snapshot", () => {
+  it("round-trips a snapshot", () => {
     const rows = normalizeActorRows([actorRow()]);
     expect(parseSnapshotText(snapshotText(rows))).toEqual(rows);
   });
 
-  test("refuses a malformed snapshot and a duplicate row", () => {
+  it("refuses a malformed snapshot and a duplicate row", () => {
     expect(refusesSnapshot("not json")).toContain("valid JSON");
     expect(refusesSnapshot('{"version":2,"rows":[]}')).toContain(
       "snapshot is invalid",

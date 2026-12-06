@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -15,7 +15,7 @@ const { answerTextForm, getQuestionTextForm } = await import(
 // small file so mutation runs over questions.ts only have to execute these
 // cases (not the whole admin-questions template suite) per mutant.
 describe("question/answer form field rendering", () => {
-  test("questionTextForm renders the markdown text field with its placeholder", () => {
+  it("questionTextForm renders the markdown text field with its placeholder", () => {
     const html = getQuestionTextForm().render();
     expectIncludesAll(html, [
       "Question text",
@@ -26,7 +26,7 @@ describe("question/answer form field rendering", () => {
     ]);
   });
 
-  test("questionTextForm requires both of its fields", () => {
+  it("questionTextForm requires both of its fields", () => {
     const html = getQuestionTextForm().render();
     // A question without text, or without a display type, must be refused by
     // the browser itself — dropping either `required` would let one through.
@@ -34,7 +34,7 @@ describe("question/answer form field rendering", () => {
     expect(html).toMatch(/<select[^>]* required>/);
   });
 
-  test("questionTextForm renders the display-type select with mapped labels", () => {
+  it("questionTextForm renders the display-type select with mapped labels", () => {
     const html = getQuestionTextForm().render();
     expectIncludesAll(html, [
       "Display as",
@@ -47,7 +47,7 @@ describe("question/answer form field rendering", () => {
     ]);
   });
 
-  test("questionTextForm renders the Ask select from the catalog", () => {
+  it("questionTextForm renders the Ask select from the catalog", () => {
     const html = getQuestionTextForm().render();
     expectIncludesAll(html, [
       "Ask",
@@ -58,7 +58,7 @@ describe("question/answer form field rendering", () => {
     ]);
   });
 
-  test("answerTextForm renders a text input with its placeholder", () => {
+  it("answerTextForm renders a text input with its placeholder", () => {
     const html = answerTextForm.render();
     expectIncludesAll(html, [
       "Answer text",

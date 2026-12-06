@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingQuestions } from "#db/questions/queries.ts";
 import {
   addAnswer,
@@ -20,7 +20,7 @@ describeWithEnv(
   "Admin API - POST /api/admin/attendees refuses a malformed body",
   { db: true },
   () => {
-    test("contact fields that are not text or fail their format", async () => {
+    it("contact fields that are not text or fail their format", async () => {
       const listing = await createTestListing({ name: "Bad Contact Fair" });
       for (const [body, error] of [
         [{ email: 5 }, "email must be text"],
@@ -57,7 +57,7 @@ describeWithEnv(
       }
     });
 
-    test("lines that miss a listing, a whole quantity, or a daily date", async () => {
+    it("lines that miss a listing, a whole quantity, or a daily date", async () => {
       const listing = await createTestListing({ name: "Bad Line Fair" });
       await assertJson(
         createBooking(listing.id, {
@@ -109,7 +109,7 @@ describeWithEnv(
       );
     });
 
-    test("a daily listing needs a real booking day; a standard one takes none", async () => {
+    it("a daily listing needs a real booking day; a standard one takes none", async () => {
       const daily = await createTestListing({
         listingType: "daily",
         maxAttendees: 10,
@@ -148,7 +148,7 @@ describeWithEnv(
       );
     });
 
-    test("a missing or malformed lines array, status, or retry token", async () => {
+    it("a missing or malformed lines array, status, or retry token", async () => {
       const listing = await createTestListing({ name: "Bad Shape Fair" });
       for (const [body, error] of [
         [{ name: "No lines" }, "lines is required"],
@@ -298,7 +298,7 @@ describeWithEnv(
       }
     });
 
-    test("answers that are malformed, ask the wrong kind, or miss the booking", async () => {
+    it("answers that are malformed, ask the wrong kind, or miss the booking", async () => {
       const listing = await createTestListing({ name: "Bad Answer Fair" });
       const { answer: veggie, question: meal } = await assignQuestion(
         listing.id,
@@ -406,7 +406,7 @@ describeWithEnv(
       }
     });
 
-    test("answers 400 when the atomic create refuses", async () => {
+    it("answers 400 when the atomic create refuses", async () => {
       const listing = await createTestListing({ name: "Refused Fair" });
       await withMocks(stubRefusedAtomicCreate, async () => {
         await assertJson(

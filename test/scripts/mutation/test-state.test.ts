@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { createMutantTestState } from "#scripts/mutation/test-state.ts";
 import {
@@ -28,7 +28,7 @@ describe("mutant test state", () => {
     return { builds: () => builds, deps, removed, seenEnvs };
   };
 
-  test("builds once and returns an isolated environment with cleanup", async () => {
+  it("builds once and returns an isolated environment with cleanup", async () => {
     const state = setup(0);
     const result = await createMutantTestState(
       { KEEP: "yes", [TEST_STATE_DIR_ENV]: "/old" },
@@ -47,7 +47,7 @@ describe("mutant test state", () => {
     expect(state.removed).toEqual(["/tmp/mutant-state"]);
   });
 
-  test("removes a failed build", async () => {
+  it("removes a failed build", async () => {
     const state = setup(1);
     expect(
       await createMutantTestState({}, new AbortController().signal, state.deps),
@@ -55,7 +55,7 @@ describe("mutant test state", () => {
     expect(state.removed).toEqual(["/tmp/mutant-state"]);
   });
 
-  test("classifies an aborted build and removes it", async () => {
+  it("classifies an aborted build and removes it", async () => {
     const state = setup(0);
     const controller = new AbortController();
     controller.abort();
@@ -67,7 +67,7 @@ describe("mutant test state", () => {
     expect(state.removed).toEqual(["/tmp/mutant-state"]);
   });
 
-  test("surfaces an abort error when its signal was not aborted", async () => {
+  it("surfaces an abort error when its signal was not aborted", async () => {
     const state = setup(0);
     state.deps.run = () =>
       Promise.reject(new DOMException("Stopped", "AbortError"));
@@ -77,7 +77,7 @@ describe("mutant test state", () => {
     expect(state.removed).toEqual(["/tmp/mutant-state"]);
   });
 
-  test("surfaces infrastructure errors after cleanup", async () => {
+  it("surfaces infrastructure errors after cleanup", async () => {
     const state = setup(0);
     state.deps.run = () => Promise.reject(new Error("spawn failed"));
     await expect(
@@ -86,7 +86,7 @@ describe("mutant test state", () => {
     expect(state.removed).toEqual(["/tmp/mutant-state"]);
   });
 
-  test("runs the state builder in a fresh process and cleans its directory", async () => {
+  it("runs the state builder in a fresh process and cleans its directory", async () => {
     const captured = captureCommands();
     const removed: Array<{ options?: Deno.RemoveOptions; path: string | URL }> =
       [];

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
 import {
@@ -90,7 +90,7 @@ const twoPageDoor = async (): Promise<string> => {
 const REFUSED = { body: { error: "Invalid page cursor" }, status: 400 };
 
 describeWithEnv("offline mode at a scanner door", { db: true }, () => {
-  test("reads a big door's list in pages of people, and logs it once", async () => {
+  it("reads a big door's list in pages of people, and logs it once", async () => {
     const app = await loggedIn();
     const door = await twoPageDoor();
 
@@ -127,7 +127,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     expect(await downloadsLogged(app)).toBe(2);
   });
 
-  test("reads one snapshot: a booking made mid-download stays out", async () => {
+  it("reads one snapshot: a booking made mid-download stays out", async () => {
     const app = await loggedIn();
     const listing = await createTestListing({ maxAttendees: 1000 });
     await seedFillerAttendees(listing.id, PAGE_PEOPLE + 1);
@@ -148,7 +148,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     await expectLastPageOfOne(app, door, first);
   });
 
-  test("answers no next page when the people fill one page exactly", async () => {
+  it("answers no next page when the people fill one page exactly", async () => {
     const app = await loggedIn();
     const listing = await createTestListing({ maxAttendees: 1000 });
     await seedFillerAttendees(listing.id, PAGE_PEOPLE);
@@ -169,7 +169,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     );
   });
 
-  test("serves the list as private JSON under the site's policy", async () => {
+  it("serves the list as private JSON under the site's policy", async () => {
     const app = await loggedIn();
     const listing = await createTestListing();
     const { headers } = await app.get(
@@ -178,7 +178,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     expectPrivateJson(headers);
   });
 
-  test("keeps every line of one person on the same page", async () => {
+  it("keeps every line of one person on the same page", async () => {
     const app = await loggedIn();
     const group = await createTestGroup({ scanChecksInAllListings: true });
     const west = await createTestListing({
@@ -218,7 +218,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     ]);
   });
 
-  test("answers an empty last page for a door with no people", async () => {
+  it("answers an empty last page for a door with no people", async () => {
     const app = await loggedIn();
     const group = await createTestGroup();
     const listing = await createTestListing();
@@ -232,7 +232,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     );
   });
 
-  test("refuses a cursor that the page before did not issue", async () => {
+  it("refuses a cursor that the page before did not issue", async () => {
     const app = await loggedIn();
     const door = await twoPageDoor();
     const cursor = nextOf(await cachePage(app, door));
@@ -245,7 +245,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     expect(await downloadsLogged(app)).toBe(1);
   });
 
-  test("refuses a cursor on another door or for another person", async () => {
+  it("refuses a cursor on another door or for another person", async () => {
     const app = await loggedIn();
     const door = await twoPageDoor();
     const other = await createTestListing();
@@ -263,7 +263,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     expect(await downloadsLogged(app)).toBe(1);
   });
 
-  test("accepts a cursor for the hour after its page, and not after", async () => {
+  it("accepts a cursor for the hour after its page, and not after", async () => {
     const app = await loggedIn();
     const door = await twoPageDoor();
     const cursor = nextOf(await cachePage(app, door));
@@ -278,7 +278,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     expect(await cachePage(app, door, cursor)).toEqual(REFUSED);
   });
 
-  test("logs who downloaded the list at each kind of door", async () => {
+  it("logs who downloaded the list at each kind of door", async () => {
     const app = await loggedIn();
     const listing = await createTestListing({ name: "Summer Gala" });
     const group = await createTestGroup({ name: "Winter Barn" });
@@ -291,7 +291,7 @@ describeWithEnv("offline mode at a scanner door", { db: true }, () => {
     ]);
   });
 
-  test("logs nothing for a No check-in listing", async () => {
+  it("logs nothing for a No check-in listing", async () => {
     const app = await loggedIn();
     const closed = await createTestListing({ purchaseOnly: true });
     const page = await app.get(`/admin/listing/${closed.id}/scan-cache`);

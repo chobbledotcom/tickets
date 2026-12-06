@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { t } from "#i18n";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
@@ -52,7 +52,7 @@ describe("group admin panels", () => {
   beforeAll(setupAdminPageTest);
 
   describe("GroupOverviewPanel", () => {
-    test("shows Group Customers row with cap, count, and remaining", () => {
+    it("shows Group Customers row with cap, count, and remaining", () => {
       const group = testGroup({ maxAttendees: 50, name: "Summer Festival" });
       const html = overviewHtml({
         group,
@@ -69,7 +69,7 @@ describe("group admin panels", () => {
       ]);
     });
 
-    test("Group Customers row drops cap fragment when group is uncapped", () => {
+    it("Group Customers row drops cap fragment when group is uncapped", () => {
       const group = testGroup({ maxAttendees: 0, name: "Open Group" });
       const html = overviewHtml({
         group,
@@ -85,7 +85,7 @@ describe("group admin panels", () => {
       assert(!groupCell.includes(" / "));
     });
 
-    test("shows the capacity meter for a cap of one", () => {
+    it("shows the capacity meter for a cap of one", () => {
       const group = testGroup({ maxAttendees: 1, name: "Single Seat" });
       const html = overviewHtml({
         group,
@@ -95,7 +95,7 @@ describe("group admin panels", () => {
       assert(!html.includes("(no group cap)"));
     });
 
-    test("keeps one space between the meter and its scope note", () => {
+    it("keeps one space between the meter and its scope note", () => {
       const group = testGroup({ maxAttendees: 50 });
       const html = overviewHtml({
         group,
@@ -104,12 +104,12 @@ describe("group admin panels", () => {
       assertStringIncludes(html, "30 remain</span> <small>");
     });
 
-    test("headlines the detail table with the group name across both columns", () => {
+    it("headlines the detail table with the group name across both columns", () => {
       const html = overviewHtml({ group: testGroup({ name: "Named Group" }) });
       assertStringIncludes(html, '<th colspan="2">Named Group</th>');
     });
 
-    test("keeps the hidden row off a group that is not hidden", () => {
+    it("keeps the hidden row off a group that is not hidden", () => {
       const html = overviewHtml({
         group: testGroup({ hidden: false, name: "Visible Group" }),
       });
@@ -117,7 +117,7 @@ describe("group admin panels", () => {
       assert(!html.includes(t("listings_table.yes_not_shown_in_public_list")));
     });
 
-    test("Group Customers row gets danger-text when at cap", () => {
+    it("Group Customers row gets danger-text when at cap", () => {
       const group = testGroup({ maxAttendees: 10 });
       const html = overviewHtml({
         group,
@@ -126,7 +126,7 @@ describe("group admin panels", () => {
       expectIncludesAll(html, ["danger-text", "10 / 10", "0 remain"]);
     });
 
-    test("shows a running-total mismatch for group listings", () => {
+    it("shows a running-total mismatch for group listings", () => {
       const group = testGroup({ maxAttendees: 20 });
       const html = overviewHtml({
         attendees: [
@@ -155,7 +155,7 @@ describe("group admin panels", () => {
       ]);
     });
 
-    test("shows income for an override-priced package whose listings are free", () => {
+    it("shows income for an override-priced package whose listings are free", () => {
       // An override-priced package charges via package_price even when its member
       // listings are free, so the loader passes hasPaidListing=true despite the
       // listings reading as unpaid. The revenue row must still render.
@@ -182,7 +182,7 @@ describe("group admin panels", () => {
       assert(!withoutRevenue.includes("Total income earned"));
     });
 
-    test("summarises group income and servicing costs with a filtered ledger link", () => {
+    it("summarises group income and servicing costs with a filtered ledger link", () => {
       const group = testGroup({ id: 8, name: "Summer Festival" });
       const html = overviewHtml({
         group,
@@ -221,7 +221,7 @@ describe("group admin panels", () => {
       ]);
     });
 
-    test("does not offer a forbidden ledger link without owner access", () => {
+    it("does not offer a forbidden ledger link without owner access", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         hasPaidListing: true,
@@ -237,7 +237,7 @@ describe("group admin panels", () => {
       assert(!html.includes("/admin/ledger?group=8"));
     });
 
-    test("shows money and its ledger link for a free group with only costs", () => {
+    it("shows money and its ledger link for a free group with only costs", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         hasPaidListing: false,
@@ -256,7 +256,7 @@ describe("group admin panels", () => {
       ]);
     });
 
-    test("shows ledger income in the group detail table", () => {
+    it("shows ledger income in the group detail table", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         hasPaidListing: false,
@@ -265,7 +265,7 @@ describe("group admin panels", () => {
       assertStringIncludes(html, "<th>Total Revenue</th><td>£25</td>");
     });
 
-    test("shows money and its ledger link for a free group with only outside costs", () => {
+    it("shows money and its ledger link for a free group with only outside costs", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         hasPaidListing: false,
@@ -283,7 +283,7 @@ describe("group admin panels", () => {
       ]);
     });
 
-    test("suppresses the public URL / QR / embed when the group isn't shareable", () => {
+    it("suppresses the public URL / QR / embed when the group isn't shareable", () => {
       const group = testGroup({ isPackage: true, name: "Sold Out Pkg" });
       const listings = [testListingWithCount({ attendeeCount: 0, id: 1 })];
 
@@ -304,7 +304,7 @@ describe("group admin panels", () => {
       assertStringIncludes(unshareable, "isn't currently for sale");
     });
 
-    test("shows the check-in, revenue, and answer rows the shared stats build", () => {
+    it("shows the check-in, revenue, and answer rows the shared stats build", () => {
       const html = overviewHtml({
         attendees: [
           testAttendee({ checked_in: 2, id: 1, listing_id: 1, quantity: 2 }),
@@ -321,7 +321,7 @@ describe("group admin panels", () => {
       ]);
     });
 
-    test("leaves the answer rows out when the group carries no questions", () => {
+    it("leaves the answer rows out when the group carries no questions", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         money: moneyTotals({ recognisedIncome: 2500 }),
@@ -330,7 +330,7 @@ describe("group admin panels", () => {
       assert(!html.includes("Size?"));
     });
 
-    test("shows one save form with members checked and other listings unchecked", () => {
+    it("shows one save form with members checked and other listings unchecked", () => {
       const group = testGroup({ id: 9, name: "Target" });
       const html = overviewHtml({
         group,
@@ -351,7 +351,7 @@ describe("group admin panels", () => {
       assert(!html.includes("<th>Listing name</th>"));
     });
 
-    test("shows six unchecked listings and hides the rest", () => {
+    it("shows six unchecked listings and hides the rest", () => {
       const group = testGroup({ name: "Target" });
       const html = overviewHtml({
         group,
@@ -370,7 +370,7 @@ describe("group admin panels", () => {
       expect(html.indexOf('value="7"')).toBeGreaterThan(moreAt);
     });
 
-    test("shows deactivated listings muted and last", () => {
+    it("shows deactivated listings muted and last", () => {
       const group = testGroup({ name: "Target" });
       const html = overviewHtml({
         group,
@@ -387,7 +387,7 @@ describe("group admin panels", () => {
       expect(retired).toBeGreaterThan(live);
     });
 
-    test("keeps a differently configured listing enabled for one save", () => {
+    it("keeps a differently configured listing enabled for one save", () => {
       // The final set decides the rules. The operator can clear the clashing
       // member and tick this listing in the same save.
       const group = testGroup({ name: "Target" });

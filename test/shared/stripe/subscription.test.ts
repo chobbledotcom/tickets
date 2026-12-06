@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
 import {
   stripeFirstInvoice,
@@ -24,7 +24,7 @@ const referenceOf = (entries: Parameters<typeof invoicePaidBy>[0]) =>
     .paymentReference;
 
 describe("Stripe subscription start", () => {
-  test("reads the plan and the intent that paid the first invoice", () => {
+  it("reads the plan and the intent that paid the first invoice", () => {
     expect(
       subscriptionStartOf(
         stripeSubscription({
@@ -47,7 +47,7 @@ describe("Stripe subscription start", () => {
     });
   });
 
-  test("skips a payment that failed or was not an intent", () => {
+  it("skips a payment that failed or was not an intent", () => {
     expect(
       referenceOf([
         { intent: "pi_failed", status: "failed", type: "payment_intent" },
@@ -57,7 +57,7 @@ describe("Stripe subscription start", () => {
     ).toBe("pi_paid");
   });
 
-  test("names no payment when the first invoice is unpaid", () => {
+  it("names no payment when the first invoice is unpaid", () => {
     expect(
       referenceOf([
         { intent: "pi_open", status: "open", type: "payment_intent" },
@@ -65,7 +65,7 @@ describe("Stripe subscription start", () => {
     ).toBe("");
   });
 
-  test("refuses a subscription that names no listing", () => {
+  it("refuses a subscription that names no listing", () => {
     for (const metadata of [{}, { listing_id: "0" }]) {
       expect(() =>
         subscriptionStartOf(

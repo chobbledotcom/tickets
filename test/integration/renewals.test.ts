@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import type { BuiltSite } from "#db/built-sites/types.ts";
@@ -146,7 +146,7 @@ const withRenewalTest =
   };
 
 describeWithEnv("renewals", { db: true }, () => {
-  test(
+  it(
     "site with future read_only_from + 3 months bumps from existing deadline",
     withRenewalTest(
       {
@@ -159,7 +159,7 @@ describeWithEnv("renewals", { db: true }, () => {
     ),
   );
 
-  test(
+  it(
     "expired site + 6 month renewal bumps from now, not past",
     withRenewalTest(
       {
@@ -172,7 +172,7 @@ describeWithEnv("renewals", { db: true }, () => {
     ),
   );
 
-  test(
+  it(
     "months_per_unit=3 with quantity=2 adds 6 months",
     withRenewalTest(
       { monthsPerUnit: 3, quantity: 2 },
@@ -182,7 +182,7 @@ describeWithEnv("renewals", { db: true }, () => {
     ),
   );
 
-  test(
+  it(
     "pushReadOnlyFrom is called exactly once with computed cutoff",
     withRenewalTest({ quantity: 2 }, async ({ baseDate, secretStub }) => {
       const { secretValue } = expectReadOnlyFromPush(secretStub);
@@ -190,7 +190,7 @@ describeWithEnv("renewals", { db: true }, () => {
     }),
   );
 
-  test(
+  it(
     "entry with no siteToken produces no Bunny call",
     withRenewalTest(
       { quantity: 1, siteTokenIndex: "none" },
@@ -203,7 +203,7 @@ describeWithEnv("renewals", { db: true }, () => {
   describe("siteToken present but no matching site", () => {
     const errors = setupErrorSpy();
 
-    test("logs error, no Bunny call", async () => {
+    it("logs error, no Bunny call", async () => {
       await withFakeTimeAndStub(NOW_MS, async (secretStub) => {
         const entry = makeRenewalEntry({ id: 1, monthsPerUnit: 1 }, 1);
         await applyRenewalsForEntries([entry], "nonexistent-token-xyz");
@@ -216,7 +216,7 @@ describeWithEnv("renewals", { db: true }, () => {
     });
   });
 
-  test("siteToken present with a non-renewal listing does not bump deadline", async () => {
+  it("siteToken present with a non-renewal listing does not bump deadline", async () => {
     const { tokenIndex, site } = await setupRenewalSite(NOW_ISO);
 
     await withFakeTimeAndStub(NOW_MS, async (secretStub) => {
@@ -236,7 +236,7 @@ describeWithEnv("renewals", { db: true }, () => {
     });
   });
 
-  test(
+  it(
     "end-of-month: Jan 31 + 1mo lands on Feb 28",
     withRenewalTest(
       {
@@ -250,7 +250,7 @@ describeWithEnv("renewals", { db: true }, () => {
     ),
   );
 
-  test(
+  it(
     "pushReadOnlyFrom failure does not advance host-side read_only_from",
     withRenewalTest(
       {
@@ -263,7 +263,7 @@ describeWithEnv("renewals", { db: true }, () => {
     ),
   );
 
-  test(
+  it(
     "applyRenewalsForEntries pushes READ_ONLY_FROM, logs activity, persists cutoff",
     withRenewalTest({ quantity: 2 }, async ({ baseDate, secretStub, site }) => {
       const { scriptId, secretValue } = expectReadOnlyFromPush(secretStub);

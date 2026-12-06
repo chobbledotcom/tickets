@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
@@ -19,11 +19,11 @@ import { testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin seeds)", { db: true }, () => {
   describe("GET /admin/seeds", () => {
-    test("renders seeds page when authenticated", async () => {
+    it("renders seeds page when authenticated", async () => {
       await assertAdminHtml("/admin/seeds", "Example data");
     });
 
-    test("contains form with listing count and attendees per listing fields", async () => {
+    it("contains form with listing count and attendees per listing fields", async () => {
       await assertAdminHtml(
         "/admin/seeds",
         "listingCount",
@@ -32,13 +32,13 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
       );
     });
 
-    test("contains back to dashboard link", async () => {
+    it("contains back to dashboard link", async () => {
       await assertAdminHtml("/admin/seeds", 'href="/admin"');
     });
   });
 
   describe("POST /admin/seeds", () => {
-    test("creates seed listings with attendees including paid and free", async () => {
+    it("creates seed listings with attendees including paid and free", async () => {
       const response = await postSeeds({
         attendeesPerListing: "3",
         listingCount: "2",
@@ -76,7 +76,7 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
 
     // Owns the direct decrypt contract for seeded attendees; the story
     // `@case:seeds.what-was-made-can-be-read-everywhere` covers the page.
-    test("seeded attendees decrypt with real demo details", async () => {
+    it("seeded attendees decrypt with real demo details", async () => {
       await postSeeds({ attendeesPerListing: "1", listingCount: "1" });
 
       const [listing] = await getAllListings();
@@ -88,7 +88,7 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
       ]);
     });
 
-    test("created listings are active", async () => {
+    it("created listings are active", async () => {
       await postSeeds({ attendeesPerListing: "0", listingCount: "1" });
 
       const listings = await getAllListings();
@@ -100,7 +100,7 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
     // The direct createSeeds contracts (day prices, price alternation, the
     // missing-public-key throw) live in test/shared/seeds.test.ts.
 
-    test("can seed multiple times additively", async () => {
+    it("can seed multiple times additively", async () => {
       // First seed
       const get1 = await handleRequest(
         mockRequest("/admin/seeds", {

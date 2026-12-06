@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { drain, withEmptyCache } from "#test/ui/client/scanner/camera-fakes.ts";
 import {
   fullStore,
@@ -61,7 +61,7 @@ describe("scanner offline queue panel", {
     queuedAt: Date.now() - EIGHT_DAYS_MS,
   });
 
-  test("hides the panel while nothing is queued", () => {
+  it("hides the panel while nothing is queued", () => {
     using _fetch = silentDoor();
     const h = fresh();
 
@@ -69,7 +69,7 @@ describe("scanner offline queue panel", {
     expect(panel(h).className).toContain("hidden");
   });
 
-  test("shows the panel, the count, and the running words while a check-in waits", () => {
+  it("shows the panel, the count, and the running words while a check-in waits", () => {
     using _fetch = silentDoor();
     const h = fresh(queueSeeded());
 
@@ -79,7 +79,7 @@ describe("scanner offline queue panel", {
     expect(h.statusEl.className).toContain("scanner-status-success");
   });
 
-  test("counts each waiting check-in and shows every row waiting", async () => {
+  it("counts each waiting check-in and shows every row waiting", async () => {
     using _fetch = silentDoor();
     const seed = await queuedItems(["tok1", "tok2"]);
     const h = fresh({ seed: (store) => store.setItem("scanner-queue", seed) });
@@ -88,7 +88,7 @@ describe("scanner offline queue panel", {
     expect(rowWords(h)).toEqual([QUEUED_WORDS, QUEUED_WORDS]);
   });
 
-  test("keeps the panel on the page after the queue settles", async () => {
+  it("keeps the panel on the page after the queue settles", async () => {
     using _fetch = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh(queueSeeded());
 
@@ -99,7 +99,7 @@ describe("scanner offline queue panel", {
     expect(firstRow(h).className).toBe("");
   });
 
-  test("rebuilds the rows without doubling them when the connection flips", async () => {
+  it("rebuilds the rows without doubling them when the connection flips", async () => {
     using _fetch = silentDoor();
     const seed = await queuedItems(["tok1", "tok2"]);
     const h = fresh({
@@ -114,7 +114,7 @@ describe("scanner offline queue panel", {
     expect(queueSummary(h)).toBe("2 queued check-ins");
   });
 
-  test("sends nothing while the device has no connection", () => {
+  it("sends nothing while the device has no connection", () => {
     using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh({ onLine: false, ...queueSeeded() });
 
@@ -123,7 +123,7 @@ describe("scanner offline queue panel", {
     expect(h.statusEl.textContent).not.toBe("Checking in queued tickets...");
   });
 
-  test("retires a check-in past the replay window and shows the count at zero", () => {
+  it("retires a check-in past the replay window and shows the count at zero", () => {
     using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
     const h = fresh({
       seed: (store) =>
@@ -139,7 +139,7 @@ describe("scanner offline queue panel", {
     expect(postedDeliveryHashes(fetchStub)).toEqual([]);
   });
 
-  test("stops at a retired check-in the store will not let go", async () => {
+  it("stops at a retired check-in the store will not let go", async () => {
     using _fetch = silentDoor();
     const queue = JSON.stringify([staleItem("c1"), staleItem("c2")]);
     const h = fresh({
@@ -157,7 +157,7 @@ describe("scanner offline queue panel", {
     expect(storedQueue(h)).toBe(queue);
   });
 
-  test("sends one check-in once when the door does not answer", async () => {
+  it("sends one check-in once when the door does not answer", async () => {
     using fetchStub = stubFetch(
       withEmptyCache(() => {
         throw new Error("offline");
@@ -175,7 +175,7 @@ describe("scanner offline queue panel", {
     expect(storedQueue(h)).toBe(JSON.stringify([queuedItem]));
   });
 
-  test("runs again once, and only once, for a connection that returns mid-sync", async () => {
+  it("runs again once, and only once, for a connection that returns mid-sync", async () => {
     const dropped = Promise.withResolvers<Response>();
     let posts = 0;
     using _fetch = stubFetch(

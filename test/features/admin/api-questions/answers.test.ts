@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -66,7 +66,7 @@ const createQuestion = (
 
 describeWithQuestions("Admin API - Question answers", { db: true }, () => {
   describe("POST /api/admin/questions/:questionId/answers", () => {
-    test("appends an answer and returns the question with it", async () => {
+    it("appends an answer and returns the question with it", async () => {
       const question = await createQuestion("Game length?");
 
       const answered = await adminApiChildCreate(
@@ -84,7 +84,7 @@ describeWithQuestions("Admin API - Question answers", { db: true }, () => {
       ]);
     });
 
-    test("appends the new answer after the stored ones", async () => {
+    it("appends the new answer after the stored ones", async () => {
       const question = await createQuestion("Player count?");
       await adminApiChildCreate(
         adminApiTestTransport,
@@ -106,7 +106,7 @@ describeWithQuestions("Admin API - Question answers", { db: true }, () => {
       ]);
     });
 
-    test("refuses an answer on a free-text question", async () => {
+    it("refuses an answer on a free-text question", async () => {
       const question = await createQuestion("Anything else?", "free_text");
 
       await expectAdminApiError(
@@ -122,7 +122,7 @@ describeWithQuestions("Admin API - Question answers", { db: true }, () => {
       expect((await getQuestionWithAnswers(question.id))!.answers).toEqual([]);
     });
 
-    test("refuses a missing text, an over-long text, and an unknown question", async () => {
+    it("refuses a missing text, an over-long text, and an unknown question", async () => {
       const question = await createQuestion("No Text");
 
       await expectTextChildCreateRefusals(questions, "answers", question.id, [
@@ -136,7 +136,7 @@ describeWithQuestions("Admin API - Question answers", { db: true }, () => {
   });
 
   describe("PUT /api/admin/questions/:questionId/answers/:answerId", () => {
-    test("renames an answer", async () => {
+    it("renames an answer", async () => {
       const { answerId, created, question } = await questionWithAnswer(
         "T-shirt size?",
         "Medium",
@@ -153,7 +153,7 @@ describeWithQuestions("Admin API - Question answers", { db: true }, () => {
       ]);
     });
 
-    test("returns 404 for an answer under another question", async () => {
+    it("returns 404 for an answer under another question", async () => {
       const first = await createQuestion("First?");
       const second = await createQuestion("Second?");
       const { answerId } = await addAnswerTo(first.id, "First's answer");
@@ -166,7 +166,7 @@ describeWithQuestions("Admin API - Question answers", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/questions/:questionId/answers/:answerId", () => {
-    test("deletes an answer with a matching confirmation", async () => {
+    it("deletes an answer with a matching confirmation", async () => {
       const { answerId, question } = await questionWithAnswer(
         "Dietary needs?",
         "Vegan",

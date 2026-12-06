@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { getDb } from "#db/client.ts";
@@ -64,14 +64,14 @@ const createWidget = async (
 };
 
 describeWithEnv("the admin record write path", { db: true }, () => {
-  test("create writes the row and its activity line", async () => {
+  it("create writes the row and its activity line", async () => {
     const created = await createWidget("Alpha");
 
     expect(created).toEqual({ id: 1, name: "Alpha" });
     expect(await wasActivityLogged("Widget 'Alpha' created")).toBe(true);
   });
 
-  test("a record with no rule stores its input unchanged", async () => {
+  it("a record with no rule stores its input unchanged", async () => {
     const { rule: _rule, ...ruleless } = widgetRecord();
     const record =
       defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()(ruleless);
@@ -82,7 +82,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     });
   });
 
-  test("a refused rule writes no row and no activity line", async () => {
+  it("a refused rule writes no row and no activity line", async () => {
     const verdict = await widgetRecord().create({ name: "" });
 
     expect(verdict).toEqual({
@@ -93,7 +93,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await wasActivityLogged("Widget '' created")).toBe(false);
   });
 
-  test("update hands the stored row to the rule and stores its answer", async () => {
+  it("update hands the stored row to the rule and stores its answer", async () => {
     const created = await createWidget("Old");
     const record = widgetRecord({
       rule: (input, stored) =>
@@ -109,14 +109,14 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await wasActivityLogged("Widget 'New!' updated")).toBe(true);
   });
 
-  test("an update of a missing row answers not-found", async () => {
+  it("an update of a missing row answers not-found", async () => {
     const verdict = await widgetRecord().update(999, { name: "Gone" });
 
     expect(verdict).toEqual({ kind: "not-found" });
     expect(await storedWidgets()).toEqual([]);
   });
 
-  test("a delete refusal keeps the row and logs nothing", async () => {
+  it("a delete refusal keeps the row and logs nothing", async () => {
     const created = await createWidget("Keep");
     const record = widgetRecord({
       deleteRefusal: () => Promise.resolve("Cannot delete this one"),
@@ -132,7 +132,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await wasActivityLogged("Widget 'Keep' deleted")).toBe(false);
   });
 
-  test("delete removes the row and writes its activity line", async () => {
+  it("delete removes the row and writes its activity line", async () => {
     const created = await createWidget("Bye");
     const record = widgetRecord();
 
@@ -142,7 +142,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await record.remove(created.id)).toEqual({ kind: "not-found" });
   });
 
-  test("a write with no join steps stores the row", async () => {
+  it("a write with no join steps stores the row", async () => {
     const record = widgetRecord({ logAfterCommit: true });
 
     const created = await createWidget("Plain", record);
@@ -156,7 +156,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await storedWidgets()).toEqual([{ id: 1, name: "Plainer" }]);
   });
 
-  test("a linked write names its row on every activity line", async () => {
+  it("a linked write names its row on every activity line", async () => {
     const record = widgetRecord({ linkActivityToRow: true });
 
     expect(await createWidget("Linked", record)).toEqual({
@@ -182,7 +182,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     ]);
   });
 
-  test("a table record loads through the replica and the primary", async () => {
+  it("a table record loads through the replica and the primary", async () => {
     const created = await createWidget("Defaults");
     const record = widgetRecord();
 
@@ -191,7 +191,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await record.load(999)).toBeNull();
   });
 
-  test("a table record reads a page from the replica and a write from the primary", async () => {
+  it("a table record reads a page from the replica and a write from the primary", async () => {
     const record = widgetRecord();
     await createWidget("Spied", record);
     const reads: string[] = [];
@@ -216,7 +216,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(reads.at(-1)).toBe("primary");
   });
 
-  test("a join write sees the written id and the ruled input", async () => {
+  it("a join write sees the written id and the ruled input", async () => {
     const joined: [number, string, unknown][] = [];
     const record = widgetRecord({
       afterWrite: (_tx, id, input, state) => {
@@ -231,7 +231,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(joined).toEqual([[1, "Joined!", null]]);
   });
 
-  test("a write logged after commit names its row only when linked", async () => {
+  it("a write logged after commit names its row only when linked", async () => {
     const logLines = async () =>
       (await getAllActivityLog()).map((entry) => [
         entry.listingId,
@@ -252,7 +252,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     ]);
   });
 
-  test("a refused write logged after commit logs nothing", async () => {
+  it("a refused write logged after commit logs nothing", async () => {
     const record = widgetRecord({
       logAfterCommit: true,
       order: {
@@ -286,7 +286,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     ],
   ];
   for (const [title, plan, message] of refusedPlans) {
-    test(title, async () => {
+    it(title, async () => {
       const verdict = await widgetRecord().create({ name: "Planned" }, plan);
 
       expect(verdict).toEqual({ kind: "refused", message });
@@ -295,7 +295,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     });
   }
 
-  test("a failed order append rolls the row back", async () => {
+  it("a failed order append rolls the row back", async () => {
     const record = widgetRecord({
       order: {
         append: () => {
@@ -310,7 +310,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await storedWidgets()).toEqual([]);
   });
 
-  test("only a create appends the row to its order, so an update keeps its place", async () => {
+  it("only a create appends the row to its order, so an update keeps its place", async () => {
     const appended: unknown[] = [];
     const record = widgetRecord({
       order: {
@@ -343,7 +343,7 @@ describe("the record read defaults", () => {
       ...spec,
     });
 
-  test("a record with no declared read refuses the read it cannot serve", () => {
+  it("a record with no declared read refuses the read it cannot serve", () => {
     const record = bareRecord();
 
     expect(() => record.getAll()).toThrow(
@@ -354,7 +354,7 @@ describe("the record read defaults", () => {
     );
   });
 
-  test("the activity name is the API label unless the record states one", () => {
+  it("the activity name is the API label unless the record states one", () => {
     const api = {
       label: "Holiday",
       path: "holidays",
@@ -377,7 +377,7 @@ describe("the record read defaults", () => {
     );
   });
 
-  test("a domain write that declares no update refuses an update", () => {
+  it("a domain write that declares no update refuses an update", () => {
     const record = bareRecord({
       write: {
         create: () => Promise.resolve({ kind: "refused", message: "No" }),
@@ -390,7 +390,7 @@ describe("the record read defaults", () => {
     );
   });
 
-  test("a read bundle serves both reads and the write read-back", async () => {
+  it("a read bundle serves both reads and the write read-back", async () => {
     const row: IdNameRow = { id: 3, name: "Bundled" };
     const record = bareRecord({
       reads: {
@@ -423,7 +423,7 @@ describe("the record read defaults", () => {
     ],
   ];
   for (const [title, reads] of tablelessReads) {
-    test(title, async () => {
+    it(title, async () => {
       const record = bareRecord(reads);
 
       expect(() => record.create({ name: "Orphan" })).toThrow(
@@ -436,7 +436,7 @@ describe("the record read defaults", () => {
     });
   }
 
-  test("refuses a write whose text is past the cap of its field", async () => {
+  it("refuses a write whose text is past the cap of its field", async () => {
     const record = bareRecord({
       fields: [{ key: "name", kind: "text", label: "common.name", max: 3 }],
     });

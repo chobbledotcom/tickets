@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -24,7 +24,7 @@ describeWithEnv(
   () => {
     checkPaymentSeam();
 
-    test("names rows whose returned money is not in the books", async () => {
+    it("names rows whose returned money is not in the books", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-unrecorded",
         "pi_unrecorded",
@@ -45,7 +45,7 @@ describeWithEnv(
       );
     });
 
-    test("names a reference whose canonical charge says came back", async () => {
+    it("names a reference whose canonical charge says came back", async () => {
       const attendeeId = await bookedWithPayment("sess-q", "pi_already_back");
       await markProviderRefundsReturned(
         await getCompleteRefundPaymentReferencesForAttendee({
@@ -60,7 +60,7 @@ describeWithEnv(
       ]);
     });
 
-    test("names a returned reference represented by a sharing row", async () => {
+    it("names a returned reference represented by a sharing row", async () => {
       const ours = await bookedWithPayment("sess-s1", "pi_shared_back");
       await bookedWithPayment("sess-s2", "pi_shared_back");
       await markProviderRefundsReturned(
@@ -76,7 +76,7 @@ describeWithEnv(
       ]);
     });
 
-    test("names nothing while the money is still out", async () => {
+    it("names nothing while the money is still out", async () => {
       const attendeeId = await bookedWithPayment("sess-r", "pi_still_out");
       const held = await claimCurrentAttendeeRows([attendeeId]);
       if (held.kind !== "claimed") throw new Error("the claim was refused");

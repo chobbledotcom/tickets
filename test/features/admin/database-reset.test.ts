@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { insertImageRecord } from "#db/images.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
@@ -42,17 +42,17 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
   });
 
   describe("GET /demo/reset", () => {
-    test("returns 404 when demo mode is off", async () => {
+    it("returns 404 when demo mode is off", async () => {
       const response = await handleRequest(mockRequest("/demo/reset"));
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 when demo mode is off even for authenticated admin", async () => {
+    it("returns 404 when demo mode is off even for authenticated admin", async () => {
       const response = await adminGet("/demo/reset");
       expect(response.status).toBe(404);
     });
 
-    test("shows reset page when demo mode is on", async () => {
+    it("shows reset page when demo mode is on", async () => {
       setDemoModeForTest(true);
       await assertPublicHtml(
         "/demo/reset",
@@ -64,7 +64,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
-    test("contains back to login link", async () => {
+    it("contains back to login link", async () => {
       setDemoModeForTest(true);
       await assertPublicHtml("/demo/reset", 'href="/admin"');
     });
@@ -83,7 +83,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
   }
 
   describe("POST /demo/reset", () => {
-    test("returns 404 when demo mode is off", async () => {
+    it("returns 404 when demo mode is off", async () => {
       const response = await handleRequest(
         mockFormRequest("/demo/reset", {
           confirmPhrase: RESET_DATABASE_PHRASE,
@@ -92,7 +92,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 when demo mode is off even for authenticated admin", async () => {
+    it("returns 404 when demo mode is off even for authenticated admin", async () => {
       const response = await handleRequest(
         mockFormRequest(
           "/demo/reset",
@@ -106,7 +106,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("rejects missing CSRF token in demo mode", async () => {
+    it("rejects missing CSRF token in demo mode", async () => {
       setDemoModeForTest(true);
       const response = await handleRequest(
         mockFormRequest("/demo/reset", {
@@ -121,7 +121,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
-    test("rejects invalid CSRF token in demo mode", async () => {
+    it("rejects invalid CSRF token in demo mode", async () => {
       setDemoModeForTest(true);
       const response = await handleRequest(
         mockFormRequest("/demo/reset", {
@@ -137,7 +137,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
-    test("rejects wrong confirmation phrase", async () => {
+    it("rejects wrong confirmation phrase", async () => {
       setDemoModeForTest(true);
       const response = await submitDemoResetForm({
         confirmPhrase: "wrong phrase",
@@ -154,7 +154,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
-    test("rejects empty confirmation phrase", async () => {
+    it("rejects empty confirmation phrase", async () => {
       setDemoModeForTest(true);
       const response = await submitDemoResetForm({ confirmPhrase: "" });
       expect(response.status).toBe(302);
@@ -165,7 +165,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
-    test("resets database and redirects to setup in demo mode", async () => {
+    it("resets database and redirects to setup in demo mode", async () => {
       setDemoModeForTest(true);
       const response = await submitDemoResetForm({
         confirmPhrase: RESET_DATABASE_PHRASE,
@@ -175,7 +175,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       invalidateTestDbCache();
     });
 
-    test("deletes storage files for all listings during reset", async () => {
+    it("deletes storage files for all listings during reset", async () => {
       setDemoModeForTest(true);
 
       const listing = await createTestListing({ maxAttendees: 10 });
@@ -226,13 +226,13 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
   });
 
   describe("login page demo reset link", () => {
-    test("does not show reset link when demo mode is off", async () => {
+    it("does not show reset link when demo mode is off", async () => {
       const response = await handleRequest(mockRequest("/admin/login"));
       const html = await response.text();
       assert(!html.includes("/demo/reset"));
     });
 
-    test("shows reset link when demo mode is on", async () => {
+    it("shows reset link when demo mode is on", async () => {
       setDemoModeForTest(true);
       const response = await handleRequest(mockRequest("/admin/login"));
       const html = await response.text();
@@ -241,13 +241,13 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
   });
 
   describe("shared form component", () => {
-    test("admin settings page uses shared reset form", async () => {
+    it("admin settings page uses shared reset form", async () => {
       const response = await adminGet("/admin/settings-advanced");
       const html = await expectHtmlResponse(response, 200, "Reset Database");
       expectIncludesAll(html, [RESET_DATABASE_PHRASE, "confirmPhrase"]);
     });
 
-    test("demo reset page uses shared reset form", async () => {
+    it("demo reset page uses shared reset form", async () => {
       setDemoModeForTest(true);
       await assertPublicHtml(
         "/demo/reset",

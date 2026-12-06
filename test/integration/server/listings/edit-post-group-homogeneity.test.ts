@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
@@ -49,7 +49,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("POST /admin/listing/:id/edit", () => {
-      test("rejects changing a grouped listing's own type on edit", async () => {
+      it("rejects changing a grouped listing's own type on edit", async () => {
         // The flip alone would leave the listing in a group of the other type.
         const stored = await refusedRegroup(
           await listingWithSibling("daily"),
@@ -59,7 +59,7 @@ describeWithEnv(
         expect(stored.listingType).toBe("daily");
       });
 
-      test("rejects enabling customisable days on a listing whose group mates are fixed-length", async () => {
+      it("rejects enabling customisable days on a listing whose group mates are fixed-length", async () => {
         const stored = await refusedRegroup(
           await listingWithSibling("standard"),
           { customisableDays: "1", dayPrice1: "1.00" },

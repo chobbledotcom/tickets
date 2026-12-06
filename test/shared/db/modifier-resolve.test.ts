@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   ADDON_MAX_QUANTITY,
@@ -35,13 +35,13 @@ describe("childUnreachableAddOnError", () => {
   const childIds = new Set([10]);
   const parentPage = new Set([20]);
 
-  test("flags an active opt-in add-on reachable only through the child", () => {
+  it("flags an active opt-in add-on reachable only through the child", () => {
     expect(
       childUnreachableAddOnError(childOnly, childIds, parentPage),
     ).not.toBeNull();
   });
 
-  test("a global (null-scope) add-on is never a child dead end", () => {
+  it("a global (null-scope) add-on is never a child dead end", () => {
     // A whole-order scope applies everywhere, so it always keeps a reachable
     // page and adding a child can't orphan it.
     expect(
@@ -53,7 +53,7 @@ describe("childUnreachableAddOnError", () => {
     ).toBeNull();
   });
 
-  test("only active, opt-in add-ons are gated", () => {
+  it("only active, opt-in add-ons are gated", () => {
     // An inactive add-on never loads on a page, and a non-opt-in (automatic)
     // add-on isn't a buyer-chosen extra: neither can be orphaned by a new child,
     // even with a scope that would otherwise dead-end.
@@ -73,7 +73,7 @@ describe("childUnreachableAddOnError", () => {
     ).toBeNull();
   });
 
-  test("an add-on that also reaches a parent page is not a dead end", () => {
+  it("an add-on that also reaches a parent page is not a dead end", () => {
     // Scoped to the child AND the parent page's listing: the parent page can
     // still load it, so naming a child must not block.
     expect(
@@ -87,7 +87,7 @@ describe("childUnreachableAddOnError", () => {
 });
 
 describe("reachablePageIds", () => {
-  test("reachable pages are the active listings that are not children", () => {
+  it("reachable pages are the active listings that are not children", () => {
     expect(
       reachablePageIds(
         [{ active: true, id: 1 }, { id: 2 }, { active: true, id: 3 }],
@@ -99,7 +99,7 @@ describe("reachablePageIds", () => {
 
 describeWithEnv("db > modifier-resolve", { db: true }, () => {
   describe("resolveModifiers", () => {
-    test("builds a spec for an active automatic whole-order modifier", async () => {
+    it("builds a spec for an active automatic whole-order modifier", async () => {
       await insertModifier({
         calcKind: "fixed",
         calcValue: 5,
@@ -120,7 +120,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       ]);
     });
 
-    test("negates the value for a discount and leaves a multiplier as-is", async () => {
+    it("negates the value for a discount and leaves a multiplier as-is", async () => {
       await insertModifier({
         calcKind: "percent",
         calcValue: 10,
@@ -139,7 +139,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(byName.get("Peak")!.value).toBe(1.5);
     });
 
-    test("excludes inactive, non-automatic, scoped, or below-minimum modifiers", async () => {
+    it("excludes inactive, non-automatic, scoped, or below-minimum modifiers", async () => {
       const inactive = await insertModifier({ name: "Inactive" });
       await patchModifier(inactive.id, { active: 0 });
       const coded = await insertModifier({ name: "Coded" });
@@ -153,7 +153,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(specs.map((s) => s.name)).toEqual([]);
     });
 
-    test("includes a stock-limited modifier while stock remains", async () => {
+    it("includes a stock-limited modifier while stock remains", async () => {
       await insertModifier({ name: "Plenty", stock: 5 });
       const specs = await resolveModifiers([checkoutItem()]);
       assertArrayIncludes(
@@ -162,14 +162,14 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       );
     });
 
-    test("excludes a modifier whose stock is used up", async () => {
+    it("excludes a modifier whose stock is used up", async () => {
       const m = await insertModifier({ name: "Limited", stock: 1 });
       await insertModifierUsage(m.id, 1, 1, 500);
       const specs = await resolveModifiers([checkoutItem()]);
       assert(!specs.map((s) => s.name).includes("Limited"));
     });
 
-    test("applies a listing-scoped modifier only alongside a linked listing", async () => {
+    it("applies a listing-scoped modifier only alongside a linked listing", async () => {
       const m = await insertModifier({
         calcKind: "percent",
         calcValue: 10,
@@ -186,7 +186,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       assert(!skipped.map((s) => s.name).includes("VIP"));
     });
 
-    test("applies a code modifier only when the matching code is entered", async () => {
+    it("applies a code modifier only when the matching code is entered", async () => {
       const m = await insertModifier({ name: "SUMMER" });
       await patchModifier(m.id, {
         code_index: await hmacHash(matchKey("Summer25")),
@@ -211,7 +211,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       );
     });
 
-    test("applies an opt-in add-on at the chosen quantity only when selected", async () => {
+    it("applies an opt-in add-on at the chosen quantity only when selected", async () => {
       const m = await insertModifier({ name: "T-shirt" });
       await patchModifier(m.id, { trigger: "optional" });
 
@@ -224,7 +224,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(selected.find((s) => s.name === "T-shirt")?.quantity).toBe(3);
     });
 
-    test("applies a visit-gated automatic modifier only for returning buyers", async () => {
+    it("applies a visit-gated automatic modifier only for returning buyers", async () => {
       await insertModifier({
         direction: "discount",
         minVisits: 1,
@@ -241,7 +241,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(returning.map((s) => s.name)).toEqual(["Welcome back"]);
     });
 
-    test("caps an opt-in add-on quantity at the remaining stock", async () => {
+    it("caps an opt-in add-on quantity at the remaining stock", async () => {
       const m = await insertModifier({ name: "Limited tee", stock: 2 });
       await patchModifier(m.id, { trigger: "optional" });
 
@@ -251,7 +251,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(specs.find((s) => s.name === "Limited tee")?.quantity).toBe(2);
     });
 
-    test("applies a group-scoped modifier to the linked group's listings", async () => {
+    it("applies a group-scoped modifier to the linked group's listings", async () => {
       const listing = await createTestListing({
         groupId: 42,
         maxAttendees: 10,
@@ -276,7 +276,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
   });
 
   describe("hasPromoCodeModifiers", () => {
-    test("is false with no code modifiers and true once one exists", async () => {
+    it("is false with no code modifiers and true once one exists", async () => {
       await insertModifier({ name: "Automatic" });
       expect(await hasPromoCodeModifiers()).toBe(false);
 
@@ -287,7 +287,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
   });
 
   describe("getOptionalAddOns", () => {
-    test("offers a whole-order add-on with its price label and quantity cap", async () => {
+    it("offers a whole-order add-on with its price label and quantity cap", async () => {
       const m = await insertModifier({
         calcKind: "fixed",
         calcValue: 5,
@@ -308,7 +308,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       ]);
     });
 
-    test("labels a percentage discount add-on with a minus sign", async () => {
+    it("labels a percentage discount add-on with a minus sign", async () => {
       const m = await insertModifier({
         calcKind: "percent",
         calcValue: 10,
@@ -321,7 +321,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(addOns[0]?.requiresPayment).toBe(false);
     });
 
-    test("labels a multiplier add-on with its bare factor", async () => {
+    it("labels a multiplier add-on with its bare factor", async () => {
       const m = await insertModifier({
         calcKind: "multiply",
         calcValue: 1.5,
@@ -334,21 +334,21 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(addOns[0]?.requiresPayment).toBe(false);
     });
 
-    test("caps maxQuantity at the remaining stock", async () => {
+    it("caps maxQuantity at the remaining stock", async () => {
       const m = await insertModifier({ name: "Tee", stock: 3 });
       await patchModifier(m.id, { trigger: "optional" });
       const addOns = await getOptionalAddOns([1]);
       expect(addOns[0]?.maxQuantity).toBe(3);
     });
 
-    test("omits a sold-out add-on", async () => {
+    it("omits a sold-out add-on", async () => {
       const m = await insertModifier({ name: "Sold out", stock: 1 });
       await patchModifier(m.id, { trigger: "optional" });
       await insertModifierUsage(m.id, 1, 1, 500);
       expect(await getOptionalAddOns([1])).toEqual([]);
     });
 
-    test("offers a listing-scoped add-on only on a page with its listing", async () => {
+    it("offers a listing-scoped add-on only on a page with its listing", async () => {
       const m = await insertModifier({ name: "Scoped tee" });
       await patchModifier(m.id, { scope: "listings", trigger: "optional" });
       await linkModifierListing(m.id, 7);
@@ -357,7 +357,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       expect(await getOptionalAddOns([8])).toEqual([]);
     });
 
-    test("excludes automatic and code modifiers", async () => {
+    it("excludes automatic and code modifiers", async () => {
       await insertModifier({ name: "Automatic" });
       const coded = await insertModifier({ name: "Coded" });
       await patchModifier(coded.id, { trigger: "code" });

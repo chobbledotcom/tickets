@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
@@ -21,7 +21,7 @@ import { stubCheckoutSession } from "#test-utils/stripe/responses.ts";
 
 describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
   describe("payment success token verification", () => {
-    test("returns error for tokens param with only delimiters", async () => {
+    it("returns error for tokens param with only delimiters", async () => {
       // %2B decodes to "+", parseTokens produces empty array, no tokens to verify
       const response = await handleRequest(
         mockRequest("/payment/success?tokens=%2B"),
@@ -29,7 +29,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       expect(response.status).toBe(400);
     });
 
-    test("returns error for empty tokens param", async () => {
+    it("returns error for empty tokens param", async () => {
       // Empty string is falsy → falls through to final error
       const response = await handleRequest(
         mockRequest("/payment/success?tokens="),
@@ -37,19 +37,19 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       expect(response.status).toBe(400);
     });
 
-    test("returns error for invalid tokens not in database", async () => {
+    it("returns error for invalid tokens not in database", async () => {
       const response = await handleRequest(
         mockRequest("/payment/success?tokens=nonexistent_token"),
       );
       expect(response.status).toBe(400);
     });
 
-    test("returns error when no session_id or tokens param", async () => {
+    it("returns error when no session_id or tokens param", async () => {
       const response = await handleRequest(mockRequest("/payment/success"));
       expect(response.status).toBe(400);
     });
 
-    test("renders ticket link from verified tokens", async () => {
+    it("renders ticket link from verified tokens", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -102,7 +102,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("shows email notice on payment success when email configured", async () => {
+    it("shows email notice on payment success when email configured", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         unitPrice: 500,

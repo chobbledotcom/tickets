@@ -7,7 +7,7 @@
 
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 import { directoryNames } from "#test-utils/files.ts";
 
@@ -75,7 +75,7 @@ const sharedMixinNames = (stylesheets: readonly Stylesheet[]): string[] =>
   namesIn(mixinDefinition, textOf(stylesheets, SHARED_MIXINS));
 
 describe("the stylesheet entry", () => {
-  test("names every partial once, and names no file that is not a partial", async () => {
+  it("names every partial once, and names no file that is not a partial", async () => {
     const stylesheets = await readStylesheets();
     const partials = partialFileNames(
       stylesheets.map((sheet) => sheet.fileName),
@@ -90,7 +90,7 @@ describe("the stylesheet entry", () => {
     );
   });
 
-  test("holds no rule of its own, so every rule lives in a partial", async () => {
+  it("holds no rule of its own, so every rule lives in a partial", async () => {
     const stylesheets = await readStylesheets();
     const outside = textOf(stylesheets, ENTRY)
       .replaceAll(blockComment, "")
@@ -102,7 +102,7 @@ describe("the stylesheet entry", () => {
 });
 
 describe("the shared mixins", () => {
-  test("serves at least two rules each, so no mixin wraps one rule alone", async () => {
+  it("serves at least two rules each, so no mixin wraps one rule alone", async () => {
     const stylesheets = await readStylesheets();
     const defined = sharedMixinNames(stylesheets);
     const includes = stylesheets.flatMap((sheet) =>
@@ -115,7 +115,7 @@ describe("the shared mixins", () => {
     expect(usedOnce).toEqual([]);
   });
 
-  test("joins a partial exactly where that partial includes one", async () => {
+  it("joins a partial exactly where that partial includes one", async () => {
     const stylesheets = await readStylesheets();
     const defined = sharedMixinNames(stylesheets);
     const imports = `@use "${moduleOf(SHARED_MIXINS)}" as *;`;

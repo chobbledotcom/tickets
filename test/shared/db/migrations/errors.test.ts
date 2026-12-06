@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   combinedFailures,
   isMissingMigrationsTableError,
@@ -9,26 +9,26 @@ import {
 } from "#db/migrations/errors.ts";
 
 describe("migration errors", () => {
-  test("names a missing settings table with its default message", () => {
+  it("names a missing settings table with its default message", () => {
     const error = new MissingSettingsTableError();
 
     expect(error.name).toBe("MissingSettingsTableError");
     expect(error.message).toBe("Database settings table does not exist");
   });
 
-  test("keeps a specific missing settings message", () => {
+  it("keeps a specific missing settings message", () => {
     expect(new MissingSettingsTableError("Settings are empty").message).toBe(
       "Settings are empty",
     );
   });
 
-  test("names a migration already in progress", () => {
+  it("names a migration already in progress", () => {
     expect(new MigrationInProgressError().name).toBe(
       "MigrationInProgressError",
     );
   });
 
-  test("spots a missing settings table however the database spells it", () => {
+  it("spots a missing settings table however the database spells it", () => {
     expect(
       isMissingSettingsTableError(new Error("no such table: settings")),
     ).toBe(true);
@@ -43,7 +43,7 @@ describe("migration errors", () => {
     ).toBe(true);
   });
 
-  test("does not mistake another missing table for the settings table", () => {
+  it("does not mistake another missing table for the settings table", () => {
     expect(
       isMissingSettingsTableError(new Error("no such table: listings")),
     ).toBe(false);
@@ -54,7 +54,7 @@ describe("migration errors", () => {
     ).toBe(false);
   });
 
-  test("spots a missing migration history table", () => {
+  it("spots a missing migration history table", () => {
     expect(
       isMissingMigrationsTableError(
         new Error("no such table: schema_migrations"),
@@ -65,7 +65,7 @@ describe("migration errors", () => {
     ).toBe(false);
   });
 
-  test("reports both failures together", () => {
+  it("reports both failures together", () => {
     const first = new Error("first");
     const second = new Error("second");
 

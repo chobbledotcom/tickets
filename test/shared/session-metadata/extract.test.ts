@@ -2,7 +2,7 @@
  * that is present keeps its value, and an absent field reads as "". */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   extractSessionMetadata,
   sessionFieldsWhere,
@@ -36,7 +36,7 @@ const BLANK_REQUIRED_FIELDS = {
 /* jscpd:ignore-end */
 
 describe("extractSessionMetadata", () => {
-  test("keeps present fields, and reads absent ones as empty", () => {
+  it("keeps present fields, and reads absent ones as empty", () => {
     const withFields = extractSessionMetadata(
       wireMetadata({
         email: "alice@example.com",
@@ -55,7 +55,7 @@ describe("extractSessionMetadata", () => {
     expect(minimal._origin).toBe("");
   });
 
-  test("keeps day_count", () => {
+  it("keeps day_count", () => {
     const extracted = extractSessionMetadata(
       wireMetadata({
         day_count: "3",
@@ -67,7 +67,7 @@ describe("extractSessionMetadata", () => {
     expect(extracted.day_count).toBe("3");
   });
 
-  test("keeps site_token_index when present", () => {
+  it("keeps site_token_index when present", () => {
     const extracted = extractSessionMetadata(
       wireMetadata({
         email: "renew@example.com",
@@ -79,18 +79,18 @@ describe("extractSessionMetadata", () => {
     expect(extracted.site_token_index).toBe("hashed-index-value");
   });
 
-  test("reads an absent site_token_index as empty", () => {
+  it("reads an absent site_token_index as empty", () => {
     const extracted = extractSessionMetadata(
       wireMetadata({ email: "x@x.com", items: "[]", name: "X" }),
     );
     expect(extracted.site_token_index).toBe("");
   });
 
-  test("fills every required field as empty and omits absent optional fields", () => {
+  it("fills every required field as empty and omits absent optional fields", () => {
     expect(extractSessionMetadata({})).toEqual(BLANK_REQUIRED_FIELDS);
   });
 
-  test("keeps optional fields when present, including empty text", () => {
+  it("keeps optional fields when present, including empty text", () => {
     const withOptionals = extractSessionMetadata({
       _receipt: "1",
       checkout_text_answers: '{"booking":"hi"}',
@@ -106,7 +106,7 @@ describe("extractSessionMetadata", () => {
     expect(withEmpty.checkout_text_answers).toBe("");
   });
 
-  test("excludes only _origin and price_proof from the signed fields", () => {
+  it("excludes only _origin and price_proof from the signed fields", () => {
     expect(sessionFieldsWhere((spec) => !spec.signed)).toEqual([
       "_origin",
       "price_proof",

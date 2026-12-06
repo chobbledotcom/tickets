@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type {
   DocsView,
   EndpointDoc,
@@ -85,7 +85,7 @@ const routesUnder = (docs: EndpointDoc[], path: string): string[] =>
   documentedRoutes(docs).filter((route) => route.includes(path));
 
 describe("the docs one viewer sees", () => {
-  test("the open view shows each feature key somewhere", () => {
+  it("the open view shows each feature key somewhere", () => {
     expect(
       shownAnywhere(ADMIN_API_ENDPOINTS, [
         ...BUILDER_KEYS,
@@ -101,7 +101,7 @@ describe("the docs one viewer sees", () => {
     ]);
   });
 
-  test("site building off shows no site building key in a table, a request, or an answer", () => {
+  it("site building off shows no site building key in a table, a request, or an answer", () => {
     const docs = docsWith({ features: { builder: false } });
 
     expect(shownAnywhere(docs, BUILDER_KEYS)).toEqual([]);
@@ -111,7 +111,7 @@ describe("the docs one viewer sees", () => {
     ]);
   });
 
-  test("logistics off shows no logistics key, on a listing or on an attendee", () => {
+  it("logistics off shows no logistics key, on a listing or on an attendee", () => {
     const docs = docsWith({ features: { logistics: false } });
 
     expect(
@@ -120,7 +120,7 @@ describe("the docs one viewer sees", () => {
     expect(shownAnywhere(docs, BUILDER_KEYS)).toEqual(BUILDER_KEYS);
   });
 
-  test("attributes off shows no attribute options key and no attribute route", () => {
+  it("attributes off shows no attribute options key and no attribute route", () => {
     const docs = docsWith({
       features: { attributes: false },
       off: ["attributes"],
@@ -133,7 +133,7 @@ describe("the docs one viewer sees", () => {
     );
   });
 
-  test("each resource of a feature leaves the docs with its feature, and no other does", () => {
+  it("each resource of a feature leaves the docs with its feature, and no other does", () => {
     const routesWithout = (key: AdminFeatureKey) =>
       documentedRoutes(docsWith({ off: [key] }));
     const without = (path: string) =>
@@ -151,7 +151,7 @@ describe("the docs one viewer sees", () => {
     );
   });
 
-  test("a key the demo locks leaves the table and the requests, and stays in the answers", () => {
+  it("a key the demo locks leaves the table and the requests, and stays in the answers", () => {
     const docs = docsWith({ locks: { demo: true } });
 
     expect(fieldKeysIn(docs).has("webhook_url")).toBe(false);
@@ -160,7 +160,7 @@ describe("the docs one viewer sees", () => {
     expect(fieldKeysIn(ADMIN_API_ENDPOINTS).has("webhook_url")).toBe(true);
   });
 
-  test("every key of a request example has a row in its table, in every view", () => {
+  it("every key of a request example has a row in its table, in every view", () => {
     const views = [
       docsWith({}),
       docsWith({
@@ -183,7 +183,7 @@ describe("the docs one viewer sees", () => {
     expect(strays).toEqual([]);
   });
 
-  test("the open view is the whole docs", () => {
+  it("the open view is the whole docs", () => {
     expect(adminApiEndpoints(OPEN_VIEW)).toEqual(ADMIN_API_ENDPOINTS);
     expect(docsWith({})).toEqual(ADMIN_API_ENDPOINTS);
   });

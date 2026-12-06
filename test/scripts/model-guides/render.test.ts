@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   codeFence,
   renderIndex,
@@ -95,13 +95,13 @@ const missingRuleGuide = (): ModelGuide => ({
 });
 
 describe("renderPage", () => {
-  test("renders every section and both links", () => {
+  it("renders every section and both links", () => {
     const page = renderPage(guide, sources);
     expectIncludesAll(page, [...PAGE_FRAGMENTS]);
     expect(page).toMatch(/sha256:[0-9a-f]{16}/);
   });
 
-  test("escapes a pipe and a newline in a table cell", () => {
+  it("escapes a pipe and a newline in a table cell", () => {
     const page = renderPage(
       {
         ...guide,
@@ -112,7 +112,7 @@ describe("renderPage", () => {
     expectIncludesAll(page, ["| **word** | first \\| second third |"]);
   });
 
-  test("omits the value table when a step has no values", () => {
+  it("omits the value table when a step has no values", () => {
     const page = renderPage(
       {
         ...guide,
@@ -123,7 +123,7 @@ describe("renderPage", () => {
     expect(page).not.toContain("| Value | This step |");
   });
 
-  test("renders several rules and code anchors", () => {
+  it("renders several rules and code anchors", () => {
     const page = renderPage(
       {
         ...guide,
@@ -151,7 +151,7 @@ describe("renderPage", () => {
 });
 
 describe("renderIndex", () => {
-  test("links every guide and explains the check", () => {
+  it("links every guide and explains the check", () => {
     const index = renderIndex([guide]);
     expectIncludesAll(index, [...INDEX_FRAGMENTS]);
     expect(codeFence("plain")).toBe("```");

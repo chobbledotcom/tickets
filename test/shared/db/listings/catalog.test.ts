@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getCatalogListings,
   getListingOfferFlags,
@@ -15,7 +15,7 @@ import {
 import { makeParent } from "#test-utils/parents.ts";
 
 describeWithEnv("db > listing catalog", { db: true }, () => {
-  test("reads offer flags and picker names", async () => {
+  it("reads offer flags and picker names", async () => {
     const listing = await createTestListing({
       hidden: true,
       monthsPerUnit: 3,
@@ -48,7 +48,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
     );
   });
 
-  test("lists visible package members but omits hidden and inactive listings", async () => {
+  it("lists visible package members but omits hidden and inactive listings", async () => {
     const group = await createHiddenPackageGroup("Concealing package");
     const member = await createTestListing({
       groupId: group.id,
@@ -74,7 +74,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
     ]);
   });
 
-  test("applies a hidden listing default to inherited listings", async () => {
+  it("applies a hidden listing default to inherited listings", async () => {
     await settings.update.listingDefaults({ hidden: true });
     await createTestListing({
       hidden: false,
@@ -85,7 +85,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
     expect(await getCatalogListings()).toEqual([]);
   });
 
-  test("applies a visible listing default without exposing renewal tiers", async () => {
+  it("applies a visible listing default without exposing renewal tiers", async () => {
     await settings.update.listingDefaults({ hidden: false });
     const visible = await createTestListing({
       hidden: true,
@@ -105,7 +105,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
     ]);
   });
 
-  test("omits a required child unless it can be booked alone", async () => {
+  it("omits a required child unless it can be booked alone", async () => {
     const { parent } = await makeParent({
       children: [{ name: "Required child" }],
       parent: { name: "Parent" },
@@ -121,7 +121,7 @@ describeWithEnv(
   "db > listing catalog > built-site plan",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("never offers a built-site plan to the external order widget", async () => {
+    it("never offers a built-site plan to the external order widget", async () => {
       await createTestListing({
         assignBuiltSite: true,
         initialSiteMonths: 3,

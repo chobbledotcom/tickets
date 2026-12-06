@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { fieldsOf, openSortablePage } from "#test/blackbox/sortable-page.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -62,7 +62,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
       [1, 0, 2],
     ],
   ] as const) {
-    test(title, async () => {
+    it(title, async () => {
       const app = await openStatuses();
       const page = inBrowser(dom, (await app.get(LIST)).html);
       const before = page.ids();
@@ -103,7 +103,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
       { button: 2, item: 0, steps: [["pointermove", 45]] },
     ],
   ] as const) {
-    test(`${title} keeps the rows and sends nothing`, async () => {
+    it(`${title} keeps the rows and sends nothing`, async () => {
       const page = inBrowser(
         dom,
         (await (await openStatuses()).get(LIST)).html,
@@ -119,7 +119,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
     });
   }
 
-  test("the drop sends every field the row's arrow form carries, and the page to come back to", async () => {
+  it("the drop sends every field the row's arrow form carries, and the page to come back to", async () => {
     const page = inBrowser(dom, (await (await openStatuses()).get(LIST)).html);
     window.history.replaceState(null, "", `${LIST}?shown=all`);
     const arrow = requireElement<HTMLFormElement>(page.rows[2]!, "form");
@@ -144,7 +144,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
     });
   });
 
-  test("a drop ends the drag, so a later release or cancel changes nothing", async () => {
+  it("a drop ends the drag, so a later release or cancel changes nothing", async () => {
     const page = inBrowser(dom, (await (await openStatuses()).get(LIST)).html);
     const before = page.ids();
 
@@ -169,7 +169,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
     });
   });
 
-  test("marks the list ready, which shows the handles in place of the arrows, and marks the row while it is dragged", async () => {
+  it("marks the list ready, which shows the handles in place of the arrows, and marks the row while it is dragged", async () => {
     const page = inBrowser(dom, (await (await openStatuses()).get(LIST)).html);
 
     page.drag({ item: 1, steps: [] });
@@ -181,7 +181,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
     }).toEqual({ dragging: true, ready: "" });
   });
 
-  test("a press on the handle starts a drag and stops the browser's own action, and a press beside it does neither", async () => {
+  it("a press on the handle starts a drag and stops the browser's own action, and a press beside it does neither", async () => {
     const page = inBrowser(dom, (await (await openStatuses()).get(LIST)).html);
     const row = page.rows[1]!;
     const handle = requireElement<HTMLElement>(row, "[data-sortable-handle]");

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -30,13 +30,13 @@ describeWithEnv("resource feature gate", { db: true }, () => {
     settings.clearTestOverride("enabled_features");
   });
 
-  test("a resource of no feature keeps its own route table", () => {
+  it("a resource of no feature keeps its own route table", () => {
     const routes = { "GET /api/admin/holidays": echoId };
 
     expect(gatedByFeature(ADMIN_API_RESOURCES.holidays, routes)).toBe(routes);
   });
 
-  test("every route of a resource refuses while its feature is off", async () => {
+  it("every route of a resource refuses while its feature is off", async () => {
     settings.setForTest(featureSetting());
     const routes = gatedByFeature(ADMIN_API_RESOURCES.attributes, {
       "GET /api/admin/attributes": echoId,
@@ -56,7 +56,7 @@ describeWithEnv("resource feature gate", { db: true }, () => {
     ).toEqual([403, refusal]);
   });
 
-  test("each resource names its own feature in the refusal", async () => {
+  it("each resource names its own feature in the refusal", async () => {
     settings.setForTest(featureSetting());
     const refusalOf = async (entry: { path: string }) => {
       const key = `GET /api/admin/${entry.path}`;
@@ -78,7 +78,7 @@ describeWithEnv("resource feature gate", { db: true }, () => {
     ]);
   });
 
-  test("a route answers as itself while the feature is on", async () => {
+  it("a route answers as itself while the feature is on", async () => {
     settings.setForTest(featureSetting("attributes"));
     const routes = gatedByFeature(ADMIN_API_RESOURCES.attributes, {
       "GET /api/admin/attributes": echoId,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseProductFile } from "#cli/product-catalog/parse.ts";
 
 const productFrontmatter = `---
@@ -42,7 +42,7 @@ Body text that the importer never reads.
 `;
 
 describe("product catalog parse", () => {
-  test("parses a product file's frontmatter", () => {
+  it("parses a product file's frontmatter", () => {
     const product = parseProductFile(
       "8-lane-reindeer-racing.md",
       productFrontmatter,
@@ -71,13 +71,13 @@ describe("product catalog parse", () => {
     });
   });
 
-  test("ignores non-markdown and non-product files", () => {
+  it("ignores non-markdown and non-product files", () => {
     expect(parseProductFile("products.json", "{}")).toBeNull();
     expect(parseProductFile("empty.md", "no frontmatter")).toBeNull();
     expect(parseProductFile("untitled.md", '---\ntitle: ""\n---\n')).toBeNull();
   });
 
-  test("fills the option defaults for a bare option", () => {
+  it("fills the option defaults for a bare option", () => {
     const product = parseProductFile(
       "a.md",
       "---\ntitle: Tumble Tower Hire\noptions:\n  - name: 1 Day\n    unit_price: 100\n---\n",
@@ -88,7 +88,7 @@ describe("product catalog parse", () => {
     expect(product.order).toBe(0);
   });
 
-  test("reads a numeric order, or sorts first without one", () => {
+  it("reads a numeric order, or sorts first without one", () => {
     const product = parseProductFile(
       "a.md",
       "---\ntitle: Tumble Tower Hire\norder: 73\noptions:\n  - name: 1 Day\n    unit_price: 100\n---\n",
@@ -96,7 +96,7 @@ describe("product catalog parse", () => {
     expect(product.order).toBe(73);
   });
 
-  test("rejects a non-numeric order", () => {
+  it("rejects a non-numeric order", () => {
     // A NaN order would sort the product nowhere on the site.
     expect(() =>
       parseProductFile(
@@ -106,7 +106,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: order is not a number");
   });
 
-  test("rejects a boolean order", () => {
+  it("rejects a boolean order", () => {
     // A boolean reads as a number through Number(), so order: true would
     // sort as 1 instead of stopping the import.
     expect(() =>
@@ -117,7 +117,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: order is not a number");
   });
 
-  test("needs a price on every rental option", () => {
+  it("needs a price on every rental option", () => {
     // A price is money: a missing one must not quietly read as free.
     expect(() =>
       parseProductFile(
@@ -127,7 +127,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: option '1 Day' needs a unit_price");
   });
 
-  test("rejects a non-numeric option field", () => {
+  it("rejects a non-numeric option field", () => {
     expect(() =>
       parseProductFile(
         "a.md",
@@ -143,7 +143,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: option '1 Day' has a non-numeric days");
   });
 
-  test("rejects option day counts and quantities below one", () => {
+  it("rejects option day counts and quantities below one", () => {
     // A zero or negative day count or quantity would book nonsense.
     for (const field of ["days", "max_quantity"]) {
       for (const value of ["0", "-1", "1.5"]) {
@@ -159,7 +159,7 @@ describe("product catalog parse", () => {
     }
   });
 
-  test("rejects a rental period above the application maximum", () => {
+  it("rejects a rental period above the application maximum", () => {
     // The application clamps bookings to 90 days and drops day prices past
     // it, so a longer option would import half-lost.
     expect(() =>
@@ -170,7 +170,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: option '1 Day' books 91 days, above the maximum of 90");
   });
 
-  test("rejects an option without a name", () => {
+  it("rejects an option without a name", () => {
     // A supplied option with a blank name would silently drop a rental
     // period and its price from the listing.
     expect(() =>
@@ -181,7 +181,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: an option needs a name");
   });
 
-  test("rejects list fields that are not lists", () => {
+  it("rejects list fields that are not lists", () => {
     // A supplied container that is no list (a scalar, or a mapping) must
     // stop the import: reading it as no entries would import the product
     // without the field and stamp the file.
@@ -206,7 +206,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: options is not a list");
   });
 
-  test("rejects list entries that are not text", () => {
+  it("rejects list entries that are not text", () => {
     expect(() =>
       parseProductFile(
         "a.md",
@@ -215,7 +215,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: features holds an entry that is not text");
   });
 
-  test("rejects a negative option price", () => {
+  it("rejects a negative option price", () => {
     expect(() =>
       parseProductFile(
         "a.md",
@@ -224,7 +224,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: option '1 Day' has a negative unit_price");
   });
 
-  test("rejects option, spec, and filter entries that are not records", () => {
+  it("rejects option, spec, and filter entries that are not records", () => {
     // A scalar or null entry is malformed external data: it must stop the
     // import naming the file and the field, not read as an absent entry.
     for (const [field, malformed] of [
@@ -252,7 +252,7 @@ describe("product catalog parse", () => {
     }
   });
 
-  test("rejects a filter attribute with a name but no value", () => {
+  it("rejects a filter attribute with a name but no value", () => {
     // A misspelled field (`values:`) must not read as no selection: the
     // import would lose the attribute quietly.
     expect(() =>
@@ -273,12 +273,12 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: a filter attribute needs both a name and a value");
   });
 
-  test("reads no product from frontmatter that is not a mapping", () => {
+  it("reads no product from frontmatter that is not a mapping", () => {
     // A scalar frontmatter parses but holds no product fields.
     expect(parseProductFile("a.md", "---\n5\n---\n")).toBeNull();
   });
 
-  test("names the file when the frontmatter does not parse", () => {
+  it("names the file when the frontmatter does not parse", () => {
     expect(() =>
       parseProductFile("a.md", "---\ntitle: [unclosed\n---\n"),
     ).toThrow("a.md: unparseable frontmatter:");
@@ -286,7 +286,7 @@ describe("product catalog parse", () => {
     expect(parseProductFile("a.md", "---\n---\n")).toBeNull();
   });
 
-  test("rejects two options that book the same day count", () => {
+  it("rejects two options that book the same day count", () => {
     expect(() =>
       parseProductFile(
         "a.md",
@@ -304,7 +304,7 @@ describe("product catalog parse", () => {
     ).toThrow("a.md: two options book 1 day(s)");
   });
 
-  test("reads a CRLF product file like a Unix one", () => {
+  it("reads a CRLF product file like a Unix one", () => {
     const product = parseProductFile(
       "a.md",
       "---\r\ntitle: Tumble Tower Hire\r\noptions:\r\n  - name: 1 Day\r\n    unit_price: 100\r\n---\r\n",
@@ -315,7 +315,7 @@ describe("product catalog parse", () => {
     ]);
   });
 
-  test("rejects a category that climbs out of the catalog", () => {
+  it("rejects a category that climbs out of the catalog", () => {
     // A path slug would read files the catalog never named and post their
     // titles to the site as groups.
     for (const entry of [
@@ -343,7 +343,7 @@ describe("product catalog parse", () => {
     }
   });
 
-  test("drops blank text entries and reads no entries from an empty field", () => {
+  it("drops blank text entries and reads no entries from an empty field", () => {
     const product = parseProductFile(
       "a.md",
       [

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
   prepareReadyCandidate,
@@ -62,7 +62,7 @@ const canonicalReadyCandidateWithReferences = (
 describeWithEnv("admin refund provider", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("sends the exact charge readiness already observed", async () => {
+  it("sends the exact charge readiness already observed", async () => {
     const source = provider({ refunded: new Set(["pi_exact"]) });
     const observed = chargeMoney(731, 0, "GBP");
 
@@ -86,7 +86,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     });
   });
 
-  test("reports an accepted refund as pending", async () => {
+  it("reports an accepted refund as pending", async () => {
     const source = provider({ accepted: new Set(["pi_pending"]) });
     const result = await refundReadyCandidate(
       await canonicalReadyCandidateWithReferences(["pi_pending"], source),
@@ -109,7 +109,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
       "pending",
     ],
   ] as const) {
-    test(`moves no sibling money when one charge is ${state}`, async () => {
+    it(`moves no sibling money when one charge is ${state}`, async () => {
       const source = provider({
         refunded: new Set(["pi_clean_a", "pi_clean_b"]),
       });
@@ -144,7 +144,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
       false,
     ],
   ] as const) {
-    test(`answers returned money from a ${name} without sending`, async () => {
+    it(`answers returned money from a ${name} without sending`, async () => {
       const source = provider();
       const candidate = await canonicalReadyCandidate(
         [{ ...input, reference }],
@@ -160,7 +160,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     });
   }
 
-  test("maps a durable provider rejection to a failed result", async () => {
+  it("maps a durable provider rejection to a failed result", async () => {
     const result = await refundReadyCandidate(
       await canonicalReadyCandidateWithReferences(["pi_no"], provider()),
       7,
@@ -172,7 +172,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("stands a provider conflict down as withheld", async () => {
+  it("stands a provider conflict down as withheld", async () => {
     const candidate = await canonicalReadyCandidate(
       [{ charge: partlyRefundedCharge(), reference: "pi_partly" }],
       provider(),
@@ -206,7 +206,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
       }),
     ],
   ] as const) {
-    test(`keeps ${name} pending for review`, async () => {
+    it(`keeps ${name} pending for review`, async () => {
       const source = provider();
       const result = await refundReadyCandidate(
         await canonicalReadyCandidateWithReferences(["pi_attention"], source),
@@ -220,7 +220,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     });
   }
 
-  test("withholds when the provider proves no request was sent", async () => {
+  it("withholds when the provider proves no request was sent", async () => {
     const source = provider({
       refund: () =>
         Promise.resolve({ kind: "not_sent", reason: "not_configured" }),
@@ -233,7 +233,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     expect(result).toMatchObject({ outcome: "withheld", returned: [] });
   });
 
-  test("withholds when an authority revision changed", async () => {
+  it("withholds when an authority revision changed", async () => {
     const source = provider();
     const result = await refundReadyCandidate(
       await canonicalReadyCandidateWithReferences(["pi_changed"], source),
@@ -247,7 +247,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     expect(source.refunds).toEqual([]);
   });
 
-  test("keeps an uncertain authority pending", async () => {
+  it("keeps an uncertain authority pending", async () => {
     const source = provider({ throws: new Set(["pi_boom"]) });
     const result = await refundReadyCandidate(
       await canonicalReadyCandidateWithReferences(["pi_boom"], source),
@@ -260,7 +260,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     });
   });
 
-  test("keeps an unreadable completed marker pending for later evidence", async () => {
+  it("keeps an unreadable completed marker pending for later evidence", async () => {
     const source = provider();
     const result = await refundReadyCandidate(
       await canonicalReadyCandidate(
@@ -284,7 +284,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     expect(source.refunds).toEqual([]);
   });
 
-  test("returns only references whose authority says money returned", async () => {
+  it("returns only references whose authority says money returned", async () => {
     const source = provider({ refunded: new Set(["pi_ok"]) });
     const result = await refundReadyCandidate(
       await canonicalReadyCandidateWithReferences(["pi_ok", "pi_bad"], source),
@@ -300,7 +300,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("keeps provider requests inside the concurrency limit", async () => {
+  it("keeps provider requests inside the concurrency limit", async () => {
     const references = Array.from({ length: 7 }, (_, index) => `pi_${index}`);
     const firstWaveStarted = Promise.withResolvers<void>();
     const releaseFirstWave = Promise.withResolvers<void>();
@@ -328,7 +328,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     expect(mostActive).toBe(PROVIDER_REFUND_CONCURRENCY);
   });
 
-  test("requests a shared tagged reference once across attendees", async () => {
+  it("requests a shared tagged reference once across attendees", async () => {
     const source = provider({ refunded: new Set(["pi_shared"]) });
     const inFlight = new Map<string, Promise<ReferenceRefund>>();
     const results = await Promise.all(
@@ -352,7 +352,7 @@ describeWithEnv("admin refund provider", { db: true }, () => {
     ]);
   });
 
-  test("same raw text at different providers remains two charges", async () => {
+  it("same raw text at different providers remains two charges", async () => {
     const stripe = provider({ refunded: new Set(["same_raw"]) });
     const square = provider({
       paymentProvider: "square",

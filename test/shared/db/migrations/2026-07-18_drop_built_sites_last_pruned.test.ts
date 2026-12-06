@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import dropLastPrunedMigration from "#db/migrations/2026-07-18_drop_built_sites_last_pruned.ts";
 import { recreateTable } from "#db/migrations/schema-sync.ts";
@@ -14,7 +14,7 @@ describeWithEnv(
   "db > migrations > drop built-site prune marker",
   { db: true },
   () => {
-    test("declares its id and description", () => {
+    it("declares its id and description", () => {
       const migration = dropLastPrunedMigration(context);
       expect(migration.id).toBe("2026-07-18_drop_built_sites_last_pruned");
       expect(migration.description).toBe(
@@ -22,7 +22,7 @@ describeWithEnv(
       );
     });
 
-    test("uses the current schema to remove only last_pruned", async () => {
+    it("uses the current schema to remove only last_pruned", async () => {
       await getDb().execute(
         sql`ALTER TABLE built_sites ADD COLUMN last_pruned TEXT NOT NULL DEFAULT ''`,
       );

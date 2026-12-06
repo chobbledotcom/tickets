@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -63,14 +63,14 @@ describeWithEnv(
   () => {
     const fetch = useFetchStub();
 
-    test("skips all emails when attendee has no email and no business email set", async () => {
+    it("skips all emails when attendee has no email and no business email set", async () => {
       expect(
         await setupAndSendRegistration({}, [makeTestEntry({}, { email: "" })]),
       ).toEqual({ buyerFailed: false, failed: false, ownerFailed: false });
       expect(fetch.callCount()).toBe(0);
     });
 
-    test("sends admin notification when attendee has no email but business email is set", async () => {
+    it("sends admin notification when attendee has no email but business email is set", async () => {
       await setupAndSendRegistration({ businessEmail: "admin@business.com" }, [
         makeTestEntry({}, { email: "" }),
       ]);
@@ -80,12 +80,12 @@ describeWithEnv(
       expect(body.to).toEqual(["admin@business.com"]);
     });
 
-    test("skips when email not configured", async () => {
+    it("skips when email not configured", async () => {
       await sendRegistrationEmails([makeTestEntry()], "GBP");
       expect(fetch.callCount()).toBe(0);
     });
 
-    test("falls back to host email config when no DB email provider", async () => {
+    it("falls back to host email config when no DB email provider", async () => {
       Deno.env.set("HOST_EMAIL_PROVIDER", "mailgun-us");
       Deno.env.set("HOST_EMAIL_API_KEY", "key-123");
       Deno.env.set("HOST_EMAIL_FROM_ADDRESS", "noreply@example.com");
@@ -99,7 +99,7 @@ describeWithEnv(
       expect(url).toBe("https://api.mailgun.net/v3/example.com/messages");
     });
 
-    test("prefers DB email provider over host email config", async () => {
+    it("prefers DB email provider over host email config", async () => {
       Deno.env.set("HOST_EMAIL_PROVIDER", "mailgun-us");
       Deno.env.set("HOST_EMAIL_API_KEY", "key-123");
       Deno.env.set("HOST_EMAIL_FROM_ADDRESS", "noreply@example.com");
@@ -110,7 +110,7 @@ describeWithEnv(
       expect(url).toBe("https://api.resend.com/emails");
     });
 
-    test("sends confirmation email to attendee", async () => {
+    it("sends confirmation email to attendee", async () => {
       await setupAndSendRegistration();
 
       expect(fetch.callCount()).toBe(1);
@@ -119,7 +119,7 @@ describeWithEnv(
       assertStringIncludes(body.subject, "Test Listing");
     });
 
-    test("sends both confirmation and admin notification when business email set", async () => {
+    it("sends both confirmation and admin notification when business email set", async () => {
       await setupAndSendRegistration({ businessEmail: "admin@business.com" });
 
       expect(fetch.callCount()).toBe(2);
@@ -128,7 +128,7 @@ describeWithEnv(
       expect(recipients).toContainEqual(["admin@business.com"]);
     });
 
-    test("uses each address as the other side's reply-to", async () => {
+    it("uses each address as the other side's reply-to", async () => {
       await setupAndSendRegistration({ businessEmail: "admin@business.com" });
 
       const buyer = fetch.findCallBodyByRecipient("jane@example.com");
@@ -139,7 +139,7 @@ describeWithEnv(
       ]);
     });
 
-    test("attaches the SVG ticket and an inline QR picture to the confirmation email", async () => {
+    it("attaches the SVG ticket and an inline QR picture to the confirmation email", async () => {
       await setupAndSendRegistration();
 
       const body = fetch.getFetchJsonBody();
@@ -155,7 +155,7 @@ describeWithEnv(
       assertStringIncludes(expectSingleTicketSvg(body), "<svg");
     });
 
-    test("shows the ticket card after the message in the confirmation HTML", async () => {
+    it("shows the ticket card after the message in the confirmation HTML", async () => {
       await setupAndSendRegistration();
 
       const body = fetch.getFetchJsonBody();
@@ -172,7 +172,7 @@ describeWithEnv(
       expect(html.trimEnd().endsWith("</div>")).toBe(true);
     });
 
-    test("sends a purchase-only ticket without a QR picture", async () => {
+    it("sends a purchase-only ticket without a QR picture", async () => {
       await setupAndSendRegistration({}, [
         makeTestEntry({ purchaseOnly: true }),
       ]);
@@ -183,7 +183,7 @@ describeWithEnv(
       assert(!body.html.includes("cid:"));
     });
 
-    test("shows every ticket of a multi-listing registration", async () => {
+    it("shows every ticket of a multi-listing registration", async () => {
       const entries = [
         makeTestEntry({ name: "Listing A" }, { ticket_token: "tok1" }),
         makeTestEntry({ name: "Listing B" }, { ticket_token: "tok2" }),
@@ -214,7 +214,7 @@ describeWithEnv(
       expect(body.html.match(/<img /g)).toHaveLength(2);
     });
 
-    test("sends each part's content type to a provider that carries it", async () => {
+    it("sends each part's content type to a provider that carries it", async () => {
       await configureTestEmail();
       await settings.update.email.provider("postmark");
       settings.invalidateCache();
@@ -230,7 +230,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps a failed owner copy off the buyer's flag", async () => {
+    it("keeps a failed owner copy off the buyer's flag", async () => {
       await configureTestEmail({ businessEmail: "admin@business.com" });
       fetch.restubFetch(() =>
         Promise.resolve(new Response("Error", { status: 500 })),
@@ -248,7 +248,7 @@ describeWithEnv(
       });
     });
 
-    test("does not attach tickets to admin notification", async () => {
+    it("does not attach tickets to admin notification", async () => {
       await setupAndSendRegistration({ businessEmail: "admin@business.com" });
 
       const body = fetch.findCallBodyByRecipient("admin@business.com");
@@ -257,7 +257,7 @@ describeWithEnv(
       assert(!body.html.includes("cid:"));
     });
 
-    test("collapses a hidden package's tickets into one package-level SVG", async () => {
+    it("collapses a hidden package's tickets into one package-level SVG", async () => {
       const groupId = await createHiddenPackage("VIP Bundle");
       const entries = [
         makeTestEntry(
@@ -279,7 +279,7 @@ describeWithEnv(
       expect(decoded.match(/<text /g)).toHaveLength(2);
     });
 
-    test("keeps a hidden package's booked date in its ticket", async () => {
+    it("keeps a hidden package's booked date in its ticket", async () => {
       const groupId = await createHiddenPackage("Dated Bundle");
       await setupAndSendRegistration({}, [
         makeTestEntry(
@@ -297,7 +297,7 @@ describeWithEnv(
       assert(!decoded.includes("Secret Stay"));
     });
 
-    test("reads only the order's answers when package displays are supplied", async () => {
+    it("reads only the order's answers when package displays are supplied", async () => {
       await configureTestEmail();
       const groupId = 71;
       const entry = makeTestEntry(
@@ -324,7 +324,7 @@ describeWithEnv(
       assert(!body.text.includes("Test Listing"));
     });
 
-    test("sends the buyer's answers with their confirmation", async () => {
+    it("sends the buyer's answers with their confirmation", async () => {
       await configureTestEmail();
       const listing = await createTestListing({ name: "Fete" });
       const attendee = await createTestAttendee(
@@ -358,7 +358,7 @@ describeWithEnv(
       ]);
     });
 
-    test("still sends admin notification when confirmation fetch fails", async () => {
+    it("still sends admin notification when confirmation fetch fails", async () => {
       let callIndex = 0;
       fetch.restubFetch(() => {
         callIndex++;
@@ -374,7 +374,7 @@ describeWithEnv(
       expect(fetch.callCount()).toBe(2);
     });
 
-    test("returns a template failure after sending the fallback", async () => {
+    it("returns a template failure after sending the fallback", async () => {
       await configureTestEmail();
       await settings.update.email.template(
         "confirmation",
@@ -396,7 +396,7 @@ describeWithEnv(
       assertStringIncludes(fetch.getFetchJsonBody().subject, "Test Listing");
     });
 
-    test("throws when the email subrequest allowance is exhausted", async () => {
+    it("throws when the email subrequest allowance is exhausted", async () => {
       await configureTestEmail();
       const facts: RegistrationPackageFacts = {
         displays: new Map(),
@@ -422,7 +422,7 @@ describeWithEnv(
       expect(fetch.callCount()).toBe(0);
     });
 
-    test("returns a failed delivery for a network error", async () => {
+    it("returns a failed delivery for a network error", async () => {
       await configureTestEmail();
       fetch.restubFetch(() => Promise.reject(new TypeError("Network error")));
 

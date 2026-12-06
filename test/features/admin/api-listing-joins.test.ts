@@ -4,7 +4,7 @@
  *  directly so mutation testing has a mirror for api-listing-joins.ts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
@@ -133,7 +133,7 @@ const unrelatedUpdateInput = async (
 };
 
 describeWithEnv("api-listing-joins", { db: true }, () => {
-  test("an update that omits attribute_option_ids carries undefined, not a stored snapshot", async () => {
+  it("an update that omits attribute_option_ids carries undefined, not a stored snapshot", async () => {
     // persistListingJoins skips the link write for an undefined selection, so
     // an unrelated update must carry undefined — never the links re-read and
     // rewritten, which a lagging read would turn into a stale restore.
@@ -142,7 +142,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(input.attributeOptionIds).toStrictEqual(undefined);
   });
 
-  test("refuses option ids that do not exist when the links are written", async () => {
+  it("refuses option ids that do not exist when the links are written", async () => {
     // The existence check shares the link write's transaction, so an option
     // deleted between the request's parse and the write cannot leave an
     // orphan id: the refusal rolls the whole write back.
@@ -160,7 +160,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
   });
 
-  test("an update that omits group_ids carries undefined, not a stored snapshot", async () => {
+  it("an update that omits group_ids carries undefined, not a stored snapshot", async () => {
     // persistListingJoins skips the link write for an undefined set, so an
     // unrelated update must carry undefined. A stored snapshot would make the
     // write rewrite the membership, and a lagging read would restore a stale
@@ -176,7 +176,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(input.wouldBeGroupIds).toEqual([group.id]);
   });
 
-  test("a membership change made after an omitted-group_ids read survives the write", async () => {
+  it("a membership change made after an omitted-group_ids read survives the write", async () => {
     // The route reads the stored membership while it parses the body and
     // writes the joins inside the row write's transaction. A membership
     // change that lands in between must survive an update that omits
@@ -203,7 +203,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     ]);
   });
 
-  test("refuses a pay-more change when the preserved membership gained a package", async () => {
+  it("refuses a pay-more change when the preserved membership gained a package", async () => {
     // The route reads the stored membership while it parses the body. Another
     // operator's save can add a package in between. This write enables
     // pay-what-you-want and preserves the membership, so the transaction must
@@ -252,7 +252,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect((await getListingWithCount(listing.id))?.canPayMore).toBe(false);
   });
 
-  test("refuses child edges when the preserved membership gained a hidden package", async () => {
+  it("refuses child edges when the preserved membership gained a hidden package", async () => {
     // The same race with child edges: a hidden package must not gain a member
     // that gates children, whatever order the two saves land in.
     const {
@@ -296,7 +296,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(await listingChildren.getIds(listing.id)).toEqual([]);
   });
 
-  test("child-edge validation still sees the stored groups when group_ids is omitted", async () => {
+  it("child-edge validation still sees the stored groups when group_ids is omitted", async () => {
     // The hidden-package refusal proves the child-edge check reads the
     // effective set — the stored groups — not an empty one.
     const hiddenPackage = await createHiddenPackageGroup("Omitted pkg");
@@ -319,13 +319,13 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     }
   });
 
-  test("returns null child edges when child_listing_ids is omitted", async () => {
+  it("returns null child edges when child_listing_ids is omitted", async () => {
     const result = await prepareChildEdges({}, baseInput(), null);
 
     expect(result).toEqual({ childIds: null });
   });
 
-  test("rejects a non-array child_listing_ids", async () => {
+  it("rejects a non-array child_listing_ids", async () => {
     const result = await prepareChildEdges(
       { child_listing_ids: "1" },
       baseInput(),
@@ -340,7 +340,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     }
   });
 
-  test("rejects a fractional child_listing_ids entry", async () => {
+  it("rejects a fractional child_listing_ids entry", async () => {
     const result = await prepareChildEdges(
       { child_listing_ids: [1.5] },
       baseInput(),
@@ -355,7 +355,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     }
   });
 
-  test("accepts positive integer child_listing_ids and returns them cleaned", async () => {
+  it("accepts positive integer child_listing_ids and returns them cleaned", async () => {
     const child = await createTestListing({ name: "Valid child" });
 
     const result = await prepareChildEdges(
@@ -367,7 +367,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(result).toEqual({ childIds: [child.id] });
   });
 
-  test("rejects child edges when the listing is in a hidden package", async () => {
+  it("rejects child edges when the listing is in a hidden package", async () => {
     const hiddenPackage = await createHiddenPackageGroup("Edge hidden pkg");
     const child = await createTestListing({ name: "Hidden pkg child" });
 
@@ -383,7 +383,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     }
   });
 
-  test("prepareListingJoins passes groupIds through from the input", async () => {
+  it("prepareListingJoins passes groupIds through from the input", async () => {
     const group = await createTestGroup({ name: "Join group" });
 
     expect(prepareListingJoins(baseInput({ groupIds: [group.id] }))).toEqual({
@@ -393,7 +393,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     });
   });
 
-  test("persistListingJoins writes group membership and child edges in one tx", async () => {
+  it("persistListingJoins writes group membership and child edges in one tx", async () => {
     const { parent, child } = await parentAndChild();
     const group = await createTestGroup({ name: "Persist group" });
 
@@ -406,7 +406,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(await listingGroups.getIds(parent.id)).toEqual([group.id]);
   });
 
-  test("persistListingJoins clears the membership when the input submits an empty set", async () => {
+  it("persistListingJoins clears the membership when the input submits an empty set", async () => {
     const { listing } = await createGroupWithMember(
       "Clear group",
       "Clear member",
@@ -417,7 +417,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(await listingGroups.getIds(listing.id)).toEqual([]);
   });
 
-  test("persistListingJoins leaves existing edges untouched when childEdges is null", async () => {
+  it("persistListingJoins leaves existing edges untouched when childEdges is null", async () => {
     const { parent, child } = await linkedParentChild();
 
     await persistJoins(parent.id, { childEdges: null });
@@ -426,7 +426,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
   });
 
   for (const staleEdge of staleEdgeCases) {
-    test(staleEdge.name, async () => {
+    it(staleEdge.name, async () => {
       const { parent, child } = await linkedParentChild();
       const broken = staleEdge.broken === "child" ? child : parent;
 
@@ -442,7 +442,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     });
   }
 
-  test("persistListingJoins clears child edges when given an empty array", async () => {
+  it("persistListingJoins clears child edges when given an empty array", async () => {
     const { parent } = await linkedParentChild();
 
     await persistJoins(parent.id, { childEdges: [] });
@@ -450,7 +450,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("persistListingJoins writes day prices before edge validation", async () => {
+  it("persistListingJoins writes day prices before edge validation", async () => {
     const parent = await createTestListing({
       customisableDays: true,
       dayPrices: { 1: 1000 },

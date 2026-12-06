@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RowSettlement } from "#db/payment-claim.ts";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
@@ -72,7 +72,7 @@ const runRefund = (
 
 describe("admin refund shared-reference readiness", () => {
   const errors = setupErrorSpy();
-  test("parks every exact row before preparation", async () => {
+  it("parks every exact row before preparation", async () => {
     const reference = taggedRefundReference("shared_charge", "stripe", {
       index: "shared_index",
       matchingIndexes: ["shared_index"],
@@ -155,7 +155,7 @@ describe("admin refund shared-reference readiness", () => {
     );
   });
 
-  test("retires a shared-reference review once the exact index is unique", async () => {
+  it("retires a shared-reference review once the exact index is unique", async () => {
     const reference = taggedRefundReference("unique_charge", "stripe", {
       index: "unique_index",
       matchingIndexes: ["unique_index"],

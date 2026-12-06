@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, requireOne } from "#db/client.ts";
 import { claimAttendeeRows } from "#db/payment-claim/take.ts";
 import {
@@ -78,7 +78,7 @@ describeWithEnv(
   () => {
     checkPaymentSeam();
 
-    test("two rows on one attendee expose one shared representation", async () => {
+    it("two rows on one attendee expose one shared representation", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-same-attendee-a",
         "pi_same_attendee",
@@ -99,7 +99,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a tagged reference claims its matching old untagged holder", async () => {
+    it("a tagged reference claims its matching old untagged holder", async () => {
       const tagged = await bookedWithPayment("sess-alias-tagged", "pi_alias");
       await bookedWithPayment("sess-alias-untagged", "temporary_alias");
       const old = await historicalPaymentReferenceStorage("pi_alias");
@@ -118,7 +118,7 @@ describeWithEnv(
       ]);
     });
 
-    test("known providers sharing raw text remain separate identities", async () => {
+    it("known providers sharing raw text remain separate identities", async () => {
       const stripe = await bookedWithPayment(
         "sess-provider-stripe",
         "same_provider_text",
@@ -144,7 +144,7 @@ describeWithEnv(
       expect(squareHeld.shared).toEqual(new Map());
     });
 
-    test("a blank matching index is a separator, never a lookup slot", async () => {
+    it("a blank matching index is a separator, never a lookup slot", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-index-separator",
         "pi_index_separator",
@@ -187,7 +187,7 @@ describeWithEnv(
       );
     });
 
-    test("an attendee with no references skips the sharing lookup", async () => {
+    it("an attendee with no references skips the sharing lookup", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-no-reference",
         "pi_no_reference",
@@ -208,7 +208,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses excessive sharing rows before decrypting their state", async () => {
+    it("refuses excessive sharing rows before decrypting their state", async () => {
       const sourceSessionId = "sess-overflow-source";
       const source = await bookedWithPayment(
         sourceSessionId,

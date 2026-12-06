@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { schemaShape } from "#shared/rest/schema-shape.ts";
 
 describe("schema shape", () => {
-  test("reads the entries of an object in declaration order", () => {
+  it("reads the entries of an object in declaration order", () => {
     expect(
       schemaShape(v.object({ name: v.string(), seats: v.number() })),
     ).toEqual({
@@ -16,7 +16,7 @@ describe("schema shape", () => {
     });
   });
 
-  test("keeps an optional wrapper and a nullable wrapper", () => {
+  it("keeps an optional wrapper and a nullable wrapper", () => {
     expect(schemaShape(v.optional(v.string()))).toEqual({
       kind: "optional",
       of: { kind: "string" },
@@ -27,7 +27,7 @@ describe("schema shape", () => {
     });
   });
 
-  test("reads an array item and a picklist's options", () => {
+  it("reads an array item and a picklist's options", () => {
     expect(schemaShape(v.array(v.object({ id: v.number() })))).toEqual({
       item: { entries: { id: { kind: "number" } }, kind: "object" },
       kind: "array",
@@ -38,7 +38,7 @@ describe("schema shape", () => {
     });
   });
 
-  test("keeps the valibot type of a schema it cannot name", () => {
+  it("keeps the valibot type of a schema it cannot name", () => {
     expect(schemaShape(v.date())).toEqual({ kind: "unknown", type: "date" });
   });
 });

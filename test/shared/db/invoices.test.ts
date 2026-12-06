@@ -2,7 +2,7 @@
 
 import { assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { importAesKeyBytes } from "#crypto/aes-gcm.ts";
 import { decryptWithKey } from "#crypto/encryption.ts";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
@@ -30,7 +30,7 @@ const storeInvoice = (
 ) => createInvoice({ attendeeId, bodyHtml, created: CREATED, id });
 
 describeWithEnv("db > invoices", { db: true }, () => {
-  test("seals the body under its share token and finds the row", async () => {
+  it("seals the body under its share token and finds the row", async () => {
     const privateKey = await getTestPrivateKey();
     const { attendeeId } = await createReservedAttendee(1500);
     const { invoice, shareToken } = await storeInvoice(attendeeId, 1);
@@ -51,7 +51,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect((await getInvoiceByShareToken(shareToken))?.id).toBe(1);
   });
 
-  test("a different token cannot open the body", async () => {
+  it("a different token cannot open the body", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const { invoice } = await storeInvoice(attendeeId, 1);
 
@@ -60,7 +60,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     );
   });
 
-  test("the raw token bytes cannot open the body", async () => {
+  it("the raw token bytes cannot open the body", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const { invoice, shareToken } = await storeInvoice(attendeeId, 1);
     const rawTokenKey = await importAesKeyBytes(fromBase64Url(shareToken));
@@ -68,11 +68,11 @@ describeWithEnv("db > invoices", { db: true }, () => {
     await assertRejects(() => decryptWithKey(invoice.body, rawTokenKey));
   });
 
-  test("a token that never sealed a row matches no invoice", async () => {
+  it("a token that never sealed a row matches no invoice", async () => {
     expect(await getInvoiceByShareToken("not-a-real-token")).toBe(null);
   });
 
-  test("lists invoices newest first, without their bodies", async () => {
+  it("lists invoices newest first, without their bodies", async () => {
     const first = await createReservedAttendee(1500);
     const second = await createReservedAttendee(1500);
     await storeInvoice(first.attendeeId, 1);
@@ -83,7 +83,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect(Object.hasOwn(invoices[0]!, "body")).toBe(false);
   });
 
-  test("the next number follows the highest stored number", async () => {
+  it("the next number follows the highest stored number", async () => {
     expect(await nextInvoiceNumber()).toBe(1);
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 1);
@@ -93,7 +93,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect(await nextInvoiceNumber()).toBe(8);
   });
 
-  test("stores a free number lower than the highest", async () => {
+  it("stores a free number lower than the highest", async () => {
     const first = await createReservedAttendee(1500);
     const second = await createReservedAttendee(1500);
     await storeInvoice(first.attendeeId, 7);
@@ -105,7 +105,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect((await getInvoices()).map((row) => row.id)).toEqual([7, 2]);
   });
 
-  test("the open invoice is the new one, and cancelling closes it", async () => {
+  it("the open invoice is the new one, and cancelling closes it", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 1);
 
@@ -118,7 +118,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect(await cancelInvoice(1)).toBe(false);
   });
 
-  test("a second new invoice for one attendee is refused", async () => {
+  it("a second new invoice for one attendee is refused", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 1);
 
@@ -130,7 +130,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect((await getInvoices()).map((invoice) => invoice.id)).toEqual([1]);
   });
 
-  test("deletes one invoice", async () => {
+  it("deletes one invoice", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 3);
 

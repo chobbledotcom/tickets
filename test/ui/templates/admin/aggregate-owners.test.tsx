@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   AggregateMismatchRow,
   aggregateRecalculatePage,
@@ -37,7 +37,7 @@ describe("aggregateRecalculatePage", () => {
   describe("listing", () => {
     registerListingTemplateHooks();
 
-    test("shows current and attendee-derived totals with checkboxes", () => {
+    it("shows current and attendee-derived totals with checkboxes", () => {
       const listing = testListingWithCount({ name: "Workshop" });
       const html = aggregateRecalculatePage("listing")(
         listing,
@@ -69,7 +69,7 @@ describe("aggregateRecalculatePage", () => {
     beforeAll(setupModifierPageTest);
     afterAll(resetFeaturePageTest);
 
-    test("shows current and attendee-derived totals for the count aggregates", () => {
+    it("shows current and attendee-derived totals for the count aggregates", () => {
       const html = aggregateRecalculatePage("modifier")(
         testModifier({ id: 3, name: "Loyalty" }),
         {
@@ -95,7 +95,7 @@ describe("aggregateRecalculatePage", () => {
       assert(!html.includes('value="total_revenue"'));
     });
 
-    test("passes an error message through to the recalculate page", () => {
+    it("passes an error message through to the recalculate page", () => {
       const html = aggregateRecalculatePage("modifier")(
         testModifier({ name: "Loyalty" }),
         {
@@ -113,7 +113,7 @@ describe("aggregateRecalculatePage", () => {
     beforeAll(setupQuestionPageTest);
     afterAll(resetFeaturePageTest);
 
-    test("renders the recalculate form for the answer", () => {
+    it("renders the recalculate form for the answer", () => {
       const html = aggregateRecalculatePage("answer")(
         answerRecord,
         answerSnapshot,
@@ -132,7 +132,7 @@ describe("aggregateRecalculatePage", () => {
       ]);
     });
 
-    test("renders a success flash", () => {
+    it("renders a success flash", () => {
       assertStringIncludes(
         aggregateRecalculatePage("answer")(
           answerRecord,
@@ -152,7 +152,7 @@ describe("RunningTotalsSection", () => {
     beforeAll(setupModifierPageTest);
     afterAll(resetFeaturePageTest);
 
-    test("renders the two count aggregates and a recalculate link", () => {
+    it("renders the two count aggregates and a recalculate link", () => {
       const html = String(
         RunningTotalsSection({
           owner: "modifier",
@@ -178,7 +178,7 @@ describe("RunningTotalsSection", () => {
   describe("listing", () => {
     registerListingTemplateHooks();
 
-    test("leads with the drift notice and its recalculate link", () => {
+    it("leads with the drift notice and its recalculate link", () => {
       const listing = testListingWithCount({ id: 4 });
       const html = String(
         RunningTotalsSection({
@@ -204,7 +204,7 @@ describe("RunningTotalsSection", () => {
     beforeAll(setupQuestionPageTest);
     afterAll(resetFeaturePageTest);
 
-    test("links nowhere once the site is read-only", () => {
+    it("links nowhere once the site is read-only", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
       const html = String(
         RunningTotalsSection({
@@ -230,7 +230,7 @@ describe("AggregateMismatchRow", () => {
 
   const listing = testListingWithCount({ name: "Workshop" });
 
-  test("wraps the owner's drift notice in a labelled table row", () => {
+  it("wraps the owner's drift notice in a labelled table row", () => {
     const html = AggregateMismatchRow(
       ownerMismatch("listing", listing, oneMismatch),
     )!.toString();
@@ -244,7 +244,7 @@ describe("AggregateMismatchRow", () => {
     ]);
   });
 
-  test("is null when every stored total already matches", () => {
+  it("is null when every stored total already matches", () => {
     expect(
       AggregateMismatchRow(
         ownerMismatch("listing", listing, {

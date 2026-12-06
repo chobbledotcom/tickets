@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -80,7 +80,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
     Number((await createSource()).source.id);
 
   describe("POST /api/admin/external-sources/:sourceId/links", () => {
-    test("links a record and answers with its opened external id", async () => {
+    it("links a record and answers with its opened external id", async () => {
       const { link, listing, sourceId } = await linkedListing("INV-1001");
 
       expect(link.link).toEqual(
@@ -99,7 +99,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       expect(stored!.external_id.startsWith(HYBRID_PREFIX)).toBe(true);
     });
 
-    test("refuses a body it cannot link", async () => {
+    it("refuses a body it cannot link", async () => {
       const sourceId = await newSourceId();
       const notAnId = "link_id must be a whole number of 1 or more";
       const cases: [Record<string, unknown>, string][] = [
@@ -128,7 +128,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       }
     });
 
-    test("allows only one exclusive claim across sources with the same name", async () => {
+    it("allows only one exclusive claim across sources with the same name", async () => {
       const first = await newSourceId();
       const second = await newSourceId();
       const listing = await addListing();
@@ -160,7 +160,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       expect(ordinary.link.external_id).toBe("C");
     });
 
-    test("refuses the same record twice with one external id", async () => {
+    it("refuses the same record twice with one external id", async () => {
       const sourceId = await newSourceId();
       const listing = await addListing();
       await createLink(sourceId, listingLink("INV-1001", listing.id));
@@ -176,7 +176,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("refuses a second record under one external id and names the first", async () => {
+    it("refuses a second record under one external id and names the first", async () => {
       const created = await createSource();
       const sourceId = Number(created.source.id);
       const first = await addListing("Watercolour day");
@@ -199,7 +199,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       expect(stored.links.map((link) => link.link_id)).toEqual([first.id]);
     });
 
-    test("refuses a second record of another kind under one external id", async () => {
+    it("refuses a second record of another kind under one external id", async () => {
       const created = await createSource();
       const sourceId = Number(created.source.id);
       const listing = await addListing("Watercolour day");
@@ -217,7 +217,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("refuses a blank or over-long external id", async () => {
+    it("refuses a blank or over-long external id", async () => {
       const sourceId = await newSourceId();
       for (const externalId of ["", "x".repeat(251)]) {
         await assertJson(
@@ -232,7 +232,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
   });
 
   describe("GET /api/admin/external-sources/:sourceId/links", () => {
-    test("lists every link of one source", async () => {
+    it("lists every link of one source", async () => {
       const { sourceId } = await linkTwoRecords();
 
       await assertJson(apiRequest(linksPath(sourceId)), 200, (body) => {
@@ -240,7 +240,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       });
     });
 
-    test("finds the link that holds one external id", async () => {
+    it("finds the link that holds one external id", async () => {
       const { sourceId } = await linkTwoRecords();
 
       await assertJson(
@@ -252,7 +252,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("finds the links of one record", async () => {
+    it("finds the links of one record", async () => {
       const { second, sourceId } = await linkTwoRecords();
 
       await assertJson(
@@ -266,7 +266,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("refuses a record filter it cannot read", async () => {
+    it("refuses a record filter it cannot read", async () => {
       const base = linksPath(await newSourceId());
       const cases: [string, string][] = [
         ["link_type=listing", "link_type and link_id go together"],
@@ -286,7 +286,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
   });
 
   describe("PUT /api/admin/external-sources/:sourceId/links/:linkId", () => {
-    test("changes the external id a record holds", async () => {
+    it("changes the external id a record holds", async () => {
       const { link, listing, sourceId } = await linkedListing("INV-1");
 
       const changed = await assertJson(
@@ -300,7 +300,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       expect(changed.link.external_id).toBe("INV-2");
     });
 
-    test("returns 404 for a link of another source", async () => {
+    it("returns 404 for a link of another source", async () => {
       const first = await newSourceId();
       const second = await createSource({
         name: "Imports",
@@ -320,7 +320,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("refuses an external id that another link already holds", async () => {
+    it("refuses an external id that another link already holds", async () => {
       const sourceId = await newSourceId();
       const listing = await addListing();
       const other = await addListing("Pottery day");
@@ -338,7 +338,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("keeps a link's own external id when it is saved again", async () => {
+    it("keeps a link's own external id when it is saved again", async () => {
       const sourceId = await newSourceId();
       const listing = await addListing();
       const link = await createLink(sourceId, listingLink("INV-1", listing.id));
@@ -356,7 +356,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/external-sources/:sourceId/links/:linkId", () => {
-    test("needs the exact external id, then deletes the link", async () => {
+    it("needs the exact external id, then deletes the link", async () => {
       const { link, sourceId } = await linkedListing("INV-1");
       const path = linkPath(sourceId, Number(link.link.id));
 
@@ -389,7 +389,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    test("deletes a link the other system has not named yet", async () => {
+    it("deletes a link the other system has not named yet", async () => {
       const created = await createSource();
       const sourceId = Number(created.source.id);
       const listing = await addListing();

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   renderDateSelector,
   renderDayCountSelector,
@@ -13,7 +13,7 @@ import { reservesHint, reservesHintStart } from "#test-utils/duration-hint.ts";
 import { withSubmittedValues } from "#test-utils/saved-form.ts";
 
 describe("renderDateSelector", () => {
-  test("escapes date values in the option value attribute", () => {
+  it("escapes date values in the option value attribute", () => {
     // A date string containing a double-quote would break out of the value
     // attribute and inject markup if not escaped.
     const html = renderDateSelector(
@@ -28,7 +28,7 @@ describe("renderDateSelector", () => {
     expectExcludesAll(html, ['value="2026-01-01" onload="alert(1)"']);
   });
 
-  test("marks the selected date as selected", () => {
+  it("marks the selected date as selected", () => {
     const html = renderDateSelector(
       ["2026-01-01", "2026-01-02"],
       "2026-01-02",
@@ -42,18 +42,18 @@ describe("renderDateSelector", () => {
     expectExcludesAll(html, ['value="2026-01-01" selected', "mutated"]);
   });
 
-  test("says how many days each booking reserves when it spans several", () => {
+  it("says how many days each booking reserves when it spans several", () => {
     const html = renderDateSelector(["2026-01-01"], "", 3);
     assertStringIncludes(html, reservesHint(3));
   });
 
-  test("says nothing about duration for one-day bookings", () => {
+  it("says nothing about duration for one-day bookings", () => {
     const html = renderDateSelector(["2026-01-01"], "", 1);
     // The duration slot stays empty, so no length note and no filler render.
     expectExcludesAll(html, [reservesHintStart(), "mutated"]);
   });
 
-  test("offers the error copy when no dates remain", () => {
+  it("offers the error copy when no dates remain", () => {
     expect(renderDateSelector([], "", 1)).toBe(
       '<div class="error">No dates are currently available for booking.</div>',
     );
@@ -61,7 +61,7 @@ describe("renderDateSelector", () => {
 });
 
 describe("renderDayCountSelector", () => {
-  test("restores the submitted day count on a re-render", async () => {
+  it("restores the submitted day count on a re-render", async () => {
     const html = await withSubmittedValues({ dayCount: "2" }, () =>
       renderDayCountSelector([1, 2, 3]),
     );
@@ -74,14 +74,14 @@ describe("renderDayCountSelector", () => {
     ]);
   });
 
-  test("marks no day count when nothing was submitted", () => {
+  it("marks no day count when nothing was submitted", () => {
     const html = renderDayCountSelector([1, 2]);
     assertStringIncludes(html, '<option value="1">');
     // A span without a stated price renders no price suffix.
     expectExcludesAll(html, ['value="1" selected', "mutated"]);
   });
 
-  test("offers the error copy when no booking lengths remain", () => {
+  it("offers the error copy when no booking lengths remain", () => {
     expect(renderDayCountSelector([])).toBe(
       '<div class="error">No lengths are currently available.</div>',
     );
@@ -115,29 +115,29 @@ describe("renderPayMoreInput", () => {
     expectExcludesAll(html, absent);
   };
 
-  test("restores the submitted price on a re-render", async () => {
+  it("restores the submitted price on a re-render", async () => {
     const html = await withSubmittedValues({ customPrice: "25.00" }, () =>
       renderPayMoreInput(listing),
     );
     assertStringIncludes(html, 'value="25.00"');
   });
 
-  test("falls back to the minimum price when nothing was submitted", () => {
+  it("falls back to the minimum price when nothing was submitted", () => {
     assertStringIncludes(renderPayMoreInput(listing), 'value="5.00"');
   });
 
-  test("states the months each priced unit buys on a site plan", () => {
+  it("states the months each priced unit buys on a site plan", () => {
     expectPriceWording(paidSitePlan, "Price per 3 months (£5 minimum)", [
       "Price per item",
     ]);
   });
 
-  test("prices an ordinary listing per ticket", () => {
+  it("prices an ordinary listing per ticket", () => {
     const html = renderPayMoreInput(listing);
     assertStringIncludes(html, "Price per item (£5 minimum)");
   });
 
-  test("names the optional ceiling in months on a free site plan", () => {
+  it("names the optional ceiling in months on a free site plan", () => {
     expectPriceWording(
       freeSitePlan,
       "Price per 3 months (optional, up to £100)",
@@ -145,24 +145,24 @@ describe("renderPayMoreInput", () => {
     );
   });
 
-  test("per ticket stays the wording on an optional ordinary listing", () => {
+  it("per ticket stays the wording on an optional ordinary listing", () => {
     expectPriceWording(freeTicket, "Price per item (optional, up to £100)", [
       "required",
     ]);
   });
 
-  test("makes a page-listing price input required down to the smallest price", () => {
+  it("makes a page-listing price input required down to the smallest price", () => {
     const nearlyFree = { ...listing, unitPrice: 50 };
     assertStringIncludes(renderPayMoreInput(nearlyFree), " required />");
   });
 
-  test("treats even one minor unit as a priced minimum", () => {
+  it("treats even one minor unit as a priced minimum", () => {
     const smallest = { ...listing, unitPrice: 1 };
     const html = renderPayMoreInput(smallest);
     expectIncludesAll(html, ["Price per item (£0.01 minimum)", " required />"]);
   });
 
-  test("prefills the entered value when it is at or above the minimum", () => {
+  it("prefills the entered value when it is at or above the minimum", () => {
     assertStringIncludes(
       renderPayMoreInput(listing, "customPrice", 2500),
       'value="25.00"',
@@ -174,7 +174,7 @@ describe("renderPayMoreInput", () => {
     );
   });
 
-  test("keeps a child's price input optional", () => {
+  it("keeps a child's price input optional", () => {
     const html = renderPayMoreInput(
       listing,
       "childPrice7_10",
@@ -186,14 +186,14 @@ describe("renderPayMoreInput", () => {
 });
 
 describe("renderTermsAndCheckbox", () => {
-  test("keeps the box ticked when the buyer had agreed", async () => {
+  it("keeps the box ticked when the buyer had agreed", async () => {
     const html = await withSubmittedValues({ agreeTerms: "1" }, () =>
       renderTermsAndCheckbox("Be kind."),
     );
     assertStringIncludes(html, 'name="agreeTerms" value="1" checked required');
   });
 
-  test("starts with the box clear", () => {
+  it("starts with the box clear", () => {
     const html = renderTermsAndCheckbox("Be kind.");
     assertStringIncludes(html, 'name="agreeTerms" value="1" required');
     expectExcludesAll(html, ["checked"]);

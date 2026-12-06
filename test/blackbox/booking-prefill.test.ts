@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -27,7 +27,7 @@ describeWithEnv("booking page prefill", { db: true }, () => {
     return { app: createApp(inProcess), listing };
   };
 
-  test("a visitor who follows a link with a quantity lands with that quantity chosen", async () => {
+  it("a visitor who follows a link with a quantity lands with that quantity chosen", async () => {
     const { app, listing } = await openShop();
     const base = await app.get(`/ticket/${listing.slug}`);
     expect(chosenQuantity(base.html, listing.id)).toBe(0);
@@ -37,7 +37,7 @@ describeWithEnv("booking page prefill", { db: true }, () => {
     expect(chosenQuantity(linked.html, listing.id)).toBe(4);
   });
 
-  test("a quantity that is not a whole number above zero changes nothing", async () => {
+  it("a quantity that is not a whole number above zero changes nothing", async () => {
     const { app, listing } = await openShop();
     for (const bad of ["0", "-3", "abc", "2.5", ""]) {
       const page = await app.get(
@@ -47,7 +47,7 @@ describeWithEnv("booking page prefill", { db: true }, () => {
     }
   });
 
-  test("a quantity for another listing changes nothing", async () => {
+  it("a quantity for another listing changes nothing", async () => {
     const { app, listing } = await openShop();
     const page = await app.get(
       `/ticket/${listing.slug}?q_${listing.id + 50}=4`,

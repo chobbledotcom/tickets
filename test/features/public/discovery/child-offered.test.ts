@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import { childOfferedOnDate } from "#routes/public/discovery/child-offered.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -44,7 +44,7 @@ describeWithEnv("childOfferedOnDate", { db: true }, () => {
   // same day the window bounds use.
   useSetting({ timezone: "UTC" });
 
-  test("a non-daily child folds on stock alone", () => {
+  it("a non-daily child folds on stock alone", () => {
     expect(childOfferedOnDate(stockChild(false), [], [1], [], today())).toBe(
       true,
     );
@@ -53,7 +53,7 @@ describeWithEnv("childOfferedOnDate", { db: true }, () => {
     );
   });
 
-  test("a daily child that cannot start on the date folds on no date", () => {
+  it("a daily child that cannot start on the date folds on no date", () => {
     const child = dailyChild();
     expect(childOfferedOnDate(child, [], [1], [today()], today())).toBe(true);
     expect(childOfferedOnDate(child, [], [1], [today()], "2020-01-01")).toBe(
@@ -61,7 +61,7 @@ describeWithEnv("childOfferedOnDate", { db: true }, () => {
     );
   });
 
-  test("a daily child folds when an offered span books on the date", () => {
+  it("a daily child folds when an offered span books on the date", () => {
     // The parent offers two- and three-day spans; the customisable child
     // prices both, and the two-day one books.
     const child = dailyChild({
@@ -74,7 +74,7 @@ describeWithEnv("childOfferedOnDate", { db: true }, () => {
     );
   });
 
-  test("a daily child folds on no span it does not serve", () => {
+  it("a daily child folds on no span it does not serve", () => {
     // A fixed one-day child serves its own span alone: the fold refuses it
     // on a two- or three-day booking, so the gate refuses it before the
     // calendar runs.
@@ -84,12 +84,12 @@ describeWithEnv("childOfferedOnDate", { db: true }, () => {
     );
   });
 
-  test("a daily child folds on no span when every offered span leaves the window", () => {
+  it("a daily child folds on no span when every offered span leaves the window", () => {
     const child = dailyChild({ maximumDaysAfter: 2 });
     expect(childOfferedOnDate(child, [], [5], [today()], today())).toBe(false);
   });
 
-  test("a missing day count books the one-day span", () => {
+  it("a missing day count books the one-day span", () => {
     const child = dailyChild();
     // A null count is the date-less parent's entry: the child books one day.
     expect(childOfferedOnDate(child, [], [null], [today()], today())).toBe(

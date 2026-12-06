@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -11,7 +11,7 @@ describeWithEnv(
   "server > parents booking — /listings CTA suppression",
   { db: true, triggers: true },
   () => {
-    test("a group with a child-only set suppresses its CTA on /listings", async () => {
+    it("a group with a child-only set suppresses its CTA on /listings", async () => {
       const group = await createTestGroup({ name: "Child-only listed group" });
       await makeParent({ children: [{ groupId: group.id }] });
       // The group page itself 404s (asserted in group-pages); the /listings CTA
@@ -19,7 +19,7 @@ describeWithEnv(
       await expectNoListingsCta(group.slug);
     });
 
-    test("a group whose only non-child member is a no-bookable-child parent suppresses its /listings CTA", async () => {
+    it("a group whose only non-child member is a no-bookable-child parent suppresses its /listings CTA", async () => {
       // The group's only member is a PARENT (not a child) whose required child
       // is sold out, so the group page projects that parent sold out and offers
       // no bookable quantity. The /listings Book CTA to /ticket/<group> must be

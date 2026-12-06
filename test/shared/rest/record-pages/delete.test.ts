@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
@@ -80,7 +80,7 @@ describeWithEnv("the record delete pages", { db: true }, () => {
     },
   );
 
-  test("a confirmed delete lands on the list with a success flash", async () => {
+  it("a confirmed delete lands on the list with a success flash", async () => {
     const removed: [number, unknown][] = [];
     const pages = pagesFor(
       { deleteInput: (data) => data.getString("confirmIdentifier") },
@@ -99,7 +99,7 @@ describeWithEnv("the record delete pages", { db: true }, () => {
     expect(removed).toEqual([[7, "Widget"]]);
   });
 
-  test("a delete with no input reader hands the command no input", async () => {
+  it("a delete with no input reader hands the command no input", async () => {
     const removed: unknown[] = [];
     const pages = pagesFor(
       {},
@@ -116,7 +116,7 @@ describeWithEnv("the record delete pages", { db: true }, () => {
     expect(removed).toEqual([undefined]);
   });
 
-  test("a delete of a vanished row answers 404", async () => {
+  it("a delete of a vanished row answers 404", async () => {
     const pages = pagesFor(
       {},
       { remove: () => Promise.resolve({ kind: "not-found" }) },
@@ -125,7 +125,7 @@ describeWithEnv("the record delete pages", { db: true }, () => {
     expect((await deleteAs(pages)).status).toBe(404);
   });
 
-  test("a mismatched name uses the label the record declares", async () => {
+  it("a mismatched name uses the label the record declares", async () => {
     const pages = pagesForRecord({ nameLabel: "news.name_label" });
 
     expectRedirectWithFlash(
@@ -135,7 +135,7 @@ describeWithEnv("the record delete pages", { db: true }, () => {
     )(await wrongName(pages));
   });
 
-  test("a delete guard refuses the delete before it runs", async () => {
+  it("a delete guard refuses the delete before it runs", async () => {
     const guarded: number[] = [];
     const pages = pagesFor({
       deleteGuard: (_row, id) => {

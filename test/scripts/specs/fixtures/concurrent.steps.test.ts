@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   CONCURRENT_ROWS,
   waitForRows,
@@ -14,24 +14,24 @@ const runsFile = async (root: string, count: number): Promise<string> => {
 };
 
 describe("waitForRows", () => {
-  test("returns once every row has written its line", async () => {
+  it("returns once every row has written its line", async () => {
     using temp = tempDir();
     const path = await runsFile(temp.path, CONCURRENT_ROWS);
     // No options: the defaults are what the real step uses.
-    expect(await waitForRows(path)).toBeUndefined();
+    expect(await waitForRows(path)).toBe(undefined);
   });
 
-  test("returns as soon as a late row's line arrives", async () => {
+  it("returns as soon as a late row's line arrives", async () => {
     using temp = tempDir();
     const path = await runsFile(temp.path, CONCURRENT_ROWS - 1);
     // The second row writes while the first is already polling, which is what
     // happens when the rows really do run side by side.
     const waiting = waitForRows(path, { pollMs: 1, timeoutMs: 5_000 });
     await Deno.writeTextFile(path, "run\n", { append: true });
-    expect(await waiting).toBeUndefined();
+    expect(await waiting).toBe(undefined);
   });
 
-  test("gives up and names the shortfall when a row never starts", async () => {
+  it("gives up and names the shortfall when a row never starts", async () => {
     using temp = tempDir();
     const path = await runsFile(temp.path, 1);
     await expect(

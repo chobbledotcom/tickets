@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
 
 describe("the attendee status fields", () => {
-  test("hold the name, the three switches, and the reservation amount", () => {
+  it("hold the name, the three switches, and the reservation amount", () => {
     expect(STATUS_FIELDS.map(({ key, kind }) => ({ key, kind }))).toEqual([
       { key: "name", kind: "name" },
       { key: "isReservation", kind: "switch" },
@@ -14,7 +14,7 @@ describe("the attendee status fields", () => {
     ]);
   });
 
-  test("name the status form's copy", () => {
+  it("name the status form's copy", () => {
     expect(STATUS_FIELDS).toMatchObject([
       { label: "common.name", requiredMessageKey: "statuses.name_required" },
       { label: "statuses.form_reservation_checkbox" },
@@ -29,7 +29,7 @@ describe("the attendee status fields", () => {
     ]);
   });
 
-  test("pair the paid default and the reservation as either/or", () => {
+  it("pair the paid default and the reservation as either/or", () => {
     expect(
       STATUS_FIELDS.filter(
         (field) => "exclusive" in field && field.exclusive !== undefined,

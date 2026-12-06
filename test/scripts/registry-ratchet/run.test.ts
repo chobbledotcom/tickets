@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import type { Counts, Registry } from "#scripts/check-runner.ts";
 import {
   REGISTRIES,
@@ -84,7 +84,7 @@ describe("ratchetExit", () => {
     "git merge-base HEAD origin/main": { code: 1, stdout: "" },
   });
 
-  test("without --update hands the recorded counts to the run unchanged", async () => {
+  it("without --update hands the recorded counts to the run unchanged", async () => {
     write(FLAT, { "a.ts": 2 });
     const ran: Counts[] = [];
     expect(
@@ -94,7 +94,7 @@ describe("ratchetExit", () => {
     expect(onDisk(FLAT)).toEqual({ "a.ts": 2 });
   });
 
-  test("--update records a fall, and refuses a rise or a new entry", async () => {
+  it("--update records a fall, and refuses a rise or a new entry", async () => {
     write(FLAT, { "a.ts": 2 });
     const ran: Counts[] = [];
     for (const fresh of [{ "a.ts": 1 }, { "a.ts": 3 }, { "b.ts": 1 }]) {
@@ -104,7 +104,7 @@ describe("ratchetExit", () => {
     expect(onDisk(FLAT)).toEqual({ "a.ts": 1 });
   });
 
-  test("--update on a keyed registry refuses a key that rose in any file", async () => {
+  it("--update on a keyed registry refuses a key that rose in any file", async () => {
     write(KEYED, { "a.md": { ";": 2 } });
     const ran: Registry[] = [];
     for (const fresh of [
@@ -123,7 +123,7 @@ describe("ratchetExit", () => {
     expect(onDisk(KEYED)).toEqual({ "a.md": { ";": 1 }, "clean.md": {} });
   });
 
-  test("refuses the retired --seed flag and says what to do instead", async () => {
+  it("refuses the retired --seed flag and says what to do instead", async () => {
     write(FLAT, {});
     await expect(
       ratchetExit("test-internals", flat({}), io(["--seed"])),
@@ -133,7 +133,7 @@ describe("ratchetExit", () => {
     );
   });
 
-  test("refuses a ratchet that serves another registry", async () => {
+  it("refuses a ratchet that serves another registry", async () => {
     await expect(
       ratchetExit(
         "test-internals",
@@ -145,7 +145,7 @@ describe("ratchetExit", () => {
     );
   });
 
-  test("fails loudly for a missing registry or a malformed count", async () => {
+  it("fails loudly for a missing registry or a malformed count", async () => {
     await expect(
       ratchetExit("test-internals", flat({}), io([])),
     ).rejects.toThrow("Cannot read the JSON at");
@@ -161,7 +161,7 @@ describe("ratchetExit", () => {
     ).rejects.toThrow("Cannot read the JSON at");
   });
 
-  test("passes the guard when the base holds no registry or the same counts", async () => {
+  it("passes the guard when the base holds no registry or the same counts", async () => {
     write(FLAT, { "a.ts": 4 });
     for (const base of [undefined, '{"a.ts":4}']) {
       output.lines.length = 0;
@@ -174,7 +174,7 @@ describe("ratchetExit", () => {
     }
   });
 
-  test("fails a registry that a hand edit raised above the base", async () => {
+  it("fails a registry that a hand edit raised above the base", async () => {
     write(FLAT, { "a.ts": 5 });
     expect(
       await ratchetExit("test-internals", flat({}), io([], '{"a.ts":4}')),
@@ -185,7 +185,7 @@ describe("ratchetExit", () => {
     ]);
   });
 
-  test("names a keyed entry by its file and its key", async () => {
+  it("names a keyed entry by its file and its key", async () => {
     write(KEYED, { "a.md": { ";": 1, may: 1 } });
     expect(
       await ratchetExit(
@@ -199,7 +199,7 @@ describe("ratchetExit", () => {
     );
   });
 
-  test("lets the check's own failure take the exit code, and still guards", async () => {
+  it("lets the check's own failure take the exit code, and still guards", async () => {
     write(FLAT, { "a.ts": 1 });
     expect(
       await ratchetExit(
@@ -213,7 +213,7 @@ describe("ratchetExit", () => {
     ]);
   });
 
-  test("stops when the merge base is missing", async () => {
+  it("stops when the merge base is missing", async () => {
     write(FLAT, {});
     await expect(
       ratchetExit("test-internals", flat({}), {
@@ -223,7 +223,7 @@ describe("ratchetExit", () => {
     ).rejects.toThrow("The test-internals ratchet needs origin/main.");
   });
 
-  test("stops before an update writes the registry when the merge base is missing", async () => {
+  it("stops before an update writes the registry when the merge base is missing", async () => {
     write(FLAT, { "a.ts": 2 });
     await expect(
       ratchetExit("test-internals", flat({ "a.ts": 1 }), {

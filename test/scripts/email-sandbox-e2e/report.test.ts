@@ -1,7 +1,7 @@
 /** Direct tests for the email run's report rendering and verdict. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   emailSummaryMarkdown,
   everyLegSkipped,
@@ -26,7 +26,7 @@ const outcomes: EmailLegOutcome[] = [
 ];
 
 describe("outcomeLine", () => {
-  test("names the provider, the state word, and the fact", () => {
+  it("names the provider, the state word, and the fact", () => {
     expect(outcomeLine(outcomes[0]!)).toBe(
       "resend: ✅ sent — single 200, bulk 200",
     );
@@ -40,7 +40,7 @@ describe("outcomeLine", () => {
 });
 
 describe("emailSummaryMarkdown", () => {
-  test("renders one table row per leg", () => {
+  it("renders one table row per leg", () => {
     expect(emailSummaryMarkdown(outcomes)).toBe(
       [
         "\n## Live email providers\n",
@@ -56,17 +56,17 @@ describe("emailSummaryMarkdown", () => {
 });
 
 describe("the verdict helpers", () => {
-  test("failedProviders names only the failed legs", () => {
+  it("failedProviders names only the failed legs", () => {
     expect(failedProviders(outcomes)).toEqual(["sendgrid"]);
     expect(failedProviders([outcomes[0]!, outcomes[1]!])).toEqual([]);
   });
 
-  test("everyLegSkipped is true only when nothing ran", () => {
+  it("everyLegSkipped is true only when nothing ran", () => {
     expect(everyLegSkipped(outcomes)).toBe(false);
     expect(everyLegSkipped([outcomes[1]!])).toBe(true);
   });
 
-  test("sentCount counts the legs that reached a provider", () => {
+  it("sentCount counts the legs that reached a provider", () => {
     expect(sentCount(outcomes)).toBe(1);
     expect(sentCount([outcomes[1]!, outcomes[2]!])).toBe(0);
   });

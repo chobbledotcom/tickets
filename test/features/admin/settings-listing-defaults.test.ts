@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseListingDefaultsForm } from "#routes/admin/settings-listing-defaults.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -14,14 +14,14 @@ const ok = (result: ReturnType<typeof parse>) => {
 };
 
 describe("admin > listing defaults form parse > booleans", () => {
-  test("'1' sets true, '0' sets false, blank leaves it unset", () => {
+  it("'1' sets true, '0' sets false, blank leaves it unset", () => {
     expect(ok(parse("defaultHidden=1")).hidden).toBe(true);
     expect(ok(parse("defaultHidden=0")).hidden).toBe(false);
     expect("hidden" in ok(parse("defaultHidden="))).toBe(false);
     expect("hidden" in ok(parse(""))).toBe(false);
   });
 
-  test("logistics default is ignored when the feature is disabled", () => {
+  it("logistics default is ignored when the feature is disabled", () => {
     expect("usesLogistics" in ok(parse("defaultUsesLogistics=1", false))).toBe(
       false,
     );
@@ -30,7 +30,7 @@ describe("admin > listing defaults form parse > booleans", () => {
 });
 
 describe("admin > listing defaults form parse > numbers", () => {
-  test("accepts a non-negative integer and ignores blanks", () => {
+  it("accepts a non-negative integer and ignores blanks", () => {
     expect(ok(parse("defaultMinimumDaysBefore=2")).minimumDaysBefore).toBe(2);
     expect(ok(parse("defaultMaximumDaysAfter=0")).maximumDaysAfter).toBe(0);
     expect("minimumDaysBefore" in ok(parse("defaultMinimumDaysBefore="))).toBe(
@@ -38,26 +38,26 @@ describe("admin > listing defaults form parse > numbers", () => {
     );
   });
 
-  test("rejects a non-numeric value", () => {
+  it("rejects a non-numeric value", () => {
     const result = parse("defaultMinimumDaysBefore=abc");
     expect(result.error).not.toBeNull();
   });
 });
 
 describe("admin > listing defaults form parse > urls", () => {
-  test("accepts an https url and ignores blanks", () => {
+  it("accepts an https url and ignores blanks", () => {
     expect(
       ok(parse("defaultWebhookUrl=https://example.com/h")).webhookUrl,
     ).toBe("https://example.com/h");
     expect("webhookUrl" in ok(parse("defaultWebhookUrl="))).toBe(false);
   });
 
-  test("rejects an unsafe url", () => {
+  it("rejects an unsafe url", () => {
     expect(parse("defaultWebhookUrl=ftp://example.com").error).not.toBeNull();
     expect(parse("defaultThankYouUrl=not-a-url").error).not.toBeNull();
   });
 
-  test("ignores the webhook default in demo mode", () => {
+  it("ignores the webhook default in demo mode", () => {
     setDemoModeForTest(true);
     try {
       expect(
@@ -73,7 +73,7 @@ describe("admin > listing defaults form parse > urls", () => {
 });
 
 describe("admin > listing defaults form parse > site button text", () => {
-  test("reads the text and stores it only when set", () => {
+  it("reads the text and stores it only when set", () => {
     expect(ok(parse("bookNowText=Get+tickets")).bookNowText).toBe(
       "Get tickets",
     );
@@ -83,7 +83,7 @@ describe("admin > listing defaults form parse > site button text", () => {
 });
 
 describe("admin > listing defaults form parse > bookable days", () => {
-  test("only set when enabled, in canonical order", () => {
+  it("only set when enabled, in canonical order", () => {
     const value = ok(
       parse(
         "defaultBookableDaysEnabled=1&defaultBookableDays=Wednesday&defaultBookableDays=Monday",
@@ -92,13 +92,13 @@ describe("admin > listing defaults form parse > bookable days", () => {
     expect(value.bookableDays).toEqual(["Monday", "Wednesday"]);
   });
 
-  test("unset when the enable box is off (even if days are ticked)", () => {
+  it("unset when the enable box is off (even if days are ticked)", () => {
     expect("bookableDays" in ok(parse("defaultBookableDays=Monday"))).toBe(
       false,
     );
   });
 
-  test("rejects a malformed day even when a valid day is also chosen", () => {
+  it("rejects a malformed day even when a valid day is also chosen", () => {
     const error = parse(
       "defaultBookableDaysEnabled=1&defaultBookableDays=Funday&defaultBookableDays=Monday",
     ).error;
@@ -109,7 +109,7 @@ describe("admin > listing defaults form parse > bookable days", () => {
     );
   });
 
-  test("reports the first malformed day supplied", () => {
+  it("reports the first malformed day supplied", () => {
     const error = parse(
       "defaultBookableDaysEnabled=1&defaultBookableDays=Monday&defaultBookableDays=Funday&defaultBookableDays=Someday",
     ).error;
@@ -117,7 +117,7 @@ describe("admin > listing defaults form parse > bookable days", () => {
     assert(!(error ?? "").includes("Invalid day: Someday"));
   });
 
-  test("rejects enabled with no valid day chosen", () => {
+  it("rejects enabled with no valid day chosen", () => {
     expect(parse("defaultBookableDaysEnabled=1").error).not.toBeNull();
     expect(
       parse("defaultBookableDaysEnabled=1&defaultBookableDays=Funday").error,
@@ -126,7 +126,7 @@ describe("admin > listing defaults form parse > bookable days", () => {
 });
 
 describe("admin > listing defaults form parse > combined", () => {
-  test("assembles every set field and omits the rest", () => {
+  it("assembles every set field and omits the rest", () => {
     const value = ok(
       parse(
         [
@@ -152,7 +152,7 @@ describe("admin > listing defaults form parse > combined", () => {
     });
   });
 
-  test("an empty form clears all defaults", () => {
+  it("an empty form clears all defaults", () => {
     expect(ok(parse(""))).toEqual({});
   });
 });

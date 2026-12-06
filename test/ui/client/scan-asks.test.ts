@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { wordingOf } from "#shared/scanner-words.ts";
 import type { ScanAnswer } from "#src/ui/client/scan-answer.ts";
 import {
@@ -166,7 +166,7 @@ const ASK_CASES: AskCase[] = [
 
 describe("the asks one scan raises", () => {
   for (const askCase of ASK_CASES) {
-    test(askCase.name, async () => {
+    it(askCase.name, async () => {
       const { asked, said, sent, settled } = await settleWith(
         askCase.asks,
         askCase.answers,

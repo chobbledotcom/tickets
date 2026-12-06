@@ -3,7 +3,7 @@
  * machine runs the same way. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type MachineEvent,
   type MachineMoves,
@@ -74,7 +74,7 @@ export const registerConformanceSweep = <
   spec: MachineSpec<State, NodeId, EventId>,
 ): void => {
   for (const node of spec.nodes) {
-    test(`${node.id} answers every event for each of its shapes`, () => {
+    it(`${node.id} answers every event for each of its shapes`, () => {
       for (const event of spec.events) {
         for (const rep of node.reps) {
           checkCell(spec, node, event, rep);
@@ -105,7 +105,7 @@ export const registerTableChecks = <
 ): void => {
   const reader = movesIn(spec.moves);
 
-  test(`the sweep's size is pinned: ${pins.nodes} nodes × ${pins.events} events over ${pins.shapes} shapes`, () => {
+  it(`the sweep's size is pinned: ${pins.nodes} nodes × ${pins.events} events over ${pins.shapes} shapes`, () => {
     expect(spec.nodes.length).toBe(pins.nodes);
     expect(spec.events.length).toBe(pins.events);
     expect(
@@ -115,7 +115,7 @@ export const registerTableChecks = <
     expect([...new Set(eventIds)]).toEqual(eventIds);
   });
 
-  test("every shape sits on the node it stands for", () => {
+  it("every shape sits on the node it stands for", () => {
     for (const node of spec.nodes) {
       const tags = node.reps.map(({ tag }) => tag);
       expect([...new Set(tags)], node.id).toEqual(tags);
@@ -125,7 +125,7 @@ export const registerTableChecks = <
     }
   });
 
-  test("the table answers exactly the declared nodes with real targets", () => {
+  it("the table answers exactly the declared nodes with real targets", () => {
     const nodeIds = spec.nodes.map(({ id }) => id);
     expect([...new Set(nodeIds)]).toEqual(nodeIds);
     expect(Object.keys(spec.moves).sort()).toEqual([...nodeIds].sort());
@@ -142,7 +142,7 @@ export const registerTableChecks = <
     }
   });
 
-  test("a split cell names only shapes its node actually has", () => {
+  it("a split cell names only shapes its node actually has", () => {
     for (const node of spec.nodes) {
       const tags = new Set(node.reps.map(({ tag }) => tag));
       for (const event of spec.events) {
@@ -175,7 +175,7 @@ export const registerDrivenExportsCheck = (
   specFile: string,
   modules: readonly DrivenModule[],
 ): void => {
-  test("every exported transition drives the machine spec", async () => {
+  it("every exported transition drives the machine spec", async () => {
     const spec = await Deno.readTextFile(`${sourceDir}/${specFile}`);
     for (const { file, notTransitions } of modules) {
       const source = await Deno.readTextFile(`${sourceDir}/${file}`);

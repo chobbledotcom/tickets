@@ -6,7 +6,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
   applyDemoOverrides,
@@ -24,7 +24,7 @@ describeWithEnv("demo overrides", { db: true }, () => {
   const formWith = (fields: Record<string, string>): FormParams =>
     new FormParams(fields);
 
-  test("leaves the form alone while demo mode is off", () => {
+  it("leaves the form alone while demo mode is off", () => {
     const form = formWith({ name: "Real Person" });
 
     const result = applyDemoOverrides(form, {
@@ -35,7 +35,7 @@ describeWithEnv("demo overrides", { db: true }, () => {
     expect(result.get("name")).toBe("Real Person");
   });
 
-  test("replaces a filled field with one of the sample values", () => {
+  it("replaces a filled field with one of the sample values", () => {
     setDemoModeForTest(true);
     const form = formWith({ name: "Real Person", untouched: "kept" });
 
@@ -51,7 +51,7 @@ describeWithEnv("demo overrides", { db: true }, () => {
     expect(result.get("untouched")).toBe("kept");
   });
 
-  test("keeps an empty field empty, and never adds an absent one", () => {
+  it("keeps an empty field empty, and never adds an absent one", () => {
     setDemoModeForTest(true);
     const form = formWith({ name: "" });
 
@@ -64,7 +64,7 @@ describeWithEnv("demo overrides", { db: true }, () => {
     expect(result.has("absent")).toBe(false);
   });
 
-  test("applies the overrides before the loader runs", async () => {
+  it("applies the overrides before the loader runs", async () => {
     setDemoModeForTest(true);
     const form = formWith({ name: "Real Person" });
 
@@ -82,7 +82,7 @@ describeWithEnv("demo overrides", { db: true }, () => {
     expect(seen).toEqual(["Demo"]);
   });
 
-  test("the Logistics tab clears the pinned latitude and longitude", () => {
+  it("the Logistics tab clears the pinned latitude and longitude", () => {
     setDemoModeForTest(true);
     const form = formWith({ lat: "51.5072", lng: "-0.1276" });
 
@@ -91,7 +91,7 @@ describeWithEnv("demo overrides", { db: true }, () => {
     expect([form.get("lat"), form.get("lng")]).toEqual(["", ""]);
   });
 
-  test("hands the loader's empty answer through", async () => {
+  it("hands the loader's empty answer through", async () => {
     setDemoModeForTest(true);
 
     const loaded = await loadAfterDemoOverrides(formWith({}), {}, () =>

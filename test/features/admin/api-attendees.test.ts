@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -24,7 +24,7 @@ import { withExpectedError, withMocks } from "#test-utils/mocks.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
-  test("creates a booking whose PII is encrypted at rest and reads back", async () => {
+  it("creates a booking whose PII is encrypted at rest and reads back", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Falcon Fair",
@@ -67,7 +67,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     await expectListingActivityLogContains(listing.id, "added via API");
   });
 
-  test("the booking's gross lands in the ledger and on the row", async () => {
+  it("the booking's gross lands in the ledger and on the row", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       maxQuantity: 2,
@@ -89,7 +89,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     ).toBe(-1000);
   });
 
-  test("books lines at an agreed per-line price, posting the sale at that amount", async () => {
+  it("books lines at an agreed per-line price, posting the sale at that amount", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       maxQuantity: 2,
@@ -119,7 +119,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     expect(Number(row.price_paid)).toBe(800);
   });
 
-  test("records payments received at create time against the balance", async () => {
+  it("records payments received at create time against the balance", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       maxQuantity: 2,
@@ -150,7 +150,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     ).toBe(800);
   });
 
-  test("records named adjustments: a charge adds to the balance, a writeoff reduces it", async () => {
+  it("records named adjustments: a charge adds to the balance, a writeoff reduces it", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Adjust Fair",
@@ -186,7 +186,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     expect(writeoff!.source.type).toBe("writeoff");
   });
 
-  test("combined custom price, payment and adjustment leave the exact balance", async () => {
+  it("combined custom price, payment and adjustment leave the exact balance", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       maxQuantity: 2,
@@ -209,7 +209,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     ).toBe(-300);
   });
 
-  test("never sends the buyer email; the owed-email flag matches a manual add", async () => {
+  it("never sends the buyer email; the owed-email flag matches a manual add", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Email Fair",
@@ -225,7 +225,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     expect(flags.webhooks).toBe(PENDING_NOTIFICATION.none);
   });
 
-  test("a booking on a listing that collects no email owes no email", async () => {
+  it("a booking on a listing that collects no email owes no email", async () => {
     const listing = await createTestListing({
       fields: "",
       maxAttendees: 10,
@@ -236,7 +236,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     expect(flags.email).toBe(PENDING_NOTIFICATION.none);
   });
 
-  test("a retry with the same ticketToken returns the same booking without duplicating", async () => {
+  it("a retry with the same ticketToken returns the same booking without duplicating", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Idempotent Fair",
@@ -268,7 +268,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     expect(await rosterAttendeeIds(listing.id)).toHaveLength(2);
   });
 
-  test("a create that loses a token race answers with the winner's booking", async () => {
+  it("a create that loses a token race answers with the winner's booking", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Race Fair",
@@ -302,7 +302,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     );
   });
 
-  test("a create that fails without a stored token keeps failing loudly", async () => {
+  it("a create that fails without a stored token keeps failing loudly", async () => {
     const listing = await createTestListing({ name: "Loud Fail Fair" });
     await withExpectedError(async () => {
       await withMocks(
@@ -338,14 +338,14 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     });
   });
 
-  test("a body with no lines fails with a 400", async () => {
+  it("a body with no lines fails with a 400", async () => {
     const listing = await createTestListing({ name: "Empty Fair" });
     await assertJson(createBooking(listing.id, { lines: [] }), 400, (body) =>
       expect(body.error).toBe("Add at least one booking line"),
     );
   });
 
-  test("resolves status by name and refuses an unknown status", async () => {
+  it("resolves status by name and refuses an unknown status", async () => {
     const listing = await createTestListing({ name: "Status Fair" });
     const vip = await records.attendee_statuses.insert({ name: "VIP" });
     const created = await assertJson(
@@ -360,7 +360,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     );
   });
 
-  test("refuses an unknown listing, an undated daily booking, and a missing name", async () => {
+  it("refuses an unknown listing, an undated daily booking, and a missing name", async () => {
     await assertJson(createBooking(99999, { name: "Lost" }), 400, (body) =>
       expect(body.error).toBe("lines[0] references an unknown listing"),
     );
@@ -391,7 +391,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     );
   });
 
-  test("an API-created booking may overbook, like a manual admin add", async () => {
+  it("an API-created booking may overbook, like a manual admin add", async () => {
     const listing = await createTestListing({
       maxAttendees: 1,
       maxQuantity: 2,
@@ -406,7 +406,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     );
   });
 
-  test("books a daily listing on its date, with and without a day count", async () => {
+  it("books a daily listing on its date, with and without a day count", async () => {
     const listing = await createTestListing({
       listingType: "daily",
       maxAttendees: 10,
@@ -445,7 +445,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     );
   });
 
-  test("refuses two lines that book the same slot", async () => {
+  it("refuses two lines that book the same slot", async () => {
     const listing = await createTestListing({ name: "Dup Fair" });
     await assertJson(
       createBooking(listing.id, {

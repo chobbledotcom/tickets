@@ -1,7 +1,7 @@
 // test-groups: run-alone
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll, withTransaction } from "#db/client.ts";
 import { holidays } from "#db/holidays.ts";
 import { moveUndatedBookingsToDayTx } from "#db/listings/daily-switch.ts";
@@ -113,7 +113,7 @@ const firstDayAssignStep = async (
 };
 
 describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
-  test("wouldBeStartDates falls back to the stored fields the submission omits", async () => {
+  it("wouldBeStartDates falls back to the stored fields the submission omits", async () => {
     const stored = await dailyListing(2);
     // The input carries none of the calendar fields, so the stored row's
     // window and days stand in for everything the submission left out.
@@ -122,7 +122,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(offered).toEqual(fromStored);
   });
 
-  test("wouldBeStartDates uses the submitted fields when it carries them", async () => {
+  it("wouldBeStartDates uses the submitted fields when it carries them", async () => {
     const stored = await dailyListing(0);
     const offered = await wouldBeStartDates(
       stored,
@@ -138,7 +138,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(offered).not.toEqual(await bookableStartDates(stored.id));
   });
 
-  test("wouldBeStartDates keeps a submitted false or zero over the stored value", async () => {
+  it("wouldBeStartDates keeps a submitted false or zero over the stored value", async () => {
     // The stored row lets the visitor choose the span, so its own start
     // dates take a one-day stay.
     const stored = {
@@ -173,7 +173,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     ).toEqual(expected);
   });
 
-  test("wouldBeStartDates offers the days a submitted zero notice opens", async () => {
+  it("wouldBeStartDates offers the days a submitted zero notice opens", async () => {
     // Today and the next days stay offered. The stored five-day notice would
     // hide them, so a submitted zero must win over it on every weekday.
     const stored = await dailyListing(5);
@@ -201,7 +201,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(offered.length).toBeGreaterThan(withStoredNotice.length);
   });
 
-  test("the probe judges each offered date with the production per-day cap SQL", async () => {
+  it("the probe judges each offered date with the production per-day cap SQL", async () => {
     const listing = await listingWithOneBooking(
       { maxAttendees: 2 },
       { date: "2026-11-05", quantity: 2 },
@@ -216,7 +216,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(fits).toEqual([false, true]);
   });
 
-  test("the probe asks for the places the bookings hold, not their rows", async () => {
+  it("the probe asks for the places the bookings hold, not their rows", async () => {
     const listing = await listingWithTwoUndatedBookings({ maxAttendees: 5 });
     const day = (await bookableStartDates(listing.id))[0]!;
     // One dated place occupies the day; the cap only widens while it is set.
@@ -244,7 +244,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(fits).toEqual([false]);
   });
 
-  test("a probe write that fails for another reason propagates untouched", async () => {
+  it("a probe write that fails for another reason propagates untouched", async () => {
     const listing = await createTestListing({ name: "Mine" });
     const taken = await createTestListing({ name: "Taken" });
     // The same blind slug index as the other listing: the probe's row write
@@ -258,7 +258,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     ).rejects.toThrow();
   });
 
-  test("the plan reads none when the save touches no undated booking, and invalid when the form fails validation", async () => {
+  it("the plan reads none when the save touches no undated booking, and invalid when the form fails validation", async () => {
     const untouched = await createTestListing({ name: "Quiet hall" });
     const booked = await hallWithOneUndatedBooking();
     expect([
@@ -267,7 +267,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     ]).toEqual(["none", "invalid"]);
   });
 
-  test("an unconfirmed plan serves the page and names the missing pick", async () => {
+  it("an unconfirmed plan serves the page and names the missing pick", async () => {
     const listing = await hallWithOneUndatedBooking();
     const step = await planSwitch(listing);
     expect(step).toMatchObject({ kind: "page", status: 200 });
@@ -278,7 +278,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(step.page.submittedValues.listingType).toBe("daily");
   });
 
-  test("the card and the plan count the bookings, not the places they hold", async () => {
+  it("the card and the plan count the bookings, not the places they hold", async () => {
     // Two bookings hold five places between them: the warning names the two.
     const listing = await listingWithTwoUndatedBookings();
     const { step } = await firstDayAssignStep(listing, 2);
@@ -286,13 +286,13 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(step.page.card.noneFits).toBe(false);
   });
 
-  test("a pick outside the offered dates is refused with the pick error", async () => {
+  it("a pick outside the offered dates is refused with the pick error", async () => {
     const listing = await hallWithOneUndatedBooking();
     const step = await planSwitch(listing, { assignUndatedTo: "2020-01-01" });
     expect(step).toMatchObject({ kind: "page", status: 400 });
   });
 
-  test("a listing with no bookable dates offers none and asks for none", async () => {
+  it("a listing with no bookable dates offers none and asks for none", async () => {
     const listing = await hallWithOneUndatedBooking();
     // The submission checks no bookable day, so the would-be calendar is
     // empty and there is no date to pick.
@@ -304,7 +304,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(step.page.card.dates).toEqual([]);
   });
 
-  test("the card says no date fits only when every offered date is full", async () => {
+  it("the card says no date fits only when every offered date is full", async () => {
     const listing = await hallWithOneUndatedBooking();
     // One offered day: tomorrow, for a one-day stay.
     const oneDay = { durationDays: "1", maximumDaysAfter: "1" };
@@ -330,7 +330,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     });
   });
 
-  test("a full pick is refused with the places the bookings hold", async () => {
+  it("a full pick is refused with the places the bookings hold", async () => {
     const listing = await listingWithTwoUndatedBookings({ maxAttendees: 5 });
     const [day] = await bookableStartDates(listing.id);
     await setCapacity(listing.id, 6);
@@ -355,7 +355,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     });
   });
 
-  test("serves the Edit tab with the assign card and the submitted groups", async () => {
+  it("serves the Edit tab with the assign card and the submitted groups", async () => {
     const listing = await hallWithOneUndatedBooking();
     const group = await createTestGroup({ name: "Chosen group" });
 
@@ -381,7 +381,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     );
   });
 
-  test("a confirmed pick carries the move into the save", async () => {
+  it("a confirmed pick carries the move into the save", async () => {
     const listing = await hallWithOneUndatedBooking();
     const { day, step } = await firstDayAssignStep(listing, 1);
     await withTransaction(async (tx) => {

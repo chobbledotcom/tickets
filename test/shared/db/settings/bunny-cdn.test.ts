@@ -1,19 +1,19 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectStoredThenCleared } from "#test-utils/settings-accessors.ts";
 
 describeWithEnv("bunny-cdn domain settings", { db: true }, () => {
-  test("customDomain defaults to empty string", () => {
+  it("customDomain defaults to empty string", () => {
     expect(settings.customDomain).toBe("");
   });
 
-  test("customDomainLastValidated defaults to empty string", () => {
+  it("customDomainLastValidated defaults to empty string", () => {
     expect(settings.customDomainLastValidated).toBe("");
   });
 
-  test("customDomainLastValidated stores an ISO timestamp", async () => {
+  it("customDomainLastValidated stores an ISO timestamp", async () => {
     await settings.update.customDomainLastValidated();
     const value = settings.customDomainLastValidated;
     expect(value).not.toBeNull();
@@ -37,7 +37,7 @@ describeWithEnv("bunny-cdn domain settings", { db: true }, () => {
   ];
 
   for (const { name, read, update, value } of hostSettings) {
-    test(name, async () => {
+    it(name, async () => {
       await expectStoredThenCleared({ read, update }, value, "");
     });
   }

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
@@ -21,7 +21,7 @@ describeWithEnv(
   "built-site plan fields in a merged update input",
   { db: true },
   () => {
-    test("an absent assign_built_site in the body keeps the stored flag", async () => {
+    it("an absent assign_built_site in the body keeps the stored flag", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const plan = await createTestListing({
         assignBuiltSite: true,
@@ -41,14 +41,14 @@ describeWithEnv(
       });
     });
 
-    test("a listing that assigns no site folds its stored defaults", async () => {
+    it("a listing that assigns no site folds its stored defaults", async () => {
       const listing = await createTestListing({ monthsPerUnit: 0 });
 
       const input = await mergedUpdate(listing.id, { name: "Plain Update" });
       expect(input.assignBuiltSite).toBe(false);
     });
 
-    test("an update that omits the plan keeps the stored plan for the save rules", async () => {
+    it("an update that omits the plan keeps the stored plan for the save rules", async () => {
       await setupStripe();
       const listing = await withMonthlyPlan(await createTestListing());
       const input = await mergedUpdate(listing.id, { unit_price: 0 });

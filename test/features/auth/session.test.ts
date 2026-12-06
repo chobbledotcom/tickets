@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,7 +25,7 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     settings.clearTestOverride("superuser_choice");
   });
 
-  test("owner session includes settingsNagItems computed via getSettingsNagItemsForOwner", async () => {
+  it("owner session includes settingsNagItems computed via getSettingsNagItemsForOwner", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     const session = await getOwnerSession();
     expect(session.adminLevel).toBe("owner");
@@ -40,7 +40,7 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("non-owner session does NOT include settingsNagItems", async () => {
+  it("non-owner session does NOT include settingsNagItems", async () => {
     const managerCookie = await createTestManagerSession();
     const request = new Request("http://localhost/admin/", {
       headers: { cookie: managerCookie },
@@ -51,7 +51,7 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     expect(session).not.toHaveProperty("settingsNagItems");
   });
 
-  test("settingsNagItems includes superuser nag when conditions are met", async () => {
+  it("settingsNagItems includes superuser nag when conditions are met", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "" });
     const session = await getOwnerSession();
@@ -61,7 +61,7 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     expect(hasSuperuser).toBe(true);
   });
 
-  test("settingsNagItems does NOT include superuser nag when choice is already 'self-managed'", async () => {
+  it("settingsNagItems does NOT include superuser nag when choice is already 'self-managed'", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "self-managed" });
     const session = await getOwnerSession();

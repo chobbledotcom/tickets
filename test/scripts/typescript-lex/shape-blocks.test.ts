@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { shapeOf } from "#scripts/typescript-lex.ts";
 
 describe("shapeOf slash decisions after braces", () => {
-  test("opens a pattern after a brace that closed a block", () => {
+  it("opens a pattern after a brace that closed a block", () => {
     expect(shapeOf("if (ready) {} /foo/.test(value)")).toEqual([
       "if",
       "(",
@@ -75,7 +75,7 @@ describe("shapeOf slash decisions after braces", () => {
     ]);
   });
 
-  test("reads label and case braces as blocks", () => {
+  it("reads label and case braces as blocks", () => {
     expect(shapeOf("done: {} /foo/.test(value)")).toEqual([
       "ID",
       ":",
@@ -115,7 +115,7 @@ describe("shapeOf slash decisions after braces", () => {
     ]);
   });
 
-  test("still divides after a brace that holds a ternary arm", () => {
+  it("still divides after a brace that holds a ternary arm", () => {
     expect(shapeOf("c ? a : { one: 1 } / 2")).toEqual([
       "ID",
       "?",
@@ -195,7 +195,7 @@ describe("shapeOf slash decisions after braces", () => {
     ]);
   });
 
-  test("still divides after a brace that holds an object property", () => {
+  it("still divides after a brace that holds an object property", () => {
     expect(shapeOf("x = { a: { b } / 2 }")).toEqual([
       "ID",
       "=",
@@ -230,7 +230,7 @@ describe("shapeOf slash decisions after braces", () => {
     ]);
   });
 
-  test("still divides after a brace that closed a value", () => {
+  it("still divides after a brace that closed a value", () => {
     expect(shapeOf("half = { one: 1, two: 2 } / 2")).toEqual([
       "ID",
       "=",

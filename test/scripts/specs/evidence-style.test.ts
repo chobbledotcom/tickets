@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { storeEvidenceCss } from "#scripts/specs/evidence/style.ts";
 
 describe("Cucumber evidence style", () => {
-  test("stores capture CSS for the production page instead of injecting it past CSP", async () => {
+  it("stores capture CSS for the production page instead of injecting it past CSP", async () => {
     const writes: string[] = [];
     await storeEvidenceCss(
       { element: "#form" },
@@ -21,7 +21,7 @@ describe("Cucumber evidence style", () => {
     assertStringIncludes(writes[0] ?? "", "animation: none !important");
   });
 
-  test("stores isolation and deterministic rules without optional branding", async () => {
+  it("stores isolation and deterministic rules without optional branding", async () => {
     let stored = "not written";
     await storeEvidenceCss({ element: "#form" }, "", (css: string) => {
       stored = css;

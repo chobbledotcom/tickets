@@ -1,16 +1,16 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { coreTables } from "#db/migrations/schema/tables-core.ts";
 import { jsonHash } from "#test-utils/hash.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
-test("keeps the complete core schema declaration exact", async () => {
+it("keeps the complete core schema declaration exact", async () => {
   expect(await jsonHash(sqlText(coreTables))).toBe(
     "2775197470eec08c053ed80f68e494924b8aff934efef20e8a204c0b6c04c338",
   );
 });
 
-test("defines fenced maintenance task state and its due-work index", () => {
+it("defines fenced maintenance task state and its due-work index", () => {
   expect(sqlText(coreTables)).toContainEqual([
     "maintenance_tasks",
     {

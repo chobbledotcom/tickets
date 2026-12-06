@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import {
@@ -55,7 +55,7 @@ describeWithEnv(
         );
       };
 
-      test("drops zero-quantity listings and assembles the checkout line", () => {
+      it("drops zero-quantity listings and assembles the checkout line", () => {
         const listing = testListingWithCount({
           id: 9,
           name: "Widget",
@@ -74,7 +74,7 @@ describeWithEnv(
         expect(buildStandalone(listing, 0)).toEqual([]);
       });
 
-      test("prices each line by its own path (package override on the member line)", () => {
+      it("prices each line by its own path (package override on the member line)", () => {
         const listing = testListingWithCount({
           id: 7,
           name: "Member",
@@ -113,7 +113,7 @@ describeWithEnv(
     });
 
     describe("loadPagePackage / getTicketContext packages", () => {
-      test("ticketGalleryTarget chooses the page's one header entity", async () => {
+      it("ticketGalleryTarget chooses the page's one header entity", async () => {
         const group = await createTestGroup({ name: "Gallery group" });
         const first = buildTicketListing(
           testListingWithCount({ id: 11 }),
@@ -137,7 +137,7 @@ describeWithEnv(
         });
       });
 
-      test("loadPagePackage keeps overrides incl. free, skips no-override, and every quantity", async () => {
+      it("loadPagePackage keeps overrides incl. free, skips no-override, and every quantity", async () => {
         const group = await createTestGroup({ isPackage: true, name: "Pk" });
         const a = await createTestListing({ name: "PA" });
         const b = await createTestListing({ name: "PB" });
@@ -167,7 +167,7 @@ describeWithEnv(
         expect(quantities.get(c.id)).toBe(1);
       });
 
-      test("getTicketContext exposes the package (group id + prices) for a package group", async () => {
+      it("getTicketContext exposes the package (group id + prices) for a package group", async () => {
         await settings.update.terms("Global terms");
         const group = await createTestGroup({
           isPackage: true,
@@ -197,7 +197,7 @@ describeWithEnv(
         expect(ctx.terms).toBe("Package terms");
       });
 
-      test("getTicketContext carries no packages for a non-package group", async () => {
+      it("getTicketContext carries no packages for a non-package group", async () => {
         await settings.update.terms("Global terms");
         const group = await createTestGroup({ name: "Plain" });
         const ctx = await getTicketContext([], group);

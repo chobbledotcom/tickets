@@ -1,7 +1,7 @@
 import { type Client, createClient } from "@libsql/client";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { queryOne } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -61,7 +61,7 @@ const runDeployAndReport = (
     subject: { kind: "self" },
   });
 
-test("deployAndReport keeps the update task name and full failure context", async () => {
+it("deployAndReport keeps the update task name and full failure context", async () => {
   const taskStub = stubTaskLockBypass();
   const { calls, io } = recordingUpdateGuard();
   try {
@@ -87,7 +87,7 @@ describeWithEnv("deployAndReport success", { db: true }, () => {
     settings.clearTestOverrides();
   });
 
-  test("reports success when the activity-log write fails", async () => {
+  it("reports success when the activity-log write fails", async () => {
     const taskStub = stubTaskLockBypass();
     try {
       // A public key that is not key material makes the log write's
@@ -118,7 +118,7 @@ describeWithEnv(
   "hostedSiteUpdateGuardIo",
   { env: { BUNNY_API_KEY: "host-key" } },
   () => {
-    test("fetchPage marks a 503 as retryable for the update wait", async () => {
+    it("fetchPage marks a 503 as retryable for the update wait", async () => {
       using _fetch = stubFetch(() => new Response("busy", { status: 503 }));
       const io = hostedSiteUpdateGuardIo({
         hostingId: "8500",
@@ -134,7 +134,7 @@ describeWithEnv(
       );
     });
 
-    test("fetchPage returns the page body for a bare-hostname site URL", async () => {
+    it("fetchPage returns the page body for a bare-hostname site URL", async () => {
       using _fetch = stubFetch((url) =>
         url === "https://site.example/read-only"
           ? new Response(updatePageMeta("active"))
@@ -148,7 +148,7 @@ describeWithEnv(
       expect(updatePageState(await io.fetchPage())).toBe("active");
     });
 
-    test("fetchPage bounds one update-page request with an abort timeout", async () => {
+    it("fetchPage bounds one update-page request with an abort timeout", async () => {
       let pageInit: RequestInit | undefined;
       using _fetch = stubFetch((url, init) => {
         if (url === "https://site.example/read-only") {
@@ -221,7 +221,7 @@ describeWithEnv(
   () => {
     const { stubSiteDb, stubSiteDbFactory } = useStubbedSiteDb();
 
-    test("reports an update when the latest release is newer than the site", async () => {
+    it("reports an update when the latest release is newer than the site", async () => {
       await setLatestRelease(LATEST_TAG);
       stubSiteDb(await seedSiteDb("2026-01-01T00:00:00Z"));
       const site = await createTestBuiltSite({
@@ -243,7 +243,7 @@ describeWithEnv(
       expect(state.siteVersionError).toBeNull();
     });
 
-    test("reports up to date when the site is on the latest release", async () => {
+    it("reports up to date when the site is on the latest release", async () => {
       await setLatestRelease(LATEST_TAG);
       stubSiteDb(await seedSiteDb("2100-01-01T00:00:00Z"));
       const site = await createTestBuiltSite({
@@ -259,7 +259,7 @@ describeWithEnv(
       expect(state.upToDate).toBe(true);
     });
 
-    test("leaves the version unknown when no database keys are stored", async () => {
+    it("leaves the version unknown when no database keys are stored", async () => {
       await setLatestRelease(LATEST_TAG);
       const site = await createTestBuiltSite({ name: "No DB Site" });
 
@@ -272,7 +272,7 @@ describeWithEnv(
       expect(state.hasHostingId).toBe(false);
     });
 
-    test("surfaces a read error when the site's database is unreachable", async () => {
+    it("surfaces a read error when the site's database is unreachable", async () => {
       await setLatestRelease(LATEST_TAG);
       stubSiteDbFactory(() => {
         throw new Error("connection refused");
@@ -289,7 +289,7 @@ describeWithEnv(
       expect(state.siteVersionError).toBe("connection refused");
     });
 
-    test("cannot compare when the host has never checked for a release", async () => {
+    it("cannot compare when the host has never checked for a release", async () => {
       stubSiteDb(await seedSiteDb("2026-01-01T00:00:00Z"));
       const site = await createTestBuiltSite({
         dbToken: "ro",
@@ -313,7 +313,7 @@ describeWithEnv(
   () => {
     const { stubSiteDb } = useStubbedSiteDb();
 
-    test("reports providerConfigured true for a Deno site when DENO_DEPLOY_TOKEN is set", async () => {
+    it("reports providerConfigured true for a Deno site when DENO_DEPLOY_TOKEN is set", async () => {
       await setLatestRelease(LATEST_TAG);
       stubSiteDb(await seedSiteDb("2026-01-01T00:00:00Z"));
       const site = await createTestBuiltSite({
@@ -344,13 +344,13 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
       sql`SELECT value FROM settings WHERE key = ${CURRENT_SCRIPT_VERSION_KEY}`,
     );
 
-  test("records the running build's version", async () => {
+  it("records the running build's version", async () => {
     setBuildTimestampForTest("2026-06-19T12:00:00Z");
     await recordScriptVersion();
     expect((await readVersion())?.value).toBe("2026-06-19T12:00:00Z");
   });
 
-  test("records the running build's commit alongside the version", async () => {
+  it("records the running build's commit alongside the version", async () => {
     setBuildTimestampForTest("2026-06-19T12:00:00Z");
     setBuildCommitForTest("abc123def4567890");
     await recordScriptVersion();
@@ -358,7 +358,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     expect(await readRecordedScriptCommit()).toBe("abc123def4567890");
   });
 
-  test("records the commit even when the timestamp is empty", async () => {
+  it("records the commit even when the timestamp is empty", async () => {
     // The two markers are independent — a missing timestamp must not suppress
     // the commit (and vice versa).
     setBuildTimestampForTest(null);
@@ -368,12 +368,12 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     expect(await readRecordedScriptCommit()).toBe("deadbeefcafe");
   });
 
-  test("readRecordedScriptCommit returns empty string when unrecorded", async () => {
+  it("readRecordedScriptCommit returns empty string when unrecorded", async () => {
     // Older backups / dev builds have no commit row.
     expect(await readRecordedScriptCommit()).toBe("");
   });
 
-  test("clears a stale commit marker when a built bundle ships without one", async () => {
+  it("clears a stale commit marker when a built bundle ships without one", async () => {
     // A CI deploy records a commit…
     setBuildCommitForTest("abc123def4567890");
     await recordScriptVersion();
@@ -388,7 +388,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     expect(await readRecordedScriptCommit()).toBe("");
   });
 
-  test("preserves the commit marker on a dev/source boot with no build info", async () => {
+  it("preserves the commit marker on a dev/source boot with no build info", async () => {
     // Seed a commit as a CI deploy would.
     setBuildCommitForTest("abc123def4567890");
     await recordScriptVersion();
@@ -401,7 +401,7 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     expect(await readRecordedScriptCommit()).toBe("abc123def4567890");
   });
 
-  test("leaves the stored version untouched when it is unchanged", async () => {
+  it("leaves the stored version untouched when it is unchanged", async () => {
     setBuildTimestampForTest("2026-06-19T12:00:00Z");
     await recordScriptVersion();
     // Second call takes the unchanged fast-path and must not corrupt the value.
@@ -409,17 +409,17 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     expect((await readVersion())?.value).toBe("2026-06-19T12:00:00Z");
   });
 
-  test("is a no-op for development builds with no version", async () => {
+  it("is a no-op for development builds with no version", async () => {
     setBuildTimestampForTest(null);
     await recordScriptVersion();
     expect(await readVersion()).toBeNull();
   });
 
-  test("swallows database errors so it can never block boot", async () => {
+  it("swallows database errors so it can never block boot", async () => {
     setBuildTimestampForTest("2026-06-19T12:00:00Z");
     const { getDb } = await import("#db/client.ts");
     await getDb().execute(sql`DROP TABLE settings`);
     // Reading/writing the missing table throws inside; the call must still resolve.
-    await expect(recordScriptVersion()).resolves.toBeUndefined();
+    await expect(recordScriptVersion()).resolves.toBe(undefined);
   });
 });

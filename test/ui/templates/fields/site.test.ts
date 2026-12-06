@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { SITE_PAGE_FORMS, siteHomeForm } from "#templates/fields/site.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -10,7 +10,7 @@ const fieldNames = (form: { fields: ReadonlyArray<{ name: string }> }) =>
   form.fields.map((field) => field.name);
 
 describe("site editor forms", () => {
-  test("the home form offers the title box and the homepage text box", () => {
+  it("the home form offers the title box and the homepage text box", () => {
     expect(fieldNames(siteHomeForm)).toEqual(["websiteTitle", "homepageText"]);
     const title = siteHomeForm.fields[0]!;
     expect(title.maxlength).toBe(MAX_INPUT_LENGTH);
@@ -24,7 +24,7 @@ describe("site editor forms", () => {
     ]);
   });
 
-  test("the contact, order, and reviews forms each offer their one markdown text box", () => {
+  it("the contact, order, and reviews forms each offer their one markdown text box", () => {
     const { contact, order, reviews } = SITE_PAGE_FORMS;
     expect(fieldNames(contact.text.form)).toEqual(["contactPageText"]);
     expect(fieldNames(order.text.form)).toEqual(["orderIntroText"]);

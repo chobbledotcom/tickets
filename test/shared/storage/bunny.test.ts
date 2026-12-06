@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   deleteFile,
   downloadRaw,
@@ -45,7 +45,7 @@ const expectBlockedOperation = async (
 };
 
 describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
-  test("rejects incomplete Bunny credentials before loading the SDK", async () => {
+  it("rejects incomplete Bunny credentials before loading the SDK", async () => {
     await runWithStorageConfig(
       { localPath: "", zoneKey: "key", zoneName: "" },
       async () => {
@@ -56,7 +56,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("uploadRaw sends exact bytes and content type", async () => {
+  it("uploadRaw sends exact bytes and content type", async () => {
     const requests: Request[] = [];
     await withBunnyStorageStub(
       async (url, init) => {
@@ -78,7 +78,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("downloadRaw joins every response chunk", async () => {
+  it("downloadRaw joins every response chunk", async () => {
     await withBunnyStorageStub(
       () =>
         streamedResponse([new Uint8Array([1, 2]), new Uint8Array([3, 4, 5])]),
@@ -93,7 +93,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
   // A response can arrive in any number of chunks, and a spread call hits the
   // engine limit near 130,000 arguments. 200,000 one-byte chunks exceed it
   // while staying small in bytes.
-  test("downloadRaw joins a response of many small chunks", async () => {
+  it("downloadRaw joins a response of many small chunks", async () => {
     const chunkCount = 200_000;
     const chunks = Array.from(
       { length: chunkCount },
@@ -109,21 +109,21 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("downloadRaw returns null for a missing file", async () => {
+  it("downloadRaw returns null for a missing file", async () => {
     await withBunnyStorageStub(
       () => new Response("File not found", { status: 404 }),
       async () => expect(await downloadRaw("missing.bin")).toBeNull(),
     );
   });
 
-  test("downloadRaw surfaces non-missing failures", async () => {
+  it("downloadRaw surfaces non-missing failures", async () => {
     await withBunnyStorageStub(
       () => new Response("Server Error", { status: 500 }),
       async () => await expect(downloadRaw("broken.bin")).rejects.toThrow(),
     );
   });
 
-  test("listFiles filters and sorts Bunny results", async () => {
+  it("listFiles filters and sorts Bunny results", async () => {
     await withBunnyStorageStub(
       () =>
         Response.json([
@@ -140,7 +140,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("listFiles requests and returns a subfolder path", async () => {
+  it("listFiles requests and returns a subfolder path", async () => {
     const listed = { url: "" };
     await withBunnyStorageStub(
       (url) => {
@@ -154,14 +154,14 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("a missing Bunny folder is empty", async () => {
+  it("a missing Bunny folder is empty", async () => {
     await withBunnyStorageStub(
       () => new Response("Not Found", { status: 404 }),
       async () => expect(await listFiles("newsite/")).toEqual([]),
     );
   });
 
-  test("a non-404 listing failure names the status", async () => {
+  it("a non-404 listing failure names the status", async () => {
     await withBunnyStorageStub(
       () => new Response("Server Error", { status: 500 }),
       async () =>
@@ -171,7 +171,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("a 200 listing body of the wrong shape is named as invalid", async () => {
+  it("a 200 listing body of the wrong shape is named as invalid", async () => {
     await withBunnyStorageStub(
       () => Response.json({ HttpCode: 200, Message: "Unexpected" }),
       async () =>
@@ -181,7 +181,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("a 200 listing body that is not JSON is named as invalid JSON", async () => {
+  it("a 200 listing body that is not JSON is named as invalid JSON", async () => {
     await withBunnyStorageStub(
       () => new Response("<html>gone</html>", { status: 200 }),
       async () =>
@@ -191,7 +191,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("an unauthorized listing surfaces as an error, not garbage", async () => {
+  it("an unauthorized listing surfaces as an error, not garbage", async () => {
     // Bunny answers a bad access key with a JSON error object; before the
     // status check this fed the object into the file filter and threw a
     // meaningless TypeError.
@@ -208,7 +208,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("directory and nameless entries are excluded", async () => {
+  it("directory and nameless entries are excluded", async () => {
     await withBunnyStorageStub(
       () =>
         Response.json([
@@ -222,7 +222,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("listFilesWithMeta reads and defaults file sizes", async () => {
+  it("listFilesWithMeta reads and defaults file sizes", async () => {
     await withBunnyStorageStub(
       () =>
         Response.json([
@@ -238,7 +238,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
       },
     );
   });
-  test("upload identifies its blocked subrequest", async () => {
+  it("upload identifies its blocked subrequest", async () => {
     await withBunnyStorageStub(
       () => Response.json({ HttpCode: 201 }),
       () =>
@@ -248,7 +248,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("download identifies its blocked subrequest", async () => {
+  it("download identifies its blocked subrequest", async () => {
     await withBunnyStorageStub(
       () => new Response(new Uint8Array([1])),
       () =>
@@ -258,7 +258,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("delete identifies its blocked subrequest", async () => {
+  it("delete identifies its blocked subrequest", async () => {
     await withBunnyStorageStub(
       () => Response.json({ HttpCode: 200 }),
       () =>
@@ -266,7 +266,7 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
     );
   });
 
-  test("listing identifies its blocked subrequest", async () => {
+  it("listing identifies its blocked subrequest", async () => {
     await withBunnyStorageStub(
       () => Response.json([]),
       () =>

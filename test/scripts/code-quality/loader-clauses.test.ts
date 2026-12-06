@@ -6,11 +6,11 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isSymbolImported } from "#test/scripts/code-quality/export-usage.ts";
 
 describe("loader clause names", () => {
-  test("detects a routeFromModule entry by its quoted name", () => {
+  it("detects a routeFromModule entry by its quoted name", () => {
     expect(
       isSymbolImported(
         "routeFoo",
@@ -19,14 +19,14 @@ describe("loader clause names", () => {
     ).toBe(true);
   });
 
-  test("detects both quoted handlers of a getPostRoute entry", () => {
+  it("detects both quoted handlers of a getPostRoute entry", () => {
     const content =
       'getPostRoute(\n  () => import("#routes/foo.ts"),\n  "handleFooGet",\n  "handleFooPost",\n  "foo",\n),';
     expect(isSymbolImported("handleFooGet", content)).toBe(true);
     expect(isSymbolImported("handleFooPost", content)).toBe(true);
   });
 
-  test("does not credit a getPostRoute path argument as a symbol", () => {
+  it("does not credit a getPostRoute path argument as a symbol", () => {
     expect(
       isSymbolImported(
         "foo",

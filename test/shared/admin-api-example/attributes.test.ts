@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attributeDocs } from "#shared/admin-api-example/attributes.ts";
 import { documentedBodies, documentedRoutes, OPEN_ACCESS } from "./helpers.ts";
 
@@ -21,7 +21,7 @@ const ATTRIBUTE = {
 };
 
 describe("documented attribute endpoints", () => {
-  test("every attribute route and every option route is documented in order", () => {
+  it("every attribute route and every option route is documented in order", () => {
     expect(documentedRoutes(DOCS)).toEqual([
       "GET /api/admin/attributes",
       "GET /api/admin/attributes/:attributeId",
@@ -34,7 +34,7 @@ describe("documented attribute endpoints", () => {
     ]);
   });
 
-  test("the record routes follow the owner-only wording, and every option route names the owner", () => {
+  it("the record routes follow the owner-only wording, and every option route names the owner", () => {
     const descriptions = DOCS.map(({ description }) => description);
 
     expect(descriptions.slice(0, 5)).toEqual([
@@ -49,7 +49,7 @@ describe("documented attribute endpoints", () => {
     ).toEqual([]);
   });
 
-  test("the reads answer with the example attribute and its two options", () => {
+  it("the reads answer with the example attribute and its two options", () => {
     const read = (path: string) => bodiesOf("GET", path).response;
 
     expect([read(ATTRIBUTES), read(ONE)]).toEqual([
@@ -58,7 +58,7 @@ describe("documented attribute endpoints", () => {
     ]);
   });
 
-  test("a create, an update, and a delete carry the documented bodies", () => {
+  it("a create, an update, and a delete carry the documented bodies", () => {
     expect(bodiesOf("POST", ATTRIBUTES)).toEqual({
       request: { name: "Difficulty" },
       response: { attribute: { ...ATTRIBUTE, options: [] } },
@@ -72,7 +72,7 @@ describe("documented attribute endpoints", () => {
     });
   });
 
-  test("an option add, rename, and delete carry the documented bodies", () => {
+  it("an option add, rename, and delete carry the documented bodies", () => {
     const withOptions = (options: unknown[]) => ({
       attribute: { ...ATTRIBUTE, options },
     });

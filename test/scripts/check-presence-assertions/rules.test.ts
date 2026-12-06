@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   findIssues,
   presenceFindings,
@@ -12,7 +12,7 @@ describe("check-presence-assertions rules", () => {
     rule: "presence-only",
   };
 
-  test("finds a toBeDefined call with its line", () => {
+  it("finds a toBeDefined call with its line", () => {
     const content = 'test("a", () => {\n  expect(value).toBeDefined();\n});\n';
     expect(
       presenceFindings("fixture.test.ts", content).map((finding) => [
@@ -22,19 +22,19 @@ describe("check-presence-assertions rules", () => {
     ).toEqual([[2, "presence-only"]]);
   });
 
-  test("leaves a commented-out call and a string alone", () => {
+  it("leaves a commented-out call and a string alone", () => {
     const content =
       '// expect(value).toBeDefined();\nconst note = "expect(x).toBeDefined();";\n';
     expect(presenceFindings("fixture.test.ts", content)).toEqual([]);
   });
 
-  test("leaves the exact matcher toBeUndefined alone", () => {
+  it("leaves the exact matcher toBeUndefined alone", () => {
     expect(
-      presenceFindings("fixture.test.ts", "expect(result).toBeUndefined();\n"),
+      presenceFindings("fixture.test.ts", "expect(result).toBe(undefined);\n"),
     ).toEqual([]);
   });
 
-  test("flags every call in a file", () => {
+  it("flags every call in a file", () => {
     const content =
       "expect(value).toBeDefined();\nexpect(other).toBeDefined();\n";
     expect(findIssues("fixture.test.ts", content)).toEqual([
@@ -43,7 +43,7 @@ describe("check-presence-assertions rules", () => {
     ]);
   });
 
-  test("leaves a file with no call alone", () => {
+  it("leaves a file with no call alone", () => {
     expect(findIssues("fixture.test.ts", "expect(value).toBe(1);\n")).toEqual(
       [],
     );

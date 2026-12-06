@@ -12,7 +12,7 @@
 import { join } from "node:path";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { ATTENDEE_FIELDS, attendeeColumns } from "#db/attendees/select.ts";
 import { attendeeAdminPath } from "#shared/attendee-links.ts";
@@ -37,7 +37,7 @@ const readFile = async (path: string): Promise<string> =>
   await Deno.readTextFile(path);
 
 describe("servicing §20 — one shared kind-aware link builder (no second copy)", () => {
-  test("attendeeAdminPath is the only site that chooses /admin/servicing vs /admin/attendees", async () => {
+  it("attendeeAdminPath is the only site that chooses /admin/servicing vs /admin/attendees", async () => {
     // Scan the source tree for any hand-rolled dispatch that builds
     // `/admin/servicing/` or `/admin/attendees/` from a kind, outside the
     // single helper module. A second copy would fail this.
@@ -59,7 +59,7 @@ describe("servicing §20 — one shared kind-aware link builder (no second copy)
     expect(offenders).toEqual([]);
   });
 
-  test("attendeeAdminPath is callable for both kinds (the shared builder is real)", () => {
+  it("attendeeAdminPath is callable for both kinds (the shared builder is real)", () => {
     expect(attendeeAdminPath({ id: 1, kind: SERVICING_KIND })).toBe(
       "/admin/servicing/1",
     );
@@ -70,7 +70,7 @@ describe("servicing §20 — one shared kind-aware link builder (no second copy)
 });
 
 describe("servicing §20 — servicing query readers reuse the shared attendee SELECT builder", () => {
-  test("the servicing readers module builds on getAttendees with a kind filter", async () => {
+  it("the servicing readers module builds on getAttendees with a kind filter", async () => {
     const servicingReaderPath = join(
       SRC_DIR,
       "shared/db/attendees/servicing.ts",
@@ -84,7 +84,7 @@ describe("servicing §20 — servicing query readers reuse the shared attendee S
     expect(src).not.toMatch(/SELECT\s+attendee\.id/);
   });
 
-  test("attendeeColumns always emits the core columns and adds only the fields asked for", () => {
+  it("attendeeColumns always emits the core columns and adds only the fields asked for", () => {
     const full = attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql;
     const none = attendeeColumns("inner", [], "attendee").sql;
     // Both carry the always-present core (identity + cheap per-listing columns),

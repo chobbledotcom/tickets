@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -17,13 +17,13 @@ import {
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("navigation", () => {
-    test("owner sees all nav links", async () => {
+    it("owner sees all nav links", async () => {
       const response = await adminGet("/admin/");
       const html = await response.text();
       expectIncludesAll(html, ["Settings", "Users"]);
     });
 
-    test("manager does not see owner-only nav links", async () => {
+    it("manager does not see owner-only nav links", async () => {
       const cookie = await createTestManagerSession(
         "navmgr-session",
         "navmanager",
@@ -34,7 +34,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       assert(!html.includes("Users"));
     });
 
-    test("manager sees log nav link", async () => {
+    it("manager sees log nav link", async () => {
       const cookie = await createTestManagerSession(
         "navmgr-log-session",
         "navmanagerlog",
@@ -46,7 +46,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("setup page", () => {
-    test("setup includes admin_username field", async () => {
+    it("setup includes admin_username field", async () => {
       const { getDb: getDbFn } = await import("#db/client.ts");
       await getDbFn().execute(sql`DELETE FROM settings`);
       await getDbFn().execute(sql`DELETE FROM users`);
@@ -69,7 +69,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("users template rendering", () => {
-    test("shows Invited status for user without password", async () => {
+    it("shows Invited status for user without password", async () => {
       await adminFormPost("/admin/users", {
         adminLevel: "manager",
         username: "invited-only",
@@ -80,7 +80,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       assertStringIncludes(html, "Invited");
     });
 
-    test("shows Invite Expired status for expired invite", async () => {
+    it("shows Invite Expired status for expired invite", async () => {
       await adminFormPost("/admin/users", {
         adminLevel: "manager",
         username: "expired-display",
@@ -101,14 +101,14 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("fields.ts (username validation)", () => {
-    test("validateUsername accepts a one-character username", async () => {
+    it("validateUsername accepts a one-character username", async () => {
       const { validateUsername } = await import(
         "#templates/fields/validators.ts"
       );
       expect(validateUsername("a")).toBeNull();
     });
 
-    test("validateUsername rejects a long username", async () => {
+    it("validateUsername rejects a long username", async () => {
       const { validateUsername } = await import(
         "#templates/fields/validators.ts"
       );
@@ -117,7 +117,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("validateUsername rejects special characters", async () => {
+    it("validateUsername rejects special characters", async () => {
       const { validateUsername } = await import(
         "#templates/fields/validators.ts"
       );
@@ -125,7 +125,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       assertStringIncludes(result ?? "", "letters, numbers");
     });
 
-    test("validateUsername accepts valid username", async () => {
+    it("validateUsername accepts valid username", async () => {
       const { validateUsername } = await import(
         "#templates/fields/validators.ts"
       );
@@ -134,7 +134,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("audit logging", () => {
-    test("logs activity when user is invited", async () => {
+    it("logs activity when user is invited", async () => {
       await adminFormPost("/admin/users", {
         adminLevel: "manager",
         username: "auditinvite",
@@ -148,7 +148,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("logs activity when user is deleted", async () => {
+    it("logs activity when user is deleted", async () => {
       await adminFormPost("/admin/users", {
         adminLevel: "manager",
         username: "auditdelete",

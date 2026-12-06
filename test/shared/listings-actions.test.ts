@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { withTransaction } from "#db/client.ts";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
@@ -41,7 +41,7 @@ describe("keepDailyListingDate", () => {
     listingType,
   });
 
-  test("a typed date always writes", () => {
+  it("a typed date always writes", () => {
     expect(
       keepDailyListingDate("2028-01-02T09:00", stored("daily"), "daily"),
     ).toBe("2028-01-02T09:00");
@@ -50,7 +50,7 @@ describe("keepDailyListingDate", () => {
     ).toBe("2028-01-02T09:00");
   });
 
-  test("an empty date keeps the stored one while the listing is or becomes daily", () => {
+  it("an empty date keeps the stored one while the listing is or becomes daily", () => {
     expect(keepDailyListingDate("", stored("daily"), undefined)).toBe(
       "2027-03-04T10:00",
     );
@@ -62,14 +62,14 @@ describe("keepDailyListingDate", () => {
     );
   });
 
-  test("an empty date stays empty for a listing that is and stays standard", () => {
+  it("an empty date stays empty for a listing that is and stays standard", () => {
     expect(keepDailyListingDate("", stored("standard"), undefined)).toBe("");
     expect(keepDailyListingDate("", stored("standard"), "standard")).toBe("");
   });
 });
 
 describe("listingInputToEdge", () => {
-  test("defaults every optional field for a sparse input", () => {
+  it("defaults every optional field for a sparse input", () => {
     expect(listingInputToEdge({ name: "Bare" }, 7)).toEqual({
       assignBuiltSite: false,
       customisableDays: false,
@@ -83,7 +83,7 @@ describe("listingInputToEdge", () => {
     });
   });
 
-  test("carries through populated fields", () => {
+  it("carries through populated fields", () => {
     const input = {
       assignBuiltSite: true,
       customisableDays: true,
@@ -122,7 +122,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     slugIndex: "test-index" as BlindIndex,
   });
 
-  test("rejects assignBuiltSite with initialSiteMonths <= 0", async () => {
+  it("rejects assignBuiltSite with initialSiteMonths <= 0", async () => {
     const input: ListingInput = sluggedInput({
       assignBuiltSite: true,
       hidden: true,
@@ -136,7 +136,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  test("rejects assignBuiltSite without initial site months", async () => {
+  it("rejects assignBuiltSite without initial site months", async () => {
     const input: ListingInput = sluggedInput({
       assignBuiltSite: true,
       hidden: true,
@@ -149,7 +149,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  test("rejects a built-site plan that is also a renewal tier", async () => {
+  it("rejects a built-site plan that is also a renewal tier", async () => {
     const input: ListingInput = sluggedInput({
       assignBuiltSite: true,
       hidden: true,
@@ -163,7 +163,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  test("accepts assignBuiltSite when its only selling rule is the plan", async () => {
+  it("accepts assignBuiltSite when its only selling rule is the plan", async () => {
     // monthsPerUnit stays unstated: a plan is not a renewal tier.
     const input: ListingInput = sluggedInput({
       assignBuiltSite: true,
@@ -174,7 +174,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     await expect(validateListingInput(input)).resolves.toBeNull();
   });
 
-  test("rejects unsafe thank_you_url before webhook validation", async () => {
+  it("rejects unsafe thank_you_url before webhook validation", async () => {
     const input: ListingInput = sluggedInput({
       thankYouUrl: "https://127.0.0.1/thanks",
       webhookUrl: "https://example.com/webhook",
@@ -184,7 +184,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  test("rejects unsafe webhook_url", async () => {
+  it("rejects unsafe webhook_url", async () => {
     const input: ListingInput = sluggedInput({
       thankYouUrl: "https://example.com/thanks",
       webhookUrl: "https://127.0.0.1/webhook",
@@ -198,7 +198,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     overrides: Parameters<typeof testListingInput>[0],
   ): ListingInput => sluggedInput({ customisableDays: true, ...overrides });
 
-  test("rejects customisable days combined with pay-more", async () => {
+  it("rejects customisable days combined with pay-more", async () => {
     const input = customisableInput({
       canPayMore: true,
       dayPrices: { 1: 1000 },
@@ -209,21 +209,21 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  test("rejects customisable days when neither prices nor a duration are set", async () => {
+  it("rejects customisable days when neither prices nor a duration are set", async () => {
     const input = customisableInput({});
     await expect(validateListingInput(input)).resolves.toBe(
       "Set a price for at least one day count (1 up to the maximum days)",
     );
   });
 
-  test("rejects customisable days with no priced day counts", async () => {
+  it("rejects customisable days with no priced day counts", async () => {
     const input = customisableInput({ dayPrices: {}, durationDays: 3 });
     await expect(validateListingInput(input)).resolves.toBe(
       "Set a price for at least one day count (1 up to the maximum days)",
     );
   });
 
-  test("rejects customisable days when prices only exceed the maximum", async () => {
+  it("rejects customisable days when prices only exceed the maximum", async () => {
     const input = customisableInput({
       dayPrices: { 5: 4000 },
       durationDays: 3,
@@ -233,7 +233,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     );
   });
 
-  test("accepts customisable days with at least one in-range price", async () => {
+  it("accepts customisable days with at least one in-range price", async () => {
     const input = customisableInput({
       dayPrices: { 1: 1000, 2: 1800 },
       durationDays: 3,
@@ -250,28 +250,28 @@ describeWithEnv("validateListingInput", { db: true }, () => {
     slugIndex: "some-index" as BlindIndex,
   });
 
-  test("rejects a create whose name is used by an existing listing", async () => {
+  it("rejects a create whose name is used by an existing listing", async () => {
     await createTestListing({ name: "Taken Name" });
     await expect(validateListingInput(namedInput("Taken Name"))).resolves.toBe(
       NAME_IN_USE,
     );
   });
 
-  test("rejects a create whose name is used by a group", async () => {
+  it("rejects a create whose name is used by a group", async () => {
     await createTestGroup({ name: "Group Name" });
     await expect(validateListingInput(namedInput("Group Name"))).resolves.toBe(
       NAME_IN_USE,
     );
   });
 
-  test("lets a listing keep its own name on edit", async () => {
+  it("lets a listing keep its own name on edit", async () => {
     const listing = await createTestListing({ name: "Mine" });
     await expect(
       validateListingInput(namedInput("Mine"), listing.id),
     ).resolves.toBeNull();
   });
 
-  test("rejects renaming a listing to another listing's name", async () => {
+  it("rejects renaming a listing to another listing's name", async () => {
     const first = await createTestListing({ name: "First" });
     const second = await createTestListing({ name: "Second" });
     await expect(
@@ -281,7 +281,7 @@ describeWithEnv("validateListingInput", { db: true }, () => {
 });
 
 describeWithEnv("validateListingInput package membership", { db: true }, () => {
-  test("rejects a package group when the listing is a child of another", async () => {
+  it("rejects a package group when the listing is a child of another", async () => {
     const { child } = await makeParent({
       children: [{ name: "Edge Child" }],
       parent: { name: "Edge Parent" },
@@ -299,7 +299,7 @@ describeWithEnv("validateListingInput package membership", { db: true }, () => {
     );
   });
 
-  test("rejects a hidden package when the listing gates its own children", async () => {
+  it("rejects a hidden package when the listing gates its own children", async () => {
     const { parent: gp } = await makeParent({
       children: [{ name: "Gate Child" }],
       parent: { name: "Gate Parent" },
@@ -319,7 +319,7 @@ describeWithEnv("validateListingInput package membership", { db: true }, () => {
 });
 
 describeWithEnv("validateListingInput renewal config", { db: true }, () => {
-  test("rejects months-per-unit without No check-in and Hidden", async () => {
+  it("rejects months-per-unit without No check-in and Hidden", async () => {
     const error = await validateListingInput(
       inputFor({ monthsPerUnit: 1, name: "Renewal One" }),
     );
@@ -328,7 +328,7 @@ describeWithEnv("validateListingInput renewal config", { db: true }, () => {
     );
   });
 
-  test("accepts months-per-unit with No check-in and Hidden", async () => {
+  it("accepts months-per-unit with No check-in and Hidden", async () => {
     const error = await validateListingInput(
       inputFor({
         hidden: true,
@@ -342,7 +342,7 @@ describeWithEnv("validateListingInput renewal config", { db: true }, () => {
 });
 
 describeWithEnv("toggleListingActive", { db: true }, () => {
-  test("is a no-op when already in the target state", async () => {
+  it("is a no-op when already in the target state", async () => {
     const listing = await createTestListing({ name: "Toggle Noop" });
     const withCount = (await getListingWithCount(listing.id))!;
     expect(await toggleListingActive(listing.id, withCount, true)).toEqual({
@@ -368,12 +368,12 @@ describeWithEnv("toggleListingActive", { db: true }, () => {
     ).toBe(true);
   };
 
-  test("deactivates, persists, and logs the deactivation", async () => {
+  it("deactivates, persists, and logs the deactivation", async () => {
     const listing = await createTestListing({ name: "Toggle Off" });
     await expectToggled(listing, false, "deactivated");
   });
 
-  test("reactivates and logs the reactivation", async () => {
+  it("reactivates and logs the reactivation", async () => {
     const listing = await createTestListing({ name: "Toggle On" });
     await updateListing(listing.id, { active: false });
     await expectToggled(listing, true, "reactivated");
@@ -381,7 +381,7 @@ describeWithEnv("toggleListingActive", { db: true }, () => {
 });
 
 describeWithEnv("performListingDelete", { db: true }, () => {
-  test("removes the row, deletes its storage files, and logs it", async () => {
+  it("removes the row, deletes its storage files, and logs it", async () => {
     await withLocalStorageEnabled(async () => {
       const listing = await createTestListing({ name: "Delete Me" });
       await uploadRaw(new Uint8Array([1, 2, 3]), "delete-me.pdf");
@@ -401,7 +401,7 @@ describeWithEnv("performListingDelete", { db: true }, () => {
     });
   });
 
-  test("keeps the attachment file when the database delete fails", async () => {
+  it("keeps the attachment file when the database delete fails", async () => {
     await withLocalStorageEnabled(async () => {
       const listing = await createTestListing({ name: "Delete Blocked" });
       await uploadRaw(new Uint8Array([4, 5, 6]), "delete-blocked.pdf");
@@ -442,19 +442,19 @@ const guardVerdict = (listing: ListingWithCount): Promise<string | null> =>
   );
 
 describeWithEnv("refuseUndatedListingSwitch", { db: true }, () => {
-  test("names the undated bookings a bare switch would strand", async () => {
+  it("names the undated bookings a bare switch would strand", async () => {
     const listing = await listingWithTwoUndatedBookings();
     expect(await guardVerdict(listing)).toBe(
       t("listings_table.switch_daily_undated_guard", { count: 2 }),
     );
   });
 
-  test("lets a save through when nothing would be stranded", async () => {
+  it("lets a save through when nothing would be stranded", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     expect(await guardVerdict(listing)).toBe(null);
   });
 
-  test("reads a missing listing type as the ordinary kind it stays", async () => {
+  it("reads a missing listing type as the ordinary kind it stays", async () => {
     const listing = await listingWithTwoUndatedBookings();
     await withTransaction(async (tx) => {
       const refusal = await refuseUndatedListingSwitch(

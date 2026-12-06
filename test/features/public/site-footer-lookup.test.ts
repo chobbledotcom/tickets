@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { executeWithoutCacheInvalidation, getDb } from "#db/client.ts";
 import { bumpSettingsVersion, settings } from "#db/settings.ts";
@@ -43,7 +43,7 @@ describeWithEnv(
   "site footer images lookup",
   { db: true, triggers: true },
   () => {
-    test("a page render runs the footer's images lookup through the recorder", async () => {
+    it("a page render runs the footer's images lookup through the recorder", async () => {
       await enablePublicSite();
       const image = await makeImage("FooterQuery");
       await settings.update.siteFooter(
@@ -56,7 +56,7 @@ describeWithEnv(
       expect(sqls.some((sql) => sql.includes("FROM images"))).toBe(true);
     });
 
-    test("a warm render re-serves the cold lookup until a settings write", async () => {
+    it("a warm render re-serves the cold lookup until a settings write", async () => {
       await enablePublicSite();
       const image = await makeImage("FooterMemo");
       const footerText = `Thanks for coming.![FooterMemo](img#${image.id})`;
@@ -97,7 +97,7 @@ describeWithEnv(
       );
     });
 
-    test("a picture another isolate removes leaves the warm footer", async () => {
+    it("a picture another isolate removes leaves the warm footer", async () => {
       await enablePublicSite();
       const image = await makeImage("FooterOtherIsolate");
       await settings.update.siteFooter(
@@ -143,7 +143,7 @@ describeWithEnv(
       ).toBe(1);
     });
 
-    test("requests that never render the footer run no images lookup", async () => {
+    it("requests that never render the footer run no images lookup", async () => {
       await enablePublicSite();
       await settings.update.orderEnabled(true);
       const image = await makeImage("FooterQuiet");

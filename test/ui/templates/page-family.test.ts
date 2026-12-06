@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import { Window } from "happy-dom";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -103,7 +103,7 @@ describe("Page family scope", () => {
   afterEach(reset);
   afterEach(closeWindows);
 
-  test("an admin page scopes the shared nav to admin", () => {
+  it("an admin page scopes the shared nav to admin", () => {
     const document = adminDocument();
 
     expect(
@@ -117,7 +117,7 @@ describe("Page family scope", () => {
     ).toBeNull();
   });
 
-  test("a public page scopes the shared nav to public", () => {
+  it("a public page scopes the shared nav to public", () => {
     const document = publicDocument();
 
     expect(
@@ -131,7 +131,7 @@ describe("Page family scope", () => {
     expect(document.querySelector('body[data-page-family="admin"]')).toBeNull();
   });
 
-  test("the guide examples each match only their own surface", () => {
+  it("the guide examples each match only their own surface", () => {
     const admin = adminDocument();
     const visitor = publicDocument();
     const selectors = guideExampleSelectors();
@@ -162,7 +162,7 @@ describe("System flow families", () => {
   afterEach(reset);
   afterEach(closeWindows);
 
-  test("setup and join completion pages stay system", () => {
+  it("setup and join completion pages stay system", () => {
     const document = documentFor(
       SuccessCompletePage({
         heading: "Ready to log in",
@@ -177,7 +177,7 @@ describe("System flow families", () => {
     ).toBe("system");
   });
 
-  test("an invalid invite page stays system", () => {
+  it("an invalid invite page stays system", () => {
     const document = documentFor(joinErrorPage("Expired invite"));
 
     expect(
@@ -185,7 +185,7 @@ describe("System flow families", () => {
     ).toBe("system");
   });
 
-  test("the ticket confirmation page stays public", () => {
+  it("the ticket confirmation page stays public", () => {
     const document = documentFor(
       ticketViewPage([{ entry: testTokenEntry(), token: "AABB0011CCDDEEFF" }]),
     );

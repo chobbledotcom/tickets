@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   CATALOG_TRANSFER_VERSION,
@@ -30,25 +30,25 @@ const expectIssueMessage = <T extends v.GenericSchema>(
 const parseFields = (fields: string) => parseListing({ fields });
 
 describe("ListingDataSchema fields", () => {
-  test("trims whitespace around each field name", () => {
+  it("trims whitespace around each field name", () => {
     const result = parseFields(" email , phone ");
     expect(result.success).toBe(true);
     if (result.success) expect(result.output.fields).toBe("email,phone");
   });
 
-  test("drops repeated and trailing commas", () => {
+  it("drops repeated and trailing commas", () => {
     const result = parseFields("email,,phone,");
     expect(result.success).toBe(true);
     if (result.success) expect(result.output.fields).toBe("email,phone");
   });
 
-  test("accepts an empty fields list", () => {
+  it("accepts an empty fields list", () => {
     const result = parseFields("");
     expect(result.success).toBe(true);
     if (result.success) expect(result.output.fields).toBe("");
   });
 
-  test("rejects an unknown contact field", () => {
+  it("rejects an unknown contact field", () => {
     expect(parseFields("email,fax").success).toBe(false);
   });
 });
@@ -61,7 +61,7 @@ describe("formatBundleIssues", () => {
   ): v.BaseIssue<unknown> =>
     ({ message, path: path.map((key) => ({ key })) }) as v.BaseIssue<unknown>;
 
-  test("names a bundle item by its raw body's name and field", () => {
+  it("names a bundle item by its raw body's name and field", () => {
     const raw = { listings: [{ listing: { name: "Act 0" } }] };
     expect(
       formatBundleIssues(
@@ -78,7 +78,7 @@ describe("formatBundleIssues", () => {
     );
   });
 
-  test("reports a group item by its own name", () => {
+  it("reports a group item by its own name", () => {
     expect(
       formatBundleIssues(
         [issueAt(["groups", 0, "group", "maxAttendees"], "oops")],
@@ -87,7 +87,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "Pack": group.maxAttendees: oops');
   });
 
-  test("falls back to the position when the raw document is not an object", () => {
+  it("falls back to the position when the raw document is not an object", () => {
     expect(
       formatBundleIssues(
         [issueAt(["listings", 0, "listing", "name"], "bad")],
@@ -96,7 +96,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "listing 1": listing.name: bad');
   });
 
-  test("falls back to the position when the kind's array is absent", () => {
+  it("falls back to the position when the kind's array is absent", () => {
     expect(
       formatBundleIssues([issueAt(["groups", 0, "group", "name"], "bad")], {
         listings: [],
@@ -104,7 +104,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "group 1": group.name: bad');
   });
 
-  test("falls back to the position when the body is not an object", () => {
+  it("falls back to the position when the body is not an object", () => {
     expect(
       formatBundleIssues([issueAt(["listings", 0, "listing", "name"], "bad")], {
         listings: [{ listing: "oops" }],
@@ -112,7 +112,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "listing 1": listing.name: bad');
   });
 
-  test("falls back to the position when the item is not an object", () => {
+  it("falls back to the position when the item is not an object", () => {
     expect(
       formatBundleIssues([issueAt(["listings", 1, "listing", "name"], "bad")], {
         listings: [null, 7],
@@ -120,7 +120,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "listing 2": listing.name: bad');
   });
 
-  test("falls back to the position when the body holds no usable name", () => {
+  it("falls back to the position when the body holds no usable name", () => {
     expect(
       formatBundleIssues([issueAt(["listings", 0, "listing", "name"], "bad")], {
         listings: [{ listing: { name: "   " } }],
@@ -128,7 +128,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "listing 1": listing.name: bad');
   });
 
-  test("falls back to the position when the body's name is not a string", () => {
+  it("falls back to the position when the body's name is not a string", () => {
     expect(
       formatBundleIssues([issueAt(["listings", 0, "listing", "name"], "bad")], {
         listings: [{ listing: { name: 42 } }],
@@ -136,7 +136,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "listing 1": listing.name: bad');
   });
 
-  test("reports a name-level failure without a field suffix", () => {
+  it("reports a name-level failure without a field suffix", () => {
     expect(
       formatBundleIssues([issueAt(["listings", 0], "Invalid input")], {
         listings: [{ listing: { name: "Act 0" } }],
@@ -144,7 +144,7 @@ describe("formatBundleIssues", () => {
     ).toBe('Invalid catalog file — "Act 0": Invalid input');
   });
 
-  test("passes a non-item issue through unchanged and drops duplicates", () => {
+  it("passes a non-item issue through unchanged and drops duplicates", () => {
     expect(
       formatBundleIssues(
         [
@@ -203,19 +203,19 @@ describe("ListingDataSchema datetime", () => {
   ];
 
   for (const { accepted, dates, label } of dateCases) {
-    test(label, () => {
+    it(label, () => {
       expect(dates.map((date) => parseDate(date).success)).toEqual(
         dates.map(() => accepted),
       );
     });
   }
 
-  test("keeps a year below 100 as written", () => {
+  it("keeps a year below 100 as written", () => {
     const result = parseDate("0099-06-05T10:30Z");
     expect(result.success && result.output.date).toBe("0099-06-05T10:30Z");
   });
 
-  test("names the datetime error in the issue message", () => {
+  it("names the datetime error in the issue message", () => {
     expectIssueMessage(
       parseDate("garbage"),
       "must be a UTC instant of a real calendar day",
@@ -229,7 +229,7 @@ describe("ListingDataSchema day prices", () => {
     durationDays?: number,
   ) => parseListing({ dayPrices, durationDays });
 
-  test("refuses a price above the listing's own duration", () => {
+  it("refuses a price above the listing's own duration", () => {
     const result = parseDayPrices({ 1: 100, 2: 200, 5: 500 }, 2);
     expectIssueMessage(
       result,
@@ -237,14 +237,14 @@ describe("ListingDataSchema day prices", () => {
     );
   });
 
-  test("refuses a price above the one-day duration a listing takes when it gives none", () => {
+  it("refuses a price above the one-day duration a listing takes when it gives none", () => {
     expectIssueMessage(
       parseDayPrices({ 1: 100, 2: 200 }),
       "dayPrices holds a price for a day the listing does not last",
     );
   });
 
-  test("keeps a price for a day the listing lasts", () => {
+  it("keeps a price for a day the listing lasts", () => {
     const result = parseDayPrices({ 1: 100, 2: 200 }, 2);
     expect(result.success).toBe(true);
     if (result.success) {
@@ -252,7 +252,7 @@ describe("ListingDataSchema day prices", () => {
     }
   });
 
-  test("passes a listing without day prices through unchanged", () => {
+  it("passes a listing without day prices through unchanged", () => {
     const result = parseListing({});
     expect(result.success).toBe(true);
     if (result.success) {
@@ -260,14 +260,14 @@ describe("ListingDataSchema day prices", () => {
     }
   });
 
-  test("rejects a non-numeric day-count key", () => {
+  it("rejects a non-numeric day-count key", () => {
     expectIssueMessage(
       parseDayPrices({ weekday: 100 }),
       "day count must be a positive whole number",
     );
   });
 
-  test("joins a field's repeated messages with a semicolon", () => {
+  it("joins a field's repeated messages with a semicolon", () => {
     const result = parseDayPrices({ weekday: 100 });
     expect(result.success).toBe(false);
     if (!result.success) {
@@ -279,11 +279,11 @@ describe("ListingDataSchema day prices", () => {
     }
   });
 
-  test("rejects a zero day-count key", () => {
+  it("rejects a zero day-count key", () => {
     expect(parseDayPrices({ 0: 100 }).success).toBe(false);
   });
 
-  test("rejects a day-count key beyond the bookable range", () => {
+  it("rejects a day-count key beyond the bookable range", () => {
     expectIssueMessage(
       parseDayPrices({ 91: 100 }),
       `day count must be between 1 and ${MAX_DURATION_DAYS}`,
@@ -295,14 +295,14 @@ describe("ListingDataSchema day prices", () => {
     ["minimum days before", "minimumDaysBefore"],
   ] as const;
   for (const [label, field] of zeroFields) {
-    test(`accepts a zero ${label}`, () => {
+    it(`accepts a zero ${label}`, () => {
       const result = parseListing({ [field]: 0 });
       expect(result.success).toBe(true);
       expect(result.success && result.output[field]).toBe(0);
     });
   }
 
-  test("leaves an omitted max price to the column default", () => {
+  it("leaves an omitted max price to the column default", () => {
     const result = parseListing({});
     expect(result.success).toBe(true);
     expect(result.success && Object.hasOwn(result.output, "maxPrice")).toBe(
@@ -312,17 +312,17 @@ describe("ListingDataSchema day prices", () => {
 });
 
 describe("ListingDataSchema duration", () => {
-  test("accepts a duration within the bookable range", () => {
+  it("accepts a duration within the bookable range", () => {
     for (const durationDays of [1, MAX_DURATION_DAYS]) {
       expect(parseListing({ durationDays }).success).toBe(true);
     }
   });
 
-  test("rejects a zero duration", () => {
+  it("rejects a zero duration", () => {
     expect(parseListing({ durationDays: 0 }).success).toBe(false);
   });
 
-  test("rejects a duration beyond the cap with a message", () => {
+  it("rejects a duration beyond the cap with a message", () => {
     expectIssueMessage(
       parseListing({ durationDays: MAX_DURATION_DAYS + 1 }),
       `must be at most ${MAX_DURATION_DAYS} days`,
@@ -339,17 +339,17 @@ describe("ListingTransferSchema version", () => {
       version,
     });
 
-  test("accepts the current version", () => {
+  it("accepts the current version", () => {
     expect(parseVersion(CATALOG_TRANSFER_VERSION).success).toBe(true);
   });
 
-  test("accepts a blob written at version 1", () => {
+  it("accepts a blob written at version 1", () => {
     // The version is a wire contract with saved files: pin its literal, so a
     // changed constant cannot pass its own self-referential check.
     expect(parseVersion(1).success).toBe(true);
   });
 
-  test("rejects another version with an intelligible message", () => {
+  it("rejects another version with an intelligible message", () => {
     expectIssueMessage(
       parseVersion(CATALOG_TRANSFER_VERSION + 1),
       `Unsupported export version (expected ${CATALOG_TRANSFER_VERSION})`,
@@ -358,7 +358,7 @@ describe("ListingTransferSchema version", () => {
 });
 
 describe("GroupTransferSchema", () => {
-  test("accepts a group export with its members", () => {
+  it("accepts a group export with its members", () => {
     const result = v.safeParse(GroupTransferSchema, {
       group: { maxAttendees: 1, name: "Fans" },
       kind: "group",
@@ -374,7 +374,7 @@ describe("GroupTransferSchema", () => {
 });
 
 describe("formatTransferIssues", () => {
-  test("joins the named fields with a semicolon", () => {
+  it("joins the named fields with a semicolon", () => {
     const result = v.safeParse(ListingTransferSchema, {
       kind: "listing",
       listing: { maxAttendees: 0, name: "" },

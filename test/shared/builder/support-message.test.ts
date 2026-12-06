@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withMessageGroups } from "#i18n";
 import { builderApi } from "#shared/builder.ts";
 import { getSupportPageText } from "#shared/support.ts";
@@ -38,7 +38,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("seeds a Bunny build with the host's support text as a variable", async () => {
+    it("seeds a Bunny build with the host's support text as a variable", async () => {
       await withBuildSiteMocks(async ({ supportSeedStub }) => {
         const result = await buildSite();
         expect(result.ok).toBe(true);
@@ -48,7 +48,7 @@ describeWithEnv(
       });
     });
 
-    test("seeds a Deno build with the same variable write", async () => {
+    it("seeds a Deno build with the same variable write", async () => {
       const savedNames: string[] = [];
       await withMocks(
         () => stubDenoBuilderApis(),
@@ -67,7 +67,7 @@ describeWithEnv(
       assert(!savedNames.includes("SUPPORT_PAGE_TEXT"));
     });
 
-    test("does not seed when the host has no support text", async () => {
+    it("does not seed when the host has no support text", async () => {
       using _env = withEnv({ SUPPORT_PAGE_TEXT: undefined });
       await withBuildSiteMocks(async ({ supportSeedStub }) => {
         const result = await buildSite();
@@ -81,7 +81,7 @@ describeWithEnv(
     const tooLongHostTexts = ["a".repeat(2100), "é".repeat(1025)];
 
     for (const hostText of tooLongHostTexts) {
-      test("fails the build before any resource when the host text is too long", async () => {
+      it("fails the build before any resource when the host text is too long", async () => {
         using _env = withEnv({ SUPPORT_PAGE_TEXT: hostText });
         await withBuildSiteMocks(
           async ({ createDbStub, createStub, supportSeedStub }) => {
@@ -103,7 +103,7 @@ describeWithEnv(
         );
       });
     }
-    test("reports the too-long copy inside a public route's message groups", async () => {
+    it("reports the too-long copy inside a public route's message groups", async () => {
       using _env = withEnv({
         SUPPORT_PAGE_TEXT: `# Big\n\n${"a".repeat(2100)}`,
       });
@@ -123,7 +123,7 @@ describeWithEnv(
       });
     });
 
-    test("fails the build when the variable write is refused", async () => {
+    it("fails the build when the variable write is refused", async () => {
       await withMocks(
         () =>
           stubBuildSiteApis({

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   doNothing,
@@ -12,7 +12,7 @@ import {
 } from "#test/scripts/stale-claim/helpers.ts";
 
 describe("releasing a claim", () => {
-  test("removes the claim so the next taker finds it free", async () => {
+  it("removes the claim so the next taker finds it free", async () => {
     await withClaimDir(async (path) => {
       await withTestClaim(path, doNothing);
 
@@ -21,7 +21,7 @@ describe("releasing a claim", () => {
     });
   });
 
-  test("reports a claim that has since become somebody else's, leaving it", async () => {
+  it("reports a claim that has since become somebody else's, leaving it", async () => {
     await withClaimDir(async (path) => {
       await expect(
         withTestClaim(path, () => writeClaim(path, `new-owner\n${Date.now()}`)),
@@ -33,7 +33,7 @@ describe("releasing a claim", () => {
     });
   });
 
-  test("frees the claim even when the work itself fails", async () => {
+  it("frees the claim even when the work itself fails", async () => {
     await withClaimDir(async (path) => {
       await expect(
         withTestClaim(path, () => Promise.reject(new Error("the work broke"))),
@@ -43,7 +43,7 @@ describe("releasing a claim", () => {
     });
   });
 
-  test("notes a lost claim alongside the work's own failure", async () => {
+  it("notes a lost claim alongside the work's own failure", async () => {
     await withClaimDir(async (path) => {
       await expect(
         withTestClaim(path, async () => {
@@ -59,7 +59,7 @@ describe("releasing a claim", () => {
     });
   });
 
-  test("reports a claim that is already gone as lost", async () => {
+  it("reports a claim that is already gone as lost", async () => {
     await withClaimDir(async (path) => {
       await expect(
         withTestClaim(path, () => Deno.remove(path)),
@@ -71,7 +71,7 @@ describe("releasing a claim", () => {
 });
 
 describe("waiting for a claim", () => {
-  test("does the work once the claim's holder lets go, then frees it", async () => {
+  it("does the work once the claim's holder lets go, then frees it", async () => {
     await withClaimDir(async (path) => {
       const held = await holdClaimUntilReleased(path);
       setTimeout(held.release, 20);
@@ -88,7 +88,7 @@ describe("waiting for a claim", () => {
     });
   });
 
-  test("pauses between tries instead of asking as fast as it can", async () => {
+  it("pauses between tries instead of asking as fast as it can", async () => {
     await withClaimDir(async (path) => {
       const held = await holdClaimUntilReleased(path);
       let tries = 0;
@@ -116,7 +116,7 @@ describe("waiting for a claim", () => {
     });
   });
 
-  test("gives up by name when the holder never lets go", async () => {
+  it("gives up by name when the holder never lets go", async () => {
     await withClaimDir(async (path) => {
       const held = await holdClaimUntilReleased(path);
 

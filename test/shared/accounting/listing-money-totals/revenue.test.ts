@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import {
@@ -42,7 +42,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       );
     };
 
-    test("derives gross sales, a manual write-down, and refunds, and reconciles", async () => {
+    it("derives gross sales, a manual write-down, and refunds, and reconciles", async () => {
       const { attendee: buyer, listing } = await listingWithAttendee(
         50,
         "Ada",
@@ -99,7 +99,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       );
     });
 
-    test("counts a manual write-up as a positive adjustment", async () => {
+    it("counts a manual write-up as a positive adjustment", async () => {
       const { attendee: buyer, listing } = await listingWithAttendee(
         50,
         "Grace",
@@ -125,7 +125,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       await expectReconciles(breakdown, listing.id);
     });
 
-    test("includes owner-entered outside income and listing costs in the reconciliation", async () => {
+    it("includes owner-entered outside income and listing costs in the reconciliation", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       const revenue = revenueAccount(listing.id);
       await postTransfers([
@@ -162,7 +162,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       await expectReconciles(breakdown, listing.id);
     });
 
-    test("is all-zero for a listing with no ledger activity", async () => {
+    it("is all-zero for a listing with no ledger activity", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       const breakdown = await listingMoneyTotals(emptyRange, [listing.id]);
       expect(breakdown).toEqual({
@@ -179,7 +179,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       await expectReconciles(breakdown, listing.id);
     });
 
-    test("an occurred-at range scopes the breakdown to that window", async () => {
+    it("an occurred-at range scopes the breakdown to that window", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       const revenue = revenueAccount(listing.id);
       const buyer = account("attendee", 1);

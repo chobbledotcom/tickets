@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
@@ -60,7 +60,7 @@ const dailyPackage = async (name: string, slug: string) => {
 };
 
 describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
-  test("the package page renders one shared date selector", async () => {
+  it("the package page renders one shared date selector", async () => {
     const { group } = await dailyPackage("Camp", "camp-pkg");
     const body = await (
       await handleRequest(mockRequest(`/ticket/${group.slug}`))
@@ -73,7 +73,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     ]);
   });
 
-  test("a hidden package's clashing members are never named in conflict notes", async () => {
+  it("a hidden package's clashing members are never named in conflict notes", async () => {
     // Two daily members whose booking windows never overlap (0-2 days out vs
     // 5-7 days out). The bundle has no bookable date, but a HIDDEN package
     // shows only its package name — so the page must fall back to the plain
@@ -102,7 +102,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     assert(!body.includes("Book them separately"));
   });
 
-  test("books every member on the chosen date, stamped with the group", async () => {
+  it("books every member on the chosen date, stamped with the group", async () => {
     const { firepit, group, tent } = await dailyPackage("Trip", "trip-pkg");
     const date = bookingDate();
 
@@ -123,7 +123,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     }
   });
 
-  test("rejects a package booking without a date", async () => {
+  it("rejects a package booking without a date", async () => {
     const { firepit, group, tent } = await dailyPackage("NoDate", "nodate-pkg");
     const submit = await submitPackageBooking(group.slug, {
       email: "nodate@test.com",
@@ -136,7 +136,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     expect(await bookingRows(firepit.id)).toHaveLength(0);
   });
 
-  test("a member full on one date leaves the bundle bookable on other dates", async () => {
+  it("a member full on one date leaves the bundle bookable on other dates", async () => {
     // #51: a DAILY member's cumulative bookings are not a date-less capacity
     // fact, so filling one date must not read "sold out" for every other date.
     // The package page stays live, the full date is still rejected by the
@@ -178,7 +178,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     expect(await bookingRows(tent.id)).toHaveLength(2);
   });
 
-  test("a capped daily package's pool is not drained by bookings on other dates", async () => {
+  it("a capped daily package's pool is not drained by bookings on other dates", async () => {
     // Regression: the group cap (10) was consumed date-lessly, so 10 units
     // booked on date A zeroed the package cap for EVERY date — the page 404'd
     // even though date B has all 10 spots free. A daily member's group pool is
@@ -227,7 +227,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     expect(await bookingRows(camper.id)).toHaveLength(2);
   });
 
-  test("a customisable package offers the members' shared day counts with summed prices", async () => {
+  it("a customisable package offers the members' shared day counts with summed prices", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Flex Kit",
@@ -266,7 +266,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     expectIncludesAll(body, ["£15", "£27"]);
   });
 
-  test("a customisable package prices each member's own day price, never base times days", async () => {
+  it("a customisable package prices each member's own day price, never base times days", async () => {
     const { postCalculate } = await import("#test-utils/parents.ts");
     const group = await createTestGroup({
       isPackage: true,
@@ -315,7 +315,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     return createFlexPackage(name, slug, boatOverrides);
   };
 
-  test("a per-day package override reprices that span, beating the member's own day price", async () => {
+  it("a per-day package override reprices that span, beating the member's own day price", async () => {
     const { postCalculate } = await import("#test-utils/parents.ts");
     const { group } = await overriddenFlexPackage(
       "Override Flex",
@@ -333,7 +333,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     assert(!fragment.includes("£27"));
   });
 
-  test("an explicit 0 per-day override makes that span free in the package", async () => {
+  it("an explicit 0 per-day override makes that span free in the package", async () => {
     const { postCalculate } = await import("#test-utils/parents.ts");
     const { group } = await overriddenFlexPackage("Free Span", "free-span", {
       dayPrices: { 2: 0 },
@@ -350,7 +350,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     assert(!fragment.includes("£27"));
   });
 
-  test("the package page drops day counts no member's required child can serve", async () => {
+  it("the package page drops day counts no member's required child can serve", async () => {
     const { createFlexPackage } = await import("#test-utils/packages.ts");
     const { listingChildren } = await import("#db/listing-parents.ts");
     const { boat, group } = await createFlexPackage("Gated Flex", "gated-flex");
@@ -377,7 +377,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     assert(!body.includes("1 day —"));
   });
 
-  test("a hidden package's day-count error names the package, not the member", async () => {
+  it("a hidden package's day-count error names the package, not the member", async () => {
     const { createFlexPackage } = await import("#test-utils/packages.ts");
     const { parseFlashCookie } = await import("#test-utils/assertions.ts");
     const { group } = await createFlexPackage("Hush Kit", "hush-kit");
@@ -398,7 +398,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
     );
   });
 
-  test("a flat package override still wins over a per-day override", async () => {
+  it("a flat package override still wins over a per-day override", async () => {
     const { postCalculate } = await import("#test-utils/parents.ts");
     const { group } = await overriddenFlexPackage("Flat Flex", "flat-flex", {
       dayPrices: { 2: 1500 },

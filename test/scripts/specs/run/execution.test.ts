@@ -1,6 +1,6 @@
 import type { Envelope } from "@cucumber/messages";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { runSpecs } from "#scripts/specs/run.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
@@ -60,14 +60,14 @@ const complaintsFrom = async (
 };
 
 describe("Cucumber execution", () => {
-  test("requires the path used to record selected examples", () => {
+  it("requires the path used to record selected examples", () => {
     using _env = withEnv({ [SPEC_RUNS_PATH_ENV]: undefined });
     expect(() => requiredSpecRunsPath()).toThrow(
       `${SPEC_RUNS_PATH_ENV} is required`,
     );
   });
 
-  test("removes stale reports before catalog validation", async () => {
+  it("removes stale reports before catalog validation", async () => {
     const reportDir = await Deno.makeTempDir();
     const staleReports = [
       "cucumber.html",
@@ -91,7 +91,7 @@ describe("Cucumber execution", () => {
     }
   });
 
-  test("surfaces a report cleanup failure", async () => {
+  it("surfaces a report cleanup failure", async () => {
     const directory = await Deno.makeTempDir();
     const file = `${directory}/file`;
     await Deno.writeTextFile(file, "not a directory");
@@ -104,7 +104,7 @@ describe("Cucumber execution", () => {
     }
   });
 
-  test("runs one selected Outline row through lifecycle controls", async () => {
+  it("runs one selected Outline row through lifecycle controls", async () => {
     const fixture = await createOutlineFixture(
       "test/scripts/specs/fixtures/selected.steps.ts",
     );
@@ -154,7 +154,7 @@ describe("Cucumber execution", () => {
     }
   });
 
-  test("runs Outline rows concurrently in separate workers", async () => {
+  it("runs Outline rows concurrently in separate workers", async () => {
     using _jobs = withEnv({ DENO_JOBS: "2" });
     // Each row's step waits for the other row to start, so the run can only
     // succeed when both rows really are in flight together. Rows taken one
@@ -188,7 +188,7 @@ describe("Cucumber execution", () => {
     }
   });
 
-  test("fails when a stable case filter matches no catalog case", async () => {
+  it("fails when a stable case filter matches no catalog case", async () => {
     const directory = await Deno.makeTempDir();
     try {
       expect(
@@ -205,7 +205,7 @@ describe("Cucumber execution", () => {
     }
   });
 
-  test("selects nothing at all when the asked-for case is not in the catalog", async () => {
+  it("selects nothing at all when the asked-for case is not in the catalog", async () => {
     await withOutline(async (fixture) => {
       // The Feature would pass if it ran, so only a filter that keeps every
       // case out can make this fail.
@@ -222,7 +222,7 @@ describe("Cucumber execution", () => {
     });
   });
 
-  test("fails a run whose steps nobody has written", async () => {
+  it("fails a run whose steps nobody has written", async () => {
     await withOutline(async (fixture) => {
       expect(
         await runOutline(
@@ -237,7 +237,7 @@ describe("Cucumber execution", () => {
     });
   });
 
-  test("runs a failing case once instead of trying it again", async () => {
+  it("runs a failing case once instead of trying it again", async () => {
     await withOutline(async (fixture) => {
       const complaints = await complaintsFrom(() =>
         runOutline(fixture, { tags: "@case:payment.selection-first" }, [
@@ -254,7 +254,7 @@ describe("Cucumber execution", () => {
     });
   });
 
-  test("makes the whole reports folder, however deep it is", async () => {
+  it("makes the whole reports folder, however deep it is", async () => {
     const directory = await Deno.makeTempDir();
     try {
       const reportDir = `${directory}/nested/deeper/reports`;
@@ -269,7 +269,7 @@ describe("Cucumber execution", () => {
     }
   });
 
-  test("reads the specs folder when asked for no paths in particular", async () => {
+  it("reads the specs folder when asked for no paths in particular", async () => {
     const directory = await Deno.makeTempDir();
     let catalogued: SpecCatalog | undefined;
     try {

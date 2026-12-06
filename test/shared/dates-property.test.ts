@@ -3,7 +3,7 @@
 // guarantees, and parseIsoDateParam's totality. fast-check runs each property
 // with a fixed seed and run count, so every run generates the same cases.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as fc from "fast-check";
 import {
   addDays,
@@ -61,7 +61,7 @@ const daysInMonth = (year: number, month: number): number =>
   new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 describe("addDays properties", () => {
-  test("is invertible: adding then subtracting the same days returns the date", () => {
+  it("is invertible: adding then subtracting the same days returns the date", () => {
     fc.assert(
       fc.property(
         calendarDate,
@@ -74,7 +74,7 @@ describe("addDays properties", () => {
     );
   });
 
-  test("always returns a real calendar date", () => {
+  it("always returns a real calendar date", () => {
     fc.assert(
       fc.property(
         calendarDate,
@@ -94,7 +94,7 @@ describe("addDays properties", () => {
 });
 
 describe("dateRange properties", () => {
-  test("returns start..end inclusive, and nothing when start is past end", () => {
+  it("returns start..end inclusive, and nothing when start is past end", () => {
     fc.assert(
       fc.property(
         calendarDate,
@@ -117,7 +117,7 @@ describe("dateRange properties", () => {
 });
 
 describe("addMonthsIso properties", () => {
-  test("lands on the expected clamped day, with the clock time kept", () => {
+  it("lands on the expected clamped day, with the clock time kept", () => {
     fc.assert(
       fc.property(
         isoInstant,
@@ -155,7 +155,7 @@ describe("addMonthsIso properties", () => {
     );
   });
 
-  test("clamps a month-end day onto the target month's last day", () => {
+  it("clamps a month-end day onto the target month's last day", () => {
     // A source day the target month cannot hold (31 into a 30- or 28-day
     // month) must land on that month's last day, not spill into it, in both
     // shift directions.
@@ -184,7 +184,7 @@ describe("addMonthsIso properties", () => {
 });
 
 describe("parseIsoDateParam properties", () => {
-  test("is total on arbitrary input", () => {
+  it("is total on arbitrary input", () => {
     fc.assert(
       fc.property(
         // A plain string almost never forms a date. Mix in date-shaped
@@ -209,7 +209,7 @@ describe("parseIsoDateParam properties", () => {
     );
   });
 
-  test("returns real calendar dates and rejects same-shape fakes", () => {
+  it("returns real calendar dates and rejects same-shape fakes", () => {
     fc.assert(
       fc.property(
         calendarDate,

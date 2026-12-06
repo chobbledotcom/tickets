@@ -1,13 +1,13 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { codeKind, extractCode } from "#scripts/grade-code/extract.ts";
 
 const factsOf = (source: string, file = "src/features/admin/sample.ts") =>
   extractCode(file, source);
 
 describe("extractCode", () => {
-  test("reads the file's kind, line count, and comments", () => {
+  it("reads the file's kind, line count, and comments", () => {
     const facts = factsOf("/** Doc. */\n// Load it.\nconst value = 1;\n");
     expect(facts.kind).toBe("feature");
     expect(facts.lines).toBe(3);
@@ -17,21 +17,21 @@ describe("extractCode", () => {
     ]);
   });
 
-  test("drops tool directives from the comments", () => {
+  it("drops tool directives from the comments", () => {
     const facts = factsOf("// deno-fmt-ignore\n// Real note.\nconst a = 1;\n");
     expect(facts.comments.map((comment) => comment.text)).toEqual([
       "// Real note.",
     ]);
   });
 
-  test("collects ?? and || and ?. in code, not inside strings", () => {
+  it("collects ?? and || and ?. in code, not inside strings", () => {
     const facts = factsOf(
       'const a = b ?? c;\nconst d = e || f;\nconst g = h?.i;\nconst s = "?? || ?.";\n',
     );
     expect(facts.fallbacks.map((hit) => hit.line)).toEqual([1, 2, 3]);
   });
 
-  test("collects catch clauses and forEach calls", () => {
+  it("collects catch clauses and forEach calls", () => {
     const facts = factsOf(
       "try { run(); } catch (error) { throw error; }\n" +
         "work().catch(() => {});\n" +
@@ -42,7 +42,7 @@ describe("extractCode", () => {
     expect(facts.forEachCalls).toHaveLength(1);
   });
 
-  test("collects non-null assertions and casts, but not as const", () => {
+  it("collects non-null assertions and casts, but not as const", () => {
     const facts = factsOf(
       "const first = rows[0]!.name;\nconst wide = value as Row;\nconst frozen = value as const;\n",
     );
@@ -51,7 +51,7 @@ describe("extractCode", () => {
     expect(facts.asCasts[0]?.line).toBe(2);
   });
 
-  test("finds exported functions that state no return type", () => {
+  it("finds exported functions that state no return type", () => {
     const facts = factsOf(
       [
         "export function loose(rows: string[]) {",
@@ -77,7 +77,7 @@ describe("extractCode", () => {
     );
   });
 
-  test("finds untyped functions exported from a list, renamed, or as the default", () => {
+  it("finds untyped functions exported from a list, renamed, or as the default", () => {
     const lines = (source: string[]): number[] =>
       factsOf(source.join("\n")).missingReturnTypes.map((hit) => hit.line);
     expect(
@@ -105,7 +105,7 @@ describe("extractCode", () => {
     expect(lines(["export default class Keeper {}"])).toEqual([]);
   });
 
-  test("finds functions a file exposes through an exported object", () => {
+  it("finds functions a file exposes through an exported object", () => {
     const facts = factsOf(
       [
         "function loose(value: number) {",
@@ -118,7 +118,7 @@ describe("extractCode", () => {
     expect(facts.missingReturnTypes.map((hit) => hit.line)).toEqual([1, 5]);
   });
 
-  test("finds functions a default-exported object exposes", () => {
+  it("finds functions a default-exported object exposes", () => {
     const facts = factsOf(
       [
         "function loose(value: number) {",
@@ -130,7 +130,7 @@ describe("extractCode", () => {
     expect(facts.missingReturnTypes.map((hit) => hit.line)).toEqual([1]);
   });
 
-  test("skips a spread member of an exported object", () => {
+  it("skips a spread member of an exported object", () => {
     const facts = factsOf(
       [
         "function loose(value: number) {",
@@ -143,7 +143,7 @@ describe("extractCode", () => {
     expect(facts.missingReturnTypes.map((hit) => hit.line)).toEqual([1, 5]);
   });
 
-  test("treats an annotated exported object as stating its members' types", () => {
+  it("treats an annotated exported object as stating its members' types", () => {
     const facts = factsOf(
       [
         "type Spec = { run: () => number };",
@@ -154,13 +154,13 @@ describe("extractCode", () => {
     expect(facts.missingReturnTypes.map((hit) => hit.line)).toEqual([3]);
   });
 
-  test("keeps the last line's text when the file ends without a newline", () => {
+  it("keeps the last line's text when the file ends without a newline", () => {
     const facts = factsOf("const first = 1;\nconst last = a ?? b");
     expect(facts.fallbacks).toHaveLength(1);
     expect(facts.fallbacks[0]?.text).toBe("const last = a ?? b");
   });
 
-  test("collects SQL statements, not strings that merely start with a keyword", () => {
+  it("collects SQL statements, not strings that merely start with a keyword", () => {
     const interpolated =
       // biome-ignore lint/suspicious/noTemplateCurlyInString: the ${id} is page data, not a placeholder to interpolate.
       "const rows = query(`SELECT id FROM listings WHERE id = ${id}`);";
@@ -177,7 +177,7 @@ describe("extractCode", () => {
     assertStringIncludes(facts.sql[1] ?? "", "WITH selected(id) AS");
   });
 
-  test("collects href literals and expressions, nested braces included", () => {
+  it("collects href literals and expressions, nested braces included", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the ${token} in this fixture is page data, not a placeholder to interpolate.
     const tokenLink = "const b = <a href={`/t/${token}`}>Ticket</a>;";
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the nested ${q(...)} in this fixture is page data, not a placeholder to interpolate.
@@ -198,7 +198,7 @@ describe("extractCode", () => {
     expect(facts.hrefs).toEqual(["/admin/guide", expected, nestedHref]);
   });
 
-  test("skips a valueless href attribute", () => {
+  it("skips a valueless href attribute", () => {
     const facts = extractCode(
       "src/ui/templates/sample.tsx",
       'const a = <a href>Help</a>;\nconst b = <a href="/guide">Guide</a>;\n',
@@ -206,7 +206,7 @@ describe("extractCode", () => {
     expect(facts.hrefs).toEqual(["/guide"]);
   });
 
-  test("collects batch, transaction, and execute calls", () => {
+  it("collects batch, transaction, and execute calls", () => {
     const facts = factsOf(
       "await executeBatch(statements);\nawait withTransaction(() => save(row));\n" +
         "await scope.execute(sql);\n",
@@ -214,7 +214,7 @@ describe("extractCode", () => {
     expect(facts.writeCalls).toHaveLength(3);
   });
 
-  test("collects table and helper writes, not reads", () => {
+  it("collects table and helper writes, not reads", () => {
     const facts = factsOf(
       [
         "await answersTable.update(answer.id, { text });",
@@ -230,7 +230,7 @@ describe("extractCode", () => {
     expect(facts.writeCalls.map((hit) => hit.line)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  test("does not count non-database calls as writes", () => {
+  it("does not count non-database calls as writes", () => {
     const timer = "setTimeout(work, 100);";
     const facts = factsOf(
       [
@@ -244,19 +244,19 @@ describe("extractCode", () => {
     expect(facts.writeCalls.map((hit) => hit.line)).toEqual([5]);
   });
 
-  test("collects computer-science jargon with its line", () => {
+  it("collects computer-science jargon with its line", () => {
     const facts = factsOf("// The predicate decides.\nconst value = 1;\n");
     expect(facts.jargonHits).toEqual([{ line: 1, word: "predicate" }]);
   });
 
-  test("collects the import specifiers", () => {
+  it("collects the import specifiers", () => {
     const facts = factsOf('import { t } from "#i18n";\n');
     expect(facts.imports).toEqual(["#i18n"]);
   });
 });
 
 describe("codeKind", () => {
-  test("maps each tree to its kind", () => {
+  it("maps each tree to its kind", () => {
     expect(codeKind("src/ui/templates/admin/guide.tsx")).toBe("template");
     expect(codeKind("src/ui/client/admin/nav.ts")).toBe("client");
     expect(codeKind("src/features/public/order.ts")).toBe("feature");

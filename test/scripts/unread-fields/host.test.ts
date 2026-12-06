@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   answered,
   belongsToRepository,
@@ -27,15 +27,15 @@ describe("the compiler's view of a repository", () => {
   });
 
   describe("answered", () => {
-    test("hands back what the compiler said", () => {
+    it("hands back what the compiler said", () => {
       expect(answered("a program", "program")).toBe("a program");
     });
 
-    test("hands back a falsy answer the compiler gave on purpose", () => {
+    it("hands back a falsy answer the compiler gave on purpose", () => {
       expect(answered(0, "count")).toBe(0);
     });
 
-    test("names what was missing when the compiler said nothing", () => {
+    it("names what was missing when the compiler said nothing", () => {
       expect(() => answered(undefined, "program for the scan")).toThrow(
         "The compiler had no program for the scan",
       );
@@ -43,23 +43,23 @@ describe("the compiler's view of a repository", () => {
   });
 
   describe("compilerOptions", () => {
-    test("takes the options the repository asks for", () => {
+    it("takes the options the repository asks for", () => {
       // Strictness changes what a type means, so a scan that left this out
       // would read a different repository from the one Deno checks.
       expect(compilerOptions(root, {}, { strict: true }).strict).toBe(true);
     });
 
-    test("asks for nothing of its own when the repository asks for nothing", () => {
-      expect(compilerOptions(root, {}, undefined).strict).toBeUndefined();
+    it("asks for nothing of its own when the repository asks for nothing", () => {
+      expect(compilerOptions(root, {}, undefined).strict).toBe(undefined);
     });
 
-    test("says which option the compiler refused", () => {
+    it("says which option the compiler refused", () => {
       expect(() => compilerOptions(root, {}, { target: "nonsense" })).toThrow(
         "The compiler refused the options in deno.json",
       );
     });
 
-    test("names every refused option, not only the first", () => {
+    it("names every refused option, not only the first", () => {
       // Two bad options give two diagnostics, and both have to reach the
       // person reading the failure, told apart.
       expect(() =>
@@ -67,7 +67,7 @@ describe("the compiler's view of a repository", () => {
       ).toThrow(/Argument for '--jsx'.*; Argument for '--target'/);
     });
 
-    test("keeps the settings that say where the files are", () => {
+    it("keeps the settings that say where the files are", () => {
       const options = compilerOptions(
         root,
         { "#a": ["./a.ts"] },
@@ -81,45 +81,45 @@ describe("the compiler's view of a repository", () => {
   });
 
   describe("pathIs", () => {
-    test("knows a file from a directory", () => {
+    it("knows a file from a directory", () => {
       expect(pathIs("isFile")(file)).toBe(true);
       expect(pathIs("isDirectory")(file)).toBe(false);
     });
 
-    test("knows a directory from a file", () => {
+    it("knows a directory from a file", () => {
       expect(pathIs("isDirectory")(root)).toBe(true);
       expect(pathIs("isFile")(root)).toBe(false);
     });
 
-    test("does not claim a path that is not there", () => {
+    it("does not claim a path that is not there", () => {
       expect(pathIs("isFile")(NOWHERE)).toBe(false);
       expect(pathIs("isDirectory")(NOWHERE)).toBe(false);
     });
 
-    test("does not claim a path below a file", () => {
+    it("does not claim a path below a file", () => {
       expect(pathIs("isFile")(`${file}/probe.ts`)).toBe(false);
     });
 
-    test("raises anything that is not the path being absent", () => {
+    it("raises anything that is not the path being absent", () => {
       expect(() => pathIs("isFile")("a\u0000b")).toThrow(TypeError);
     });
   });
 
   describe("belongsToRepository", () => {
-    test("owns a declaration file under the root", () => {
+    it("owns a declaration file under the root", () => {
       // A `.d.ts` file inside the repository is the repository's own code,
       // even though the compiler flags it as a declaration file.
       expect(belongsToRepository(root, `${root}/src/static.d.ts`)).toBe(true);
       expect(belongsToRepository(root, file)).toBe(true);
     });
 
-    test("leaves a library outside the root alone", () => {
+    it("leaves a library outside the root alone", () => {
       expect(
         belongsToRepository(root, "/home/user/.cache/deno/npm/pkg/index.d.ts"),
       ).toBe(false);
     });
 
-    test("leaves a vendored or cached dependency under the root alone", () => {
+    it("leaves a vendored or cached dependency under the root alone", () => {
       expect(
         belongsToRepository(root, `${root}/node_modules/pkg/index.d.ts`),
       ).toBe(false);
@@ -143,7 +143,7 @@ describe("the compiler's view of a repository", () => {
       ).toBe(false);
     });
 
-    test("keeps the repository when its own path carries a cache marker", () => {
+    it("keeps the repository when its own path carries a cache marker", () => {
       // The markers answer for paths below the root only. A checkout in a
       // folder called `deps` or `remote` is still repository code, and a
       // drop here would read as a clean bill.
@@ -166,26 +166,26 @@ describe("the compiler's view of a repository", () => {
     const hostFor = (): ReturnType<typeof serviceHost> =>
       serviceHost(root, [file], compilerOptions(root, {}, undefined));
 
-    test("offers a snapshot of a file that is there", () => {
+    it("offers a snapshot of a file that is there", () => {
       const snapshot = hostFor().getScriptSnapshot(file);
       expect(snapshot?.getText(0, 6)).toBe("export");
     });
 
-    test("offers no snapshot for a path that is not there", () => {
-      expect(hostFor().getScriptSnapshot(NOWHERE)).toBeUndefined();
+    it("offers no snapshot for a path that is not there", () => {
+      expect(hostFor().getScriptSnapshot(NOWHERE)).toBe(undefined);
     });
 
-    test("reads nothing where a file stands in place of a folder", () => {
-      expect(hostFor().readFile?.(`${file}/probe.ts`)).toBeUndefined();
+    it("reads nothing where a file stands in place of a folder", () => {
+      expect(hostFor().readFile?.(`${file}/probe.ts`)).toBe(undefined);
     });
 
-    test("raises anything that is not the path being absent", () => {
+    it("raises anything that is not the path being absent", () => {
       expect(() => hostFor().readFile?.(root)).toThrow(
         Deno.errors.IsADirectory,
       );
     });
 
-    test("reads a file once and answers from memory after that", async () => {
+    it("reads a file once and answers from memory after that", async () => {
       const host = hostFor();
       expect(host.readFile?.(file)).toBe("export const total = 1;\n");
       const gone = `${root}/fleeting.ts`;
@@ -195,16 +195,16 @@ describe("the compiler's view of a repository", () => {
       expect(host.readFile?.(gone)).toBe("export const n = 2;\n");
     });
 
-    test("names the files the scan asked it to hold", () => {
+    it("names the files the scan asked it to hold", () => {
       expect(hostFor().getScriptFileNames()).toEqual([file]);
     });
 
-    test("hands back the options it was built with", () => {
+    it("hands back the options it was built with", () => {
       expect(hostFor().getCompilationSettings().baseUrl).toBe(root);
       expect(hostFor().getCurrentDirectory()).toBe(root);
     });
 
-    test("finds the repository's own directories and files", () => {
+    it("finds the repository's own directories and files", () => {
       const host = hostFor();
       expect(host.directoryExists?.(root)).toBe(true);
       expect(host.fileExists?.(file)).toBe(true);

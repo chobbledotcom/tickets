@@ -2,7 +2,7 @@
  * record. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { contentPagePaths, saveContent } from "#routes/admin/content-save.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
@@ -21,7 +21,7 @@ const saved = {
 };
 
 describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
-  test("logs the write and redirects with its flash", async () => {
+  it("logs the write and redirects with its flash", async () => {
     const response = await saveContent(
       () => Promise.resolve(7),
       (value) => ({ ...saved, path: `/admin/site/news/${value}/edit` }),
@@ -31,7 +31,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
     expect(await activityMessages()).toEqual(["Wrote the thing"]);
   });
 
-  test("returns a refusal as it is and logs nothing", async () => {
+  it("returns a refusal as it is and logs nothing", async () => {
     const refusal = new Response("no", { status: 400 });
 
     const response = await saveContent(
@@ -43,7 +43,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
     expect(await activityMessages()).toEqual([]);
   });
 
-  test("names the Edit tab under the record's list", () => {
+  it("names the Edit tab under the record's list", () => {
     expect(contentPagePaths(newsRecord).savePath(4)).toBe(
       "/admin/site/news/4/edit",
     );
@@ -52,7 +52,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
     );
   });
 
-  test("binds the record routes and the image writes", async () => {
+  it("binds the record routes and the image writes", async () => {
     await expectAreaRoutes(
       () => import("#routes/admin/news.ts"),
       [
@@ -72,7 +72,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
     );
   });
 
-  test("links images and returns to the record's image path", async () => {
+  it("links images and returns to the record's image path", async () => {
     const post = await createTestNewsPost("Pictured post");
     const image = await makeImage("News shot");
 

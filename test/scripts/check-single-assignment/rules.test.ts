@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   analyzeFile,
   MUTATIONS,
@@ -192,24 +192,24 @@ const MARKER_CASES: readonly MarkerCase[] = [
 
 describe("check-single-assignment rules", () => {
   for (const [kind, source] of FLAGGED) {
-    test(`flags ${kind}: ${source}`, () => {
+    it(`flags ${kind}: ${source}`, () => {
       expect(kindsOf(source)).toEqual([kind]);
     });
   }
 
   for (const [name, source] of PASSED) {
-    test(`passes ${name}`, () => {
+    it(`passes ${name}`, () => {
       expect(kindsOf(source)).toEqual([]);
     });
   }
 
   for (const { file, kinds, name, source } of LISTED) {
-    test(name, () => {
+    it(name, () => {
       expect(kindsOf(source, file)).toEqual(kinds);
     });
   }
 
-  test("gives each site the line it starts on", () => {
+  it("gives each site the line it starts on", () => {
     const source = "const a = 1;\n\nlet b = 2;\nxs\n  .push(3);\n";
     expect(
       analyzeFile("a.ts", source).sites.map(
@@ -218,11 +218,11 @@ describe("check-single-assignment rules", () => {
     ).toEqual(["let-declaration@3", "array-mutator@4"]);
   });
 
-  test("throws on a file that does not parse", () => {
+  it("throws on a file that does not parse", () => {
     expect(() => analyzeFile("bad.ts", "let = = ;")).toThrow("bad.ts");
   });
 
-  test("words every kind with a problem and a fix", () => {
+  it("words every kind with a problem and a fix", () => {
     for (const { fix, problem } of Object.values(MUTATIONS)) {
       expect(problem).not.toBe("");
       expect(fix).not.toBe("");
@@ -232,7 +232,7 @@ describe("check-single-assignment rules", () => {
 
 describe("check-single-assignment markers", () => {
   for (const { name, problems, sites, source } of MARKER_CASES) {
-    test(name, () => {
+    it(name, () => {
       const analysis = analyzeFile("a.ts", source);
       expect(analysis.sites).toEqual(sites);
       expect(
@@ -241,7 +241,7 @@ describe("check-single-assignment markers", () => {
     });
   }
 
-  test("words the two marker problems", () => {
+  it("words the two marker problems", () => {
     const { markerProblems } = analyzeFile(
       "a.ts",
       "// single-assignment-ignore: two words\nconst a = 1;\n",

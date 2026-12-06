@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { runCallChainCheck } from "#scripts/check-call-chains/run.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 
@@ -36,7 +36,7 @@ describe("check-call-chains run", () => {
     return path;
   };
 
-  test("passes a source tree with no repeated chain", async () => {
+  it("passes a source tree with no repeated chain", async () => {
     write("one.ts", "a(b(c(1)))\n");
     const { code, errors, out } = await checkRun([dir.path]);
 
@@ -47,7 +47,7 @@ describe("check-call-chains run", () => {
     ]);
   });
 
-  test("fails a repeated chain, naming each site and the count", async () => {
+  it("fails a repeated chain, naming each site and the count", async () => {
     const one = write("one.ts", "a(b(c(1)))\n");
     const two = write("two.ts", "const flat = 1;\na(b(c(2)))\n");
     const { code, errors } = await checkRun([dir.path]);

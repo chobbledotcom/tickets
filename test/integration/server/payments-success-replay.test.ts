@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectHtml, followRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -294,7 +294,7 @@ const expectSuccessCase = async (c: SuccessCase): Promise<void> => {
 describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
   describe("GET /payment/success (ticket)", () => {
     for (const c of cases) {
-      test(c.name, () => expectSuccessCase(c));
+      it(c.name, () => expectSuccessCase(c));
     }
   });
 });

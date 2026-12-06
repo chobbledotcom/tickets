@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getAttendeeAnswersBatch,
   getAttendeeTextAnswers,
@@ -60,7 +60,7 @@ describeWithEnv(
   "server webhooks > custom questions (multi-ticket)",
   { db: true },
   () => {
-    test("multi-ticket webhook saves custom question answers", async () => {
+    it("multi-ticket webhook saves custom question answers", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({
@@ -123,7 +123,7 @@ describeWithEnv(
       }
     });
 
-    test("saves custom question answers for paid multi-ticket checkout", async () => {
+    it("saves custom question answers for paid multi-ticket checkout", async () => {
       await setupStripe();
 
       // Listing with questions (paid) and listing without questions (free)
@@ -193,7 +193,7 @@ describeWithEnv(
       expect(batch.get(attendeeId)).toEqual([a1.id]);
     });
 
-    test("saves free-text answers for a multi-listing checkout shared across listings", async () => {
+    it("saves free-text answers for a multi-listing checkout shared across listings", async () => {
       await setupStripe();
 
       // One attendee books two listings, each asking its own free-text question.

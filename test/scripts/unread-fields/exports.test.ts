@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type InfoJson,
   pathsFromInfo,
@@ -67,7 +67,7 @@ const libsqlFolder =
   "/home/me/.cache/deno/npm/registry.npmjs.org/@libsql/core/0.17.2";
 
 describe("the paths an npm subpath takes", () => {
-  test("maps a bare npm subpath to its file in the package folder", () => {
+  it("maps a bare npm subpath to its file in the package folder", () => {
     expect(
       pathsFromInfo(
         subpathGraph(
@@ -87,7 +87,7 @@ describe("the paths an npm subpath takes", () => {
     });
   });
 
-  test("maps an exported subpath to the file the package names", () => {
+  it("maps an exported subpath to the file the package names", () => {
     // The pinned @libsql/core publishes only lib-esm and lib-cjs, and its
     // export map sends ./config to lib-esm/config.d.ts. A target at the
     // subpath itself names no file, and the shapes it types dropped out of
@@ -113,7 +113,7 @@ describe("the paths an npm subpath takes", () => {
     });
   });
 
-  test("reads the types condition ahead of the import condition", () => {
+  it("reads the types condition ahead of the import condition", () => {
     const map = exportsMaps({
       [libsqlFolder]: {
         "./config": {
@@ -134,7 +134,7 @@ describe("the paths an npm subpath takes", () => {
     });
   });
 
-  test("reads the default condition when no other one names a file", () => {
+  it("reads the default condition when no other one names a file", () => {
     const map = exportsMaps({
       [libsqlFolder]: { "./config": { default: "./lib-esm/config.js" } },
     });
@@ -150,7 +150,7 @@ describe("the paths an npm subpath takes", () => {
     });
   });
 
-  test("fills a pattern key's star with the subpath", () => {
+  it("fills a pattern key's star with the subpath", () => {
     const map = exportsMaps({
       [libsqlFolder]: { "./*": "./lib-esm/*.d.ts" },
     });
@@ -166,7 +166,7 @@ describe("the paths an npm subpath takes", () => {
     });
   });
 
-  test("prefers the pattern whose star sits deepest", () => {
+  it("prefers the pattern whose star sits deepest", () => {
     // The sort compares the pattern keys with each other, so one key alone
     // never reaches the sort. The keys cover the rule: the deepest star
     // stands for the subpath first, the longer key breaks a tie, and a
@@ -191,7 +191,7 @@ describe("the paths an npm subpath takes", () => {
     });
   });
 
-  test("says so when the export map answers no subpath", () => {
+  it("says so when the export map answers no subpath", () => {
     // A package with an export map keeps every unlisted file out, so the
     // runtime could not have resolved the subpath the graph names either.
     const map = exportsMaps({
@@ -207,7 +207,7 @@ describe("the paths an npm subpath takes", () => {
     ).toThrow(`The package at ${libsqlFolder} exports no ./config`);
   });
 
-  test("says so when the conditions name no file the mapping reads", () => {
+  it("says so when the conditions name no file the mapping reads", () => {
     const map = exportsMaps({
       [libsqlFolder]: { "./config": { require: "./lib-cjs/config.js" } },
     });
@@ -223,7 +223,7 @@ describe("the paths an npm subpath takes", () => {
     );
   });
 
-  test("says so when an export value is neither a path nor a condition map", () => {
+  it("says so when an export value is neither a path nor a condition map", () => {
     const map = exportsMaps({ [libsqlFolder]: { "./config": null } });
     expect(() =>
       pathsFromInfo(
@@ -237,7 +237,7 @@ describe("the paths an npm subpath takes", () => {
     );
   });
 
-  test("says so when an export value is not a package path", () => {
+  it("says so when an export value is not a package path", () => {
     const map = exportsMaps({
       [libsqlFolder]: { "./config": "lib-esm/config.d.ts" },
     });
@@ -253,7 +253,7 @@ describe("the paths an npm subpath takes", () => {
     );
   });
 
-  test("says so when a package exports a root its subpaths cannot pass", () => {
+  it("says so when a package exports a root its subpaths cannot pass", () => {
     const map = exportsMaps({ [libsqlFolder]: "./lib-esm/api.d.ts" });
     expect(() =>
       pathsFromInfo(
@@ -267,7 +267,7 @@ describe("the paths an npm subpath takes", () => {
     );
   });
 
-  test("says so when a package declares a map the mapping cannot read", () => {
+  it("says so when a package declares a map the mapping cannot read", () => {
     const map = exportsMaps({ [libsqlFolder]: ["./lib-esm/api.d.ts"] });
     expect(() =>
       pathsFromInfo(
@@ -281,7 +281,7 @@ describe("the paths an npm subpath takes", () => {
     );
   });
 
-  test("says so when the cache holds none of the file the map names", () => {
+  it("says so when the cache holds none of the file the map names", () => {
     // A map that names a file the package does not ship would leave the
     // compiler to resolve nothing, and the report would shrink in silence.
     const map = exportsMaps({

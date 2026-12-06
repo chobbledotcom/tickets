@@ -5,7 +5,7 @@
  * applicability all live in the two lists below.
  */
 
-import * as aliasExportRules from "#scripts/check-alias-exports/rules.ts";
+import * as aliasRules from "#scripts/check-aliases/rules.ts";
 import {
   findCommentIssues,
   findGateCitations,
@@ -182,9 +182,9 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
   },
   {
     critical: true,
-    fn: ruleCheck(aliasExportRules.findIssues, () => "none"),
-    id: "alias_exports",
-    label: "No alias exports",
+    fn: ruleCheck(aliasRules.findIssues, () => "none"),
+    id: "no_aliases",
+    label: "No aliases",
     weight: 4,
   },
   {

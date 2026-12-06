@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import sitePageHidden from "#db/migrations/2026-10-19_site_page_hidden.ts";
 import { initDb, invalidateInitDbCache, SCHEMA_HASH } from "#db/migrations.ts";
@@ -19,7 +19,7 @@ describeColumnMigration({
   column: "hidden",
   defaultValue: 0,
   extraTests: () => {
-    test("upgrades an existing site through the registered migration without changing its pages", async () => {
+    it("upgrades an existing site through the registered migration without changing its pages", async () => {
       await initDb();
       const page = await createTestSitePage("upgrade-page", {
         content: "Saved page text.",

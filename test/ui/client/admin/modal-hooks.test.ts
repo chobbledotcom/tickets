@@ -2,7 +2,7 @@
  * `onClose`, and the shared state that the shell keeps on the window. */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -37,7 +37,7 @@ const pressKey = (target: Element, window: Window, key: string): void => {
 describe("the admin modal shell's close hooks", () => {
   afterEach(cleanupModals);
 
-  test("closes the window that has the focus on Escape", () => {
+  it("closes the window that has the focus on Escape", () => {
     const { first, second, window } = twoWindows();
 
     pressKey(second, window, "Tab");
@@ -48,7 +48,7 @@ describe("the admin modal shell's close hooks", () => {
     expect(first.isConnected).toBe(true);
   });
 
-  test("keeps the window open while canClose says no", () => {
+  it("keeps the window open while canClose says no", () => {
     const window = page();
     const allowed = { close: false };
     openAdminModal(SETTINGS, document.createElement("div"), {
@@ -70,7 +70,7 @@ describe("the admin modal shell's close hooks", () => {
     expect(isAdminModalOpen("first")).toBe(false);
   });
 
-  test("closes from code without asking canClose", () => {
+  it("closes from code without asking canClose", () => {
     const window = page();
     openAdminModal(SETTINGS, document.createElement("div"), {
       canClose: () => false,
@@ -84,7 +84,7 @@ describe("the admin modal shell's close hooks", () => {
     closeAdminModal("first");
   });
 
-  test("runs onClose once, however the window closes", () => {
+  it("runs onClose once, however the window closes", () => {
     const window = page();
     const closes: string[] = [];
     const openWithHook = (label: string): HTMLDialogElement => {
@@ -107,7 +107,7 @@ describe("the admin modal shell's close hooks", () => {
     expect(closes).toEqual(["control", "code", "native"]);
   });
 
-  test("keeps the hooks a window opened with when it is raised", () => {
+  it("keeps the hooks a window opened with when it is raised", () => {
     const window = page();
     const closes: string[] = [];
     openAdminModal(SETTINGS, document.createElement("div"), {
@@ -123,7 +123,7 @@ describe("the admin modal shell's close hooks", () => {
     expect(dialogsIn(window)).toHaveLength(0);
   });
 
-  test("keeps its state on the window, so every bundle's copy shares it", () => {
+  it("keeps its state on the window, so every bundle's copy shares it", () => {
     const window = page();
     expect(Reflect.has(window, "adminModalLifecycle")).toBe(false);
 
@@ -136,7 +136,7 @@ describe("the admin modal shell's close hooks", () => {
     ]).toEqual(["first", "second"]);
   });
 
-  test("knows which windows are open", () => {
+  it("knows which windows are open", () => {
     page();
     expect(isAdminModalOpen("first")).toBe(false);
     openAdminModal(SETTINGS, document.createElement("div"));

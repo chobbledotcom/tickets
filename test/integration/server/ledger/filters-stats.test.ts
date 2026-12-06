@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { MANUAL_LISTING_COST } from "#accounting/manual-entries.ts";
 import { postTransferGroups } from "#accounting/store.ts";
@@ -19,7 +19,7 @@ import { tx } from "#test-utils/ledger.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
-  test("shows the headline stats, both date pickers and the listing filter", async () => {
+  it("shows the headline stats, both date pickers and the listing filter", async () => {
     await seededSale("Summer Concert", 2500);
     const response = await adminGet("/admin/ledger?view=dual");
     const html = await response.text();
@@ -40,7 +40,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     ]);
   });
 
-  test("a from-date later than the only transfer empties the list and zeroes income", async () => {
+  it("a from-date later than the only transfer empties the list and zeroes income", async () => {
     // The seeded sale occurs on 2026-06-21; filtering from the 22nd excludes it.
     await seededSale("Workshop", 2500);
     const response = await adminGet("/admin/ledger?from=2026-06-22");
@@ -52,7 +52,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     ]);
   });
 
-  test("scoping to a listing shows its revenue breakdown and preselects it", async () => {
+  it("scoping to a listing shows its revenue breakdown and preselects it", async () => {
     const { listingId } = await seededSale("Pottery", 2500);
     const response = await adminGet(`/admin/ledger?listing=${listingId}`);
     const html = await response.text();
@@ -66,7 +66,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     ]);
   });
 
-  test("listing stats keep servicing costs inside the selected dates", async () => {
+  it("listing stats keep servicing costs inside the selected dates", async () => {
     const listing = await createTestListing({ name: "Dated listing" });
     await postTransferGroups(
       [
@@ -94,7 +94,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     assert(!html.includes("−£30"));
   });
 
-  test("scoping to a group combines its current listings", async () => {
+  it("scoping to a group combines its current listings", async () => {
     const group = await createTestGroup({ name: "Festival package" });
     const first = await seededSale("Morning show", 2500);
     const second = await seededSale("Evening show", 3500);
@@ -114,7 +114,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     );
   });
 
-  test("group stats keep the full money breakdown inside the selected dates", async () => {
+  it("group stats keep the full money breakdown inside the selected dates", async () => {
     const group = await createTestGroup({ name: "Dated package" });
     const first = await createTestListing({ name: "June main" });
     const second = await createTestListing({ name: "June extra" });
@@ -180,7 +180,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     expectExcludesAll(html, ["£11", "£18", "+£70", "−£32"]);
   });
 
-  test("an empty group scope never falls back to the whole ledger", async () => {
+  it("an empty group scope never falls back to the whole ledger", async () => {
     await seededSale("Unrelated show", 2500);
     const group = await createTestGroup({ name: "Empty group" });
     const response = await adminGet(`/admin/ledger?group=${group.id}`);
@@ -188,7 +188,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     expectIncludesAll(html, ["<h2>Empty group</h2>", "No money changes yet."]);
   });
 
-  test("lists every listing in the by-listing select, name-sorted", async () => {
+  it("lists every listing in the by-listing select, name-sorted", async () => {
     // Two listings exercise the sort comparator and prove both appear as options.
     await seededSale("Zither Workshop", 2500);
     await seededSale("Accordion Night", 2500);
@@ -206,7 +206,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     );
   });
 
-  test("an unknown listing id falls back to the all-listings view", async () => {
+  it("an unknown listing id falls back to the all-listings view", async () => {
     await seededSale("Recital", 2500);
     const response = await adminGet("/admin/ledger?listing=999999");
     expect(response.status).toBe(200);
@@ -216,7 +216,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     assert(!html.includes("Gross sales"));
   });
 
-  test("a valid listing takes precedence over a valid group", async () => {
+  it("a valid listing takes precedence over a valid group", async () => {
     const listing = await seededSale("Priority recital", 2500);
     const grouped = await seededSale("Grouped recital", 3500);
     const group = await createTestGroup({ name: "Recital package" });
@@ -235,7 +235,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     );
   });
 
-  test("a valid group is used when the listing is unknown", async () => {
+  it("a valid group is used when the listing is unknown", async () => {
     const grouped = await seededSale("Fallback recital", 3500);
     const group = await createTestGroup({ name: "Fallback package" });
     await assignListingsToGroup([grouped.listingId], group.id);
@@ -252,7 +252,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     ]);
   });
 
-  test("an unknown positive group id falls back to the whole ledger", async () => {
+  it("an unknown positive group id falls back to the whole ledger", async () => {
     await seededSale("Whole ledger recital", 2500);
 
     const response = await adminGet("/admin/ledger?group=999999");
@@ -267,7 +267,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     );
   });
 
-  test("ignores malformed from/to/listing/month params", async () => {
+  it("ignores malformed from/to/listing/month params", async () => {
     await seededSale("Matinee", 2500);
     const response = await adminGet(
       "/admin/ledger?from=garbage&to=alsobad&listing=abc&fromCal=nope",
@@ -280,7 +280,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     assert(!html.includes("<td>sale</td>"));
   });
 
-  test("honours a valid to-date bound and a paged from-month", async () => {
+  it("honours a valid to-date bound and a paged from-month", async () => {
     await seededSale("Concerto", 2500);
     const response = await adminGet(
       "/admin/ledger?to=2026-06-21&fromCal=2026-05",

@@ -4,7 +4,7 @@
  * changed metadata books nothing. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { range } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
@@ -72,7 +72,7 @@ const TOGETHER = [
 describeWithEnv("a sealed card checkout", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
 
-  test("tells Stripe only a token, the first listing, and the proof", async () => {
+  it("tells Stripe only a token, the first listing, and the proof", async () => {
     const { checkout, opened } = await checkedOut();
 
     expect(Object.keys(checkout.metadata).toSorted()).toEqual(SENT_KEYS);
@@ -82,7 +82,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(sent).not.toContain("buyer@example.com");
   });
 
-  test("books an order of forty listings, because Stripe holds only the token", async () => {
+  it("books an order of forty listings, because Stripe holds only the token", async () => {
     const opened = await open();
     const stalls = await range(1, 40).reduce(
       async (added: Promise<SeededListing[]>, number) => [
@@ -117,7 +117,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     );
   });
 
-  test("books the order that the token opens, and a replay books nothing more", async () => {
+  it("books the order that the token opens, and a replay books nothing more", async () => {
     const { checkout, opened } = await checkedOut();
 
     expect((await deliverPayment(opened, checkout)).status).toBe(200);
@@ -127,7 +127,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(opened.fake.refunds).toEqual([]);
   });
 
-  test("a callback whose listing or token was changed books nothing, and the true callback still books", async () => {
+  it("a callback whose listing or token was changed books nothing, and the true callback still books", async () => {
     const { checkout, opened } = await checkedOut();
 
     for (const change of [
@@ -148,7 +148,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(opened.fake.refunds).toEqual([]);
   });
 
-  test("a charge that differs from the signed total is refunded in full, and booked with no places", async () => {
+  it("a charge that differs from the signed total is refunded in full, and booked with no places", async () => {
     const { checkout, opened } = await checkedOut();
 
     const answer = await deliverPayment(opened, checkout, { charged: 1999 });
@@ -160,7 +160,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(await rosterOf(opened)).toEqual([["Sealed Buyer", 0]]);
   });
 
-  test("the buyer who comes back from Stripe after the webhook is sent to the tickets", async () => {
+  it("the buyer who comes back from Stripe after the webhook is sent to the tickets", async () => {
     const { checkout, opened } = await checkedOut();
     await deliverPayment(opened, checkout);
 
@@ -174,7 +174,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(await rosterOf(opened)).toEqual(BOOKED);
   });
 
-  test("the buyer who comes back before the webhook is booked once, and neither the late webhook nor a second visit books more", async () => {
+  it("the buyer who comes back before the webhook is booked once, and neither the late webhook nor a second visit books more", async () => {
     const { checkout, opened } = await checkedOut();
     opened.fake.pay(checkout);
 
@@ -191,7 +191,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(opened.fake.refunds).toEqual([]);
   });
 
-  test("the webhook and the buyer who arrive together make one booking, and the second answers from it", async () => {
+  it("the webhook and the buyer who arrive together make one booking, and the second answers from it", async () => {
     const { checkout, opened } = await checkedOut();
     opened.fake.pay(checkout);
 
@@ -209,7 +209,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
     expect(opened.fake.refunds).toEqual([]);
   });
 
-  test("the buyer who gives up at Stripe is offered the booking page again", async () => {
+  it("the buyer who gives up at Stripe is offered the booking page again", async () => {
     const { checkout, opened } = await checkedOut();
 
     const page = await cancelPage(checkout);

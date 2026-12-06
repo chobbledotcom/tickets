@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ADMIN_SECTIONS } from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
@@ -40,11 +40,11 @@ const SECTION_ORDER = [
 /* jscpd:ignore-end */
 
 describe("the admin sections table", () => {
-  test("keeps the complete top-level section order", () => {
+  it("keeps the complete top-level section order", () => {
     expect(ADMIN_SECTIONS.map((section) => section.id)).toEqual(SECTION_ORDER);
   });
 
-  test("keeps each section's sub-navigation in its declared order", () => {
+  it("keeps each section's sub-navigation in its declared order", () => {
     const users = ADMIN_SECTIONS.find((section) => section.id === "users")!;
     expect(users.nav.map((entry) => entry.id)).toEqual([
       "users",
@@ -54,28 +54,28 @@ describe("the admin sections table", () => {
     ]);
   });
 
-  test("names a real route in every link", () => {
+  it("names a real route in every link", () => {
     const missing = navEntries
       .filter(({ entry }) => ADMIN_SURFACE.destinations[entry.id] === undefined)
       .map(({ entry, section }) => `${section.id}: ${entry.id}`);
     expect(missing).toEqual([]);
   });
 
-  test("gives every section a landing route it can link to", () => {
+  it("gives every section a landing route it can link to", () => {
     const missing = ADMIN_SECTIONS.filter(
       (section) => ADMIN_SURFACE.destinations[section.landing] === undefined,
     ).map((section) => section.id);
     expect(missing).toEqual([]);
   });
 
-  test("opens every section with its own landing link", () => {
+  it("opens every section with its own landing link", () => {
     const wrong = ADMIN_SECTIONS.filter(
       (section) => section.nav[0]?.id !== section.landing,
     ).map((section) => section.id);
     expect(wrong).toEqual([]);
   });
 
-  test("marks exactly the landing link as the landing kind", () => {
+  it("marks exactly the landing link as the landing kind", () => {
     const wrong = navEntries
       .filter(
         ({ entry, section }) =>
@@ -85,7 +85,7 @@ describe("the admin sections table", () => {
     expect(wrong).toEqual([]);
   });
 
-  test("points every add and import link at a write form", () => {
+  it("points every add and import link at a write form", () => {
     // Read-only mode hides a link by its route's intent, so a create link
     // pointing at a view route would stay clickable with writing switched off.
     const readable = navEntries
@@ -95,7 +95,7 @@ describe("the admin sections table", () => {
     expect(readable).toEqual([]);
   });
 
-  test("links to each route from one section only", () => {
+  it("links to each route from one section only", () => {
     const seen = new Set<string>();
     const twice: string[] = [];
     for (const { entry } of navEntries) {
@@ -118,14 +118,14 @@ const catalogKeys = new Set(
 );
 
 describe("the words the navigation shows", () => {
-  test("names a real message for every section", () => {
+  it("names a real message for every section", () => {
     const missing = ADMIN_SECTIONS.filter(
       (section) => !catalogKeys.has(section.labelKey),
     ).map((section) => `${section.id}: ${section.labelKey}`);
     expect(missing).toEqual([]);
   });
 
-  test("names a real message for every link", () => {
+  it("names a real message for every link", () => {
     const missing = navEntries
       .filter(({ entry }) => !catalogKeys.has(entry.labelKey))
       .map(({ entry }) => `${entry.id}: ${entry.labelKey}`);
@@ -138,7 +138,7 @@ describe("the sections that own a record page", () => {
     (section) => section.detail !== undefined,
   );
 
-  test("cover listings and groups", () => {
+  it("cover listings and groups", () => {
     expect(withDetail.map((section) => section.id)).toEqual([
       "listings",
       "groups",
@@ -146,7 +146,7 @@ describe("the sections that own a record page", () => {
     ]);
   });
 
-  test("name the route one record opens at", () => {
+  it("name the route one record opens at", () => {
     expect(withDetail.map((section) => adminPattern(section.detail!))).toEqual([
       "/admin/listing/:id",
       "/admin/groups/:id",
@@ -154,14 +154,14 @@ describe("the sections that own a record page", () => {
     ]);
   });
 
-  test("point that route at one record", () => {
+  it("point that route at one record", () => {
     const wrong = withDetail
       .filter(({ detail }) => !adminPattern(detail!).includes(":id"))
       .map((section) => section.id);
     expect(wrong).toEqual([]);
   });
 
-  test("open the record page to everyone the list is open to", () => {
+  it("open the record page to everyone the list is open to", () => {
     // A list that links to a record page must not link its readers somewhere
     // they are refused, and a record page opens on the first tab its viewer
     // can see, so the two audiences match.

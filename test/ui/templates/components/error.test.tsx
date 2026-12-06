@@ -7,11 +7,11 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 
 describe("ErrorAlert", () => {
-  test("renders a focusable, announced alert around its children", () => {
+  it("renders a focusable, announced alert around its children", () => {
     const html = String(ErrorAlert({ children: "Something went wrong" }));
     // role="alert" is announced + matches the fade-in keyframe; autofocus +
     // tabindex="-1" make it the browser's scroll-to-error target.
@@ -22,7 +22,7 @@ describe("ErrorAlert", () => {
 });
 
 describe("ErrorNote", () => {
-  test("renders a calm error-styled note that is not a live alert", () => {
+  it("renders a calm error-styled note that is not a live alert", () => {
     const html = String(ErrorNote({ children: "A standing caution" }));
     expect(html).toBe(`<div class="error">A standing caution</div>`);
     // Never announced assertively, animated, or focused.

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 // The scan-operation retention limit registers from the delivery-ledger
 // module now; load it so the registry holds every entry.
 import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#db/processed-scan-operations.ts";
@@ -105,27 +105,27 @@ const TUNABLE_LIMIT_KEYS = [
 
 describe("limits", () => {
   describe("positiveIntOrDefault", () => {
-    test("parses a positive integer string", () => {
+    it("parses a positive integer string", () => {
       expect(positiveIntOrDefault("42", 1)).toBe(42);
     });
 
-    test("falls back for empty string", () => {
+    it("falls back for empty string", () => {
       expect(positiveIntOrDefault("", 99)).toBe(99);
     });
 
-    test("falls back for zero (rejects non-positive)", () => {
+    it("falls back for zero (rejects non-positive)", () => {
       expect(positiveIntOrDefault("0", 99)).toBe(99);
     });
 
-    test("falls back for negative numbers", () => {
+    it("falls back for negative numbers", () => {
       expect(positiveIntOrDefault("-5", 99)).toBe(99);
     });
 
-    test("falls back for non-numeric input", () => {
+    it("falls back for non-numeric input", () => {
       expect(positiveIntOrDefault("abc", 99)).toBe(99);
     });
 
-    test("truncates fractional part (parseInt behaviour)", () => {
+    it("truncates fractional part (parseInt behaviour)", () => {
       // parseInt("3.9") === 3. This documents observed behaviour — callers
       // passing a float string get the floor, not a rounded value.
       expect(positiveIntOrDefault("3.9", 99)).toBe(3);
@@ -133,17 +133,17 @@ describe("limits", () => {
   });
 
   describe("readLimit", () => {
-    test("returns default when env var is not set", () => {
+    it("returns default when env var is not set", () => {
       using _env = withEnv({ NONEXISTENT_LIMIT_VAR: undefined });
       expect(readLimit("NONEXISTENT_LIMIT_VAR", 42)).toBe(42);
     });
 
-    test("uses env var value when set to a positive integer", () => {
+    it("uses env var value when set to a positive integer", () => {
       using _env = withEnv({ TEST_LIMIT: "100" });
       expect(readLimit("TEST_LIMIT", 42)).toBe(100);
     });
 
-    test("falls back to default for invalid env values", () => {
+    it("falls back to default for invalid env values", () => {
       // Covers all rejection cases in one table-driven test: bad values never
       // override the default regardless of how they're malformed.
       const invalid = ["", "abc", "0", "-5"];
@@ -156,27 +156,27 @@ describe("limits", () => {
   });
 
   describe("paymentsRetentionDays", () => {
-    test("uses the providers' three-day webhook retry window", () => {
+    it("uses the providers' three-day webhook retry window", () => {
       expect(WEBHOOK_RETRY_WINDOW_DAYS).toBe(3);
     });
 
-    test("keeps a sealed order a day past the checkout and the retries", () => {
+    it("keeps a sealed order a day past the checkout and the retries", () => {
       expect(CHECKOUT_BUNDLE_RETENTION_MS).toBe(5 * 24 * 60 * 60 * 1000);
     });
 
-    test("returns a value at or above the sealed order retention", () => {
+    it("returns a value at or above the sealed order retention", () => {
       expect(paymentsRetentionDays(5)).toBe(5);
       expect(paymentsRetentionDays(90)).toBe(90);
     });
 
-    test("runs three or four days, which earlier releases accepted, as the sealed order retention", () => {
+    it("runs three or four days, which earlier releases accepted, as the sealed order retention", () => {
       // A payment row pruned before its sealed order lets a late retry book
       // the session again. A site that set three must still start.
       expect(paymentsRetentionDays(3)).toBe(5);
       expect(paymentsRetentionDays(4)).toBe(5);
     });
 
-    test("throws when retention is below the webhook-retry window", () => {
+    it("throws when retention is below the webhook-retry window", () => {
       // A retention shorter than the provider retry window could prune a
       // payment's idempotency row while a retry can still arrive, re-processing
       // the paid session and risking a duplicate refund — so it must fail loudly.
@@ -191,7 +191,7 @@ describe("limits", () => {
       );
     });
 
-    test("the live retention constant outlives a sealed order", () => {
+    it("the live retention constant outlives a sealed order", () => {
       expect(PRUNE_PAYMENTS_RETENTION_MS).toBeGreaterThanOrEqual(
         CHECKOUT_BUNDLE_RETENTION_MS,
       );
@@ -199,13 +199,13 @@ describe("limits", () => {
   });
 
   describe("assertCheckoutWindowSafe", () => {
-    test("returns the value when it sits inside Stripe's expires_at range", () => {
+    it("returns the value when it sits inside Stripe's expires_at range", () => {
       expect(assertCheckoutWindowSafe(30)).toBe(30);
       expect(assertCheckoutWindowSafe(60)).toBe(60);
       expect(assertCheckoutWindowSafe(24 * 60)).toBe(24 * 60);
     });
 
-    test("throws when the window leaves Stripe's expires_at range", () => {
+    it("throws when the window leaves Stripe's expires_at range", () => {
       // Stripe refuses a checkout session whose expiry sits outside 30 minutes
       // to 24 hours, so a window outside that range would stop every Stripe
       // payment — so it must fail loudly.
@@ -220,22 +220,22 @@ describe("limits", () => {
       );
     });
 
-    test("the live window constant satisfies its own range", () => {
+    it("the live window constant satisfies its own range", () => {
       expect(CHECKOUT_WINDOW_MINUTES).toBeGreaterThanOrEqual(30);
       expect(CHECKOUT_WINDOW_MINUTES).toBeLessThanOrEqual(24 * 60);
     });
   });
 
   describe("fixed input limit", () => {
-    test("uses the new-password minimum as its floor", () => {
+    it("uses the new-password minimum as its floor", () => {
       expect(PASSWORD_MIN_LENGTH).toBe(8);
     });
 
-    test("uses 250 characters", () => {
+    it("uses 250 characters", () => {
       expect(MAX_INPUT_LENGTH).toBe(250);
     });
 
-    test("is not configurable through the environment", () => {
+    it("is not configurable through the environment", () => {
       // A tunable constant reads its env var through the registry, so the
       // fixed limit must stay out of it — this fails if MAX_INPUT_LENGTH is
       // ever wired back to readLimit.
@@ -246,7 +246,7 @@ describe("limits", () => {
   });
 
   describe("ADDRESS_CACHE_DAYS", () => {
-    test("defaults to 90 days and derives the millisecond window", () => {
+    it("defaults to 90 days and derives the millisecond window", () => {
       expect(ADDRESS_CACHE_DAYS).toBe(90);
       expect(ADDRESS_CACHE_MS).toBe(ADDRESS_CACHE_DAYS * 24 * 60 * 60 * 1000);
     });
@@ -258,12 +258,12 @@ describe("limits", () => {
      * appear in LIMIT_ENTRIES so admins can see its configured value. If a
      * new constant is added to limits.ts without an entry, this test fails.
      */
-    test("entries match the set of exported tunable constants", () => {
+    it("entries match the set of exported tunable constants", () => {
       const entryKeys = LIMIT_ENTRIES.map((e) => e.envKey).toSorted();
       expect(entryKeys).toEqual(TUNABLE_LIMIT_KEYS.toSorted());
     });
 
-    test("each entry's current value matches its exported constant", () => {
+    it("each entry's current value matches its exported constant", () => {
       const currentByKey = new Map(
         LIMIT_ENTRIES.map((e) => [e.envKey, e.current]),
       );
@@ -325,7 +325,7 @@ describe("limits", () => {
       expect(currentByKey.get("MAX_EMAIL_TEMPLATES")).toBe(MAX_EMAIL_TEMPLATES);
     });
 
-    test("every entry renders to a non-empty string via formatLimitValue", () => {
+    it("every entry renders to a non-empty string via formatLimitValue", () => {
       // Guards the debug page: if a new unit is introduced that
       // formatLimitValue can't render, an entry could slip through with a
       // blank or nonsensical label.
@@ -339,7 +339,7 @@ describe("limits", () => {
   });
 
   describe("SCANNER_CSRF_MAX_AGE_S", () => {
-    test("defaults to the session lifetime", () => {
+    it("defaults to the session lifetime", () => {
       // The scanner page stays open for a whole listing, so its CSRF token must
       // outlive the 1-hour default and remain valid for as long as the session
       // that authenticates the admin.
@@ -348,112 +348,112 @@ describe("limits", () => {
   });
 
   describe("PRUNE_INTERVAL_MS", () => {
-    test("is derived from PRUNE_INTERVAL_HOURS in ms", () => {
+    it("is derived from PRUNE_INTERVAL_HOURS in ms", () => {
       expect(PRUNE_INTERVAL_MS).toBe(PRUNE_INTERVAL_HOURS * 60 * 60 * 1000);
     });
   });
 
   describe("formatBytes", () => {
-    test("formats bytes below 1KB", () => {
+    it("formats bytes below 1KB", () => {
       expect(formatBytes(512)).toBe("512B");
     });
 
-    test("uses KB at the 1024 boundary", () => {
+    it("uses KB at the 1024 boundary", () => {
       expect(formatBytes(1024)).toBe("1KB");
     });
 
-    test("formats kilobytes", () => {
+    it("formats kilobytes", () => {
       expect(formatBytes(256 * 1024)).toBe("256KB");
     });
 
-    test("uses MB at the 1MB boundary", () => {
+    it("uses MB at the 1MB boundary", () => {
       expect(formatBytes(1024 * 1024)).toBe("1MB");
     });
 
-    test("formats megabytes", () => {
+    it("formats megabytes", () => {
       expect(formatBytes(25 * 1024 * 1024)).toBe("25MB");
     });
 
-    test("rounds to nearest integer", () => {
+    it("rounds to nearest integer", () => {
       expect(formatBytes(1.5 * 1024 * 1024)).toBe("2MB");
       expect(formatBytes(1.4 * 1024)).toBe("1KB");
     });
   });
 
   describe("formatMs", () => {
-    test("formats milliseconds below 1s", () => {
+    it("formats milliseconds below 1s", () => {
       expect(formatMs(500)).toBe("500ms");
     });
 
-    test("uses seconds at the 1000ms boundary", () => {
+    it("uses seconds at the 1000ms boundary", () => {
       expect(formatMs(1000)).toBe("1s");
     });
 
-    test("formats minutes", () => {
+    it("formats minutes", () => {
       expect(formatMs(5 * 60 * 1000)).toBe("5min");
     });
 
-    test("uses hours at the 1h boundary", () => {
+    it("uses hours at the 1h boundary", () => {
       expect(formatMs(60 * 60 * 1000)).toBe("1h");
     });
 
-    test("formats hours", () => {
+    it("formats hours", () => {
       expect(formatMs(2 * 60 * 60 * 1000)).toBe("2h");
     });
 
-    test("rounds to nearest integer", () => {
+    it("rounds to nearest integer", () => {
       expect(formatMs(90 * 1000)).toBe("2min");
     });
   });
 
   describe("formatSeconds", () => {
-    test("formats seconds below 1min", () => {
+    it("formats seconds below 1min", () => {
       expect(formatSeconds(30)).toBe("30s");
     });
 
-    test("uses minutes at the 60s boundary", () => {
+    it("uses minutes at the 60s boundary", () => {
       expect(formatSeconds(60)).toBe("1min");
     });
 
-    test("uses hours at the 3600s boundary", () => {
+    it("uses hours at the 3600s boundary", () => {
       expect(formatSeconds(3600)).toBe("1h");
     });
 
-    test("uses days at the 86400s boundary", () => {
+    it("uses days at the 86400s boundary", () => {
       expect(formatSeconds(86400)).toBe("1d");
     });
 
-    test("rounds to nearest integer", () => {
+    it("rounds to nearest integer", () => {
       expect(formatSeconds(5400)).toBe("2h");
     });
   });
 
   describe("formatLimitValue", () => {
-    test("delegates to formatBytes for bytes unit", () => {
+    it("delegates to formatBytes for bytes unit", () => {
       expect(formatLimitValue(256 * 1024, "bytes")).toBe("256KB");
     });
 
-    test("delegates to formatMs for ms unit", () => {
+    it("delegates to formatMs for ms unit", () => {
       expect(formatLimitValue(5 * 60 * 1000, "ms")).toBe("5min");
     });
 
-    test("delegates to formatSeconds for seconds unit", () => {
+    it("delegates to formatSeconds for seconds unit", () => {
       expect(formatLimitValue(3600, "seconds")).toBe("1h");
     });
 
-    test("appends 'chars' suffix for chars unit", () => {
+    it("appends 'chars' suffix for chars unit", () => {
       expect(formatLimitValue(10_240, "chars")).toBe("10240 chars");
     });
 
-    test("appends 'days' suffix for days unit", () => {
+    it("appends 'days' suffix for days unit", () => {
       expect(formatLimitValue(90, "days")).toBe("90 days");
     });
 
-    test("appends 'hours' suffix for hours unit", () => {
+    it("appends 'hours' suffix for hours unit", () => {
       expect(formatLimitValue(24, "hours")).toBe("24 hours");
     });
 
-    test("returns value with unit for unknown units", () => {
+    it("returns value with unit for unknown units", () => {
       expect(formatLimitValue(5, "attempts")).toBe("5 attempts");
     });
   });

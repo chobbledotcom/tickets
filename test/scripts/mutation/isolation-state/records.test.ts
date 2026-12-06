@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   createRunId,
   isRunId,
@@ -13,7 +13,7 @@ import {
 } from "#scripts/mutation/isolation-state.ts";
 
 describe("mutation isolation run records", () => {
-  test("creates deterministic ids and records state transitions", () => {
+  it("creates deterministic ids and records state transitions", () => {
     const id = createRunId(new Date("2026-07-09T12:34:56.789Z"), "abc12345");
     expect(id).toBe("mutation-20260709T123456Z-abc12345");
 
@@ -45,7 +45,7 @@ describe("mutation isolation run records", () => {
     });
   });
 
-  test("drops the pid once the child has ended", () => {
+  it("drops the pid once the child has ended", () => {
     const running = markRunning(
       newRunRecord("ended", [], "/repo"),
       { pid: 42, supervisorPid: 43 },
@@ -57,19 +57,19 @@ describe("mutation isolation run records", () => {
     // The child's id may be somebody else's at any moment now, so nothing may
     // keep treating it as this run's child. The supervisor's stays: --kill
     // reaches the run through it while the supervisor winds the run down.
-    expect(ended.pid).toBeUndefined();
+    expect(ended.pid).toBe(undefined);
     expect(ended.supervisorPid).toBe(43);
     expect(ended.status).toBe("running");
     expect(ended.updatedAt).toBe("2026-07-09T12:36:00.000Z");
   });
 
-  test("maps exit codes to run status", () => {
+  it("maps exit codes to run status", () => {
     expect(statusForExitCode(0)).toBe("passed");
     expect(statusForExitCode(130)).toBe("interrupted");
     expect(statusForExitCode(2)).toBe("failed");
   });
 
-  test("gives each run a plain id with an eight-letter tail", () => {
+  it("gives each run a plain id with an eight-letter tail", () => {
     const id = createRunId();
     const tail = id.split("-").at(-1);
 
@@ -79,7 +79,7 @@ describe("mutation isolation run records", () => {
     expect(createRunId()).not.toBe(id);
   });
 
-  test("knows which folder names are its own runs", () => {
+  it("knows which folder names are its own runs", () => {
     expect(isRunId(createRunId())).toBe(true);
     // Named by someone else, so never ours to clear away.
     expect(isRunId("mutation-backups")).toBe(false);

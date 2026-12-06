@@ -2,7 +2,7 @@
  *  type, and cap, in page order. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import {
   SETTINGS_FORMS,
@@ -21,7 +21,7 @@ const guardFields = (
   );
 
 describe("settingsDefinitionFields", () => {
-  test("guards each wallet box at the cap its input kind accepts", () => {
+  it("guards each wallet box at the cap its input kind accepts", () => {
     expect(guardFields(SETTINGS_FORMS.googleWallet)).toEqual([
       {
         label: en["settings.advanced.google_issuer_id"],
@@ -50,7 +50,7 @@ describe("settingsDefinitionFields", () => {
     ).toEqual({ maxlength: 10240, name: "appleWalletWwdrCert" });
   });
 
-  test("guards the SMS gateway boxes, leaving the passphrase length to the route", () => {
+  it("guards the SMS gateway boxes, leaving the passphrase length to the route", () => {
     expect(guardFields(SETTINGS_FORMS.smsGateway)).toEqual([
       {
         label: en["sms.settings.username"],
@@ -90,7 +90,7 @@ describe("settingsDefinitionFields", () => {
     ).toBe(false);
   });
 
-  test("guards a masked secret, but not the dropdown beside it", () => {
+  it("guards a masked secret, but not the dropdown beside it", () => {
     expect(guardFields(SETTINGS_FORMS.addressLookup)).toEqual([
       {
         label: en["address_lookup.settings.api_key"],
@@ -101,7 +101,7 @@ describe("settingsDefinitionFields", () => {
     ]);
   });
 
-  test("guards no box of a form that posts only choices and flags", () => {
+  it("guards no box of a form that posts only choices and flags", () => {
     expect(settingsDefinitionFields(SETTINGS_FORMS.theme)).toEqual([]);
     expect(settingsDefinitionFields(SETTINGS_FORMS.tax)).toEqual([]);
     expect(settingsDefinitionFields(SETTINGS_FORMS.showPublicApi)).toEqual([]);

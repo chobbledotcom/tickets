@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookingPageHtml, makeParent } from "#test-utils/parents.ts";
@@ -9,7 +9,7 @@ describeWithEnv(
   "server > parents gate > render: selector & price visibility",
   { db: true, triggers: true },
   () => {
-    test("a Square free parent with a paid child renders a present-but-non-required email", async () => {
+    it("a Square free parent with a paid child renders a present-but-non-required email", async () => {
       // Square requires an email for paid orders, but the page itself is free
       // (only a POSSIBLE child is paid); the email field must be present so a
       // buyer who picks the paid child can fill it, yet non-required so picking
@@ -30,7 +30,7 @@ describeWithEnv(
       }
     });
 
-    test("a child's stricter contact field is rendered (non-required) on the parent page", async () => {
+    it("a child's stricter contact field is rendered (non-required) on the parent page", async () => {
       // Parent collects only email; the child also requires phone. The buyer must
       // SEE the phone field to fill it, but it renders non-required (server-side
       // validation is authoritative for the selected child).

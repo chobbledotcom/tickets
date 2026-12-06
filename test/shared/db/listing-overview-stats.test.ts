@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
@@ -97,7 +97,7 @@ const setupUnpaidSale = async (
 };
 
 describeWithEnv("db > listing-overview-stats", { db: true }, () => {
-  test("matches the attendee-derived reference across payment states", async () => {
+  it("matches the attendee-derived reference across payment states", async () => {
     const listing = await createPricedListing({ maxAttendees: 100 });
     // A1: paid in full (sale + payment), qty 1, checked in.
     const a1 = await createPaidTestAttendee(
@@ -187,7 +187,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     expect(view).toMatchObject({ adjustedCount: 5, completeRevenue: 1800 });
   });
 
-  test("counts nothing incomplete and skips the ledger scan for a free listing", async () => {
+  it("counts nothing incomplete and skips the ledger scan for a free listing", async () => {
     const listing = await createPricedListing({
       maxAttendees: 50,
       unitPrice: 0,
@@ -214,7 +214,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     expect(view.completeRevenue).toBe(0);
   });
 
-  test("does not mark an empty-payment-id attendee incomplete once a processed payment reference exists", async () => {
+  it("does not mark an empty-payment-id attendee incomplete once a processed payment reference exists", async () => {
     const { attendee, listing } = await setupUnpaidSale(
       "Balance Paid",
       "balance-paid@example.com",
@@ -240,7 +240,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     });
   });
 
-  test("ignores servicing rows and other listings' bookings", async () => {
+  it("ignores servicing rows and other listings' bookings", async () => {
     const [other, listing] = await createListingPair({
       maxAttendees: 10,
       unitPrice: 500,
@@ -269,7 +269,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     });
   });
 
-  test("a balance payment does not pay an unpaid sale", async () => {
+  it("a balance payment does not pay an unpaid sale", async () => {
     // The payment that clears a sale must land in the sale's own event group:
     // a balance payment from another order credits the same attendee, but the
     // sale it never covered stays incomplete.
@@ -290,7 +290,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     });
   });
 
-  test("does not count a refunded balance-paid attendee whose reference was pruned", async () => {
+  it("does not count a refunded balance-paid attendee whose reference was pruned", async () => {
     // A balance-paid booking: a booking-group sale with no booking-group
     // payment, the payment sitting in its own balance event group.
     const { attendee, listing } = await setupUnpaidSale(

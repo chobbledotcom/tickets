@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { TEST_FILE_BATCH_SIZE } from "#scripts/mutation/batch.ts";
 import {
   type BatchRunResult,
@@ -72,24 +72,24 @@ const runConcurrentFailure = async (
 };
 
 describe("mutation test execution", () => {
-  test("builds the mutation child environment from current Stripe settings", () => {
+  it("builds the mutation child environment from current Stripe settings", () => {
     const env = testEnv(1234);
 
     expect(env.STRIPE_MOCK_HOST).toBe("localhost");
     expect(env.STRIPE_MOCK_PORT).toBe("1234");
   });
 
-  test("falls back to the stripe-mock this run was told about", () => {
+  it("falls back to the stripe-mock this run was told about", () => {
     expect(testEnv().STRIPE_MOCK_PORT).toBe(String(stripeMockPortFromEnv()));
   });
 
-  test("removes stale state only when the mutant needs fresh state", () => {
+  it("removes stale state only when the mutant needs fresh state", () => {
     const env = { KEEP: "yes", [TEST_STATE_DIR_ENV]: "/stale" };
     expect(mutantTestEnv(env, true)).toEqual({ KEEP: "yes" });
     expect(mutantTestEnv(env, false)).toEqual(env);
   });
 
-  test("resolves native Biome once for repeated static gates", async () => {
+  it("resolves native Biome once for repeated static gates", async () => {
     const biomeCalls: Deno.CommandOptions[] = [];
     const denoCalls: Array<{ args: string[]; options: Deno.CommandOptions }> =
       [];
@@ -142,7 +142,7 @@ describe("mutation test execution", () => {
     ]);
   });
 
-  test("passes the resolved Biome command prefix to lint", async () => {
+  it("passes the resolved Biome command prefix to lint", async () => {
     const commands: Array<{ args: string[] | undefined; command: string }> = [];
     const deps: StaticGateDeps = {
       commandExit: (command, options) => {
@@ -177,7 +177,7 @@ describe("mutation test execution", () => {
     ]);
   });
 
-  test("runs the default Deno test command with the mutation flags", async () => {
+  it("runs the default Deno test command with the mutation flags", async () => {
     const captured = captureCommands();
     using _command = stubDenoCommand(captured.Command);
     expect((await runTests(config, new AbortController().signal)).outcome).toBe(
@@ -197,7 +197,7 @@ describe("mutation test execution", () => {
     ]);
   });
 
-  test("runs Cucumber Features after direct mutation tests", async () => {
+  it("runs Cucumber Features after direct mutation tests", async () => {
     const { captured, result } = await runCapturedMutation();
     expect(result.outcome).toBe("passed");
     expect(captured.commands.map(({ options }) => options.args)).toEqual([
@@ -222,7 +222,7 @@ describe("mutation test execution", () => {
     ]);
   });
 
-  test("runs all Features once after concurrent direct batches", async () => {
+  it("runs all Features once after concurrent direct batches", async () => {
     const features = ["specs/a.feature", "specs/b.feature"];
     const batches: string[][] = [];
     const result = await runTests(
@@ -245,7 +245,7 @@ describe("mutation test execution", () => {
     expect(batches.at(-1)).toEqual(features);
   });
 
-  test("does not run Cucumber after a direct mutation test fails", async () => {
+  it("does not run Cucumber after a direct mutation test fails", async () => {
     const { captured, result } = await runCapturedMutation({
       code: 1,
       signal: null,
@@ -257,7 +257,7 @@ describe("mutation test execution", () => {
     expect(captured.commands).toHaveLength(1);
   });
 
-  test("keeps the failing batch with its captured output", async () => {
+  it("keeps the failing batch with its captured output", async () => {
     const { result } = await runCapturedMutation({
       code: 1,
       signal: null,
@@ -272,7 +272,7 @@ describe("mutation test execution", () => {
     });
   });
 
-  test("surfaces subprocess infrastructure failures", async () => {
+  it("surfaces subprocess infrastructure failures", async () => {
     await expect(
       runTests(config, new AbortController().signal, {
         runBatch: () => Promise.reject(new Error("spawn failed")),
@@ -280,7 +280,7 @@ describe("mutation test execution", () => {
     ).rejects.toThrow("spawn failed");
   });
 
-  test("classifies an aborted subprocess as timed out", async () => {
+  it("classifies an aborted subprocess as timed out", async () => {
     const controller = new AbortController();
     controller.abort();
     expect(
@@ -291,7 +291,7 @@ describe("mutation test execution", () => {
     ).toEqual({ durationMs: expect.any(Number), outcome: "cancelled" });
   });
 
-  test("classifies a subprocess error after its deadline aborts", async () => {
+  it("classifies a subprocess error after its deadline aborts", async () => {
     const controller = new AbortController();
     const result = await runTests(config, controller.signal, {
       runBatch: () => {
@@ -302,7 +302,7 @@ describe("mutation test execution", () => {
     expect(result.outcome).toBe("cancelled");
   });
 
-  test("classifies a terminated child as cancelled, not failed, after its deadline aborts", async () => {
+  it("classifies a terminated child as cancelled, not failed, after its deadline aborts", async () => {
     const controller = new AbortController();
     const result = await runTests(config, controller.signal, {
       runBatch: () => {
@@ -316,7 +316,7 @@ describe("mutation test execution", () => {
     });
   });
 
-  test("stops before another batch when the deadline expires", async () => {
+  it("stops before another batch when the deadline expires", async () => {
     const controller = new AbortController();
     let calls = 0;
     const result = await runTests(
@@ -334,7 +334,7 @@ describe("mutation test execution", () => {
     expect(calls).toBe(1);
   });
 
-  test("stops before another batch after a non-zero test exit", async () => {
+  it("stops before another batch after a non-zero test exit", async () => {
     let calls = 0;
     const result = await runTests(
       { ...config, testFiles: testFilesAcrossBatches },
@@ -351,7 +351,7 @@ describe("mutation test execution", () => {
     expect(calls).toBe(1);
   });
 
-  test("stops concurrent batches after the first test failure", async () => {
+  it("stops concurrent batches after the first test failure", async () => {
     const result = await runConcurrentFailure(
       (signal) =>
         new Promise((_, reject) =>
@@ -365,7 +365,7 @@ describe("mutation test execution", () => {
     expect(result).toEqual({ calls: 2, outcome: "failed" });
   });
 
-  test("accepts a concurrent batch that finishes while another fails", async () => {
+  it("accepts a concurrent batch that finishes while another fails", async () => {
     const result = await runConcurrentFailure(
       (signal) =>
         new Promise((resolve) =>
@@ -377,7 +377,7 @@ describe("mutation test execution", () => {
     expect(result).toEqual({ calls: 2, outcome: "failed" });
   });
 
-  test("maps every process outcome to its mutation status", () => {
+  it("maps every process outcome to its mutation status", () => {
     expect([
       toStatus("passed"),
       toStatus("failed"),
@@ -387,7 +387,7 @@ describe("mutation test execution", () => {
 });
 
 describe("the batch clock", () => {
-  test("stops a batch that outlives the limit and keeps the cause", async () => {
+  it("stops a batch that outlives the limit and keeps the cause", async () => {
     const result = await runTests(
       { ...config, limitMs: 0 },
       new AbortController().signal,
@@ -414,7 +414,7 @@ describe("the batch clock", () => {
     });
   });
 
-  test("does not record a kill from a batch the limit stopped", async () => {
+  it("does not record a kill from a batch the limit stopped", async () => {
     // The limit kills the child, and a killed child exits non-zero. That code
     // says nothing about the tests, so it must not read as a kill.
     const result = await runTests(
@@ -443,7 +443,7 @@ describe("the batch clock", () => {
     });
   });
 
-  test("leaves a batch unbounded when the run has no baseline", async () => {
+  it("leaves a batch unbounded when the run has no baseline", async () => {
     const result = await runTests(
       { ...config, limitMs: null },
       new AbortController().signal,

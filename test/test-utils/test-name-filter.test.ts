@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { lazyRef } from "#fp";
 import {
   type BddFunctions,
@@ -177,27 +177,27 @@ const names = (captured: readonly RegistrationArgs[]): string[] =>
   captured.map(registeredName);
 
 describe("parsing a --filter value", () => {
-  test("matches a substring", () => {
+  it("matches a substring", () => {
     expect(parseNameFilter("formats date")("it formats date and time")).toBe(
       true,
     );
     expect(parseNameFilter("formats date")("renders date")).toBe(false);
   });
 
-  test("matches a /regular expression/", () => {
+  it("matches a /regular expression/", () => {
     const matches = parseNameFilter("/^leaf (one|two)$/");
     expect(matches("leaf one")).toBe(true);
     expect(matches("a leaf one")).toBe(false);
   });
 
-  test("treats an unterminated /pattern as a substring", () => {
+  it("treats an unterminated /pattern as a substring", () => {
     expect(parseNameFilter("/leaf")("a /leaf name")).toBe(true);
     expect(parseNameFilter("/leaf")("leaf name")).toBe(false);
   });
 });
 
 describe("an unset filter spec", () => {
-  test("passes the bdd functions straight through", () => {
+  it("passes the bdd functions straight through", () => {
     const bdd = fakeBdd();
     const originalTest = Deno.test;
     setRestoreTest(() => setDenoTest(originalTest));
@@ -240,7 +240,7 @@ describe("a leaf-name filter", () => {
     expect(run).toEqual([...expectedRun]);
   };
 
-  test("registers a suite that keeps only its matching leaf", async () => {
+  it("registers a suite that keeps only its matching leaf", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("leaf alpha");
     recordingGroup(filtered, run, "outer group", ["leaf alpha", "leaf beta"]);
@@ -248,7 +248,7 @@ describe("a leaf-name filter", () => {
     await expectCapturedRun(captured, ["outer group"], run, ["leaf alpha"]);
   });
 
-  test("runs a matched describe whole and drops sibling suites", async () => {
+  it("runs a matched describe whole and drops sibling suites", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("outer group");
     recordingGroup(filtered, run, "outer group", ["leaf alpha", "leaf beta"]);
@@ -260,7 +260,7 @@ describe("a leaf-name filter", () => {
     ]);
   });
 
-  test("matches a leaf through a /regular expression/", async () => {
+  it("matches a leaf through a /regular expression/", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("/leaf (alpha|gamma)/");
     recordingGroup(filtered, run, "outer group", [
@@ -275,7 +275,7 @@ describe("a leaf-name filter", () => {
     ]);
   });
 
-  test("never registers a suite whose subtree matched nothing", () => {
+  it("never registers a suite whose subtree matched nothing", () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("leaf alpha");
     recordingGroup(filtered, run, "outer group", ["leaf alpha"]);
@@ -284,7 +284,7 @@ describe("a leaf-name filter", () => {
     expect(names(captured)).toEqual(["outer group"]);
   });
 
-  test("skips an empty nested suite without entering it", async () => {
+  it("skips an empty nested suite without entering it", async () => {
     const { filtered, captured } = installFilter("leaf alpha");
     filtered.describe("outer group", () => {
       filtered.describe("inner group", () => {
@@ -302,7 +302,7 @@ describe("a leaf-name filter", () => {
     expect(entered).toEqual(["inner group", "leaf alpha"]);
   });
 
-  test("runs a nested matched group inside an unmatched suite", async () => {
+  it("runs a nested matched group inside an unmatched suite", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("inner group");
     filtered.describe("outer group", () => {
@@ -318,7 +318,7 @@ describe("a leaf-name filter", () => {
     ]);
   });
 
-  test("runs a matched suite's own nested groups whole", async () => {
+  it("runs a matched suite's own nested groups whole", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("inner group");
     filtered.describe("outer group", () => {
@@ -334,7 +334,7 @@ describe("a leaf-name filter", () => {
     await expectCapturedRun(captured, ["outer group"], run, ["leaf alpha"]);
   });
 
-  test("keeps an anonymous suite when a leaf below it matches", () => {
+  it("keeps an anonymous suite when a leaf below it matches", () => {
     const { filtered, captured } = installFilter("leaf alpha");
     filtered.describe(() => {
       filtered.it("leaf alpha", () => {});
@@ -343,7 +343,7 @@ describe("a leaf-name filter", () => {
     expect(captured).toHaveLength(1);
   });
 
-  test("drops plain and ignored Deno.test declarations that do not match", () => {
+  it("drops plain and ignored Deno.test declarations that do not match", () => {
     const { captured } = installFilter("kept");
     registerDenoTest()("kept plain", () => {});
     registerDenoTest()("dropped plain", () => {});
@@ -357,7 +357,7 @@ describe("a leaf-name filter", () => {
     expect(names(captured)).toEqual(["kept plain", "kept ignored"]);
   });
 
-  test("drops a nameless plain test and a nameless it", () => {
+  it("drops a nameless plain test and a nameless it", () => {
     const { captured, filtered } = installFilter("kept");
     registerDenoTest()(() => {});
     filtered.it(() => {});
@@ -365,7 +365,7 @@ describe("a leaf-name filter", () => {
     expect(captured).toEqual([]);
   });
 
-  test("holds a top-level hook's hidden suite until a leaf needs it", async () => {
+  it("holds a top-level hook's hidden suite until a leaf needs it", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("standalone alpha");
     filtered.beforeAll(() => {
@@ -386,7 +386,7 @@ describe("a leaf-name filter", () => {
     ]);
   });
 
-  test("never registers the hidden suite when nothing below it is kept", () => {
+  it("never registers the hidden suite when nothing below it is kept", () => {
     const { filtered, captured } = installFilter("no such leaf");
     filtered.beforeAll(() => {});
     filtered.it("standalone alpha", () => {});
@@ -394,7 +394,7 @@ describe("a leaf-name filter", () => {
     expect(captured).toEqual([]);
   });
 
-  test("runs a kept nested group through the hidden suite", async () => {
+  it("runs a kept nested group through the hidden suite", async () => {
     const run: string[] = [];
     const { filtered, captured } = installFilter("inner leaf");
     filtered.beforeAll(() => {

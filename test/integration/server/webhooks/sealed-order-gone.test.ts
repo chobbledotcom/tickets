@@ -7,7 +7,7 @@
  * a stored row needs the database, because no visitor can delete one. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
@@ -155,7 +155,7 @@ describeWithEnv(
       await expectNothingBookedOrRefunded(opened);
     };
 
-    test("a paid session that is not settled is reported once, refused for a retry, and never refunded", async () => {
+    it("a paid session that is not settled is reported once, refused for a retry, and never refunded", async () => {
       const { checkout, opened } = await checkedOut();
       const report = reportOf(checkout, "order_missing");
       expect(await shown(opened, report)).toEqual(NOT_REPORTED);
@@ -180,7 +180,7 @@ describeWithEnv(
     ];
 
     for (const [name, held, firstStatus, refund] of REFUSED_PAYMENTS) {
-      test(`a refused payment whose refund Stripe ${name} is reported with that refund, not as never refunded`, async () => {
+      it(`a refused payment whose refund Stripe ${name} is reported with that refund, not as never refunded`, async () => {
         const opened = await open();
         if (held) opened.fake.holdRefunds();
         const checkout = await checkOut(opened);
@@ -209,7 +209,7 @@ describeWithEnv(
       });
     }
 
-    test("a delivery that finds another delivery's reservation on a gone order is told to wait, with no note", async () => {
+    it("a delivery that finds another delivery's reservation on a gone order is told to wait, with no note", async () => {
       const { checkout, opened } = await checkedOut();
       await loseOrders();
       await reservedPayment(checkout.id);
@@ -223,7 +223,7 @@ describeWithEnv(
       });
     });
 
-    test("a gone order with an abandoned reservation warns once and asks for a retry", async () => {
+    it("a gone order with an abandoned reservation warns once and asks for a retry", async () => {
       const { checkout, opened } = await checkedOut();
       await loseOrders();
       await reservedPayment(checkout.id);
@@ -243,7 +243,7 @@ describeWithEnv(
       await expectNothingBookedOrRefunded(opened);
     });
 
-    test("an order that will not open is reported with its own reason, and never refunded", async () => {
+    it("an order that will not open is reported with its own reason, and never refunded", async () => {
       const { checkout, opened } = await checkedOut();
       await runWrite(sql`UPDATE checkout_bundles SET sealed = ${"enc:1:AAAA"}`);
 
@@ -255,7 +255,7 @@ describeWithEnv(
       await expectNothingBookedOrRefunded(opened);
     });
 
-    test("the return page alone reports a paid session that is not settled", async () => {
+    it("the return page alone reports a paid session that is not settled", async () => {
       const { checkout, opened } = await checkedOut();
       await loseOrders();
       opened.fake.pay(checkout);
@@ -267,7 +267,7 @@ describeWithEnv(
       });
     });
 
-    test("a receipt whose payment row was pruned answers as settled, books nobody, and raises no lost order", async () => {
+    it("a receipt whose payment row was pruned answers as settled, books nobody, and raises no lost order", async () => {
       const opened = await open();
       const checkout = await checkOut(opened);
       const turnListing = (route: "deactivate" | "reactivate") =>
@@ -295,7 +295,7 @@ describeWithEnv(
       );
     });
 
-    test("a webhook retries when the payment row goes after it finds a receipt", async () => {
+    it("a webhook retries when the payment row goes after it finds a receipt", async () => {
       const { checkout, opened } = await checkedOut();
       expect((await deliverPayment(opened, checkout)).status).toBe(200);
 
@@ -327,7 +327,7 @@ describeWithEnv(
       expect(opened.fake.refunds).toEqual([]);
     });
 
-    test("a receipt still answers after the owner deletes its attendee", async () => {
+    it("a receipt still answers after the owner deletes its attendee", async () => {
       const { checkout, opened } = await checkedOut();
       expect((await deliverPayment(opened, checkout)).status).toBe(200);
       const [attendee] = await getAttendeesRaw(opened.listing.id);
@@ -355,7 +355,7 @@ describeWithEnv(
     });
 
     for (const [name, work, mirror] of BOOKED_ROWS) {
-      test(`a booked session whose payment row ${name} answers as settled, with no report`, async () => {
+      it(`a booked session whose payment row ${name} answers as settled, with no report`, async () => {
         const { checkout, opened } = await checkedOut();
         await deliverPayment(opened, checkout);
         if (work !== null) {
@@ -388,7 +388,7 @@ describeWithEnv(
       });
     }
 
-    test("a refunded session shows its refund message, not success, and is not refunded again", async () => {
+    it("a refunded session shows its refund message, not success, and is not refunded again", async () => {
       const { checkout, opened } = await checkedOut();
       await deliverPayment(opened, checkout, { charged: 1999 });
       await loseOrders();
@@ -420,7 +420,7 @@ describeWithEnv(
     });
 
     for (const [name, pay] of LEDGER_PAYMENTS) {
-      test(`${name} found only in the ledger says it was already handled`, async () => {
+      it(`${name} found only in the ledger says it was already handled`, async () => {
         const opened = await open();
         const checkout = await pay(opened);
         await deliverPayment(opened, checkout);
@@ -441,7 +441,7 @@ describeWithEnv(
       });
     }
 
-    test("reads the order and where the session stands from the primary, so a lagging replica cannot reopen a settled session", async () => {
+    it("reads the order and where the session stands from the primary, so a lagging replica cannot reopen a settled session", async () => {
       const { checkout, opened } = await checkedOut();
       await deliverPayment(opened, checkout);
       await loseOrders();
@@ -478,7 +478,7 @@ describeWithEnv(
       ]);
     });
 
-    test("the cancel page still answers, with no link back to the booking page", async () => {
+    it("the cancel page still answers, with no link back to the booking page", async () => {
       const { checkout, opened } = await checkedOut();
       const retryLink = `href="/ticket/${opened.listing.slug}"`;
       expect((await cancelPage(checkout)).html).toContain(retryLink);

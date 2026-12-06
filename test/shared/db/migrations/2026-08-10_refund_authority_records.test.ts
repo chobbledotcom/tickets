@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import refundAuthorityRecords from "#db/migrations/2026-08-10_refund_authority_records.ts";
 import { applySchemaChanges, syncIndexes } from "#db/migrations/schema-sync.ts";
@@ -64,7 +64,7 @@ describeWithEnv(
   "db > migrations > refund authority records",
   { db: true },
   () => {
-    test("upgrades a released charge table that has no id column", async () => {
+    it("upgrades a released charge table that has no id column", async () => {
       await givenReleasedChargeTable();
 
       await migration().up();
@@ -80,7 +80,7 @@ describeWithEnv(
       expect(columns.has("origin")).toBe(false);
     });
 
-    test("refuses to reinterpret a populated dormant charge table", async () => {
+    it("refuses to reinterpret a populated dormant charge table", async () => {
       await getDb().execute(sql`INSERT INTO payment_charges
         (provider, provider_reference, reference_index,
          capability, captured_amount, currency,
@@ -110,7 +110,7 @@ describeWithEnv(
       await getDb().execute(sql`DELETE FROM payment_charges`);
     });
 
-    test("rebuilds the last dormant table when it is the only one left", async () => {
+    it("rebuilds the last dormant table when it is the only one left", async () => {
       // A part-upgraded site can be down to one dormant table. Counting its
       // rows and dropping it must still happen, or the release keeps the old
       // shape and the apply has nothing to rebuild from.
@@ -126,7 +126,7 @@ describeWithEnv(
       expect(columns.has("legacy_source")).toBe(false);
     });
 
-    test("gives the owner recovery queue its partial index", async () => {
+    it("gives the owner recovery queue its partial index", async () => {
       await getDb().execute(sql`DROP INDEX IF EXISTS ${sqlName(QUEUE_INDEX)}`);
 
       await migration().up();
@@ -137,7 +137,7 @@ describeWithEnv(
       );
     });
 
-    test("declares every object it owns", () => {
+    it("declares every object it owns", () => {
       // Anything left off this list is never verified, so a partial upgrade
       // would record itself as applied.
       expect(migration().requires).toEqual({

@@ -1,4 +1,4 @@
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   balanceInvalidPage,
   balanceNoItemsPage,
@@ -13,7 +13,7 @@ describe("public balance templates", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders the order recap and payment action", () => {
+  it("renders the order recap and payment action", () => {
     const html = balancePaymentPage("balance-token", 1250, {
       depositPaid: 500,
       fullPrice: 1750,
@@ -39,7 +39,7 @@ describe("public balance templates", () => {
     ]);
   });
 
-  test("renders the settled state", () => {
+  it("renders the settled state", () => {
     const html = balanceSettledPage();
 
     expectIncludesAll(html, [
@@ -48,7 +48,7 @@ describe("public balance templates", () => {
     ]);
   });
 
-  test("renders the invalid-link state", () => {
+  it("renders the invalid-link state", () => {
     const html = balanceInvalidPage();
 
     expectIncludesAll(html, [
@@ -58,7 +58,7 @@ describe("public balance templates", () => {
     ]);
   });
 
-  test("renders the no-items state", () => {
+  it("renders the no-items state", () => {
     const html = balanceNoItemsPage();
 
     expectIncludesAll(html, [

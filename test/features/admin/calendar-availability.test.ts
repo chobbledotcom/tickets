@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -18,7 +18,7 @@ describeWithEnv(
   { db: true, env: { NTFY_URL: undefined }, triggers: true },
   () => {
     describe("availability checker", () => {
-      test("lists bookable listings with remaining and a create form", async () => {
+      it("lists bookable listings with remaining and a create form", async () => {
         const listing = await createTestListing({
           maxAttendees: 5,
           name: "Avail Listing",
@@ -36,7 +36,7 @@ describeWithEnv(
         ]);
       });
 
-      test("reflects bookings in the remaining count", async () => {
+      it("reflects bookings in the remaining count", async () => {
         await createTestListing({ maxAttendees: 5, name: "Half Full" });
         const listing = await createTestListing({
           maxAttendees: 5,
@@ -47,7 +47,7 @@ describeWithEnv(
         assertStringIncludes(html, "3/5");
       });
 
-      test("passes the selected calendar date to the create form", async () => {
+      it("passes the selected calendar date to the create form", async () => {
         const date = tomorrow();
         const listing = await createDailyTestListing({ name: "Daily Avail" });
         await bookDailyTicket(listing.slug, {

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   getAllModifiers,
@@ -26,13 +26,13 @@ import {
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
   describe("delete", () => {
-    test("shows the delete confirmation page", async () => {
+    it("shows the delete confirmation page", async () => {
       const { id } = await createModifier({ name: "Doomed" });
       const response = await adminGet(`/admin/modifiers/${id}/delete`);
       await expectHtmlResponse(response, 200, "Delete Modifier", "Doomed");
     });
 
-    test("deletes a modifier when the name is confirmed", async () => {
+    it("deletes a modifier when the name is confirmed", async () => {
       const { id } = await createModifier({ name: "Doomed" });
       const { response } = await adminFormPost(
         `/admin/modifiers/${id}/delete`,
@@ -70,7 +70,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ["rejects an unknown scope", { scope: "bogus" }, "Invalid scope"],
     ]);
 
-    test("edit page lists linkable listings for a listings-scoped modifier", async () => {
+    it("edit page lists linkable listings for a listings-scoped modifier", async () => {
       const { id } = await seedListingsScopedModifier();
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
       await expectHtmlResponse(
@@ -82,7 +82,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("edit page lists linkable groups for a groups-scoped modifier", async () => {
+    it("edit page lists linkable groups for a groups-scoped modifier", async () => {
       await createTestGroup({ name: "Weekend" });
       const { id } = await createModifier({ name: "GS", scope: "groups" });
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
@@ -97,7 +97,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       assert(!html.includes('<label class="muted"><input name="groupIds"'));
     });
 
-    test("links the chosen scope targets via their forms", async () => {
+    it("links the chosen scope targets via their forms", async () => {
       const { id, listing } = await seedListingsScopedModifier();
       await adminFormPost(`/admin/modifiers/${id}/links`, {
         listingIds: String(listing.id),
@@ -112,7 +112,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(await modifierGroups.getIds(scoped.id)).toEqual([group.id]);
     });
 
-    test("drops a non-positive id from the scope form", async () => {
+    it("drops a non-positive id from the scope form", async () => {
       const { id } = await createModifier({
         name: "Filtered",
         scope: "groups",
@@ -124,7 +124,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(await modifierGroups.getIds(id)).toEqual([]);
     });
 
-    test("the scope form is a no-op for a whole-order modifier", async () => {
+    it("the scope form is a no-op for a whole-order modifier", async () => {
       const { id } = await createModifier();
       const { response } = await adminFormPost(
         `/admin/modifiers/${id}/links`,
@@ -147,7 +147,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       return { answerId: seeded.answers[0].id, questionId: seeded.question.id };
     };
 
-    test("edit page lists linkable answers for an answer-triggered modifier", async () => {
+    it("edit page lists linkable answers for an answer-triggered modifier", async () => {
       await createQuestionWithAnswer("Size?", "Large");
       const { id } = await createModifier({ name: "Tier", trigger: "answer" });
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
@@ -160,7 +160,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("links answers via the answer form", async () => {
+    it("links answers via the answer form", async () => {
       const { answerId } = await createQuestionWithAnswer("Size?", "Large");
       const { id } = await createModifier({ name: "Tier", trigger: "answer" });
       const { response } = await adminFormPost(
@@ -175,7 +175,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(await getModifierAnswerIds(id)).toEqual([answerId]);
     });
 
-    test("the edit page omits the answer editor for a non-answer modifier", async () => {
+    it("the edit page omits the answer editor for a non-answer modifier", async () => {
       const { id } = await createModifier();
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
       const html = await response.text();
@@ -206,7 +206,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ],
     ]);
 
-    test("stores a promo code's blind index and drops one on another trigger", async () => {
+    it("stores a promo code's blind index and drops one on another trigger", async () => {
       const coded = await createModifier({ code: "Summer25", trigger: "code" });
       expect(coded.code).toBe("Summer25");
       expect(coded.codeIndex).toBe(await hmacHash(matchKey("Summer25")));

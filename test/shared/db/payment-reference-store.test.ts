@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decrypt, ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 
@@ -19,7 +19,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
 
 describeWithEnv("db > payment reference store", { db: true }, () => {
-  test("stores a tagged reference encrypted with its provider-aware index", async () => {
+  it("stores a tagged reference encrypted with its provider-aware index", async () => {
     const payment = taggedPaymentReference("pi_secret", "square");
     const stored = await storePaymentReference(payment);
 
@@ -39,7 +39,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     ).toEqual(payment);
   });
 
-  test("writer inputs cannot represent an untagged reference", () => {
+  it("writer inputs cannot represent an untagged reference", () => {
     const historical = { kind: "untagged", reference: "pi_old" } as const;
 
     // @ts-expect-error Historical identities are read-only.
@@ -58,7 +58,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     ]);
   });
 
-  test("a tagged reference matches itself and the old untagged spelling only", async () => {
+  it("a tagged reference matches itself and the old untagged spelling only", async () => {
     const payment = taggedPaymentReference("pi_ids", "square");
 
     expect(await matchingPaymentReferenceIndexes(payment)).toEqual([
@@ -67,7 +67,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     ]);
   });
 
-  test("an untagged reference matches every provider's tagged spelling", async () => {
+  it("an untagged reference matches every provider's tagged spelling", async () => {
     const historical = { kind: "untagged", reference: "pi_ids" } as const;
 
     const indexes = await matchingPaymentReferenceIndexes(historical);
@@ -81,7 +81,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     ]);
   });
 
-  test("a row with no stored index gets one derived from its reference", async () => {
+  it("a row with no stored index gets one derived from its reference", async () => {
     const payment = taggedPaymentReference("pi_reindex", "square");
     const stored = await storePaymentReference(payment);
 
@@ -97,7 +97,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     expect(loaded).toEqual({ index: stored.index, payment });
   });
 
-  test("a stored index that names another reference is refused loudly", async () => {
+  it("a stored index that names another reference is refused loudly", async () => {
     const stored = await storePaymentReference(
       taggedPaymentReference("pi_real", "square"),
     );
@@ -116,7 +116,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     );
   });
 
-  test("an unreadable reference names the column it came from", async () => {
+  it("an unreadable reference names the column it came from", async () => {
     await expect(
       loadIndexedPaymentReference(
         {

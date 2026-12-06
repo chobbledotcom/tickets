@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import {
@@ -25,7 +25,7 @@ const writeCheckedEdge = (parentId: number, childIds: readonly number[]) =>
   );
 
 describeWithEnv("db > listing-parents > package check", { db: true }, () => {
-  test("refuses a child packaged after edge validation", async () => {
+  it("refuses a child packaged after edge validation", async () => {
     const { parent, child } = await parentAndChild();
     const packageGroup = await createTestGroup({
       isPackage: true,
@@ -41,7 +41,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("throws the package rule from the transaction writer", async () => {
+  it("throws the package rule from the transaction writer", async () => {
     const { parent, child } = await parentAndChild();
     const packageGroup = await createTestGroup({
       isPackage: true,
@@ -62,7 +62,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("replaces children when the package check allows the new edge", async () => {
+  it("replaces children when the package check allows the new edge", async () => {
     const { parent, child } = await parentAndChild();
     const replacement = await createTestListing({ name: "Replacement add-on" });
     await listingChildren.setIds(parent.id, [child.id]);
@@ -71,7 +71,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([replacement.id]);
   });
 
-  test("rolls back when a child endpoint was deleted before the tx", async () => {
+  it("rolls back when a child endpoint was deleted before the tx", async () => {
     const { parent, child } = await parentAndChild();
     await records.listings.delete(child.id);
 
@@ -81,7 +81,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects when the parent endpoint was deleted before the tx", async () => {
+  it("rejects when the parent endpoint was deleted before the tx", async () => {
     const child = await createTestListing({ name: "Orphaned child" });
     const parent = await createTestListing({ name: "Vanished parent" });
     await records.listings.delete(parent.id);
@@ -92,7 +92,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects when the parent became a child after validation", async () => {
+  it("rejects when the parent became a child after validation", async () => {
     const { parent, child } = await parentAndChild();
     const grandparent = await createTestListing({ name: "Outer parent" });
     await listingChildren.setIds(grandparent.id, [parent.id]);
@@ -103,7 +103,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects when a child gained children after validation", async () => {
+  it("rejects when a child gained children after validation", async () => {
     const { parent, child } = await parentAndChild();
     const grandchild = await createTestListing({ name: "Nested child" });
     await listingChildren.setIds(child.id, [grandchild.id]);
@@ -114,7 +114,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects edge fields changed after validation", async () => {
+  it("rejects edge fields changed after validation", async () => {
     const { parent, child } = await parentAndChild();
     await updateListing(child.id, { listingType: "daily" });
 
@@ -124,7 +124,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects an add-on activated after validation", async () => {
+  it("rejects an add-on activated after validation", async () => {
     const { parent, child } = await parentAndChild();
     await optInAddOnForListings("Child extra", [child.id]);
 

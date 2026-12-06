@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   SCANNER_WORDS,
@@ -52,7 +52,7 @@ describeWithEnv(
   "the manual check-in search at a scanner door",
   { db: true },
   () => {
-    test("finds people by part of their name, ignoring case, in name order", async () => {
+    it("finds people by part of their name, ignoring case, in name order", async () => {
       const app = await loggedIn();
       const listing = await createTestListing({ maxAttendees: 10 });
       const door = `/admin/listing/${listing.id}`;
@@ -81,7 +81,7 @@ describeWithEnv(
       });
     });
 
-    test("answers the door's own people who still owe tickets", async () => {
+    it("answers the door's own people who still owe tickets", async () => {
       const app = await loggedIn();
       const listing = await createTestListing({ maxAttendees: 10 });
       const other = await createTestListing({ maxAttendees: 10 });
@@ -127,7 +127,7 @@ describeWithEnv(
       });
     });
 
-    test("names the listing only on a door that spans several", async () => {
+    it("names the listing only on a door that spans several", async () => {
       const app = await loggedIn();
       const single = await createTestGroup({ name: "Single Barn" });
       const lone = await createTestListing({
@@ -155,7 +155,7 @@ describeWithEnv(
       });
     });
 
-    test("answers at most 20 people", async () => {
+    it("answers at most 20 people", async () => {
       const app = await loggedIn();
       const listing = await createTestListing({ maxAttendees: 100 });
       await seedFillerAttendees(listing.id, 21);
@@ -167,7 +167,7 @@ describeWithEnv(
       expect((body as { options: unknown[] }).options).toHaveLength(20);
     });
 
-    test("refuses a search shorter than two letters", async () => {
+    it("refuses a search shorter than two letters", async () => {
       const app = await loggedIn();
       const listing = await createTestListing();
       const door = `/admin/listing/${listing.id}`;
@@ -179,7 +179,7 @@ describeWithEnv(
       }
     });
 
-    test("sends the page's words once, each with the holes it fills", async () => {
+    it("sends the page's words once, each with the holes it fills", async () => {
       const app = await loggedIn();
       const listing = await createTestListing();
       const page = await app.get(`/admin/listing/${listing.id}/scanner`);
@@ -199,7 +199,7 @@ describeWithEnv(
       }
     });
 
-    test("answers private JSON under the site's policy", async () => {
+    it("answers private JSON under the site's policy", async () => {
       const app = await loggedIn();
       const listing = await createTestListing();
       const { headers } = await app.get(
@@ -208,7 +208,7 @@ describeWithEnv(
       expectPrivateJson(headers);
     });
 
-    test("names only the listings a person still owes, each with its day", async () => {
+    it("names only the listings a person still owes, each with its day", async () => {
       const app = await loggedIn();
       const group = await createTestGroup({ scanChecksInAllListings: true });
       const daily = {
@@ -253,7 +253,7 @@ describeWithEnv(
       });
     });
 
-    test("answers 404 for a No check-in listing", async () => {
+    it("answers 404 for a No check-in listing", async () => {
       const app = await loggedIn();
       const closed = await createTestListing({ purchaseOnly: true });
       const page = await app.get(
@@ -265,7 +265,7 @@ describeWithEnv(
       expect(JSON.parse(page.html)).toEqual({ status: "not_found" });
     });
 
-    test("answers 401 JSON without a scanner session", async () => {
+    it("answers 401 JSON without a scanner session", async () => {
       const app = createApp(inProcess);
       const response = await app.target(
         new Request("http://localhost/admin/listing/12/scan-search?q=ab", {

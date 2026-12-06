@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
@@ -38,11 +38,11 @@ const colourQuestion = (
 ];
 
 describe("renderQuestions", () => {
-  test("returns empty string for no questions", () => {
+  it("returns empty string for no questions", () => {
     expect(renderQuestions([]).toString()).toBe("");
   });
 
-  test("never builds the page lines when no question asks once for each listing", () => {
+  it("never builds the page lines when no question asks once for each listing", () => {
     const html = renderQuestions(colourQuestion(), undefined, () => {
       throw new Error("The page lines were built");
     }).toString();
@@ -50,7 +50,7 @@ describe("renderQuestions", () => {
     assertStringIncludes(html, "Favourite colour?");
   });
 
-  test("shows no field for a question that asks once for each listing when the page has no lines", () => {
+  it("shows no field for a question that asks once for each listing when the page has no lines", () => {
     const perListing = testQuestion({
       answerLevel: "listing",
       displayType: "free_text",
@@ -61,7 +61,7 @@ describe("renderQuestions", () => {
     expect(renderQuestions([perListing]).toString()).toBe("");
   });
 
-  test("renders radio buttons for each answer", () => {
+  it("renders radio buttons for each answer", () => {
     const html = renderQuestions(colourQuestion()).toString();
 
     expectIncludesAll(html, [
@@ -76,7 +76,7 @@ describe("renderQuestions", () => {
     ]);
   });
 
-  test("omits a choice question whose answers are all deactivated", () => {
+  it("omits a choice question whose answers are all deactivated", () => {
     const questions: QuestionWithAnswers[] = [
       testQuestion({
         answers: [
@@ -91,7 +91,7 @@ describe("renderQuestions", () => {
     expect(renderQuestions(questions).toString()).toBe("");
   });
 
-  test("omits deactivated answers from the public form", () => {
+  it("omits deactivated answers from the public form", () => {
     const questions: QuestionWithAnswers[] = [
       testQuestion({
         answers: [
@@ -117,7 +117,7 @@ describe("renderQuestions", () => {
     assert(!html.includes('value="11"'));
   });
 
-  test("renders select boxes when configured", () => {
+  it("renders select boxes when configured", () => {
     const html = renderQuestions(colourQuestion("select")).toString();
 
     // The question text labels the <select> via a wrapping <label>, so the
@@ -131,7 +131,7 @@ describe("renderQuestions", () => {
     assert(!html.includes('type="radio"'));
   });
 
-  test("renders a free-text input when configured", () => {
+  it("renders a free-text input when configured", () => {
     const questions: QuestionWithAnswers[] = [
       testQuestion({
         answers: [],
@@ -155,7 +155,7 @@ describe("renderQuestions", () => {
     assert(!html.includes('type="radio"'));
   });
 
-  test("restores a saved free-text answer from saved form data", async () => {
+  it("restores a saved free-text answer from saved form data", async () => {
     const html = await withRequestContext(() => {
       setSavedFormData(new FormParams({ question1: "Ada Lovelace" }));
       return renderQuestions([
@@ -171,7 +171,7 @@ describe("renderQuestions", () => {
     assertStringIncludes(html, 'value="Ada Lovelace"');
   });
 
-  test("restores selected select answers from saved form data", async () => {
+  it("restores selected select answers from saved form data", async () => {
     const html = await withRequestContext(() => {
       setSavedFormData(new FormParams({ question1: "11" }));
       return renderQuestions(colourQuestion("select")).toString();
@@ -181,13 +181,13 @@ describe("renderQuestions", () => {
     assert(!html.includes('<option selected value="10">Red</option>'));
   });
 
-  test("renders multiple questions", () => {
+  it("renders multiple questions", () => {
     const html = renderQuestions(twoRadioQuestions()).toString();
 
     expectIncludesAll(html, ['name="question1"', 'name="question2"']);
   });
 
-  test("escapes HTML in question and answer text", () => {
+  it("escapes HTML in question and answer text", () => {
     const questions: QuestionWithAnswers[] = [
       testQuestion({
         answers: [
@@ -205,7 +205,7 @@ describe("renderQuestions", () => {
     assert(!html.includes("<b>size</b>"));
   });
 
-  test("adds data-listing-ids when questionListingMap is provided", () => {
+  it("adds data-listing-ids when questionListingMap is provided", () => {
     const listingMap = new Map([
       [1, [100, 200]],
       [2, [200]],
@@ -219,7 +219,7 @@ describe("renderQuestions", () => {
     ]);
   });
 
-  test("omits data-listing-ids when no map provided", () => {
+  it("omits data-listing-ids when no map provided", () => {
     const questions: QuestionWithAnswers[] = [
       testQuestion({
         answers: [
@@ -236,7 +236,7 @@ describe("renderQuestions", () => {
     assert(!html.includes("data-listing-ids"));
   });
 
-  test("wraps simple question text in a label for free-text questions", () => {
+  it("wraps simple question text in a label for free-text questions", () => {
     const html = renderQuestions([
       testQuestion({
         answers: [],
@@ -250,7 +250,7 @@ describe("renderQuestions", () => {
     assert(!html.includes('<div class="prose">'));
   });
 
-  test("renders complex markdown as a prose div for free-text questions", () => {
+  it("renders complex markdown as a prose div for free-text questions", () => {
     const html = renderQuestions([
       testQuestion({
         answers: [],
@@ -269,14 +269,14 @@ describe("renderQuestions", () => {
     assert(!html.includes("**more**"));
   });
 
-  test("wraps simple question text in a label for select questions", () => {
+  it("wraps simple question text in a label for select questions", () => {
     const html = renderQuestions(colourQuestion("select")).toString();
 
     assertStringIncludes(html, '<label class="custom-question">');
     assert(!html.includes('<div class="prose">'));
   });
 
-  test("renders complex markdown as a prose div for select questions", () => {
+  it("renders complex markdown as a prose div for select questions", () => {
     const html = renderQuestions([
       testQuestion({
         answers: [
@@ -296,14 +296,14 @@ describe("renderQuestions", () => {
     ]);
   });
 
-  test("wraps simple question text in a legend for radio questions", () => {
+  it("wraps simple question text in a legend for radio questions", () => {
     const html = renderQuestions(colourQuestion()).toString();
 
     assertStringIncludes(html, "<legend>Favourite colour?</legend>");
     assert(!html.includes('<div class="prose">'));
   });
 
-  test("renders complex markdown as a prose div for radio questions", () => {
+  it("renders complex markdown as a prose div for radio questions", () => {
     const html = renderQuestions([
       testQuestion({
         answers: [

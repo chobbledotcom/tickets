@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectManualAddWebhook,
   stubWebhookFetch,
@@ -43,7 +43,7 @@ describeWithEnv(
 
     describe("a booking that owes its notifications", () => {
       for (const extra of [{}, { notifications: true }]) {
-        test(`owes its email and fires the listing webhook: ${JSON.stringify(extra)}`, async () => {
+        it(`owes its email and fires the listing webhook: ${JSON.stringify(extra)}`, async () => {
           const listing = await hookedListing();
           const created = await assertJson(
             createBooking(listing.id, { email: "buyer@example.com", ...extra }),
@@ -67,7 +67,7 @@ describeWithEnv(
     });
 
     describe("an imported booking, notifications: false", () => {
-      test("owes no email and fires no webhook", async () => {
+      it("owes no email and fires no webhook", async () => {
         const listing = await hookedListing();
         const created = await assertJson(
           createBooking(listing.id, { notifications: false }),
@@ -81,7 +81,7 @@ describeWithEnv(
         expect(fetchSpy.calls.length).toBe(0);
       });
 
-      test("a retry with the same ticketToken stays silent and unchanged", async () => {
+      it("a retry with the same ticketToken stays silent and unchanged", async () => {
         const listing = await hookedListing();
         const body = {
           lines: [{ listingId: listing.id, quantity: 1 }],
@@ -101,7 +101,7 @@ describeWithEnv(
 
     describe("a notifications value that is not true or false", () => {
       for (const value of ["no", 0, null, []]) {
-        test(`is refused: ${JSON.stringify(value)}`, async () => {
+        it(`is refused: ${JSON.stringify(value)}`, async () => {
           const listing = await hookedListing();
           await assertJson(
             createBooking(listing.id, { notifications: value }),

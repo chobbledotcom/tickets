@@ -4,7 +4,7 @@
 // names). fast-check runs each property with a fixed seed and run count, so
 // every run generates the same cases.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as fc from "fast-check";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
 
@@ -31,7 +31,7 @@ const UNSAFE_URLS = [
 ] as const;
 
 describe("isSafeServerFetchUrl properties", () => {
-  test("is total on arbitrary input", () => {
+  it("is total on arbitrary input", () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 200 }), (raw) => {
         expect(typeof isSafeServerFetchUrl(raw)).toBe("boolean");
@@ -40,7 +40,7 @@ describe("isSafeServerFetchUrl properties", () => {
     );
   });
 
-  test("accepts every https URL on a public dot domain", () => {
+  it("accepts every https URL on a public dot domain", () => {
     // The path generator stays inside the URL-safe character set: a raw `%`
     // or a control character would make the URL unparseable, and the
     // documented reject for syntactically invalid URLs is covered by the
@@ -57,7 +57,7 @@ describe("isSafeServerFetchUrl properties", () => {
     );
   });
 
-  test("rejects the documented unsafe classes", () => {
+  it("rejects the documented unsafe classes", () => {
     // Sampling a fixed list can miss an entry, so every documented reject
     // class is asserted on its own line.
     for (const raw of UNSAFE_URLS) {
@@ -65,7 +65,7 @@ describe("isSafeServerFetchUrl properties", () => {
     }
   });
 
-  test("never accepts a non-https scheme", () => {
+  it("never accepts a non-https scheme", () => {
     fc.assert(
       fc.property(
         publicDomain,

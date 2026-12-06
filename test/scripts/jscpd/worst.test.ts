@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ClonePair,
   describeWorstFamily,
@@ -39,7 +39,7 @@ const reportOf = (duplicates: unknown[]): unknown => ({
 });
 
 describe("readClonePairs", () => {
-  test("reads each duplicate's two places and its token count", () => {
+  it("reads each duplicate's two places and its token count", () => {
     const report = reportOf([
       {
         firstFile: { end: 9, name: "/r/a.ts", start: 3, startLoc: {} },
@@ -53,7 +53,7 @@ describe("readClonePairs", () => {
     ]);
   });
 
-  test("fails loudly on a duplicate without a token count", () => {
+  it("fails loudly on a duplicate without a token count", () => {
     const report = reportOf([
       {
         firstFile: { end: 9, name: "a.ts", start: 3 },
@@ -65,7 +65,7 @@ describe("readClonePairs", () => {
 });
 
 describe("pairsTouchingTree", () => {
-  test("keeps pairs with at least one side under the focused tree and drops src-only pairs", () => {
+  it("keeps pairs with at least one side under the focused tree and drops src-only pairs", () => {
     const srcOnly = link("/r/src/a.ts:1-5", "/r/src/b.ts:1-5");
     const crossTree = link("/r/src/a.ts:1-5", "/r/test/test-utils/x.ts:1-5");
     const inTree = link(
@@ -79,7 +79,7 @@ describe("pairsTouchingTree", () => {
 });
 
 describe("rankCloneFamilies", () => {
-  test("gives no family for a report without duplicates", () => {
+  it("gives no family for a report without duplicates", () => {
     expect(ranked()).toEqual([]);
   });
 
@@ -122,12 +122,12 @@ describe("rankCloneFamilies", () => {
   ];
 
   for (const { families, links, name } of familyCases) {
-    test(name, () => {
+    it(name, () => {
       expect(ranked(...links)).toEqual(families);
     });
   }
 
-  test("puts the most places first, then the most tokens", () => {
+  it("puts the most places first, then the most tokens", () => {
     expect(
       ranked(
         link("big.ts:1-9", "big2.ts:1-9", 90),
@@ -144,13 +144,13 @@ describe("rankCloneFamilies", () => {
 });
 
 describe("describeWorstFamily", () => {
-  test("says when a scan finds no duplication", () => {
+  it("says when a scan finds no duplication", () => {
     expect(describeWorstFamily("cfg/jscpd.json", [], "/r")).toEqual([
       "cfg/jscpd.json: no duplication found.",
     ]);
   });
 
-  test("names the worst family and each place under the root", () => {
+  it("names the worst family and each place under the root", () => {
     const families = rankCloneFamilies([
       link("/r/src/a.ts:3-9", "/elsewhere/b.ts:8-14", 41),
       link("/x.ts:1-2", "/y.ts:1-2", 20),
@@ -163,7 +163,7 @@ describe("describeWorstFamily", () => {
     ]);
   });
 
-  test("shows ten places and counts the rest", () => {
+  it("shows ten places and counts the rest", () => {
     const pairs = Array.from({ length: 11 }, (_, index) =>
       link("/r/hub.ts:1-5", `/r/f${index + 10}.ts:1-5`),
     );

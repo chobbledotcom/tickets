@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { scrapeReviews } from "#scripts/importers/reviews/scrape.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import {
@@ -13,7 +13,7 @@ import {
 } from "#test/scripts/importers/reviews/support.ts";
 
 describe("scraped review normalization", () => {
-  test("ignores Google place metadata but reports malformed review rows", async () => {
+  it("ignores Google place metadata but reports malformed review rows", async () => {
     using _requests = scrape([
       null,
       123,
@@ -56,7 +56,7 @@ describe("scraped review normalization", () => {
     ]);
   });
 
-  test("removes line indentation and trailing whitespace without enabling Markdown", async () => {
+  it("removes line indentation and trailing whitespace without enabling Markdown", async () => {
     using _requests = scrape([
       googleRow("literal", {
         text: "First line  \n  \t**Unhappy** ![logo](https://example.net/logo.png)\t \n\tLast line",
@@ -76,13 +76,13 @@ describe("scraped review normalization", () => {
     );
   });
 
-  test("refuses the Etsy provider in the shared scraper", async () => {
+  it("refuses the Etsy provider in the shared scraper", async () => {
     await expect(
       scrapeReviews(options("etsy"), { fetch, token }),
     ).rejects.toThrow("The Etsy reviews use their own scraper.");
   });
 
-  test("uses only valid Facebook story IDs and links them only with a valid page ID", async () => {
+  it("uses only valid Facebook story IDs and links them only with a valid page ID", async () => {
     using _requests = scrape([
       facebookRow({
         reviewId: "fallback",

@@ -2,7 +2,7 @@
  * members, and the delete that clears everything a group carries. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import {
   createExternalSourceLink,
@@ -69,7 +69,7 @@ const pricedBundle = async () => {
 };
 
 describeRecord(groupRecord, "Group", "Group name", () => {
-  test("creates a group and logs it with the group name", async () => {
+  it("creates a group and logs it with the group name", async () => {
     await expectWrittenAndLogged(
       groupRecord.create(await groupInput({ name: "Club" })),
       { name: "Club" },
@@ -78,7 +78,7 @@ describeRecord(groupRecord, "Group", "Group name", () => {
     expect(await listedNames(groupRecord)).toEqual(["Club"]);
   });
 
-  test("stores the package members an update carries", async () => {
+  it("stores the package members an update carries", async () => {
     const { group, member } = await pricedBundle();
 
     expect(await getTestPackagePrices(group.id)).toEqual(
@@ -86,7 +86,7 @@ describeRecord(groupRecord, "Group", "Group name", () => {
     );
   });
 
-  test("clears the package members when a group stops being a package", async () => {
+  it("clears the package members when a group stops being a package", async () => {
     const { group } = await pricedBundle();
 
     await groupRecord.update(
@@ -101,7 +101,7 @@ describeRecord(groupRecord, "Group", "Group name", () => {
     expect(await getTestPackagePrices(group.id)).toEqual(new Map());
   });
 
-  test("refuses to delete a hidden package with sold tickets", async () => {
+  it("refuses to delete a hidden package with sold tickets", async () => {
     const { group } = await createSoldPackageMember("Hidden sold", true);
 
     await expectRefused(
@@ -110,7 +110,7 @@ describeRecord(groupRecord, "Group", "Group name", () => {
     );
   });
 
-  test("deletes a group with every link, edge, note, and image use", async () => {
+  it("deletes a group with every link, edge, note, and image use", async () => {
     const group = await createTestGroup({ name: "Doomed" });
     const listing = await createTestListing({ groupId: group.id });
     const page = await createTestSitePage("edges");

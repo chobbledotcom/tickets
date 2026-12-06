@@ -2,12 +2,12 @@
 // schemas in the admin API table produce these field lists, so a body shape
 // change in the shared record modules must show up here.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { describeEntries } from "#cli/describe.ts";
 import { fieldsBody, testTable } from "#test-utils/cli-table.ts";
 
 describe("CLI describe body fields", () => {
-  test("describes the group and listing write bodies from their field lists", () => {
+  it("describes the group and listing write bodies from their field lists", () => {
     const doc = describeEntries(Object.entries(testTable));
 
     const groupFields = [

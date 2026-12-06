@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { Window } from "happy-dom";
 import { initMarkdownPreview } from "#src/ui/client/admin/markdown-preview.ts";
@@ -109,7 +109,7 @@ describe("the markdown preview", () => {
     await cleanup();
   });
 
-  test("adds a Preview link under each markdown field", () => {
+  it("adds a Preview link under each markdown field", () => {
     const window = page(FIELD);
     const link = linksIn(window)[0]!;
 
@@ -122,7 +122,7 @@ describe("the markdown preview", () => {
     );
   });
 
-  test("leaves a page with no markdown field alone", () => {
+  it("leaves a page with no markdown field alone", () => {
     // The page does not even carry the templates: the module must not look
     // for them when no field asks for a preview.
     const window = installDom("<p>Nothing to preview here</p>");
@@ -132,7 +132,7 @@ describe("the markdown preview", () => {
   });
 
   for (const name of ["open", "title", "empty", "failed", "loading"]) {
-    test(`rejects a template without its ${name} copy before any request`, () => {
+    it(`rejects a template without its ${name} copy before any request`, () => {
       const window = installDom(`${TEMPLATES}${FIELD}`);
       const template = requireElement<HTMLTemplateElement>(
         window.document,
@@ -146,7 +146,7 @@ describe("the markdown preview", () => {
     });
   }
 
-  test("moves the character counter into the footer, opposite the link", () => {
+  it("moves the character counter into the footer, opposite the link", () => {
     const window = page(
       `<div>${FIELD}<small class="char-counter">5 / 10</small></div>`,
     );
@@ -161,7 +161,7 @@ describe("the markdown preview", () => {
     );
   });
 
-  test("leaves a following element that is not a counter where it was", () => {
+  it("leaves a following element that is not a counter where it was", () => {
     const window = page(`<div>${FIELD}<span class="hint">Hint</span></div>`);
     const footer = footerIn(window);
 
@@ -171,7 +171,7 @@ describe("the markdown preview", () => {
     );
   });
 
-  test("shows the rendered preview in the field's own window", async () => {
+  it("shows the rendered preview in the field's own window", async () => {
     const { bodies, window } = await sentFrom(
       '<form action="/admin/site/home" method="post">' +
         '<input type="hidden" name="csrfToken" value="page-token">' +
@@ -193,12 +193,12 @@ describe("the markdown preview", () => {
     expect(sent.get("csrfToken")).toBe("page-token");
   });
 
-  test("sends no token when the field has no form", async () => {
+  it("sends no token when the field has no form", async () => {
     const { bodies } = await sentFrom(FIELD);
     expect(new URLSearchParams(bodies[0]!).get("csrfToken")).toBe("");
   });
 
-  test("says in the window why it cannot show the text", async () => {
+  it("says in the window why it cannot show the text", async () => {
     expect(await wordsAfter(new Response("   \n "))).toBe(
       "Nothing to preview.",
     );
@@ -208,7 +208,7 @@ describe("the markdown preview", () => {
     expect(await wordsAfter(new Error("offline"))).toBe("Preview failed.");
   });
 
-  test("raises one window per field, and fills it with the latest preview", async () => {
+  it("raises one window per field, and fills it with the latest preview", async () => {
     using _fetch = stubFetch(
       new Response("<p>First answer</p>"),
       new Response("<p>Second answer</p>"),
@@ -241,7 +241,7 @@ describe("the markdown preview", () => {
         '<textarea data-markdown-preview name="content:1">Three</textarea>',
     ],
   ] as const) {
-    test(`keeps separate windows for ${name}`, async () => {
+    it(`keeps separate windows for ${name}`, async () => {
       using _fetch = stubFetch((_url, init) => {
         const text = new URLSearchParams(String(init?.body)).get("content");
         return new Response(`<p>${text}</p>`);
@@ -279,7 +279,7 @@ describe("the markdown preview", () => {
     ["a refused request", new Response("no", { status: 500 })],
     ["a network failure", new Error("offline")],
   ] as const) {
-    test(`ignores an older request with ${name} that settles last`, async () => {
+    it(`ignores an older request with ${name} that settles last`, async () => {
       using pending = pendingPreviews();
       pending.second.resolve(new Response("<p>Latest answer</p>"));
       await preview(pending.window);
@@ -292,7 +292,7 @@ describe("the markdown preview", () => {
     });
   }
 
-  test("ignores an older response whose body arrives last", async () => {
+  it("ignores an older response whose body arrives last", async () => {
     const body = Promise.withResolvers<string>();
     const first = new Response();
     using _body = stub(first, "text", () => body.promise);
@@ -308,7 +308,7 @@ describe("the markdown preview", () => {
     expect(contentIn(pending.window).innerHTML).toBe("<p>Latest answer</p>");
   });
 
-  test("keeps the latest preview after a close and reopen", async () => {
+  it("keeps the latest preview after a close and reopen", async () => {
     using pending = pendingPreviews();
     requireElement<HTMLDialogElement>(pending.window.document, MODAL).close();
     pending.second.resolve(new Response("<p>Reopened answer</p>"));
@@ -320,7 +320,7 @@ describe("the markdown preview", () => {
     expect(contentIn(pending.window).innerHTML).toBe("<p>Reopened answer</p>");
   });
 
-  test("says when the response body cannot load", async () => {
+  it("says when the response body cannot load", async () => {
     const response = new Response();
     using _body = stub(response, "text", () =>
       Promise.reject(new Error("stream interrupted")),
@@ -329,7 +329,7 @@ describe("the markdown preview", () => {
     expect(await wordsAfter(response)).toBe("Preview failed.");
   });
 
-  test("keeps the loading note when an older request finishes first", async () => {
+  it("keeps the loading note when an older request finishes first", async () => {
     using pending = pendingPreviews();
     await preview(pending.window);
 
@@ -342,7 +342,7 @@ describe("the markdown preview", () => {
     expect(contentIn(pending.window).innerHTML).toBe("<p>Latest answer</p>");
   });
 
-  test("lets different fields finish in either order", async () => {
+  it("lets different fields finish in either order", async () => {
     using pending = pendingPreviews(FIELD + FIELD);
     linksIn(pending.window)[1]!.click();
 
@@ -357,7 +357,7 @@ describe("the markdown preview", () => {
     ).toEqual(["First field", "Second field"]);
   });
 
-  test("opens a separate window for each field", async () => {
+  it("opens a separate window for each field", async () => {
     using _fetch = stubFetch(new Response("<p>Answer</p>"));
     const window = page(
       '<textarea data-markdown-preview name="description">One</textarea>' +

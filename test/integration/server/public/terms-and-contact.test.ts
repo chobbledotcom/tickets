@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { feedDiscoveryTag } from "#templates/public/shared.tsx";
@@ -14,12 +14,12 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("GET /terms", () => {
-      test("redirects to admin when public site is disabled", async () => {
+      it("redirects to admin when public site is disabled", async () => {
         const response = await handleRequest(mockRequest("/terms"));
         expectRedirect(response, /^\/admin\/login$/);
       });
 
-      test("shows terms page when enabled", async () => {
+      it("shows terms page when enabled", async () => {
         await enablePublicSite();
         await settings.update.terms("Our terms and conditions.");
         const html = await assertPublicHtml(
@@ -31,13 +31,13 @@ describeWithEnv(
         assert(!html.includes('href="/admin/login"'));
       });
 
-      test("returns 404 when terms not configured", async () => {
+      it("returns 404 when terms not configured", async () => {
         await enablePublicSite();
         const response = await handleRequest(mockRequest("/terms"));
         expect(response.status).toBe(404);
       });
 
-      test("includes RSS and ICS feed discovery tags", async () => {
+      it("includes RSS and ICS feed discovery tags", async () => {
         await enablePublicSite();
         await settings.update.terms("Some terms");
         await assertPublicHtml(
@@ -57,12 +57,12 @@ describeWithEnv(
     });
 
     describe("GET /contact", () => {
-      test("redirects to admin when public site is disabled", async () => {
+      it("redirects to admin when public site is disabled", async () => {
         const response = await handleRequest(mockRequest("/contact"));
         expectRedirect(response, /^\/admin\/login$/);
       });
 
-      test("shows contact page when enabled", async () => {
+      it("shows contact page when enabled", async () => {
         await enablePublicSite();
         await settings.update.contactPageText("Get in touch with us");
         const html = await assertPublicHtml(
@@ -74,13 +74,13 @@ describeWithEnv(
         assert(!html.includes('href="/admin/login"'));
       });
 
-      test("returns 404 when contact text not configured", async () => {
+      it("returns 404 when contact text not configured", async () => {
         await enablePublicSite();
         const response = await handleRequest(mockRequest("/contact"));
         expect(response.status).toBe(404);
       });
 
-      test("renders markdown paragraphs in contact text", async () => {
+      it("renders markdown paragraphs in contact text", async () => {
         await enablePublicSite();
         await settings.update.contactPageText(
           "Phone: 123\n\nAddress: 1 High Street",
@@ -92,14 +92,14 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for non-GET requests to /contact", async () => {
+      it("returns 404 for non-GET requests to /contact", async () => {
         const response = await handleRequest(
           mockFormRequest("/contact", { name: "Test" }),
         );
         expect(response.status).toBe(404);
       });
 
-      test("includes RSS and ICS feed discovery tags", async () => {
+      it("includes RSS and ICS feed discovery tags", async () => {
         await enablePublicSite();
         await settings.update.contactPageText("Contact us");
         await assertPublicHtml(
@@ -119,14 +119,14 @@ describeWithEnv(
     });
 
     describe("non-GET/POST requests to public pages", () => {
-      test("returns 404 for POST to /terms", async () => {
+      it("returns 404 for POST to /terms", async () => {
         const response = await handleRequest(
           mockFormRequest("/terms", { name: "Test" }),
         );
         expect(response.status).toBe(404);
       });
 
-      test("returns 404 for PUT to /listings", async () => {
+      it("returns 404 for PUT to /listings", async () => {
         const response = await handleRequest(
           mockRequest("/listings", { method: "PUT" }),
         );

@@ -2,7 +2,7 @@
 // page (groups.ts). Kept in the mutation gate's changed set so groups.ts's
 // whole-file mutants meet their real covering tests.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { groups } from "#db/groups.ts";
@@ -42,7 +42,7 @@ const postGroupAs = async (cookie: string, name: string): Promise<Response> =>
 
 describeWithEnv("Admin API - Groups", { db: true }, () => {
   describe("POST /api/admin/groups", () => {
-    test("creates group with name only", async () => {
+    it("creates group with name only", async () => {
       await createGroup({ name: "New Group" }, (group) => {
         expect(group.name).toBe("New Group");
         expect(group.id).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
     // Role parity with the group pages: the new-group page admits content
     // admins (owner, manager, editor — areas-a-l.ts "groups"), so an editor
     // creates through the API too, and a role below content is refused.
-    test("admits an editor cookie session", async () => {
+    it("admits an editor cookie session", async () => {
       const editor = await createTestEditorSession();
       await assertJson(
         postGroupAs(editor.cookie, "Editor Made Group"),
@@ -66,7 +66,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("refuses an agent with 403 and creates nothing", async () => {
+    it("refuses an agent with 403 and creates nothing", async () => {
       const agent = await createTestAgentSession();
       const response = await postGroupAs(agent.cookie, "Agent Made Group");
       expect(response.status).toBe(403);
@@ -74,7 +74,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect(all.map((g) => g.name)).not.toContain("Agent Made Group");
     });
 
-    test("returns 400 when the name is longer than 250 characters", async () => {
+    it("returns 400 when the name is longer than 250 characters", async () => {
       // A concealed package order carries the group's name on Square's line
       // items, so a name past the catalog length must be refused, not stored.
       await expectApiError(
@@ -85,7 +85,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       await createGroup({ name: "G".repeat(250) });
     });
 
-    test("still creates when the read-back replica lags the just-committed write", async () => {
+    it("still creates when the read-back replica lags the just-committed write", async () => {
       // Regression (JSON API, shared crud write-back): after committing the row in
       // a transaction on the primary, the API read it back with a plain "read"-mode
       // plain read, which Turso can serve from a replica lagging the commit —
@@ -105,7 +105,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       });
     });
 
-    test("creates group with all fields", async () => {
+    it("creates group with all fields", async () => {
       await createGroup(
         {
           description: "Full group description",
@@ -122,33 +122,33 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("creates a group with an explicit zero capacity", async () => {
+    it("creates a group with an explicit zero capacity", async () => {
       await createGroup(
         { max_attendees: 0, name: "Unlimited Group" },
         (group) => expect(group.max_attendees).toBe(0),
       );
     });
 
-    test("creates group without description defaults to empty string", async () => {
+    it("creates group without description defaults to empty string", async () => {
       await createGroup({ name: "No Desc" }, (group) =>
         expect(group.description).toBe(""),
       );
     });
 
-    test("creates group with hidden flag", async () => {
+    it("creates group with hidden flag", async () => {
       await createGroup({ hidden: true, name: "Hidden Group" }, (group) => {
         expect(group.name).toBe("Hidden Group");
         expect(group.hidden).toBe(true);
       });
     });
 
-    test("creates group without hidden flag by default", async () => {
+    it("creates group without hidden flag by default", async () => {
       await createGroup({ name: "Visible Group" }, (group) =>
         expect(group.hidden).toBe(false),
       );
     });
 
-    test("rejects malformed catalog fields", async () => {
+    it("rejects malformed catalog fields", async () => {
       for (const { body, error } of [
         {
           body: { max_attendees: "10", name: "Bad capacity type" },
@@ -167,7 +167,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       }
     });
 
-    test("returns error when name is missing", async () => {
+    it("returns error when name is missing", async () => {
       await expectApiError(
         postGroup({ max_attendees: 10 }),
         400,
@@ -175,7 +175,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("rejects a group name already used by another group", async () => {
+    it("rejects a group name already used by another group", async () => {
       await createGroup({ name: "Unique API Group" });
       await expectApiError(
         postGroup({ name: "Unique API Group" }),
@@ -184,7 +184,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("auto-generates unique slug", async () => {
+    it("auto-generates unique slug", async () => {
       const result1 = await createGroup({ name: "Slug Test 1" });
       const result2 = await createGroup({ name: "Slug Test 2" });
       expect(result1.slug).toMatch(/^[0-9a-h]{5}$/);

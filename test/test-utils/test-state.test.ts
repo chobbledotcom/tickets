@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { tempDir } from "#test-utils/files.ts";
 import {
@@ -11,7 +11,7 @@ import {
 } from "#test-utils/test-state.ts";
 
 describe("test-state", () => {
-  test("writeTestState builds a golden DB and a replayable setup state", async () => {
+  it("writeTestState builds a golden DB and a replayable setup state", async () => {
     const temp = tempDir({ prefix: "tickets-test-state-test-" });
     const dir = temp.path;
     try {
@@ -37,7 +37,7 @@ describe("test-state", () => {
     }
   });
 
-  test("invalidateTestDbCache pins the next fixture to the real ceremony", async () => {
+  it("invalidateTestDbCache pins the next fixture to the real ceremony", async () => {
     await createTestDb();
     try {
       invalidateTestDbCache();

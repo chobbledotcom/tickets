@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
 import {
   findBuiltSiteById,
@@ -15,7 +15,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 
 describeWithEnv("built-site scheduler keys", { db: true }, () => {
-  test("stores the active key only inside encrypted site data", async () => {
+  it("stores the active key only inside encrypted site data", async () => {
     const row = await insertBuiltSite(
       "Child",
       "child.example.test",
@@ -39,13 +39,13 @@ describeWithEnv("built-site scheduler keys", { db: true }, () => {
     );
   });
 
-  test("fails loudly when the built site does not exist", async () => {
+  it("fails loudly when the built site does not exist", async () => {
     await expect(ensureBuiltSiteSchedulerKey(999_999)).rejects.toThrow(
       "Built site not found",
     );
   });
 
-  test("creates one active key across concurrent provisioning", async () => {
+  it("creates one active key across concurrent provisioning", async () => {
     const site = await insertBuiltSite("Child", "child.example.test");
 
     const [first, second] = await Promise.all([
@@ -58,7 +58,7 @@ describeWithEnv("built-site scheduler keys", { db: true }, () => {
     expect((await findBuiltSiteById(site.id))?.scheduledTaskKey).toBe(first);
   });
 
-  test("keeps an edit and concurrent key provisioning", async () => {
+  it("keeps an edit and concurrent key provisioning", async () => {
     const site = await insertBuiltSite("Child", "child.example.test");
 
     await Promise.all([
@@ -71,7 +71,7 @@ describeWithEnv("built-site scheduler keys", { db: true }, () => {
     expect(isScheduledTaskKey(updated?.scheduledTaskKey ?? "")).toBe(true);
   });
 
-  test("keeps renewal state and concurrent key provisioning", async () => {
+  it("keeps renewal state and concurrent key provisioning", async () => {
     const site = await insertBuiltSite("Child", "child.example.test");
 
     await Promise.all([

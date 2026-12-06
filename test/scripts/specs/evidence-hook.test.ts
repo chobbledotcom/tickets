@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   enforceTransactionRoundTripGuard,
@@ -32,11 +32,11 @@ const hook = {
 };
 
 describe("Cucumber evidence hook", () => {
-  test("allows the browser capture two minutes to finish", () => {
+  it("allows the browser capture two minutes to finish", () => {
     expect(EVIDENCE_HOOK_TIMEOUT_MS).toBe(120_000);
   });
 
-  test("does not load browser capture outside evidence mode", async () => {
+  it("does not load browser capture outside evidence mode", async () => {
     let loads = 0;
     await captureScenarioEvidence(world, hook, undefined, async () => {
       loads++;
@@ -46,7 +46,7 @@ describe("Cucumber evidence hook", () => {
     expect(loads).toBe(0);
   });
 
-  test("loads and runs capture in evidence mode", async () => {
+  it("loads and runs capture in evidence mode", async () => {
     const calls: unknown[] = [];
     await captureScenarioEvidence(world, hook, "1", () =>
       Promise.resolve((receivedWorld, receivedHook) => {
@@ -88,15 +88,19 @@ describe("Cucumber evidence hook restores the N+1 guard after capture", () => {
   beforeEach(() => setN1GuardNotifyOnly(null));
   afterEach(() => setN1GuardNotifyOnly(null));
 
-  test("enables notify-only mode for every capture", async () => {
+  it("enables notify-only mode for every capture", async () => {
     using _consoleError = stub(console, "error");
     const loadCapture = () => Promise.resolve(expectGuardAllowsN1Violation);
 
-    await captureScenarioEvidence(world, hook, "1", loadCapture);
-    await captureScenarioEvidence(world, hook, "1", loadCapture);
+    expect(await captureScenarioEvidence(world, hook, "1", loadCapture)).toBe(
+      undefined,
+    );
+    expect(await captureScenarioEvidence(world, hook, "1", loadCapture)).toBe(
+      undefined,
+    );
   });
 
-  test("restores the default throw mode after a successful capture", async () => {
+  it("restores the default throw mode after a successful capture", async () => {
     await captureScenarioEvidence(world, hook, "1", () =>
       Promise.resolve(() => Promise.resolve()),
     );
@@ -104,7 +108,7 @@ describe("Cucumber evidence hook restores the N+1 guard after capture", () => {
     await expectGuardThrowsOnN1Violation();
   });
 
-  test("restores the default throw mode even when the capture itself throws", async () => {
+  it("restores the default throw mode even when the capture itself throws", async () => {
     await expect(
       captureScenarioEvidence(world, hook, "1", () =>
         Promise.resolve(() => Promise.reject(new Error("capture boom"))),

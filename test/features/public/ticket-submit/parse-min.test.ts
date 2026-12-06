@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { validateFormState } from "#routes/public/ticket-submit/parse.ts";
@@ -39,7 +39,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
         minQuantity: 3,
       });
 
-    test("refuses a posted quantity below the minimum on an offered row", async () => {
+    it("refuses a posted quantity below the minimum on an offered row", async () => {
       const listing = await makeMinimumListing();
       const ctx = await ticketContext([listing.id]);
 
@@ -52,7 +52,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
       ).toBe(bookingError.minimum(listing.name, listing.minQuantity));
     });
 
-    test("accepts a quantity of exactly the minimum", async () => {
+    it("accepts a quantity of exactly the minimum", async () => {
       const listing = await makeMinimumListing();
       const ctx = await ticketContext([listing.id]);
 
@@ -65,7 +65,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
       ).toBe(null);
     });
 
-    test("accepts a quantity of zero", async () => {
+    it("accepts a quantity of zero", async () => {
       const listing = await makeMinimumListing();
       const ctx = await ticketContext([listing.id]);
 
@@ -78,7 +78,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
       ).toBe(null);
     });
 
-    test("a sold-out row's posted quantity is skipped, below or above the minimum", async () => {
+    it("a sold-out row's posted quantity is skipped, below or above the minimum", async () => {
       const listing = await makeMinimumListing();
       const spare = await createTestListing({ maxAttendees: 5 });
       const ctx = await ticketContext([listing.id, spare.id]);
@@ -107,7 +107,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
       ).toBe(null);
     });
 
-    test("a closed row refuses with the closed message, not the minimum one", async () => {
+    it("a closed row refuses with the closed message, not the minimum one", async () => {
       const listing = await makeMinimumListing();
       const spare = await createTestListing({ maxAttendees: 5 });
       const ctx = await ticketContext([listing.id, spare.id]);
@@ -139,7 +139,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
       return { ctx: await ticketContext([member.id], group), group, member };
     };
 
-    test("names the package, not its member, for a hidden package's minimum", async () => {
+    it("names the package, not its member, for a hidden package's minimum", async () => {
       // A concealed member's name must not reach the buyer: the refusal uses
       // the package's own name as the stand-in, as every other booking error
       // does.
@@ -162,7 +162,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
       ).toBe(null);
     });
 
-    test("a package member without a stored quantity counts one per package", async () => {
+    it("a package member without a stored quantity counts one per package", async () => {
       // The stored member quantities can lack a member (a member added
       // before the quantity column existed), so the fold defaults that
       // member to one unit per package, the same way the page select does.

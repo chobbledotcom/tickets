@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   incomeLedgerText,
   totalIncomeEarnedMinor,
@@ -23,18 +23,18 @@ const sessionWithLedger = (count: number, text: string) => ({
 });
 
 describe("incomeLedgerText", () => {
-  test("returns null when the ledger section does not render", async () => {
+  it("returns null when the ledger section does not render", async () => {
     expect(await incomeLedgerText(sessionWithLedger(0, ""))).toBeNull();
   });
 
-  test("returns the ledger's text when the section renders", async () => {
+  it("returns the ledger's text when the section renders", async () => {
     const ledger = "Gross sales £10.00\nTotal income earned £9.00";
     expect(await incomeLedgerText(sessionWithLedger(1, ledger))).toBe(ledger);
   });
 });
 
 describe("totalIncomeEarnedMinor", () => {
-  test("reads the labelled row, in minor units", () => {
+  it("reads the labelled row, in minor units", () => {
     expect(
       totalIncomeEarnedMinor(
         "Gross sales £10.00\nTotal income earned £9.00\nRefunds £1.00",
@@ -42,21 +42,21 @@ describe("totalIncomeEarnedMinor", () => {
     ).toBe(900);
   });
 
-  test("keeps a negative earned figure", () => {
+  it("keeps a negative earned figure", () => {
     expect(totalIncomeEarnedMinor("Total income earned −£9.00")).toBe(-900);
   });
 
-  test("returns null when the ledger carries no such row", () => {
+  it("returns null when the ledger carries no such row", () => {
     expect(
       totalIncomeEarnedMinor("Gross sales £10.00\nRefunds £1.00"),
     ).toBeNull();
   });
 
-  test("returns null when the labelled row carries no amount", () => {
+  it("returns null when the labelled row carries no amount", () => {
     expect(totalIncomeEarnedMinor("Total income earned")).toBeNull();
   });
 
-  test("returns null when the row's remainder is not an amount", () => {
+  it("returns null when the row's remainder is not an amount", () => {
     expect(totalIncomeEarnedMinor("Total income earned £9.0.0")).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
@@ -50,7 +50,7 @@ const rideTail = async (
 };
 
 describeWithEnv("paid booking answer saves", { db: true }, () => {
-  test("saves a choice answer missing from the paid-order snapshot", async () => {
+  it("saves a choice answer missing from the paid-order snapshot", async () => {
     const entry = await bookedEntry();
     const { answerId, questionId } = await createQuestionWithAnswer();
     const saved = await rideTail(entry, {
@@ -61,7 +61,7 @@ describeWithEnv("paid booking answer saves", { db: true }, () => {
     ]);
   });
 
-  test("saves a text answer missing from the paid-order snapshot", async () => {
+  it("saves a text answer missing from the paid-order snapshot", async () => {
     const entry = await bookedEntry();
     const question = await records.questions.insert({
       displayType: "free_text",
@@ -96,7 +96,7 @@ describeWithEnv("paid booking answers at booking", { db: true }, () => {
       )
     ).rows;
 
-  test("records the chosen answer as the answer at booking", async () => {
+  it("records the chosen answer as the answer at booking", async () => {
     const entry = await bookedEntry();
     const { answerId, questionId } = await createQuestionWithAnswer([
       entry.listing.id,
@@ -109,7 +109,7 @@ describeWithEnv("paid booking answers at booking", { db: true }, () => {
     ]);
   });
 
-  test("records the asked questions of an order that answered none", async () => {
+  it("records the asked questions of an order that answered none", async () => {
     const entry = await bookedEntry();
     const { questionId } = await createQuestionWithAnswer([entry.listing.id]);
     await rideTail(entry, {});

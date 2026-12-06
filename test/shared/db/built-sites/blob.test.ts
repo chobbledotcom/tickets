@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   blobToSiteFields,
   buildSiteDataBlobFromInput,
@@ -7,7 +7,7 @@ import {
 } from "#db/built-sites/blob.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 
-test("builds and parses every current site-data field", () => {
+it("builds and parses every current site-data field", () => {
   expect(
     parseSiteDataBlob(
       buildSiteDataBlobFromInput({
@@ -36,7 +36,7 @@ test("builds and parses every current site-data field", () => {
   });
 });
 
-test("omits empty optional fields and supplies required defaults", () => {
+it("omits empty optional fields and supplies required defaults", () => {
   expect(parseSiteDataBlob(buildSiteDataBlobFromInput({}))).toEqual({
     dp: "bunny",
     hp: "bunny",
@@ -46,7 +46,7 @@ test("omits empty optional fields and supplies required defaults", () => {
   });
 });
 
-test("parses legacy blobs without current optional fields", () => {
+it("parses legacy blobs without current optional fields", () => {
   expect(
     parseSiteDataBlob(
       JSON.stringify({ n: "Legacy", u: "legacy.example", v: 1 }),
@@ -54,13 +54,13 @@ test("parses legacy blobs without current optional fields", () => {
   ).toEqual({ n: "Legacy", u: "legacy.example", v: 1 });
 });
 
-test("treats an unversioned legacy blob as version 1", () => {
+it("treats an unversioned legacy blob as version 1", () => {
   expect(
     parseSiteDataBlob(JSON.stringify({ n: "Legacy", u: "legacy.example" })),
   ).toEqual({ n: "Legacy", u: "legacy.example", v: 1 });
 });
 
-test("turns a legacy blob into every site field default", () => {
+it("turns a legacy blob into every site field default", () => {
   expect(
     blobToSiteFields({
       n: "Legacy",
@@ -81,13 +81,13 @@ test("turns a legacy blob into every site field default", () => {
   });
 });
 
-test("rejects invalid scheduled keys while building the blob", () => {
+it("rejects invalid scheduled keys while building the blob", () => {
   expect(() =>
     buildSiteDataBlobFromInput({ scheduledTaskKey: "invalid" }),
   ).toThrow("Invalid value for stored JSON in built_sites.site_data");
 });
 
-test("rejects malformed and unknown stored fields", () => {
+it("rejects malformed and unknown stored fields", () => {
   expect(() => parseSiteDataBlob("{")).toThrow(
     "Invalid stored JSON in built_sites.site_data",
   );
@@ -103,7 +103,7 @@ test("rejects malformed and unknown stored fields", () => {
   ).toThrow("Invalid stored JSON in built_sites.site_data");
 });
 
-test("rejects invalid site data before serialization", () => {
+it("rejects invalid site data before serialization", () => {
   expect(() =>
     buildSiteDataBlobFromInput({ hostingProvider: "invalid" as never }),
   ).toThrow("Invalid value for stored JSON in built_sites.site_data");

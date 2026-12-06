@@ -9,7 +9,7 @@
 
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { createGlobalStash } from "#test-utils/happy-dom.ts";
 
@@ -106,7 +106,7 @@ describe("the scanner service worker's stored assets", () => {
     );
   };
 
-  test("serves the network's fresh copy online and replaces the store", async () => {
+  it("serves the network's fresh copy online and replaces the store", async () => {
     const answered = await fireSeededScannerFetch(new Response("fresh"));
 
     // The online door reads the new build at once, though the request carried
@@ -120,7 +120,7 @@ describe("the scanner service worker's stored assets", () => {
     expect(await cache.entries.get("/scanner.js")?.text()).toBe("fresh");
   });
 
-  test("serves the stored copy when the network is down", async () => {
+  it("serves the stored copy when the network is down", async () => {
     const answered = await fireSeededScannerFetch(new Error("offline"));
 
     // The offline door reads the stored copy, though the request carried the
@@ -129,7 +129,7 @@ describe("the scanner service worker's stored assets", () => {
     expect(await answered?.text()).toBe("stored");
   });
 
-  test("keeps a deploy's error page out of the store", async () => {
+  it("keeps a deploy's error page out of the store", async () => {
     using _fetch = stubFetch(new Response("boom", { status: 500 }));
 
     const answered = await fireFetch("/style.css");
@@ -139,7 +139,7 @@ describe("the scanner service worker's stored assets", () => {
     expect([...cache.entries.keys()]).toEqual([]);
   });
 
-  test("answers 503 when nothing is stored and the network is down", async () => {
+  it("answers 503 when nothing is stored and the network is down", async () => {
     using _fetch = stubFetch(new Error("offline"));
 
     const answered = await fireFetch("/scanner.js");
@@ -150,7 +150,7 @@ describe("the scanner service worker's stored assets", () => {
     expect([...cache.entries.keys()]).toEqual([]);
   });
 
-  test("stores a first good answer under the bare pathname", async () => {
+  it("stores a first good answer under the bare pathname", async () => {
     using _fetch = stubFetch(new Response("first-body"));
 
     const answered = await fireFetch("/style.css?ts=1");
@@ -159,7 +159,7 @@ describe("the scanner service worker's stored assets", () => {
     expect([...cache.entries.keys()]).toEqual(["/style.css"]);
   });
 
-  test("keeps the fresh answer when the store rejects the write", async () => {
+  it("keeps the fresh answer when the store rejects the write", async () => {
     using _fetch = stubFetch(new Response("fresh"));
 
     const answered = await fireFetch("/scanner.js", (store) => {
@@ -207,7 +207,7 @@ describe("the scanner service worker's lifecycle", () => {
     return { event, state };
   };
 
-  test("precaches both assets past the HTTP cache and skips waiting", async () => {
+  it("precaches both assets past the HTTP cache and skips waiting", async () => {
     const requested: [string, string | undefined][] = [];
     using _fetch = stubFetch((url, init) => {
       requested.push([url, init?.cache]);
@@ -230,7 +230,7 @@ describe("the scanner service worker's lifecycle", () => {
     expect(state.skipped).toBe(1);
   });
 
-  test("fails the install when a precache fetch misses", async () => {
+  it("fails the install when a precache fetch misses", async () => {
     using _fetch = stubFetch(new Response("boom", { status: 500 }));
 
     const { event } = fireLifecycle("install");
@@ -243,7 +243,7 @@ describe("the scanner service worker's lifecycle", () => {
     expect([...cache.entries.keys()]).toEqual([]);
   });
 
-  test("clears the scanner's own old caches and claims the open pages", async () => {
+  it("clears the scanner's own old caches and claims the open pages", async () => {
     const deleted: string[] = [];
     const { event, state } = fireLifecycle("activate", {
       delete: async (name: string) => {
@@ -303,7 +303,7 @@ describe("the scanner service worker's fetch boundaries", () => {
     return answered;
   };
 
-  test("answers an offline scanner navigation with the offline notice", async () => {
+  it("answers an offline scanner navigation with the offline notice", async () => {
     using _fetch = stubFetch(new Error("offline"));
 
     const answered = await fireRequest("/admin/scanner", { mode: "navigate" });
@@ -320,7 +320,7 @@ describe("the scanner service worker's fetch boundaries", () => {
     assertStringIncludes(answeredType, "text/html");
   });
 
-  test("passes an online scanner navigation through untouched", async () => {
+  it("passes an online scanner navigation through untouched", async () => {
     using _fetch = stubFetch(new Response("<html>door</html>"));
 
     const answered = await fireRequest("/admin/listing/7/scanner", {
@@ -331,18 +331,18 @@ describe("the scanner service worker's fetch boundaries", () => {
     expect(await answered?.text()).toBe("<html>door</html>");
   });
 
-  test("leaves a scan post alone", async () => {
+  it("leaves a scan post alone", async () => {
     // The scan POST carries live door state. The worker never answers it.
     expect(answersRequest("/admin/scan", { method: "POST" })).toBe(false);
   });
 
-  test("leaves a navigation the scanner does not own alone", async () => {
+  it("leaves a navigation the scanner does not own alone", async () => {
     expect(answersRequest("/admin/dashboard", { mode: "navigate" })).toBe(
       false,
     );
   });
 
-  test("leaves a GET that is not a stored asset alone", async () => {
+  it("leaves a GET that is not a stored asset alone", async () => {
     expect(answersRequest("/admin.js")).toBe(false);
   });
 });

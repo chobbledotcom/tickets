@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   expectCapturedItemPriced,
   stubCheckout,
@@ -34,7 +34,7 @@ describeWithEnv(
   "server > parents booking — JSON API paid booking",
   { db: true, triggers: true },
   () => {
-    test("a paid API parent booking with a parent customPrice charges that price", async () => {
+    it("a paid API parent booking with a parent customPrice charges that price", async () => {
       await enablePublicApi();
       // The PARENT is pay-more; the request's `customPrice` must be parsed and
       // folded onto the parent line, so the checkout item is charged at the
@@ -53,7 +53,7 @@ describeWithEnv(
       }
     });
 
-    test("an API parent booking rejects an out-of-range parent customPrice", async () => {
+    it("an API parent booking rejects an out-of-range parent customPrice", async () => {
       await enablePublicApi();
       // The pay-more parent's submitted price exceeds its max_price, so the
       // parent custom-price parse fails and the booking is rejected with a 400 —
@@ -63,7 +63,7 @@ describeWithEnv(
       expect(res.status).toBe(400);
     });
 
-    test("a paid API parent booking carries the folded dayCount for a customisable child", async () => {
+    it("a paid API parent booking carries the folded dayCount for a customisable child", async () => {
       await enablePublicApi();
       // The parent is a FIXED 3-day daily listing (not customisable, so bookable
       // through the API), and its child is customisable. Folding the child flips
@@ -90,7 +90,7 @@ describeWithEnv(
       }
     });
 
-    test("a paid API parent booking for a sold-out folded order returns 409", async () => {
+    it("a paid API parent booking for a sold-out folded order returns 409", async () => {
       await enablePublicApi();
       // The paid path must run the folded checkAvailability preflight before
       // creating the session. A 1-capacity daily child passes the date-LESS fold

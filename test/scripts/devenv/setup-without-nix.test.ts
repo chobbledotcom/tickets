@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -43,7 +43,7 @@ const pinned = async (file: string, pattern: RegExp): Promise<string> => {
 };
 
 describe("setup-without-nix.sh", () => {
-  test("prints the versions that the pin files hold", async () => {
+  it("prints the versions that the pin files hold", async () => {
     const deno = await pinned("devenv.nix", /denoVersion = "([^"]+)"/);
     const biome = await pinned(
       "biome.json",
@@ -60,7 +60,7 @@ describe("setup-without-nix.sh", () => {
     );
   });
 
-  test("stops and names the file when a pin is missing", async () => {
+  it("stops and names the file when a pin is missing", async () => {
     const empty = await Deno.makeTempDir({ prefix: "setup-pins-" });
     try {
       const result = await runScript(["--print-pins"], { TICKETS_ROOT: empty });
@@ -71,7 +71,7 @@ describe("setup-without-nix.sh", () => {
     }
   });
 
-  test("refuses an argument that it does not know", async () => {
+  it("refuses an argument that it does not know", async () => {
     const result = await runScript(["--install-everything"]);
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -26,7 +26,7 @@ describeAdminSettings(() => {
       setDemoModeForTest(false);
     });
 
-    test("refuses configuration in demo mode", async () => {
+    it("refuses configuration in demo mode", async () => {
       setDemoModeForTest(true);
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_123",
@@ -39,7 +39,7 @@ describeAdminSettings(() => {
       expect(settings.square.locationId).toBe("");
     });
 
-    test("rejects missing square access token", async () => {
+    it("rejects missing square access token", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "",
         squareLocationId: "L_test_123",
@@ -48,7 +48,7 @@ describeAdminSettings(() => {
       expectFlash(response, expect.stringContaining("required"), false);
     });
 
-    test("rejects missing location ID", async () => {
+    it("rejects missing location ID", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_123",
         squareLocationId: "",
@@ -57,7 +57,7 @@ describeAdminSettings(() => {
       expectFlash(response, expect.stringContaining("required"), false);
     });
 
-    test("updates Square credentials successfully", async () => {
+    it("updates Square credentials successfully", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_new",
         squareLocationId: "L_test_456",
@@ -73,7 +73,7 @@ describeAdminSettings(() => {
       expect(redirectFormId(response)).toBe("settings-square");
     });
 
-    test("persists production mode when the sandbox checkbox is omitted", async () => {
+    it("persists production mode when the sandbox checkbox is omitted", async () => {
       await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_new",
         squareLocationId: "L_test_456",
@@ -83,7 +83,7 @@ describeAdminSettings(() => {
       expect(settings.square.sandbox).toBe(false);
     });
 
-    test("persists sandbox mode when the sandbox checkbox is checked", async () => {
+    it("persists sandbox mode when the sandbox checkbox is checked", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_new",
         squareLocationId: "L_test_456",
@@ -95,7 +95,7 @@ describeAdminSettings(() => {
       expect(settings.square.sandbox).toBe(true);
     });
 
-    test("rejects an access token that looks like an application ID", async () => {
+    it("rejects an access token that looks like an application ID", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "sq0idp-EXAMPLE",
         squareLocationId: "L_test_456",
@@ -103,7 +103,7 @@ describeAdminSettings(() => {
       expectErrorFlash(response, "application ID or secret");
     });
 
-    test("rejects a location ID that looks like an application ID", async () => {
+    it("rejects a location ID that looks like an application ID", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_new",
         squareLocationId: "sq0idp-EXAMPLE",
@@ -111,7 +111,7 @@ describeAdminSettings(() => {
       expectErrorFlash(response, "not a Location ID");
     });
 
-    test("settings page shows Square is not configured initially", async () => {
+    it("settings page shows Square is not configured initially", async () => {
       await settings.update.paymentProvider("square");
       const response = await adminGet("/admin/settings");
       const html = await response.text();
@@ -120,7 +120,7 @@ describeAdminSettings(() => {
       assert(!html.includes("square-test-btn"));
     });
 
-    test("settings page shows Square is configured after setting token", async () => {
+    it("settings page shows Square is configured after setting token", async () => {
       // Set the Square credentials
       await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_configured",
@@ -139,7 +139,7 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/square-webhook", () => {
-    test("rejects missing webhook signature key", async () => {
+    it("rejects missing webhook signature key", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/square-webhook",
         { squareWebhookSignatureKey: "" },
@@ -148,7 +148,7 @@ describeAdminSettings(() => {
       expectFlash(response, expect.stringContaining("required"), false);
     });
 
-    test("updates Square webhook key successfully", async () => {
+    it("updates Square webhook key successfully", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/square-webhook",
         { squareWebhookSignatureKey: "sig_key_new" },
@@ -164,7 +164,7 @@ describeAdminSettings(() => {
       expect(settings.square.webhookSignatureKey).toBe("sig_key_new");
     });
 
-    test("rejects a signature key that looks like an application ID", async () => {
+    it("rejects a signature key that looks like an application ID", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/square-webhook",
         { squareWebhookSignatureKey: "sq0idp-EXAMPLE" },
@@ -235,7 +235,7 @@ describeAdminSettings(() => {
     ];
 
     for (const tc of connectionTestCases) {
-      test(tc.name, async () => {
+      it(tc.name, async () => {
         await withMocks(
           () =>
             stub(squareApi, "testSquareConnection", () =>
@@ -258,7 +258,7 @@ describeAdminSettings(() => {
   });
 
   describe("templates/admin/settings.tsx (Square webhook coverage)", () => {
-    test("settings page shows Square webhook config when square provider set", async () => {
+    it("settings page shows Square webhook config when square provider set", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.accessToken("EAAAl_test_123");
 
@@ -273,7 +273,7 @@ describeAdminSettings(() => {
       await expectHtmlResponse(response, 200, "webhook", "full setup guide");
     });
 
-    test("settings page shows Square webhook configured message", async () => {
+    it("settings page shows Square webhook configured message", async () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.accessToken("EAAAl_test_123");
       await settings.update.square.webhookSignatureKey("sig_key_test");
@@ -290,7 +290,7 @@ describeAdminSettings(() => {
     });
   });
 
-  test("logs activity when Square credentials are configured", async () => {
+  it("logs activity when Square credentials are configured", async () => {
     await adminFormPost("/admin/settings/square", {
       squareAccessToken: "EAAAl_test_log",
       squareLocationId: "L_test_log",
@@ -302,7 +302,7 @@ describeAdminSettings(() => {
     ).toBe(true);
   });
 
-  test("logs activity when Square webhook key is configured", async () => {
+  it("logs activity when Square webhook key is configured", async () => {
     await adminFormPost("/admin/settings/square-webhook", {
       squareWebhookSignatureKey: "sig_key_log",
     });

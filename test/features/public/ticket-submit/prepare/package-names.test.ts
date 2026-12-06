@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { formatAtomicError } from "#booking/form.ts";
 import { childQuantityFieldName } from "#booking/tree.ts";
 import { getGroupById } from "#db/groups.ts";
@@ -53,7 +53,7 @@ const packageParent = async (
 
 describeWithEnv("selected package names", { db: true }, () => {
   for (const standalone of [0, 1]) {
-    test(`a package child's name follows its selected standalone quantity (${standalone})`, async () => {
+    it(`a package child's name follows its selected standalone quantity (${standalone})`, async () => {
       const { child, contextFor, group, parent } = await packageParent();
       const ctx = await contextFor(child);
       const result = await prepareTestOrder(
@@ -83,7 +83,7 @@ describeWithEnv("selected package names", { db: true }, () => {
   }
 
   for (const namedQuantity of [0, 1]) {
-    test(`a child keeps its name through a selected named parent (${namedQuantity})`, async () => {
+    it(`a child keeps its name through a selected named parent (${namedQuantity})`, async () => {
       const { child, contextFor, group, parent } = await packageParent();
       const ctx = await contextFor(parent);
       const result = await prepareTestOrder(
@@ -104,7 +104,7 @@ describeWithEnv("selected package names", { db: true }, () => {
   }
 
   for (const selectSharedChild of [false, true]) {
-    test(`a named parent reveals only its selected children (${selectSharedChild})`, async () => {
+    it(`a named parent reveals only its selected children (${selectSharedChild})`, async () => {
       const { child, contextFor, group } = await packageParent();
       const namedParent = await createTestListing({
         maxAttendees: 20,
@@ -133,7 +133,7 @@ describeWithEnv("selected package names", { db: true }, () => {
     });
   }
 
-  test("a child booked on its own and under a concealed parent owes an answer only for its own row", async () => {
+  it("a child booked on its own and under a concealed parent owes an answer only for its own row", async () => {
     const { child, contextFor, group } = await packageParent();
     const { question } = await seedListingLevelQuestion([child.id]);
     const ctx = await contextFor(child);
@@ -157,7 +157,7 @@ describeWithEnv("selected package names", { db: true }, () => {
     ]);
   });
 
-  test("an unselected concealed package does not rename another package's child", async () => {
+  it("an unselected concealed package does not rename another package's child", async () => {
     const { child, group, parent } = await packageParent();
     const other = await createHiddenPackageGroup("Other Mystery Box");
     const otherParent = await createTestListing({
@@ -183,7 +183,7 @@ describeWithEnv("selected package names", { db: true }, () => {
     ).toBe(group.name);
   });
 
-  test("a nonconcealing package keeps its child's name", async () => {
+  it("a nonconcealing package keeps its child's name", async () => {
     const { child, group, parent } = await packageParent();
     await records.groups.update(group.id, { hidePackageListings: false });
     const visible = await getGroupById(group.id);
@@ -201,7 +201,7 @@ describeWithEnv("selected package names", { db: true }, () => {
     ]);
   });
 
-  test("a concealed parent's invalid child total names the package", async () => {
+  it("a concealed parent's invalid child total names the package", async () => {
     const { child, group, parent } = await packageParent();
     const ctx = await ticketContext([parent.id], group);
     ctx.slugs = [group.slug];
@@ -216,7 +216,7 @@ describeWithEnv("selected package names", { db: true }, () => {
   });
 
   for (const namedFirst of [false, true]) {
-    test(`a shared-child capacity error keeps its selected name (named first: ${namedFirst})`, async () => {
+    it(`a shared-child capacity error keeps its selected name (named first: ${namedFirst})`, async () => {
       const { child, contextFor, group } = await packageParent({
         maxAttendees: 1,
       });

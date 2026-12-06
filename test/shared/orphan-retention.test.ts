@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ChoiceOption } from "#shared/choice.ts";
 import {
   DEFAULT_ORPHAN_RETENTION,
@@ -25,12 +25,12 @@ const EXPECTED_OPTIONS: readonly ChoiceOption[] = [
 ];
 
 describe("orphan-retention", () => {
-  test("ORPHAN_RETENTION_OPTIONS has the exact labelKey and value for every offered option, in order", () => {
+  it("ORPHAN_RETENTION_OPTIONS has the exact labelKey and value for every offered option, in order", () => {
     expect(ORPHAN_RETENTION_OPTIONS).toEqual(EXPECTED_OPTIONS);
   });
 
   for (const option of EXPECTED_OPTIONS) {
-    test(`orphanRetentionCutoffIso("${option.value}") subtracts exactly ${option.value} days`, () => {
+    it(`orphanRetentionCutoffIso("${option.value}") subtracts exactly ${option.value} days`, () => {
       const cutoff = orphanRetentionCutoffIso(option.value, NOW);
       expect(NOW - new Date(cutoff).getTime()).toBe(
         Number(option.value) * DAY_MS,
@@ -39,41 +39,41 @@ describe("orphan-retention", () => {
   }
 
   describe("isOrphanRetentionValue", () => {
-    test("accepts every offered dropdown option", () => {
+    it("accepts every offered dropdown option", () => {
       for (const option of ORPHAN_RETENTION_OPTIONS) {
         expect(isOrphanRetentionValue(option.value)).toBe(true);
       }
     });
 
-    test("rejects a value that is not an offered option", () => {
+    it("rejects a value that is not an offered option", () => {
       expect(isOrphanRetentionValue("999")).toBe(false);
     });
 
-    test("rejects an empty value", () => {
+    it("rejects an empty value", () => {
       expect(isOrphanRetentionValue("")).toBe(false);
     });
   });
 
   describe("orphanRetentionCutoffIso", () => {
-    test("'0' (immediately) yields the current instant so every orphan qualifies", () => {
+    it("'0' (immediately) yields the current instant so every orphan qualifies", () => {
       expect(orphanRetentionCutoffIso("0", NOW)).toBe(
         new Date(NOW).toISOString(),
       );
     });
 
-    test("subtracts the chosen number of days from now", () => {
+    it("subtracts the chosen number of days from now", () => {
       const cutoff = orphanRetentionCutoffIso("182", NOW);
       expect(NOW - new Date(cutoff).getTime()).toBe(182 * DAY_MS);
     });
 
-    test("falls back to the default age for an unrecognised value", () => {
+    it("falls back to the default age for an unrecognised value", () => {
       const cutoff = orphanRetentionCutoffIso("not-a-real-age", NOW);
       const defaultDays = Number.parseInt(DEFAULT_ORPHAN_RETENTION, 10);
       expect(NOW - new Date(cutoff).getTime()).toBe(defaultDays * DAY_MS);
     });
   });
 
-  test("the default retention (6 months) is one of the offered options", () => {
+  it("the default retention (6 months) is one of the offered options", () => {
     expect(isOrphanRetentionValue(DEFAULT_ORPHAN_RETENTION)).toBe(true);
   });
 });

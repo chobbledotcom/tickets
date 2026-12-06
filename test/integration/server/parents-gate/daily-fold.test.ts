@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -26,7 +26,7 @@ describeWithEnv(
   "server > parents gate > daily child fold",
   { db: true, triggers: true },
   () => {
-    test("a daily child whose calendar excludes the submitted date is rejected", async () => {
+    it("a daily child whose calendar excludes the submitted date is rejected", async () => {
       const parent = await createDailyTestListing({ name: "Daily base" });
       const { parentDate } = await childExcludingParentDay(parent);
 
@@ -37,7 +37,7 @@ describeWithEnv(
       await expectRejectedBooking(res, parent.id, "Please select a valid date");
     });
 
-    test("the fold rejects a daily child's excluded date on a multi-listing page", async () => {
+    it("the fold rejects a daily child's excluded date on a multi-listing page", async () => {
       // On a multi-listing page the per-parent date-union constraint is NOT
       // applied (it would wrongly strip dates a sibling page listing needs), so
       // the child-excluded date IS offered and reaches the submit fold, which
@@ -58,7 +58,7 @@ describeWithEnv(
       );
     });
 
-    test("a daily child that allows the submitted date folds fine", async () => {
+    it("a daily child that allows the submitted date folds fine", async () => {
       const { parent, child } = await makeParent({
         children: [{ daily: true }],
         parent: { daily: true },
@@ -74,7 +74,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(child.id)).length).toBe(1);
     });
 
-    test("a daily child full on day A still folds for a parent booking on day B", async () => {
+    it("a daily child full on day A still folds for a parent booking on day B", async () => {
       // A 1-capacity daily child is fully booked on day A. Its date-less
       // `isSoldOut` aggregate reads true, but a parent booking on day B (where
       // the child still has capacity) must fold the child fine — the date-less
@@ -100,7 +100,7 @@ describeWithEnv(
       expect(parentOnB.length).toBe(1);
     });
 
-    test("a daily child full on day A rejects a parent booking on day A", async () => {
+    it("a daily child full on day A rejects a parent booking on day A", async () => {
       // The date-less `isSoldOut` flag must not block a daily child, but the
       // folded per-date availability check must still reject a booking on the
       // genuinely full day A.
@@ -127,7 +127,7 @@ describeWithEnv(
     // child can't share a daily parent's group at all — the homogeneity rule
     // blocks it — so that date-less-clamp state is
     // unreachable; these tests lock in the correct date-A/date-B behavior.)
-    test("a daily parent + daily child in a group full on one date still book on a free date", async () => {
+    it("a daily parent + daily child in a group full on one date still book on a free date", async () => {
       const { parent, child, dayB } = await makeDailyGroupWithFiller();
 
       // A parent booking on date B folds the daily child and reserves — date A's
@@ -146,7 +146,7 @@ describeWithEnv(
       ).toBe(1);
     });
 
-    test("a standard child folded under a daily parent is stored date-less", async () => {
+    it("a standard child folded under a daily parent is stored date-less", async () => {
       // A standard (date-less) child has cumulative, date-independent capacity.
       // When folded under a DAILY parent it must NOT inherit the parent's date —
       // writing the date would switch its capacity guard to the date-overlap path
@@ -168,7 +168,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(child.id))[0]?.date).toBe(null);
     });
 
-    test("a daily parent + daily child are still rejected on a genuinely full date", async () => {
+    it("a daily parent + daily child are still rejected on a genuinely full date", async () => {
       // The date-aware checkBatchAvailability must still reject the parent+child
       // on a date whose shared group is full, so deferring does not oversell.
       const { parent, child, dayA } = await makeDailyGroupWithFiller();
@@ -183,7 +183,7 @@ describeWithEnv(
       await expectNoBooking(child);
     });
 
-    test("a daily child under a dateless (standard) parent is rejected", async () => {
+    it("a daily child under a dateless (standard) parent is rejected", async () => {
       // The standard parent produces no date, so a daily child can never be
       // dated — the parent is treated as sold out (defensive: admin blocks this
       // edge, but the gate must not fold a child onto a null date).

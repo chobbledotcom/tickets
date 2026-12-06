@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hasNewsPosts } from "#db/news-posts.ts";
 import { sitePages } from "#db/site-pages.ts";
 import {
@@ -28,7 +28,7 @@ const expectInvalidCreate = async (
 };
 
 describeWithEnv("server (Site content forms)", { db: true }, () => {
-  test("News create shows its validation error above the new form", async () => {
+  it("News create shows its validation error above the new form", async () => {
     await expectInvalidCreate(
       "/admin/site/news",
       { name: "" },
@@ -37,7 +37,7 @@ describeWithEnv("server (Site content forms)", { db: true }, () => {
     expect(await hasNewsPosts()).toBe(false);
   });
 
-  test("Site Page create shows its validation error above the new form", async () => {
+  it("Site Page create shows its validation error above the new form", async () => {
     await expectInvalidCreate(
       "/admin/site/pages",
       { slug: "no-name" },

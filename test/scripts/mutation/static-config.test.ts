@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { dirname } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   defaultStaticJobs,
   staticWorkerParent,
@@ -32,19 +32,19 @@ const withHardwareConcurrency = (value: number, run: () => void): void => {
 };
 
 describe("mutation static worker configuration", () => {
-  test("caps an explicit setting at the CPU-aware limit", () => {
+  it("caps an explicit setting at the CPU-aware limit", () => {
     withHardwareConcurrency(2, () => {
       withStaticJobs("20", () => expect(defaultStaticJobs()).toBe(1));
     });
   });
 
-  test("uses an explicit setting below the CPU-aware limit", () => {
+  it("uses an explicit setting below the CPU-aware limit", () => {
     withHardwareConcurrency(4, () => {
       withStaticJobs("2", () => expect(defaultStaticJobs()).toBe(2));
     });
   });
 
-  test("uses a bounded CPU-aware default", () => {
+  it("uses a bounded CPU-aware default", () => {
     withStaticJobs(null, () => {
       const expected = defaultStaticJobs();
       expect(expected).toBeGreaterThanOrEqual(1);
@@ -53,7 +53,7 @@ describe("mutation static worker configuration", () => {
     });
   });
 
-  test("places workers beside the mutation work copy", () => {
+  it("places workers beside the mutation work copy", () => {
     expect(staticWorkerParent()).toBe(dirname(projectRoot));
   });
 });

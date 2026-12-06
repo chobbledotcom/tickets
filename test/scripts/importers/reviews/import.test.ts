@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import {
   author,
@@ -34,7 +34,7 @@ const postReview = (body: unknown) => ({
 });
 
 describe("review imports", () => {
-  test("plans a bounded Google scrape without any Tickets writes", async () => {
+  it("plans a bounded Google scrape without any Tickets writes", async () => {
     const api = site([], []);
     using requests = scrape(
       [
@@ -100,7 +100,7 @@ describe("review imports", () => {
     });
   });
 
-  test("identifies Facebook posts, leaves recommendations unrated, and keeps provider copies separate", async () => {
+  it("identifies Facebook posts, leaves recommendations unrated, and keeps provider copies separate", async () => {
     const api = site(
       [source(3, "google")],
       [stored(11, "Review words", googlePermalink)],
@@ -184,7 +184,7 @@ describe("review imports", () => {
     });
   });
 
-  test("updates a scoped review by ID, leaving item links and unreturned reviews unchanged", async () => {
+  it("updates a scoped review by ID, leaving item links and unreturned reviews unchanged", async () => {
     const first = externalLink("changed", 12);
     const second = externalLink("same", 13);
     const third = externalLink("not-scraped", 14);
@@ -238,7 +238,7 @@ describe("review imports", () => {
     ]);
   });
 
-  test("plans changes but refuses to overwrite a review that has links to both providers", async () => {
+  it("plans changes but refuses to overwrite a review that has links to both providers", async () => {
     const shared = externalLink("shared", 12);
     const single = externalLink("single", 13);
     const api = site(
@@ -275,7 +275,7 @@ describe("review imports", () => {
     expect(api.calls.every(({ method }) => method === "GET")).toBe(true);
   });
 
-  test("keeps manual reviews and does not claim URLs shared by two distinct rows", async () => {
+  it("keeps manual reviews and does not claim URLs shared by two distinct rows", async () => {
     const sharedUrl = "https://www.google.com/maps/reviews/data=!1sR2";
     const api = site(
       [source(3, "google")],
@@ -316,7 +316,7 @@ describe("review imports", () => {
     expect(report.rows[0]?.status).toBe("skipped");
   });
 
-  test("does not create a source for an already backfilled permalink", async () => {
+  it("does not create a source for an already backfilled permalink", async () => {
     const api = site([], [stored(11, "Backfilled review", googlePermalink)]);
     using _requests = scrape([
       googleRow("provider-id", { reviewUrl: googlePermalink }),
@@ -331,7 +331,7 @@ describe("review imports", () => {
     ]);
   });
 
-  test("updates an already-linked review without taking another review's URL", async () => {
+  it("updates an already-linked review without taking another review's URL", async () => {
     const linked = externalLink("linked", 12);
     const api = site(
       [source(3, "google")],
@@ -365,7 +365,7 @@ describe("review imports", () => {
     });
   });
 
-  test("refuses a dangling claim or a link changed since loading the source", async () => {
+  it("refuses a dangling claim or a link changed since loading the source", async () => {
     const missing = externalLink("missing", 12);
     const changed = externalLink("changed", 13);
     const api = site([source(3, "google")], [stored(13)], {
@@ -398,7 +398,7 @@ describe("review imports", () => {
     ]);
   });
 
-  test("reports conflicts and failed writes without stopping the remaining rows", async () => {
+  it("reports conflicts and failed writes without stopping the remaining rows", async () => {
     const api = site([source(3, "google")], [], {
       [`GET ${sourceBase}/3/links`]: () => ({
         links: [{ ...externalLink("listing", 11), link_type: "listing" }],
@@ -430,7 +430,7 @@ describe("review imports", () => {
     expect(api.calls.filter(({ method }) => method === "POST")).toHaveLength(2);
   });
 
-  test("does not start a scrape when the site cannot import these reviews", async () => {
+  it("does not start a scrape when the site cannot import these reviews", async () => {
     const wrongUrl = googleCollection.replace("ChIJ_test", "other");
     const mismatchedSource = { ...source(3, "google"), url_pattern: wrongUrl };
     const cases = [
@@ -463,7 +463,7 @@ describe("review imports", () => {
     expect(requestLines(requests)).toEqual([]);
   });
 
-  test("reports actor failures without creating a source or any reviews", async () => {
+  it("reports actor failures without creating a source or any reviews", async () => {
     const api = site([], []);
     using _requests = scrape([{ error: "This page could not be opened" }]);
     await expect(

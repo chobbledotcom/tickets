@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
@@ -113,30 +113,30 @@ describeWithEnv(
   { db: true, storage: "local" },
   () => {
     describe("the edit tab", () => {
-      test("shows the listing's stored name", async () => {
+      it("shows the listing's stored name", async () => {
         const listing = await createTestListing({ name: "Autumn Fair" });
         assertStringIncludes(await editHtml(listing.id), "Autumn Fair");
       });
 
-      test("ticks the groups the listing is stored in", async () => {
+      it("ticks the groups the listing is stored in", async () => {
         const { listingId, memberOf } = await listingInAGroup();
         expect(tickedGroups(await editHtml(listingId))).toEqual([memberOf]);
       });
 
-      test("ticks the groups the operator submitted, not the stored ones", async () => {
+      it("ticks the groups the operator submitted, not the stored ones", async () => {
         const { listingId, otherGroup } = await listingInAGroup();
         const html = await editHtml(listingId, "Nope", [otherGroup]);
         expect(tickedGroups(html)).toEqual([otherGroup]);
       });
 
-      test("ticks nothing when the operator cleared every group", async () => {
+      it("ticks nothing when the operator cleared every group", async () => {
         // An empty submission is a real choice. Falling back to the stored ids
         // would put the listing back in the group it was just taken out of.
         const { listingId } = await listingInAGroup();
         expect(tickedGroups(await editHtml(listingId, "Nope", []))).toEqual([]);
       });
 
-      test("shows the message when a save was rejected", async () => {
+      it("shows the message when a save was rejected", async () => {
         const listing = await createTestListing({});
         assertStringIncludes(
           await editHtml(listing.id, "Slug is taken"),
@@ -144,14 +144,14 @@ describeWithEnv(
         );
       });
 
-      test("shows no message when the tab is opened normally", async () => {
+      it("shows no message when the tab is opened normally", async () => {
         const listing = await createTestListing({});
         assert(!(await editHtml(listing.id)).includes("Slug is taken"));
       });
     });
 
     describe("the images tab", () => {
-      test("comes back to the listing after an upload", async () => {
+      it("comes back to the listing after an upload", async () => {
         const listing = await createTestListing({});
         const html = await withTestSession(async () =>
           String(await loadListingImagesPanel(await loaded(listing.id))),
@@ -177,12 +177,12 @@ describeWithEnv(
         return { assigned, html, unassigned };
       };
 
-      test("offers every question the site has", async () => {
+      it("offers every question the site has", async () => {
         const { html } = await questionsHtml();
         expectIncludesAll(html, ["Any allergies?", "Parking needed?"]);
       });
 
-      test("ticks only the questions this listing uses", async () => {
+      it("ticks only the questions this listing uses", async () => {
         const { assigned, html } = await questionsHtml();
         expect(tickedQuestions(html)).toEqual([assigned]);
       });
@@ -209,19 +209,19 @@ describeWithEnv(
         return { chosen: stepFree.id, html };
       };
 
-      test("offers every option the attribute has", async () => {
+      it("offers every option the attribute has", async () => {
         const { html } = await attributesHtml();
         expectIncludesAll(html, ["Step free", "Stairs only"]);
       });
 
-      test("ticks only the options this listing shows", async () => {
+      it("ticks only the options this listing shows", async () => {
         const { chosen, html } = await attributesHtml();
         expect(tickedOptions(html)).toEqual([chosen]);
       });
     });
 
     describe("the QR tab", () => {
-      test("offers the booking-QR form for the listing", async () => {
+      it("offers the booking-QR form for the listing", async () => {
         const listing = await createTestListing({ name: "Autumn Fair" });
         const html = await withTestSession(async () =>
           String(await loadListingQrPanel(await loaded(listing.id))),

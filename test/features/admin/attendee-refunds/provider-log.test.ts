@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
 import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
 import {
@@ -24,7 +24,7 @@ describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
     const loggedDetails = (): string[] =>
       errors.calls.map((call) => String(call.args[0]));
 
-    test("a single refund the provider rejects is logged", async () => {
+    it("a single refund the provider rejects is logged", async () => {
       const ctx = await setupRefundTest("pi_logfail_single");
       await withRefundMock(refundIsRejected, async () => {
         await submitRefund(ctx);
@@ -39,7 +39,7 @@ describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
       );
     });
 
-    test("a bulk refund the provider rejects is logged per attendee", async () => {
+    it("a bulk refund the provider rejects is logged per attendee", async () => {
       const listing = await createPaidListing();
       await createRefundableAttendee(
         listing.id,
@@ -55,7 +55,7 @@ describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("an uncertain bulk refund answer becomes durable recovery work", async () => {
+    it("an uncertain bulk refund answer becomes durable recovery work", async () => {
       const listing = await createPaidListing();
       await createRefundableAttendee(
         listing.id,
@@ -78,7 +78,7 @@ describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
       ]);
     });
 
-    test("a refused provider observation becomes durable owner work", async () => {
+    it("a refused provider observation becomes durable owner work", async () => {
       const ctx = await setupRefundTest("pi_review_single");
       await withRefundMock(
         refundCompletes,

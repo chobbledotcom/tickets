@@ -7,7 +7,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ConfirmedHandlerConfig,
   createConfirmedHandlers,
@@ -39,7 +39,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         onConfirm,
       });
 
-    test("redirects when the typed name differs", async () => {
+    it("redirects when the typed name differs", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
       const route = buildRoute();
@@ -65,7 +65,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("performs the confirmed action when the typed name matches", async () => {
+    it("performs the confirmed action when the typed name matches", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
       const route = buildRoute();
@@ -106,7 +106,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         ...overrides,
       });
 
-    test("shows the confirmation page on GET", async () => {
+    it("shows the confirmation page on GET", async () => {
       const cookie = await testCookie();
 
       const response = await build().get(
@@ -117,7 +117,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(await response.text()).toBe("page");
     });
 
-    test("renders a guard's error into the confirmation page", async () => {
+    it("renders a guard's error into the confirmation page", async () => {
       const cookie = await testCookie();
 
       const response = await build({
@@ -127,7 +127,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(await response.text()).toBe("page:the model is guarded");
     });
 
-    test("keeps a flash error ahead of a guard's error on GET", async () => {
+    it("keeps a flash error ahead of a guard's error on GET", async () => {
       const cookie = await testCookie();
 
       const response = await withRequestContext(async () => {
@@ -141,7 +141,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(await response.text()).toBe("page:flash from the blocked POST");
     });
 
-    test("keeps an empty flash error over the guard on GET", async () => {
+    it("keeps an empty flash error over the guard on GET", async () => {
       const cookie = await testCookie();
 
       const response = await withRequestContext(async () => {
@@ -160,7 +160,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(await response.text()).toBe("page<empty>");
     });
 
-    test("drops the action suffix when the action label is empty", async () => {
+    it("drops the action suffix when the action label is empty", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -182,7 +182,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("blocks a guarded action on POST with a redirect back", async () => {
+    it("blocks a guarded action on POST with a redirect back", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -201,7 +201,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expectFlash(response, "cannot delete", false);
     });
 
-    test("redirects back when the typed name differs", async () => {
+    it("redirects back when the typed name differs", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -226,7 +226,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("redirects with the success message after the action", async () => {
+    it("redirects with the success message after the action", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -247,7 +247,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expectFlash(response, "deleted");
     });
 
-    test("keeps the response the action itself gave", async () => {
+    it("keeps the response the action itself gave", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -266,7 +266,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(await response.text()).toBe("stayed");
     });
 
-    test("redirects to the place the success function names", async () => {
+    it("redirects to the place the success function names", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -287,7 +287,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("answers with the given not-found response", async () => {
+    it("answers with the given not-found response", async () => {
       const cookie = await testCookie();
 
       const response = await build({
@@ -303,7 +303,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(await response.text()).toBe("custom-not-found");
     });
 
-    test("answers with the plain 404 when no custom response is given", async () => {
+    it("answers with the plain 404 when no custom response is given", async () => {
       const cookie = await testCookie();
 
       const response = await build({
@@ -316,7 +316,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("answers with the pre-validation's rejection", async () => {
+    it("answers with the pre-validation's rejection", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
       const rejection = new Response("blocked", {
@@ -342,7 +342,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(postResponse.status).toBe(418);
     });
 
-    test("blocks a non-owner session unless the route declares the role", async () => {
+    it("blocks a non-owner session unless the route declares the role", async () => {
       const managerCookie = await createTestManagerSession();
       const csrf = await testCsrfToken();
 
@@ -382,7 +382,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
     });
 
-    test("uses the guard pair an explicit auth option names", async () => {
+    it("uses the guard pair an explicit auth option names", async () => {
       const calls: string[] = [];
       const handlers = createConfirmedHandlers<
         { label: string },

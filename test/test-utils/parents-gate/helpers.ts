@@ -12,7 +12,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { weekdayOf } from "#test-utils/booking-model-fixtures.ts";
@@ -124,7 +124,7 @@ export type ContainsCase = {
 /** Run a list of {@link ContainsCase}s as one `test` each. */
 export const runContainsCases = (cases: readonly ContainsCase[]): void => {
   for (const c of cases) {
-    test(c.name, async () => {
+    it(c.name, async () => {
       const { parent } = await makeParent(c.spec);
       const html = await bookingPageHtml(parent.slug);
       for (const needle of c.contains) assertStringIncludes(html, needle);

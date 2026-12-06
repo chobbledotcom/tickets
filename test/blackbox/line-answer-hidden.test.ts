@@ -3,7 +3,7 @@
  * member is refused, and no refusal names that member. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
 import {
   type AnswerLevel,
@@ -78,7 +78,7 @@ describeWithEnv(
   { db: true },
   () => {
     for (const { field, level, levelName, name, ticket } of CASES) {
-      test(`a forged answer ${levelName} for the hidden member ${name} is refused, and no reply names the member`, async () => {
+      it(`a forged answer ${levelName} for the hidden member ${name} is refused, and no reply names the member`, async () => {
         const shop = await hiddenHall(level);
         const path = `/ticket/${shop.pack.slug}`;
         const order = {

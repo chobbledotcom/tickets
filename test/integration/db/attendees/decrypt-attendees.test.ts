@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -15,7 +15,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
-  test("returns empty array when no attendees", async () => {
+  it("returns empty array when no attendees", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -23,7 +23,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
     await expectNoDecryptedAttendees(listing.id);
   });
 
-  test("returns decrypted attendees for listing", async () => {
+  it("returns decrypted attendees for listing", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -49,7 +49,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
     expect(names).toEqual(["Jane Doe", "John Doe"]);
   });
 
-  test("decrypts phone when present", async () => {
+  it("decrypts phone when present", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -72,7 +72,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
     expect(attendee.name).toBe("Phone Person");
   });
 
-  test("handles empty email, phone, address, and special_instructions strings", async () => {
+  it("handles empty email, phone, address, and special_instructions strings", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -102,7 +102,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
     expect(attendee.special_instructions).toBe("");
   });
 
-  test("encrypts and decrypts non-empty special_instructions", async () => {
+  it("encrypts and decrypts non-empty special_instructions", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -122,7 +122,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
     );
   });
 
-  test("encrypts and decrypts non-empty address", async () => {
+  it("encrypts and decrypts non-empty address", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -140,7 +140,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
     expect(attendee.address).toBe("123 Main St\nSpringfield\nIL 62701");
   });
 
-  test("treats empty checked_in as zero for pre-migration attendees", async () => {
+  it("treats empty checked_in as zero for pre-migration attendees", async () => {
     const listing = await createTestListing({ maxAttendees: 100 });
     await createTestAttendee(
       listing.id,
@@ -167,7 +167,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
 });
 
 describeWithEnv("db > attendees > decryptAttendeeOrNull", { db: true }, () => {
-  test("returns null when row is null", async () => {
+  it("returns null when row is null", async () => {
     const { decryptAttendeeOrNull } = await import("#db/attendees/pii.ts");
     const privateKey = await getTestPrivateKey();
     const result = await decryptAttendeeOrNull(null, privateKey);

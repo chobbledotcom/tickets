@@ -12,7 +12,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectIncludesAll,
   expectRedirectWithFlash,
@@ -47,7 +47,7 @@ const readyToSendATest = async (): Promise<void> => {
 
 describeWithEnv("server (admin settings: email)", { db: true }, () => {
   describe("POST /admin/settings/email", () => {
-    test("rejects a provider the site has never heard of", async () => {
+    it("rejects a provider the site has never heard of", async () => {
       // The form offers a list of the providers the site supports, so a value
       // outside it is one only a crafted send can carry.
       const { response } = await adminFormPost("/admin/settings/email", {
@@ -61,7 +61,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       )(response);
     });
 
-    test("treats a send with no provider field as turning email off", async () => {
+    it("treats a send with no provider field as turning email off", async () => {
       // The form always carries the field, so this send is one no browser
       // could have made. The story owns choosing "no provider" on the page.
       const { response } = await adminFormPost("/admin/settings/email");
@@ -74,7 +74,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/email/test", () => {
-    test("refuses a test send with no provider configured", async () => {
+    it("refuses a test send with no provider configured", async () => {
       // The page offers no test button until a provider is connected, so this
       // send is one no browser could have made either.
       const { response } = await adminFormPost("/admin/settings/email/test");
@@ -87,7 +87,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
     });
   });
 
-  test("refuses a from-address that is not an address", async () => {
+  it("refuses a from-address that is not an address", async () => {
     // The box is an <input type="email">, so a browser blocks this value
     // before the route ever runs. Only a crafted send reaches the check, which
     // is why the story does not claim this journey.
@@ -110,7 +110,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
     // before the story reads the page — so a handler sending success to the
     // wrong anchor would drop the owner at the wrong part of a long page and
     // every scenario would still pass.
-    test("sends success to the test form's own anchor", async () => {
+    it("sends success to the test form's own anchor", async () => {
       await readyToSendATest();
       using _fetch = stubFetch(new Response());
 
@@ -122,7 +122,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       )(response);
     });
 
-    test("sends a refusal to the same anchor", async () => {
+    it("sends a refusal to the same anchor", async () => {
       await readyToSendATest();
       using _fetch = stubFetch(new Response("Forbidden", { status: 403 }));
 
@@ -135,7 +135,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       )(response);
     });
 
-    test("reports a provider that never answers", async () => {
+    it("reports a provider that never answers", async () => {
       // The no-response arm: no status came back at all, so there is nothing
       // to quote. A story reads the words; only this reaches the branch.
       await readyToSendATest();
@@ -150,7 +150,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       )(response);
     });
 
-    test("reports a refusal that carries no reason", async () => {
+    it("reports a refusal that carries no reason", async () => {
       // The other side of the reason branch: a status but an empty body, so
       // the owner gets the status alone rather than a dangling "said:".
       await readyToSendATest();
@@ -165,7 +165,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       )(response);
     });
 
-    test("sends a missing business email there too", async () => {
+    it("sends a missing business email there too", async () => {
       const { settings } = await import("#db/settings.ts");
       await settings.update.email.provider("resend");
       await settings.update.email.apiKey("re_test_key");
@@ -182,7 +182,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
     });
   });
 
-  test("carries the anchors its redirects land on", async () => {
+  it("carries the anchors its redirects land on", async () => {
     // Every redirect above targets one of these two ids. Without the anchor
     // the owner is dropped at the top of a long page with a flash about a
     // form they cannot see. The test form only exists once a provider is

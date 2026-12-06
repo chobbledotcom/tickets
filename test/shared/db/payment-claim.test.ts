@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { withTransaction } from "#db/client.ts";
@@ -64,13 +64,13 @@ const storedRow = (): StoredPaymentClaimRow => ({
 });
 
 describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
-  test("rejects an invalid provider-work projection at the database boundary", async () => {
+  it("rejects an invalid provider-work projection at the database boundary", async () => {
     await expect(
       asPaymentRowRecord({ ...storedRow(), provider_refund_work: 2 }),
     ).rejects.toThrow("Provider refund work projection is invalid");
   });
 
-  test("reads the provider-work projection the way the query means it", async () => {
+  it("reads the provider-work projection the way the query means it", async () => {
     // 1 is the charge still owing refund work and 0 is none. Read the two the
     // other way round and a refund runs against a charge that is already done.
     expect(
@@ -83,7 +83,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
     ).toBe(false);
   });
 
-  test("names the column when a stored record will not read", async () => {
+  it("names the column when a stored record will not read", async () => {
     // The slot decrypts but holds no record, which is corruption. The message
     // must name where it was read from, or nobody can find the broken row.
     await expect(
@@ -95,7 +95,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
   });
 
   describe("releasing", () => {
-    test("confirmation accepts only the exact claim still holding every row", async () => {
+    it("confirmation accepts only the exact claim still holding every row", async () => {
       const attendeeId = await bookedWithPayment("sess-confirm", "pi_confirm");
       const claimed = await claimCurrentAttendeeRows([attendeeId]);
       if (claimed.kind !== "claimed") throw new Error("the claim was refused");
@@ -124,7 +124,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       ).rejects.toThrow("Refund confirmation no longer owns every payment row");
     });
 
-    test("confirmation accepts an empty held set", async () => {
+    it("confirmation accepts an empty held set", async () => {
       await withTransaction((tx) =>
         assertRefundRowsHeld(tx, {
           commandId: "empty-command",
@@ -134,7 +134,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       );
     });
 
-    test("a released row can be claimed again", async () => {
+    it("a released row can be claimed again", async () => {
       const attendeeId = await bookedWithPayment("sess-l", "pi_l");
       const claimed = await claimCurrentAttendeeRows([attendeeId]);
       if (claimed.kind !== "claimed") throw new Error("the claim was refused");
@@ -144,7 +144,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       });
     });
 
-    test("releasing a reviewed row leaves its review showing", async () => {
+    it("releasing a reviewed row leaves its review showing", async () => {
       // The claim goes, but the owner review it was sitting on top of stays —
       // and the mirror is all the prune and the orphan purge can see, so
       // clearing it outright would hand them a row nobody has looked at yet.
@@ -165,7 +165,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       expect(await protectedStateOf("sess-rev")).toBe(REVIEW_MIRROR);
     });
 
-    test("installs and retires an owner review as the claim comes off", async () => {
+    it("installs and retires an owner review as the claim comes off", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-new-review",
         "pi_new_review",
@@ -210,7 +210,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       expect(await protectedStateOf("sess-new-review")).toBe("");
     });
 
-    test("does not retire a different review that replaced the expected one", async () => {
+    it("does not retire a different review that replaced the expected one", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-changed-review",
         "pi_changed_review",
@@ -250,7 +250,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       });
     });
 
-    test("keeps acknowledgement for the same issue and reopens a changed issue", async () => {
+    it("keeps acknowledgement for the same issue and reopens a changed issue", async () => {
       const attendeeId = await bookedWithPayment("sess-review-case", "pi_case");
       const acknowledged = {
         ...reviewCase(
@@ -287,10 +287,10 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       const reopened = await reviewOf(attendeeId);
       expect(reopened?.reason).toEqual({ kind: "shared_reference" });
       expect(reopened?.caseId).not.toBe("acknowledged-case");
-      expect(reopened?.acknowledgedAt).toBeUndefined();
+      expect(reopened?.acknowledgedAt).toBe(undefined);
     });
 
-    test("money the ledger missed is marked as the hold comes off", async () => {
+    it("money the ledger missed is marked as the hold comes off", async () => {
       // The provider sent this money back and our books do not have it. The
       // claim is the wrong thing to keep — it would stop any later run picking
       // the attendee up, and both delete and merge, for good — but the row is
@@ -315,7 +315,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       });
     });
 
-    test("a later run that records the money takes the mark off", async () => {
+    it("a later run that records the money takes the mark off", async () => {
       const attendeeId = await bookedWithPayment("sess-on", "pi_on");
       await putUnrecordedRow("sess-on");
       const held = await claimCurrentAttendeeRows([attendeeId]);
@@ -332,7 +332,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       expect(await protectedStateOf("sess-on")).toBe("");
     });
 
-    test("settling one reference preserves a sibling's older repair marker", async () => {
+    it("settling one reference preserves a sibling's older repair marker", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-still-behind",
         "pi_still_behind",
@@ -370,7 +370,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       );
     });
 
-    test("releasing clears the mirror the prune reads", async () => {
+    it("releasing clears the mirror the prune reads", async () => {
       const attendeeId = await bookedWithPayment("sess-m", "pi_m");
       const held = await claimCurrentAttendeeRows([attendeeId]);
       if (held.kind !== "claimed") throw new Error("the claim was refused");
@@ -378,7 +378,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       expect(await protectedStateOf("sess-m")).toBe("");
     });
 
-    test("releasing nothing reaches no database at all", async () => {
+    it("releasing nothing reaches no database at all", async () => {
       const calls = await countDatabaseCalls(0, async () => {
         await releaseClaimRows(
           {
@@ -392,7 +392,7 @@ describeWithEnv("db > payment claim", { db: true, encryptionKey: true }, () => {
       expect(calls).toBe(0);
     });
 
-    test("releasing an unclaimed row leaves it alone", async () => {
+    it("releasing an unclaimed row leaves it alone", async () => {
       await bookedWithPayment("sess-n", "pi_n");
       await releaseClaimRows(
         {

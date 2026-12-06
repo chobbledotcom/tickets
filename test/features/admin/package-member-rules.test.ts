@@ -3,7 +3,7 @@
  *  through the save route; these pin each rule arm in one isolate. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   parsePackageMembers,
@@ -15,7 +15,7 @@ const formOf = (entries: [string, string][]): FormParams =>
   new FormParams(entries);
 
 describe("validatePackageMemberForm", () => {
-  test("passes when the package is off, whatever the member fields hold", () => {
+  it("passes when the package is off, whatever the member fields hold", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -26,7 +26,7 @@ describe("validatePackageMemberForm", () => {
     ).toBeNull();
   });
 
-  test("passes a blank field as no override", () => {
+  it("passes a blank field as no override", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -39,7 +39,7 @@ describe("validatePackageMemberForm", () => {
     ).toBeNull();
   });
 
-  test("names the first malformed field family", () => {
+  it("names the first malformed field family", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -61,7 +61,7 @@ describe("validatePackageMemberForm", () => {
     ).toBe(t("error.package_member_day_price"));
   });
 
-  test("refuses a sub-1 or non-digit quantity", () => {
+  it("refuses a sub-1 or non-digit quantity", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -80,7 +80,7 @@ describe("validatePackageMemberForm", () => {
     ).toBe(t("error.package_member_quantity"));
   });
 
-  test("refuses a negative or junk price", () => {
+  it("refuses a negative or junk price", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -99,7 +99,7 @@ describe("validatePackageMemberForm", () => {
     ).toBe(t("error.package_member_price"));
   });
 
-  test("refuses a zero or unsafe day count", () => {
+  it("refuses a zero or unsafe day count", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -118,7 +118,7 @@ describe("validatePackageMemberForm", () => {
     ).toBe(t("error.package_member_day_price"));
   });
 
-  test("refuses a day count above the supported maximum", () => {
+  it("refuses a day count above the supported maximum", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -129,7 +129,7 @@ describe("validatePackageMemberForm", () => {
     ).toBe(t("error.package_member_day_price"));
   });
 
-  test("accepts a well-formed member field set", () => {
+  it("accepts a well-formed member field set", () => {
     expect(
       validatePackageMemberForm(
         formOf([
@@ -145,7 +145,7 @@ describe("validatePackageMemberForm", () => {
 });
 
 describe("parsePackageMembers", () => {
-  test("folds the price, quantity, and day prices of one member", () => {
+  it("folds the price, quantity, and day prices of one member", () => {
     expect(
       parsePackageMembers(
         formOf([
@@ -161,7 +161,7 @@ describe("parsePackageMembers", () => {
     ]);
   });
 
-  test("defaults a missing quantity to one and a blank price to no override", () => {
+  it("defaults a missing quantity to one and a blank price to no override", () => {
     expect(
       parsePackageMembers(
         formOf([
@@ -172,7 +172,7 @@ describe("parsePackageMembers", () => {
     ).toEqual([{ dayPrices: {}, listingId: 3, price: null, quantity: 1 }]);
   });
 
-  test("refuses a malformed quantity instead of defaulting it", () => {
+  it("refuses a malformed quantity instead of defaulting it", () => {
     expect(() =>
       parsePackageMembers(
         formOf([
@@ -184,7 +184,7 @@ describe("parsePackageMembers", () => {
     ).toThrow("Package quantity is not a whole number: 2abc");
   });
 
-  test("keeps an empty day-price map for a member with none", () => {
+  it("keeps an empty day-price map for a member with none", () => {
     expect(
       parsePackageMembers(
         formOf([
@@ -195,7 +195,7 @@ describe("parsePackageMembers", () => {
     ).toEqual([{ dayPrices: {}, listingId: 3, price: 900, quantity: 1 }]);
   });
 
-  test("ignores day-price keys for listings without a price key", () => {
+  it("ignores day-price keys for listings without a price key", () => {
     expect(
       parsePackageMembers(
         formOf([

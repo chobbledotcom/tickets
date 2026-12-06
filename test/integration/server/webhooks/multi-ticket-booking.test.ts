@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -17,7 +17,7 @@ import {
 } from "#test-utils/webhooks.ts";
 
 describeWithEnv("server webhooks > multi-ticket booking", { db: true }, () => {
-  test("processes valid multi-ticket webhook and creates attendees", async () => {
+  it("processes valid multi-ticket webhook and creates attendees", async () => {
     await setupStripe();
 
     const listing1 = await createTestListing({
@@ -61,7 +61,7 @@ describeWithEnv("server webhooks > multi-ticket booking", { db: true }, () => {
     ]);
   });
 
-  test("webhook with allocations expands child booking to per-parent row (Stage C)", async () => {
+  it("webhook with allocations expands child booking to per-parent row (Stage C)", async () => {
     await setupStripe();
 
     const { parent, child } = await makeParent({
@@ -103,7 +103,7 @@ describeWithEnv("server webhooks > multi-ticket booking", { db: true }, () => {
     expect(Number(parentIdRow.rows[0]!.parent_listing_id)).toBe(parent.id);
   });
 
-  test("multi-ticket webhook creates attendees for multiple listings", async () => {
+  it("multi-ticket webhook creates attendees for multiple listings", async () => {
     await setupStripe();
 
     const listing1 = await createTestListing({
@@ -140,7 +140,7 @@ describeWithEnv("server webhooks > multi-ticket booking", { db: true }, () => {
     );
   });
 
-  test("multi-ticket webhook handles listing not found without refund", async () => {
+  it("multi-ticket webhook handles listing not found without refund", async () => {
     await setupStripe();
 
     const mockRefund = spy(stripeApi, "refundCharge");

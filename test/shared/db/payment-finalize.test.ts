@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch, requireOne } from "#db/client.ts";
 import {
   balanceFinalizeStatements,
@@ -33,7 +33,7 @@ const reserveAttendeePayment = async (sessionId: string): Promise<number> => {
 };
 
 describeWithEnv("db > processed payment finalize guard", { db: true }, () => {
-  test("finalizes a free session without storing a charge reference", async () => {
+  it("finalizes a free session without storing a charge reference", async () => {
     const attendeeId = await reserveAttendeePayment("free-finalize");
 
     await executeBatch(
@@ -61,7 +61,7 @@ describeWithEnv("db > processed payment finalize guard", { db: true }, () => {
     );
   });
 
-  test("a balance finalize sets the attendee id through its bound slot", async () => {
+  it("a balance finalize sets the attendee id through its bound slot", async () => {
     const statements = await balanceFinalizeStatements(
       "balance-slot",
       7,
@@ -75,7 +75,7 @@ describeWithEnv("db > processed payment finalize guard", { db: true }, () => {
     expect(update.args[0]).toBe(7);
   });
 
-  test("rejects a missing session", async () => {
+  it("rejects a missing session", async () => {
     await expect(
       executeBatch(
         await batchFinalizeStatements(
@@ -88,7 +88,7 @@ describeWithEnv("db > processed payment finalize guard", { db: true }, () => {
     ).rejects.toThrow("processed_payments.processed_at");
   });
 
-  test("rejects an already-finalized session without changing it", async () => {
+  it("rejects an already-finalized session without changing it", async () => {
     const attendeeId = await reserveAttendeePayment("already-finalized");
     await executeBatch(
       await batchFinalizeStatements(

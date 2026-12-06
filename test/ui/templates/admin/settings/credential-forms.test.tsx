@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
@@ -44,7 +44,7 @@ const OVERRIDING = " Overriding: Host wallet.";
 describe("Apple Wallet form", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the pass type id and team id as capped text inputs", () => {
+  it("renders the pass type id and team id as capped text inputs", () => {
     const html = appleWallet({
       appleWalletPassTypeId: "pass.com.example.tickets",
       appleWalletTeamId: "ABC1234567",
@@ -58,7 +58,7 @@ describe("Apple Wallet form", () => {
     ]);
   });
 
-  test("renders the three PEM secret fields textareas, empty until configured", () => {
+  it("renders the three PEM secret fields textareas, empty until configured", () => {
     const html = appleWallet();
 
     for (const name of [
@@ -79,7 +79,7 @@ describe("Apple Wallet form", () => {
     assert(!html.includes(MASK_SENTINEL));
   });
 
-  test("masks every saved secret once the site has its own credentials", () => {
+  it("masks every saved secret once the site has its own credentials", () => {
     const html = appleWallet({ appleWalletConfigured: true });
 
     expect(html.match(/<textarea[^>]*>/g)).toHaveLength(3);
@@ -88,7 +88,7 @@ describe("Apple Wallet form", () => {
     ).toHaveLength(3);
   });
 
-  test("points its heading, action, and guide link at the Apple Wallet route", () => {
+  it("points its heading, action, and guide link at the Apple Wallet route", () => {
     expectIncludesAll(appleWallet(), [
       "<h2>Apple Wallet</h2>",
       'action="/admin/settings/apple-wallet"',
@@ -99,7 +99,7 @@ describe("Apple Wallet form", () => {
     ]);
   });
 
-  test("ends the description with the host-config hint in both override states", () => {
+  it("ends the description with the host-config hint in both override states", () => {
     assertStringIncludes(
       appleWallet({ hostAppleWalletLabel: "Host wallet" }),
       `<a href="/admin/guide#apple-wallet">Setup guide</a>.${FALLING_BACK}</p>`,
@@ -117,7 +117,7 @@ describe("Apple Wallet form", () => {
 describe("Google Wallet form", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the issuer id and service account email as capped inputs", () => {
+  it("renders the issuer id and service account email as capped inputs", () => {
     const html = googleWallet({
       googleWalletIssuerId: "3388000000012345678",
       googleWalletServiceAccountEmail: "wallet@project.example.com",
@@ -131,7 +131,7 @@ describe("Google Wallet form", () => {
     ]);
   });
 
-  test("masks the saved service account key only when configured", () => {
+  it("masks the saved service account key only when configured", () => {
     expectIncludesAll(googleWallet(), [
       "<label>Service Account Private Key (PEM)<textarea",
       `<textarea maxlength="${MAX_TEXTAREA_LENGTH}" name="googleWalletServiceAccountKey" placeholder="-----BEGIN PRIVATE KEY-----" rows="4"></textarea>`,
@@ -142,7 +142,7 @@ describe("Google Wallet form", () => {
     );
   });
 
-  test("targets the Google Wallet route, guide, and save copy", () => {
+  it("targets the Google Wallet route, guide, and save copy", () => {
     expectIncludesAll(googleWallet(), [
       "<h2>Google Wallet</h2>",
       'action="/admin/settings/google-wallet"',
@@ -153,7 +153,7 @@ describe("Google Wallet form", () => {
     ]);
   });
 
-  test("carries the host-config hint in both override states", () => {
+  it("carries the host-config hint in both override states", () => {
     assertStringIncludes(
       googleWallet({ hostGoogleWalletLabel: "Host wallet" }),
       `Setup guide</a>.${FALLING_BACK}</p>`,
@@ -167,7 +167,7 @@ describe("Google Wallet form", () => {
     );
   });
 
-  test("says nothing about host config when the host provides none", () => {
+  it("says nothing about host config when the host provides none", () => {
     for (const googleWalletConfigured of [false, true]) {
       assertStringIncludes(
         googleWallet({ googleWalletConfigured }),
@@ -180,7 +180,7 @@ describe("Google Wallet form", () => {
 describe("SMS gateway form", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the username and server url inputs with their values", () => {
+  it("renders the username and server url inputs with their values", () => {
     const html = smsGateway({
       smsGatewayBaseUrl: "https://api.sms-gate.example",
       smsGatewayUsername: "cloud-admin",
@@ -194,7 +194,7 @@ describe("SMS gateway form", () => {
     ]);
   });
 
-  test("requires a long enough passphrase for a new encryption key", () => {
+  it("requires a long enough passphrase for a new encryption key", () => {
     expectIncludesAll(smsGateway(), [
       "End-to-end key (passphrase)",
       `<input autocomplete="off" minlength="${SMS_PASSPHRASE_MIN_LENGTH}" maxlength="${MAX_INPUT_LENGTH}" name="smsGatewayPassphrase" placeholder="At least 12 characters" type="password">`,
@@ -202,7 +202,7 @@ describe("SMS gateway form", () => {
     ]);
   });
 
-  test("masks every stored secret: passphrase, password, and webhook", () => {
+  it("masks every stored secret: passphrase, password, and webhook", () => {
     const html = smsGateway({
       smsGatewayPassphraseConfigured: true,
       smsGatewayPasswordConfigured: true,
@@ -218,7 +218,7 @@ describe("SMS gateway form", () => {
     ]);
   });
 
-  test("leaves every secret blank when nothing is stored yet", () => {
+  it("leaves every secret blank when nothing is stored yet", () => {
     const html = smsGateway();
 
     assert(!html.includes(MASK_SENTINEL));
@@ -228,7 +228,7 @@ describe("SMS gateway form", () => {
     );
   });
 
-  test("posts to the sms gateway route with its guide link and webhook note", () => {
+  it("posts to the sms gateway route with its guide link and webhook note", () => {
     expectIncludesAll(smsGateway(), [
       "<h2>SMS Gateway</h2>",
       'action="/admin/settings/sms-gateway"',

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne } from "#db/client.ts";
 import {
@@ -56,7 +56,7 @@ const expectPlaceholderRolledBack = async (
 };
 
 describeWithEnv("terminal placeholder refund authority", { db: true }, () => {
-  test("rolls back the placeholder when ready authority storage fails", async () => {
+  it("rolls back the placeholder when ready authority storage fails", async () => {
     const sessionId = "cs_terminal_authority_rollback";
     const placeholder = await reservedPlaceholder(sessionId);
     await execute(
@@ -77,7 +77,7 @@ describeWithEnv("terminal placeholder refund authority", { db: true }, () => {
     await expectPlaceholderRolledBack(placeholder);
   });
 
-  test("rolls back the placeholder when payment provenance cannot attach", async () => {
+  it("rolls back the placeholder when payment provenance cannot attach", async () => {
     const placeholder = await reservedPlaceholder(
       "cs_terminal_provenance_rollback",
     );
@@ -100,7 +100,7 @@ describeWithEnv("terminal placeholder refund authority", { db: true }, () => {
     await expectPlaceholderRolledBack(placeholder);
   });
 
-  test("keeps ready work when refund startup fails after terminalization", async () => {
+  it("keeps ready work when refund startup fails after terminalization", async () => {
     const sessionId = "cs_terminal_authority_interrupted";
     const placeholder = await reservedPlaceholder(sessionId);
     const restoreDb = failNextCallbackAuthorityLookup();

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   type RefundCtx,
@@ -54,7 +54,7 @@ const refundPost = (
 
 describeWithEnv("refund authorization", { db: true }, () => {
   for (const surface of REFUND_SURFACES) {
-    test(`${surface.label} are owner-only before provider work`, async () => {
+    it(`${surface.label} are owner-only before provider work`, async () => {
       const ctx = await setupRefundTest(`pi_auth_${surface.key}`);
       const managerCookie = await createTestManagerSession(
         `manager-refund-${surface.key}`,
@@ -85,7 +85,7 @@ describeWithEnv("refund authorization", { db: true }, () => {
     });
   }
 
-  test("managers never see links to the forbidden refund routes", async () => {
+  it("managers never see links to the forbidden refund routes", async () => {
     const ctx = await setupRefundTest("pi_auth_links");
     const managerCookie = await createTestManagerSession(
       "manager-refund-links",

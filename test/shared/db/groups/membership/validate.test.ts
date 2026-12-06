@@ -5,7 +5,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import {
   type ListingGroupMembershipValidation,
@@ -36,7 +36,7 @@ describeWithEnv(
       return { group, parent };
     };
 
-    test("trusts a caller that vouches the children are being cleared", async () => {
+    it("trusts a caller that vouches the children are being cleared", async () => {
       const { group, parent } = await hiddenPackageParent("Vouched clear");
 
       const validation = await withTransaction((tx) =>
@@ -46,7 +46,7 @@ describeWithEnv(
       expect(requireChecked(validation)).toBeNull();
     });
 
-    test("reads the stored child edges when no caller vouches", async () => {
+    it("reads the stored child edges when no caller vouches", async () => {
       const { group, parent } = await hiddenPackageParent("Stored edges");
 
       const validation = await withTransaction((tx) =>

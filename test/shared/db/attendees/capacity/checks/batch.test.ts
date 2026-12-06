@@ -1,6 +1,6 @@
 import type { ResultSet, TransactionMode } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { BatchAvailabilityItem } from "#db/attendee-types.ts";
 import {
@@ -51,11 +51,11 @@ describeWithEnv(
       expect(await checkBatchAvailabilityImpl(items, date)).toBe(fits);
     };
 
-    test("returns true for empty items", async () => {
+    it("returns true for empty items", async () => {
       await expectBatchFits([], true);
     });
 
-    test("returns each line result in request order", async () => {
+    it("returns each line result in request order", async () => {
       const [available, full] = await createListings({
         count: 2,
         maxAttendees: 1,
@@ -80,7 +80,7 @@ describeWithEnv(
       ).toEqual([true, false]);
     });
 
-    test("throws when a listing is not found", async () => {
+    it("throws when a listing is not found", async () => {
       await expect(
         checkBatchAvailabilityImpl([{ listingId: 999, quantity: 1 }]),
       ).rejects.toThrow("Listing not found: 999");
@@ -165,7 +165,7 @@ describeWithEnv(
     ];
 
     for (const { booked, cap, cases, name, span } of dailyListingCases) {
-      test(name, async () => {
+      it(name, async () => {
         const listing = await dailyListingBooked({
           booked,
           maxAttendees: cap,
@@ -181,7 +181,7 @@ describeWithEnv(
       });
     }
 
-    test("a dated batch still counts a standard listing's demand as a running total", async () => {
+    it("a dated batch still counts a standard listing's demand as a running total", async () => {
       // The standard listing's prior booking lives only in its running total —
       // its rows carry no booking range, so a per-day count would never see it.
       const { daily, standard } = await dailyListingBesideBookedStandard({
@@ -206,7 +206,7 @@ describeWithEnv(
       }
     });
 
-    test("enforces group per-day cap across Saturday/Sunday/combo scenario", async () => {
+    it("enforces group per-day cap across Saturday/Sunday/combo scenario", async () => {
       // Two one-day members and one two-day member of one group. The combo
       // booking spans Saturday and Sunday, so Saturday is full at 100 while
       // Sunday still holds 50.
@@ -239,7 +239,7 @@ describeWithEnv(
       );
     });
 
-    test("an uncapped group never refuses a dated cart", async () => {
+    it("an uncapped group never refuses a dated cart", async () => {
       // A package group's cap of 0 means no limit — the write's group clause
       // passes it, so the preflight's per-day clause must pass it too and not
       // read a 0 cap as "no place left".
@@ -271,18 +271,18 @@ describeWithEnv(
       );
     };
 
-    test("a dated cart still counts a standard listing's running total", async () => {
+    it("a dated cart still counts a standard listing's running total", async () => {
       // A standard listing's rows carry no booking range, so bucketing its
       // demand per-day would count an empty overlap and admit an over-cap cart.
       await expectOneMoreRefused("2026-05-01");
     });
 
-    test("rejects negative quantities", async () => {
+    it("rejects negative quantities", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       await expectBatchFits([{ listingId: listing.id, quantity: -1 }], false);
     });
 
-    test("treats a zero-quantity item as a no-op that fits", async () => {
+    it("treats a zero-quantity item as a no-op that fits", async () => {
       // A zero-quantity line demands nothing, so it produces no capacity clause
       // and the cart trivially fits — exercises the empty-demand path.
       const listing = await createTestListing({ maxAttendees: 1 });
@@ -290,7 +290,7 @@ describeWithEnv(
       await expectBatchFits([{ listingId: listing.id, quantity: 0 }], true);
     });
 
-    test("a zero-quantity line fits a dated daily listing that is over-full", async () => {
+    it("a zero-quantity line fits a dated daily listing that is over-full", async () => {
       // The listing's running total sits past its cap from earlier sales. A
       // line that books no places cannot make that worse, so the preflight
       // must not refuse it.
@@ -303,7 +303,7 @@ describeWithEnv(
       );
     });
 
-    test("a zero-quantity line fits an inactive listing", async () => {
+    it("a zero-quantity line fits an inactive listing", async () => {
       // An inactive listing's cap subquery returns NULL. A line that demands
       // nothing carries no capacity clause, so the NULL cannot refuse it.
       const listing = await createTestListing({ maxAttendees: 1 });
@@ -311,7 +311,7 @@ describeWithEnv(
       await expectBatchFits([{ listingId: listing.id, quantity: 0 }], true);
     });
 
-    test("a cart of twelve 90-day lines on one date stays inside the SQL depth limit", async () => {
+    it("a cart of twelve 90-day lines on one date stays inside the SQL depth limit", async () => {
       // One clause per listing-day would emit 12 x 90 ANDed clauses and pass
       // SQLite's expression-depth limit at checkout time. The grouped per-day
       // counting keeps the clause count at one per listing.
@@ -325,11 +325,11 @@ describeWithEnv(
       await expectBatchFits(items, true, "2026-05-01");
     });
 
-    test("rejects a standard listing exceeding total capacity", async () => {
+    it("rejects a standard listing exceeding total capacity", async () => {
       await expectOneMoreRefused();
     });
 
-    test("uses the editable booked quantity for standard listing capacity", async () => {
+    it("uses the editable booked quantity for standard listing capacity", async () => {
       const listing = await createTestListing({
         listingType: "standard",
         maxAttendees: 5,
@@ -338,7 +338,7 @@ describeWithEnv(
       await expectBatchFits([{ listingId: listing.id, quantity: 1 }], false);
     });
 
-    test("stays within a constant query budget for a large cart", async () => {
+    it("stays within a constant query budget for a large cart", async () => {
       // More daily listings than the N+1 read guard threshold (25): a per-listing
       // fan-out would run the occupancy read once each and trip the guard.
       const items = (
@@ -352,7 +352,7 @@ describeWithEnv(
       });
     });
 
-    test("answers a built cart statement against real occupancy", async () => {
+    it("answers a built cart statement against real occupancy", async () => {
       // Reused numbered placeholders must be accepted by SQLite itself: two
       // buckets share the same day pair, so the statement reuses one ?N for it.
       const free = await createDailyTestListing({ maxAttendees: 2 });
@@ -387,7 +387,7 @@ describeWithEnv(
       });
     });
 
-    test("reads on the primary, so a lagging replica cannot reject a fitting cart", async () => {
+    it("reads on the primary, so a lagging replica cannot reject a fitting cart", async () => {
       // Production callers treat `false` as final — the submit paths answer
       // with the sold-out form error — so a replica that has not replayed a
       // cancellation yet must not decide the verdict. Every preflight read

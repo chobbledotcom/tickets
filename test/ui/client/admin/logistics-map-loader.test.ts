@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initLogisticsMapLoader } from "#src/ui/client/admin/logistics-map-loader.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
@@ -14,7 +14,7 @@ const { installDom, cleanup } = createDomInstaller();
 afterEach(cleanup);
 
 describe("initLogisticsMapLoader", () => {
-  test("injects the map bundle and stylesheet when the page has a map", () => {
+  it("injects the map bundle and stylesheet when the page has a map", () => {
     const window = installDom(
       '<script src="/admin.js?ts=99"></script><div data-logistics-map></div>',
     );

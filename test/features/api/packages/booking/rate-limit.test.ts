@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { MAX_BOOKING_ATTEMPTS } from "#shared/limits.ts";
 import {
   apiBookPackage,
@@ -9,7 +9,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describePackageBooking(() => {
-  test("POST rate-limits bookings after too many attempts from one IP", async () => {
+  it("POST rate-limits bookings after too many attempts from one IP", async () => {
     // Roomy capacity so the bundle stays bookable for every pre-limit attempt.
     const group = await createTestGroup({
       isPackage: true,

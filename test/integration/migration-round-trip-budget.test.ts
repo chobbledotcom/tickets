@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch, getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { MigrationInProgressError } from "#db/migrations/errors.ts";
@@ -57,7 +57,7 @@ const makeSoleMigrationPending = async (id: string): Promise<Migration> => {
 };
 
 describeWithEnv("migration request round-trip budget", { db: true }, () => {
-  test("records the free-text migration within one guarded request", async () => {
+  it("records the free-text migration within one guarded request", async () => {
     const migration = await makeSoleMigrationPending(FREE_TEXT_MIGRATION_ID);
 
     const staleMarkers = await getDb().execute(
@@ -81,7 +81,7 @@ describeWithEnv("migration request round-trip budget", { db: true }, () => {
     expect(marker.rows.map((row) => String(row.id))).toEqual([migration.id]);
   });
 
-  test("a migration too large for one request fails loudly and hands back the lock", async () => {
+  it("a migration too large for one request fails loudly and hands back the lock", async () => {
     const migration = await makeSoleMigrationPending(FREE_TEXT_MIGRATION_ID);
 
     // Squeeze the request so even this one migration cannot finish. Rather than
@@ -108,7 +108,7 @@ describeWithEnv("migration request round-trip budget", { db: true }, () => {
     expect(stillPending.rows).toHaveLength(0);
   });
 
-  test("upgrades the listings-tag revision within guarded edge requests", async () => {
+  it("upgrades the listings-tag revision within guarded edge requests", async () => {
     const pending = migrationsAfterListingsTag();
     const pendingIds = pending.map((migration) => migration.id);
     await restoreSchemaBeforeMigrations(pending);

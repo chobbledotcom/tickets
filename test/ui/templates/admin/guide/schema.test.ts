@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { unique } from "#fp";
 import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
 import {
@@ -46,7 +46,7 @@ const entryIdOf = (entry: GuideEntry): string =>
   typeof entry === "string" ? entry : "id" in entry ? entry.id : entry.custom;
 
 describe("guide schema", () => {
-  test("every heading, question and answer resolves to a locale key", () => {
+  it("every heading, question and answer resolves to a locale key", () => {
     const missing: string[] = [];
     const require = (key: string): void => {
       if (!(key in en)) missing.push(key);
@@ -68,7 +68,7 @@ describe("guide schema", () => {
     expect(missing).toEqual([]);
   });
 
-  test("no catalog key is dead copy", () => {
+  it("no catalog key is dead copy", () => {
     // The forward test above proves every entry has its keys. This one
     // proves the reverse: every guide.sections / guide.q / guide.a key in
     // the catalogs is reachable from the schema. A custom entry renders
@@ -105,7 +105,7 @@ describe("guide schema", () => {
     expect(dead).toEqual([]);
   });
 
-  test("section anchor ids are unique", () => {
+  it("section anchor ids are unique", () => {
     const ids = allSections()
       .map((section) => section.id)
       .filter((id) => id !== undefined);
@@ -113,7 +113,7 @@ describe("guide schema", () => {
     expect(ids).toEqual(unique(ids));
   });
 
-  test("faq entry anchor ids are unique", () => {
+  it("faq entry anchor ids are unique", () => {
     // Every data-driven faq entry renders its id as an anchor, so a share row
     // can link straight to one answer (e.g. /admin/guide#embed_booking_form).
     const ids = allSections()
@@ -124,14 +124,14 @@ describe("guide schema", () => {
     expect(ids).toEqual(unique(ids));
   });
 
-  test("a faq entry renders its id as the anchor on its details element", () => {
+  it("a faq entry renders its id as the anchor on its details element", () => {
     assertStringIncludes(
       String(Faq({ id: "embed_booking_form" })),
       '<details id="embed_booking_form">',
     );
   });
 
-  test("every section has at least one entry", () => {
+  it("every section has at least one entry", () => {
     const empty = allSections().filter(
       (section) => section.entries.length === 0,
     );

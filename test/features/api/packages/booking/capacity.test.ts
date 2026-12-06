@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   apiBookPackage,
   bookingRows,
@@ -8,7 +8,7 @@ import {
 } from "#test/features/api/packages/helpers.ts";
 
 describePackageBooking(() => {
-  test("POST books whole bundles at the cap and refuses more, stamping the group", async () => {
+  it("POST books whole bundles at the cap and refuses more, stamping the group", async () => {
     const { a, b, group } = await fixedPackage("Book Kit", "book-kit");
     // Member A's 10 spots ÷ 2 per package cap the bundle at 5.
     const { body, response } = await apiBookPackage(group.slug, {

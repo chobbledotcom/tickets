@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import {
@@ -9,7 +9,7 @@ import {
 } from "#templates/fields/listing.ts";
 
 describe("listing form schema", () => {
-  test("parses month fields as numbers", () => {
+  it("parses month fields as numbers", () => {
     const result = getListingForm().validate(
       new FormParams({
         durationDays: "1",
@@ -33,7 +33,7 @@ describe("listing form schema", () => {
     }
   });
 
-  test("derives every section from field declarations", () => {
+  it("derives every section from field declarations", () => {
     const form = getListingEditForm();
     expect(form.sections).toEqual([
       "basics",
@@ -49,7 +49,7 @@ describe("listing form schema", () => {
     );
   });
 
-  test("renders conditional fields from schema visibility", () => {
+  it("renders conditional fields from schema visibility", () => {
     const visible = getListingEditForm({ closed: new Map(), storage: true });
     const hidden = getListingEditForm({
       closed: new Map([
@@ -70,7 +70,7 @@ describe("listing form schema", () => {
     assert(!hidden.section("advanced").includes('name="webhookUrl"'));
   });
 
-  test("pairs customisable days with pay more so only one can hold", () => {
+  it("pairs customisable days with pay more so only one can hold", () => {
     // Checking either one disables the other and shows why; the save keeps
     // its refusal (`error.customisable_days_with_pay_more`) as the authority.
     const why = `data-exclusive-why="${t("error.customisable_days_with_pay_more")}"`;

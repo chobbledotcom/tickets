@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { WalletPassData } from "#routes/tickets/token-utils.ts";
 import { startOfHour } from "#shared/dates.ts";
 import {
@@ -48,7 +48,7 @@ describe("google-wallet", () => {
       return JSON.parse(atob(padded.replace(/-/g, "+").replace(/_/g, "/")));
     };
 
-    test("includes class with issuer name, listing name, and correct ids", async () => {
+    it("includes class with issuer name, listing name, and correct ids", async () => {
       const decoded = await extractPayload(makePassData());
       const cls = decoded.payload.eventTicketClasses[0];
       expect(cls.id).toBe("1234567890.ABC123-class");
@@ -58,7 +58,7 @@ describe("google-wallet", () => {
       expect(cls.reviewStatus).toBe("UNDER_REVIEW");
     });
 
-    test("includes object with id, classId, QR barcode, and ACTIVE state", async () => {
+    it("includes object with id, classId, QR barcode, and ACTIVE state", async () => {
       const decoded = await extractPayload(makePassData());
       const obj = decoded.payload.eventTicketObjects[0];
       expect(obj.id).toBe("1234567890.ABC123");
@@ -68,25 +68,25 @@ describe("google-wallet", () => {
       expect(obj.barcode.value).toBe("https://example.com/checkin/ABC123");
     });
 
-    test("includes dateTime when listingDate is present", async () => {
+    it("includes dateTime when listingDate is present", async () => {
       const decoded = await extractPayload(makePassData());
       const cls = decoded.payload.eventTicketClasses[0];
       expect(cls.dateTime.start).toBe("2026-06-15T19:00:00Z");
     });
 
-    test("omits dateTime when listingDate is empty", async () => {
+    it("omits dateTime when listingDate is empty", async () => {
       const decoded = await extractPayload(makePassData({ listingDate: "" }));
       const cls = decoded.payload.eventTicketClasses[0];
       expect(cls).not.toHaveProperty("dateTime");
     });
 
-    test("includes venue when listingLocation is present", async () => {
+    it("includes venue when listingLocation is present", async () => {
       const decoded = await extractPayload(makePassData());
       const cls = decoded.payload.eventTicketClasses[0];
       expect(cls.venue.name.defaultValue.value).toBe("Town Hall");
     });
 
-    test("omits venue when listingLocation is empty", async () => {
+    it("omits venue when listingLocation is empty", async () => {
       const decoded = await extractPayload(
         makePassData({ listingLocation: "" }),
       );
@@ -94,13 +94,13 @@ describe("google-wallet", () => {
       expect(cls).not.toHaveProperty("venue");
     });
 
-    test("omits textModulesData when no optional fields", async () => {
+    it("omits textModulesData when no optional fields", async () => {
       const decoded = await extractPayload(makePassData());
       const obj = decoded.payload.eventTicketObjects[0];
       expect(obj).not.toHaveProperty("textModulesData");
     });
 
-    test("includes booking date when attendeeDate is present", async () => {
+    it("includes booking date when attendeeDate is present", async () => {
       const decoded = await extractPayload(
         makePassData({ attendeeDate: "2026-06-15" }),
       );
@@ -111,20 +111,20 @@ describe("google-wallet", () => {
       expect(bookingDate.body).toBe("2026-06-15");
     });
 
-    test("includes quantity when greater than 1", async () => {
+    it("includes quantity when greater than 1", async () => {
       const decoded = await extractPayload(makePassData({ quantity: 3 }));
       const obj = decoded.payload.eventTicketObjects[0];
       const qty = findTextModule(obj, "qty");
       expect(qty.body).toBe("3");
     });
 
-    test("omits quantity when equal to 1", async () => {
+    it("omits quantity when equal to 1", async () => {
       const decoded = await extractPayload(makePassData({ quantity: 1 }));
       const obj = decoded.payload.eventTicketObjects[0];
       expect(obj).not.toHaveProperty("textModulesData");
     });
 
-    test("includes price with 2-decimal currency (GBP)", async () => {
+    it("includes price with 2-decimal currency (GBP)", async () => {
       const decoded = await extractPayload(
         makePassData({ currencyCode: "EUR", pricePaid: 2500 }),
       );
@@ -133,7 +133,7 @@ describe("google-wallet", () => {
       expect(price.body).toBe("25 EUR");
     });
 
-    test("includes price for one minor unit (GBP)", async () => {
+    it("includes price for one minor unit (GBP)", async () => {
       const decoded = await extractPayload(
         makePassData({ currencyCode: "GBP", pricePaid: 1 }),
       );
@@ -142,13 +142,13 @@ describe("google-wallet", () => {
       expect(price.body).toBe("0.01 GBP");
     });
 
-    test("omits price when zero", async () => {
+    it("omits price when zero", async () => {
       const decoded = await extractPayload(makePassData({ pricePaid: 0 }));
       const obj = decoded.payload.eventTicketObjects[0];
       expect(obj).not.toHaveProperty("textModulesData");
     });
 
-    test("formats price with 0-decimal currency (JPY)", async () => {
+    it("formats price with 0-decimal currency (JPY)", async () => {
       const decoded = await extractPayload(
         makePassData({ currencyCode: "JPY", pricePaid: 1000 }),
       );
@@ -159,7 +159,7 @@ describe("google-wallet", () => {
   });
 
   describe("buildJwtPayload", () => {
-    test("includes required JWT claims", async () => {
+    it("includes required JWT claims", async () => {
       // The issued time is the start of the current hour in whole seconds; the
       // hour can roll over between the two reads.
       const before = Math.floor(startOfHour(new Date()).getTime() / 1000);
@@ -171,7 +171,7 @@ describe("google-wallet", () => {
       assertArrayIncludes([before, after], [payload.iat]);
     });
 
-    test("includes listing ticket class and object in payload", async () => {
+    it("includes listing ticket class and object in payload", async () => {
       const jwt = buildJwtPayload(makePassData(), creds);
       const inner = jwt.payload as Record<string, unknown[]>;
       expect(inner.eventTicketClasses).toHaveLength(1);
@@ -180,7 +180,7 @@ describe("google-wallet", () => {
   });
 
   describe("signJwt", () => {
-    test("produces a valid three-part JWT", async () => {
+    it("produces a valid three-part JWT", async () => {
       const payload = buildJwtPayload(makePassData(), creds);
       const jwt = await signJwt(payload, creds.serviceAccountKey);
       const parts = jwt.split(".");
@@ -189,7 +189,7 @@ describe("google-wallet", () => {
       expect(jwt).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     });
 
-    test("header indicates RS256 algorithm", async () => {
+    it("header indicates RS256 algorithm", async () => {
       const payload = buildJwtPayload(makePassData(), creds);
       const jwt = await signJwt(payload, creds.serviceAccountKey);
       const headerJson = atob(
@@ -200,7 +200,7 @@ describe("google-wallet", () => {
       expect(header.typ).toBe("JWT");
     });
 
-    test("payload contains the original data", async () => {
+    it("payload contains the original data", async () => {
       const payload = buildJwtPayload(makePassData(), creds);
       const jwt = await signJwt(payload, creds.serviceAccountKey);
       const payloadPart = jwt.split(".")[1]!;
@@ -213,7 +213,7 @@ describe("google-wallet", () => {
       expect(decoded.aud).toBe("google");
     });
 
-    test("produces different JWTs for different serial numbers", async () => {
+    it("produces different JWTs for different serial numbers", async () => {
       const a = await signJwt(
         buildJwtPayload(makePassData({ serialNumber: "AAA" }), creds),
         creds.serviceAccountKey,
@@ -227,12 +227,12 @@ describe("google-wallet", () => {
   });
 
   describe("buildGoogleWalletUrl", () => {
-    test("produces a URL starting with Google Wallet save prefix", async () => {
+    it("produces a URL starting with Google Wallet save prefix", async () => {
       const url = await buildGoogleWalletUrl(makePassData(), creds);
       expect(url).toMatch(/^https:\/\/pay\.google\.com\/gp\/v\/save\//);
     });
 
-    test("URL contains a valid JWT after the prefix", async () => {
+    it("URL contains a valid JWT after the prefix", async () => {
       const url = await buildGoogleWalletUrl(makePassData(), creds);
       const jwt = url.replace("https://pay.google.com/gp/v/save/", "");
       const parts = jwt.split(".");

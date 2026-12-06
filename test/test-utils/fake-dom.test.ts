@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   installFakeDom,
   restoreDocument,
@@ -18,7 +18,7 @@ import {
 describe("fake-dom", () => {
   afterEach(restoreDocument);
 
-  test("a :checked clause matches a checked element and misses an unchecked one", () => {
+  it("a :checked clause matches a checked element and misses an unchecked one", () => {
     installFakeDom([
       { checked: true, name: "agree", tag: "input" },
       { checked: false, name: "disagree", tag: "input" },
@@ -29,7 +29,7 @@ describe("fake-dom", () => {
     expect(document.querySelector('input[name="disagree"]:checked')).toBeNull();
   });
 
-  test("a data-attribute value mismatch excludes the element from the result set", () => {
+  it("a data-attribute value mismatch excludes the element from the result set", () => {
     // Two elements carry data-sole-parent; only the one whose value equals the
     // selector's quoted value matches. The other hits the dataValue-mismatch
     // branch (has the key, wrong value) and is filtered out.
@@ -42,7 +42,7 @@ describe("fake-dom", () => {
     expect(matches[0]!.getAttribute("data-sole-parent")).toBe("202");
   });
 
-  test("dispatching an event with no registered listeners is a no-op", () => {
+  it("dispatching an event with no registered listeners is a no-op", () => {
     const el = installFakeDom([{ name: "date", tag: "select" }])[0]!;
     let called = 0;
     el.addEventListener("change", () => {
@@ -56,25 +56,25 @@ describe("fake-dom", () => {
     expect(called).toBe(1);
   });
 
-  test("an element spec without a tag defaults to input", () => {
+  it("an element spec without a tag defaults to input", () => {
     const el = installFakeDom([{ name: "free_text" }])[0]!;
     expect(el.tag).toBe("input");
   });
 
-  test("a sole-child spec carries its supported spans as data-child-spans", () => {
+  it("a sole-child spec carries its supported spans as data-child-spans", () => {
     installFakeDom([soleChildSpec("101", "202", { spans: [1, 2] })]);
     const marker = document.querySelector('[data-sole-child="202"]');
     expect(marker).not.toBeNull();
     expect(marker!.getAttribute("data-child-spans")).toBe("1,2");
   });
 
-  test("query methods throw on an empty selector, like the real DOM", () => {
+  it("query methods throw on an empty selector, like the real DOM", () => {
     const [el] = installFakeDom([{ children: [{ tag: "span" }], tag: "div" }]);
     expect(() => document.querySelectorAll("")).toThrow(SyntaxError);
     expect(() => el!.querySelector("   ")).toThrow(SyntaxError);
   });
 
-  test("createElement throws on an empty tag name, like the real DOM", () => {
+  it("createElement throws on an empty tag name, like the real DOM", () => {
     installFakeDom([]);
     expect(() => document.createElement("")).toThrow("invalid tag name");
   });

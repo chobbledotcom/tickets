@@ -4,7 +4,7 @@ import {
   TestStepResultStatus,
 } from "@cucumber/messages";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { failureSummaries, messageIssues } from "#scripts/specs/messages.ts";
 import {
   focusedTargets,
@@ -40,13 +40,13 @@ const stepDefinition = (id: string): Envelope => ({
 });
 
 describe("Cucumber runner", () => {
-  test("rejects a run that selected no scenarios", () => {
+  it("rejects a run that selected no scenarios", () => {
     expect(messageIssues([], false)).toEqual([
       "Cucumber selected no scenarios",
     ]);
   });
 
-  test("rejects retries", () => {
+  it("rejects retries", () => {
     expect(
       messageIssues(
         [
@@ -65,7 +65,7 @@ describe("Cucumber runner", () => {
     ).toEqual(["Cucumber retries are forbidden"]);
   });
 
-  test("rejects skipped steps", () => {
+  it("rejects skipped steps", () => {
     expect(
       messageIssues(
         [
@@ -88,7 +88,7 @@ describe("Cucumber runner", () => {
     ).toEqual(["Cucumber step finished as SKIPPED"]);
   });
 
-  test("reports unused definitions", () => {
+  it("reports unused definitions", () => {
     expect(
       messageIssues(
         [
@@ -111,7 +111,7 @@ describe("Cucumber runner", () => {
     ).toEqual(["Unused Cucumber step definition unused"]);
   });
 
-  test("allows focused runs to leave unrelated definitions unused", () => {
+  it("allows focused runs to leave unrelated definitions unused", () => {
     expect(
       messageIssues([startedCase, stepDefinition("unused")], false),
     ).toEqual([]);
@@ -122,7 +122,7 @@ describe("Cucumber runner", () => {
     expect(shouldCheckUnusedSteps({ tags: "@risk:high" })).toBe(false);
   });
 
-  test("extracts concise failure summaries for failed steps and run hooks", () => {
+  it("extracts concise failure summaries for failed steps and run hooks", () => {
     expect(
       failureSummaries([
         {
@@ -196,7 +196,7 @@ describe("Cucumber runner", () => {
     expect(failureSummaries([startedCase])).toEqual([]);
   });
 
-  test("clears the encryption key after database cleanup fails", async () => {
+  it("clears the encryption key after database cleanup fails", async () => {
     const calls: string[] = [];
     const databaseError = new Error("database cleanup failed");
     const world = { cleanup: putsThingsBack() };
@@ -216,17 +216,17 @@ describe("Cucumber runner", () => {
     expect(error).toBe(databaseError);
   });
 
-  test("returns a required World value", () => {
+  it("returns a required World value", () => {
     expect(requiredWorldValue("stored", "result")).toBe("stored");
   });
 
-  test("rejects a missing required World value", () => {
+  it("rejects a missing required World value", () => {
     expect(() => requiredWorldValue(undefined, "result")).toThrow(
       "result was not set",
     );
   });
 
-  test("parses focused paths and a tag expression", () => {
+  it("parses focused paths and a tag expression", () => {
     expect(parseSpecArgs(["specs/a.feature", "--tags", "@risk:high"])).toEqual({
       paths: ["specs/a.feature"],
       tags: "@risk:high",
@@ -234,7 +234,7 @@ describe("Cucumber runner", () => {
     expect(parseSpecArgs([])).toEqual({ paths: [] });
   });
 
-  test("rejects missing and unknown command options", () => {
+  it("rejects missing and unknown command options", () => {
     expect(() => parseSpecArgs(["--tags"])).toThrow(
       "--tags needs a tag expression",
     );
@@ -243,7 +243,7 @@ describe("Cucumber runner", () => {
     );
   });
 
-  test("partitions mixed direct and Cucumber focused targets", () => {
+  it("partitions mixed direct and Cucumber focused targets", () => {
     expect(
       focusedTargets([
         "test/shared/example.test.ts",
@@ -270,14 +270,14 @@ describe("Cucumber runner", () => {
     });
   });
 
-  test("routes a directory under specs to Cucumber", () => {
+  it("routes a directory under specs to Cucumber", () => {
     expect(focusedTargets(["specs/payments"])).toEqual({
       specPaths: ["specs/payments"],
       testArgs: [],
     });
   });
 
-  test("does not treat a tag expression as a Feature path", () => {
+  it("does not treat a tag expression as a Feature path", () => {
     const targets = focusedTargets(["--tags", "@case:payment.feature"]);
     expect(targets).toEqual({
       specPaths: [],
@@ -288,7 +288,7 @@ describe("Cucumber runner", () => {
     expect(shouldRunFocusedSpecs({ specPaths: [], testArgs: [] })).toBe(false);
   });
 
-  test("skips the stories when the focused run carries a name filter", () => {
+  it("skips the stories when the focused run carries a name filter", () => {
     expect(
       shouldRunFocusedSpecs(
         focusedTargets([
@@ -304,7 +304,7 @@ describe("Cucumber runner", () => {
     ).toBe(true);
   });
 
-  test("keeps a Feature-like filter value with the direct test arguments", () => {
+  it("keeps a Feature-like filter value with the direct test arguments", () => {
     expect(
       focusedTargets([
         "test/shared/example.test.ts",
@@ -317,7 +317,7 @@ describe("Cucumber runner", () => {
     });
   });
 
-  test("keeps Feature-like Deno option and script values with direct tests", () => {
+  it("keeps Feature-like Deno option and script values with direct tests", () => {
     expect(
       focusedTargets([
         "test/shared/example.test.ts",

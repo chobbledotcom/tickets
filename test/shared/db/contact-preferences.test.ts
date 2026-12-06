@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 
@@ -38,50 +38,50 @@ const preferenceRowExists = async (hash: string): Promise<boolean> =>
   (await rowFor(hash)) !== null;
 
 describeWithEnv("contact-preferences: hashing", { db: true }, () => {
-  test("hashEmail normalizes case and surrounding whitespace", async () => {
+  it("hashEmail normalizes case and surrounding whitespace", async () => {
     expect(await hashEmail("Bob@Example.com")).toBe(
       await hashEmail("  bob@example.com "),
     );
   });
 
-  test("hashEmail preserves the legacy email blind-index input", async () => {
+  it("hashEmail preserves the legacy email blind-index input", async () => {
     expect(await hashEmail("Bob@Example.com")).toBe(
       await hmacHash("bob@example.com"),
     );
   });
 
-  test("hashEmail distinguishes different addresses", async () => {
+  it("hashEmail distinguishes different addresses", async () => {
     expect(await hashEmail("a@example.com")).not.toBe(
       await hashEmail("b@example.com"),
     );
   });
 
-  test("contactHash distinguishes email and sms channels", async () => {
+  it("contactHash distinguishes email and sms channels", async () => {
     const value = "12345";
     expect(await contactHash("email", value)).not.toBe(
       await contactHash("sms", value),
     );
   });
 
-  test("hashEmail equals contactHash on the email channel", async () => {
+  it("hashEmail equals contactHash on the email channel", async () => {
     expect(await hashEmail("x@example.com")).toBe(
       await contactHash("email", "x@example.com"),
     );
   });
 
-  test("hashPhone equals contactHash on the sms channel", async () => {
+  it("hashPhone equals contactHash on the sms channel", async () => {
     expect(await hashPhone("07700 900000")).toBe(
       await contactHash("sms", "07700 900000"),
     );
   });
 
-  test("hashPhone normalizes equivalent phone formats to one hash", async () => {
+  it("hashPhone normalizes equivalent phone formats to one hash", async () => {
     expect(await hashPhone("07700 900000")).toBe(
       await hashPhone("+44 7700 900000"),
     );
   });
 
-  test("a contact hash round-trips through its URL-safe param", async () => {
+  it("a contact hash round-trips through its URL-safe param", async () => {
     // base64 hashes can contain +, / and =, which break a URL path segment;
     // the param form must strip them and decode back to the exact hash.
     const hash = await hashEmail("urlsafe@example.com");
@@ -90,7 +90,7 @@ describeWithEnv("contact-preferences: hashing", { db: true }, () => {
     expect(fromContactHashParam(param)).toBe(hash);
   });
 
-  test("toContactHashParam makes a slash-bearing base64 hash URL-safe", () => {
+  it("toContactHashParam makes a slash-bearing base64 hash URL-safe", () => {
     // Synthetic base64 with the exact characters that break path routing.
     const raw = "ab+cd/efGHij/klMNop/qrSTuv==";
     const param = base64ToBase64Url(raw);
@@ -100,39 +100,39 @@ describeWithEnv("contact-preferences: hashing", { db: true }, () => {
 });
 
 describeWithEnv("contact-preferences: unsubscribe state", { db: true }, () => {
-  test("an address is subscribed by default", async () => {
+  it("an address is subscribed by default", async () => {
     expect(await isHashUnsubscribed(await hashEmail("new@example.com"))).toBe(
       false,
     );
   });
 
-  test("unsubscribeHash marks the hash as unsubscribed", async () => {
+  it("unsubscribeHash marks the hash as unsubscribed", async () => {
     const hash = await hashEmail("leaver@example.com");
     await unsubscribeHash(hash);
     expect(await isHashUnsubscribed(hash)).toBe(true);
   });
 
-  test("unsubscribeHash is idempotent", async () => {
+  it("unsubscribeHash is idempotent", async () => {
     const hash = await hashEmail("twice@example.com");
     await unsubscribeHash(hash);
     await unsubscribeHash(hash);
     expect(await isHashUnsubscribed(hash)).toBe(true);
   });
 
-  test("resubscribeHash clears the flag", async () => {
+  it("resubscribeHash clears the flag", async () => {
     const hash = await hashEmail("returner@example.com");
     await unsubscribeHash(hash);
     await resubscribeHash(hash);
     expect(await isHashUnsubscribed(hash)).toBe(false);
   });
 
-  test("resubscribeHash is a no-op when not unsubscribed", async () => {
+  it("resubscribeHash is a no-op when not unsubscribed", async () => {
     const hash = await hashEmail("never@example.com");
     await resubscribeHash(hash);
     expect(await isHashUnsubscribed(hash)).toBe(false);
   });
 
-  test("getUnsubscribedHashSet returns only unsubscribed hashes", async () => {
+  it("getUnsubscribedHashSet returns only unsubscribed hashes", async () => {
     const one = await hashEmail("one@example.com");
     const two = await hashEmail("two@example.com");
     await unsubscribeHash(one);
@@ -146,7 +146,7 @@ describeWithEnv("contact-preferences: unsubscribe state", { db: true }, () => {
     expect(set.has(await hashEmail("seeded@example.com"))).toBe(false);
   });
 
-  test("unsubscribing a contacted row preserves its stats", async () => {
+  it("unsubscribing a contacted row preserves its stats", async () => {
     const hash = await hashEmail("both@example.com");
     const pk = await getTestPrivateKey();
     await recordContacts([hash], "Hello", pk);
@@ -157,14 +157,14 @@ describeWithEnv("contact-preferences: unsubscribe state", { db: true }, () => {
 });
 
 describeWithEnv("contact-preferences: visit counter", { db: true }, () => {
-  test("getVisits reads the plaintext count, 0 when absent", async () => {
+  it("getVisits reads the plaintext count, 0 when absent", async () => {
     const hash = await hashEmail("counted@example.com");
     expect(await getVisits(hash)).toBe(0);
     await setContactVisits(hash, 2);
     expect(await getVisits(hash)).toBe(2);
   });
 
-  test("getVisits reads email and phone counts separately", async () => {
+  it("getVisits reads email and phone counts separately", async () => {
     const email = await hashEmail("dual@example.com");
     const phone = await hashPhone("07700 900111");
     await setContactVisits(email, 1);
@@ -175,7 +175,7 @@ describeWithEnv("contact-preferences: visit counter", { db: true }, () => {
 });
 
 describeWithEnv("contact-preferences: erasure", { db: true }, () => {
-  test("forgetContact deletes only the targeted hash", async () => {
+  it("forgetContact deletes only the targeted hash", async () => {
     const target = await hashEmail("forget@example.com");
     const keep = await hashEmail("keep@example.com");
     await setContactVisits(target, 1);
@@ -187,13 +187,13 @@ describeWithEnv("contact-preferences: erasure", { db: true }, () => {
     expect(await preferenceRowExists(keep)).toBe(true);
   });
 
-  test("forgetContact reports one deleted row when a record existed", async () => {
+  it("forgetContact reports one deleted row when a record existed", async () => {
     const hash = await hashEmail("counted@example.com");
     await setContactVisits(hash, 1);
     expect(await forgetContact(hash)).toBe(1);
   });
 
-  test("forgetContact is a no-op for an unknown hash", async () => {
+  it("forgetContact is a no-op for an unknown hash", async () => {
     const deleted = await forgetContact(await hashEmail("ghost@example.com"));
     expect(deleted).toBe(0);
     expect(
@@ -203,7 +203,7 @@ describeWithEnv("contact-preferences: erasure", { db: true }, () => {
 });
 
 describeWithEnv("contact-preferences: contact history", { db: true }, () => {
-  test("an unseen address has zeroed stats", async () => {
+  it("an unseen address has zeroed stats", async () => {
     const pk = await getTestPrivateKey();
     expect(
       await getContactRecord(await hashEmail("unseen@example.com"), pk),
@@ -218,14 +218,14 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     });
   });
 
-  test("a visited address has zero contacts", async () => {
+  it("a visited address has zero contacts", async () => {
     const pk = await getTestPrivateKey();
     const hash = await hashEmail("booked@example.com");
     await setContactVisits(hash, 1);
     expect((await getContactRecord(hash, pk)).contactCount).toBe(0);
   });
 
-  test("legacy stats blobs default newly-added fields", async () => {
+  it("legacy stats blobs default newly-added fields", async () => {
     const pk = await getTestPrivateKey();
     const hash = await hashEmail("legacy@example.com");
     const encrypted = await encryptWithOwnerKey(
@@ -247,7 +247,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     });
   });
 
-  test("rejects wrong field types in an encrypted stats blob", async () => {
+  it("rejects wrong field types in an encrypted stats blob", async () => {
     const pk = await getTestPrivateKey();
     const hash = await hashEmail("invalid-stats@example.com");
     const encrypted = await encryptWithOwnerKey(
@@ -263,7 +263,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     );
   });
 
-  test("recordContacts bumps count and stores subject + time", async () => {
+  it("recordContacts bumps count and stores subject + time", async () => {
     const pk = await getTestPrivateKey();
     const hash = await hashEmail("contacted@example.com");
     await recordContacts([hash], "First campaign", pk);
@@ -275,7 +275,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     expect(stats.lastContact).not.toBe("");
   });
 
-  test("recordContacts sets last_activity without touching visits", async () => {
+  it("recordContacts sets last_activity without touching visits", async () => {
     const pk = await getTestPrivateKey();
     const hash = await hashEmail("outreach@example.com");
     await setContactVisits(hash, 2);
@@ -286,7 +286,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     expect(row?.last_activity).toBeGreaterThanOrEqual(before);
   });
 
-  test("getContactCounts returns counts in order, zero for missing", async () => {
+  it("getContactCounts returns counts in order, zero for missing", async () => {
     const pk = await getTestPrivateKey();
     const seen = await hashEmail("seen@example.com");
     const missing = await hashEmail("missing@example.com");
@@ -295,13 +295,13 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     expect(await getContactCounts([seen, missing], pk)).toEqual([1, 0]);
   });
 
-  test("getContactCounts and recordContacts are no-ops for an empty list", async () => {
+  it("getContactCounts and recordContacts are no-ops for an empty list", async () => {
     const pk = await getTestPrivateKey();
     expect(await getContactCounts([], pk)).toEqual([]);
     await recordContacts([], "Nothing", pk);
   });
 
-  test("saveContactRecord overwrites the counts and the encrypted note", async () => {
+  it("saveContactRecord overwrites the counts and the encrypted note", async () => {
     const pk = await getTestPrivateKey();
     const hash = await hashEmail("notes@example.com");
     await saveContactRecord(hash, {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bookingSlotKey,
   hasDuplicateBookingSlot,
@@ -7,33 +7,33 @@ import {
 
 describe("db > attendees > booking-slot", () => {
   describe("bookingSlotKey", () => {
-    test("produces stable key for listing + date", () => {
+    it("produces stable key for listing + date", () => {
       expect(bookingSlotKey(1, "2026-07-01")).toBe("1|2026-07-01|0|0");
     });
 
-    test("uses empty string for null date", () => {
+    it("uses empty string for null date", () => {
       expect(bookingSlotKey(1, null)).toBe("1||0|0");
     });
 
-    test("uses empty string for undefined date", () => {
+    it("uses empty string for undefined date", () => {
       expect(bookingSlotKey(1, undefined)).toBe("1||0|0");
     });
 
-    test("includes parentListingId when non-zero", () => {
+    it("includes parentListingId when non-zero", () => {
       expect(bookingSlotKey(7, "2026-07-01", 42)).toBe("7|2026-07-01|42|0");
     });
 
-    test("includes packageGroupId when non-zero", () => {
+    it("includes packageGroupId when non-zero", () => {
       expect(bookingSlotKey(7, "2026-07-01", 0, 3)).toBe("7|2026-07-01|0|3");
     });
 
-    test("same child under different parents produces distinct keys", () => {
+    it("same child under different parents produces distinct keys", () => {
       const a = bookingSlotKey(7, "2026-07-01", 10);
       const b = bookingSlotKey(7, "2026-07-01", 20);
       expect(a).not.toBe(b);
     });
 
-    test("same listing through different packages produces distinct keys", () => {
+    it("same listing through different packages produces distinct keys", () => {
       const a = bookingSlotKey(7, "2026-07-01", 0, 3);
       const b = bookingSlotKey(7, "2026-07-01", 0, 4);
       expect(a).not.toBe(b);
@@ -41,17 +41,17 @@ describe("db > attendees > booking-slot", () => {
   });
 
   describe("hasDuplicateBookingSlot", () => {
-    test("empty list is not a duplicate", () => {
+    it("empty list is not a duplicate", () => {
       expect(hasDuplicateBookingSlot([])).toBe(false);
     });
 
-    test("single line is not a duplicate", () => {
+    it("single line is not a duplicate", () => {
       expect(
         hasDuplicateBookingSlot([{ date: "2026-07-01", listingId: 1 }]),
       ).toBe(false);
     });
 
-    test("two lines with different listing ids are not duplicates", () => {
+    it("two lines with different listing ids are not duplicates", () => {
       expect(
         hasDuplicateBookingSlot([
           { date: "2026-07-01", listingId: 1 },
@@ -60,7 +60,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(false);
     });
 
-    test("two lines with the same listing id and date are duplicates", () => {
+    it("two lines with the same listing id and date are duplicates", () => {
       expect(
         hasDuplicateBookingSlot([
           { date: "2026-07-01", listingId: 1 },
@@ -69,7 +69,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(true);
     });
 
-    test("same child under different parents (multi-parent) is NOT a duplicate", () => {
+    it("same child under different parents (multi-parent) is NOT a duplicate", () => {
       // The widened slot index (listing_id, attendee_id, start_at,
       // parent_listing_id, package_group_id) allows one row per (child, parent)
       // pair — these must not collide.
@@ -81,7 +81,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(false);
     });
 
-    test("same listing booked through two different packages is NOT a duplicate", () => {
+    it("same listing booked through two different packages is NOT a duplicate", () => {
       // One row per package PATH: overlapping packages (or a package plus the
       // listing's own standalone line) keep one faithful row each.
       expect(
@@ -92,7 +92,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(false);
     });
 
-    test("a package line beside the listing's own standalone line is NOT a duplicate", () => {
+    it("a package line beside the listing's own standalone line is NOT a duplicate", () => {
       expect(
         hasDuplicateBookingSlot([
           { date: "2026-07-01", listingId: 7, packageGroupId: 3 },
@@ -101,7 +101,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(false);
     });
 
-    test("two identical package-path lines ARE duplicates", () => {
+    it("two identical package-path lines ARE duplicates", () => {
       expect(
         hasDuplicateBookingSlot([
           { date: "2026-07-01", listingId: 7, packageGroupId: 3 },
@@ -110,7 +110,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(true);
     });
 
-    test("two identical (child, date, parent) lines ARE duplicates", () => {
+    it("two identical (child, date, parent) lines ARE duplicates", () => {
       // The same (child, date, parent) triple would still collide on the index.
       expect(
         hasDuplicateBookingSlot([
@@ -120,7 +120,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(true);
     });
 
-    test("undefined parentListingId is treated as 0", () => {
+    it("undefined parentListingId is treated as 0", () => {
       // Two lines with undefined parentListingId collide (both treated as 0).
       expect(
         hasDuplicateBookingSlot([
@@ -130,7 +130,7 @@ describe("db > attendees > booking-slot", () => {
       ).toBe(true);
     });
 
-    test("explicit parentListingId 0 and undefined are the same slot", () => {
+    it("explicit parentListingId 0 and undefined are the same slot", () => {
       // undefined and 0 both normalise to 0 in the key — same slot, still a duplicate.
       expect(
         hasDuplicateBookingSlot([

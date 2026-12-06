@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { CheckOutput } from "#scripts/check-report.ts";
 import type { Finding } from "#scripts/unread-fields/findings.ts";
 import { runUnreadFieldsCheck } from "#scripts/unread-fields/run-check.ts";
@@ -32,7 +32,7 @@ const output = (): {
 };
 
 describe("unread-field check", () => {
-  test("reports success when every finding has exact policy", async () => {
+  it("reports success when every finding has exact policy", async () => {
     const seen = output();
     const code = await runUnreadFieldsCheck("/repo", seen.value, {
       baseline: [finding],
@@ -49,7 +49,7 @@ describe("unread-field check", () => {
     });
   });
 
-  test("reports every reconciliation problem and returns failure", async () => {
+  it("reports every reconciliation problem and returns failure", async () => {
     const seen = output();
     const code = await runUnreadFieldsCheck("/repo", seen.value, {
       baseline: [],
@@ -64,7 +64,7 @@ describe("unread-field check", () => {
     );
   });
 
-  test("lets scan failures propagate", async () => {
+  it("lets scan failures propagate", async () => {
     const failure = new Error("scan failed");
 
     await expect(

@@ -12,7 +12,7 @@
 
 import { omit } from "@std/collections";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   LISTING_BOOKING_FIELDS,
@@ -54,7 +54,7 @@ const validatorContactKeys = (requiredOnly = false): string[] =>
     .sort();
 
 describe("the public booking docs", () => {
-  test("document only contact keys the validator accepts", () => {
+  it("document only contact keys the validator accepts", () => {
     const accepted = new Set(validatorContactKeys());
 
     for (const fields of [LISTING_BOOKING_FIELDS, PACKAGE_BOOKING_FIELDS]) {
@@ -64,7 +64,7 @@ describe("the public booking docs", () => {
     }
   });
 
-  test("document every contact field the validator can require", () => {
+  it("document every contact field the validator can require", () => {
     expect(documentedContactKeys(LISTING_BOOKING_FIELDS)).toEqual(
       validatorContactKeys(true),
     );
@@ -104,7 +104,7 @@ const readRequiredKeys = (
     .sort();
 
 describe("the public booking reads", () => {
-  test("require exactly the documented keys the validator does not", () => {
+  it("require exactly the documented keys the validator does not", () => {
     expect(routeRequiredKeys(LISTING_BOOKING_FIELDS)).toEqual(["quantity"]);
     expect(
       readRequiredKeys(LISTING_BOOKING_FIELDS, ListingBookingBodySchema),

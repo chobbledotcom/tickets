@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import {
@@ -21,7 +21,7 @@ const june: LedgerRange = {
 describe("listingMoneyTotals", () => {
   useTransactionalDb();
 
-  test("returns zero totals for no listing ids", async () => {
+  it("returns zero totals for no listing ids", async () => {
     expect(await listingMoneyTotals(june, [])).toEqual({
       externalCosts: 0,
       externalIncome: 0,
@@ -35,7 +35,7 @@ describe("listingMoneyTotals", () => {
     });
   });
 
-  test("combines only the selected listings and date range", async () => {
+  it("combines only the selected listings and date range", async () => {
     await postTransfers([
       tx({
         amount: 1000,

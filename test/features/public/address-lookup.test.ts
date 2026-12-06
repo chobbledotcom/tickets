@@ -4,7 +4,7 @@
  * forms the search boxes serve — go unthrottled. */
 
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute } from "#db/client.ts";
 import { makeIpRateLimiter } from "#db/login-attempts.ts";
@@ -55,7 +55,7 @@ describeWithEnv("the address lookup route's limiter", { db: true }, () => {
     settings.clearTestOverrides();
   });
 
-  test("throttles a scanner session once the IP's lookups are spent", async () => {
+  it("throttles a scanner session once the IP's lookups are spent", async () => {
     const { cookie } = await createTestScannerSession();
     for (let spent = 0; spent < MAX_ADDRESS_LOOKUPS; spent++) {
       await limiter.record("direct");
@@ -68,7 +68,7 @@ describeWithEnv("the address lookup route's limiter", { db: true }, () => {
     expect(response.status).toBe(429);
   });
 
-  test("never throttles a staff session the same IP has spent", async () => {
+  it("never throttles a staff session the same IP has spent", async () => {
     for (let spent = 0; spent < MAX_ADDRESS_LOOKUPS; spent++) {
       await limiter.record("direct");
     }
@@ -83,7 +83,7 @@ describeWithEnv("the address lookup route's limiter", { db: true }, () => {
     expect(body.addresses).toEqual(["1 Test Street, London"]);
   });
 
-  test("a scanner session's own lookups count against the shared IP", async () => {
+  it("a scanner session's own lookups count against the shared IP", async () => {
     const { cookie } = await createTestScannerSession();
 
     using _fetch = stubFetch(PROVIDER_REPLY);

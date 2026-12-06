@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
@@ -72,7 +72,7 @@ const postWebhook = async (
 const configure = () => settings.update.smsGatewayWebhookSecret(SECRET);
 
 describeWithEnv("api > sms webhook", { db: true }, () => {
-  test("404 when the webhook secret is not configured", async () => {
+  it("404 when the webhook secret is not configured", async () => {
     const res = await postWebhook({ event: "sms:received", payload: {} });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "Not configured" });
@@ -90,7 +90,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
       }),
     ],
   ] as const) {
-    test(`a valid signature with ${name} succeeds`, async () => {
+    it(`a valid signature with ${name} succeeds`, async () => {
       await configure();
       const res = await postWebhook(
         { event: "sms:received", payload: {} },
@@ -132,7 +132,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
       }),
     ],
   ] as const) {
-    test(`401 without an error log on ${name}`, async () => {
+    it(`401 without an error log on ${name}`, async () => {
       await configure();
       const errorSpy = spy(console, "error");
       try {
@@ -149,7 +149,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     });
   }
 
-  test("timestamp at the future tolerance boundary succeeds", async () => {
+  it("timestamp at the future tolerance boundary succeeds", async () => {
     await configure();
     const clock = new FakeTime(Date.now());
     try {
@@ -164,21 +164,21 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     }
   });
 
-  test("400 on invalid JSON", async () => {
+  it("400 on invalid JSON", async () => {
     await configure();
     const res = await postWebhook(null, { rawBody: "not json" });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Invalid JSON" });
   });
 
-  test("400 on a payload missing the event", async () => {
+  it("400 on a payload missing the event", async () => {
     await configure();
     const res = await postWebhook({ payload: {} });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Invalid payload" });
   });
 
-  test("cleanup preserves a provider-message row within retention and prunes an expired one", async () => {
+  it("cleanup preserves a provider-message row within retention and prunes an expired one", async () => {
     await configure();
     const attendee = await createTestAttendeeWithPhone();
     await recordSmsMessage({
@@ -206,7 +206,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(await getSmsMessageByProviderId("msg-stale")).toBeNull();
   });
 
-  test("delivered logs against the attendee and clears the row", async () => {
+  it("delivered logs against the attendee and clears the row", async () => {
     await configure();
     const attendee = await createTestAttendeeWithPhone();
     await recordSmsMessage({
@@ -225,7 +225,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(log.some((e) => e.message.includes("delivered"))).toBe(true);
   });
 
-  test("failed logs the reason against the attendee", async () => {
+  it("failed logs the reason against the attendee", async () => {
     await configure();
     const attendee = await createTestAttendeeWithPhone();
     await recordSmsMessage({
@@ -242,7 +242,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(log.some((e) => e.message.includes("failed: no signal"))).toBe(true);
   });
 
-  test("delivered falls back to the `id` field when messageId is absent", async () => {
+  it("delivered falls back to the `id` field when messageId is absent", async () => {
     await configure();
     const attendee = await createTestAttendeeWithPhone();
     await recordSmsMessage({
@@ -255,7 +255,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(await getSmsMessageByProviderId("msg-3")).toBeNull();
   });
 
-  test("ignores non-string payload fields", async () => {
+  it("ignores non-string payload fields", async () => {
     await configure();
     await settings.update.smsGatewayPassphrase(PASS);
     const res = await postWebhook({
@@ -267,7 +267,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(all.some((e) => e.message === "SMS received: ")).toBe(true);
   });
 
-  test("failed for an unknown id is a no-op; a missing reason defaults", async () => {
+  it("failed for an unknown id is a no-op; a missing reason defaults", async () => {
     await configure();
     expect(
       (
@@ -290,7 +290,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(log.some((e) => e.message.includes("failed: unknown"))).toBe(true);
   });
 
-  test("status events for unknown ids are a no-op", async () => {
+  it("status events for unknown ids are a no-op", async () => {
     await configure();
     const res = await postWebhook({
       event: "sms:delivered",
@@ -299,13 +299,13 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(res.status).toBe(200);
   });
 
-  test("unknown events are accepted and ignored", async () => {
+  it("unknown events are accepted and ignored", async () => {
     await configure();
     const res = await postWebhook({ event: "sms:sent", payload: {} });
     expect(res.status).toBe(200);
   });
 
-  test("received decrypts the reply and logs it against the attendee", async () => {
+  it("received decrypts the reply and logs it against the attendee", async () => {
     await configure();
     await settings.update.smsGatewayPassphrase(PASS);
     const attendee = await createTestAttendeeWithPhone();
@@ -329,7 +329,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     );
   });
 
-  test("replaying the same inbound id does not duplicate activity", async () => {
+  it("replaying the same inbound id does not duplicate activity", async () => {
     await configure();
     await settings.update.smsGatewayPassphrase(PASS);
 
@@ -350,7 +350,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     ).toBe(1);
   });
 
-  test("replayed delivered event remains idempotent", async () => {
+  it("replayed delivered event remains idempotent", async () => {
     await configure();
     const attendee = await createTestAttendeeWithPhone();
     await recordSmsMessage({
@@ -372,7 +372,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     );
   });
 
-  test("received with plaintext, unmatched sender logs unattributed", async () => {
+  it("received with plaintext, unmatched sender logs unattributed", async () => {
     await configure();
     await settings.update.smsGatewayPassphrase(PASS);
 

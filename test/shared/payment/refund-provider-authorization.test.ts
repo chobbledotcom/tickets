@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
 import {
   type AuthorizedRefundRequest,
@@ -28,7 +28,7 @@ const keyedAuthorization = {
 } as const satisfies RefundAuthorization<"stripe">;
 
 describe("durable refund provider authorization", () => {
-  test("answers keyless exactly where the registry declares it", () => {
+  it("answers keyless exactly where the registry declares it", () => {
     // The guard is the registry read, so the two can never disagree.
     for (const provider of PAYMENT_PROVIDER_IDS) {
       expect(isKeylessProvider(provider), provider).toBe(
@@ -37,13 +37,13 @@ describe("durable refund provider authorization", () => {
     }
   });
 
-  test("names SumUp as the one keyless provider today", () => {
+  it("names SumUp as the one keyless provider today", () => {
     expect(isKeylessProvider("sumup")).toBe(true);
     expect(isKeylessProvider("stripe")).toBe(false);
     expect(isKeylessProvider("square")).toBe(false);
   });
 
-  test("mints one frozen provider-bound request", () => {
+  it("mints one frozen provider-bound request", () => {
     const mutableAuthorization = {
       ...keyedAuthorization,
       idempotencyKey: String(keyedAuthorization.idempotencyKey),
@@ -65,7 +65,7 @@ describe("durable refund provider authorization", () => {
     ).not.toThrow();
   });
 
-  test("refuses authority minted for another provider", () => {
+  it("refuses authority minted for another provider", () => {
     const authorized = authorizeDurableRefundSend(request, keyedAuthorization);
 
     expect(() =>
@@ -95,14 +95,14 @@ describe("durable refund provider authorization", () => {
       "idempotency key must not be blank",
     ],
   ] as const) {
-    test(`refuses a ${name}`, () => {
+    it(`refuses a ${name}`, () => {
       expect(() => authorizeDurableRefundSend(request, authorization)).toThrow(
         message,
       );
     });
   }
 
-  test("refuses a capability that contradicts its provider", () => {
+  it("refuses a capability that contradicts its provider", () => {
     const contradictory = JSON.parse(
       JSON.stringify({
         capability: "keyless",
@@ -117,7 +117,7 @@ describe("durable refund provider authorization", () => {
     );
   });
 
-  test("takes every provider's capability from the one registry", () => {
+  it("takes every provider's capability from the one registry", () => {
     expect(
       Object.fromEntries(
         PAYMENT_PROVIDER_IDS.map((id) => [

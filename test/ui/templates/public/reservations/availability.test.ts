@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import { packageLimitInfo } from "#booking/package-cap.ts";
 import {
@@ -50,7 +50,7 @@ const pageOf = (
 };
 
 describe("packagePageAvailability — the minimum and the children", () => {
-  test("a parent whose children cannot serve its minimum reads sold out", () => {
+  it("a parent whose children cannot serve its minimum reads sold out", () => {
     // The children serve two parent tickets; the parent sells at least
     // three, so no quantity can book and the whole page reads sold out.
     const info = parent(3);
@@ -58,25 +58,25 @@ describe("packagePageAvailability — the minimum and the children", () => {
     expect(result.soldOut).toBe(true);
   });
 
-  test("a parent whose children serve its minimum stays bookable", () => {
+  it("a parent whose children serve its minimum stays bookable", () => {
     const info = parent(3);
     const result = pageOf([info], new Map([[1, [tl(2, 5)]]]));
     expect(result.soldOut).toBe(false);
   });
 
-  test("a childless listing reads its own remaining against the minimum", () => {
+  it("a childless listing reads its own remaining against the minimum", () => {
     const soldOut = parent(3, 2);
     const result = pageOf([soldOut], new Map());
     expect(result.soldOut).toBe(true);
   });
 
-  test("a page with no children map at all reads each listing alone", () => {
+  it("a page with no children map at all reads each listing alone", () => {
     const info = parent(3);
     const result = pageOf([info], undefined);
     expect(result.soldOut).toBe(false);
   });
 
-  test("split-pool children that combine to the minimum keep the page bookable", () => {
+  it("split-pool children that combine to the minimum keep the page bookable", () => {
     // The parent sits in two pools with 6 and 4 places left. One child draws
     // only the 6-place pool, the other draws both. A quantity-3 purchase
     // splits 2+1 across the children, so the page stays bookable; a

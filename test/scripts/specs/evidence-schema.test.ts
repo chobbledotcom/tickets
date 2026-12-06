@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   EVIDENCE_REPOSITORY,
@@ -23,7 +23,7 @@ const declaration = {
 } as const;
 
 describe("Cucumber evidence schema", () => {
-  test("validates declarations and selects their cases once", () => {
+  it("validates declarations and selects their cases once", () => {
     const declarations = parseEvidenceDeclarations([declaration], catalog);
 
     expect(declarations).toEqual([declaration]);
@@ -32,7 +32,7 @@ describe("Cucumber evidence schema", () => {
     );
   });
 
-  test("sorts and deduplicates declared case selection", () => {
+  it("sorts and deduplicates declared case selection", () => {
     const declarations = parseEvidenceDeclarations(
       [
         { ...declaration, id: "second-view", presentation: "editorial" },
@@ -46,12 +46,12 @@ describe("Cucumber evidence schema", () => {
     );
   });
 
-  test("accepts the desktop profile a guide video uses", () => {
+  it("accepts the desktop profile a guide video uses", () => {
     const desktop = { ...declaration, profiles: ["desktop"] };
     expect(parseEvidenceDeclarations([desktop], catalog)).toEqual([desktop]);
   });
 
-  test("rejects invalid or duplicate capture declarations", () => {
+  it("rejects invalid or duplicate capture declarations", () => {
     const invalid = [
       [[{ ...declaration, id: "Not Stable" }], "capture id"],
       [[{ ...declaration, id: " payment-result " }], "capture id"],
@@ -76,7 +76,7 @@ describe("Cucumber evidence schema", () => {
     }
   });
 
-  test("accepts only the versioned public manifest contract", () => {
+  it("accepts only the versioned public manifest contract", () => {
     const manifest = {
       app: {
         commit: "a".repeat(40),

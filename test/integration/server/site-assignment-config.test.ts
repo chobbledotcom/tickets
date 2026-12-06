@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
@@ -46,7 +46,7 @@ describeWithEnv(
     });
 
     describe("syncReadOnlyFrom", () => {
-      test("pushes RENEWAL_URL alongside READ_ONLY_FROM when given a renewalUrl", async () => {
+      it("pushes RENEWAL_URL alongside READ_ONLY_FROM when given a renewalUrl", async () => {
         await insertBuiltSite(
           "Sync A",
           "sync-a.test.net",
@@ -70,7 +70,7 @@ describeWithEnv(
         assertArrayIncludes(keys, ["READ_ONLY_FROM"]);
       });
 
-      test("pushes only READ_ONLY_FROM when no renewalUrl is given", async () => {
+      it("pushes only READ_ONLY_FROM when no renewalUrl is given", async () => {
         await insertBuiltSite(
           "Sync B",
           "sync-b.test.net",
@@ -92,14 +92,14 @@ describeWithEnv(
     });
 
     describe("validateSiteAssignmentConfig", () => {
-      test("passes when no selected listing needs a site", async () => {
+      it("passes when no selected listing needs a site", async () => {
         const result = await validateSiteAssignmentConfig([
           siteEntry({ assignBuiltSite: false }),
         ]);
         expect(result.ok).toBe(true);
       });
 
-      test("rejects missing renewal tier before checkout", async () => {
+      it("rejects missing renewal tier before checkout", async () => {
         await deactivateAllTierListings();
 
         const result = await validateSiteAssignmentConfig([siteEntry()]);
@@ -107,7 +107,7 @@ describeWithEnv(
         if (!result.ok) expect(result.reason).toBe("missing_tier");
       });
 
-      test("rejects invalid initial site months before checkout", async () => {
+      it("rejects invalid initial site months before checkout", async () => {
         const result = await validateSiteAssignmentConfig([
           siteEntry({ initialSiteMonths: 0 }),
         ]);
@@ -119,7 +119,7 @@ describeWithEnv(
 );
 
 describe("validateSiteAssignmentConfig without builder", () => {
-  test("rejects when CAN_BUILD_SITES is disabled", async () => {
+  it("rejects when CAN_BUILD_SITES is disabled", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
     const result = await validateSiteAssignmentConfig([siteEntry()]);
     expect(result.ok).toBe(false);

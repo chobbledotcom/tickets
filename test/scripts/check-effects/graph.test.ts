@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   chainToEffect,
   moduleGraph,
@@ -21,7 +21,7 @@ const source = (file: string, content: string): SourceFile => ({
 });
 
 describe("specifier resolution", () => {
-  test("resolves an alias specifier to its file", () => {
+  it("resolves an alias specifier to its file", () => {
     expect(resolveSpecifierToFile("#io/db.ts", "any.ts", ALIASES)).toBe(
       "io/db.ts",
     );
@@ -30,7 +30,7 @@ describe("specifier resolution", () => {
     );
   });
 
-  test("resolves a relative specifier against the importing file", () => {
+  it("resolves a relative specifier against the importing file", () => {
     expect(resolveSpecifierToFile("./helper.ts", "pure/core.ts", ALIASES)).toBe(
       "pure/helper.ts",
     );
@@ -39,7 +39,7 @@ describe("specifier resolution", () => {
     );
   });
 
-  test("leaves an external package or unknown alias unresolved", () => {
+  it("leaves an external package or unknown alias unresolved", () => {
     expect(resolveSpecifierToFile("valibot", "pure/core.ts", ALIASES)).toBe(
       null,
     );
@@ -50,7 +50,7 @@ describe("specifier resolution", () => {
 });
 
 describe("module graph", () => {
-  test("keeps static runtime imports and re-exports, and drops type-only ones", () => {
+  it("keeps static runtime imports and re-exports, and drops type-only ones", () => {
     const files = [
       source(
         "a.ts",
@@ -75,7 +75,7 @@ describe("module graph", () => {
     expect(graph.get("a.ts")).toEqual(["b.ts", "d.ts"]);
   });
 
-  test("drops inline type-only imports and re-exports, keeps the rest", () => {
+  it("drops inline type-only imports and re-exports, keeps the rest", () => {
     const files = [
       source(
         "a.ts",
@@ -102,7 +102,7 @@ describe("module graph", () => {
     expect(graph.get("a.ts")).toEqual(["side.ts", "b.ts"]);
   });
 
-  test("keeps literal dynamic imports and type-position ones never load", () => {
+  it("keeps literal dynamic imports and type-position ones never load", () => {
     const files = [
       source(
         "a.ts",
@@ -120,7 +120,7 @@ describe("module graph", () => {
     expect(graph.get("a.ts")).toEqual(["b.ts"]);
   });
 
-  test("resolves alias specifiers and drops files outside the walk", () => {
+  it("resolves alias specifiers and drops files outside the walk", () => {
     const files = [
       source(
         "a.ts",
@@ -141,37 +141,37 @@ describe("chain to effect", () => {
     ["cycle/b.ts", ["cycle/a.ts"]],
   ]);
 
-  test("answers null for a file outside the graph", () => {
+  it("answers null for a file outside the graph", () => {
     expect(
       chainToEffect(graph, new Set(["io/client.ts"]), "nowhere/else.ts"),
     ).toBe(null);
   });
 
-  test("names only the file when the file is a root", () => {
+  it("names only the file when the file is a root", () => {
     expect(
       chainToEffect(graph, new Set(["io/client.ts"]), "io/client.ts"),
     ).toEqual(["io/client.ts"]);
   });
 
-  test("names every hop from the file to the root", () => {
+  it("names every hop from the file to the root", () => {
     expect(
       chainToEffect(graph, new Set(["io/client.ts"]), "pure/leaky.ts"),
     ).toEqual(["pure/leaky.ts", "io/store.ts", "io/client.ts"]);
   });
 
-  test("names a one-hop chain from a middle file to the root", () => {
+  it("names a one-hop chain from a middle file to the root", () => {
     expect(
       chainToEffect(graph, new Set(["io/client.ts"]), "io/store.ts"),
     ).toEqual(["io/store.ts", "io/client.ts"]);
   });
 
-  test("answers null when no root is reachable", () => {
+  it("answers null when no root is reachable", () => {
     expect(
       chainToEffect(graph, new Set(["somewhere/else.ts"]), "pure/leaky.ts"),
     ).toBe(null);
   });
 
-  test("walks a cycle without looping", () => {
+  it("walks a cycle without looping", () => {
     expect(chainToEffect(graph, new Set(["cycle/b.ts"]), "cycle/a.ts")).toEqual(
       ["cycle/a.ts", "cycle/b.ts"],
     );

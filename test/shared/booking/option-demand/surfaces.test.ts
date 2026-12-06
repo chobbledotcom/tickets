@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { pageDayCounts } from "#booking/model.ts";
 import {
   type Alternative,
@@ -243,7 +243,7 @@ describeWithEnv(
   () => {
     for (const testCase of CASES) {
       const expected = testCase.expected;
-      test(`forwards — ${testCase.name}`, async () => {
+      it(`forwards — ${testCase.name}`, async () => {
         const built = await testCase.build();
         const outcome = judgeOptionDemand(questionFor(built)).outcome;
         if (outcome.state === "refused") {
@@ -272,7 +272,7 @@ describeWithEnv(
         ).toEqual(expected.childUnits);
       });
 
-      test(`backwards — the form folds what the judge offers: ${testCase.name}`, async () => {
+      it(`backwards — the form folds what the judge offers: ${testCase.name}`, async () => {
         const built = await testCase.build();
         const outcome = judgeOptionDemand(questionFor(built)).outcome;
         if (outcome.state === "refused") {
@@ -303,11 +303,11 @@ describeWithEnv(
       });
 
       if (expected.bookable) {
-        test(`backwards — checkout agrees with the pools: ${testCase.name}`, async () => {
+        it(`backwards — checkout agrees with the pools: ${testCase.name}`, async () => {
           await expectCheckoutAgreesWithPools(testCase, await testCase.build());
         });
 
-        test(`backwards — the gallery judges as the checkout answers: ${testCase.name}`, async () => {
+        it(`backwards — the gallery judges as the checkout answers: ${testCase.name}`, async () => {
           await expectGalleryAgreesWithCheckout(
             testCase,
             await testCase.build(),
@@ -315,7 +315,7 @@ describeWithEnv(
         });
       }
 
-      test(`backwards — the form refuses what the judge refuses: ${testCase.name}`, async () => {
+      it(`backwards — the form refuses what the judge refuses: ${testCase.name}`, async () => {
         const built = await testCase.build();
         const ctx: TicketCtx = {
           addOns: [],
@@ -361,7 +361,7 @@ describeWithEnv(
       });
     }
 
-    test("the render phase judges date-less, as the form does before a date", async () => {
+    it("the render phase judges date-less, as the form does before a date", async () => {
       for (const index of renderPhaseCases) {
         const testCase = CASES[index]!;
         const built = { ...(await testCase.build()), date: null };
@@ -375,12 +375,12 @@ describeWithEnv(
       }
     });
 
-    test("nameOf refuses a listing id no fixture holds", async () => {
+    it("nameOf refuses a listing id no fixture holds", async () => {
       const built = await CASES[0]!.build();
       expect(() => nameOf(built, -1)).toThrow("Unknown listing -1");
     });
 
-    test("a zero-quantity parent books nothing and demands nothing", async () => {
+    it("a zero-quantity parent books nothing and demands nothing", async () => {
       // The judge answers the option the catalog hands it. The catalog only
       // judges parents the buyer books, and a zero quantity contributes no
       // fold and no demand, on every surface.

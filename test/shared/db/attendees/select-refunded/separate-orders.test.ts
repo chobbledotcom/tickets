@@ -9,7 +9,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -27,7 +27,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("one order reversed, another still paid", () => {
-      test("the reversed booking reads refunded", async () => {
+      it("the reversed booking reads refunded", async () => {
         const { attendeeId, cameBack } = await bookTwoListings();
         await reverseOrderFor(attendeeId, cameBack);
 
@@ -36,7 +36,7 @@ describeWithEnv(
 
       // A reversal leg only names the order it undid, so an order whose
       // provider charge was never returned keeps reading paid.
-      test("the booking still with the provider does not", async () => {
+      it("the booking still with the provider does not", async () => {
         const { attendeeId, cameBack, stillPaid } = await bookTwoListings();
         await reverseOrderFor(attendeeId, cameBack);
 
@@ -45,7 +45,7 @@ describeWithEnv(
 
       // A free booking has no sale leg, like a placeholder — but no money
       // either, so it must never read another listing's returned cash.
-      test("a free booking beside a refunded one is not refunded", async () => {
+      it("a free booking beside a refunded one is not refunded", async () => {
         const free = await createTestListing({
           maxAttendees: 10,
           unitPrice: 0,
@@ -69,7 +69,7 @@ describeWithEnv(
         expect(await refundedOn(free.id, attendeeId)).toBe(0);
       });
 
-      test("reversing both leaves neither booking paid", async () => {
+      it("reversing both leaves neither booking paid", async () => {
         const { attendeeId, cameBack, stillPaid } = await bookTwoListings();
         await reverseOrderFor(attendeeId, cameBack);
         await reverseOrderFor(attendeeId, stillPaid);

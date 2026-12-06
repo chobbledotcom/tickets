@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
@@ -46,7 +46,7 @@ describeWithEnv(
       expect(await listingProfitOf(listingId)).toBe(money.profit);
     };
 
-    test("creating a servicing event posts no sale, payment, or fee legs (never a sale)", async () => {
+    it("creating a servicing event posts no sale, payment, or fee legs (never a sale)", async () => {
       const { listing } = await createServicingHold();
       const kinds = (await allTransfers()).map((transfer) => transfer.kind);
       assert(!kinds.includes("sale"));
@@ -55,7 +55,7 @@ describeWithEnv(
       expect(await accountBalance(revenueAccount(listing.id))).toBe(0);
     });
 
-    test("recording a cost posts one cost:L -> world leg, kind='service_cost', dated at the service date", async () => {
+    it("recording a cost posts one cost:L -> world leg, kind='service_cost', dated at the service date", async () => {
       const { id, listing } = await createServicingHold();
       await recordBoilerCost(id, listing.id);
       const costLegs = await transfersOfKind(KIND.serviceCost);
@@ -67,13 +67,13 @@ describeWithEnv(
       expect(leg.occurredAt).toBe(SERVICE_DATE);
     });
 
-    test("cost(L) sums cost legs and is zero when there are none", async () => {
+    it("cost(L) sums cost legs and is zero when there are none", async () => {
       const { id, listing } = await createServicingHold();
       expect(await listingCostOf(listing.id)).toBe(0);
       await expectCostAfterRecording(id, listing.id, 9000, 9000);
     });
 
-    test("profit(L) = income(L) - cost(L) (gross income preserved)", async () => {
+    it("profit(L) = income(L) - cost(L) (gross income preserved)", async () => {
       const { listing } = await createServicingHold();
       await postCustomerSale(listing.id);
       const { id } = await createServicingHold({ listing: { name: "L" } });
@@ -87,7 +87,7 @@ describeWithEnv(
       });
     });
 
-    test("listing row profit stays gross after a refund", async () => {
+    it("listing row profit stays gross after a refund", async () => {
       const { postAttendeeRefund } = await import("#test-utils/ledger.ts");
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
       const { attendee } = await createTestAttendeeDirect(
@@ -118,7 +118,7 @@ describeWithEnv(
       expect(row?.profit).toBe(11000);
     });
 
-    test("listing detail surfaces service costs and profit", async () => {
+    it("listing detail surfaces service costs and profit", async () => {
       const { listing } = await createServicingHold();
       await postCustomerSale(listing.id);
       const { id } = await createServicingHold({ listing: { name: "L" } });
@@ -134,7 +134,7 @@ describeWithEnv(
       ]);
     });
 
-    test("the cost route dates the cost leg to the service event date, not the submit time", async () => {
+    it("the cost route dates the cost leg to the service event date, not the submit time", async () => {
       const { id, listing } = await createDatedServicingScenario();
       await adminFormPost(`/admin/servicing/${id}`, {
         amount: "90.00",
@@ -146,7 +146,7 @@ describeWithEnv(
       expect(legs[0]!.occurredAt).toBe(SERVICE_DATE);
     });
 
-    test("service_cost legs appear in the listing-filtered visible ledger", async () => {
+    it("service_cost legs appear in the listing-filtered visible ledger", async () => {
       const { id, listing } = await createServicingHold();
       await recordBoilerCost(id, listing.id);
       await createTestListing({ maxAttendees: 10, name: "Other listing" });

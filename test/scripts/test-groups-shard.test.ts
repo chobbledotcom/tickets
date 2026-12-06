@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseShard,
   RUN_ALONE_MARKER,
@@ -9,7 +9,7 @@ import {
 import { withTempDir } from "#test-utils/files.ts";
 
 describe("test-groups sharding", () => {
-  test("parseShard accepts valid 1-based specifiers and rejects invalid ones", () => {
+  it("parseShard accepts valid 1-based specifiers and rejects invalid ones", () => {
     expect(parseShard("1/4")).toEqual({ index: 1, total: 4 });
     expect(parseShard("4/4")).toEqual({ index: 4, total: 4 });
     expect(() => parseShard("abc")).toThrow("Invalid --shard value");
@@ -18,7 +18,7 @@ describe("test-groups sharding", () => {
     expect(() => parseShard("1/0")).toThrow("index must sit between 1");
   });
 
-  test("selectShard partitions items cleanly across shards", () => {
+  it("selectShard partitions items cleanly across shards", () => {
     const items = ["a", "b", "c", "d", "e"];
     const shard1 = selectShard(items, { index: 1, total: 2 });
     const shard2 = selectShard(items, { index: 2, total: 2 });
@@ -26,7 +26,7 @@ describe("test-groups sharding", () => {
     expect(shard2).toEqual(["b", "d"]);
   });
 
-  test("writeTestGroups partitions grouped and solo files across shards without loss", async () => {
+  it("writeTestGroups partitions grouped and solo files across shards without loss", async () => {
     await withTempDir(
       async (root) => {
         await Deno.mkdir(`${root}/test`, { recursive: true });

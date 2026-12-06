@@ -3,7 +3,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectCanReallySend,
   expectNothingInsistedIsEmpty,
@@ -14,17 +14,17 @@ describe("checking a whole form's worth of values at once", () => {
     '<input name="username" value="">' +
     '<input name="max_attendees" type="number" min="1" max="10">';
 
-  test("passes when every value could really be sent", () => {
+  it("passes when every value could really be sent", () => {
     expectCanReallySend(form, { max_attendees: "5", username: "sam" });
   });
 
-  test("names the first box that could not carry its value", () => {
+  it("names the first box that could not carry its value", () => {
     expect(() =>
       expectCanReallySend(form, { max_attendees: "50", username: "sam" }),
     ).toThrow("the max_attendees box takes nothing above 10");
   });
 
-  test("fails on a box the page never offered", () => {
+  it("fails on a box the page never offered", () => {
     expect(() => expectCanReallySend(form, { webhook_url: "x" })).toThrow(
       "the page has no webhook_url to fill in",
     );
@@ -38,35 +38,35 @@ describe("what an untouched dropdown holds", () => {
     );
   };
 
-  test("an insisted dropdown holds the option the page marked", () => {
+  it("an insisted dropdown holds the option the page marked", () => {
     expectNothingInsistedIsEmpty(
       '<select name="tier" required><option value="">Pick</option><option value="gold" selected>Gold</option></select>',
       {},
     );
   });
 
-  test("an insisted single-answer dropdown holds its first option", () => {
+  it("an insisted single-answer dropdown holds its first option", () => {
     expectNothingInsistedIsEmpty(
       '<select name="tier" required><option value="gold">Gold</option></select>',
       {},
     );
   });
 
-  test("a marked option with no value of its own holds nothing", () => {
+  it("a marked option with no value of its own holds nothing", () => {
     expectEmptyDropdownRefused(
       '<select name="tier" required><option selected>Pick one</option></select>',
       "tier",
     );
   });
 
-  test("a first option with no value of its own holds nothing", () => {
+  it("a first option with no value of its own holds nothing", () => {
     expectEmptyDropdownRefused(
       '<select name="tier" required><option>Pick one</option></select>',
       "tier",
     );
   });
 
-  test("an insisted many-answer list with nothing marked holds nothing", () => {
+  it("an insisted many-answer list with nothing marked holds nothing", () => {
     expectEmptyDropdownRefused(
       '<select name="tiers" multiple required><option value="gold">Gold</option></select>',
       "tiers",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { readToken } from "#scripts/importers/command.ts";
 import { main } from "#scripts/importers/reviews/main.ts";
@@ -24,7 +24,7 @@ const taskUsage = async (task: string) => {
 };
 
 describe("review commands", () => {
-  test("uses the CLI site configuration and sends the file token only to Apify", async () => {
+  it("uses the CLI site configuration and sends the file token only to Apify", async () => {
     using _env = stub(Deno.env, "get", (key) =>
       key === "APIFY_TOKEN" ? "unused" : undefined,
     );
@@ -74,14 +74,14 @@ describe("review commands", () => {
     });
   });
 
-  test("supports the APIFY_API_TOKEN environment name", async () => {
+  it("supports the APIFY_API_TOKEN environment name", async () => {
     using _env = stub(Deno.env, "get", (key) =>
       key === "APIFY_API_TOKEN" ? " alternate \n" : undefined,
     );
     expect(await readToken({ tokenFile: null })).toBe("alternate");
   });
 
-  test("returns a usage error before reading configuration or starting a scrape", async () => {
+  it("returns a usage error before reading configuration or starting a scrape", async () => {
     using errors = stub(console, "error");
     using files = stub(Deno, "readTextFile");
     expect(await main(["facebook", "--place-id", "ChIJ_test"])).toBe(2);
@@ -90,7 +90,7 @@ describe("review commands", () => {
     expect(files.calls).toHaveLength(0);
   });
 
-  test("reports missing credentials as a runtime failure without making requests", async () => {
+  it("reports missing credentials as a runtime failure without making requests", async () => {
     using _env = stub(Deno.env, "get", () => undefined);
     using errors = stub(console, "error");
     using requests = stubFetch(new Error("Unexpected request"));
@@ -102,7 +102,7 @@ describe("review commands", () => {
     expect(requests.calls).toHaveLength(0);
   });
 
-  test("the provider tasks exit with a usage error when their collection is missing", async () => {
+  it("the provider tasks exit with a usage error when their collection is missing", async () => {
     const cases = [
       ["facebook:reviews", "--page needs an HTTPS Facebook page URL."],
       ["etsy:reviews", "--shop needs an Etsy shop name or URL."],

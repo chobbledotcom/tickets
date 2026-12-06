@@ -6,7 +6,7 @@
 
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { type Stub, spy, stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BuiltSite } from "#db/built-sites/types.ts";
@@ -114,7 +114,7 @@ describeWithEnv(
   "built-site renewals from an order",
   { db: true, env: { NTFY_URL: "https://ntfy.example.com/alerts" } },
   () => {
-    test("buys a month for every unit of every renewal line", async () => {
+    it("buys a month for every unit of every renewal line", async () => {
       const { tokenIndex } = await siteWithToken(
         "Renew Months",
         "months-token",
@@ -132,7 +132,7 @@ describeWithEnv(
       );
     });
 
-    test("counts a single-month line too", async () => {
+    it("counts a single-month line too", async () => {
       const { tokenIndex } = await siteWithToken("Renew One", "one-token");
 
       await renewWithPush([tierEntry(103, 1, 1)], tokenIndex, true);
@@ -143,7 +143,7 @@ describeWithEnv(
       );
     });
 
-    test("records the renewal against the first renewal line's listing", async () => {
+    it("records the renewal against the first renewal line's listing", async () => {
       const { tokenIndex } = await siteWithToken("Renew First", "first-token");
 
       await renewWithPush(
@@ -155,7 +155,7 @@ describeWithEnv(
       expect((await renewalLogEntry())?.listingId).toBe(111);
     });
 
-    test("refuses an order whose listing is not a renewal tier", async () => {
+    it("refuses an order whose listing is not a renewal tier", async () => {
       const { tokenIndex } = await siteWithToken("Renew Wrong", "wrong-token");
       const notATier = makeTestEntry(
         {
@@ -177,7 +177,7 @@ describeWithEnv(
       expect(await renewalLogEntries()).toEqual([]);
     });
 
-    test("names the unknown token by its first eight characters only", async () => {
+    it("names the unknown token by its first eight characters only", async () => {
       const unknownIndex = "abcdefghijklmnop";
 
       const { logged } = await renewWithPush(
@@ -191,7 +191,7 @@ describeWithEnv(
       );
     });
 
-    test("says so when the deadline cannot be pushed to the site", async () => {
+    it("says so when the deadline cannot be pushed to the site", async () => {
       const { tokenIndex } = await siteWithToken("Renew Fail", "fail-token");
 
       const { alerts, logged } = await renewWithPush(
@@ -210,7 +210,7 @@ describeWithEnv(
       expect(await renewalLogEntries()).toEqual([]);
     });
 
-    test("ignores a line that is not a renewal tier at all", async () => {
+    it("ignores a line that is not a renewal tier at all", async () => {
       const { tokenIndex } = await siteWithToken("Renew Skip", "skip-token");
       const notATier = makeTestEntry(
         {
@@ -228,7 +228,7 @@ describeWithEnv(
       expect(await renewalLogEntries()).toEqual([]);
     });
 
-    test("does nothing at all without a renewal token", async () => {
+    it("does nothing at all without a renewal token", async () => {
       await siteWithToken("Renew None", "none-token");
 
       const { logged } = await renewWithPush(

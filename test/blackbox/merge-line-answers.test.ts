@@ -3,7 +3,7 @@
  * original answer as history, and so does a line the source no longer books. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type { Api } from "#test/blackbox/api.ts";
 import {
@@ -66,7 +66,7 @@ const mergeSourceInto = async (
 };
 
 describeWithEnv("listing answers in a merge", { db: true }, () => {
-  test("keeps only the incoming booking's answer when take_source replaces the target row", async () => {
+  it("keeps only the incoming booking's answer when take_source replaces the target row", async () => {
     const shop = await openDiscos();
     const { api, discoA, owner } = shop;
     const line = await addQuestion(owner, "Listing note", "listing");
@@ -82,7 +82,7 @@ describeWithEnv("listing answers in a merge", { db: true }, () => {
     expect(page).not.toContain("Changed");
   });
 
-  test("keeps the original answer of a line that the source no longer books", async () => {
+  it("keeps the original answer of a line that the source no longer books", async () => {
     const shop = await openDiscos();
     const { api, discoA, discoB, owner } = shop;
     const line = await addQuestion(owner, "Listing note", "listing");
@@ -104,7 +104,7 @@ describeWithEnv("listing answers in a merge", { db: true }, () => {
     expect(page).toContain("Listing note (Disco B) Ben No longer in the order");
   });
 
-  test("chained merges preserve per-ticket answers, hidden ticket warnings, and removed-line history", async () => {
+  it("chained merges preserve per-ticket answers, hidden ticket warnings, and removed-line history", async () => {
     const shop = await openDiscos();
     const { api, discoA, discoB, owner } = shop;
     const ticketQ = await addQuestion(owner, "Pupil name", "quantity");

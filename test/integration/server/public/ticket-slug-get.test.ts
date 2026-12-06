@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { setImagesForItem } from "#db/images.ts";
 import { handleRequest } from "#routes";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
@@ -25,14 +25,14 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("GET /ticket/:slug", () => {
-      test("returns 404 for non-existent slug", async () => {
+      it("returns 404 for non-existent slug", async () => {
         const response = await handleRequest(
           mockRequest("/ticket/non-existent"),
         );
         expect(response.status).toBe(404);
       });
 
-      test("shows ticket page for existing listing", async () => {
+      it("shows ticket page for existing listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -49,7 +49,7 @@ describeWithEnv(
         );
       });
 
-      test("still renders when the listing's image record is broken", async () => {
+      it("still renders when the listing's image record is broken", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -69,7 +69,7 @@ describeWithEnv(
         );
       });
 
-      test("includes OpenGraph meta tags", async () => {
+      it("includes OpenGraph meta tags", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           name: "Birthday Party",
@@ -83,7 +83,7 @@ describeWithEnv(
         );
       });
 
-      test("shows description when listing has one", async () => {
+      it("shows description when listing has one", async () => {
         const listing = await createTestListing({
           description: "A <b>great</b> listing",
           maxAttendees: 50,
@@ -96,7 +96,7 @@ describeWithEnv(
         );
       });
 
-      test("shows date and location when listing has them", async () => {
+      it("shows date and location when listing has them", async () => {
         const listing = await createTestListing({
           date: "2026-06-15T14:00",
           location: "Village Hall",
@@ -122,18 +122,18 @@ describeWithEnv(
         return assertPublicHtml(`/ticket/${listing.slug}`);
       };
 
-      test("does not show date or location when they are empty", async () => {
+      it("does not show date or location when they are empty", async () => {
         const html = await plainTicketHtml();
         assert(!html.includes("<strong>Date:</strong>"));
         assert(!html.includes("<strong>Location:</strong>"));
       });
 
-      test("does not show description div when description is empty", async () => {
+      it("does not show description div when description is empty", async () => {
         const html = await plainTicketHtml();
         assert(!html.includes("font-size: 0.9em"));
       });
 
-      test("returns 404 for inactive listing", async () => {
+      it("returns 404 for inactive listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -146,7 +146,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 404, "<h1>Not Found</h1>");
       });
 
-      test("hides header and description in iframe mode", async () => {
+      it("hides header and description in iframe mode", async () => {
         const listing = await createTestListing({
           description: "A <b>great</b> listing",
           maxAttendees: 50,
@@ -163,7 +163,7 @@ describeWithEnv(
         assert(!html.includes("admin-nav-group"));
       });
 
-      test("hides the configured header image in iframe mode", async () => {
+      it("hides the configured header image in iframe mode", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const html = await withSetting({ header_image_url: "header.jpg" }, () =>
           assertPublicHtml(`/ticket/${listing.slug}?iframe=true`),
@@ -172,7 +172,7 @@ describeWithEnv(
         assert(!html.includes("/image/header.jpg"));
       });
 
-      test("shows the configured header image without iframe param", async () => {
+      it("shows the configured header image without iframe param", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const html = await withSetting({ header_image_url: "header.jpg" }, () =>
           assertPublicHtml(`/ticket/${listing.slug}`),
@@ -180,7 +180,7 @@ describeWithEnv(
         expectIncludesAll(html, ['class="header-image"', "/image/header.jpg"]);
       });
 
-      test("shows header and description without iframe param", async () => {
+      it("shows header and description without iframe param", async () => {
         const listing = await createTestListing({
           description: "A <b>great</b> listing",
           maxAttendees: 50,
@@ -197,7 +197,7 @@ describeWithEnv(
         assert(!html.includes("admin-nav-group"));
       });
 
-      test("shows the site menu on a normal page when the public site is on", async () => {
+      it("shows the site menu on a normal page when the public site is on", async () => {
         await enablePublicSite();
         const listing = await createTestListing({ maxAttendees: 50 });
         const html = await assertPublicHtml(`/ticket/${listing.slug}`, "<h1>");
@@ -207,7 +207,7 @@ describeWithEnv(
         ]);
       });
 
-      test("still drops the menu in iframe mode when the public site is on", async () => {
+      it("still drops the menu in iframe mode when the public site is on", async () => {
         await enablePublicSite();
         const listing = await createTestListing({ maxAttendees: 50 });
         const html = await assertPublicHtml(
@@ -217,7 +217,7 @@ describeWithEnv(
         assert(!html.includes("admin-nav-group"));
       });
 
-      test("does not set CSRF cookies (uses signed tokens instead)", async () => {
+      it("does not set CSRF cookies (uses signed tokens instead)", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const response = await handleRequest(
           mockRequest(`/ticket/${listing.slug}`),
@@ -238,7 +238,7 @@ describeWithEnv(
         return response.text();
       };
 
-      test("form action includes ?iframe=true in iframe mode", async () => {
+      it("form action includes ?iframe=true in iframe mode", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const html = await iframeTicketHtml(listing);
         assertStringIncludes(
@@ -247,7 +247,7 @@ describeWithEnv(
         );
       });
 
-      test("form action does not include ?iframe=true without iframe param", async () => {
+      it("form action does not include ?iframe=true without iframe param", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const response = await handleRequest(
           mockRequest(`/ticket/${listing.slug}`),
@@ -257,7 +257,7 @@ describeWithEnv(
         assert(!html.includes("?iframe=true"));
       });
 
-      test("POST with iframe=true succeeds with valid signed CSRF token", async () => {
+      it("POST with iframe=true succeeds with valid signed CSRF token", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const response = await submitMultiTicketForm(
           `${listing.slug}?iframe=true`,
@@ -284,7 +284,7 @@ describeWithEnv(
         );
       };
 
-      test("CSRF error response does not set cookies in iframe mode", async () => {
+      it("CSRF error response does not set cookies in iframe mode", async () => {
         const response = await postWrongCsrfToNewListing();
         expect(response.status).toBe(302);
         expectFlash(
@@ -296,14 +296,14 @@ describeWithEnv(
         assert(!cookies.includes("csrf_token="));
       });
 
-      test("GET returns signed CSRF token in form", async () => {
+      it("GET returns signed CSRF token in form", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const html = await iframeTicketHtml(listing);
         // Signed tokens start with s1.
         expect(extractInputValue(html, "csrfToken")).toMatch(/^s1\./);
       });
 
-      test("POST succeeds with signed token and no cookie", async () => {
+      it("POST succeeds with signed token and no cookie", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         // GET the page to obtain the signed token
         const getResponse = await handleRequest(
@@ -325,7 +325,7 @@ describeWithEnv(
         expect(response.status).toBe(302);
       });
 
-      test("CSRF error regenerates a signed token", async () => {
+      it("CSRF error regenerates a signed token", async () => {
         const response = await postWrongCsrfToNewListing();
         // Now redirects with flash error instead of rendering a 403 page
         expect(response.status).toBe(302);

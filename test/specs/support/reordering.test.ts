@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { OpensAtOneRow } from "#test/specs/support/browser.ts";
 import {
   type Direction,
@@ -67,11 +67,11 @@ describe("finding a row's own arrow", () => {
   ): Promise<boolean> =>
     movingRowsOn(LIST, listOpenAt(rows)).canMove(world, "Confirmed", direction);
 
-  test("offers the arrow on the named row's own markup", async () => {
+  it("offers the arrow on the named row's own markup", async () => {
     expect(await offersConfirmed(confirmedWith(arrowAt(7)))).toBe(true);
   });
 
-  test("does not offer an arrow rendered against somebody else's row", async () => {
+  it("does not offer an arrow rendered against somebody else's row", async () => {
     // The page carries this row's up-arrow address, but on the other row — the
     // person looking at Confirmed sees no arrow, so the story must not either.
     const rows = confirmedWith("<td></td>", {
@@ -104,11 +104,11 @@ describe("finding a row's own arrow", () => {
     expect(sent().path).toBe(postsTo);
   };
 
-  test("presses the row's own arrow, sending its form where it posts", async () => {
+  it("presses the row's own arrow, sending its form where it posts", async () => {
     await expectPressingUpSendsTo(`${LIST}/7/move-before`, LIST, world);
   });
 
-  test("reads a list path the world carries", async () => {
+  it("reads a list path the world carries", async () => {
     const path = `${LIST}/7/answers`;
     await expectPressingUpSendsTo(
       `${path}/7/move-before`,
@@ -117,13 +117,13 @@ describe("finding a row's own arrow", () => {
     );
   });
 
-  test("does not read the other direction's arrow as this one's", async () => {
+  it("does not read the other direction's arrow as this one's", async () => {
     const rows = confirmedWith(arrowAt(7, "down"));
     expect(await offersConfirmed(rows, "up")).toBe(false);
     expect(await offersConfirmed(rows, "down")).toBe(true);
   });
 
-  test("the up arrow moves the named row up", async () => {
+  it("the up arrow moves the named row up", async () => {
     const row = confirmedRowPostingUp(LIST);
     const { browser, sent } = recordingPage(`<table><tr>${row}</table>`);
     const arrow = upArrowOn(LIST, confirmedOpenAt(browser, row, `${LIST}/7`));
@@ -133,7 +133,7 @@ describe("finding a row's own arrow", () => {
     expect(sent().path).toBe(`${LIST}/7/move-before`);
   });
 
-  test("the up arrow asks about the move up, not the move down", async () => {
+  it("the up arrow asks about the move up, not the move down", async () => {
     expect(
       await upArrowOn(LIST, listOpenAt(confirmedWith(arrowAt(7)))).offersMoveUp(
         world,
@@ -148,7 +148,7 @@ describe("finding a row's own arrow", () => {
     ).toBe(false);
   });
 
-  test("names the list from the world when the caller hands a function", async () => {
+  it("names the list from the world when the caller hands a function", async () => {
     const list = "/admin/questions/3/answers";
     const row = confirmedRowPostingUp(list);
     const { browser, sent } = recordingPage(`<table><tr>${row}</table>`);

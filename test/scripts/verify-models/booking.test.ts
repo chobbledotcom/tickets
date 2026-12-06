@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import { classifyBookingLedger } from "#shared/session-ledger.ts";
 import { members, records } from "#test-utils/tla-data.ts";
@@ -28,7 +28,7 @@ const flippedFacts = async (
 };
 
 describe("booking replay checker data", () => {
-  test("names the ledger states the production classifier produces", async () => {
+  it("names the ledger states the production classifier produces", async () => {
     const data = await bookingReplayModelData();
     expect(classifyBookingLedger(false, null).status).toBe("unrecorded");
     expect(classifyBookingLedger(true, 1).status).toBe("booked");
@@ -46,7 +46,7 @@ describe("booking replay checker data", () => {
     ]);
   });
 
-  test("records one delivery outcome per ledger and row state", async () => {
+  it("records one delivery outcome per ledger and row state", async () => {
     const data = await bookingReplayModelData();
     const facts = records(data, "DeliveryFacts");
     expect(facts).toHaveLength(9);
@@ -90,7 +90,7 @@ describe("booking replay checker data", () => {
     }
   });
 
-  test("duplicate booking flips every booked-ledger delivery to book", async () => {
+  it("duplicate booking flips every booked-ledger delivery to book", async () => {
     const { changed } = await flippedFacts(duplicateBookingData, "books");
     expect(changed).toHaveLength(3);
     for (const { after, before } of changed) {
@@ -100,7 +100,7 @@ describe("booking replay checker data", () => {
     }
   });
 
-  test("deleted-row refund flips only the booked and deleted delivery", async () => {
+  it("deleted-row refund flips only the booked and deleted delivery", async () => {
     const { changed } = await flippedFacts(deletedRowRefundData, "refunds");
     expect(changed).toHaveLength(1);
     const change = changed[0];

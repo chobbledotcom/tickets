@@ -14,7 +14,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -68,7 +68,7 @@ const qrTomorrowSetup = async (
 
 describeWithEnv("QR booking", { db: true }, () => {
   describe("error paths", () => {
-    test("missing ?t= token renders the error page", async () => {
+    it("missing ?t= token renders the error page", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const response = await handleRequest(
         mockRequest(`/ticket/${listing.slug}/qr-book`),
@@ -81,7 +81,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       ]);
     });
 
-    test("unknown listing slug renders the error page", async () => {
+    it("unknown listing slug renders the error page", async () => {
       const response = await scanRequest(
         { slug: "unknown-slug" },
         {
@@ -91,7 +91,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("expired token renders the error page", async () => {
+    it("expired token renders the error page", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         unitPrice: 500,
@@ -119,7 +119,7 @@ describeWithEnv("QR booking", { db: true }, () => {
     ];
 
     for (const [name, payload] of rejectedDailyScans) {
-      test(name, async () => {
+      it(name, async () => {
         const listing = await createDailyTestListing({ unitPrice: 500 });
         expect((await scanRequest(listing, payload)).status).toBe(400);
       });
@@ -127,7 +127,7 @@ describeWithEnv("QR booking", { db: true }, () => {
   });
 
   describe("pre-fill rendering", () => {
-    test("pre-fills custom_price input for can_pay_more listings", async () => {
+    it("pre-fills custom_price input for can_pay_more listings", async () => {
       const listing = await createTestListing({
         canPayMore: true,
         fields: "email",
@@ -146,7 +146,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       );
     });
 
-    test("pre-fills a signed zero price for can_pay_more listings", async () => {
+    it("pre-fills a signed zero price for can_pay_more listings", async () => {
       const listing = await createTestListing({
         canPayMore: true,
         fields: "email",
@@ -165,7 +165,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       );
     });
 
-    test("pre-fills quantity for the listing row", async () => {
+    it("pre-fills quantity for the listing row", async () => {
       const listing = await createTestListing({
         fields: "email",
         maxAttendees: 10,
@@ -181,7 +181,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       expect(body).toMatch(/<option value="3"\s+selected>/);
     });
 
-    test("pre-fills the daily date selector", async () => {
+    it("pre-fills the daily date selector", async () => {
       const { path, tomorrow } = await qrTomorrowSetup("email", 1, 500);
       const response = await awaitTestRequest(path);
       const body = await response.text();
@@ -252,7 +252,7 @@ describeWithEnv("QR booking", { db: true }, () => {
     ];
 
     for (const [name, overrides, payload] of formScans) {
-      test(name, async () => {
+      it(name, async () => {
         // The visitor must choose a day count, so the form renders instead.
         assertStringIncludes(
           await expectScanFormOnly(
@@ -264,7 +264,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       });
     }
 
-    test("renders the error page when the provider cannot create a session", async () => {
+    it("renders the error page when the provider cannot create a session", async () => {
       const response = await scanWithCheckoutResult(await fixedListing(), null);
       expect(response.status).toBe(500);
       assertStringIncludes(
@@ -273,7 +273,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       );
     });
 
-    test("returns a provider validation refusal with its HTTP 400 status", async () => {
+    it("returns a provider validation refusal with its HTTP 400 status", async () => {
       const refusal =
         "The payment processor rejected the phone number as invalid. Please correct it and try again.";
       const response = await scanWithCheckoutResult(await fixedListing(), {
@@ -300,12 +300,12 @@ describeWithEnv("QR booking", { db: true }, () => {
     ];
 
     for (const [name, payload] of fallThroughScans) {
-      test(name, async () => {
+      it(name, async () => {
         await expectScanFormOnly(await fixedListing(), payload);
       });
     }
 
-    test("a signed zero value skips to checkout", async () => {
+    it("a signed zero value skips to checkout", async () => {
       const listing = await fixedListing();
 
       await scanWithStripe(
@@ -318,7 +318,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       );
     });
 
-    test("daily listing with a bookable date skips straight to Stripe with the date set", async () => {
+    it("daily listing with a bookable date skips straight to Stripe with the date set", async () => {
       const { path, tomorrow } = await qrTomorrowSetup("", 10, 1000);
       await withStripe(async (stripe) => {
         const response = await awaitTestRequest(path);
@@ -332,7 +332,7 @@ describeWithEnv("QR booking", { db: true }, () => {
       });
     });
 
-    test("skips straight to Stripe even when global terms are configured", async () => {
+    it("skips straight to Stripe even when global terms are configured", async () => {
       const listing = await fixedListing();
       await settings.update.terms("# Test terms");
       try {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   childDaysFromParent,
   dayCountsChildSupports,
@@ -21,12 +21,12 @@ describe("booking model — day-count support", () => {
   useSetting({ timezone: "UTC" });
 
   describe("encodeChildDatesByDayCount", () => {
-    test("encodes one day count with its dates", () => {
+    it("encodes one day count with its dates", () => {
       const map = new Map([[3, ["2026-01-01", "2026-01-02"]]]);
       expect(encodeChildDatesByDayCount(map)).toBe("3:2026-01-01,2026-01-02");
     });
 
-    test("joins multiple day counts with a pipe, preserving insertion order", () => {
+    it("joins multiple day counts with a pipe, preserving insertion order", () => {
       const map = new Map([
         [5, ["2026-02-01"]],
         [2, ["2026-01-01", "2026-01-15"]],
@@ -36,17 +36,17 @@ describe("booking model — day-count support", () => {
       );
     });
 
-    test("encodes an empty map as an empty string", () => {
+    it("encodes an empty map as an empty string", () => {
       expect(encodeChildDatesByDayCount(new Map())).toBe("");
     });
 
-    test("encodes a day count with no dates with an empty date list", () => {
+    it("encodes a day count with no dates with an empty date list", () => {
       expect(encodeChildDatesByDayCount(new Map([[4, []]]))).toBe("4:");
     });
   });
 
   describe("childDaysFromParent", () => {
-    test("uses the customisable value when the buyer chooses the day count", () => {
+    it("uses the customisable value when the buyer chooses the day count", () => {
       const parent = {
         customisableDays: true,
         durationDays: 5,
@@ -55,7 +55,7 @@ describe("booking model — day-count support", () => {
       expect(childDaysFromParent(parent, 1, 2)).toBe(1);
     });
 
-    test("uses the parent's fixed duration for a daily parent", () => {
+    it("uses the parent's fixed duration for a daily parent", () => {
       const parent = {
         customisableDays: false,
         durationDays: 5,
@@ -64,7 +64,7 @@ describe("booking model — day-count support", () => {
       expect(childDaysFromParent<number | null>(parent, null, 99)).toBe(5);
     });
 
-    test("uses the standard value for a non-daily, non-customisable parent", () => {
+    it("uses the standard value for a non-daily, non-customisable parent", () => {
       const parent = {
         customisableDays: false,
         durationDays: 5,
@@ -75,7 +75,7 @@ describe("booking model — day-count support", () => {
   });
 
   describe("fixedParentDays", () => {
-    test("null when the buyer chooses the day count", () => {
+    it("null when the buyer chooses the day count", () => {
       expect(
         fixedParentDays({
           customisableDays: true,
@@ -85,7 +85,7 @@ describe("booking model — day-count support", () => {
       ).toBeNull();
     });
 
-    test("the normalized duration for a daily parent", () => {
+    it("the normalized duration for a daily parent", () => {
       expect(
         fixedParentDays({
           customisableDays: false,
@@ -95,7 +95,7 @@ describe("booking model — day-count support", () => {
       ).toBe(5);
     });
 
-    test("the normalized (clamped) duration for a standard parent", () => {
+    it("the normalized (clamped) duration for a standard parent", () => {
       expect(
         fixedParentDays({
           customisableDays: false,
@@ -107,7 +107,7 @@ describe("booking model — day-count support", () => {
   });
 
   describe("keepOptionsSomeChildSupports", () => {
-    test("keeps only options at least one usable child supports", () => {
+    it("keeps only options at least one usable child supports", () => {
       const children = [resolved({ id: 1 }), resolved({ id: 2 })];
       const canUse = (child: TicketListing) => child.listing.id === 1;
       const optionsFor = (child: TicketListing) =>
@@ -122,7 +122,7 @@ describe("booking model — day-count support", () => {
       ).toEqual([1, 2]);
     });
 
-    test("empty when no children are usable", () => {
+    it("empty when no children are usable", () => {
       const children = [resolved({ id: 1 })];
       expect(
         keepOptionsSomeChildSupports(
@@ -134,7 +134,7 @@ describe("booking model — day-count support", () => {
       ).toEqual([]);
     });
 
-    test("preserves the original options order, not the discovery order", () => {
+    it("preserves the original options order, not the discovery order", () => {
       const children = [resolved({ id: 1 })];
       expect(
         keepOptionsSomeChildSupports(
@@ -152,7 +152,7 @@ describe("booking model — day-count support", () => {
       ["has no children entry", new Map<number, TicketListing[]>()],
       ["has an empty children array", new Map([[1, []]])],
     ] as const) {
-      test(`skips the step for a member that ${label}`, () => {
+      it(`skips the step for a member that ${label}`, () => {
         const result = updateForMembersWithChildren(
           [resolved({ id: 1 })],
           childrenByParentId,
@@ -163,7 +163,7 @@ describe("booking model — day-count support", () => {
       });
     }
 
-    test("carries the accumulator through each member with children", () => {
+    it("carries the accumulator through each member with children", () => {
       const members = [resolved({ id: 1 }), resolved({ id: 2 })];
       const childrenByParentId = new Map([
         [1, [resolved({ id: 10 })]],
@@ -180,7 +180,7 @@ describe("booking model — day-count support", () => {
   });
 
   describe("membersWithChildren", () => {
-    test("pairs each member with its children, skipping members without any", () => {
+    it("pairs each member with its children, skipping members without any", () => {
       const members = [
         resolved({ id: 1 }),
         resolved({ id: 2 }),
@@ -196,13 +196,13 @@ describe("booking model — day-count support", () => {
       ]);
     });
 
-    test("empty when there is no children map at all", () => {
+    it("empty when there is no children map at all", () => {
       expect(membersWithChildren([resolved({ id: 1 })], undefined)).toEqual([]);
     });
   });
 
   describe("dayCountsChildSupports", () => {
-    test("customisable child returns its available day counts", () => {
+    it("customisable child returns its available day counts", () => {
       const child = resolved({
         customisableDays: true,
         dayPrices: { 1: 100, 3: 300 },
@@ -211,7 +211,7 @@ describe("booking model — day-count support", () => {
       expect(dayCountsChildSupports(child)).toEqual([1, 3]);
     });
 
-    test("fixed daily child returns only its own duration", () => {
+    it("fixed daily child returns only its own duration", () => {
       const child = resolved({
         customisableDays: false,
         durationDays: 4,
@@ -220,7 +220,7 @@ describe("booking model — day-count support", () => {
       expect(dayCountsChildSupports(child)).toEqual([4]);
     });
 
-    test("non-daily fixed child supports any day count", () => {
+    it("non-daily fixed child supports any day count", () => {
       const child = resolved({
         customisableDays: false,
         listingType: "standard",
@@ -242,12 +242,12 @@ describe("booking model — day-count support", () => {
         id,
       });
 
-    test("empty when there are no customisable listings", () => {
+    it("empty when there are no customisable listings", () => {
       const listings = [resolved({ customisableDays: false })];
       expect(pageDayCounts(listings, undefined, false)).toEqual([]);
     });
 
-    test("intersects day counts across every customisable listing, sorted ascending", () => {
+    it("intersects day counts across every customisable listing, sorted ascending", () => {
       const listings = [
         supporting(1, { 1: 100, 2: 200, 3: 300 }),
         supporting(2, { 2: 250, 3: 350 }),
@@ -255,7 +255,7 @@ describe("booking model — day-count support", () => {
       expect(pageDayCounts(listings, undefined, false)).toEqual([2, 3]);
     });
 
-    test("ignores non-customisable listings when intersecting", () => {
+    it("ignores non-customisable listings when intersecting", () => {
       const listings = [
         supporting(1, { 1: 100, 2: 200 }),
         resolved({ customisableDays: false, id: 2 }),
@@ -263,7 +263,7 @@ describe("booking model — day-count support", () => {
       expect(pageDayCounts(listings, undefined, false)).toEqual([1, 2]);
     });
 
-    test("a package keeps only counts every member's children collectively support", () => {
+    it("a package keeps only counts every member's children collectively support", () => {
       const childrenByParentId = new Map([
         [1, [supporting(10, { 2: 200, 3: 300 })]],
         [2, [supporting(11, { 3: 300 })]],
@@ -275,12 +275,12 @@ describe("booking model — day-count support", () => {
       expect(pageDayCounts(members, childrenByParentId, true)).toEqual([3]);
     });
 
-    test("package members without a children entry don't restrict the counts", () => {
+    it("package members without a children entry don't restrict the counts", () => {
       const members = [supporting(1, { 2: 200, 3: 300 })];
       expect(pageDayCounts(members, new Map(), true)).toEqual([2, 3]);
     });
 
-    test("a package only counts bookable children", () => {
+    it("a package only counts bookable children", () => {
       const childrenByParentId = new Map([
         [
           1,
@@ -300,12 +300,12 @@ describe("booking model — day-count support", () => {
       ).toEqual([]);
     });
 
-    test("returns the page's counts unchanged when there's no children map", () => {
+    it("returns the page's counts unchanged when there's no children map", () => {
       const listings = [supporting(1, { 2: 200, 3: 300 })];
       expect(pageDayCounts(listings, undefined, false)).toEqual([2, 3]);
     });
 
-    test("without packages, children are ignored on a multi-listing page, even restrictive ones", () => {
+    it("without packages, children are ignored on a multi-listing page, even restrictive ones", () => {
       const listings = [
         supporting(1, { 2: 200, 3: 300 }),
         supporting(2, { 2: 200, 3: 300 }),
@@ -315,14 +315,14 @@ describe("booking model — day-count support", () => {
       ).toEqual([2, 3]);
     });
 
-    test("without packages, a single listing's children restrict the counts", () => {
+    it("without packages, a single listing's children restrict the counts", () => {
       const listings = [supporting(1, { 2: 200, 3: 300 })];
       expect(
         pageDayCounts(listings, oneChildSupportingDayTwo(), false),
       ).toEqual([2]);
     });
 
-    test("empty when no listing is customisable, even for a package", () => {
+    it("empty when no listing is customisable, even for a package", () => {
       const listings = [resolved({ customisableDays: false, id: 1 })];
       expect(pageDayCounts(listings, new Map(), true)).toEqual([]);
     });

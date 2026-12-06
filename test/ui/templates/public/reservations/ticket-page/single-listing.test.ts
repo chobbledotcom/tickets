@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
@@ -50,12 +50,12 @@ describe("ticketPage (single listing)", () => {
     });
   };
 
-  test("renders page title", async () => {
+  it("renders page title", async () => {
     const html = await renderTicket(listing);
     assertStringIncludes(html, "Test Listing");
   });
 
-  test("renders registration form when spots available", async () => {
+  it("renders registration form when spots available", async () => {
     const html = await renderTicket(listing);
     expectIncludesAll(html, [
       'action="/ticket/ab12c"',
@@ -65,7 +65,7 @@ describe("ticketPage (single listing)", () => {
     ]);
   });
 
-  test("includes CSRF token in form", async () => {
+  it("includes CSRF token in form", async () => {
     const html = await renderTicket(listing);
     expectIncludesAll(html, [
       'name="csrfToken"',
@@ -73,26 +73,26 @@ describe("ticketPage (single listing)", () => {
     ]);
   });
 
-  test("shows error when provided", async () => {
+  it("shows error when provided", async () => {
     const html = await renderTicket(listing, {
       error: "Name and email are required",
     });
     expectIncludesAll(html, ["Name and email are required", 'class="error"']);
   });
 
-  test("shows full message when no spots", async () => {
+  it("shows full message when no spots", async () => {
     const fullListing = testListingWithCount({ attendeeCount: 100 });
     const html = await renderTicket(fullListing);
     assertStringIncludes(html, "this listing is full");
     assert(!html.includes(">Reserve Ticket</button>"));
   });
 
-  test("displays listing name as header", async () => {
+  it("displays listing name as header", async () => {
     const html = await renderTicket(listing);
     assertStringIncludes(html, "<h1>Test Listing</h1>");
   });
 
-  test("a package override makes an otherwise-free listing render the provider email", () => {
+  it("a package override makes an otherwise-free listing render the provider email", () => {
     // Square requires an email for paid checkouts; a free listing whose only
     // cost comes from a package override must still surface that field.
     const s = stub(fieldsApi, "getSettingCached", () => "square");
@@ -120,7 +120,7 @@ describe("ticketPage (single listing)", () => {
     }
   });
 
-  test("shows quantity selector when max_quantity > 1 and spots available", async () => {
+  it("shows quantity selector when max_quantity > 1 and spots available", async () => {
     const multiQtyListing = testListingWithCount({
       attendeeCount: 0,
       maxQuantity: 5,
@@ -135,7 +135,7 @@ describe("ticketPage (single listing)", () => {
     ]);
   });
 
-  test("limits quantity selector to remaining spots", async () => {
+  it("limits quantity selector to remaining spots", async () => {
     const limitedListing = testListingWithCount({
       attendeeCount: 97, // Only 3 spots remaining
       maxQuantity: 10,
@@ -145,7 +145,7 @@ describe("ticketPage (single listing)", () => {
     assert(!html.includes('<option value="4">4</option>'));
   });
 
-  test("a built-site plan sells months, not tickets", async () => {
+  it("a built-site plan sells months, not tickets", async () => {
     const planListing = testListingWithCount({
       assignBuiltSite: true,
       attendeeCount: 0,
@@ -164,14 +164,14 @@ describe("ticketPage (single listing)", () => {
     assert(!html.includes('">3</option>'));
   });
 
-  test("hides quantity selector when max_quantity is 1", async () => {
+  it("hides quantity selector when max_quantity is 1", async () => {
     const html = await renderTicket(listing); // max_quantity is 1
     assert(!html.includes("Quantity"));
     expect(hasInputWithValue(html, `quantity${listing.id}`, "1")).toBe(true);
     assertStringIncludes(html, "Continue");
   });
 
-  test("shows Continue button for purchase_only listing", async () => {
+  it("shows Continue button for purchase_only listing", async () => {
     const poListing = testListingWithCount({
       attendeeCount: 50,
       purchaseOnly: true,
@@ -180,7 +180,7 @@ describe("ticketPage (single listing)", () => {
     assertStringIncludes(html, "Continue");
   });
 
-  test("shows phone field for phone-only listings", async () => {
+  it("shows phone field for phone-only listings", async () => {
     const phoneListing = testListingWithCount({
       attendeeCount: 50,
       fields: "phone",
@@ -190,7 +190,7 @@ describe("ticketPage (single listing)", () => {
     assert(!html.includes('name="email"'));
   });
 
-  test("shows both email and phone for email,phone setting", async () => {
+  it("shows both email and phone for email,phone setting", async () => {
     const bothListing = testListingWithCount({
       attendeeCount: 50,
       fields: "email,phone",
@@ -199,13 +199,13 @@ describe("ticketPage (single listing)", () => {
     expectIncludesAll(html, ['name="email"', 'name="phone"']);
   });
 
-  test("shows only email for email setting", async () => {
+  it("shows only email for email setting", async () => {
     const html = await renderTicket(listing);
     assertStringIncludes(html, 'name="email"');
     assert(!html.includes('name="phone"'));
   });
 
-  test("hides header and description in iframe mode", async () => {
+  it("hides header and description in iframe mode", async () => {
     const listingWithDesc = testListingWithCount({
       attendeeCount: 50,
       description: "A great listing",
@@ -216,7 +216,7 @@ describe("ticketPage (single listing)", () => {
     expectIncludesAll(html, ['class="iframe"', 'name="name"']);
   });
 
-  test("shows header and description when not in iframe mode", async () => {
+  it("shows header and description when not in iframe mode", async () => {
     const listingWithDesc = testListingWithCount({
       attendeeCount: 50,
       description: "A great listing",
@@ -226,17 +226,17 @@ describe("ticketPage (single listing)", () => {
     assert(!html.includes('class="iframe"'));
   });
 
-  test("includes iframe-resizer child script in iframe mode", async () => {
+  it("includes iframe-resizer child script in iframe mode", async () => {
     const html = await renderTicket(listing, { iframe: true });
     assertStringIncludes(html, "iframe-resizer-child.js");
   });
 
-  test("excludes iframe-resizer child script when not in iframe mode", async () => {
+  it("excludes iframe-resizer child script when not in iframe mode", async () => {
     const html = await renderTicket(listing);
     assert(!html.includes("iframe-resizer-child.js"));
   });
 
-  test("renders terms and conditions with checkbox", async () => {
+  it("renders terms and conditions with checkbox", async () => {
     const html = await renderTicket(listing, { terms: "No refunds allowed" });
     expectIncludesAll(html, [
       "No refunds allowed",
@@ -245,7 +245,7 @@ describe("ticketPage (single listing)", () => {
     ]);
   });
 
-  test("renders markdown paragraphs in terms and conditions", async () => {
+  it("renders markdown paragraphs in terms and conditions", async () => {
     const html = await renderTicket(listing, {
       terms: "Line one\n\nLine two\n\nLine three",
     });
@@ -256,13 +256,13 @@ describe("ticketPage (single listing)", () => {
     ]);
   });
 
-  test("does not render terms when not provided", async () => {
+  it("does not render terms when not provided", async () => {
     const html = await renderTicket(listing);
     assert(!html.includes('class="terms"'));
     assert(!html.includes('name="agreeTerms"'));
   });
 
-  test("renders custom questions when provided", async () => {
+  it("renders custom questions when provided", async () => {
     const questions = [
       {
         answerLevel: "booking" as const,
@@ -292,7 +292,7 @@ describe("ticketPage (single listing)", () => {
     expectIncludesAll(html, ["Size?", 'name="question1"']);
   });
 
-  test("includes OpenGraph tags when baseUrl is provided", async () => {
+  it("includes OpenGraph tags when baseUrl is provided", async () => {
     const ev = testListingWithCount({
       description: "A fun party",
       name: "Birthday Party",
@@ -309,7 +309,7 @@ describe("ticketPage (single listing)", () => {
     ]);
   });
 
-  test("does not include OpenGraph tags when baseUrl is not provided", async () => {
+  it("does not include OpenGraph tags when baseUrl is not provided", async () => {
     const html = await renderTicket(listing);
     assert(!html.includes("og:title"));
   });

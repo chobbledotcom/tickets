@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 const HREF =
@@ -15,7 +15,7 @@ describeWithBrowser(
   "the guide video link at the served admin page",
   { db: true },
   (contract) => {
-    test("plays the CDN video in the admin modal", async () => {
+    it("plays the CDN video in the admin modal", async () => {
       await contract.withPage(async (page) => {
         await page.goto("/admin/");
         await page.evaluate((href) => {

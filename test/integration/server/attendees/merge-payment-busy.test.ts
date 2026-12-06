@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
@@ -69,7 +69,7 @@ describeWithEnv(
     };
 
     describe("a refund still in progress", () => {
-      test("a claim arriving after preview is refused and says so", async () => {
+      it("a claim arriving after preview is refused and says so", async () => {
         const { response } = await submitAfterRefundStarts("sess-merge-held");
 
         expectFlash(
@@ -81,7 +81,7 @@ describeWithEnv(
         );
       });
 
-      test("nothing moves, so the run still holds what it claimed", async () => {
+      it("nothing moves, so the run still holds what it claimed", async () => {
         const { source } = await submitAfterRefundStarts("sess-merge-rollback");
 
         // The whole merge rolls back: had the row changed hands mid-refund, the
@@ -95,7 +95,7 @@ describeWithEnv(
     });
 
     describe("a payment the owner still has to check", () => {
-      test("the merge goes ahead", async () => {
+      it("the merge goes ahead", async () => {
         const { target, sourceToken } =
           await pairWithSourcePayment("sess-merge-review");
         await putRowState(
@@ -113,7 +113,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("Merged"), true);
       });
 
-      test("the review rides across to the merged person", async () => {
+      it("the review rides across to the merged person", async () => {
         const { target, sourceToken } = await pairWithSourcePayment(
           "sess-merge-review-moves",
         );

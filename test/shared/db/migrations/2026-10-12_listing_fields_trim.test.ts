@@ -2,7 +2,7 @@
  *  rewritten as the trimmed, comma-joined tokens the parser reads. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, resultRows } from "#db/client.ts";
 import listingFieldsTrimMigration from "#db/migrations/2026-10-12_listing_fields_trim.ts";
 import { sql } from "#db/sql.ts";
@@ -22,7 +22,7 @@ const insertListingFields = async (fields: string): Promise<number> => {
 };
 
 describeWithEnv("listing fields trim migration", { db: true }, () => {
-  test("trims padded tokens, drops blanks, and leaves stored rows", async () => {
+  it("trims padded tokens, drops blanks, and leaves stored rows", async () => {
     const padded = await insertListingFields("phone, email");
     const narrow = await insertListingFields("\u00a0email\u00a0");
     const doubled = await insertListingFields("email,,phone");

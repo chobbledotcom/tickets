@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   ADMIN_API_RESOURCES,
@@ -74,7 +74,7 @@ const declared = (
 const route = (method: string, subpath: string) => ({ method, subpath });
 
 describe("admin api resource table", () => {
-  test("a holiday row keeps the fields the table does not name", () => {
+  it("a holiday row keeps the fields the table does not name", () => {
     const row = v.parse(HolidayRowSchema, {
       created: "2026-10-07T00:00:00.000Z",
       end_date: "2026-10-10",
@@ -88,7 +88,7 @@ describe("admin api resource table", () => {
     );
   });
 
-  test("declares every resource's label, path, routes, and children", () => {
+  it("declares every resource's label, path, routes, and children", () => {
     expect(declaredTable()).toEqual({
       "attendee-statuses": declared("Status", "attendee-statuses"),
       attendees: declared("Customer", "attendees", {
@@ -135,13 +135,13 @@ describe("admin api resource table", () => {
 });
 
 describe("adminApiServes", () => {
-  test("a resource with no declaration serves all five routes", () => {
+  it("a resource with no declaration serves all five routes", () => {
     for (const verb of ["create", "delete", "get", "list", "update"] as const) {
       expect(adminApiServes({}, verb)).toBe(true);
     }
   });
 
-  test("a declaration serves only the routes it lists", () => {
+  it("a declaration serves only the routes it lists", () => {
     const redirects = ADMIN_API_RESOURCES.redirects;
     expect(
       (["create", "delete", "get", "list", "update"] as const).filter((verb) =>
@@ -161,14 +161,14 @@ describe("the site page bodies", () => {
     slug: "about",
   };
 
-  test("a create keeps every writable field", () => {
+  it("a create keeps every writable field", () => {
     expect(parseApiBody(CreateSitePageBodySchema, FULL_BODY)).toEqual({
       ok: true,
       value: FULL_BODY,
     });
   });
 
-  test("an update keeps every writable field and the parent", () => {
+  it("an update keeps every writable field and the parent", () => {
     expect(
       parseApiBody(UpdateSitePageBodySchema, { ...FULL_BODY, parent: 4 }),
     ).toEqual({ ok: true, value: { ...FULL_BODY, parent: 4 } });
@@ -178,7 +178,7 @@ describe("the site page bodies", () => {
     });
   });
 
-  test("a create answers a required message for a missing name or slug", () => {
+  it("a create answers a required message for a missing name or slug", () => {
     expect(parseApiBody(CreateSitePageBodySchema, { slug: "about" })).toEqual({
       error: "name is required",
       ok: false,
@@ -192,14 +192,14 @@ describe("the site page bodies", () => {
     ).toEqual({ error: "Slug is required", ok: false });
   });
 
-  test("an update refuses a parent that is not a page id or null", () => {
+  it("an update refuses a parent that is not a page id or null", () => {
     expect(parseApiBody(UpdateSitePageBodySchema, { parent: "x" })).toEqual({
       error: "parent must be a page id or null",
       ok: false,
     });
   });
 
-  test("a row refuses a parent that is not a page id or null", () => {
+  it("a row refuses a parent that is not a page id or null", () => {
     const result = v.safeParse(SitePageRowSchema, {
       name: "About",
       parent: "x",
@@ -223,7 +223,7 @@ describe("the question bodies", () => {
   };
 
   for (const [action, schema] of Object.entries(questionBody())) {
-    test(`a ${action} keeps the assign-all switch, display type, and text`, () => {
+    it(`a ${action} keeps the assign-all switch, display type, and text`, () => {
       expect(parseApiBody(schema, FULL_BODY)).toEqual({
         ok: true,
         value: FULL_BODY,
@@ -231,7 +231,7 @@ describe("the question bodies", () => {
     });
   }
 
-  test("a create answers a required message for missing or empty text", () => {
+  it("a create answers a required message for missing or empty text", () => {
     const withoutText = { assign_all: false, display_type: "radio" };
     expect(parseApiBody(questionBody().create, withoutText)).toEqual({
       error: "text is required",
@@ -242,13 +242,13 @@ describe("the question bodies", () => {
     ).toEqual({ error: "text is required", ok: false });
   });
 
-  test("a create answers a required message for a missing display type", () => {
+  it("a create answers a required message for a missing display type", () => {
     expect(
       parseApiBody(questionBody().create, { assign_all: false, text: "Why?" }),
     ).toEqual({ error: "display_type is required", ok: false });
   });
 
-  test("a question row carries its answer level, assign-all switch, and display type", () => {
+  it("a question row carries its answer level, assign-all switch, and display type", () => {
     const row = {
       answer_level: "booking",
       answers: [{ id: 1, text: "Yes", times_selected: 2 }],
@@ -285,7 +285,7 @@ describe("the bodies a field list declares", () => {
     ],
   ] as const;
 
-  test("the holiday, redirect, and attribute entries carry their field list", () => {
+  it("the holiday, redirect, and attribute entries carry their field list", () => {
     expect([
       ADMIN_API_RESOURCES.attributes.fields?.map((field) => field.key),
       ADMIN_API_RESOURCES.holidays.fields?.map((field) => field.key),
@@ -298,7 +298,7 @@ describe("the bodies a field list declares", () => {
   });
 
   for (const [name, entry, body] of bodies) {
-    test(`a ${name} create keeps its declared body, and an update takes none`, () => {
+    it(`a ${name} create keeps its declared body, and an update takes none`, () => {
       expect(parseApiBody(entry.createBodySchema, body)).toEqual({
         ok: true,
         value: body,
@@ -329,7 +329,7 @@ describe("a body field of the wrong type names the field", () => {
   ] as const;
 
   for (const [schema, body, error] of cases) {
-    test(`an update refuses "${error}"`, () => {
+    it(`an update refuses "${error}"`, () => {
       expect(parseApiBody(schema, body)).toEqual({ error, ok: false });
     });
   }

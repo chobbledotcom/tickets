@@ -9,7 +9,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ADMIN_API, SCANNER_JSON, withAuth } from "#routes/auth.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -55,7 +55,7 @@ const jsonRequest = async (
 describeWithEnv("a JSON call that changes something", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("is admitted with the token in the x-csrf-token header", async () => {
+  it("is admitted with the token in the x-csrf-token header", async () => {
     const request = await jsonRequest("POST", {
       contentType: "application/json",
       token: await signCsrfToken(),
@@ -64,7 +64,7 @@ describeWithEnv("a JSON call that changes something", { db: true }, () => {
     expect((await run(ADMIN_API, request)).status).toBe(OK);
   });
 
-  test("is refused without a token, and the refusal is logged", async () => {
+  it("is refused without a token, and the refusal is logged", async () => {
     const request = await jsonRequest("POST", {
       contentType: "application/json",
     });
@@ -73,7 +73,7 @@ describeWithEnv("a JSON call that changes something", { db: true }, () => {
     expect(errors.contains("JSON API")).toBe(true);
   });
 
-  test("is refused with a token that is not ours", async () => {
+  it("is refused with a token that is not ours", async () => {
     const request = await jsonRequest("POST", {
       contentType: "application/json",
       token: "not-a-real-token",
@@ -82,7 +82,7 @@ describeWithEnv("a JSON call that changes something", { db: true }, () => {
     expect((await run(ADMIN_API, request)).status).toBe(FORBIDDEN);
   });
 
-  test("is admitted on an API key with no token at all", async () => {
+  it("is admitted on an API key with no token at all", async () => {
     // The key is the secret, so there is nothing for a CSRF token to add.
     const apiKey = await createTestApiKeyToken();
     const request = requestAsApiKey("/api/admin/x", apiKey, {
@@ -96,16 +96,16 @@ describeWithEnv("a JSON call that changes something", { db: true }, () => {
 });
 
 describeWithEnv("a JSON call that only reads", { db: true }, () => {
-  test("needs no token, because it cannot change anything", async () => {
+  it("needs no token, because it cannot change anything", async () => {
     // A calendar client fetching an .ics feed cannot attach a header.
     expect((await run(ADMIN_API, await jsonRequest("GET"))).status).toBe(OK);
   });
 
-  test("needs none for a HEAD either", async () => {
+  it("needs none for a HEAD either", async () => {
     expect((await run(ADMIN_API, await jsonRequest("HEAD"))).status).toBe(OK);
   });
 
-  test("is still refused a token-less write", async () => {
+  it("is still refused a token-less write", async () => {
     const request = await jsonRequest("PUT", {
       contentType: "application/json",
     });
@@ -125,14 +125,14 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
       await jsonRequest("POST", { ...opts, token: await signCsrfToken() }),
     );
 
-  test("refuses a write that is not sent as JSON", async () => {
+  it("refuses a write that is not sent as JSON", async () => {
     const response = await post({ body: "hello", contentType: "text/plain" });
 
     expect(response.status).toBe(400);
     assertStringIncludes(await response.text(), "Invalid request body");
   });
 
-  test("refuses JSON that does not parse", async () => {
+  it("refuses JSON that does not parse", async () => {
     const response = await post({
       body: "{ not json",
       contentType: "application/json",
@@ -143,7 +143,7 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
     expect(errors.contains("Malformed JSON body")).toBe(true);
   });
 
-  test("refuses JSON that parses to something other than an object", async () => {
+  it("refuses JSON that parses to something other than an object", async () => {
     const response = await post({
       body: "[1,2]",
       contentType: "application/json",
@@ -153,7 +153,7 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
     assertStringIncludes(await response.text(), "Invalid request body");
   });
 
-  test("hands the parsed object to the handler", async () => {
+  it("hands the parsed object to the handler", async () => {
     const response = await post({
       body: JSON.stringify({ hello: "there" }),
       contentType: "application/json",
@@ -162,7 +162,7 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
     expect(await response.json()).toEqual({ body: { hello: "there" } });
   });
 
-  test("lets a read with no JSON body through as an empty object", async () => {
+  it("lets a read with no JSON body through as an empty object", async () => {
     const { cookie } = await getTestSession();
     const response = await run(
       ADMIN_API,
@@ -185,7 +185,7 @@ const carriesItsTokenInAField = (
   run: (request: Request) => Promise<Response>,
 ): void =>
   describeWithEnv(what, { db: true }, () => {
-    test("is admitted with the token in its csrfToken field", async () => {
+    it("is admitted with the token in its csrfToken field", async () => {
       const response = await run(
         await build({ csrfToken: await signCsrfToken(), hello: "there" }),
       );
@@ -194,14 +194,14 @@ const carriesItsTokenInAField = (
       expect(await response.text()).toBe("there");
     });
 
-    test("is refused when the field is missing", async () => {
+    it("is refused when the field is missing", async () => {
       const response = await run(await build({ hello: "there" }));
 
       expect(response.status).toBe(FORBIDDEN);
       expect(await response.text()).toBe("Invalid CSRF token");
     });
 
-    test("is refused when the field holds padding rather than a token", async () => {
+    it("is refused when the field holds padding rather than a token", async () => {
       const response = await run(
         await build({ csrfToken: "   ", hello: "there" }),
       );
@@ -249,7 +249,7 @@ carriesItsTokenInAField("a multipart submission", multipartBody, (request) =>
 );
 
 describeWithEnv("a form sent as a read", { db: true }, () => {
-  test("is still refused without a token, because a form always writes", async () => {
+  it("is still refused without a token, because a form always writes", async () => {
     const { cookie } = await getTestSession();
     const request = new Request("http://localhost/admin/x", {
       headers: {

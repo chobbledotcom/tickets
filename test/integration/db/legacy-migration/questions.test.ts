@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { initDb } from "#db/migrations.ts";
@@ -16,7 +16,7 @@ describe("db > listing_attendees migration from legacy schema (questions)", () =
   const h = createLegacyMigrationHarness();
   afterEach(h.cleanup);
 
-  test("adds question display type when legacy question tables have foreign keys", async () => {
+  it("adds question display type when legacy question tables have foreign keys", async () => {
     const client = await h.createLegacyDbWithListing();
     await client.execute(
       insertInto(tables.questions, {
@@ -59,7 +59,7 @@ describe("db > listing_attendees migration from legacy schema (questions)", () =
     ]);
   });
 
-  test("deletes a migrated listing and its question links under FK enforcement", async () => {
+  it("deletes a migrated listing and its question links under FK enforcement", async () => {
     const client = await h.createLegacyDbWithListing();
     await client.execute(
       insertInto(tables.questions, {

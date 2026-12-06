@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadSelectedPaymentReferenceRows } from "#db/payment-reference-rows.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -15,11 +15,11 @@ import {
 import { runWrite } from "#test-utils/raw-db.ts";
 
 describeWithEnv("db > selected payment reference rows", { db: true }, () => {
-  test("returns no rows for no selected attendees", async () => {
+  it("returns no rows for no selected attendees", async () => {
     expect(await loadSelectedPaymentReferenceRows([])).toEqual([]);
   });
 
-  test("reports old history without returning its reference or another attendee", async () => {
+  it("reports old history without returning its reference or another attendee", async () => {
     const listing = await createTestListing();
     const selected = bookedAttendee(
       await bookAttendee(listing, {

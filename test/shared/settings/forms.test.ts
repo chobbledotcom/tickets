@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   SETTINGS_ENDPOINTS,
   settingsFormTarget,
@@ -338,13 +338,13 @@ const copyKeys = (): string[] =>
   );
 
 describe("settings form schema", () => {
-  test("declares the generated settings forms", () => {
+  it("declares the generated settings forms", () => {
     expect(SETTINGS_FORM_DEFINITIONS.map(definitionRow)).toEqual(
       EXPECTED_FORM_ROWS,
     );
   });
 
-  test("gives every field of a multi-field form its state field", () => {
+  it("gives every field of a multi-field form its state field", () => {
     expect(
       SETTINGS_FORMS.theme.fields.map((field) => field.stateField),
     ).toEqual(["theme", "underlineLinks"]);
@@ -358,7 +358,7 @@ describe("settings form schema", () => {
     ).toEqual(["addressLookupProvider", "addressLookupApiKeyConfigured"]);
   });
 
-  test("offers the theme as light or dark, on checkboxes", () => {
+  it("offers the theme as light or dark, on checkboxes", () => {
     const [theme, links] = SETTINGS_FORMS.theme.fields;
 
     expect(theme.options.map((option) => option.value)).toEqual([
@@ -369,7 +369,7 @@ describe("settings form schema", () => {
     expect(links.labelClass).toBe("checkbox");
   });
 
-  test("groups the calendar feeds by attendees or listings", () => {
+  it("groups the calendar feeds by attendees or listings", () => {
     const groupBy = SETTINGS_FORMS.calendarFeeds.fields[1];
 
     expect(groupBy.options.map((option) => option.value)).toEqual([
@@ -378,7 +378,7 @@ describe("settings form schema", () => {
     ]);
   });
 
-  test("puts no provider ahead of the address lookup providers", () => {
+  it("puts no provider ahead of the address lookup providers", () => {
     const provider = SETTINGS_FORMS.addressLookup.fields[0];
     const options = provider.options();
 
@@ -389,14 +389,14 @@ describe("settings form schema", () => {
     expect(options.slice(1).length).toBeGreaterThan(0);
   });
 
-  test("bounds the booking fee between 0 and 10 in steps of 0.1", () => {
+  it("bounds the booking fee between 0 and 10 in steps of 0.1", () => {
     // The bounds are numbers: the POST guard reads them off the field schema.
     expect(SETTINGS_FORMS.bookingFee.max).toBe(10);
     expect(SETTINGS_FORMS.bookingFee.min).toBe(0);
     expect(SETTINGS_FORMS.bookingFee.step).toBe("0.1");
   });
 
-  test("answers a field's browser limits from its declaration", () => {
+  it("answers a field's browser limits from its declaration", () => {
     expect(
       settingsFormFieldAttributes("businessEmail", "businessEmail"),
     ).toEqual({ maxlength: 250, name: "businessEmail" });
@@ -405,7 +405,7 @@ describe("settings form schema", () => {
     ).toThrow("Settings field does not exist: not_a_field");
   });
 
-  test("names the host-config state each wallet form reads", () => {
+  it("names the host-config state each wallet form reads", () => {
     expect(SETTINGS_FORMS.appleWallet.hostOverride).toEqual({
       configuredStateField: "appleWalletConfigured",
       labelStateField: "hostAppleWalletLabel",
@@ -416,7 +416,7 @@ describe("settings form schema", () => {
     });
   });
 
-  test("spells out the tags a column order can use", () => {
+  it("spells out the tags a column order can use", () => {
     const note = SETTINGS_FORMS.listingColumnOrder.copy.footerText();
 
     expect(note).toBe(
@@ -426,7 +426,7 @@ describe("settings form schema", () => {
     );
   });
 
-  test("indexes forms by name", () => {
+  it("indexes forms by name", () => {
     expect(Object.keys(SETTINGS_FORMS)).toEqual(
       EXPECTED_FORM_ROWS.map((row) => row.name),
     );
@@ -435,14 +435,14 @@ describe("settings form schema", () => {
   // Field names are deliberately not unique across forms: two forms may post
   // the same field name to different actions (e.g. both column-order forms
   // post "columnOrder").
-  test("uses unique names, actions, and form ids", () => {
+  it("uses unique names, actions, and form ids", () => {
     for (const field of ["name", "action", "formId"] as const) {
       const all = values(field);
       expect(new Set(all).size).toBe(all.length);
     }
   });
 
-  test("uses unique field names within each multi-field form", () => {
+  it("uses unique field names within each multi-field form", () => {
     for (const definition of SETTINGS_FORM_DEFINITIONS) {
       if (definition.kind !== "fields") continue;
       const names = definition.fields.map((field) => field.fieldName);
@@ -450,7 +450,7 @@ describe("settings form schema", () => {
     }
   });
 
-  test("points every copy key at an existing locale string", () => {
+  it("points every copy key at an existing locale string", () => {
     const messages = en as Record<string, string>;
     expect(copyKeys().filter((key) => !(key in messages))).toEqual([]);
   });

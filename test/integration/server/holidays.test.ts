@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectActivityLogShows,
   expectFlash,
@@ -17,7 +17,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin holidays)", { db: true }, () => {
   describe("GET /admin/holidays", () => {
-    test("shows empty holidays list", async () => {
+    it("shows empty holidays list", async () => {
       const response = await adminGet("/admin/holidays");
       await expectHtmlResponse(
         response,
@@ -27,7 +27,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       );
     });
 
-    test("shows holidays in table when present", async () => {
+    it("shows holidays in table when present", async () => {
       const holiday = await createTestHoliday({
         endDate: "2026-12-26",
         name: "Christmas",
@@ -47,7 +47,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/new", () => {
-    test("shows create holiday form", async () => {
+    it("shows create holiday form", async () => {
       const response = await adminGet("/admin/holidays/new");
       await expectHtmlResponse(
         response.clone(),
@@ -65,7 +65,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/:id", () => {
-    test("fills the edit form with the stored holiday", async () => {
+    it("fills the edit form with the stored holiday", async () => {
       const holiday = await createTestHoliday({
         endDate: "2026-01-02",
         name: "Test",
@@ -85,7 +85,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       ["creates holiday and redirects", "New Year", "2027-01-01", "2027-01-01"],
       ["creates multi-day holiday", "Easter", "2026-04-03", "2026-04-06"],
     ] as const) {
-      test(testName, async () => {
+      it(testName, async () => {
         const holiday = await createTestHoliday({ endDate, name, startDate });
         expect(holiday.name).toBe(name);
         expect(holiday.startDate).toBe(startDate);
@@ -93,7 +93,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       });
     }
 
-    test("rejects missing name", async () => {
+    it("rejects missing name", async () => {
       const { response } = await adminFormPost("/admin/holidays", {
         endDate: "2026-12-25",
         name: "",
@@ -107,7 +107,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       );
     });
 
-    test("rejects missing start_date", async () => {
+    it("rejects missing start_date", async () => {
       const { response } = await adminFormPost("/admin/holidays", {
         endDate: "2026-12-25",
         name: "Test",
@@ -121,7 +121,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       );
     });
 
-    test("rejects missing end_date", async () => {
+    it("rejects missing end_date", async () => {
       const { response } = await adminFormPost("/admin/holidays", {
         endDate: "",
         name: "Test",
@@ -135,7 +135,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       );
     });
 
-    test("rejects invalid date format", async () => {
+    it("rejects invalid date format", async () => {
       const { response } = await adminFormPost("/admin/holidays", {
         endDate: "2026-12-25",
         name: "Test",
@@ -145,7 +145,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("valid date"), false);
     });
 
-    test("rejects end_date before start_date", async () => {
+    it("rejects end_date before start_date", async () => {
       const { response } = await adminFormPost("/admin/holidays", {
         endDate: "2026-12-25",
         name: "Test",
@@ -161,7 +161,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("nav link", () => {
-    test("holidays link visible to owners", async () => {
+    it("holidays link visible to owners", async () => {
       const response = await adminGet("/admin/holidays");
       const body = await response.text();
       expectIncludesAll(body, ["/admin/holidays", "Holidays"]);
@@ -169,25 +169,25 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("activity logging", () => {
-    test("logs holiday creation", async () => {
+    it("logs holiday creation", async () => {
       await createTestHoliday({ name: "Logged Holiday" });
       await expectActivityLogShows("Logged Holiday", "created");
     });
 
-    test("logs holiday update", async () => {
+    it("logs holiday update", async () => {
       const holiday = await createTestHoliday({ name: "Before Update" });
       await updateTestHoliday(holiday.id, { name: "Updated Holiday" });
       await expectActivityLogShows("Updated Holiday", "updated");
     });
 
-    test("logs holiday deletion", async () => {
+    it("logs holiday deletion", async () => {
       const holiday = await createTestHoliday({ name: "Deleted Holiday" });
       await deleteTestHoliday(holiday.id);
       await expectActivityLogShows("Deleted Holiday", "deleted");
     });
   });
 
-  test("updates one field without changing the others", async () => {
+  it("updates one field without changing the others", async () => {
     const holiday = await createTestHoliday({ name: "Christmas" });
     const updated = await updateTestHoliday(holiday.id, {
       endDate: "2026-12-27",
@@ -198,7 +198,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("getActiveHolidays", () => {
-    test("returns holidays with end_date >= today", async () => {
+    it("returns holidays with end_date >= today", async () => {
       // Create a future holiday
       await createTestHoliday({
         endDate: "2099-01-01",

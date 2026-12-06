@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -39,7 +39,7 @@ const mergeActionsPage = (
 
 describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
   describe("merge panel on the Actions tab", () => {
-    test("shows the merge search form without a token param", async () => {
+    it("shows the merge search form without a token param", async () => {
       const { attendee } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },
       });
@@ -54,7 +54,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       );
     });
 
-    test("shows error when token not found", async () => {
+    it("shows error when token not found", async () => {
       const { attendee } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },
       });
@@ -65,7 +65,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       assertStringIncludes(html, ">Order token not found</div>");
     });
 
-    test("shows error when token matches same attendee", async () => {
+    it("shows error when token matches same attendee", async () => {
       const { attendee, token } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },
       });
@@ -81,7 +81,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       );
     });
 
-    test("shows merge preview when valid source token provided", async () => {
+    it("shows merge preview when valid source token provided", async () => {
       const { target, sourceToken } = await mergePair();
       const response = await mergeActionsPage(target.id, sourceToken);
       await expectHtmlResponse(
@@ -97,7 +97,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       );
     });
 
-    test("shows the source's owed sends beside the merge preview", async () => {
+    it("shows the source's owed sends beside the merge preview", async () => {
       // The merge deletes the source attendee, so its pending badges show in
       // the preview the same way the target's do.
       const { target, source, sourceToken } = await mergePair();
@@ -108,7 +108,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       expectIncludesAll(html, ["Merge Preview", "Email not sent"]);
     });
 
-    test("the token search box focuses when idle and echoes the searched token", async () => {
+    it("the token search box focuses when idle and echoes the searched token", async () => {
       const { target, sourceToken } = await mergePair();
       // Idle panel: the search box is the tab's one job, so it takes focus
       // and starts empty.
@@ -130,7 +130,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
   });
 
   describe("merge panel previews (coverage branches)", () => {
-    test("shows merge preview with multiline field differences (address differs)", async () => {
+    it("shows merge preview with multiline field differences (address differs)", async () => {
       const { target, sourceToken } = await mergePair({
         source: {
           address: "456 Oak Ave",
@@ -148,7 +148,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       await expectHtmlResponse(response, 200, "456 Oak Ave", "Gluten free");
     });
 
-    test("shows merge preview when source has empty phone but target does not", async () => {
+    it("shows merge preview when source has empty phone but target does not", async () => {
       // Source has no phone — exercises sourceValue || "—" branch
       const { target, sourceToken } = await mergePair({
         target: { phone: "555-1234" },
@@ -157,7 +157,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       await expectHtmlResponse(response, 200, "Merge Preview");
     });
 
-    test("shows merge preview when source and target have empty email", async () => {
+    it("shows merge preview when source and target have empty email", async () => {
       // Empty email covers the `email || ""` branches on both target and source
       const { target, sourceToken } = await mergePair({
         source: { email: "" },
@@ -167,7 +167,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       await expectHtmlResponse(response, 200, "Merge Preview");
     });
 
-    test("shows daily listing start_at date in source bookings list", async () => {
+    it("shows daily listing start_at date in source bookings list", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { attendee: target } = await createTestAttendeeDirect(
         listing.id,
@@ -192,14 +192,14 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       await expectHtmlResponse(response, 200, "2026-05-01");
     });
 
-    test("shows moveable booking row without decision column when no conflicts", async () => {
+    it("shows moveable booking row without decision column when no conflicts", async () => {
       const { target, sourceToken } = await mergePair();
       const response = await mergeActionsPage(target.id, sourceToken);
       // All bookings are moveable (different listings) — no Decision column rendered
       await expectHtmlResponse(response, 200, "Will be moved");
     });
 
-    test("shows duplicate booking status when same listing with identical metadata", async () => {
+    it("shows duplicate booking status when same listing with identical metadata", async () => {
       const { target, sourceToken } = await mergePair({ sameListing: true });
       const response = await mergeActionsPage(target.id, sourceToken);
       // Same listing, same qty/price/checked_in/refunded — classified as "duplicate"
@@ -214,7 +214,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       );
     });
 
-    test("leaves the decision cell empty for a moveable booking beside a conflict", async () => {
+    it("leaves the decision cell empty for a moveable booking beside a conflict", async () => {
       const listing1 = await createTestListing({ maxAttendees: 10 });
       const listing2 = await createTestListing({ maxAttendees: 10 });
       const { attendee: target } = await createTestAttendeeDirect(
@@ -247,7 +247,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       );
     });
 
-    test("shows named choices for conflicting custom answers", async () => {
+    it("shows named choices for conflicting custom answers", async () => {
       const { a1, a2, q, target, sourceToken } = await mergePairWithQuestion(
         "Meal",
         ["Pasta", "Curry"],

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
@@ -69,13 +69,13 @@ const expectLegacyReferenceUnavailable = async (
 };
 
 describeWithEnv("db > payment reference storage", { db: true }, () => {
-  test("returns an empty map for no attendees", async () => {
+  it("returns an empty map for no attendees", async () => {
     expect(
       await getRefundPaymentReferences([], await getTestPrivateKey()),
     ).toEqual(new Map());
   });
 
-  test("refuses PII payment ids missing from indexed rows", async () => {
+  it("refuses PII payment ids missing from indexed rows", async () => {
     const firstId = await bookAttendeeId("refs1@example.com", "Refs One");
     const secondId = await bookAttendeeId("refs2@example.com", "Refs Two");
     const recorded = taggedPaymentReference("pi_recorded");
@@ -97,7 +97,7 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     expect(completeReferencesFor(references, 9999)).toEqual([]);
   });
 
-  test("does not duplicate a legacy id already present on a tagged row", async () => {
+  it("does not duplicate a legacy id already present on a tagged row", async () => {
     const attendeeId = await bookAttendeeId(
       "refs-duplicate@example.com",
       "Refs Duplicate",
@@ -125,7 +125,7 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     ).toEqual([{ kind: "tagged", reference: "pi_duplicate" }]);
   });
 
-  test("leaves an unindexed plaintext reference unavailable", async () => {
+  it("leaves an unindexed plaintext reference unavailable", async () => {
     const attendeeId = await bookAttendeeId(
       "plain-ref@example.com",
       "Plain Ref",
@@ -140,7 +140,7 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     await expectLegacyReferenceUnavailable(attendeeId, "sess_plain_ref");
   });
 
-  test("rejects a durable index whose reference is still plaintext", async () => {
+  it("rejects a durable index whose reference is still plaintext", async () => {
     const attendeeId = await bookAttendeeId(
       "indexed-plain-ref@example.com",
       "Indexed Plain Ref",
@@ -160,7 +160,7 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     ).rejects.toThrow("processed_payments.payment_reference");
   });
 
-  test("does not repair a row predating the provider-aware index", async () => {
+  it("does not repair a row predating the provider-aware index", async () => {
     const attendeeId = await bookAttendeeId(
       "unindexed@example.com",
       "Unindexed",
@@ -174,7 +174,7 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     await expectLegacyReferenceUnavailable(attendeeId, "sess_unindexed");
   });
 
-  test("refuses a stored row whose reference index does not match", async () => {
+  it("refuses a stored row whose reference index does not match", async () => {
     const attendeeId = await bookAttendeeId(
       "mismatched-index@example.com",
       "Mismatched Index",

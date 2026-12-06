@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { extractUpdateColumns } from "#db/update-columns.ts";
 
 /**
@@ -70,7 +70,7 @@ describe("extractUpdateColumns", () => {
   ];
 
   for (const [name, text, expected] of cases) {
-    test(name, () => {
+    it(name, () => {
       const cols = extractUpdateColumns(text);
       expect([...cols!].sort()).toEqual([...expected].sort());
     });
@@ -94,7 +94,7 @@ describe("extractUpdateColumns", () => {
   ];
 
   for (const [name, text] of nullCases) {
-    test(name, () => {
+    it(name, () => {
       expect(extractUpdateColumns(text)).toBeNull();
     });
   }

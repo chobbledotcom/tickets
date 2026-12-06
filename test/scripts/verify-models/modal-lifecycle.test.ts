@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ModalSnapshot,
   modalEvents,
@@ -54,7 +54,7 @@ const statesOf = (snapshot: ModalSnapshot): readonly ModalState[] => {
 };
 
 describe("modal lifecycle production facts", () => {
-  test("covers the full small domain and every event, including unchanged outcomes", () => {
+  it("covers the full small domain and every event, including unchanged outcomes", () => {
     const facts = witnessFacts(modalLifecycleFacts());
     // The selected 12 events close over 71 states.
     expect(facts.snapshots).toHaveLength(71);
@@ -98,7 +98,7 @@ describe("modal lifecycle production facts", () => {
     );
   });
 
-  test("normalizes all production calls into complete node and event links", () => {
+  it("normalizes all production calls into complete node and event links", () => {
     const facts = modalLifecycleFacts();
     expect(facts.snapshots[0]).toEqual({ ...snapshotFixture(), id: 0 });
     expect(facts.snapshots.map((row) => row.id)).toEqual(
@@ -113,7 +113,7 @@ describe("modal lifecycle production facts", () => {
     expect(witnessFacts(facts).edges).toHaveLength(71 * 12);
   });
 
-  test("every edge is an actual reducer call with complete source and target joins", () => {
+  it("every edge is an actual reducer call with complete source and target joins", () => {
     const facts = witnessFacts(modalLifecycleFacts());
     const snapshots = facts.snapshots;
     for (const edge of facts.edges) {
@@ -127,7 +127,7 @@ describe("modal lifecycle production facts", () => {
     }
   });
 
-  test("all declared states are reachable from empty through the supplied edges", () => {
+  it("all declared states are reachable from empty through the supplied edges", () => {
     const facts = witnessFacts(modalLifecycleFacts());
     const reached = new Set([JSON.stringify(modalSnapshot([]))]);
     for (let count = -1; count !== reached.size; ) {
@@ -142,7 +142,7 @@ describe("modal lifecycle production facts", () => {
     );
   });
 
-  test("retains the minimise, drag, raise, resize, restore, close and reopen interleaving", () => {
+  it("retains the minimise, drag, raise, resize, restore, close and reopen interleaving", () => {
     const facts = witnessFacts(modalLifecycleFacts());
     let snapshot = modalSnapshot([]);
     const sequence = [1, 4, 6, 5, 7, 9, 2, 11, 8];
@@ -187,7 +187,7 @@ describe("modal lifecycle production facts", () => {
     );
   });
 
-  test("producer-level forgotten-save fault reaches facts rather than being filtered", () => {
+  it("producer-level forgotten-save fault reaches facts rather than being filtered", () => {
     let calls = 0;
     const faulty = modalFactsWithFault((next, _states, event) => {
       calls++;
@@ -202,7 +202,7 @@ describe("modal lifecycle production facts", () => {
     expect(faulty.edges).toContainEqual(forgottenSaveEdge);
   });
 
-  test("close keeps two survivors in order and a real reverse-survivors fault reaches facts", () => {
+  it("close keeps two survivors in order and a real reverse-survivors fault reaches facts", () => {
     const clean = witnessFacts(modalLifecycleFacts());
     expect(clean.edges).toContainEqual(closeFirstWindowEdge);
     expect(clean.edges).toContainEqual(
@@ -220,7 +220,7 @@ describe("modal lifecycle production facts", () => {
     expect(faulty.edges).toContainEqual(reversedSurvivorsEdge);
   });
 
-  test("registration loads the lazy model and every control", async () => {
+  it("registration loads the lazy model and every control", async () => {
     expect(await modalLifecycleVerification.data()).toContain(
       "MODULE ModalLifecycleData",
     );
@@ -229,7 +229,7 @@ describe("modal lifecycle production facts", () => {
     }
   });
 
-  test("projection fails on evidence outside the stated three-key domain", () => {
+  it("projection fails on evidence outside the stated three-key domain", () => {
     const invalid = [
       [[expandedWindow("a", 0, 1)], "left its diagonal"],
       [[expandedWindow("other")], "Unknown modal identity"],

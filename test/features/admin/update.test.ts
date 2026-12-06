@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { backupKey, backupTimestamp } from "#db/backup-storage.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -60,20 +60,20 @@ describeWithEnv("admin update routes", { db: true }, () => {
     setBuildTimestampForTest(null);
   });
 
-  test("declares the check and deploy routes", async () => {
+  it("declares the check and deploy routes", async () => {
     await expectAreaRoutes(
       () => import("#routes/admin/update.ts"),
       ["GET /admin/update", "POST /admin/update", "POST /admin/update/check"],
     );
   });
 
-  test("shows the update page", async () => {
+  it("shows the update page", async () => {
     const response = await adminGet("/admin/update");
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("Check for Updates");
   });
 
-  test("shows the newer release when one is available", async () => {
+  it("shows the newer release when one is available", async () => {
     setBuildTimestampForTest("2026-01-01T00:00:00Z");
     await storeRelease("v2099-01-01-120000", "2099-01-01 - Big Update");
     const html = await (await adminGet("/admin/update")).text();
@@ -81,13 +81,13 @@ describeWithEnv("admin update routes", { db: true }, () => {
     expect(html).toContain("2099-01-01 - Big Update");
   });
 
-  test("shows no update available when the stored release is not newer", async () => {
+  it("shows no update available when the stored release is not newer", async () => {
     await storeRelease("v2025-01-01-000000", "2025-01-01 - Old");
     const html = await (await adminGet("/admin/update")).text();
     expect(html).toContain("No Update Available");
   });
 
-  test("check stores the release and reports it as available", async () => {
+  it("check stores the release and reports it as available", async () => {
     setBuildTimestampForTest("2026-01-01T00:00:00Z");
     await withMocks(stubReleaseFetch, async () => {
       const { response } = await adminFormPost("/admin/update/check");
@@ -100,7 +100,7 @@ describeWithEnv("admin update routes", { db: true }, () => {
     });
   });
 
-  test("check reports the running release as the latest when it is newer than the build", async () => {
+  it("check reports the running release as the latest when it is newer than the build", async () => {
     setBuildTimestampForTest("2099-12-31T23:59:59Z");
     await withMocks(stubReleaseFetch, async () => {
       const { response } = await adminFormPost("/admin/update/check");
@@ -108,14 +108,14 @@ describeWithEnv("admin update routes", { db: true }, () => {
     });
   });
 
-  test("check reports the GitHub failure", async () => {
+  it("check reports the GitHub failure", async () => {
     using _fetch = stubFetch(new Response("Not Found", { status: 404 }));
     const { response } = await adminFormPost("/admin/update/check");
     expectRedirect(response, "/admin/update");
     expectFlash(response, expect.stringContaining("Failed to check"), false);
   });
 
-  test("deploy refuses when no release is checked", async () => {
+  it("deploy refuses when no release is checked", async () => {
     await storeRelease("");
     const { response } = await adminFormPost("/admin/update");
     expectRedirect(response, "/admin/update");
@@ -126,7 +126,7 @@ describeWithEnv("admin update routes", { db: true }, () => {
     );
   });
 
-  test("deploy refuses when the checked release is not newer than the build", async () => {
+  it("deploy refuses when the checked release is not newer than the build", async () => {
     await storeRelease("v2026-01-01-000000");
     const { response } = await adminFormPost("/admin/update");
     expectFlash(
@@ -136,7 +136,7 @@ describeWithEnv("admin update routes", { db: true }, () => {
     );
   });
 
-  test("deploy refuses without a recent backup", async () => {
+  it("deploy refuses without a recent backup", async () => {
     setBuildTimestampForTest("2026-01-01T00:00:00Z");
     await storeRelease("v2099-01-01-120000");
     using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
@@ -154,7 +154,7 @@ describeWithEnv("admin update routes", { db: true }, () => {
     });
   });
 
-  test("deploy updates the script and reports the new release", async () => {
+  it("deploy updates the script and reports the new release", async () => {
     await readyToDeploy();
     using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
     await withMocks(deployStubs, async ({ deployStub }) => {
@@ -167,7 +167,7 @@ describeWithEnv("admin update routes", { db: true }, () => {
     });
   });
 
-  test("deploy reports the upload failure", async () => {
+  it("deploy reports the upload failure", async () => {
     await readyToDeploy();
     using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
     await withMocks(

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import {
   CATALOG_DIR,
   readCatalog,
@@ -34,7 +34,7 @@ describe("check-copy runner", () => {
     return { code, errors, out };
   };
 
-  test("reads string values from every .json file, sorted, skipping the rest", () => {
+  it("reads string values from every .json file, sorted, skipping the rest", () => {
     Deno.writeTextFileSync(
       `${dir.path}/b.json`,
       JSON.stringify({ "b.one": "first", "b.two": "second" }),
@@ -52,7 +52,7 @@ describe("check-copy runner", () => {
     ]);
   });
 
-  test("returns 0 and logs success when the catalog is clean", () => {
+  it("returns 0 and logs success when the catalog is clean", () => {
     const { code, out, errors } = checkCatalog("ok.json", {
       "ok.msg": "View your ticket now.",
     });
@@ -64,7 +64,7 @@ describe("check-copy runner", () => {
     ]);
   });
 
-  test("returns 1 and logs each issue in rule order, then a summary", () => {
+  it("returns 1 and logs each issue in rule order, then a summary", () => {
     const { code, out, errors } = checkCatalog("bad.json", {
       "bad.msg": "Please read this,  click here",
     });
@@ -80,7 +80,7 @@ describe("check-copy runner", () => {
 });
 
 describe("the real copy catalog", () => {
-  test("holds the English copy the site shows people", () => {
+  it("holds the English copy the site shows people", () => {
     const catalog = readCatalog(CATALOG_DIR);
     expect(catalog.length).toBeGreaterThan(100);
     expect(catalog).toContainEqual({
@@ -90,7 +90,7 @@ describe("the real copy catalog", () => {
     });
   });
 
-  test("passes every mechanical simple-language check", () => {
+  it("passes every mechanical simple-language check", () => {
     const errors: string[] = [];
     const code = runCopyCheck(CATALOG_DIR, {
       log: () => {},

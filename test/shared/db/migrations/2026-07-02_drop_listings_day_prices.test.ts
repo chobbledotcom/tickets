@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import dropListingsDayPricesMigration from "#db/migrations/2026-07-02_drop_listings_day_prices.ts";
 import { recreateTable } from "#db/migrations/schema-sync.ts";
@@ -39,7 +39,7 @@ describeWithEnv(
   "db > migrations > 2026-07-02_drop_listings_day_prices",
   { db: true },
   () => {
-    test("rebuilds day_count rows from the column then drops it", async () => {
+    it("rebuilds day_count rows from the column then drops it", async () => {
       await addLegacyColumn();
       await seedListing(10, '{"1":400,"3":1000}');
       await seedListing(11, "{}");
@@ -65,7 +65,7 @@ describeWithEnv(
       );
     });
 
-    test("is a no-op when the legacy column is already gone (idempotent re-run)", async () => {
+    it("is a no-op when the legacy column is already gone (idempotent re-run)", async () => {
       await addLegacyColumn();
       await seedListing(20, '{"2":800}');
       await runMigration();

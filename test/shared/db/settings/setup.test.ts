@@ -11,7 +11,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decryptWithKey } from "#crypto/encryption.ts";
 import { importPrivateKey } from "#crypto/hybrid.ts";
 import { deriveKEKFromPassword, unwrapKey } from "#crypto/keys.ts";
@@ -68,7 +68,7 @@ const ownerCanReadSiteData = async (
 
 describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
   describe("a finished ceremony", () => {
-    test("leaves a new site with the welcome message on", async () => {
+    it("leaves a new site with the welcome message on", async () => {
       await emptySite();
       await settings.setup.complete("owner-one", "firstpassword", "GB");
       settings.invalidateCache();
@@ -78,7 +78,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
   });
 
   describe("a second ceremony", () => {
-    test("is refused once the first one finished", async () => {
+    it("is refused once the first one finished", async () => {
       await emptySite();
       await settings.setup.complete("owner-one", "firstpassword", "GB");
       settings.setup.clearCache();
@@ -90,7 +90,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
       expect(await ownerCount()).toBe(1);
     });
 
-    test("leaves the first owner's country and keypair untouched", async () => {
+    it("leaves the first owner's country and keypair untouched", async () => {
       await emptySite();
       await settings.setup.complete("owner-one", "firstpassword", "GB");
       settings.invalidateCache();
@@ -110,7 +110,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
   });
 
   describe("two ceremonies started together", () => {
-    test("let exactly one through and refuse the other", async () => {
+    it("let exactly one through and refuse the other", async () => {
       await emptySite();
       const results = await Promise.allSettled([
         settings.setup.complete("racer-one", "firstpassword", "GB"),
@@ -124,7 +124,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
       expect(await ownerCount()).toBe(1);
     });
 
-    test("leave the surviving owner able to read the site's data", async () => {
+    it("leave the surviving owner able to read the site's data", async () => {
       await emptySite();
       const passwords = new Map([
         ["racer-one", "firstpassword"],
@@ -149,7 +149,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
   });
 
   describe("the first ceremony", () => {
-    test("completeSetup sets all config values and generates key hierarchy", async () => {
+    it("completeSetup sets all config values and generates key hierarchy", async () => {
       await getDb().execute(sql`DELETE FROM users`);
       await getDb().execute(sql`DELETE FROM settings`);
       await settings.setup.complete("setupuser", "mypassword", "US");
@@ -168,7 +168,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
       expect(settings.wrappedPrivateKey).not.toBe("");
     });
 
-    test("completeSetup clears stale pre-setup settings cache and confirms setup", async () => {
+    it("completeSetup clears stale pre-setup settings cache and confirms setup", async () => {
       await getDb().execute(sql`DELETE FROM users`);
       await getDb().execute(sql`DELETE FROM settings`);
       settings.setup.clearCache();
@@ -186,7 +186,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
       expect([settings.country, settings.currency]).toEqual(["US", "USD"]);
     });
 
-    test("completeSetup rolls back every write when the owner insert fails", async () => {
+    it("completeSetup rolls back every write when the owner insert fails", async () => {
       await getDb().execute(sql`DELETE FROM users`);
       await getDb().execute(sql`DELETE FROM settings`);
       // Pre-seed a user whose username collides with the owner-to-be, so the
@@ -219,7 +219,7 @@ describeWithEnv("db > settings > setup ceremony", { db: true }, () => {
       expect(Number(count.rows[0]!.n)).toBe(1);
     });
 
-    test("isComplete reloads cache when it has expired", async () => {
+    it("isComplete reloads cache when it has expired", async () => {
       settings.invalidateCache();
       const result = await settings.setup.isComplete();
       expect(result).toBe(true);

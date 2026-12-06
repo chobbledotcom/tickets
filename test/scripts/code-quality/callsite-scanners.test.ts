@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { skipComment, skipString } from "#scripts/typescript-lex.ts";
 import {
   extractCallSites,
@@ -30,7 +30,7 @@ describe("isConstantLiteral", () => {
     ["a + b", false],
   ];
   for (const [arg, expected] of cases) {
-    test(`${arg} -> ${expected}`, () => {
+    it(`${arg} -> ${expected}`, () => {
       expect(isConstantLiteral(arg)).toBe(expected);
     });
   }
@@ -215,12 +215,12 @@ describe("extractCallSites", () => {
     },
   ];
   for (const { name, src, expected } of cases) {
-    test(name, () => {
+    it(name, () => {
       expect(extractCallSites(src)).toEqual(expected);
     });
   }
 
-  test("skips template substitutions: nested braces, strings and templates", () => {
+  it("skips template substitutions: nested braces, strings and templates", () => {
     // Source text:  foo(`a$b${ {x:"q"} }${'s'}${`t`}`)
     // The whole backtick template is one argument; the `bar` call and comma-like
     // characters inside `${...}` must NOT leak out as separate calls/args.
@@ -231,14 +231,14 @@ describe("extractCallSites", () => {
     ]);
   });
 
-  test("handles an unterminated template substitution", () => {
+  it("handles an unterminated template substitution", () => {
     // Source text:  foo(`${x`)   — the inner backtick opens a nested template
     // that never closes, so the whole thing is consumed as one (empty) call.
     const src = "foo(`${x`)";
     expect(extractCallSites(src)).toEqual([{ args: [], line: 1, name: "foo" }]);
   });
 
-  test("continues past an apostrophe in JSX text", () => {
+  it("continues past an apostrophe in JSX text", () => {
     expect(extractCallSites("<p>It's ready</p>; tracked(1)")).toEqual([
       { args: ["1"], line: 1, name: "tracked" },
     ]);
@@ -248,140 +248,140 @@ describe("extractCallSites", () => {
 /** Direct tokenizer tests cover index contracts that call-site extraction does
  * not expose. */
 describe("skipString", () => {
-  test("returns the index just past a simple string", () => {
+  it("returns the index just past a simple string", () => {
     expect(skipString('"abc"', 0)).toBe(5);
   });
 
-  test("skips an escaped character rather than closing on it", () => {
+  it("skips an escaped character rather than closing on it", () => {
     // The backslash escapes the next char; without skipping two, the closing
     // quote would be misread (and the index would be wrong).
     expect(skipString('"a\\nb"', 0)).toBe(6);
   });
 
-  test("ignores an apostrophe inside a double-quoted string", () => {
+  it("ignores an apostrophe inside a double-quoted string", () => {
     const source = '"doesn\'t regress" after';
     expect(source.slice(skipString(source, 0))).toBe(" after");
   });
 
-  test("leaves an apostrophe in JSX text for its caller", () => {
+  it("leaves an apostrophe in JSX text for its caller", () => {
     const source = "<p>It's ready</p>";
     const apostrophe = source.indexOf("'");
     expect(skipString(source, apostrophe)).toBe(apostrophe);
   });
 
-  test("leaves an apostrophe after a wider letter in JSX text", () => {
+  it("leaves an apostrophe after a wider letter in JSX text", () => {
     const source = "𝒳's";
     const apostrophe = source.indexOf("'");
     expect(skipString(source, apostrophe)).toBe(apostrophe);
   });
 
-  test("skips a template substitution", () => {
+  it("skips a template substitution", () => {
     expect(skipString("`${x}`", 0)).toBe(6);
   });
 
-  test("ends a template at its closing backtick, leaving trailing code", () => {
+  it("ends a template at its closing backtick, leaving trailing code", () => {
     // Stops just past the closing backtick (index 6) rather than treating the
     // substitution's contents as nested strings and running into `bar`.
     expect(skipString("`${a}`bar", 0)).toBe(6);
   });
 
-  test("tracks brace depth inside a substitution", () => {
+  it("tracks brace depth inside a substitution", () => {
     // The inner `{ ... }` must raise the depth so the substitution ends at the
     // outer `}`, not the inner one (which would expose the inner backtick).
     expect(skipString("`${ { `x` } }`", 0)).toBe(14);
   });
 
-  test("skips a double-quoted nested string inside a substitution", () => {
+  it("skips a double-quoted nested string inside a substitution", () => {
     expect(skipString('`${ "}" + `x` }`', 0)).toBe(16);
   });
 
-  test("skips a single-quoted nested string inside a substitution", () => {
+  it("skips a single-quoted nested string inside a substitution", () => {
     expect(skipString("`${ '}' }`", 0)).toBe(10);
   });
 
-  test("skips a backtick nested string inside a substitution", () => {
+  it("skips a backtick nested string inside a substitution", () => {
     expect(skipString("`${ `}` }`", 0)).toBe(10);
   });
 
-  test("skips a block-comment brace before a nested template", () => {
+  it("skips a block-comment brace before a nested template", () => {
     const source = "`${/* } */ `inner`}`after";
     expect(source.slice(skipString(source, 0))).toBe("after");
   });
 
-  test("skips a line-comment brace inside a template substitution", () => {
+  it("skips a line-comment brace inside a template substitution", () => {
     const source = "`${// }\n`inner`}`after";
     expect(source.slice(skipString(source, 0))).toBe("after");
   });
 
-  test("treats a lone $ in a template as literal", () => {
+  it("treats a lone $ in a template as literal", () => {
     expect(skipString("`a$b`", 0)).toBe(5);
   });
 
-  test("treats $ in a non-template string as literal", () => {
+  it("treats $ in a non-template string as literal", () => {
     expect(skipString('"a$b"', 0)).toBe(5);
   });
 
-  test("returns past the end for an unterminated string", () => {
+  it("returns past the end for an unterminated string", () => {
     expect(skipString('"abc', 0)).toBe(4);
   });
 });
 
 describe("skipComment", () => {
-  test("skips a line comment up to the newline", () => {
+  it("skips a line comment up to the newline", () => {
     expect(skipComment("// x\ny", 0)).toBe(4);
   });
 
-  test("skips a line comment running to end of input", () => {
+  it("skips a line comment running to end of input", () => {
     expect(skipComment("// x", 0)).toBe(4);
   });
 
-  test("skips a block comment", () => {
+  it("skips a block comment", () => {
     expect(skipComment("/* x */y", 0)).toBe(7);
   });
 
-  test("stops at the end of an unterminated block comment", () => {
+  it("stops at the end of an unterminated block comment", () => {
     expect(skipComment("/* x", 0)).toBe(4);
   });
 
-  test("ends a block comment only at star-slash, not a bare slash", () => {
+  it("ends a block comment only at star-slash, not a bare slash", () => {
     expect(skipComment("/* a/ */", 0)).toBe(8);
   });
 
-  test("does not treat a lone slash as the start of a comment", () => {
+  it("does not treat a lone slash as the start of a comment", () => {
     expect(skipComment("/x", 0)).toBe(0);
   });
 
-  test("returns the index unchanged for a non-comment slash", () => {
+  it("returns the index unchanged for a non-comment slash", () => {
     expect(skipComment("x/y", 1)).toBe(1);
   });
 });
 
 describe("parseArgList", () => {
-  test("splits top-level comma-separated arguments", () => {
+  it("splits top-level comma-separated arguments", () => {
     expect(parseArgList("(a, b)", 0).args).toEqual(["a", "b"]);
   });
 
-  test("does not split on a comma inside a single-quoted string", () => {
+  it("does not split on a comma inside a single-quoted string", () => {
     expect(parseArgList("('a,b')", 0).args).toEqual(["'a,b'"]);
   });
 
-  test("does not split on a comma inside a double-quoted string", () => {
+  it("does not split on a comma inside a double-quoted string", () => {
     expect(parseArgList('("a,b")', 0).args).toEqual(['"a,b"']);
   });
 
-  test("keeps nested-bracket contents as a single argument", () => {
+  it("keeps nested-bracket contents as a single argument", () => {
     expect(parseArgList("(f(1, 2), [3])", 0).args).toEqual(["f(1, 2)", "[3]"]);
   });
 
-  test("reports the closing-paren index as the end", () => {
+  it("reports the closing-paren index as the end", () => {
     expect(parseArgList("(a)", 0).end).toBe(2);
   });
 
-  test("drops an empty trailing argument", () => {
+  it("drops an empty trailing argument", () => {
     expect(parseArgList("(a, )", 0).args).toEqual(["a"]);
   });
 
-  test("stops cleanly on an unterminated list", () => {
+  it("stops cleanly on an unterminated list", () => {
     expect(parseArgList("(a", 0).args).toEqual([]);
   });
 });

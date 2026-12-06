@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { moveTickets } from "#db/attendees/update.ts";
 import { getNotesFor } from "#db/notes/queries.ts";
@@ -43,7 +43,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("payment details on edit page", () => {
-      test("shows payment details for paid attendee", async () => {
+      it("shows payment details for paid attendee", async () => {
         const listing = await createTestListing(paidListing());
         const attendee = firstAttendee(
           await bookAttendee(listing, {
@@ -65,7 +65,7 @@ describeWithEnv(
         assert(!html.includes("Refresh payment status"));
       });
 
-      test("does not guess a provider for an untagged payment id", async () => {
+      it("does not guess a provider for an untagged payment id", async () => {
         settings.setForTest({
           payment_provider: "sumup",
           sumup_api_key: "configured-sumup-key",
@@ -94,7 +94,7 @@ describeWithEnv(
         }
       });
 
-      test("shows refunded status for refunded attendee", async () => {
+      it("shows refunded status for refunded attendee", async () => {
         const listing = await createTestListing(paidListing());
         const attendee = firstAttendee(
           await bookAttendee(listing, {
@@ -111,7 +111,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, "Refunded");
       });
 
-      test("shows both badges for a checked-in and refunded booking", async () => {
+      it("shows both badges for a checked-in and refunded booking", async () => {
         const listing = await createTestListing(paidListing());
         const attendee = firstAttendee(
           await bookAttendee(listing, {
@@ -133,7 +133,7 @@ describeWithEnv(
         expectIncludesAll(html, ["Checked in", "Refunded"]);
       });
 
-      test("shows success message when flash cookie present", async () => {
+      it("shows success message when flash cookie present", async () => {
         const { attendee } = await setupListingAndAttendee();
         const cookie = await testCookie();
         await expectFlashPage(
@@ -143,7 +143,7 @@ describeWithEnv(
         );
       });
 
-      test("does not show payment details for free attendee", async () => {
+      it("does not show payment details for free attendee", async () => {
         const { attendee } = await setupListingAndAttendee({
           email: "free@example.com",
           listing: { maxAttendees: 100 },
@@ -157,7 +157,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/attendees/:attendeeId/refresh-payment", () => {
-      test("redirects to edit page when attendee has no payment", async () => {
+      it("redirects to edit page when attendee has no payment", async () => {
         const { attendee } = await setupListingAndAttendee();
         const { response } = await adminFormPost(
           `/admin/attendees/${attendee.id}/refresh-payment`,
@@ -170,7 +170,7 @@ describeWithEnv(
         )(response);
       });
 
-      test("keeps refresh reachable when attendee has no bookings", async () => {
+      it("keeps refresh reachable when attendee has no bookings", async () => {
         const { attendee } = await setupListingAndAttendee();
         await dropAttendeeBookings(attendee.id);
         const { response } = await adminFormPost(
@@ -183,7 +183,7 @@ describeWithEnv(
         )(response);
       });
 
-      test("returns error when no payment provider configured", async () => {
+      it("returns error when no payment provider configured", async () => {
         const listing = await createTestListing(paidListing(500));
         const attendee = await createRefundableAttendee(
           listing.id,
@@ -207,7 +207,7 @@ describeWithEnv(
         );
       });
 
-      test("marks as refunded when Stripe reports refund", async () => {
+      it("marks as refunded when Stripe reports refund", async () => {
         const listing = await createTestListing(paidListing(500));
         const attendee = await createRefundableAttendee(
           listing.id,
@@ -238,7 +238,7 @@ describeWithEnv(
         ).toBe(false);
       });
 
-      test("surfaces a Stripe refund the ledger could not record", async () => {
+      it("surfaces a Stripe refund the ledger could not record", async () => {
         // Stripe reports the payment refunded, but the booking predates the ledger
         // so the reversal finds no clean order to post. Refund status is ledger-only
         // now, so this must surface for a manual adjustment rather than silently
@@ -264,7 +264,7 @@ describeWithEnv(
         await expectHtmlResponse(page, 200, "Not refunded");
       });
 
-      test("redirects without marking refunded when payment is not refunded", async () => {
+      it("redirects without marking refunded when payment is not refunded", async () => {
         const listing = await createTestListing(paidListing(500));
         const attendee = await createRefundableAttendee(
           listing.id,

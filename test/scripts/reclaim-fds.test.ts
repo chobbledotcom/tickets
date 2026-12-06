@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   maybeReclaimLeakedFds,
   RECLAIM_FDS_EVERY,
@@ -50,7 +50,7 @@ const countDefaultGcCalls = (body: () => void): number => {
 };
 
 describe("maybeReclaimLeakedFds", () => {
-  test("invokes an explicitly injected gc once per RECLAIM_FDS_EVERY calls", () => {
+  it("invokes an explicitly injected gc once per RECLAIM_FDS_EVERY calls", () => {
     let calls = 0;
     const gc = () => {
       calls += 1;
@@ -59,13 +59,13 @@ describe("maybeReclaimLeakedFds", () => {
     expect(calls).toBe(3);
   });
 
-  test("is a safe no-op on a boundary call when gc is genuinely unavailable", () => {
+  it("is a safe no-op on a boundary call when gc is genuinely unavailable", () => {
     expectSafeWithoutGlobalGc(() => {
       for (let i = 0; i < RECLAIM_FDS_EVERY; i++) maybeReclaimLeakedFds();
     });
   });
 
-  test("defaults to globalThis.gc when called without an argument", () => {
+  it("defaults to globalThis.gc when called without an argument", () => {
     const called = countDefaultGcCalls(() => {
       for (let i = 0; i < RECLAIM_FDS_EVERY; i++) maybeReclaimLeakedFds();
     });
@@ -79,7 +79,7 @@ describe("maybeReclaimLeakedFds", () => {
 // describeWithEnv now calls this at afterAll; these tests pin the unconditional
 // contract that makes that teardown effective for even a one-test suite.
 describe("reclaimLeakedFdsNow", () => {
-  test("invokes an explicitly injected gc on every call, ignoring the counter", () => {
+  it("invokes an explicitly injected gc on every call, ignoring the counter", () => {
     let calls = 0;
     const gc = () => {
       calls += 1;
@@ -89,13 +89,13 @@ describe("reclaimLeakedFdsNow", () => {
     expect(calls).toBe(2);
   });
 
-  test("is a safe no-op when gc is genuinely unavailable", () => {
+  it("is a safe no-op when gc is genuinely unavailable", () => {
     expectSafeWithoutGlobalGc(() => {
       reclaimLeakedFdsNow();
     });
   });
 
-  test("defaults to globalThis.gc when called without an argument", () => {
+  it("defaults to globalThis.gc when called without an argument", () => {
     expect(countDefaultGcCalls(() => reclaimLeakedFdsNow())).toBe(1);
   });
 });

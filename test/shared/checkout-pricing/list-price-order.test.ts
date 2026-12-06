@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sumOf } from "#fp";
 import { lineListPrice, listPriceOrder } from "#shared/checkout-pricing.ts";
 
@@ -15,7 +15,7 @@ const line = (id: number, unitPrice: number, quantity: number) => ({
 });
 
 describe("listPriceOrder", () => {
-  test("prices every line at the listing's list price with a zero total", () => {
+  it("prices every line at the listing's list price with a zero total", () => {
     const order = listPriceOrder([line(1, 500, 2), line(2, 1000, 1)]);
     expect(order.lines).toEqual([
       {
@@ -49,7 +49,7 @@ describe("listPriceOrder", () => {
     expect(sumOf(lineListPrice)(order.lines)).toBe(2000);
   });
 
-  test("a caller's unit price override replaces the listing's own", () => {
+  it("a caller's unit price override replaces the listing's own", () => {
     const order = listPriceOrder([{ ...line(1, 500, 2), unitPrice: 400 }]);
     expect(order.lines[0]).toMatchObject({
       chargedUnitAmount: 400,
@@ -57,14 +57,14 @@ describe("listPriceOrder", () => {
     });
   });
 
-  test("an explicit zero override is a free line, not the list price", () => {
+  it("an explicit zero override is a free line, not the list price", () => {
     const order = listPriceOrder([{ ...line(1, 500, 1), unitPrice: 0 }]);
     expect(order.lines[0]).toMatchObject({
       chargedUnitAmount: 0,
       item: { unitPrice: 0 },
     });
   });
-  test("keeps the full tax assessment while collecting nothing", () => {
+  it("keeps the full tax assessment while collecting nothing", () => {
     const order = listPriceOrder([line(1, 500, 2)], {
       mode: "add_to_total",
       rateBasisPoints: 2000,
@@ -73,7 +73,7 @@ describe("listPriceOrder", () => {
     expect(order.tax.total).toBe(1200);
     expect(order.tax.taxAmount).toBe(200);
   });
-  test("groups separate paths of one listing before tax rounding", () => {
+  it("groups separate paths of one listing before tax rounding", () => {
     const order = listPriceOrder(
       [line(1, 1, 1), line(1, 1, 1), line(2, 1, 1)],
       { mode: "calculate_from_total", rateBasisPoints: 2000 },

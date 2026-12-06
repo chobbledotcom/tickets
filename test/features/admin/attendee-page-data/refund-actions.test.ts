@@ -2,7 +2,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadAttendeeForEdit } from "#routes/admin/attendee-page-data.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
@@ -65,7 +65,7 @@ const expectCannotRefund = async (
 };
 
 describeWithEnv("server (admin refund actions)", { db: true }, () => {
-  test("shows the listing-level Refund All on a paid listing", async () => {
+  it("shows the listing-level Refund All on a paid listing", async () => {
     const listing = await createPaidListing();
     await createRefundableAttendee(
       listing.id,
@@ -78,7 +78,7 @@ describeWithEnv("server (admin refund actions)", { db: true }, () => {
     await expectHtmlResponse(response, 200, "Refund All");
   });
 
-  test("does not show Refund All for free listings", async () => {
+  it("does not show Refund All for free listings", async () => {
     const listing = await createTestListing({ maxAttendees: 100 });
     const html = await createAttendeeAndGetHtml(
       listing,
@@ -88,7 +88,7 @@ describeWithEnv("server (admin refund actions)", { db: true }, () => {
     assert(!html.includes("Refund All"));
   });
 
-  test("shows the per-attendee Refund action on a paid attendee's edit page", async () => {
+  it("shows the per-attendee Refund action on a paid attendee's edit page", async () => {
     const listing = await createPaidListing();
     const attendee = await createRefundableAttendee(
       listing.id,
@@ -101,7 +101,7 @@ describeWithEnv("server (admin refund actions)", { db: true }, () => {
     assertStringIncludes(html, `/admin/attendees/${attendee.id}/refund`);
   });
 
-  test("hides Refund but keeps delete and resend when there is no payment", async () => {
+  it("hides Refund but keeps delete and resend when there is no payment", async () => {
     const listing = await createPaidListing();
     const attendee = await createTestAttendee(
       listing.id,
@@ -118,14 +118,14 @@ describeWithEnv("server (admin refund actions)", { db: true }, () => {
     ]);
   });
 
-  test("loads canRefund as false without an active booking line", async () => {
+  it("loads canRefund as false without an active booking line", async () => {
     const ctx = await setupRefundTest("pi_no_quantity_action");
     await setBookingLineQuantity(ctx.attendee.id, ctx.listing.id, 0);
 
     await expectCannotRefund(ctx.attendee.id, false);
   });
 
-  test("decides canRefund without asking about the booking again", async () => {
+  it("decides canRefund without asking about the booking again", async () => {
     const ctx = await setupRefundTest("pi_no_second_line_read");
     const seen: string[] = [];
     const restore = recordQueries(seen);
@@ -144,14 +144,14 @@ describeWithEnv("server (admin refund actions)", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("loads canRefund as false once every charge is returned", async () => {
+  it("loads canRefund as false once every charge is returned", async () => {
     const ctx = await setupRefundTest("pi_already_refunded_action");
     await markAsRefunded(ctx.attendee.id);
 
     await expectCannotRefund(ctx.attendee.id, true);
   });
 
-  test("offers an unreturned charge after its sibling booking was refunded", async () => {
+  it("offers an unreturned charge after its sibling booking was refunded", async () => {
     const refundedListing = await createTestListing({});
     const openListing = await createTestListing({});
     const attendee = await bookTestAttendee(

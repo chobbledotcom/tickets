@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { summarizePr } from "#scripts/pr-queue/summary.ts";
 import { makePr } from "./fixtures.ts";
 
 describe("summarizePr review comments", () => {
-  test("current open comments need attention and phrase per commenter with tallies", () => {
+  it("current open comments need attention and phrase per commenter with tallies", () => {
     const s = summarizePr(
       makePr({
         threads: [
@@ -20,7 +20,7 @@ describe("summarizePr review comments", () => {
     ]);
   });
 
-  test("only-outdated comments wait (reviewer's move to re-resolve)", () => {
+  it("only-outdated comments wait (reviewer's move to re-resolve)", () => {
     const s = summarizePr(
       makePr({
         threads: [{ author: "chatgpt-codex-connector", outdated: true }],
@@ -30,7 +30,7 @@ describe("summarizePr review comments", () => {
     expect(s.facts).toEqual(["has open comments from Codex (1 outdated)"]);
   });
 
-  test("resolved threads never count toward the comment phrase", () => {
+  it("resolved threads never count toward the comment phrase", () => {
     const s = summarizePr(
       makePr({
         threads: [{ author: "chatgpt-codex-connector", resolved: true }],
@@ -42,7 +42,7 @@ describe("summarizePr review comments", () => {
     ]);
   });
 
-  test("an unresolved thread with no author still counts, under an unknown reviewer", () => {
+  it("an unresolved thread with no author still counts, under an unknown reviewer", () => {
     // A ghost/deleted first commenter must not make an open thread vanish — an
     // unresolved thread means the PR is not ready, so it surfaces as ATTENTION.
     const s = summarizePr(
@@ -54,7 +54,7 @@ describe("summarizePr review comments", () => {
     ]);
   });
 
-  test("a lone authorless unresolved thread alone blocks READY", () => {
+  it("a lone authorless unresolved thread alone blocks READY", () => {
     const s = summarizePr(makePr({ threads: [{ author: null }] }));
     expect(s.bucket).toBe("ATTENTION");
     expect(s.facts).toEqual([
@@ -62,7 +62,7 @@ describe("summarizePr review comments", () => {
     ]);
   });
 
-  test("an empty first-comment author reads as an unknown reviewer too", () => {
+  it("an empty first-comment author reads as an unknown reviewer too", () => {
     // An empty login is as good as no author — it must not phrase a nameless
     // "( 1 current)" commenter; it collapses to the unknown-reviewer label.
     const s = summarizePr(makePr({ threads: [{ author: "" }] }));
@@ -74,7 +74,7 @@ describe("summarizePr review comments", () => {
 });
 
 describe("summarizePr review requests", () => {
-  test("a review request with no requested reviewer is ignored", () => {
+  it("a review request with no requested reviewer is ignored", () => {
     // The null `requestedReviewer` must be dropped, leaving the named reviewers
     // phrased in their original order.
     const s = summarizePr(
@@ -90,7 +90,7 @@ describe("summarizePr review requests", () => {
     expect(s.facts).toEqual(["is waiting on a review from alice, infra-team"]);
   });
 
-  test("a single requested reviewer still waits and names them", () => {
+  it("a single requested reviewer still waits and names them", () => {
     const s = summarizePr(makePr({ reviewers: [{ login: "alice" }] }));
     expect(s.bucket).toBe("WAITING");
     expect(s.facts).toEqual(["is waiting on a review from alice"]);
@@ -98,7 +98,7 @@ describe("summarizePr review requests", () => {
 });
 
 describe("summarizePr summary fields", () => {
-  test("carries PR identity fields through", () => {
+  it("carries PR identity fields through", () => {
     const s = summarizePr(makePr());
     expect(s).toMatchObject({
       author: "stefan-burke",
@@ -109,12 +109,12 @@ describe("summarizePr summary fields", () => {
     });
   });
 
-  test("falls back to 'unknown' author when none is present", () => {
+  it("falls back to 'unknown' author when none is present", () => {
     const s = summarizePr({ ...makePr(), author: null });
     expect(s.author).toBe("unknown");
   });
 
-  test("falls back to 'unknown' author when the login is empty", () => {
+  it("falls back to 'unknown' author when the login is empty", () => {
     const s = summarizePr({ ...makePr(), author: { login: "" } });
     expect(s.author).toBe("unknown");
   });

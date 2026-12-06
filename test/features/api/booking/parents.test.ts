@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import {
   bookForToken,
@@ -45,7 +45,7 @@ describePublicApi(() => {
       return getCaptured();
     };
 
-    test("refuses to book a child listing on its own", async () => {
+    it("refuses to book a child listing on its own", async () => {
       const { children } = await freeParentWithChild();
       const { response, body } = await bookListing(children[0]!.slug);
       expect(response.status).toBe(400);
@@ -54,7 +54,7 @@ describePublicApi(() => {
       });
     });
 
-    test("returns a checkout URL for a parent whose child is paid", async () => {
+    it("returns a checkout URL for a parent whose child is paid", async () => {
       await setupStripe();
       const parent = await parentWithPaidChild();
       const { response, body } = await bookListing(parent.slug);
@@ -62,7 +62,7 @@ describePublicApi(() => {
       expect(body.booking?.checkoutUrl).toMatch(/^https:\/\//);
     });
 
-    test("returns 400 when the parent checkout session errors", async () => {
+    it("returns 400 when the parent checkout session errors", async () => {
       await setupStripe();
       const parent = await parentWithPaidChild();
       await withCheckoutStub({ error: "Provider rejected" }, async () => {
@@ -72,7 +72,7 @@ describePublicApi(() => {
       });
     });
 
-    test("returns 500 when the parent checkout session can't be created", async () => {
+    it("returns 500 when the parent checkout session can't be created", async () => {
       await setupStripe();
       const parent = await parentWithPaidChild();
       await withCheckoutStub(null, async () => {
@@ -82,7 +82,7 @@ describePublicApi(() => {
       });
     });
 
-    test("books a paid-child parent owing the full value with no provider", async () => {
+    it("books a paid-child parent owing the full value with no provider", async () => {
       // No setupStripe: payments disabled, so the parent+child booking is taken
       // without checkout and the child's value is recorded as owed.
       const parent = await parentWithPaidChild();
@@ -90,7 +90,7 @@ describePublicApi(() => {
       expect(body.booking?.amountOwed).toBe(1500);
     });
 
-    test("books a free parent+child owing nothing when a provider is configured", async () => {
+    it("books a free parent+child owing nothing when a provider is configured", async () => {
       // Payments enabled but the whole order is free, so it takes the no-charge
       // path and owes nothing (the provider is never invoked).
       await setupStripe();
@@ -103,7 +103,7 @@ describePublicApi(() => {
       });
     });
 
-    test("a free parent+child booking records the child under its parent", async () => {
+    it("a free parent+child booking records the child under its parent", async () => {
       // The free path threads the fold's allocations into createFreeReservation,
       // so the auto-folded child is stored as its own row under the parent.
       const { parent, child } = await freeParentWithChild();
@@ -118,7 +118,7 @@ describePublicApi(() => {
       expect(childRow?.parent_listing_id).toBe(parent.id);
     });
 
-    test("carries the fold's child allocations on the paid intent for webhook edge revalidation", async () => {
+    it("carries the fold's child allocations on the paid intent for webhook edge revalidation", async () => {
       await setupStripe();
       const { parent, child } = await makeParent({
         children: [{ maxAttendees: 10, unitPrice: 500 }],
@@ -130,7 +130,7 @@ describePublicApi(() => {
       ]);
     });
 
-    test("accepts a pay-more child's custom price in a parent booking", async () => {
+    it("accepts a pay-more child's custom price in a parent booking", async () => {
       const { parent, child } = await makeParent({
         children: [
           {
@@ -188,7 +188,7 @@ describePublicApi(() => {
         quantity: 2,
       });
 
-    test("rejects duplicate pay-more child entries with conflicting prices", async () => {
+    it("rejects duplicate pay-more child entries with conflicting prices", async () => {
       // Two entries for the same pay-more child (qty 1 each, totalling the
       // parent's 2 units) name two different prices. A single stored
       // `childPrice*` can't honour both, so rather than letting the last
@@ -203,7 +203,7 @@ describePublicApi(() => {
       expect(body.error).toMatch(/conflicting prices/i);
     });
 
-    test("books no attendees when conflicting child prices are rejected", async () => {
+    it("books no attendees when conflicting child prices are rejected", async () => {
       const { parent, child } = await parentWithTwoUnitPayMoreChild();
       await bookTwoChildEntries(parent.slug, child, [30, 20]);
       const { getAttendeesRaw } = await import(
@@ -213,7 +213,7 @@ describePublicApi(() => {
       expect((await getAttendeesRaw(parent.id)).length).toBe(0);
     });
 
-    test("accepts repeated child entries that agree on the price", async () => {
+    it("accepts repeated child entries that agree on the price", async () => {
       // Duplicate entries for the same child are fine when they agree on the
       // price: the quantities sum and the single agreed price applies.
       const { parent, child } = await parentWithTwoUnitPayMoreChild();
@@ -227,7 +227,7 @@ describePublicApi(() => {
       expect(body.booking?.amountOwed).toBe(4000);
     });
 
-    test("notifies registration for a free folded parent booking", async () => {
+    it("notifies registration for a free folded parent booking", async () => {
       // A free parent+child booking takes the no-provider create path; it must
       // still log/notify the registration, exactly like the standalone API
       // booking and the web free path. The activity log is the observable proof
@@ -245,7 +245,7 @@ describePublicApi(() => {
       expect(childLog.some((e) => /registered/i.test(e.message))).toBe(true);
     });
 
-    test("carries the parent's thank-you URL on a folded paid checkout intent", async () => {
+    it("carries the parent's thank-you URL on a folded paid checkout intent", async () => {
       // A single parent with a configured thank-you URL, folding in a paid child.
       // The order becomes multi-listing, so the success handler can't recover the
       // URL from the booked listing ids — the API must set it on the intent.
@@ -262,7 +262,7 @@ describePublicApi(() => {
       expect(intent?.thankYouUrl).toBe("https://example.com/thanks");
     });
 
-    test("omits the thank-you URL when the parent has none", async () => {
+    it("omits the thank-you URL when the parent has none", async () => {
       // A parent without a configured URL must not set one on the intent; the
       // success handler's default single-listing rule still applies otherwise.
       await setupStripe();

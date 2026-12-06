@@ -13,7 +13,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type * as happyDom from "happy-dom";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
@@ -68,7 +68,7 @@ describe("scanner confirmations", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("asks the organiser before an override, and takes their answer", async () => {
+  it("asks the organiser before an override, and takes their answer", async () => {
     const h = fresh();
     const overlay = h.confirm;
 
@@ -88,7 +88,7 @@ describe("scanner confirmations", {
     expect(await dismissed).toBe(false);
   });
 
-  test("answers one confirmation at a time", async () => {
+  it("answers one confirmation at a time", async () => {
     const h = fresh();
 
     const first = h.module.showConfirm("Let this person in anyway?");
@@ -107,7 +107,7 @@ describe("scanner confirmations", {
     expect(await second).toBe(false);
   });
 
-  test("carries a forced scan through the ID prompt", async () => {
+  it("carries a forced scan through the ID prompt", async () => {
     const h = fresh();
     const { done, fetchStub } = await forcedVerifyScan(h);
     using _fetch = fetchStub;
@@ -129,7 +129,7 @@ describe("scanner confirmations", {
     ]);
   });
 
-  test("a declined ID check after a force stops the admission", async () => {
+  it("a declined ID check after a force stops the admission", async () => {
     const h = fresh();
     const { done, fetchStub } = await forcedVerifyScan(h);
     using _fetch = fetchStub;
@@ -143,7 +143,7 @@ describe("scanner confirmations", {
     expect(fetchStub.calls.length).toBe(2);
   });
 
-  test("a forced scan that still finds no door says so, and asks nothing more", async () => {
+  it("a forced scan that still finds no door says so, and asks nothing more", async () => {
     const h = fresh();
     const { done, fetchStub } = await forcedNoDoorScan(h);
     using _fetch = fetchStub;
@@ -154,7 +154,7 @@ describe("scanner confirmations", {
     expect(fetchStub.calls.length).toBe(2);
   });
 
-  test("declining the override skips the person with a warning", async () => {
+  it("declining the override skips the person with a warning", async () => {
     const h = fresh();
     const { bodies, done, fetchStub } = forcedOverride(h, [
       { listingName: "Standard", name: "Ada", status: "wrong_listing" },
@@ -173,7 +173,7 @@ describe("scanner confirmations", {
     assertStringIncludes(h.statusEl.className, "scanner-status-warning");
   });
 
-  test("declining the quantity ask skips the person with a warning", async () => {
+  it("declining the quantity ask skips the person with a warning", async () => {
     const h = fresh();
     const { bodies, done, fetchStub } = forcedOverride(h, [
       ...quantityAskAnswers,
@@ -197,7 +197,7 @@ describe("scanner confirmations", {
     assertStringIncludes(h.statusEl.className, "scanner-status-warning");
   });
 
-  test("keeps the override on every later ask, so a forced ticket can pick a count", async () => {
+  it("keeps the override on every later ask, so a forced ticket can pick a count", async () => {
     const h = fresh();
     const { bodies, done, fetchStub } = forcedOverride(h, [
       ...quantityAskAnswers,

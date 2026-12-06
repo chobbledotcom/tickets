@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -33,7 +33,7 @@ import {
 
 describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee (add attendee)", () => {
-    test("rejects invalid CSRF token", async () => {
+    it("rejects invalid CSRF token", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
       });
@@ -51,7 +51,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(response.status).toBe(403);
     });
 
-    test("adds attendee to email listing", async () => {
+    it("adds attendee to email listing", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "email",
         maxAttendees: 100,
@@ -82,7 +82,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       );
     });
 
-    test("persists every submitted contact field, not just the name", async () => {
+    it("persists every submitted contact field, not just the name", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "email,phone,address,special_instructions",
         maxAttendees: 100,
@@ -113,7 +113,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       );
     });
 
-    test("pre-fills the postcode search box from an address ending in a postcode", async () => {
+    it("pre-fills the postcode search box from an address ending in a postcode", async () => {
       settings.setForTest({
         address_lookup_api_key: "test-api-key",
         address_lookup_provider: "easypostcodes",
@@ -140,7 +140,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       );
     });
 
-    test("adds a customisable daily attendee spanning the chosen day count", async () => {
+    it("adds a customisable daily attendee spanning the chosen day count", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         customisableDays: true,
         dayPrices: { 1: 0, 2: 0, 3: 0 },
@@ -165,7 +165,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(range!.end_at).toBe("2026-09-12T00:00:00.000Z");
     });
 
-    test("adds attendee to phone listing", async () => {
+    it("adds attendee to phone listing", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "phone",
         maxAttendees: 100,
@@ -179,7 +179,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       await expectAttendeeAdded(response, listing.id);
     });
 
-    test("adds attendee to both listing", async () => {
+    it("adds attendee to both listing", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "email,phone",
         maxAttendees: 100,
@@ -195,7 +195,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(added.quantity).toBe(2);
     });
 
-    test("redirects with error on validation failure", async () => {
+    it("redirects with error on validation failure", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         maxAttendees: 100,
       });
@@ -210,7 +210,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expectFlash(response, "Your Name is required", false);
     });
 
-    test("refuses the quantity-0 quick-add POST from #2559", async () => {
+    it("refuses the quantity-0 quick-add POST from #2559", async () => {
       // The form declares quantity min 1, and validateForm enforces the
       // declared minimum on the server, so a hand-built POST cannot save a
       // quantity-0 ghost line.
@@ -229,7 +229,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(attendees.length).toBe(0);
     });
 
-    test("books an attendee at the declared minimum quantity", async () => {
+    it("books an attendee at the declared minimum quantity", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         maxAttendees: 100,
       });
@@ -243,7 +243,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(added.quantity).toBe(1);
     });
 
-    test("redirects with error when capacity exceeded", async () => {
+    it("redirects with error when capacity exceeded", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendee(
         listing.id,
@@ -264,7 +264,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expectFlash(response, expect.stringContaining("spots"), false);
     });
 
-    test("adds attendee to daily listing with date", async () => {
+    it("adds attendee to daily listing with date", async () => {
       const { addDays } = await import("#shared/dates.ts");
       const { todayInTz } = await import("#shared/timezone.ts");
       const { testDate } = await import("#test-utils/dates.ts");
@@ -298,7 +298,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(attendees[0]!.date).toBe(futureDate);
     });
 
-    test("roster tab shows add attendee form", async () => {
+    it("roster tab shows add attendee form", async () => {
       const { listing } = await setupListingAndLogin({ maxAttendees: 100 });
 
       await assertAdminHtml(
@@ -310,7 +310,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       );
     });
 
-    test("listing page shows success message when flash cookie present", async () => {
+    it("listing page shows success message when flash cookie present", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
       });
@@ -321,7 +321,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       );
     });
 
-    test("listing page shows error message when flash cookie present", async () => {
+    it("listing page shows error message when flash cookie present", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
       });
@@ -336,7 +336,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
     describe("outgoing webhooks", () => {
       const fetchSpy = stubWebhookFetch();
 
-      test("fires the same webhook the admin form's manual add fires", async () => {
+      it("fires the same webhook the admin form's manual add fires", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin({
           fields: "email",
           maxAttendees: 100,
@@ -364,7 +364,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         });
       });
 
-      test("a quantity-0 create books nothing, so it fires no webhook", async () => {
+      it("a quantity-0 create books nothing, so it fires no webhook", async () => {
         // The declared quantity minimum refuses the POST before the route
         // books anything, so no webhook fires for a no-quantity row.
         const { listing, cookie, csrfToken } = await setupListingAndLogin({

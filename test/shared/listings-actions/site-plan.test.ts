@@ -2,7 +2,7 @@
  *  save: the listing-side refusal on the validateListingInput path. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { t } from "#i18n";
@@ -19,7 +19,7 @@ describeWithEnv(
   "validateListingInput > built-site plans",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("rejects a built-site plan that joins a group", async () => {
+    it("rejects a built-site plan that joins a group", async () => {
       const group = await createTestGroup({ name: "Plan Refusal Group" });
 
       expect(
@@ -34,7 +34,7 @@ describeWithEnv(
       ).toBe(t("error.group_member_site_plan", { name: "Refused Plan" }));
     });
 
-    test("rejects turning on assign-built-site while the listing keeps its group", async () => {
+    it("rejects turning on assign-built-site while the listing keeps its group", async () => {
       const group = await createTestGroup({ name: "Turn On Group" });
       const listing = await createTestListing({
         groupId: group.id,
@@ -52,7 +52,7 @@ describeWithEnv(
       ).toBe(t("error.group_member_site_plan", { name: "Turn On Candidate" }));
     });
 
-    test("rejects re-saving a built-site plan that still belongs to a group", async () => {
+    it("rejects re-saving a built-site plan that still belongs to a group", async () => {
       const group = await createTestGroup({ name: "Historical Group" });
       const listing = await createTestListing({
         assignBuiltSite: true,
@@ -71,7 +71,7 @@ describeWithEnv(
       ).toBe(t("error.group_member_site_plan", { name: "Historical Plan" }));
     });
 
-    test("allows removing every group from a built-site plan", async () => {
+    it("allows removing every group from a built-site plan", async () => {
       const group = await createTestGroup({ name: "Removal Group" });
       const listing = await createTestListing({
         assignBuiltSite: true,

@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { getListingsByGroupId, setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -64,7 +64,7 @@ const saveMembership = async (
 };
 
 describeWithEnv("admin group listing removal", { db: true }, () => {
-  test("the confirmation page lists the chosen members and their stakes", async () => {
+  it("the confirmation page lists the chosen members and their stakes", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "Saturday Gig",
     ]);
@@ -83,7 +83,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     ]);
   });
 
-  test("nothing selected sends the operator back to the group", async () => {
+  it("nothing selected sends the operator back to the group", async () => {
     const group = await createTestGroup({ name: "Empty pick" });
 
     const response = await adminGet(
@@ -94,7 +94,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(response.headers.get("location")).toBe(`/admin/groups/${group.id}`);
   });
 
-  test("a wrong group name refuses the removal", async () => {
+  it("a wrong group name refuses the removal", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "Friday Social",
     ]);
@@ -116,7 +116,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([group.id]);
   });
 
-  test("a refused removal lands the operator back with the reason", async () => {
+  it("a refused removal lands the operator back with the reason", async () => {
     // The reachability guard's refusal covers the confirmed write's error
     // branch: the flash carries its message, and nothing is removed.
     const setup = await groupScopedAddOn();
@@ -130,7 +130,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
   });
 
-  test("the one save refuses to orphan an add-on", async () => {
+  it("the one save refuses to orphan an add-on", async () => {
     const setup = await groupScopedAddOn();
     await listingChildren.setIds(setup.parent.id, [setup.child.id]);
 
@@ -140,7 +140,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
   });
 
-  test("removes the chosen listings once the name matches", async () => {
+  it("removes the chosen listings once the name matches", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "One",
       "Two",
@@ -156,7 +156,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await getListingsByGroupId(group.id)).toEqual([]);
   });
 
-  test("removes only this group when the listing sits in two groups", async () => {
+  it("removes only this group when the listing sits in two groups", async () => {
     const night = await createTestGroup({ name: "Night" });
     const day = await createTestGroup({ name: "Day" });
     const listing = await createTestListing({ name: "Shared" });
@@ -169,7 +169,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([day.id]);
   });
 
-  test("a package member loses its quantity and price overrides on purpose", async () => {
+  it("a package member loses its quantity and price overrides on purpose", async () => {
     const { group, member: listing } = await createPackageWithMember("Bundle", {
       name: "In the bundle",
     });
@@ -184,7 +184,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await groupOverrideRows(listing.id, group.id)).toEqual([]);
   });
 
-  test("the removed listing appears unchecked again", async () => {
+  it("the removed listing appears unchecked again", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "Saturday Gig",
     ]);

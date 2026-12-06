@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   GUIDE_DEVICE_SCALE_FACTOR,
   GUIDE_PIPELINE_VERSION,
@@ -16,7 +16,7 @@ const INPUTS = {
 };
 
 describe("guideVideoInputsHash", () => {
-  test("is the same for the same inputs in any anchor order", async () => {
+  it("is the same for the same inputs in any anchor order", async () => {
     const reversed = {
       ...INPUTS,
       anchors: { "capture-one": "a".repeat(60), "capture-two": "b".repeat(60) },
@@ -27,7 +27,7 @@ describe("guideVideoInputsHash", () => {
     expect(await guideVideoInputsHash(INPUTS)).toMatch(/^[a-f0-9]{16}$/);
   });
 
-  test("changes with an anchored screenshot", async () => {
+  it("changes with an anchored screenshot", async () => {
     const changed = {
       ...INPUTS,
       anchors: { ...INPUTS.anchors, "capture-one": "c".repeat(60) },
@@ -37,7 +37,7 @@ describe("guideVideoInputsHash", () => {
     );
   });
 
-  test("changes with the storyboard and with the pipeline version", async () => {
+  it("changes with the storyboard and with the pipeline version", async () => {
     const base = await guideVideoInputsHash(INPUTS);
     expect(
       await guideVideoInputsHash({ ...INPUTS, storyboard: "{}" }),
@@ -47,7 +47,7 @@ describe("guideVideoInputsHash", () => {
 });
 
 describe("guide video paths", () => {
-  test("name the object after the content hash and the pointer by the inputs hash", () => {
+  it("name the object after the content hash and the pointer by the inputs hash", () => {
     expect(guideVideoObjectPath("create-a-listing", "0123456789abcdef00")).toBe(
       "guides/create-a-listing-0123456789abcdef.mp4",
     );
@@ -58,7 +58,7 @@ describe("guide video paths", () => {
 });
 
 describe("parseGuideVideoPointer", () => {
-  test("reads a written pointer", () => {
+  it("reads a written pointer", () => {
     expect(
       parseGuideVideoPointer({
         inputs: "0123456789abcdef",
@@ -72,7 +72,7 @@ describe("parseGuideVideoPointer", () => {
     });
   });
 
-  test("rejects a pointer that names another object or schema", () => {
+  it("rejects a pointer that names another object or schema", () => {
     for (const pointer of [
       {
         inputs: "0123456789abcdef",
@@ -96,7 +96,7 @@ describe("parseGuideVideoPointer", () => {
 });
 
 describe("GUIDE_DEVICE_SCALE_FACTOR", () => {
-  test("matches the 2x zoom headroom the storyboards use", () => {
+  it("matches the 2x zoom headroom the storyboards use", () => {
     expect(GUIDE_DEVICE_SCALE_FACTOR).toBe(2);
   });
 });

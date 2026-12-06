@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   ATTENDEE,
   COST,
@@ -31,23 +31,23 @@ describe("admin ledger formatting", () => {
   beforeAll(setupAdminPageTest);
 
   describe("transferEventLabel", () => {
-    test("names a kind the ledger knows", () => {
+    it("names a kind the ledger knows", () => {
       expect(transferEventLabel(transfer({ kind: KIND.sale }))).toBe(
         "Order made",
       );
     });
 
-    test("refuses to make user copy out of a kind it does not know", () => {
+    it("refuses to make user copy out of a kind it does not know", () => {
       expect(transferEventLabel(transfer({ kind: "invented" }))).toBe(
         "Other money change",
       );
     });
 
-    test("names a transfer with no kind at all", () => {
+    it("names a transfer with no kind at all", () => {
       expect(transferEventLabel(transfer({ kind: "" }))).toBe("No type");
     });
 
-    test("names the Tax kinds", () => {
+    it("names the Tax kinds", () => {
       expect(transferEventLabel(transfer({ kind: KIND.vat }))).toBe("Tax");
       expect(transferEventLabel(transfer({ kind: KIND.refundVat }))).toBe(
         "Tax refunded",
@@ -56,7 +56,7 @@ describe("admin ledger formatting", () => {
   });
 
   describe("humanDescription for Tax", () => {
-    test("reads as tax recorded for the vat leg", () => {
+    it("reads as tax recorded for the vat leg", () => {
       const html = describeTransfer({
         destination: account("tax", "vat"),
         kind: KIND.vat,
@@ -65,7 +65,7 @@ describe("admin ledger formatting", () => {
       assertStringIncludes(html, "Tax recorded");
     });
 
-    test("reads as tax refunded for the refund_vat leg", () => {
+    it("reads as tax refunded for the refund_vat leg", () => {
       const html = describeTransfer({
         destination: account(ATTENDEE, 1),
         kind: KIND.refundVat,
@@ -75,7 +75,7 @@ describe("admin ledger formatting", () => {
     });
   });
 
-  test("names tax income corrections without calling them write-offs", () => {
+  it("names tax income corrections without calling them write-offs", () => {
     for (const [kind, type, label] of [
       [KIND.taxSale, REVENUE, "Tax change to sales income"],
       [KIND.taxModifier, MODIFIER, "Tax change to option income"],
@@ -104,7 +104,7 @@ describe("admin ledger formatting", () => {
     }
   });
 
-  test("shows Tax reductions and their refund reversal with the right signs", () => {
+  it("shows Tax reductions and their refund reversal with the right signs", () => {
     const reduction = {
       amount: 25,
       destination: account(ATTENDEE, 1),
@@ -124,7 +124,7 @@ describe("admin ledger formatting", () => {
   });
 
   describe("humanDescription for a service cost", () => {
-    test("reads as cost added when the money came out of the cost account", () => {
+    it("reads as cost added when the money came out of the cost account", () => {
       const html = describeTransfer({
         destination: account(REVENUE, 1),
         kind: KIND.serviceCost,
@@ -133,7 +133,7 @@ describe("admin ledger formatting", () => {
       assertStringIncludes(html, "Service event cost added for");
     });
 
-    test("reads as cost reduced when the money went back into it", () => {
+    it("reads as cost reduced when the money went back into it", () => {
       const html = describeTransfer({
         destination: account(COST, 3),
         kind: KIND.serviceCost,
@@ -142,7 +142,7 @@ describe("admin ledger formatting", () => {
       assertStringIncludes(html, "Service event cost reduced for");
     });
 
-    test("names the cost account either way", () => {
+    it("names the cost account either way", () => {
       const html = describeTransfer({
         destination: account(COST, 3),
         kind: KIND.serviceCost,
@@ -153,7 +153,7 @@ describe("admin ledger formatting", () => {
   });
 
   describe("humanDescription for a modifier", () => {
-    test("reads as an increase when the money went to the modifier", () => {
+    it("reads as an increase when the money went to the modifier", () => {
       const html = describeTransfer({
         destination: account(MODIFIER, 2),
         kind: KIND.modifier,
@@ -162,7 +162,7 @@ describe("admin ledger formatting", () => {
       assertStringIncludes(html, "Extra option income added for");
     });
 
-    test("reads as a reduction when the money came back off it", () => {
+    it("reads as a reduction when the money came back off it", () => {
       const html = describeTransfer({
         destination: account(ATTENDEE, 1),
         kind: KIND.modifier,
@@ -173,7 +173,7 @@ describe("admin ledger formatting", () => {
   });
 
   describe("humanAmount", () => {
-    test("shows a service cost as money going out", () => {
+    it("shows a service cost as money going out", () => {
       const out = humanAmount(
         transfer({
           amount: 900,
@@ -185,7 +185,7 @@ describe("admin ledger formatting", () => {
       expect(out).toBe(-900);
     });
 
-    test("shows a modifier that raised the price as a rise", () => {
+    it("shows a modifier that raised the price as a rise", () => {
       expect(
         humanAmount(
           transfer({
@@ -200,19 +200,19 @@ describe("admin ledger formatting", () => {
   });
 
   describe("shownFigure", () => {
-    test("turns an attendee's debt around, so it reads the way people expect", () => {
+    it("turns an attendee's debt around, so it reads the way people expect", () => {
       expect(shownFigure(500, account(ATTENDEE, 1))).toBe(-500);
     });
 
-    test("turns a servicing cost around too", () => {
+    it("turns a servicing cost around too", () => {
       expect(shownFigure(500, account(COST, 1))).toBe(-500);
     });
 
-    test("leaves every other account's figure alone", () => {
+    it("leaves every other account's figure alone", () => {
       expect(shownFigure(500, account(REVENUE, 1))).toBe(500);
     });
 
-    test("leaves zero as zero rather than showing minus nothing", () => {
+    it("leaves zero as zero rather than showing minus nothing", () => {
       expect(Object.is(shownFigure(0, account(ATTENDEE, 1)), 0)).toBe(true);
     });
   });

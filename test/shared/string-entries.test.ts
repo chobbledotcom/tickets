@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stringEntries } from "#shared/string-entries.ts";
 
-test("stringEntries keeps string values in iterable order", () => {
+it("stringEntries keeps string values in iterable order", () => {
   const entries = new Map<number, unknown>([
     [2, "second"],
     [1, "first"],
@@ -14,11 +14,11 @@ test("stringEntries keeps string values in iterable order", () => {
   ]);
 });
 
-test("stringEntries keeps empty strings", () => {
+it("stringEntries keeps empty strings", () => {
   expect(stringEntries([["empty", ""]])).toEqual([["empty", ""]]);
 });
 
-test("stringEntries drops non-string values", () => {
+it("stringEntries drops non-string values", () => {
   expect(
     stringEntries([
       ["null", null],

@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { attendeeCheckinQuantityPage } from "#templates/admin/attendees/checkin-quantity.tsx";
 import {
   OWNER_SESSION,
@@ -21,7 +21,7 @@ const renderPage = (attendee: Partial<DisplayAttendee>): string =>
 describe("attendee check-in quantity page", () => {
   beforeAll(setupAdminPageTest);
 
-  test("offers every count up to the line's quantity, none selected but the whole", () => {
+  it("offers every count up to the line's quantity, none selected but the whole", () => {
     const html = renderPage({ checked_in: 0, id: 7, quantity: 3 });
 
     expectIncludesAll(html, [
@@ -47,7 +47,7 @@ describe("attendee check-in quantity page", () => {
     ]);
   });
 
-  test("a one-place line still reads as the check-in heading", () => {
+  it("a one-place line still reads as the check-in heading", () => {
     const html = renderPage({ checked_in: 2, id: 11, quantity: 3 });
 
     // One ticket remains, so the page still asks to check it in, and the
@@ -59,7 +59,7 @@ describe("attendee check-in quantity page", () => {
     ]);
   });
 
-  test("a partly admitted line offers both directions", () => {
+  it("a partly admitted line offers both directions", () => {
     const html = renderPage({ checked_in: 1, id: 8, quantity: 3 });
 
     expectIncludesAll(html, [
@@ -73,7 +73,7 @@ describe("attendee check-in quantity page", () => {
     ]);
   });
 
-  test("a fully admitted line offers only the way out", () => {
+  it("a fully admitted line offers only the way out", () => {
     const html = renderPage({ checked_in: 3, id: 9, quantity: 3 });
 
     assertStringIncludes(html, "3 of 3 tickets checked in");
@@ -81,7 +81,7 @@ describe("attendee check-in quantity page", () => {
     assertStringIncludes(html, "Tickets to check out");
   });
 
-  test("both forms post the check-in route with their direction", () => {
+  it("both forms post the check-in route with their direction", () => {
     const html = renderPage({ checked_in: 1, id: 10, quantity: 3 });
 
     expectIncludesAll(html, [
@@ -91,7 +91,7 @@ describe("attendee check-in quantity page", () => {
     ]);
   });
 
-  test("each form is a stacked layout with named fields and direction ids", () => {
+  it("each form is a stacked layout with named fields and direction ids", () => {
     const html = renderPage({ checked_in: 1, id: 11, quantity: 3 });
 
     expectIncludesAll(html, [
@@ -105,7 +105,7 @@ describe("attendee check-in quantity page", () => {
     ]);
   });
 
-  test("the admit form posts true and the release form posts false", () => {
+  it("the admit form posts true and the release form posts false", () => {
     const html = renderPage({ checked_in: 1, id: 12, quantity: 3 });
 
     const admitForm = html.slice(
@@ -128,7 +128,7 @@ describe("attendee check-in quantity page", () => {
     assert(!releaseForm.includes('value="true"'));
   });
 
-  test("the heading follows the admit direction and the nav highlights the dashboard", () => {
+  it("the heading follows the admit direction and the nav highlights the dashboard", () => {
     const partlyAdmitted = renderPage({ checked_in: 1, id: 13, quantity: 3 });
 
     assertStringIncludes(partlyAdmitted, "<h1>Check in tickets</h1>");
@@ -144,7 +144,7 @@ describe("attendee check-in quantity page", () => {
     assert(!fullyAdmitted.includes("Check in tickets</h1>"));
   });
 
-  test("a line one ticket short still offers the admit direction", () => {
+  it("a line one ticket short still offers the admit direction", () => {
     const html = renderPage({ checked_in: 3, id: 15, quantity: 4 });
 
     expectIncludesAll(html, [

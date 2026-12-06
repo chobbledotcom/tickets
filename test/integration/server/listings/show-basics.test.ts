@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import {
   assertAdminHtml,
@@ -57,7 +57,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       return { buyer, cookie, listing };
     };
 
-    test("shows listing details when authenticated", async () => {
+    it("shows listing details when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Test Listing",
@@ -67,7 +67,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       await assertAdminHtml("/admin/listing/1", listing.name);
     });
 
-    test("renders the income & ledger breakdown reconciling income with the balance", async () => {
+    it("renders the income & ledger breakdown reconciling income with the balance", async () => {
       const { listing, cookie, buyer } =
         await setupListingWithFiftyPoundSale("Ledger Listing");
       // A £50 sale, then a refunded £20 booking (postAttendeeRefund posts a
@@ -96,7 +96,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       ]);
     });
 
-    test("does not eagerly render the full revenue statement on listing detail pages", async () => {
+    it("does not eagerly render the full revenue statement on listing detail pages", async () => {
       const { listing, cookie } =
         await setupListingWithFiftyPoundSale("Busy Listing");
 
@@ -109,7 +109,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       assert(!html.includes("<th>Other side</th>"));
     });
 
-    test("does not offer managers a forbidden ledger link", async () => {
+    it("does not offer managers a forbidden ledger link", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Manager Listing",
@@ -122,7 +122,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       assert(!html.includes(`/admin/ledger?listing=${listing.id}`));
     });
 
-    test("shows stored-total mismatches on listing detail and edit pages", async () => {
+    it("shows stored-total mismatches on listing detail and edit pages", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         maxQuantity: 100,
@@ -160,7 +160,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       );
     });
 
-    test("shows Edit link on listing page", async () => {
+    it("shows Edit link on listing page", async () => {
       const { cookie } = await setupListingAndLogin({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -173,7 +173,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       expectIncludesAll(html, ["/admin/listing/1/edit", ">Edit<"]);
     });
 
-    test("hides Attributes and Questions tabs while their features are disabled", async () => {
+    it("hides Attributes and Questions tabs while their features are disabled", async () => {
       const { listing } = await setupListingAndLogin({
         name: "Simple listing",
       });
@@ -184,7 +184,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       assert(!html.includes(`/admin/listing/${listing.id}/questions`));
     });
 
-    test("shows Attributes and Questions tabs when their features are enabled", async () => {
+    it("shows Attributes and Questions tabs when their features are enabled", async () => {
       const { listing } = await setupListingAndLogin({
         name: "Detailed listing",
       });

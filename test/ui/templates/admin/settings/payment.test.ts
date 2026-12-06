@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import {
@@ -47,7 +47,7 @@ describe("settings payment forms", () => {
   beforeAll(setupAdminPageTest);
 
   describe("PaymentProviderForm", () => {
-    test("posts the provider choice to its own settings route", () => {
+    it("posts the provider choice to its own settings route", () => {
       const html = render(PaymentProviderForm);
       expectIncludesAll(html, [
         'action="/admin/settings/payment-provider"',
@@ -57,7 +57,7 @@ describe("settings payment forms", () => {
       ]);
     });
 
-    test("attaches each registry label to its own radio value", () => {
+    it("attaches each registry label to its own radio value", () => {
       const html = render(PaymentProviderForm);
       for (const id of PAYMENT_PROVIDER_IDS) {
         assertStringIncludes(
@@ -67,7 +67,7 @@ describe("settings payment forms", () => {
       }
     });
 
-    test("checks exactly the radio matching the saved provider", () => {
+    it("checks exactly the radio matching the saved provider", () => {
       const values: Array<"none" | (typeof PAYMENT_PROVIDER_IDS)[number]> = [
         "none",
         ...PAYMENT_PROVIDER_IDS,
@@ -84,7 +84,7 @@ describe("settings payment forms", () => {
       }
     });
 
-    test("offers every provider when the site currency suits them all", () => {
+    it("offers every provider when the site currency suits them all", () => {
       const html = render(PaymentProviderForm, { currency: "GBP" });
       for (const id of PAYMENT_PROVIDER_IDS) {
         assert(!inputTagWithValue(html, id).includes("disabled"));
@@ -92,7 +92,7 @@ describe("settings payment forms", () => {
       assert(!html.includes('<small class="notice">'));
     });
 
-    test("switches off a provider that cannot take the site currency", () => {
+    it("switches off a provider that cannot take the site currency", () => {
       const html = render(PaymentProviderForm, { currency: "JPY" });
       assertStringIncludes(inputTagWithValue(html, "sumup"), "disabled");
       assert(!inputTagWithValue(html, "stripe").includes("disabled"));
@@ -106,14 +106,14 @@ describe("settings payment forms", () => {
   });
 
   describe("ProviderCredentialsForm", () => {
-    test("renders nothing until a provider is chosen or remembered", () => {
+    it("renders nothing until a provider is chosen or remembered", () => {
       expect(render(ProviderCredentialsForm)).toBe("");
     });
 
     for (const provider of PAYMENT_PROVIDER_IDS) {
       const { label, secretField } = PAYMENT_PROVIDERS[provider];
 
-      test(`posts ${label} credentials to that provider's own route`, () => {
+      it(`posts ${label} credentials to that provider's own route`, () => {
         const html = credentials(provider);
         expectIncludesAll(html, [
           `action="/admin/settings/${provider}"`,
@@ -122,7 +122,7 @@ describe("settings payment forms", () => {
         ]);
       });
 
-      test(`opens ${label} with the not-configured hint and the guide link`, () => {
+      it(`opens ${label} with the not-configured hint and the guide link`, () => {
         const html = credentials(provider);
         expectIncludesAll(html, [
           '<div class="prose">',
@@ -133,7 +133,7 @@ describe("settings payment forms", () => {
         ]);
       });
 
-      test(`swaps in the configured hint and masks the stored ${label} secret`, () => {
+      it(`swaps in the configured hint and masks the stored ${label} secret`, () => {
         const html = credentials(provider, { configured: true });
         assertStringIncludes(html, `Your ${label} credentials are saved`);
         const field = html.match(
@@ -142,11 +142,11 @@ describe("settings payment forms", () => {
         assertStringIncludes(field ?? "", `value="${MASK_SENTINEL}"`);
       });
 
-      test(`leaves the ${label} secret field empty when none is stored`, () => {
+      it(`leaves the ${label} secret field empty when none is stored`, () => {
         assert(!credentials(provider).includes(MASK_SENTINEL));
       });
 
-      test(`offers ${label} a connection test only once it is configured`, () => {
+      it(`offers ${label} a connection test only once it is configured`, () => {
         const configured = credentials(provider, { configured: true });
         expectIncludesAll(configured, [
           `<button class="secondary" data-testing="Testing..." id="${provider}-test-btn"`,
@@ -162,7 +162,7 @@ describe("settings payment forms", () => {
         );
       });
 
-      test(`names ${label} on its save button`, () => {
+      it(`names ${label} on its save button`, () => {
         assertStringIncludes(
           credentials(provider),
           `Update ${label} credentials`,
@@ -172,7 +172,7 @@ describe("settings payment forms", () => {
 
     // The form follows the money, not the sales switch: a provider that owns
     // payments already taken still needs its keys reachable.
-    test("stays available while sales are off", () => {
+    it("stays available while sales are off", () => {
       const html = render(ProviderCredentialsForm, {
         paymentProvider: null,
         ...showing("stripe"),
@@ -185,23 +185,23 @@ describe("settings payment forms", () => {
       ["live", "Live mode:", 'class="notice"'],
       ["sandbox", "Sandbox mode:", 'class="notice warning"'],
     ] as const) {
-      test(`warns that stored credentials point at the ${mode} estate`, () => {
+      it(`warns that stored credentials point at the ${mode} estate`, () => {
         const html = credentials("stripe", { configured: true, mode });
         expectIncludesAll(html, [`<p ${style}>`, opening, "Stripe"]);
       });
     }
 
-    test("says nothing about the estate when the credentials do not name one", () => {
+    it("says nothing about the estate when the credentials do not name one", () => {
       const html = credentials("stripe", { configured: true, mode: "unknown" });
       assert(!html.includes("mode:"));
     });
 
-    test("says nothing about the estate until credentials are stored", () => {
+    it("says nothing about the estate until credentials are stored", () => {
       const html = credentials("stripe", { mode: "test" });
       assert(!html.includes("Test mode:"));
     });
 
-    test("offers the sandbox switch to Square alone", () => {
+    it("offers the sandbox switch to Square alone", () => {
       const square = credentials("square");
       const checkbox =
         square.match(/<input[^>]*name="squareSandbox"[^>]*>/)?.[0] ?? "";
@@ -211,7 +211,7 @@ describe("settings payment forms", () => {
       assert(!credentials("sumup").includes('name="squareSandbox"'));
     });
 
-    test("checks the sandbox switch when Square points at its test estate", () => {
+    it("checks the sandbox switch when Square points at its test estate", () => {
       const html = credentials("square", { mode: "sandbox" });
       const checkbox =
         html.match(/<input[^>]*name="squareSandbox"[^>]*>/)?.[0] ?? "";
@@ -220,14 +220,14 @@ describe("settings payment forms", () => {
   });
 
   describe("SquareWebhookForm", () => {
-    test("waits for a Square access token before asking for the webhook key", () => {
+    it("waits for a Square access token before asking for the webhook key", () => {
       expect(render(SquareWebhookForm, showing("square"))).toBe("");
       expect(
         render(SquareWebhookForm, showing("stripe", { configured: true })),
       ).toBe("");
     });
 
-    test("stays available for existing Square payments while sales are off", () => {
+    it("stays available for existing Square payments while sales are off", () => {
       const html = render(SquareWebhookForm, {
         paymentProvider: null,
         ...showing("square", { configured: true }),
@@ -235,7 +235,7 @@ describe("settings payment forms", () => {
       assertStringIncludes(html, 'id="settings-square-webhook"');
     });
 
-    test("posts the signature key to the Square webhook route", () => {
+    it("posts the signature key to the Square webhook route", () => {
       const html = render(
         SquareWebhookForm,
         showing("square", {
@@ -253,7 +253,7 @@ describe("settings payment forms", () => {
       assert(!html.includes(MASK_SENTINEL));
     });
 
-    test("swaps in the configured hint once a key is stored", () => {
+    it("swaps in the configured hint once a key is stored", () => {
       const html = render(SquareWebhookForm, {
         squareWebhookConfigured: true,
         ...showing("square", { configured: true }),

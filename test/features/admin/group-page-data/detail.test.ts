@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { MANUAL_LISTING_COST } from "#accounting/manual-entries.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
@@ -33,7 +33,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/groups/:id — detail & sharing", () => {
-      test("accessible to managers", async () => {
+      it("accessible to managers", async () => {
         const group = await createTestGroup({
           name: "Detail Allow",
           slug: "detail-allow",
@@ -52,7 +52,7 @@ describeWithEnv(
         );
       });
 
-      test("shows group detail with listings and embed options", async () => {
+      it("shows group detail with listings and embed options", async () => {
         const group = await createTestGroup({
           name: "Detail Group",
           slug: "detail-group",
@@ -84,7 +84,7 @@ describeWithEnv(
         );
       });
 
-      test("a regular group with a sold-out but visible member stays shareable", async () => {
+      it("a regular group with a sold-out but visible member stays shareable", async () => {
         // A non-package group is shareable whenever it has a visible member, even
         // if that member is sold out — bookability only gates PACKAGE groups.
         const group = await createTestGroup({
@@ -109,7 +109,7 @@ describeWithEnv(
         expectIncludesAll(html, ["Embed Script", "/ticket/sold-out-group"]);
       });
 
-      test("a bookable package is shareable — public URL, QR, and embed render", async () => {
+      it("a bookable package is shareable — public URL, QR, and embed render", async () => {
         // A package (unlike a regular group) gates its share affordances on the
         // whole bundle being bookable. A priced, uncapped member makes it so.
         const group = await createTestGroup({
@@ -134,7 +134,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a sold-out package hides its share affordances", async () => {
+      it("a sold-out package hides its share affordances", async () => {
         // The bundle can't be booked once its only member is full, so the package
         // (unlike a regular group) drops the public URL / QR / embed.
         const group = await createTestGroup({
@@ -163,7 +163,7 @@ describeWithEnv(
         assert(!html.includes("/ticket/sold-out-pkg"));
       });
 
-      test("the save form checks this group's members and leaves other listings unchecked", async () => {
+      it("the save form checks this group's members and leaves other listings unchecked", async () => {
         // Membership is many-to-many, so a listing already in another group is
         // still offered here. The one save sets the whole membership.
         const groupA = await createTestGroup({
@@ -201,7 +201,7 @@ describeWithEnv(
         assert(!html.includes("<th>Listing name</th>"));
       });
 
-      test("group revenue comes from the ledger and survives attendee deletion", async () => {
+      it("group revenue comes from the ledger and survives attendee deletion", async () => {
         const { bookAttendee } = await import(
           "#test-utils/db-helpers/attendee-payments.ts"
         );
@@ -226,7 +226,7 @@ describeWithEnv(
         await expectHtmlResponse(after, 200, "Total income earned", "£25");
       });
 
-      test("shows an outside cost and ledger link for an otherwise-free group", async () => {
+      it("shows an outside cost and ledger link for an otherwise-free group", async () => {
         const group = await createTestGroup({
           name: "Cost",
           slug: "cost-group",
@@ -254,7 +254,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows hidden status on detail page when group is hidden", async () => {
+      it("shows hidden status on detail page when group is hidden", async () => {
         const group = await createTestGroup({
           hidden: true,
           name: "Hidden Detail",
@@ -269,7 +269,7 @@ describeWithEnv(
         );
       });
 
-      test("does not show hidden status when group is visible", async () => {
+      it("does not show hidden status when group is visible", async () => {
         const group = await createTestGroup({
           name: "Visible Detail",
           slug: "visible-detail",
@@ -279,7 +279,7 @@ describeWithEnv(
         assert(!html.includes("not shown in public listings list"));
       });
 
-      test("shows the share-unavailable note when group has no listings", async () => {
+      it("shows the share-unavailable note when group has no listings", async () => {
         const group = await createTestGroup({
           name: "Empty Group",
           slug: "empty-group",
@@ -296,7 +296,7 @@ describeWithEnv(
         assert(!html.includes(`embed-script-${group.id}`));
       });
 
-      test("shows an ungrouped listing unchecked in the save form", async () => {
+      it("shows an ungrouped listing unchecked in the save form", async () => {
         const group = await createTestGroup({
           name: "Target Group",
           slug: "target-group",
@@ -316,7 +316,7 @@ describeWithEnv(
         );
       });
 
-      test("keeps the save form when the group has a member", async () => {
+      it("keeps the save form when the group has a member", async () => {
         const group = await createTestGroup({
           name: "Solo Group",
           slug: "solo-group",
@@ -330,7 +330,7 @@ describeWithEnv(
         assertStringIncludes(html, "<span>Save</span>");
       });
 
-      test("hides the save form when the group has no listings at all", async () => {
+      it("hides the save form when the group has no listings at all", async () => {
         const group = await createTestGroup({
           name: "Empty Group",
           slug: "empty-group",

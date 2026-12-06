@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import {
@@ -62,21 +62,21 @@ const packageGroup = (member: unknown) => ({
 const pricedMember = { listing_id: 7, price: 2500, quantity: 1 };
 
 describe("the shapes the documentation is measured against", () => {
-  test("a date nobody could book is not a date", () => {
+  it("a date nobody could book is not a date", () => {
     expectRefused(PublicListingSchema, {
       ...listing(),
       availableDates: ["20 Aug"],
     });
   });
 
-  test("an add-on's dates are read as strictly as its parent's", () => {
+  it("an add-on's dates are read as strictly as its parent's", () => {
     expectRefused(PublicListingDetailSchema, {
       ...listing(),
       children: [{ ...listing(), availableDates: ["20 Aug"] }],
     });
   });
 
-  test("a listing sold by the unit has no day prices", () => {
+  it("a listing sold by the unit has no day prices", () => {
     expectRefused(PublicListingSchema, {
       ...listing(),
       customisableDays: false,
@@ -84,14 +84,14 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a listing sold by the day always prices its days", () => {
+  it("a listing sold by the day always prices its days", () => {
     const daily = { ...listing(), customisableDays: true };
     delete daily.dayPrices;
 
     expectRefused(PublicListingSchema, daily);
   });
 
-  test("a day's price is money, in whole pennies", () => {
+  it("a day's price is money, in whole pennies", () => {
     const daily = { ...listing(), customisableDays: true };
 
     expectAccepted(PublicListingSchema, { ...daily, dayPrices: { 1: 1000 } });
@@ -99,7 +99,7 @@ describe("the shapes the documentation is measured against", () => {
     expectRefused(PublicListingSchema, { ...daily, dayPrices: { 1: 10.5 } });
   });
 
-  test("a day price is for a real number of days", () => {
+  it("a day price is for a real number of days", () => {
     const daily = { ...listing(), customisableDays: true };
 
     expectRefused(PublicListingSchema, { ...daily, dayPrices: { 0: 1000 } });
@@ -113,7 +113,7 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("browsing never carries the dates a listing is free on", () => {
+  it("browsing never carries the dates a listing is free on", () => {
     const dates = { availableDates: ["2025-08-20"] };
 
     expectRefused(PublicListingSchema, { ...listing(), ...dates });
@@ -124,7 +124,7 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a listing on its own page carries dates when it is sold by the day", () => {
+  it("a listing on its own page carries dates when it is sold by the day", () => {
     const daily = { ...listing(), listingType: "daily" };
 
     expectAccepted(PublicListingDetailSchema, {
@@ -140,7 +140,7 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a bundle may publish an add-on nobody can book right now", () => {
+  it("a bundle may publish an add-on nobody can book right now", () => {
     // The endpoint publishes every active add-on, so a sold-out one appears
     // beside its siblings and the bundle stays on sale through them.
     const pkg = bundle();
@@ -159,7 +159,7 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a bundle prices each length once", () => {
+  it("a bundle prices each length once", () => {
     expectAccepted(
       PackageResponseSchema,
       bundlePricedByDay([
@@ -176,7 +176,7 @@ describe("the shapes the documentation is measured against", () => {
     );
   });
 
-  test("a package group names each of its members once", () => {
+  it("a package group names each of its members once", () => {
     const second = { ...pricedMember, listing_id: 8 };
 
     expectAccepted(AdminGroupSchema, {
@@ -189,7 +189,7 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a listing on its own page offers each of its dates once", () => {
+  it("a listing on its own page offers each of its dates once", () => {
     expectRefused(PublicListingDetailSchema, {
       ...listing(),
       availableDates: ["2025-08-20", "2025-08-20"],
@@ -197,7 +197,7 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a booking may spell its length of stay in digits", () => {
+  it("a booking may spell its length of stay in digits", () => {
     const booking = JSON.parse(
       documented(PUBLIC_API_ENDPOINTS, "POST", "/api/packages/:slug/book")
         .request!,
@@ -206,7 +206,7 @@ describe("the shapes the documentation is measured against", () => {
     expectAccepted(PackageBookRequestSchema, { ...booking, dayCount: "2" });
   });
 
-  test("a member with no repriced spans leaves them out", () => {
+  it("a member with no repriced spans leaves them out", () => {
     expectAccepted(AdminGroupSchema, packageGroup(pricedMember));
     expectAccepted(
       AdminGroupSchema,
@@ -218,7 +218,7 @@ describe("the shapes the documentation is measured against", () => {
     );
   });
 
-  test("a bundle asks its questions the one way the endpoint merges them", () => {
+  it("a bundle asks its questions the one way the endpoint merges them", () => {
     const pkg = bundle();
 
     // Out of the order the merge emits, and a name it does not know.
@@ -226,14 +226,14 @@ describe("the shapes the documentation is measured against", () => {
     expectRefused(PackageResponseSchema, { ...pkg, fields: "bogus" });
   });
 
-  test("a bundle offers each of its dates once", () => {
+  it("a bundle offers each of its dates once", () => {
     expectRefused(PackageResponseSchema, {
       ...bundle(),
       availableDates: ["2025-08-20", "2025-08-20"],
     });
   });
 
-  test("a booking must say how many bundles it takes", () => {
+  it("a booking must say how many bundles it takes", () => {
     const booking = JSON.parse(
       documented(PUBLIC_API_ENDPOINTS, "POST", "/api/packages/:slug/book")
         .request!,
@@ -246,7 +246,7 @@ describe("the shapes the documentation is measured against", () => {
     expectAccepted(PackageBookRequestSchema, { ...booking, quantity: "2" });
   });
 
-  test("a bundle names each of its parts once", () => {
+  it("a bundle names each of its parts once", () => {
     const pkg = bundle();
 
     expectRefused(PackageResponseSchema, {

@@ -1,7 +1,7 @@
 /** Which listing and group fields each writer cannot set. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import {
@@ -92,12 +92,12 @@ const LISTING_CASES: [string, WriteAccess, [string, ClosedReason][]][] = [
 
 describe("listing and group fields", () => {
   for (const [name, access, closed] of LISTING_CASES) {
-    test(name, () => {
+    it(name, () => {
       expect(closedOf(LISTING_FIELDS, access)).toEqual(closed);
     });
   }
 
-  test("no writer is ever closed out of a group field", () => {
+  it("no writer is ever closed out of a group field", () => {
     expect([
       closedOf(GROUP_FIELDS, accessOf([], [])),
       closedOf(
@@ -109,7 +109,7 @@ describe("listing and group fields", () => {
 });
 
 describe("the listing link keys", () => {
-  test("only attribute options need a feature, and only an owner assigns them", () => {
+  it("only attribute options need a feature, and only an owner assigns them", () => {
     expect(LISTING_LINK_KEYS).toEqual([
       {
         feature: "attributes",
@@ -121,20 +121,20 @@ describe("the listing link keys", () => {
     ]);
   });
 
-  test("the write keys are the fields, then the link keys", () => {
+  it("the write keys are the fields, then the link keys", () => {
     expect(LISTING_WRITE_KEYS).toEqual([
       ...LISTING_FIELDS,
       ...LISTING_LINK_KEYS,
     ]);
   });
 
-  test("attributes off closes the attribute options for an owner", () => {
+  it("attributes off closes the attribute options for an owner", () => {
     expect([
       ...closedFields(LISTING_WRITE_KEYS, accessOf(["attributes"], [])),
     ]).toEqual([["attributeOptionIds", "attributes"]]);
   });
 
-  test("the feature that is off is the reason before the owner-only rule", () => {
+  it("the feature that is off is the reason before the owner-only rule", () => {
     expect([
       ...closedFields(
         LISTING_WRITE_KEYS,
@@ -143,7 +143,7 @@ describe("the listing link keys", () => {
     ]).toEqual([["attributeOptionIds", "attributes"]]);
   });
 
-  test("a manager cannot set the attribute options on a site with every feature on", () => {
+  it("a manager cannot set the attribute options on a site with every feature on", () => {
     expect([
       ...closedFields(LISTING_WRITE_KEYS, accessOf([], ["nonOwner"])),
     ]).toEqual([["attributeOptionIds", "nonOwner"]]);
@@ -171,7 +171,7 @@ const DEFAULTS_AND_FLOORS = [
 ];
 /* jscpd:ignore-end */
 
-test("each listing field that names a stored default or a smallest count names this one", () => {
+it("each listing field that names a stored default or a smallest count names this one", () => {
   const declared = LISTING_FIELDS.flatMap((field) => {
     const { default: stored, min } = {
       default: undefined,
@@ -225,6 +225,6 @@ const LISTING_KEYS = [
 ];
 /* jscpd:ignore-end */
 
-test("the listing fields name these keys, in this order", () => {
+it("the listing fields name these keys, in this order", () => {
   expect(LISTING_FIELDS.map((field) => field.key)).toEqual(LISTING_KEYS);
 });

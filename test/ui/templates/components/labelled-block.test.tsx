@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { LabelledBlock } from "#templates/components/labelled-block.tsx";
 
 describe("LabelledBlock", () => {
-  test("puts the bold label line above the block", () => {
+  it("puts the bold label line above the block", () => {
     const html = String(
       <LabelledBlock label="Fields:">
         <pre>body</pre>

@@ -10,7 +10,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -134,7 +134,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
   /* jscpd:ignore-end */
 
   for (const c of pressCases) {
-    test(c.name, async () => {
+    it(c.name, async () => {
       await configureTestEmail();
       const { attendee } = c.hook
         ? await bookWebhookBuyer(c.buyer, c.email, c.webhooks)
@@ -191,7 +191,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
   /* jscpd:ignore-end */
 
   for (const c of refusalCases) {
-    test(c.name, async () => {
+    it(c.name, async () => {
       await configureTestEmail();
       const { attendee } = await bookTestAttendeeWithFlags(
         c.buyer,
@@ -210,7 +210,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     });
   }
 
-  test("a refused forced webhook records the delivery failure", async () => {
+  it("a refused forced webhook records the delivery failure", async () => {
     // Nothing is owed, so no flag represents the refusal: the failure
     // activity is the only signal the forced send's delivery died. The
     // flags stay at zero, and the press still reports success.
@@ -271,7 +271,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     });
   };
 
-  test("a refused forced webhook beside a claimed cleared email records the failure", async () => {
+  it("a refused forced webhook beside a claimed cleared email records the failure", async () => {
     // The email side is owed and claimed: its acceptance clears its flag.
     // The webhook side is not owed, so the press forces it, and its
     // refusal has no claimed flag to represent it.
@@ -287,7 +287,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     await expectForcedRefusalOutcome(attendee, response);
   });
 
-  test("a refused forced webhook beside a template-errored claimed email records the failure", async () => {
+  it("a refused forced webhook beside a template-errored claimed email records the failure", async () => {
     // The claimed email side accepts the buyer email through the broken
     // template's fallback, but the render error still reaches the report.
     // The forced webhook's refusal must keep its activity: the template
@@ -313,7 +313,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     await expectForcedRefusalOutcome(attendee, response);
   });
 
-  test("a refused send keeps an admin-added badge's value", async () => {
+  it("a refused send keeps an admin-added badge's value", async () => {
     // An admin-added attendee's owed flag stores 2 (orange badge). The
     // refused webhook's release must put 2 back, not the online value 1.
     await configureTestEmail();
@@ -339,7 +339,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     expect(await deliveryFailures()).toHaveLength(0);
   });
 
-  test("a failed settle batch still restores the refused side for a later resend", async () => {
+  it("a failed settle batch still restores the refused side for a later resend", async () => {
     // Both sides are owed with captured values 2 and 1. Both sends are
     // refused, and a trigger rejects the email side's restore, so the
     // settle batch dies. The settle's own recovery then restores each side
@@ -390,7 +390,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     });
   });
 
-  test("an unknown provider preserves both owed flags until it is repaired", async () => {
+  it("an unknown provider preserves both owed flags until it is repaired", async () => {
     // A webhook URL makes the protected preparation short-circuit past the
     // email setup, so the unknown provider throws right before the sends
     // start. The lease must release there: both captured values go back,

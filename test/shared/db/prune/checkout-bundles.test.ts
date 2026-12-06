@@ -1,7 +1,7 @@
 /** The Stripe order must survive the longest checkout and retry windows. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { returnsNext } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import {
@@ -33,7 +33,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const KEPT_MS = 5 * DAY_MS;
 
 describeWithEnv("pruning checkout bundles", { db: true }, () => {
-  test("keeps the order through the longest Stripe retry window and a day of margin, then prunes it", async () => {
+  it("keeps the order through the longest Stripe retry window and a day of margin, then prunes it", async () => {
     using clock = new FakeTime();
     const token = await sealCheckoutBundle(ORDER);
 
@@ -50,7 +50,7 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
   });
 
-  test("keeps a Square order through retries measured from the created link", async () => {
+  it("keeps a Square order through retries measured from the created link", async () => {
     using clock = new FakeTime();
     const token = await sealCheckoutBundle(ORDER);
     clock.tick(1_000);
@@ -68,7 +68,7 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
   });
 
-  test("resumes a subscription refund after scheduled cleanup takes the order", async () => {
+  it("resumes a subscription refund after scheduled cleanup takes the order", async () => {
     await setupStripe();
     const listingId = await checkoutListingId({ maxAttendees: 1 });
     using clock = new FakeTime();

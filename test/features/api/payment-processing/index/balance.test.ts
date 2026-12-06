@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -34,7 +34,7 @@ const balanceData = (
 describeWithEnv("payment processing balance outcomes", { db: true }, () => {
   checkPaymentSeam();
 
-  test("settles the exact balance and finalizes the payment", async () => {
+  it("settles the exact balance and finalizes the payment", async () => {
     const { attendeeId, listingId } = await createReservedAttendee(1500);
     const id = "cs_direct_balance";
 
@@ -55,7 +55,7 @@ describeWithEnv("payment processing balance outcomes", { db: true }, () => {
     expect((await getProcessedPayment(id))?.attendeeId).toBe(attendeeId);
   });
 
-  test("replays a ledgered balance after its reservation row is lost", async () => {
+  it("replays a ledgered balance after its reservation row is lost", async () => {
     await setupStripe();
     const { attendeeId, listingId } = await createReservedAttendee(1200);
     const id = "cs_direct_balance_replay";
@@ -79,7 +79,7 @@ describeWithEnv("payment processing balance outcomes", { db: true }, () => {
     expect(refund.calls).toHaveLength(0);
   });
 
-  test("refunds a charge that does not match the signed balance", async () => {
+  it("refunds a charge that does not match the signed balance", async () => {
     await setupStripe();
     const { attendeeId, listingId } = await createReservedAttendee(1000);
     const id = "cs_direct_balance_mismatch";
@@ -103,7 +103,7 @@ describeWithEnv("payment processing balance outcomes", { db: true }, () => {
     await expectSessionFailed(id);
   });
 
-  test("finishes the balance-changed answer after a crash swallowed it", async () => {
+  it("finishes the balance-changed answer after a crash swallowed it", async () => {
     await setupStripe();
     const { attendeeId, listingId } = await createReservedAttendee(1500);
     const id = "cs_direct_balance_crash";

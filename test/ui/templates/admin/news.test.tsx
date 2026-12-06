@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { settings } from "#db/settings.ts";
 import {
@@ -38,7 +38,7 @@ describe("admin news templates", () => {
   });
   afterAll(() => settings.clearTestOverride("timezone"));
 
-  test("renders the empty news state with its action and success notice", () => {
+  it("renders the empty news state with its action and success notice", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = newsPages.listPage([], OWNER_SESSION, "News post removed.");
 
@@ -51,7 +51,7 @@ describe("admin news templates", () => {
     assert(!html.includes("<table"));
   });
 
-  test("renders populated news rows with edit, date, and delete links", () => {
+  it("renders populated news rows with edit, date, and delete links", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = newsPages.listPage([summary], OWNER_SESSION);
 
@@ -64,7 +64,7 @@ describe("admin news templates", () => {
     assert(!html.includes("No news posts yet."));
   });
 
-  test("renders every create field without an editable slug", () => {
+  it("renders every create field without an editable slug", () => {
     const html = newsPages.newPage(OWNER_SESSION, "Name is required.");
 
     expectIncludesAll(html, [
@@ -80,7 +80,7 @@ describe("admin news templates", () => {
     expectIncludesAll(html, ["Create News Post", "/icons.svg#plus"]);
   });
 
-  test("renders the edit form with all saved values and its public link", () => {
+  it("renders the edit form with all saved values and its public link", () => {
     const html = String(newsEditPanel(post));
 
     expectIncludesAll(html, [
@@ -96,7 +96,7 @@ describe("admin news templates", () => {
     ]);
   });
 
-  test("renders the delete form with the post name and rejected-submit error", () => {
+  it("renders the delete form with the post name and rejected-submit error", () => {
     const html = adminNewsDeletePage(
       post,
       OWNER_SESSION,

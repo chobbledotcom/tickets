@@ -110,8 +110,8 @@ jobs:
       - name: Check the pure core against the effect table
         run: deno task check:effects
 
-      - name: Check for alias exports
-        run: deno task check:alias-exports
+      - name: Check for aliases
+        run: deno task check:aliases
 
       - name: Check for JavaScript files
         run: deno task check:no-js

@@ -5,7 +5,7 @@ import {
   ProtocolVersionError,
 } from "@libsql/hrana-client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import {
@@ -27,7 +27,7 @@ const expectTwoStatementBatchFailure = async (
 };
 
 for (const fault of ["begin", "select", "commit"] as const) {
-  test(`rejects a ${fault} failure without a partial result`, async () => {
+  it(`rejects a ${fault} failure without a partial result`, async () => {
     using remote = hranaTestDatabase({ fault });
     await expectTwoStatementBatchFailure(remote, LibsqlError, {
       code: "SQLITE_ERROR",
@@ -39,7 +39,7 @@ for (const fault of ["begin", "select", "commit"] as const) {
   });
 }
 
-test("preserves the failed statement index and provider error", async () => {
+it("preserves the failed statement index and provider error", async () => {
   using remote = hranaTestDatabase({
     select: (sql) => {
       if (sql === "SELECT missing") throw new Error("no such column: missing");
@@ -61,7 +61,7 @@ test("preserves the failed statement index and provider error", async () => {
 });
 
 for (const index of [0, 1, 2, 3]) {
-  test(`rejects an omitted pipeline response at position ${index}`, async () => {
+  it(`rejects an omitted pipeline response at position ${index}`, async () => {
     using remote = hranaTestDatabase({
       reply: hranaChangedReply((body) => {
         body.results.splice(index, 1);
@@ -78,7 +78,7 @@ for (const index of [0, 1, 2, 3]) {
 }
 
 for (const missing of ["null", "absent"] as const) {
-  test(`rejects a row step that is ${missing} at its original index`, async () => {
+  it(`rejects a row step that is ${missing} at its original index`, async () => {
     using remote = hranaTestDatabase({
       reply: hranaChangedReply((body) => {
         body.results[1] = hranaBatchReply(
@@ -101,7 +101,7 @@ for (const missing of ["null", "absent"] as const) {
 }
 
 for (const code of [undefined, "SQLITE_BUSY", "SQLITE_CONSTRAINT_UNIQUE"]) {
-  test(`preserves the provider error code ${code ?? "UNKNOWN"}`, async () => {
+  it(`preserves the provider error code ${code ?? "UNKNOWN"}`, async () => {
     using remote = hranaTestDatabase({
       reply: hranaChangedReply((body) => {
         body.results[1] = hranaBatchReply(
@@ -120,7 +120,7 @@ for (const code of [undefined, "SQLITE_BUSY", "SQLITE_CONSTRAINT_UNIQUE"]) {
   });
 }
 
-test("rejects conflicting row success and error replies", async () => {
+it("rejects conflicting row success and error replies", async () => {
   using remote = hranaTestDatabase({
     reply: hranaChangedReply((body) => {
       body.results[1] = hranaBatchReply(
@@ -138,7 +138,7 @@ test("rejects conflicting row success and error replies", async () => {
   });
 });
 
-test("rejects a failure of the whole query batch", async () => {
+it("rejects a failure of the whole query batch", async () => {
   using remote = hranaTestDatabase({
     reply: hranaChangedReply((body) => {
       body.results[1] = {
@@ -183,7 +183,7 @@ for (const response of [
     type: "ok",
   },
 ]) {
-  test(`rejects a malformed query response: ${JSON.stringify(response)}`, async () => {
+  it(`rejects a malformed query response: ${JSON.stringify(response)}`, async () => {
     using remote = hranaTestDatabase({
       reply: hranaChangedReply((body) => {
         body.results[1] = response;
@@ -195,14 +195,14 @@ for (const response of [
   });
 }
 
-test("preserves a JSON parser error", async () => {
+it("preserves a JSON parser error", async () => {
   using remote = hranaTestDatabase({ reply: () => new Response("{") });
   await expect(
     remote.client.batch([sql`SELECT 1`], "write"),
   ).rejects.toBeInstanceOf(SyntaxError);
 });
 
-test("preserves a transport failure without an automatic retry", async () => {
+it("preserves a transport failure without an automatic retry", async () => {
   const error = new TypeError("Connection lost");
   let calls = 0;
   using remote = hranaTestDatabase({
@@ -224,7 +224,7 @@ for (const [error, code] of [
   [new InternalError("Invalid client state"), "INTERNAL_ERROR"],
   [new ProtocolVersionError("Protocol refused"), "PROTOCOL_VERSION_ERROR"],
 ] as const) {
-  test(`preserves the transport error ${code}`, async () => {
+  it(`preserves the transport error ${code}`, async () => {
     using remote = hranaTestDatabase({
       config: { fetch: () => Promise.reject(error) },
     });
@@ -234,7 +234,7 @@ for (const [error, code] of [
   });
 }
 
-test("rejects an unsafe returned integer without a partial result", async () => {
+it("rejects an unsafe returned integer without a partial result", async () => {
   using remote = hranaTestDatabase({
     select: () =>
       Promise.resolve({
@@ -256,7 +256,7 @@ for (const value of [
   Number.NaN,
   9223372036854775808n,
 ]) {
-  test(`refuses invalid argument ${String(value)} before HTTP work`, async () => {
+  it(`refuses invalid argument ${String(value)} before HTTP work`, async () => {
     using remote = hranaTestDatabase();
     await expect(
       remote.client.batch([["SELECT ?", [value]]], "write"),
@@ -266,7 +266,7 @@ for (const value of [
   });
 }
 
-test("rejects HTTP 503 as SERVER_ERROR", async () => {
+it("rejects HTTP 503 as SERVER_ERROR", async () => {
   using remote = hranaTestDatabase({
     reply: () => new Response("Unavailable", { status: 503 }),
   });
@@ -280,7 +280,7 @@ test("rejects HTTP 503 as SERVER_ERROR", async () => {
 });
 
 for (const action of ["close", "reconnect"] as const) {
-  test(`${action} rejects work before the first HTTP request`, async () => {
+  it(`${action} rejects work before the first HTTP request`, async () => {
     using remote = hranaTestDatabase();
     const pending = remote.client.batch([sql`SELECT 1`], "write");
     remote.client[action]();
@@ -294,7 +294,7 @@ for (const action of ["close", "reconnect"] as const) {
   });
 }
 
-test("uses a fresh stream after an HTTP 503 failure", async () => {
+it("uses a fresh stream after an HTTP 503 failure", async () => {
   let attempts = 0;
   using remote = hranaTestDatabase({
     reply: (body) => {

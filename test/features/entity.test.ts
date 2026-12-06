@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { formGuard, type Guard, OWNER_FORM } from "#routes/auth.ts";
 import {
   createEntityHandler,
@@ -17,7 +17,7 @@ import {
 type Params = { id: number };
 
 describeWithEnv("entity route handlers", { db: true }, () => {
-  test("builds context from a child loaded through its parent", async () => {
+  it("builds context from a child loaded through its parent", async () => {
     expect(
       await throughParent(
         Promise.resolve({ children: [3, 7] }),
@@ -26,7 +26,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     ).toBe("2:7");
   });
 
-  test("does not load a child when its parent is missing", async () => {
+  it("does not load a child when its parent is missing", async () => {
     let loadedChild = false;
     const found = await throughParent(Promise.resolve(null), () => {
       loadedChild = true;
@@ -37,7 +37,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     expect(loadedChild).toBe(false);
   });
 
-  test("loads a child when its parent is zero", async () => {
+  it("loads a child when its parent is zero", async () => {
     let loadedParent: number | null = null;
 
     const found = await throughParent(Promise.resolve(0), (parent) => {
@@ -49,13 +49,13 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     expect(loadedParent).toBe(0);
   });
 
-  test("returns null when the parent does not contain the child", async () => {
+  it("returns null when the parent does not contain the child", async () => {
     expect(
       await throughParent(Promise.resolve({ id: 1 }), () => null),
     ).toBeNull();
   });
 
-  test("runs the auth gate before loading the entity", async () => {
+  it("runs the auth gate before loading the entity", async () => {
     const calls: string[] = [];
     const blocked: Guard<[role: string]> = (_request, _handle) => {
       calls.push("auth");
@@ -76,7 +76,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     expect(calls).toEqual(["auth"]);
   });
 
-  test("does not load an owner entity for a lower role", async () => {
+  it("does not load an owner entity for a lower role", async () => {
     let loadCount = 0;
     const route = createEntityHandler<Params, { id: number }>((params) => {
       loadCount += 1;
@@ -96,7 +96,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     expect(loadCount).toBe(0);
   });
 
-  test("returns 404 without running the action when the entity is missing", async () => {
+  it("returns 404 without running the action when the entity is missing", async () => {
     let handled = false;
     const allow: Guard<[label: string]> = (_request, handle) =>
       Promise.resolve(handle("allowed"));
@@ -113,7 +113,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     expect(handled).toBe(false);
   });
 
-  test("loads an id route from its id param", async () => {
+  it("loads an id route from its id param", async () => {
     const allow: Guard<[]> = (_request, handle) => Promise.resolve(handle());
     const route = createIdEntityHandler((id) =>
       Promise.resolve({ id: id * 2 }),
@@ -124,7 +124,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     expect(await response.text()).toBe("12");
   });
 
-  test("passes the entity, auth values, request, and params to the action", async () => {
+  it("passes the entity, auth values, request, and params to the action", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();
     const route = createEntityHandler<Params, { id: number; name: string }>(

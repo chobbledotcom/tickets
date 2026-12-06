@@ -29,7 +29,7 @@ When(
 Then(
   "the old finished checkout is gone",
   async function (this: TicketsWorld): Promise<void> {
-    expect((await plantedCheckoutStates()).get("old-finished")).toBeUndefined();
+    expect((await plantedCheckoutStates()).get("old-finished")).toBe(undefined);
   },
 );
 

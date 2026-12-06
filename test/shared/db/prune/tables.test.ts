@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
 import { runDatabasePruning } from "#db/prune.ts";
@@ -40,14 +40,14 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("db > table pruning", { db: true }, () => {
-  test("reports a drained pruning run", async () => {
+  it("reports a drained pruning run", async () => {
     expect(await runDatabasePruning()).toEqual({
       checkpoint: null,
       fullBatch: false,
     });
   });
 
-  test("reports a full bounded batch when stale rows remain", async () => {
+  it("reports a full bounded batch when stale rows remain", async () => {
     const old = new Date(
       nowMs() - PRUNE_UNUSED_STRINGS_RETENTION_MS - 60_000,
     ).toISOString();
@@ -61,7 +61,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     );
   });
 
-  test("logs the exact total number of deleted rows", async () => {
+  it("logs the exact total number of deleted rows", async () => {
     setSuppressDebugLogs(false);
     const debugStub = stub(console, "debug");
     try {
@@ -84,7 +84,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneSumupCheckouts", () => {
-    test("deletes checkout metadata older than retention window", async () => {
+    it("deletes checkout metadata older than retention window", async () => {
       const old = new Date(
         nowMs() - PRUNE_SUMUP_RETENTION_MS - 60_000,
       ).toISOString();
@@ -95,7 +95,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await sumupCheckoutExists("idx_old")).toBe(false);
     });
 
-    test("keeps checkout metadata within retention window", async () => {
+    it("keeps checkout metadata within retention window", async () => {
       const recent = new Date(nowMs() - 1000).toISOString();
       await insertSumupCheckout("idx_recent", recent);
 
@@ -106,7 +106,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneUnusedStrings", () => {
-    test("deletes unused strings older than retention window", async () => {
+    it("deletes unused strings older than retention window", async () => {
       const old = new Date(
         nowMs() - PRUNE_UNUSED_STRINGS_RETENTION_MS - 60_000,
       ).toISOString();
@@ -117,7 +117,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await stringExists("string_old_unused")).toBe(false);
     });
 
-    test("keeps unused strings within retention window", async () => {
+    it("keeps unused strings within retention window", async () => {
       const recent = new Date(nowMs() - 1000).toISOString();
       await insertString("string_recent_unused", recent, 0);
 
@@ -126,7 +126,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await stringExists("string_recent_unused")).toBe(true);
     });
 
-    test("keeps referenced strings even when older than retention window", async () => {
+    it("keeps referenced strings even when older than retention window", async () => {
       const old = new Date(
         nowMs() - PRUNE_UNUSED_STRINGS_RETENTION_MS - 60_000,
       ).toISOString();
@@ -139,7 +139,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneSessions", () => {
-    test("deletes sessions whose expiry is past the retention window", async () => {
+    it("deletes sessions whose expiry is past the retention window", async () => {
       const expiredMs = nowMs() - PRUNE_SESSIONS_RETENTION_MS - 60_000;
       await createSession("stale-tok", "csrf-stale", expiredMs, null, 1);
 
@@ -151,7 +151,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       );
     });
 
-    test("keeps active sessions with future expiry", async () => {
+    it("keeps active sessions with future expiry", async () => {
       await createSession(
         "active-tok",
         "csrf-active",
@@ -169,7 +169,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       );
     });
 
-    test("keeps recently-expired sessions within retention grace", async () => {
+    it("keeps recently-expired sessions within retention grace", async () => {
       await createSession(
         "fresh-expired",
         "csrf-fresh-expired",
@@ -189,7 +189,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneLoginAttempts", () => {
-    test("deletes rows with lockouts past retention window", async () => {
+    it("deletes rows with lockouts past retention window", async () => {
       const ipHash = await insertLoginAttempt(
         "1.2.3.4",
         5,
@@ -202,7 +202,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await loginAttemptExists(ipHash)).toBe(false);
     });
 
-    test("keeps counter-only rows attempted within retention", async () => {
+    it("keeps counter-only rows attempted within retention", async () => {
       const ipHash = await insertLoginAttempt("5.6.7.8", 2, null, nowMs());
 
       await runDatabasePruning();
@@ -210,7 +210,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await loginAttemptExists(ipHash)).toBe(true);
     });
 
-    test("deletes counter-only rows untouched past retention", async () => {
+    it("deletes counter-only rows untouched past retention", async () => {
       const ipHash = await insertLoginAttempt(
         "21.22.23.24",
         2,
@@ -223,7 +223,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await loginAttemptExists(ipHash)).toBe(false);
     });
 
-    test("keeps rows with currently-active lockouts", async () => {
+    it("keeps rows with currently-active lockouts", async () => {
       const ipHash = await insertLoginAttempt(
         "9.10.11.12",
         5,
@@ -238,7 +238,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneTokenAttempts", () => {
-    test("deletes rows untouched past the retention window", async () => {
+    it("deletes rows untouched past the retention window", async () => {
       const stale = nowMs() - PRUNE_TOKENS_RETENTION_MS - 60_000;
       const ipHash = await insertTokenAttempt("13.14.15.16", null, stale);
 
@@ -247,7 +247,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await tokenAttemptExists(ipHash)).toBe(false);
     });
 
-    test("keeps rows with a recent last_attempt", async () => {
+    it("keeps rows with a recent last_attempt", async () => {
       const ipHash = await insertTokenAttempt("17.18.19.20", null, nowMs());
 
       await runDatabasePruning();
@@ -255,7 +255,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await tokenAttemptExists(ipHash)).toBe(true);
     });
 
-    test("deletes stale rows even when a lockout is still active", async () => {
+    it("deletes stale rows even when a lockout is still active", async () => {
       const stale = nowMs() - PRUNE_TOKENS_RETENTION_MS - 60_000;
       const ipHash = await insertTokenAttempt(
         "21.22.23.24",
@@ -270,7 +270,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneContacts", () => {
-    test("deletes subscribed rows older than the retention window", async () => {
+    it("deletes subscribed rows older than the retention window", async () => {
       const stale = nowMs() - PRUNE_CONTACTS_RETENTION_MS - 60_000;
       await insertContactPreference("contact_old", 0, stale);
 
@@ -279,7 +279,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await contactPreferenceExists("contact_old")).toBe(false);
     });
 
-    test("keeps subscribed rows within the retention window", async () => {
+    it("keeps subscribed rows within the retention window", async () => {
       await insertContactPreference("contact_recent", 0, nowMs());
 
       await runDatabasePruning();
@@ -287,7 +287,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await contactPreferenceExists("contact_recent")).toBe(true);
     });
 
-    test("keeps unsubscribed rows older than the retention window", async () => {
+    it("keeps unsubscribed rows older than the retention window", async () => {
       const stale = nowMs() - PRUNE_CONTACTS_RETENTION_MS - 60_000;
       await insertContactPreference("contact_opt_out", 1, stale);
 
@@ -298,7 +298,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneOrphanAttendees", () => {
-    test("keeps old orphans while automatic purging is off", async () => {
+    it("keeps old orphans while automatic purging is off", async () => {
       await settings.update.autoPurgeOrphans(false);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
@@ -307,7 +307,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    test("deletes orphans older than the configured retention", async () => {
+    it("deletes orphans older than the configured retention", async () => {
       await settings.update.orphanPurgeRetention("182");
       const id = await insertOrphanAttendee(oldOrphanIso());
 
@@ -316,7 +316,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(false);
     });
 
-    test("keeps orphans newer than the configured retention", async () => {
+    it("keeps orphans newer than the configured retention", async () => {
       await settings.update.orphanPurgeRetention("1825");
       const id = await insertOrphanAttendee(oldOrphanIso());
 
@@ -325,7 +325,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    test("keeps an orphan whose payment is still being worked on", async () => {
+    it("keeps an orphan whose payment is still being worked on", async () => {
       await settings.update.orphanPurgeRetention("182");
       const id = await insertOrphanAttendee(oldOrphanIso());
       await insertClaimedPayment("ps-orphan-held", oldOrphanIso(), id);
@@ -341,7 +341,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneProcessedScanOperations", () => {
-    test("deletes rows past the retention window", async () => {
+    it("deletes rows past the retention window", async () => {
       const stale = new Date(
         nowMs() - PRUNE_SCAN_OPERATIONS_RETENTION_MS - 60_000,
       ).toISOString();
@@ -352,7 +352,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
       expect(await scanOperationExists("stale-delivery")).toBe(false);
     });
 
-    test("keeps a delivery whose retry window is still open", async () => {
+    it("keeps a delivery whose retry window is still open", async () => {
       await insertScanOperation(
         "fresh-delivery",
         new Date(nowMs()).toISOString(),

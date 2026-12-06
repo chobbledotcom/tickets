@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { encryptBytes } from "#crypto/encryption.ts";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
@@ -96,7 +96,7 @@ describeWithEnv(
     }): Promise<Response> =>
       fetchPath(await signUrl(setup.listingId, setup.attendeeId));
 
-    test("returns 404 when storage is not enabled", async () => {
+    it("returns 404 when storage is not enabled", async () => {
       await withStorageDisabled(async () => {
         const { listingId, attendeeId } = await setupAttachment();
         const path = await signUrl(listingId, attendeeId);
@@ -109,7 +109,7 @@ describeWithEnv(
     const withStorage = <T>(fn: () => T): T =>
       runWithStorageConfig(TEST_STORAGE_ZONE, fn);
 
-    test("returns 403 when query params are missing", async () => {
+    it("returns 403 when query params are missing", async () => {
       await withStorage(async () => {
         const response = await handleRequest(mockRequest("/attachment/1"));
         expect(response.status).toBe(403);
@@ -117,7 +117,7 @@ describeWithEnv(
       });
     });
 
-    test("returns 403 when attendee ID is not a number", async () => {
+    it("returns 403 when attendee ID is not a number", async () => {
       await withStorage(async () => {
         const response = await handleRequest(
           mockRequest("/attachment/1?a=abc&exp=123&sig=test"),
@@ -126,7 +126,7 @@ describeWithEnv(
       });
     });
 
-    test("returns 403 when the attendee ID is written in hex", async () => {
+    it("returns 403 when the attendee ID is written in hex", async () => {
       const { listingId, attendeeId } = await setupAttachment();
       const path = (await signUrl(listingId, attendeeId)).replace(
         `a=${attendeeId}`,
@@ -135,7 +135,7 @@ describeWithEnv(
       expect((await fetchPath(path)).status).toBe(403);
     });
 
-    test("returns 403 when signature is invalid", async () => {
+    it("returns 403 when signature is invalid", async () => {
       await withStorage(async () => {
         const { listingId, attendeeId } = await setupAttachment();
         const response = await handleRequest(
@@ -147,7 +147,7 @@ describeWithEnv(
       });
     });
 
-    test("returns 404 when listing has no attachment", async () => {
+    it("returns 404 when listing has no attachment", async () => {
       await withStorage(async () => {
         const { listing, attendee } = await createTestAttendeeWithToken(
           "No Attach",
@@ -159,7 +159,7 @@ describeWithEnv(
       });
     });
 
-    test("returns 403 when attendee does not belong to listing", async () => {
+    it("returns 403 when attendee does not belong to listing", async () => {
       await withStorage(async () => {
         const { listingId } = await setupAttachment();
         // Create a second attendee on a different listing
@@ -174,7 +174,7 @@ describeWithEnv(
       });
     });
 
-    test("returns 403 when the booking line is marked no-quantity", async () => {
+    it("returns 403 when the booking line is marked no-quantity", async () => {
       await withStorage(async () => {
         const { listingId, attendeeId } = await setupAttachment();
         // A still-valid signed URL must stop working once the line is a
@@ -188,7 +188,7 @@ describeWithEnv(
       });
     });
 
-    test("serves decrypted file with correct Content-Type and Content-Disposition", async () => {
+    it("serves decrypted file with correct Content-Type and Content-Disposition", async () => {
       const { listingId, attendeeId } = await setupAttachment();
       const path = await signUrl(listingId, attendeeId);
       const fileContent = new TextEncoder().encode("hello pdf content");
@@ -283,7 +283,7 @@ describeWithEnv(
       contains,
       equals,
     } of sanitizationCases) {
-      test(`sanitizes attachment filename: ${label}`, async () => {
+      it(`sanitizes attachment filename: ${label}`, async () => {
         const setup = await setupAttachmentWithName(name);
         const response = await fetchAttachment(setup);
         expect(response.status).toBe(200);
@@ -300,7 +300,7 @@ describeWithEnv(
       });
     }
 
-    test("increments attachment_downloads counter", async () => {
+    it("increments attachment_downloads counter", async () => {
       const setup = await setupAttachment();
       const before = await getAttendeeRaw(setup.attendeeId);
       expect(before!.attachment_downloads).toBe(0);
@@ -311,7 +311,7 @@ describeWithEnv(
       expect(after!.attachment_downloads).toBe(1);
     });
 
-    test("returns 404 when CDN download fails", async () => {
+    it("returns 404 when CDN download fails", async () => {
       const { listingId, attendeeId } = await setupAttachment();
       const path = await signUrl(listingId, attendeeId);
 
@@ -331,7 +331,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps a signed download out of every shared cache", async () => {
+    it("keeps a signed download out of every shared cache", async () => {
       const setup = await setupAttachment();
       const response = await fetchAttachment(setup);
       expect(response.headers.get("cache-control")).toBe("private, no-store");

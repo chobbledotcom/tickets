@@ -14,7 +14,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
 import { withMessageGroups } from "#i18n";
@@ -39,7 +39,7 @@ import { setupStripe } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 
 describePublicApi(() => {
-  test("the booking API refuses min-1, max+1, and fewer places than the minimum", async () => {
+  it("the booking API refuses min-1, max+1, and fewer places than the minimum", async () => {
     // Below the minimum, above the maximum: the two stored per-listing facts.
     const { listing, response, body } = await createAndBook(
       { maxAttendees: 10, maxQuantity: 5, minQuantity: 3, unitPrice: 0 },
@@ -74,7 +74,7 @@ describePublicApi(() => {
     expect((await getAttendeesRaw(scarce.id)).length).toBe(1);
   });
 
-  test("the package API refuses min-1, max+1, and fewer places than the minimum", async () => {
+  it("the package API refuses min-1, max+1, and fewer places than the minimum", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Refusal Kit",
@@ -118,7 +118,7 @@ describePublicApi(() => {
 });
 
 describeWithEnv("Quantity refusal table", { db: true }, () => {
-  test("the QR checkout skip refuses min-1 and max+1, and leaves capacity to the webhook", async () => {
+  it("the QR checkout skip refuses min-1 and max+1, and leaves capacity to the webhook", async () => {
     // The drain booking below goes through the booking API, so the site
     // needs it on; the QR scan itself reads no API setting.
     await settings.update.showPublicApi(true);
@@ -167,7 +167,7 @@ describeWithEnv("Quantity refusal table", { db: true }, () => {
     );
   });
 
-  test("the payment webhook refuses min-1 and max+1, and leaves capacity to booking creation", async () => {
+  it("the payment webhook refuses min-1 and max+1, and leaves capacity to booking creation", async () => {
     await setupStripe();
     const listing = await createListingWithStoredQuantities(
       { maxAttendees: 10, name: "Last Stop", unitPrice: 500 },

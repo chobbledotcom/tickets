@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -51,7 +51,7 @@ describeWithEnv(
   "db > attendees > getListingRemainingForRange",
   { db: true, triggers: true },
   () => {
-    test("empty list yields an empty map", async () => {
+    it("empty list yields an empty map", async () => {
       const map = await getListingRemainingForRange([], null);
       expect(map.size).toBe(0);
     });
@@ -96,7 +96,7 @@ describeWithEnv(
       name,
       stored,
     } of standardCases) {
-      test(name, async () => {
+      it(name, async () => {
         const listing = await createTestListing({ maxAttendees: cap });
         for (const quantity of booked) {
           await bookAttendee(listing, { quantity });
@@ -111,7 +111,7 @@ describeWithEnv(
       });
     }
 
-    test("standard listing: a capped group can shrink remaining", async () => {
+    it("standard listing: a capped group can shrink remaining", async () => {
       const { members } = await groupWithMembers({ cap: 2, count: 2 });
       const [listing, sibling] = members;
       await bookAttendee(sibling!, { quantity: 1 });
@@ -119,7 +119,7 @@ describeWithEnv(
       expect(await remaining(listing!.id, null)).toBe(1);
     });
 
-    test("standard listing: an uncapped group never limits remaining", async () => {
+    it("standard listing: an uncapped group never limits remaining", async () => {
       const { members } = await groupWithMembers({
         cap: 0,
         count: 1,
@@ -159,7 +159,7 @@ describeWithEnv(
         queries: [{ date: "2026-05-01", durationDays: 3, left: 1 }],
       },
     ]) {
-      test(name, async () => {
+      it(name, async () => {
         const listing = await dailyListingBooked({
           booked: [{ day, quantity: booked }],
           maxAttendees: cap,
@@ -170,7 +170,7 @@ describeWithEnv(
       });
     }
 
-    test("daily listing: overbooked day exposes the negative overage", async () => {
+    it("daily listing: overbooked day exposes the negative overage", async () => {
       const listing = await dailyListingBooked({
         booked: [{ day: "2026-02-10", quantity: 2 }],
         maxAttendees: 3,
@@ -179,7 +179,7 @@ describeWithEnv(
       expect(await remaining(listing.id, "2026-02-10")).toBe(-1);
     });
 
-    test("daily listing: a capped group shrinks the day it is full", async () => {
+    it("daily listing: a capped group shrinks the day it is full", async () => {
       const { members } = await groupWithMembers({
         cap: 2,
         count: 2,
@@ -219,7 +219,7 @@ describeWithEnv(
       },
     ];
     for (const { bookings, cap, left, name } of dailyMemberCases) {
-      test(name, async () => {
+      it(name, async () => {
         const listing = await dailyMemberOfGroup(cap, 5);
         for (const quantity of bookings) {
           await bookAttendee(listing, { date: "2026-05-02", quantity });
@@ -228,12 +228,12 @@ describeWithEnv(
       });
     }
 
-    test("standard listings with a date skip daily-loop capacity rules", async () => {
+    it("standard listings with a date skip daily-loop capacity rules", async () => {
       const listing = await createTestListing({ maxAttendees: 8 });
       expect(await remaining(listing.id, "2026-02-10")).toBe(8);
     });
 
-    test("resolves several listings in one call", async () => {
+    it("resolves several listings in one call", async () => {
       const standard = await createTestListing({ maxAttendees: 5 });
       const daily = await createDailyTestListing({ maxAttendees: 3 });
       await bookAttendee(daily, { date: "2026-02-10", quantity: 1 });
@@ -247,7 +247,7 @@ describeWithEnv(
       ]);
     });
 
-    test("stays within a constant query budget for a large catalogue", async () => {
+    it("stays within a constant query budget for a large catalogue", async () => {
       // More daily listings than the N+1 read guard threshold (25): a per-listing
       // fan-out would run the same overlap read once each and trip the guard.
       const listings = await createListings({

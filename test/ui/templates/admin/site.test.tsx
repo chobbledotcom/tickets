@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, it as test } from "@std/testing/bdd";
+import { beforeAll, it } from "@std/testing/bdd";
 import {
   adminSiteContactPage,
   adminSiteHomePage,
@@ -17,7 +17,7 @@ import { enableFeature } from "#test-utils/settings.ts";
 describeWithEnv("site editor pages", { db: true }, () => {
   beforeAll(setupAdminPageTest);
 
-  test("the home page shows both boxes carrying the stored values", () => {
+  it("the home page shows both boxes carrying the stored values", () => {
     const html = adminSiteHomePage(OWNER_SESSION, "My site", "Welcome!");
     expectIncludesAll(html, [
       'value="My site"',
@@ -29,7 +29,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assert(!html.includes("Show reviews"));
   });
 
-  test("every site editor page links its guide chapter", () => {
+  it("every site editor page links its guide chapter", () => {
     const pages = [
       adminSiteHomePage(OWNER_SESSION, "", ""),
       adminSiteContactPage(OWNER_SESSION, "", {
@@ -47,7 +47,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     }
   });
 
-  test("the contact page shows its text box, its toggle, and the spam note", () => {
+  it("the contact page shows its text box, its toggle, and the spam note", () => {
     const html = adminSiteContactPage(OWNER_SESSION, "Email us", {
       botpoisonEnabled: false,
       enabled: false,
@@ -75,7 +75,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     ]);
   });
 
-  test("the contact page names Botpoison when it is active", () => {
+  it("the contact page names Botpoison when it is active", () => {
     const html = adminSiteContactPage(OWNER_SESSION, "", {
       botpoisonEnabled: true,
       enabled: false,
@@ -85,7 +85,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assert(!html.includes("without a spam check"));
   });
 
-  test("the contact page asks for a business email when none is set", () => {
+  it("the contact page asks for a business email when none is set", () => {
     const html = adminSiteContactPage(OWNER_SESSION, "", {
       botpoisonEnabled: false,
       enabled: false,
@@ -94,7 +94,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assertStringIncludes(html, "to receive contact form messages");
   });
 
-  test("the order page greys the intro until the order page is on", () => {
+  it("the order page greys the intro until the order page is on", () => {
     const off = adminSiteOrderPage(OWNER_SESSION, "Before you book, note:", {
       enabled: false,
       listingCount: 2,
@@ -123,7 +123,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assert(!inputNamed(on, "orderIntroText").includes("disabled"));
   });
 
-  test("the order page counts the listings it will show", () => {
+  it("the order page counts the listings it will show", () => {
     const two = adminSiteOrderPage(OWNER_SESSION, "", {
       enabled: false,
       listingCount: 2,
@@ -136,7 +136,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assertStringIncludes(one, "1 listing will be shown on the order page.");
   });
 
-  test("the order page warns when no listing can appear yet", () => {
+  it("the order page warns when no listing can appear yet", () => {
     const html = adminSiteOrderPage(OWNER_SESSION, "", {
       enabled: false,
       listingCount: 0,
@@ -149,7 +149,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assert(!html.includes("will be shown on the order page"));
   });
 
-  test("each editor opens the Site nav section with its landing link lit", async () => {
+  it("each editor opens the Site nav section with its landing link lit", async () => {
     await enableFeature("site");
     for (const html of [
       adminSiteHomePage(OWNER_SESSION, "", ""),

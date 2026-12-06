@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { squareApi } from "#shared/square/api.ts";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
@@ -22,7 +22,7 @@ const completedOrder = (id: string, metadata: Record<string, string>) =>
 describe("square provider order ownership", () => {
   const debug = setupSquareProviderSuite();
 
-  test("returns null when an order carries no app metadata", async () => {
+  it("returns null when an order carries no app metadata", async () => {
     await withMocks(
       () =>
         stub(squareApi, "readOrder", () =>
@@ -39,7 +39,7 @@ describe("square provider order ownership", () => {
     );
   });
 
-  test("says which reason it refused a half-filled order for", async () => {
+  it("says which reason it refused a half-filled order for", async () => {
     // An order carrying our marker but not the fields it needs is a different
     // fault from a till sale, and the operator reading the log has to be able
     // to tell them apart.
@@ -61,7 +61,7 @@ describe("square provider order ownership", () => {
     );
   });
 
-  test("acknowledges a completed foreign order with a common metadata field", async () => {
+  it("acknowledges a completed foreign order with a common metadata field", async () => {
     await withMocks(
       () =>
         stub(squareApi, "readOrder", () =>
@@ -110,7 +110,7 @@ describe("square provider order ownership", () => {
       },
     ],
   ] as const) {
-    test(`keeps this site's ${name} price proof retryable`, async () => {
+    it(`keeps this site's ${name} price proof retryable`, async () => {
       await withMocks(
         () =>
           stub(squareApi, "readOrder", () =>

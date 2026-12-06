@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MANUAL_ATTENDEE_CHARGE,
   MANUAL_ATTENDEE_PAYMENT,
@@ -18,14 +18,14 @@ import { testWithSetting } from "#test-utils/settings.ts";
 describe("ledger entry forms", () => {
   // The expected bounds and flags are written out here so a changed form
   // definition fails this test instead of moving the expectation along.
-  test("serves the amount and date boxes as required, with a zero floor", () => {
+  it("serves the amount and date boxes as required, with a zero floor", () => {
     const html = ledgerEntryForm.render();
     const amount = inputNamed(html, "amount");
     expectIncludesAll(amount, ['min="0"', "required"]);
     assertStringIncludes(inputNamed(html, "occurredAt"), "required");
   });
 
-  test("preselects the posted entry type when redisplaying the add form", () => {
+  it("preselects the posted entry type when redisplaying the add form", () => {
     const options: LedgerEntryAddOption[] = [
       {
         hint: "Money received",
@@ -62,7 +62,7 @@ describe("ledger entry forms", () => {
     ]);
   });
 
-  test("uses the dynamic option schema to reject a type from another account", () => {
+  it("uses the dynamic option schema to reject a type from another account", () => {
     const options: LedgerEntryAddOption[] = [
       {
         hint: "Money received",
@@ -105,7 +105,7 @@ describe("ledger entry forms", () => {
     },
   );
 
-  test("returns the catalog error for an invalid amount", () => {
+  it("returns the catalog error for an invalid amount", () => {
     expect(
       ledgerEntryForm.validate(
         new FormParams({
@@ -116,7 +116,7 @@ describe("ledger entry forms", () => {
     ).toEqual({ error: "Enter a valid amount.", valid: false });
   });
 
-  test("returns the catalog error for an invalid date and time", () => {
+  it("returns the catalog error for an invalid date and time", () => {
     expect(
       ledgerEntryForm.validate(
         new FormParams({ amount: "12.34", occurredAt: "not-a-date" }),

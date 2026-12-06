@@ -1,7 +1,7 @@
 /** The resume's one read: every anchor row for a payment, and nothing else. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadAnchorRowWork } from "#db/payment-anchor/held-work.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { reserveSession } from "#db/processed-payments.ts";
@@ -12,7 +12,7 @@ import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
 
 describeWithEnv("db > payment anchor > held work", { db: true }, () => {
-  test("reads only the payment's anchor rows, never the session's own", async () => {
+  it("reads only the payment's anchor rows, never the session's own", async () => {
     const { anchor, attendeeId, payment } = await bookAnchoredAttendee(
       "pi_held_work",
       { email: "held@example.com", name: "Held Work" },
@@ -36,7 +36,7 @@ describeWithEnv("db > payment anchor > held work", { db: true }, () => {
     expect(rows[0]!.refundStateName).toBeNull();
   });
 
-  test("answers empty for a payment nothing anchors", async () => {
+  it("answers empty for a payment nothing anchors", async () => {
     expect(
       await loadAnchorRowWork(taggedPaymentReference("pi_nothing_anchored")),
     ).toEqual([]);

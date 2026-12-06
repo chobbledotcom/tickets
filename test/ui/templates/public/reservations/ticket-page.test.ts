@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttributeWithOptions } from "#db/attributes.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -53,7 +53,7 @@ describe("ticketPage — packages", () => {
     }),
   ];
 
-  test("uses group header details before the single listing details", () => {
+  it("uses group header details before the single listing details", () => {
     const html = ticketPage({
       attributesByListing: new Map([
         [1, [attributeWithOptions(3, "Format", "Outdoor")]],
@@ -92,7 +92,7 @@ describe("ticketPage — packages", () => {
     ]);
   });
 
-  test("keeps an intentionally empty group description", () => {
+  it("keeps an intentionally empty group description", () => {
     const html = ticketPage({
       groupDescription: "",
       groupName: "Group heading",
@@ -104,7 +104,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes("Listing description"));
   });
 
-  test("keeps an intentionally empty group name", () => {
+  it("keeps an intentionally empty group name", () => {
     const html = ticketPage({
       groupName: "",
       listings: [ticketListing({ name: "Listing heading" })],
@@ -114,7 +114,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes("<h1>Listing heading</h1>"));
   });
 
-  test("hides the header and marks the layout in iframe mode", async () => {
+  it("hides the header and marks the layout in iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       const html = ticketPage({
@@ -130,7 +130,7 @@ describe("ticketPage — packages", () => {
     });
   });
 
-  test("hides quantity when exactly one open listing allows one ticket", () => {
+  it("hides quantity when exactly one open listing allows one ticket", () => {
     const html = ticketPage({
       listings: [
         ticketListing({ id: 1, maxQuantity: 1, name: "Available" }),
@@ -142,7 +142,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes('class="ticket-listings"'));
   });
 
-  test("groups two open one-ticket listings", () => {
+  it("groups two open one-ticket listings", () => {
     const html = ticketPage({
       listings: [
         ticketListing({ id: 1, maxQuantity: 1, name: "First" }),
@@ -156,7 +156,7 @@ describe("ticketPage — packages", () => {
     );
   });
 
-  test("shows all sold out message when every listing is sold out", () => {
+  it("shows all sold out message when every listing is sold out", () => {
     const listings = [
       ticketListing({
         attendeeCount: 100,
@@ -172,7 +172,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes("Choose items</button>"));
   });
 
-  test("renders a package quantity selector and member rows with fixed quantities", () => {
+  it("renders a package quantity selector and member rows with fixed quantities", () => {
     const listings = tentAndChairListings();
     const html = ticketPage({
       groupName: "Camp Kit",
@@ -195,7 +195,7 @@ describe("ticketPage — packages", () => {
     "ticketPage — a package description's image reference",
     { db: true },
     () => {
-      test("resolves a package description's img#id reference to the image's uid URL", async () => {
+      it("resolves a package description's img#id reference to the image's uid URL", async () => {
         const kit = await makeImage("Kit");
         const kits = (description: string) => [
           pagePackage(5, [1, 2], {
@@ -226,7 +226,7 @@ describe("ticketPage — packages", () => {
     },
   );
 
-  test("limits package day counts to the days its required child supports", () => {
+  it("limits package day counts to the days its required child supports", () => {
     const parentA = ticketListing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -263,7 +263,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes('<option value="2">2 days'));
   });
 
-  test("restores the submitted package quantity after a validation error", async () => {
+  it("restores the submitted package quantity after a validation error", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams({ packageQuantity5: "3" }));
       const listings = [
@@ -284,7 +284,7 @@ describe("ticketPage — packages", () => {
     });
   });
 
-  test("caps the package selector by the shared pool, defaulting a missing member quantity to 1", () => {
+  it("caps the package selector by the shared pool, defaulting a missing member quantity to 1", () => {
     const listings = bigAndSmallListings();
     const html = ticketPage({
       groupName: "Pool Pkg",
@@ -301,7 +301,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes('<option value="2"'));
   });
 
-  test("renders a package as sold out when its cap is zero", () => {
+  it("renders a package as sold out when its cap is zero", () => {
     const listings = [
       ticketListing({
         id: 1,
@@ -329,7 +329,7 @@ describe("ticketPage — packages", () => {
     assertStringIncludes(html, "Sorry, all listings are sold out.");
   });
 
-  test("keeps a standalone parent's child selector when its package is sold out", () => {
+  it("keeps a standalone parent's child selector when its package is sold out", () => {
     const parent = ticketListing({
       attendeeCount: 0,
       id: 1,
@@ -367,7 +367,7 @@ describe("ticketPage — packages", () => {
     ]);
   });
 
-  test("caps the package by a SECOND capped group the members share", () => {
+  it("caps the package by a SECOND capped group the members share", () => {
     const listings = bigAndSmallListings();
     const html = ticketPage({
       groupName: "Shared Pool Pkg",
@@ -387,7 +387,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes('<option value="2"'));
   });
 
-  test("hides member rows when the package hides its listings", () => {
+  it("hides member rows when the package hides its listings", () => {
     const listings = [
       ticketListing({
         id: 1,
@@ -405,7 +405,7 @@ describe("ticketPage — packages", () => {
     assert(!html.includes("SecretItem"));
   });
 
-  test("renders attributes on package member rows", () => {
+  it("renders attributes on package member rows", () => {
     const listings = bigAndSmallListings();
     const html = ticketPage({
       attributesByListing: new Map([
@@ -419,7 +419,7 @@ describe("ticketPage — packages", () => {
     expectIncludesAll(html, ["Format", "Outdoor"]);
   });
 
-  test("renders attributes on package sections alongside standalone rows", () => {
+  it("renders attributes on package sections alongside standalone rows", () => {
     const listings = bigAndSmallListings();
     const html = ticketPage({
       attributesByListing: new Map([

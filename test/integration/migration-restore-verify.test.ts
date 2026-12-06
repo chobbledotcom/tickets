@@ -4,7 +4,7 @@
  * a restore case (see helpers.ts for the sharded restore/chain suites).
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
@@ -53,7 +53,7 @@ describeWithEnv(
   "db > migration verify behaviour",
   { db: true, triggers: true },
   () => {
-    test("every additive migration is covered by a restore case", () => {
+    it("every additive migration is covered by a restore case", () => {
       // Guards against a future migration slipping through with no restore test.
       // The non-additive migrations excluded here are: the baseline reconcile, the
       // events→listings rename, the transfers time-int rebuild, the transfers
@@ -94,7 +94,7 @@ describeWithEnv(
       expect(additiveMigrations.length).toBe(MIGRATIONS.length - 30);
     });
 
-    test("restores triggers attached to a dropped table", async () => {
+    it("restores triggers attached to a dropped table", async () => {
       await getDb().execute(
         sql`CREATE TABLE restore_trigger_source (id INTEGER PRIMARY KEY)`,
       );
@@ -122,7 +122,7 @@ describeWithEnv(
       expect(await tableRowCount("restore_trigger_log")).toBe(1);
     });
 
-    test("verify reads the live schema from the primary, not a replica", async () => {
+    it("verify reads the live schema from the primary, not a replica", async () => {
       // A replica can lag behind the DDL a migration just committed, so verify()
       // must read its own writes from the primary or it reports a freshly-created
       // table as missing. libsql routes "write"-mode batches to the primary and
@@ -146,7 +146,7 @@ describeWithEnv(
       }
     });
 
-    test("a fully-migrated database satisfies every migration's verify()", async () => {
+    it("a fully-migrated database satisfies every migration's verify()", async () => {
       let verified = 0;
       for (const migration of MIGRATIONS) {
         await migration.verify();
@@ -155,7 +155,7 @@ describeWithEnv(
       expect(verified).toBe(MIGRATIONS.length);
     });
 
-    test("narrowed verify fails only for the owning migration", async () => {
+    it("narrowed verify fails only for the owning migration", async () => {
       // Drop an index owned solely by the activity-log-index migration.
       await getDb().execute(
         sql`DROP INDEX IF EXISTS idx_activity_log_listing_id`,
@@ -170,14 +170,14 @@ describeWithEnv(
       await migrationById("2026-06-12_sumup_checkouts").verify();
     });
 
-    test("verify names the missing object", async () => {
+    it("verify names the missing object", async () => {
       await getDb().execute(sql`DROP TABLE IF EXISTS attendee_statuses`);
       await expect(
         migrationById("2026-06-14_attendee_statuses").verify(),
       ).rejects.toThrow("missing table attendee_statuses");
     });
 
-    test("the slot-index verify demands the widened columns, not bare existence", async () => {
+    it("the slot-index verify demands the widened columns, not bare existence", async () => {
       // The widening migrations recreate the slot index under its OLD name, so a
       // name-existence check cannot tell a landed widening from a stale pre-drop
       // definition that somehow survived. Simulate that survivor: same name,
@@ -207,7 +207,7 @@ describeWithEnv(
       expect(await indexExists(slotIndex)).toBe(true);
     });
 
-    test("schema assertions use context-specific missing table and column messages", () => {
+    it("schema assertions use context-specific missing table and column messages", () => {
       const live = { tables: new Map([["legacy", new Set(["id"])]]) };
 
       expect(() =>
@@ -228,13 +228,13 @@ describeWithEnv(
       );
     });
 
-    test("schema column selection rejects unknown tables", () => {
+    it("schema column selection rejects unknown tables", () => {
       expect(() =>
         currentSchemaColumnsPresentIn("missing_schema_table", new Set()),
       ).toThrow("Unknown schema table missing_schema_table");
     });
 
-    test("runMigration ignores idempotent duplicate errors but rethrows real ones", async () => {
+    it("runMigration ignores idempotent duplicate errors but rethrows real ones", async () => {
       await runMigration(sql`CREATE TABLE duplicate_probe (id TEXT)`);
       await runMigration(sql`CREATE TABLE duplicate_probe (id TEXT)`);
 
@@ -243,19 +243,19 @@ describeWithEnv(
       ).rejects.toThrow("missing_probe_table");
     });
 
-    test("verify names legacy tables that should be absent", async () => {
+    it("verify names legacy tables that should be absent", async () => {
       await getDb().execute(sql`CREATE TABLE events (id TEXT)`);
       await expect(
         migrationById("2026-06-14_rename_events_to_listings").verify(),
       ).rejects.toThrow("legacy table events still present");
     });
 
-    test("tableRowCount returns the count for populated tables", async () => {
+    it("tableRowCount returns the count for populated tables", async () => {
       await seedSentinelListing();
       expect(await tableRowCount("listings")).toBeGreaterThan(0);
     });
 
-    test("a migration's verify names a missing trigger it owns", async () => {
+    it("a migration's verify names a missing trigger it owns", async () => {
       await getDb().execute(
         sql`DROP TRIGGER IF EXISTS trg_listing_attendees_aggregates_insert`,
       );
@@ -266,7 +266,7 @@ describeWithEnv(
       );
     });
 
-    test("the baseline schema verify names a missing trigger", async () => {
+    it("the baseline schema verify names a missing trigger", async () => {
       // The baseline reconcile verifies the whole schema, triggers included.
       await getDb().execute(
         sql`DROP TRIGGER IF EXISTS trg_listing_attendees_aggregates_delete`,
@@ -282,14 +282,14 @@ describeWithEnv(
       const rename = () =>
         migrationById("2026-06-14_rename_events_to_listings");
 
-      test("rejects while legacy event tables are still present", async () => {
+      it("rejects while legacy event tables are still present", async () => {
         await downgradeListingDomainToLegacyNames();
         await expect(rename().verify()).rejects.toThrow(
           "Migration verification failed",
         );
       });
 
-      test("resolves after up() renames everything to listing", async () => {
+      it("resolves after up() renames everything to listing", async () => {
         await downgradeListingDomainToLegacyNames();
         await rename().up();
         await rename().verify();
@@ -301,14 +301,14 @@ describeWithEnv(
       const overlapIdx = () =>
         migrationById("2026-06-13_event_attendees_overlap_index");
 
-      test("up() is a no-op when legacy 'events' table exists", async () => {
+      it("up() is a no-op when legacy 'events' table exists", async () => {
         await downgradeListingDomainToLegacyNames();
         // Must not throw (would fail with "no such table: main.listings" before fix)
         await overlapIdx().up();
         expect(await tableNames()).toEqual(["events"]);
       });
 
-      test("verify() passes when legacy 'events' table exists", async () => {
+      it("verify() passes when legacy 'events' table exists", async () => {
         await downgradeListingDomainToLegacyNames();
         // Defers to rename migration — nothing to verify yet
         await expect(overlapIdx().verify()).resolves.toBe(undefined);

@@ -6,14 +6,14 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the site page's page", { db: true }, () => {
-  test("opens on the edit form for the page named in the path", async () => {
+  it("opens on the edit form for the page named in the path", async () => {
     const page = await createTestSitePage("about", { name: "About us" });
 
     const response = await adminGet(`/admin/site/pages/${page.id}`);
@@ -27,7 +27,7 @@ describeWithEnv("the site page's page", { db: true }, () => {
     ]);
   });
 
-  test("titles the page with the page's own name", async () => {
+  it("titles the page with the page's own name", async () => {
     const page = await createTestSitePage("contact", { name: "Find us" });
 
     const html = await (await adminGet(`/admin/site/pages/${page.id}`)).text();
@@ -35,7 +35,7 @@ describeWithEnv("the site page's page", { db: true }, () => {
     assertStringIncludes(html, "<h1>Find us</h1>");
   });
 
-  test("carries the contents manager as its own tab", async () => {
+  it("carries the contents manager as its own tab", async () => {
     // A site page is built from items, so the manager sits beside Edit rather
     // than inside it.
     const page = await createTestSitePage("home", { name: "Home" });
@@ -47,7 +47,7 @@ describeWithEnv("the site page's page", { db: true }, () => {
     expect(response.status).toBe(200);
   });
 
-  test("offers deleting the page on its actions tab", async () => {
+  it("offers deleting the page on its actions tab", async () => {
     const page = await createTestSitePage("spare", { name: "Spare" });
 
     const response = await adminGet(`/admin/site/pages/${page.id}/actions`);

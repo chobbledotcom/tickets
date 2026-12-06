@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryAll } from "#db/client.ts";
 import {
@@ -69,7 +69,7 @@ const seedSmallChangedToLarge = async () => {
 };
 
 describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
-  test("records every question the listing asked, answered or blank", async () => {
+  it("records every question the listing asked, answered or blank", async () => {
     const { attendee, book, notes, size, small } = await seedBooking();
     await book({ answerIds: [small.id] });
 
@@ -95,7 +95,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     ]);
   });
 
-  test("records the questions of a booking that gave no answers", async () => {
+  it("records the questions of a booking that gave no answers", async () => {
     const { attendee, book, notes, size } = await seedBooking();
     await book({ answerIds: [] });
 
@@ -105,7 +105,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     ]);
   });
 
-  test("records an assign-all question and skips one the listing does not ask", async () => {
+  it("records an assign-all question and skips one the listing does not ask", async () => {
     const { attendee, book, notes, size } = await seedBooking();
     const everyone = await createQuestion("Everyone?", {
       answerLevel: "booking",
@@ -122,7 +122,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     ]);
   });
 
-  test("skips a choice question with no active answer, because the form hides it", async () => {
+  it("skips a choice question with no active answer, because the form hides it", async () => {
     const { attendee, book, listing, notes, size } = await seedBooking();
     const retired = await createQuestion("Retired?");
     await addAnswer(retired.id, 0, "Gone", { active: false });
@@ -132,7 +132,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     expect(await recordedQuestionIds(attendee.id)).toEqual([size.id, notes.id]);
   });
 
-  test("keeps the first record when the booking saves again", async () => {
+  it("keeps the first record when the booking saves again", async () => {
     const { attendee, book, large, size, small } = await seedBooking();
     await book({ answerIds: [small.id] });
     await book({ answerIds: [large.id] });
@@ -143,7 +143,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     });
   });
 
-  test("an admin edit changes the answer but not the record", async () => {
+  it("an admin edit changes the answer but not the record", async () => {
     const { attendee } = await seedSmallChangedToLarge();
 
     const [row] = await bookedAnswers(attendee.id);
@@ -157,7 +157,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     );
   });
 
-  test("an admin answer to a question left blank counts as changed", async () => {
+  it("an admin answer to a question left blank counts as changed", async () => {
     const { attendee, book, edit, notes } = await seedBooking();
     await book({ answerIds: [] });
     await edit({
@@ -173,7 +173,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     });
   });
 
-  test("compares free text by its words, not by its stored copy", async () => {
+  it("compares free text by its words, not by its stored copy", async () => {
     const { attendee, book, edit, notes } = await seedBooking();
     const typed = (text: string) => ({
       answerIds: [],
@@ -191,7 +191,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     });
   });
 
-  test("an answer to a question the booking did not ask counts as changed", async () => {
+  it("an answer to a question the booking did not ask counts as changed", async () => {
     const { attendee, book, edit, small } = await seedBooking();
     const later = await createQuestion("Later?", { displayType: "free_text" });
     await book({ answerIds: [small.id] });
@@ -211,7 +211,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     });
   });
 
-  test("keeps the wording at booking when the operator edits it", async () => {
+  it("keeps the wording at booking when the operator edits it", async () => {
     const { attendee, book, size, small } = await seedBooking();
     await book({ answerIds: [small.id] });
     await records.questions.update(size.id, {
@@ -229,7 +229,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     });
   });
 
-  test("keeps a deleted question's row and does not count it as changed", async () => {
+  it("keeps a deleted question's row and does not count it as changed", async () => {
     const { attendee, book, notes, size, small } = await seedBooking();
     await book({ answerIds: [small.id] });
     await deleteQuestion(size.id);
@@ -248,7 +248,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     expect(await attendeesWithChangedAnswers([attendee.id])).toEqual(new Set());
   });
 
-  test("says a changed answer moves the price when either answer has a price modifier", async () => {
+  it("says a changed answer moves the price when either answer has a price modifier", async () => {
     const { attendee, small } = await seedSmallChangedToLarge();
     expect((await bookedAnswers(attendee.id))[0]?.changesPrice).toBe(false);
 
@@ -258,7 +258,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     expect((await bookedAnswers(attendee.id))[0]?.changesPrice).toBe(true);
   });
 
-  test("marks an admin-added answer as changed when the booking recorded none", async () => {
+  it("marks an admin-added answer as changed when the booking recorded none", async () => {
     const { attendee, edit, size, small } = await seedBooking();
     await edit({ answerIds: [small.id] });
 
@@ -278,7 +278,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     );
   });
 
-  test("backfills answers_at_booking for pre-snapshot bookings on upgrade without altering existing snapshots", async () => {
+  it("backfills answers_at_booking for pre-snapshot bookings on upgrade without altering existing snapshots", async () => {
     const {
       attendee: legacy,
       edit: editLegacy,
@@ -354,7 +354,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     });
   });
 
-  test("reads the owner key only when there is free text to show", async () => {
+  it("reads the owner key only when there is free text to show", async () => {
     const { attendee, book, small } = await seedBooking();
     await book({ answerIds: [small.id] });
     let keyReads = 0;
@@ -366,7 +366,7 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     expect(keyReads).toBe(0);
   });
 
-  test("deletes the record with the attendee", async () => {
+  it("deletes the record with the attendee", async () => {
     const { attendee, book, small } = await seedBooking();
     await book({ answerIds: [small.id] });
     await deleteAttendee(attendee.id);

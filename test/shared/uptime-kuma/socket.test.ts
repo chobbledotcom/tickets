@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { UptimeKumaError } from "#shared/uptime-kuma/error.ts";
 import {
@@ -9,7 +9,7 @@ import {
 import { connect, FakeWebSocket, socketSetup } from "./socket/support.test.ts";
 
 describe("Uptime Kuma native Socket.IO transport", () => {
-  test("creates a platform WebSocket for the transport URL", () => {
+  it("creates a platform WebSocket for the transport URL", () => {
     const raw = new FakeWebSocket();
     const urls: string[] = [];
     const originalWebSocket = globalThis.WebSocket;
@@ -36,13 +36,13 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     }
   });
 
-  test("uses a safe connection error for a non-error value", () => {
+  it("uses a safe connection error for a non-error value", () => {
     expect(uptimeKumaConnectionError({ password: "hidden" })).toEqual(
       new UptimeKumaError("connection_failed"),
     );
   });
 
-  test("connects through the Engine.IO WebSocket handshake", () => {
+  it("connects through the Engine.IO WebSocket handshake", () => {
     using setup = socketSetup();
     let connected = 0;
     setup.socket.once("connect", () => {
@@ -56,7 +56,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(connected).toBe(1);
   });
 
-  test("answers Engine.IO pings with their payload", () => {
+  it("answers Engine.IO pings with their payload", () => {
     using setup = socketSetup();
     connect(setup);
 
@@ -65,7 +65,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.sent).toEqual(["40", "3probe"]);
   });
 
-  test("sends events and resolves their acknowledgements", async () => {
+  it("sends events and resolves their acknowledgements", async () => {
     using setup = socketSetup();
     connect(setup);
 
@@ -78,7 +78,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.sent).toEqual(["40", '420["login",{"username":"owner"}]']);
   });
 
-  test("returns every acknowledgement value when Kuma sends several", async () => {
+  it("returns every acknowledgement value when Kuma sends several", async () => {
     using setup = socketSetup();
     connect(setup);
 
@@ -88,7 +88,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     await expect(acknowledgement).resolves.toEqual(["first", "second"]);
   });
 
-  test("increments the acknowledgement number", async () => {
+  it("increments the acknowledgement number", async () => {
     using setup = socketSetup();
     connect(setup);
     const first = setup.socket.emitWithAck("first");
@@ -102,7 +102,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.sent.slice(-2)).toEqual(['420["first"]', '421["second"]']);
   });
 
-  test("rejects a repeated acknowledgement", async () => {
+  it("rejects a repeated acknowledgement", async () => {
     using setup = socketSetup();
     connect(setup);
     const acknowledgement = setup.socket.emitWithAck("once");
@@ -114,7 +114,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.closed).toBe(true);
   });
 
-  test("delivers a pushed event once", () => {
+  it("delivers a pushed event once", () => {
     using setup = socketSetup();
     connect(setup);
     const values: unknown[] = [];
@@ -126,7 +126,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(values).toEqual([{ "7": { id: 7 } }]);
   });
 
-  test("removes a waiting event listener", () => {
+  it("removes a waiting event listener", () => {
     using setup = socketSetup();
     connect(setup);
     const values: unknown[] = [];
@@ -139,7 +139,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(values).toEqual([]);
   });
 
-  test("keeps other listeners when removing one", () => {
+  it("keeps other listeners when removing one", () => {
     using setup = socketSetup();
     connect(setup);
     const values: string[] = [];
@@ -153,7 +153,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(values).toEqual(["kept"]);
   });
 
-  test("times out an unacknowledged event", async () => {
+  it("times out an unacknowledged event", async () => {
     using time = new FakeTime();
     using setup = socketSetup(100);
     connect(setup);
@@ -166,7 +166,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     await acknowledgement;
   });
 
-  test("uses a custom acknowledgement timeout", async () => {
+  it("uses a custom acknowledgement timeout", async () => {
     using time = new FakeTime();
     using setup = socketSetup(100);
     connect(setup);
@@ -183,7 +183,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(failed).toBe(true);
   });
 
-  test("resets the acknowledgement timeout after one call", async () => {
+  it("resets the acknowledgement timeout after one call", async () => {
     using time = new FakeTime();
     using setup = socketSetup(100);
     connect(setup);
@@ -200,7 +200,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(failed).toBe(true);
   });
 
-  test("forgets an acknowledgement after it times out", async () => {
+  it("forgets an acknowledgement after it times out", async () => {
     using time = new FakeTime();
     using setup = socketSetup(100);
     connect(setup);
@@ -226,7 +226,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     ["bad acknowledgement data", "430{}"],
     ["unknown acknowledgement", "4399[]"],
   ] as const) {
-    test(`rejects a ${name}`, async () => {
+    it(`rejects a ${name}`, async () => {
       using setup = socketSetup();
       connect(setup);
       const acknowledgement = expect(
@@ -240,7 +240,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     });
   }
 
-  test("rejects a call before connecting", async () => {
+  it("rejects a call before connecting", async () => {
     using setup = socketSetup();
 
     await expect(setup.socket.emitWithAck("early")).rejects.toMatchObject({
@@ -248,7 +248,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     });
   });
 
-  test("rejects a second connection attempt", () => {
+  it("rejects a second connection attempt", () => {
     using setup = socketSetup();
     setup.socket.connect();
 
@@ -256,7 +256,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     setup.socket.disconnect();
   });
 
-  test("ignores an Engine.IO noop", () => {
+  it("ignores an Engine.IO noop", () => {
     using setup = socketSetup();
     connect(setup);
 

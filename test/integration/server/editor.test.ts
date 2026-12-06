@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -22,7 +22,7 @@ import { bookedQuantity, getAs, postMultipartAs } from "./editor/helpers.ts";
 
 describeWithEnv("server (editor role)", { db: true }, () => {
   describe("allowed pages", () => {
-    test("editor can open the content pages they own", async () => {
+    it("editor can open the content pages they own", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const group = await createTestGroup();
@@ -48,7 +48,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       }
     });
 
-    test("editor can import a listing from a JSON file", async () => {
+    it("editor can import a listing from a JSON file", async () => {
       const { cookie } = await createTestEditorSession();
       const csrfToken = await signCsrfToken();
       const blob = {
@@ -75,7 +75,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("editor renders every Site → Pages screen and can create", async () => {
+    it("editor renders every Site → Pages screen and can create", async () => {
       const { cookie } = await createTestEditorSession();
       const page = await createTestSitePage("role-matrix");
       const screens: [string, string][] = [
@@ -100,7 +100,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       );
     });
 
-    test("editor is redirected from the dashboard to listings", async () => {
+    it("editor is redirected from the dashboard to listings", async () => {
       const { cookie } = await createTestEditorSession();
       const response = await getAs("/admin/", cookie);
       expect(response.status).toBe(302);
@@ -109,7 +109,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
   });
 
   describe("forbidden pages", () => {
-    test("editor is blocked from staff/owner pages", async () => {
+    it("editor is blocked from staff/owner pages", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const group = await createTestGroup();
@@ -192,7 +192,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
   });
 
   describe("group create/edit redirects", () => {
-    test("editor group create and edit return to the group's own page", async () => {
+    it("editor group create and edit return to the group's own page", async () => {
       const { cookie } = await createTestEditorSession();
 
       const createResp = await postFormAs("/admin/groups", cookie, {
@@ -229,7 +229,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
   });
 
   describe("keyless security", () => {
-    test("editor cannot reach the group's PII roster tab", async () => {
+    it("editor cannot reach the group's PII roster tab", async () => {
       const { cookie } = await createTestEditorSession();
       // The group Attendees tab is the canonical private-key consumer (it
       // decrypts the roster). It is staff-only, so an editor's keyless session
@@ -244,7 +244,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       expect(base.status).toBe(200);
     });
 
-    test("editor cannot overwrite trigger-maintained booking aggregates", async () => {
+    it("editor cannot overwrite trigger-maintained booking aggregates", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const editBody = {
@@ -287,7 +287,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
     // The money columns an editor must never see are proved by the story
     // `@story:access.what-an-editor-can-do`; this keeps the link shape and
     // the absent CSV export, which are not part of that journey.
-    test("listings table links to edit and offers no CSV export", async () => {
+    it("listings table links to edit and offers no CSV export", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const html = await (await getAs("/admin/listings", cookie)).text();
@@ -297,7 +297,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       assert(!html.includes("/admin/listings/csv"));
     });
 
-    test("listing edit page hides the income/ledger sections", async () => {
+    it("listing edit page hides the income/ledger sections", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const html = await (
@@ -309,7 +309,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       assert(!html.includes('name="bookedQuantity"'));
     });
 
-    test("groups list links editors to the group's own page", async () => {
+    it("groups list links editors to the group's own page", async () => {
       // Following it lands them on Edit, the first tab an editor can see.
       const { cookie } = await createTestEditorSession();
       const group = await createTestGroup();
@@ -317,7 +317,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       assertStringIncludes(html, `href="/admin/groups/${group.id}"`);
     });
 
-    test("nav shows only the editor's reachable sections", async () => {
+    it("nav shows only the editor's reachable sections", async () => {
       await enablePublicSite();
       const { cookie } = await createTestEditorSession();
       const html = await (await getAs("/admin/listings", cookie)).text();
@@ -340,7 +340,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       }
     });
 
-    test("each editor section shows its own create link only inside it", async () => {
+    it("each editor section shows its own create link only inside it", async () => {
       const { cookie } = await createTestEditorSession();
 
       // On the Listings section, Add Listing shows but Add Group does not —
@@ -359,7 +359,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
   });
 
   describe("site editing roles", () => {
-    test("editor can save site content", async () => {
+    it("editor can save site content", async () => {
       const { cookie: editorCookie } = await createTestEditorSession();
       const editorSave = await postFormAs("/admin/site", editorCookie, {
         homepageText: "Edited by the editor",

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   ATTENDEE,
   COST,
@@ -32,7 +32,7 @@ import { attendeeLinkRefs, names, transfer } from "./helpers.ts";
 describe("statementBalanceKey", () => {
   beforeAll(setupAdminPageTest);
 
-  test("maps every account type to its final balance label", () => {
+  it("maps every account type to its final balance label", () => {
     expect(
       [
         ATTENDEE,
@@ -84,7 +84,7 @@ describe("AccountStatementSection", () => {
       }),
     ]);
 
-  test("reverses the attendee figures so a charge reads positive and a payment brings it down", () => {
+  it("reverses the attendee figures so a charge reads positive and a payment brings it down", () => {
     const refs = names({ listings: new Map([[1, "Concert"]]) });
     const html = String(
       AccountStatementSection({
@@ -110,7 +110,7 @@ describe("AccountStatementSection", () => {
     assertStringIncludes(rows[3] ?? "", `>${formatCurrency(0)}<`);
   });
 
-  test("keeps native ledger signs for a non-attendee (revenue) account", () => {
+  it("keeps native ledger signs for a non-attendee (revenue) account", () => {
     // Reversal is attendee-only: a revenue account's statement still shows the
     // ledger's own signs, so the convention isn't flipped for every account.
     const revenue = account("revenue", 1);
@@ -137,7 +137,7 @@ describe("AccountStatementSection", () => {
     assert(!html.includes(`−${formatCurrency(5000)}`));
   });
 
-  test("shows servicing costs as positive outgoings and reductions as negative", () => {
+  it("shows servicing costs as positive outgoings and reductions as negative", () => {
     const cost = account("cost", 1);
     const html = String(
       AccountStatementSection({
@@ -173,7 +173,7 @@ describe("AccountStatementSection", () => {
     assertStringIncludes(rows[3] ?? "", ">£30<");
   });
 
-  test("shows the operator's own description on an owner-entered charge", () => {
+  it("shows the operator's own description on an owner-entered charge", () => {
     const html = String(
       AccountStatementSection({
         ledger: {
@@ -195,7 +195,7 @@ describe("AccountStatementSection", () => {
     expectIncludesAll(html, ["Extra amount now owed by", "Delivery", "Ada"]);
   });
 
-  test("renders the empty state row spanning all five columns", () => {
+  it("renders the empty state row spanning all five columns", () => {
     const html = String(
       AccountStatementSection({
         ledger: { account: acct, lines: [], names: names() },
@@ -224,7 +224,7 @@ describe("AccountStatementSection", () => {
       }),
     );
 
-  test("links manual statement deltas to the edit page when a return URL is supplied", () => {
+  it("links manual statement deltas to the edit page when a return URL is supplied", () => {
     const html = renderStatement("/admin/attendees/1");
     assertStringIncludes(
       html,
@@ -232,7 +232,7 @@ describe("AccountStatementSection", () => {
     );
   });
 
-  test("does not link checkout-event statement deltas to the maintenance route", () => {
+  it("does not link checkout-event statement deltas to the maintenance route", () => {
     const html = String(
       AccountStatementSection({
         ledger: { account: acct, lines: lines(), names: names() },
@@ -251,7 +251,7 @@ describe("adminAccountStatementPage", () => {
 
   const acct = account("attendee", 7);
 
-  test("shows the account label, its reversed balance, a back link, and the statement", () => {
+  it("shows the account label, its reversed balance, a back link, and the statement", () => {
     const refs = names({ attendees: attendeeLinkRefs([[7, "Ada Lovelace"]]) });
     // A single sale debits the attendee account, so the ledger holds -5000; the
     // attendee view flips it, showing the heading balance as the +5000 they owe.
@@ -279,7 +279,7 @@ describe("adminAccountStatementPage", () => {
     assert(!html.includes("View all money changes"));
   });
 
-  test("shows a zero balance for an account with no history", () => {
+  it("shows a zero balance for an account with no history", () => {
     const html = adminAccountStatementPage(acct, [], names(), OWNER_SESSION);
     expectIncludesAll(html, [
       `Amount still owed: ${formatCurrency(0)}`,
@@ -288,7 +288,7 @@ describe("adminAccountStatementPage", () => {
     assert(!html.includes("/admin/ledger/attendee/7/add"));
   });
 
-  test("suppresses add and edit actions in read-only mode", () => {
+  it("suppresses add and edit actions in read-only mode", () => {
     using _env = withEnv({
       READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
     });
@@ -310,7 +310,7 @@ describe("adminAccountStatementPage", () => {
     assert(!html.includes("/admin/ledger/entries/77/edit"));
   });
 
-  test("keeps the full-ledger action for accounts that cannot add entries", () => {
+  it("keeps the full-ledger action for accounts that cannot add entries", () => {
     const html = String(
       AccountStatementSection({
         fullLedgerHref: "/admin/ledger/writeoff/default",

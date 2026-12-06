@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { handleRequest } from "#routes";
@@ -36,7 +36,7 @@ const withCheckoutUrl = (
 });
 
 describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
-  test("concurrent webhooks create one attendee and finalize one session", async () => {
+  it("concurrent webhooks create one attendee and finalize one session", async () => {
     const listing = await createStripeTestListing();
 
     const mockVerify = await stubWebhookVerify(
@@ -109,7 +109,7 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
     }
   });
 
-  test("multi-ticket being processed returns 409", async () => {
+  it("multi-ticket being processed returns 409", async () => {
     await setupStripe();
 
     const listing = await createTestListing({
@@ -154,7 +154,7 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
     }
   });
 
-  test("single-ticket being processed returns 409", async () => {
+  it("single-ticket being processed returns 409", async () => {
     const listing = await createStripeTestListing();
 
     // Pre-reserve the session to simulate concurrent processing
@@ -193,7 +193,7 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
     }
   });
 
-  test("returns success for already-processed multi-ticket session", async () => {
+  it("returns success for already-processed multi-ticket session", async () => {
     await setupStripe();
 
     const listing = await createTestListing({

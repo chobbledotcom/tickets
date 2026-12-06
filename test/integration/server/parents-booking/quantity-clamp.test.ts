@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { makeParent, ticketGet } from "#test-utils/parents.ts";
@@ -149,7 +149,7 @@ describeWithEnv(
       },
     ];
     for (const c of QUANTITY_CLAMP_CASES) {
-      test(c.name, async () => {
+      it(c.name, async () => {
         const { parent } = await c.setup();
         const body = await (await ticketGet(parent.slug)).text();
         const options = selectOptions(body, `name="quantity${parent.id}"`);
@@ -160,7 +160,7 @@ describeWithEnv(
       });
     }
 
-    test("a shared-group child's per-unit select is clamped by its own capacity", async () => {
+    it("a shared-group child's per-unit select is clamped by its own capacity", async () => {
       // With a second (separate-pool) child the shared child renders a per-unit
       // select. The shared group has 10 spots (floor(10/2)=5 orders), but the
       // shared child caps at 1, so its OWN select must offer max 1 — the separate

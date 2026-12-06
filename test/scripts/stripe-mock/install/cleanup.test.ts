@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { installLockPath } from "#scripts/stripe-mock/install.ts";
 import { delay } from "#shared/now.ts";
 import {
@@ -16,7 +16,7 @@ import { expectStartFails } from "#test-utils/stripe-mock/ports.ts";
 import { expectDownloadWithLockCleanup } from "./lock-fixture.ts";
 
 describe("cleaning up after an install", () => {
-  test("ignores a missing install lock during cleanup", async () => {
+  it("ignores a missing install lock during cleanup", async () => {
     const fakeArchive = await createFakeArchive();
 
     try {
@@ -40,7 +40,7 @@ describe("cleaning up after an install", () => {
     }
   });
 
-  test("throws when install lock cleanup fails", async () => {
+  it("throws when install lock cleanup fails", async () => {
     const fakeArchive = await createFakeArchive();
 
     try {
@@ -67,7 +67,7 @@ describe("cleaning up after an install", () => {
     }
   });
 
-  test("keeps a replacement install lock during cleanup", async () => {
+  it("keeps a replacement install lock during cleanup", async () => {
     await withTempStripeMockPaths(async (paths) => {
       const lockPath = installLockPath(paths);
       const replacementOwner = crypto.randomUUID();
@@ -91,7 +91,7 @@ describe("cleaning up after an install", () => {
     });
   });
 
-  test("throws when the install lock stale check fails", async () => {
+  it("throws when the install lock stale check fails", async () => {
     await withTempStripeMockPaths(async (paths) => {
       const lockPath = installLockPath(paths);
       await Deno.writeTextFile(lockPath, String(Date.now()));
@@ -101,7 +101,7 @@ describe("cleaning up after an install", () => {
     });
   });
 
-  test("stops the lock refresh without scheduling another write when the install fails mid-refresh", async () => {
+  it("stops the lock refresh without scheduling another write when the install fails mid-refresh", async () => {
     // A refresh still being written when the install fails must not book
     // another one, or the lock keeps being touched after it is released.
     await withTempStripeMockPaths(async (paths) => {

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   classify,
   emptyAreaTally,
@@ -11,7 +11,7 @@ import {
 } from "#scripts/diff-code-lines-lib.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-test("requests a raw unified diff that external Git tools cannot replace", () => {
+it("requests a raw unified diff that external Git tools cannot replace", () => {
   expect(gitDiffArgs("origin/main")).toEqual([
     "diff",
     "--no-ext-diff",
@@ -22,7 +22,7 @@ test("requests a raw unified diff that external Git tools cannot replace", () =>
 });
 
 describe("diff-code-lines classify", () => {
-  test("treats a multi-line import block as import across its lines", () => {
+  it("treats a multi-line import block as import across its lines", () => {
     const state = freshState();
     expect(classify("import {", state)).toBe("import");
     expect(state.inImport).toBe(true);
@@ -31,7 +31,7 @@ describe("diff-code-lines classify", () => {
     expect(state.inImport).toBe(false);
   });
 
-  test("treats a multi-line block comment as comment across its lines", () => {
+  it("treats a multi-line block comment as comment across its lines", () => {
     const state = freshState();
     expect(classify("/*", state)).toBe("comment");
     expect(state.inBlockComment).toBe(true);
@@ -40,7 +40,7 @@ describe("diff-code-lines classify", () => {
     expect(state.inBlockComment).toBe(false);
   });
 
-  test("classifies single-line kinds", () => {
+  it("classifies single-line kinds", () => {
     const state = freshState();
     expect(classify("/* one liner */", state)).toBe("comment");
     expect(state.inBlockComment).toBe(false);
@@ -50,7 +50,7 @@ describe("diff-code-lines classify", () => {
     expect(classify("const x = 1;", state)).toBe("code");
   });
 
-  test("recognises imports and re-exports, single- and multi-line", () => {
+  it("recognises imports and re-exports, single- and multi-line", () => {
     const fresh = () => freshState();
     expect(classify('import { a } from "./a.ts";', fresh())).toBe("import");
     expect(classify('import defaultExport from "./d.ts";', fresh())).toBe(
@@ -72,7 +72,7 @@ describe("diff-code-lines classify", () => {
     expect(typeBarrel.inImport).toBe(true);
   });
 
-  test("does not mistake code that merely mentions `from` for an import", () => {
+  it("does not mistake code that merely mentions `from` for an import", () => {
     // A re-export must start with `export {` / `export *` / `export type`, so an
     // exported helper with a `from` parameter, an export whose string value
     // contains "from", and a single-line local export block all stay as code.
@@ -85,7 +85,7 @@ describe("diff-code-lines classify", () => {
     expect(classify("export { a };", freshState())).toBe("code");
   });
 
-  test("treats import.meta and dynamic import() as code, not import", () => {
+  it("treats import.meta and dynamic import() as code, not import", () => {
     // A static import declaration has an identifier, `{`, `*` or a quote after
     // `import`; the `import.meta` property and a dynamic `import(...)` call —
     // with or without a space before the paren — are executable code, so all
@@ -132,7 +132,7 @@ describe("diff-code-lines tallyDiff", () => {
     "",
   ].join("\n");
 
-  test("tallies added lines of a new file by kind under its area", () => {
+  it("tallies added lines of a new file by kind under its area", () => {
     const counts = tallyDiff(DIFF);
     expect(counts.added.src).toEqual({
       blank: 1,
@@ -148,7 +148,7 @@ describe("diff-code-lines tallyDiff", () => {
     });
   });
 
-  test("attributes a deleted file's removed lines to its real area", () => {
+  it("attributes a deleted file's removed lines to its real area", () => {
     // The deleted file names its path only on `--- a/test/…`; the `+dev/null`
     // side must not leave the removed lines under the previous file's area.
     const counts = tallyDiff(DIFF);
@@ -156,13 +156,13 @@ describe("diff-code-lines tallyDiff", () => {
     expect(counts.added.test.code).toBe(0);
   });
 
-  test("resets state per hunk and tallies both sides of an edit", () => {
+  it("resets state per hunk and tallies both sides of an edit", () => {
     const counts = tallyDiff(DIFF);
     expect(counts.added.other.code).toBe(2);
     expect(counts.removed.other.code).toBe(1);
   });
 
-  test("classifies a dash-prefixed content line instead of dropping it", () => {
+  it("classifies a dash-prefixed content line instead of dropping it", () => {
     // A removed SQL `-- comment` diffs to `--- comment`; outside the file
     // header it must be tallied as content, not mistaken for a `--- a/` header.
     const sqlDiff = [
@@ -180,7 +180,7 @@ describe("diff-code-lines tallyDiff", () => {
     expect(counts.added.src.code).toBe(1);
   });
 
-  test("attributes each side of a cross-area rename to its own area", () => {
+  it("attributes each side of a cross-area rename to its own area", () => {
     // A rename with edits names the old area on `--- a/src/…` and the new area
     // on `+++ b/test/…`; the removed line must count as src and the added as
     // test, not both under whichever header was read last.
@@ -205,7 +205,7 @@ describe("diff-code-lines tallyDiff", () => {
 });
 
 describe("diff-code-lines formatReport", () => {
-  test("shows the test/src ratio when src code changed", () => {
+  it("shows the test/src ratio when src code changed", () => {
     const counts = { added: emptyAreaTally(), removed: emptyAreaTally() };
     counts.added.src.code = 4;
     counts.added.test.code = 8;
@@ -217,7 +217,7 @@ describe("diff-code-lines formatReport", () => {
     ]);
   });
 
-  test("omits the ratio when no src code changed", () => {
+  it("omits the ratio when no src code changed", () => {
     const counts = { added: emptyAreaTally(), removed: emptyAreaTally() };
     counts.added.test.code = 3;
     const out = formatReport(counts);

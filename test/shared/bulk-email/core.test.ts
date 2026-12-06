@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type BulkEmailDraft,
   contactFrequencySummary,
@@ -22,36 +22,36 @@ import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 const audienceTarget = (audience: BulkEmailDraft["target"]) => audience;
 
 describe("bulk-email audiences and targets", () => {
-  test("AUDIENCES has a stable default that exists in the registry", () => {
+  it("AUDIENCES has a stable default that exists in the registry", () => {
     expect(isAudienceId(DEFAULT_AUDIENCE_ID)).toBe(true);
     expect(
       AUDIENCES.some((audience) => audience.id === DEFAULT_AUDIENCE_ID),
     ).toBe(true);
   });
 
-  test("isAudienceId rejects unknown ids", () => {
+  it("isAudienceId rejects unknown ids", () => {
     expect(isAudienceId("active")).toBe(true);
     expect(isAudienceId("nonsense")).toBe(false);
   });
 
-  test("audienceById returns the matching definition", () => {
+  it("audienceById returns the matching definition", () => {
     expect(audienceById("all").label).toBe("All attendees");
   });
 
-  test("targetQuery round-trips audience and listing targets", () => {
+  it("targetQuery round-trips audience and listing targets", () => {
     expect(targetQuery({ audience: "upcoming", kind: "audience" })).toBe(
       "?audience=upcoming",
     );
     expect(targetQuery({ kind: "listing", listingId: 7 })).toBe("?listing=7");
   });
 
-  test("targetQuery URL-encodes an attendee token", () => {
+  it("targetQuery URL-encodes an attendee token", () => {
     expect(targetQuery({ kind: "attendee", token: "abc/def+ghi" })).toBe(
       "?attendee=abc%2Fdef%2Bghi",
     );
   });
 
-  test("targetComposeControl drives the recipient control per kind", () => {
+  it("targetComposeControl drives the recipient control per kind", () => {
     const audience = targetComposeControl({
       audience: "active",
       kind: "audience",
@@ -78,7 +78,7 @@ describe("bulk-email audiences and targets", () => {
 describe("bulk-email draft validation and serialization", () => {
   const target = audienceTarget({ audience: "active", kind: "audience" });
 
-  test("accepts a valid draft", () => {
+  it("accepts a valid draft", () => {
     const result = validateDraftInput({
       body: "Hello there",
       marketing: true,
@@ -92,7 +92,7 @@ describe("bulk-email draft validation and serialization", () => {
     }
   });
 
-  test("rejects an empty subject", () => {
+  it("rejects an empty subject", () => {
     const result = validateDraftInput({
       body: "Body",
       marketing: false,
@@ -102,7 +102,7 @@ describe("bulk-email draft validation and serialization", () => {
     expect(result).toEqual({ error: "Subject is required", valid: false });
   });
 
-  test("rejects an over-length subject", () => {
+  it("rejects an over-length subject", () => {
     const result = validateDraftInput({
       body: "Body",
       marketing: false,
@@ -112,7 +112,7 @@ describe("bulk-email draft validation and serialization", () => {
     expect(result.valid).toBe(false);
   });
 
-  test("accepts a subject at the shared single-line limit", () => {
+  it("accepts a subject at the shared single-line limit", () => {
     const draft = {
       body: "Body",
       marketing: false,
@@ -122,7 +122,7 @@ describe("bulk-email draft validation and serialization", () => {
     expect(validateDraftInput(draft)).toEqual({ draft, valid: true });
   });
 
-  test("rejects an empty body", () => {
+  it("rejects an empty body", () => {
     const result = validateDraftInput({
       body: "  ",
       marketing: false,
@@ -132,7 +132,7 @@ describe("bulk-email draft validation and serialization", () => {
     expect(result).toEqual({ error: "Message body is required", valid: false });
   });
 
-  test("rejects an over-length body", () => {
+  it("rejects an over-length body", () => {
     const result = validateDraftInput({
       body: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
       marketing: false,
@@ -142,7 +142,7 @@ describe("bulk-email draft validation and serialization", () => {
     expect(result.valid).toBe(false);
   });
 
-  test("serialize/parse round-trips", () => {
+  it("serialize/parse round-trips", () => {
     const draft: BulkEmailDraft = {
       body: "Body",
       marketing: true,
@@ -152,7 +152,7 @@ describe("bulk-email draft validation and serialization", () => {
     expect(parseDraft(serializeDraft(draft))).toEqual(draft);
   });
 
-  test("parseDraft returns null for empty, malformed, or invalid drafts", () => {
+  it("parseDraft returns null for empty, malformed, or invalid drafts", () => {
     expect(parseDraft("")).toBe(null);
     expect(parseDraft("{not json")).toBe(null);
     expect(parseDraft(JSON.stringify({ subject: 1 }))).toBe(null);
@@ -170,23 +170,23 @@ describe("bulk-email draft validation and serialization", () => {
 });
 
 describe("contactFrequencySummary", () => {
-  test("is empty with no recipients", () => {
+  it("is empty with no recipients", () => {
     expect(contactFrequencySummary([])).toBe("");
   });
 
-  test("reports never-contacted when all counts are zero", () => {
+  it("reports never-contacted when all counts are zero", () => {
     expect(contactFrequencySummary([0, 0, 0])).toBe(
       "These attendees have never been contacted through this page.",
     );
   });
 
-  test("reports a whole number when the average is an integer", () => {
+  it("reports a whole number when the average is an integer", () => {
     expect(contactFrequencySummary([2, 2, 2])).toBe(
       "These attendees have been contacted through this page 2 times each.",
     );
   });
 
-  test("reports a one-decimal average otherwise", () => {
+  it("reports a one-decimal average otherwise", () => {
     expect(contactFrequencySummary([1, 2])).toBe(
       "These attendees have been contacted through this page an average of 1.5 times each.",
     );

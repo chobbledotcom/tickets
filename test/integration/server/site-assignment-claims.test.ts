@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
@@ -36,7 +36,7 @@ describeWithEnv(
         expect(sites.find((s) => s.name === "Site B")!.assignable).toBe(true);
       };
 
-      test("a re-sent notification re-sends the served buyer's setup email without a second claim", async () => {
+      it("a re-sent notification re-sends the served buyer's setup email without a second claim", async () => {
         await insertSitesAAndB();
 
         const resend = () =>
@@ -57,7 +57,7 @@ describeWithEnv(
         }
       });
 
-      test("a resend re-sends the setup email after the first send failed at the provider", async () => {
+      it("a resend re-sends the setup email after the first send failed at the provider", async () => {
         await insertSitesAAndB();
         using _error = silencedErrors();
 
@@ -86,7 +86,7 @@ describeWithEnv(
         assertStringIncludes(body.html, "https://a.test.net/setup/");
       });
 
-      test("a repair resend grants the term the plan states today", async () => {
+      it("a repair resend grants the term the plan states today", async () => {
         // Empty pool first: the booking stood with no site. Days later the
         // owner stocks one and resends — after retuning the plan's months
         // for future buyers. The repair reads the plan's months live, so it
@@ -125,7 +125,7 @@ describeWithEnv(
         );
       });
 
-      test("the forbidBuild guard throws if anything builds during assignment", async () => {
+      it("the forbidBuild guard throws if anything builds during assignment", async () => {
         using _build = forbidBuildDuringAssignment();
         // The guard stands in for the pool-only contract, so prove it fires.
         expect(() => builderApi.buildSite({} as never, {} as never)).toThrow(
@@ -133,7 +133,7 @@ describeWithEnv(
         );
       });
 
-      test("two racing notification runs for one buyer take a single site", async () => {
+      it("two racing notification runs for one buyer take a single site", async () => {
         await insertSitesAAndB();
 
         // Both runs read the pool before either claims. The check-then-claim
@@ -149,7 +149,7 @@ describeWithEnv(
         expect(suite.fetchStub.calls.length).toBe(2);
       });
 
-      test("a second claim for the same site finds it already taken", async () => {
+      it("a second claim for the same site finds it already taken", async () => {
         await insertBuiltSite("Site A", "a.test.net", "", "", true);
         const site = (await builtSites.getAll())[0]!;
 
@@ -168,7 +168,7 @@ describeWithEnv(
         expect(sites[0]!.assignable).toBe(false);
       });
 
-      test("a resend whose first listing is not the claimed one still serves the buyer", async () => {
+      it("a resend whose first listing is not the claimed one still serves the buyer", async () => {
         await insertSitesAAndB();
         // The claim records the first listing; the resend lists the other
         // one first, so the completion lookup must span both listings.

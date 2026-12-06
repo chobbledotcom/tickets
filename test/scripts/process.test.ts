@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   INHERIT_STDIO,
   removeTree,
@@ -48,7 +48,7 @@ const fakeChild = (
 };
 
 describe("script process helpers", () => {
-  test("shares the terminal with the child on all three streams", () => {
+  it("shares the terminal with the child on all three streams", () => {
     expect(INHERIT_STDIO).toEqual({
       stderr: "inherit",
       stdin: "inherit",
@@ -56,7 +56,7 @@ describe("script process helpers", () => {
     });
   });
 
-  test("removes a folder that still has things in it", async () => {
+  it("removes a folder that still has things in it", async () => {
     using dir = tempDir();
     Deno.mkdirSync(`${dir.path}/nested`);
     Deno.writeTextFileSync(`${dir.path}/nested/file.txt`, "bye");
@@ -68,14 +68,14 @@ describe("script process helpers", () => {
     );
   });
 
-  test("runs the current Deno executable", async () => {
+  it("runs the current Deno executable", async () => {
     const result = await runDeno(["eval", "Deno.exit(7)"], Deno.cwd());
 
     expect(result.code).toBe(7);
     expect(result.success).toBe(false);
   });
 
-  test("stops a child process gracefully and closes resources", async () => {
+  it("stops a child process gracefully and closes resources", async () => {
     let closed = false;
     const process = fakeChild((_signal, finish) => finish());
 
@@ -89,7 +89,7 @@ describe("script process helpers", () => {
     expect(process.calls).toEqual([undefined]);
   });
 
-  test("force-stops a child process that ignores the first signal", async () => {
+  it("force-stops a child process that ignores the first signal", async () => {
     const process = fakeChild((signal, _finish, fail) => {
       if (signal === "SIGKILL") fail();
     });
@@ -99,7 +99,7 @@ describe("script process helpers", () => {
     expect(process.calls).toEqual([undefined, "SIGKILL"]);
   });
 
-  test("waits for a force-stopped child to actually end", async () => {
+  it("waits for a force-stopped child to actually end", async () => {
     const order: string[] = [];
     const killed = Promise.withResolvers<() => void>();
     const process = fakeChild((signal, finish) => {
@@ -124,7 +124,7 @@ describe("script process helpers", () => {
     expect(order).toEqual(["child ended", "cleaned up"]);
   });
 
-  test("still closes resources when the graceful signal fails", async () => {
+  it("still closes resources when the graceful signal fails", async () => {
     let closed = false;
     const child = stubChildProcess({
       kill: () => {
@@ -142,7 +142,7 @@ describe("script process helpers", () => {
     expect(closed).toBe(true);
   });
 
-  test("ignores already-stopped children in immediate stop", () => {
+  it("ignores already-stopped children in immediate stop", () => {
     const child = stubChildProcess({
       kill: () => {
         throw new Error("already stopped");
@@ -152,7 +152,7 @@ describe("script process helpers", () => {
     expect(() => stopProcessNow(child)).not.toThrow();
   });
 
-  test("fails loudly when a killed child never exits", async () => {
+  it("fails loudly when a killed child never exits", async () => {
     const process = fakeChild((_signal, _finish) => {});
 
     await expect(stopProcess(process.child, 1)).rejects.toThrow(

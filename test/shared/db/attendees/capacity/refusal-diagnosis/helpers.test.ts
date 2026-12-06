@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { enableQueryLog } from "#db/query-log.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { awaitObservedProbe } from "./helpers.ts";
 
-test("awaitObservedProbe fails loudly when no probe statement lands", async () => {
+it("awaitObservedProbe fails loudly when no probe statement lands", async () => {
   await withRequestContext(async () => {
     enableQueryLog();
     // A zero deadline ends the wait on the spot, so the test proves the loud

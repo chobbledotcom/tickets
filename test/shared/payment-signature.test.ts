@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   parsePriceProof,
   signPrice,
@@ -94,29 +94,29 @@ const proofSplits: [string, { total: number; sig: string } | null][] = [
 
 describeWithEnv("payment price signature", { encryptionKey: true }, () => {
   for (const [proof, expected] of proofSplits) {
-    test(`splits the proof ${JSON.stringify(proof)}`, () => {
+    it(`splits the proof ${JSON.stringify(proof)}`, () => {
       expect(parsePriceProof(proof)).toEqual(expected);
     });
   }
 
-  test("signing the same metadata and total is deterministic", async () => {
+  it("signing the same metadata and total is deterministic", async () => {
     expect(await signPrice(baseMeta(), TOTAL)).toBe(
       await signPrice(baseMeta(), TOTAL),
     );
   });
 
-  test("keeps the stored signature format stable", () => {
+  it("keeps the stored signature format stable", () => {
     expect(signPrice(baseMeta(), TOTAL)).toBe(
       "KmJL3DIjuZ+ql2T+CAfDlxrTYw2ZfmpmFKD2mi8864A=",
     );
   });
 
-  test("does not depend on metadata field order", () => {
+  it("does not depend on metadata field order", () => {
     const reversed = Object.fromEntries(Object.entries(baseMeta()).reverse());
     expect(signPrice(reversed, TOTAL)).toBe(signPrice(baseMeta(), TOTAL));
   });
 
-  test("uses stable code-point order for punctuation and non-ASCII keys", () => {
+  it("uses stable code-point order for punctuation and non-ASCII keys", () => {
     const metadata = {
       _private: "underscore",
       "!bang": "punctuation",
@@ -131,14 +131,14 @@ describeWithEnv("payment price signature", { encryptionKey: true }, () => {
     expect(signPrice(reversed, TOTAL)).toBe(expected);
   });
 
-  test("a fresh signature verifies", async () => {
+  it("a fresh signature verifies", async () => {
     const meta = baseMeta();
     expect(await verifyPrice(meta, TOTAL, await signPrice(meta, TOTAL))).toBe(
       true,
     );
   });
 
-  test("an omitted field and an explicit empty field sign identically", async () => {
+  it("an omitted field and an explicit empty field sign identically", async () => {
     // The checkout builds metadata without empty optionals; the webhook's
     // extracted metadata carries them as "". Both sides must produce the same
     // signature, or every optional-free checkout would fail verification.
@@ -154,29 +154,29 @@ describeWithEnv("payment price signature", { encryptionKey: true }, () => {
     expect(await signPrice(sparse, TOTAL)).toBe(await signPrice(full, TOTAL));
   });
 
-  test("an empty signature never verifies", async () => {
+  it("an empty signature never verifies", async () => {
     expect(await verifyPrice(baseMeta(), TOTAL, "")).toBe(false);
   });
 
-  test("a wrong-length signature never verifies", async () => {
+  it("a wrong-length signature never verifies", async () => {
     const sig = await signPrice(baseMeta(), TOTAL);
     expect(await verifyPrice(baseMeta(), TOTAL, sig.slice(0, -1))).toBe(false);
   });
 
-  test("a foreign-but-valid-length signature does not verify", async () => {
+  it("a foreign-but-valid-length signature does not verify", async () => {
     // A signature for a different total, same length, must not pass.
     const other = await signPrice(baseMeta(), 9999);
     expect(await verifyPrice(baseMeta(), TOTAL, other)).toBe(false);
   });
 
-  test("tampering the total invalidates the signature", async () => {
+  it("tampering the total invalidates the signature", async () => {
     const meta = baseMeta();
     const sig = await signPrice(meta, TOTAL);
     expect(await verifyPrice(meta, TOTAL + 1, sig)).toBe(false);
   });
 
   for (const [field, override] of fieldMutations) {
-    test(`tampering ${field} invalidates the original signature`, async () => {
+    it(`tampering ${field} invalidates the original signature`, async () => {
       const original = await signPrice(baseMeta(), TOTAL);
       const mutated = baseMeta(override);
       expect(await verifyPrice(mutated, TOTAL, original)).toBe(false);
@@ -187,7 +187,7 @@ describeWithEnv("payment price signature", { encryptionKey: true }, () => {
     });
   }
 
-  test("tampering any signed session metadata field invalidates the signature", async () => {
+  it("tampering any signed session metadata field invalidates the signature", async () => {
     const base = baseMeta();
     const original = await signPrice(base, TOTAL);
     const unsigned = new Set(["_origin", "price_proof"]);
@@ -199,13 +199,13 @@ describeWithEnv("payment price signature", { encryptionKey: true }, () => {
   });
 
   for (const [key, override] of excludedKeys) {
-    test(`changing the unsigned ${key} keeps the signature valid`, async () => {
+    it(`changing the unsigned ${key} keeps the signature valid`, async () => {
       const original = await signPrice(baseMeta(), TOTAL);
       expect(await verifyPrice(baseMeta(override), TOTAL, original)).toBe(true);
     });
   }
 
-  test("withPriceProof attaches a proof that verifiedPriceTotalOrNull accepts, and rejects tampered or malformed proofs", async () => {
+  it("withPriceProof attaches a proof that verifiedPriceTotalOrNull accepts, and rejects tampered or malformed proofs", async () => {
     const proven = withPriceProof(baseMeta(), TOTAL);
     const signed = { ...proven, price_proof: String(proven.price_proof) };
     expect(await verifiedPriceTotalOrNull(signed)).toBe(TOTAL);
@@ -220,7 +220,7 @@ describeWithEnv("payment price signature", { encryptionKey: true }, () => {
     ).toBeNull();
   });
 
-  test("fuzz: every metadata set round-trips and any single mutation fails", async () => {
+  it("fuzz: every metadata set round-trips and any single mutation fails", async () => {
     const rand = lcg(20260618);
     const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)]!;
     for (let i = 0; i < 60; i++) {

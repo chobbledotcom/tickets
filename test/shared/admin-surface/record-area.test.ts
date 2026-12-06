@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   childWrites,
   contentWrites,
@@ -12,7 +12,7 @@ const STAFF = ["owner", "manager"] as const;
 const OWNER = ["owner"] as const;
 
 describe("recordArea", () => {
-  test("derives the list, record page, and writes from the names", () => {
+  it("derives the list, record page, and writes from the names", () => {
     expect(
       recordArea({ audience: STAFF, name: "widgets", singular: "widget" }),
     ).toStrictEqual({
@@ -31,7 +31,7 @@ describe("recordArea", () => {
     });
   });
 
-  test("uses the base path, the prefix, the segments, and the delete audience it is given", () => {
+  it("uses the base path, the prefix, the segments, and the delete audience it is given", () => {
     expect(
       recordArea({
         audience: STAFF,
@@ -65,7 +65,7 @@ describe("recordArea", () => {
     });
   });
 
-  test("falls back to the default path and prefix only when none is given", () => {
+  it("falls back to the default path and prefix only when none is given", () => {
     // An empty base path or prefix is still a given one, and is kept.
     const area = recordArea({
       audience: STAFF,
@@ -78,7 +78,7 @@ describe("recordArea", () => {
     expect(Object.keys(area.write)).toEqual(["Delete", "Edit", "New"]);
   });
 
-  test("lands a save on the record page, and the list too unless told not to", () => {
+  it("lands a save on the record page, and the list too unless told not to", () => {
     const both = recordArea({
       audience: STAFF,
       name: "tags",
@@ -108,7 +108,7 @@ describe("recordArea", () => {
     });
   });
 
-  test("lands only a list save on the record page when asked", () => {
+  it("lands only a list save on the record page when asked", () => {
     const listOnly = recordArea({
       audience: STAFF,
       listAfterSave: true,
@@ -122,7 +122,7 @@ describe("recordArea", () => {
     expect(listOnly.write.tagEdit).toBe("/admin/tags/:id/edit");
   });
 
-  test("leaves out each page the record does not have", () => {
+  it("leaves out each page the record does not have", () => {
     expect(
       recordArea({
         audience: STAFF,
@@ -139,7 +139,7 @@ describe("recordArea", () => {
     });
   });
 
-  test("leaves out the new page of a record created on its list page", () => {
+  it("leaves out the new page of a record created on its list page", () => {
     const area = recordArea({
       audience: STAFF,
       name: "notes",
@@ -149,7 +149,7 @@ describe("recordArea", () => {
     expect(Object.keys(area.write)).toEqual(["noteDelete", "noteEdit"]);
   });
 
-  test("adds the extra views and writes it is given", () => {
+  it("adds the extra views and writes it is given", () => {
     const area = recordArea({
       audience: STAFF,
       extraViews: { noteHistory: "/admin/notes/:id/history" },
@@ -163,7 +163,7 @@ describe("recordArea", () => {
 });
 
 describe("the shared write sets", () => {
-  test("name each write under the record's own path", () => {
+  it("name each write under the record's own path", () => {
     expect({
       child: childWrites(ORDERED_LISTS.answer),
       content: contentWrites("page", "/admin/pages/:id"),

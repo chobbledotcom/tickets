@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { removeIfPresent } from "#scripts/cleanup.ts";
 import {
@@ -19,7 +19,7 @@ const LOCK_PATH = join(
 describe("precommit lock", () => {
   afterEach(() => removeIfPresent(LOCK_PATH));
 
-  test("gives each user a separate lock file", () => {
+  it("gives each user a separate lock file", () => {
     const directory = "/tmp";
 
     expect(precommitLockPath(directory, 1000)).toBe(
@@ -30,13 +30,13 @@ describe("precommit lock", () => {
     );
   });
 
-  test("runs a task with the configured lock file", async () => {
+  it("runs a task with the configured lock file", async () => {
     await expect(
       precommitLockAt(LOCK_PATH)(() => Promise.resolve("checked")),
     ).resolves.toBe("checked");
   });
 
-  test("runs a task under this user's lock", async () => {
+  it("runs a task under this user's lock", async () => {
     using dir = tempDir();
     using _env = stub(Deno.env, "get", (key: string) =>
       key === "TMPDIR" ? dir.path : undefined,
@@ -47,7 +47,7 @@ describe("precommit lock", () => {
     ).resolves.toBe("checked");
   });
 
-  test("falls back to the system temporary folder", () => {
+  it("falls back to the system temporary folder", () => {
     using _env = stub(Deno.env, "get", () => undefined);
     using _uid = stub(Deno, "uid", () => 4321);
 
@@ -58,7 +58,7 @@ describe("precommit lock", () => {
     );
   });
 
-  test("names the platform that cannot give the lock a user id", async () => {
+  it("names the platform that cannot give the lock a user id", async () => {
     using _uid = stub(Deno, "uid", () => null);
 
     await expect(

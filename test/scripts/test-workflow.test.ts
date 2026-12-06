@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 
 const TEST_WORKFLOW_PATH = ".github/workflows/test.yml";
 
@@ -16,7 +16,7 @@ const triggers = (workflow: string): string => {
 };
 
 describe("Test workflow triggers", () => {
-  test("does not run the suite twice on a merge queue branch", async () => {
+  it("does not run the suite twice on a merge queue branch", async () => {
     // A queue branch arrives as a push, so without this the suite runs once
     // for `push` and again for `merge_group`. A stalled duplicate once timed
     // the queue out an hour after the real run had passed.
@@ -26,7 +26,7 @@ describe("Test workflow triggers", () => {
     );
   });
 
-  test("still reports on a merge queue branch", async () => {
+  it("still reports on a merge queue branch", async () => {
     // `checks`, `specs`, and `test` are required status checks on `main`
     // (ruleset 21611101, required as of issue #2295). Once checks are
     // required, a queue branch with no `merge_group` run reports nothing,
@@ -34,7 +34,7 @@ describe("Test workflow triggers", () => {
     assertStringIncludes(triggers(await readWorkflow()), "merge_group:");
   });
 
-  test("still runs on every branch a person pushes", async () => {
+  it("still runs on every branch a person pushes", async () => {
     assertStringIncludes(triggers(await readWorkflow()), "push:");
   });
 });

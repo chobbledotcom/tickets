@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -24,7 +24,7 @@ const createFixedPromoModifier = (
   });
 
 describeWithEnv("server webhooks > promo codes", { db: true }, () => {
-  test("logs a promo code usage when a code-triggered modifier is applied", async () => {
+  it("logs a promo code usage when a code-triggered modifier is applied", async () => {
     const listing = await createStripeTestListing();
     const modifier = await createFixedPromoModifier("discount", "EARLYBIRD");
 
@@ -60,7 +60,7 @@ describeWithEnv("server webhooks > promo codes", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("logs a promo code surcharge with a + prefix", async () => {
+  it("logs a promo code surcharge with a + prefix", async () => {
     const listing = await createStripeTestListing();
     const modifier = await createFixedPromoModifier("charge", "PREMIUM");
 
@@ -93,7 +93,7 @@ describeWithEnv("server webhooks > promo codes", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("logs a multiplier promo code discount", async () => {
+  it("logs a multiplier promo code discount", async () => {
     const listing = await createStripeTestListing();
     const modifier = await insertModifier({
       calcKind: "multiply",

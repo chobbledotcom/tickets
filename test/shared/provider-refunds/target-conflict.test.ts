@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import { loadProviderRefundCase } from "#db/provider-refund-cases.ts";
@@ -25,7 +25,7 @@ import {
 } from "./engine-helpers.ts";
 
 describeWithEnv("provider refund conflict recovery", { db: true }, () => {
-  test("a not-sent choice adopts exact conflict money before retrying", async () => {
+  it("a not-sent choice adopts exact conflict money before retrying", async () => {
     const target = validatedRefundTarget(
       "txn-callback-mismatch-retry",
       "checkout-callback-mismatch-retry",
@@ -68,7 +68,7 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
     ).toMatchObject({ captured_amount: 2_000, refunded_amount: 2_000 });
   });
 
-  test("waiting conflict evidence can be rechecked into a valid choice", async () => {
+  it("waiting conflict evidence can be rechecked into a valid choice", async () => {
     const payment = refundReference("txn-conflict-recheck", "stripe");
     let observed = chargeMoneyWith({
       refunds: [
@@ -157,7 +157,7 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
     });
   });
 
-  test("partial returned money cannot be forgotten by later provider reads", async () => {
+  it("partial returned money cannot be forgotten by later provider reads", async () => {
     const payment = refundReference("txn-partial-return-floor", "stripe");
     let observed = chargeMoney(2_500, 400);
     let sendCount = 0;

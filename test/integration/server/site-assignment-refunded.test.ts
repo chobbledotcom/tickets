@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";
@@ -38,7 +38,7 @@ describeWithEnv(
     setUpAssignmentSuite();
 
     describe("assignAndNotifyBuiltSites", () => {
-      test("a claim recorded on a listing later refunded serves the resend", async () => {
+      it("a claim recorded on a listing later refunded serves the resend", async () => {
         await stockTwoSites();
 
         // First run: both plans active, so the claim records the first.
@@ -51,7 +51,7 @@ describeWithEnv(
         await expectOneSiteClaimed();
       });
 
-      test("a refunded plan row books no site and adds no months", async () => {
+      it("a refunded plan row books no site and adds no months", async () => {
         await stockTwoSites();
 
         // The buyer's refunded plan row comes first; only the active row may

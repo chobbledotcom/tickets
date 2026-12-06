@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -46,7 +46,7 @@ const submitWalletSettingsForm = async (
 };
 
 describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
-  test("requires Pass Type ID", async () => {
+  it("requires Pass Type ID", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletPassTypeId: "",
     });
@@ -57,7 +57,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("requires Team ID", async () => {
+  it("requires Team ID", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletTeamId: "",
     });
@@ -68,7 +68,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("rejects a short-id field past the input length", async () => {
+  it("rejects a short-id field past the input length", async () => {
     // The wallet's id fields are short single-line values, so the server
     // carries the single-line cap past any crafted POST.
     const response = await submitWalletSettingsForm({
@@ -82,7 +82,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("rejects a provided secret past the textarea length", async () => {
+  it("rejects a provided secret past the textarea length", async () => {
     // A secret longer than the textarea cap cannot be a real PEM upload, so
     // the wallet refuses it rather than storing the paste error.
     const response = await submitWalletSettingsForm({
@@ -97,7 +97,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("does not clear the config when only Pass Type ID is empty", async () => {
+  it("does not clear the config when only Pass Type ID is empty", async () => {
     await configureAppleWallet();
     const response = await submitWalletSettingsForm({
       appleWalletPassTypeId: "",
@@ -113,7 +113,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.hasConfig).toBe(true);
   });
 
-  test("does not clear the config when IDs are still set", async () => {
+  it("does not clear the config when IDs are still set", async () => {
     await configureAppleWallet();
     const response = await submitWalletSettingsForm({
       appleWalletSigningCert: "",
@@ -127,7 +127,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.hasConfig).toBe(true);
   });
 
-  test("requires signing certificate on initial setup", async () => {
+  it("requires signing certificate on initial setup", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningCert: "",
     });
@@ -138,7 +138,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("requires signing key on initial setup", async () => {
+  it("requires signing key on initial setup", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningKey: "",
     });
@@ -149,7 +149,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("requires WWDR certificate on initial setup", async () => {
+  it("requires WWDR certificate on initial setup", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletWwdrCert: "",
     });
@@ -160,7 +160,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("rejects invalid PEM signing certificate", async () => {
+  it("rejects invalid PEM signing certificate", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningCert: "not a valid cert",
     });
@@ -173,7 +173,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("rejects invalid PEM signing key", async () => {
+  it("rejects invalid PEM signing key", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningKey: "not a valid key",
     });
@@ -186,7 +186,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("rejects a structurally valid signing key with unusable RSA values", async () => {
+  it("rejects a structurally valid signing key with unusable RSA values", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningKey: unusableRsaKey,
     });
@@ -199,7 +199,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("rejects an unusable retained signing key", async () => {
+  it("rejects an unusable retained signing key", async () => {
     await configureAppleWallet();
     await settings.update.appleWallet.signingKey(unusableRsaKey);
     const response = await submitWalletSettingsForm({
@@ -217,7 +217,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.signingKey).toBe(unusableRsaKey);
   });
 
-  test("rejects invalid PEM WWDR certificate", async () => {
+  it("rejects invalid PEM WWDR certificate", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletWwdrCert: "not a valid cert",
     });
@@ -230,7 +230,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     )(response);
   });
 
-  test("accepts a non-RSA WWDR intermediate", async () => {
+  it("accepts a non-RSA WWDR intermediate", async () => {
     const wwdrCert = nonRsaCertificatePem();
     const response = await submitWalletSettingsForm({
       appleWalletWwdrCert: wwdrCert,
@@ -242,7 +242,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.wwdrCert).toBe(wwdrCert.trim());
   });
 
-  test("rejects a new signing key that does not match the saved certificate", async () => {
+  it("rejects a new signing key that does not match the saved certificate", async () => {
     await configureAppleWallet();
 
     const response = await submitWalletSettingsForm({
@@ -262,7 +262,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.signingKey).toBe(testCerts.signingKey);
   });
 
-  test("rejects a new signing certificate that does not match the saved key", async () => {
+  it("rejects a new signing certificate that does not match the saved key", async () => {
     await configureAppleWallet();
     await Promise.all([
       settings.update.appleWallet.signingCert("saved certificate"),
@@ -286,7 +286,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.signingKey).toBe(getMismatchedAppleWalletKey());
   });
 
-  test("saves all settings successfully", async () => {
+  it("saves all settings successfully", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletPassTypeId: "pass.com.test.tickets",
     });
@@ -301,7 +301,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.teamId).toBe("TESTTEAM01");
   });
 
-  test("clears all settings when everything is empty", async () => {
+  it("clears all settings when everything is empty", async () => {
     await configureAppleWallet();
     expect(settings.appleWallet.hasConfig).toBe(true);
 
@@ -325,7 +325,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     expect(settings.appleWallet.wwdrCert).toBe("");
   });
 
-  test("shows Apple Wallet section with masked values when configured", async () => {
+  it("shows Apple Wallet section with masked values when configured", async () => {
     await configureAppleWallet();
     const response = await adminGet("/admin/settings-advanced");
     const body = await response.text();
@@ -362,17 +362,17 @@ describeWithEnv(
     },
   },
   () => {
-    test("returns null when no env vars are set", () => {
+    it("returns null when no env vars are set", () => {
       expect(settings.appleWallet.hostConfig).toBeNull();
     });
 
-    test("returns null when only some env vars are set", () => {
+    it("returns null when only some env vars are set", () => {
       Deno.env.set("APPLE_WALLET_PASS_TYPE_ID", "pass.com.test");
       Deno.env.set("APPLE_WALLET_TEAM_ID", "TEAM01");
       expect(settings.appleWallet.hostConfig).toBeNull();
     });
 
-    test("returns config when all env vars are set", () => {
+    it("returns config when all env vars are set", () => {
       using _env = setWalletEnvVars();
       const config = settings.appleWallet.hostConfig;
       expect(config).not.toBeNull();
@@ -398,13 +398,13 @@ describeWithEnv(
     },
   },
   () => {
-    test("hasAppleWalletConfig returns true with env vars when DB not configured", () => {
+    it("hasAppleWalletConfig returns true with env vars when DB not configured", () => {
       using _env = setWalletEnvVars();
       expect(settings.appleWallet.hasDbConfig).toBe(false);
       expect(settings.appleWallet.hasConfig).toBe(true);
     });
 
-    test("getAppleWalletConfig falls back to env vars when DB not configured", () => {
+    it("getAppleWalletConfig falls back to env vars when DB not configured", () => {
       using _env = setWalletEnvVars();
       const config = settings.appleWallet.config;
       expect(config).not.toBeNull();
@@ -412,7 +412,7 @@ describeWithEnv(
       expect(config!.teamId).toBe("ENVTEAM001");
     });
 
-    test("getAppleWalletConfig prefers DB config over env vars", async () => {
+    it("getAppleWalletConfig prefers DB config over env vars", async () => {
       using _env = setWalletEnvVars();
       await configureAppleWallet();
       const config = settings.appleWallet.config;
@@ -421,7 +421,7 @@ describeWithEnv(
       expect(config!.teamId).toBe("TESTTEAM01");
     });
 
-    test("settings page shows host Apple Wallet label when env vars configured", async () => {
+    it("settings page shows host Apple Wallet label when env vars configured", async () => {
       using _env = setWalletEnvVars();
       const response = await adminGet("/admin/settings-advanced");
       const body = await response.text();
@@ -429,7 +429,7 @@ describeWithEnv(
       assertStringIncludes(body, "Currently using");
     });
 
-    test("settings page shows overriding label when both DB and env configured", async () => {
+    it("settings page shows overriding label when both DB and env configured", async () => {
       using _env = setWalletEnvVars();
       await configureAppleWallet();
       const response = await adminGet("/admin/settings-advanced");

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initQuestionVisibility } from "#src/ui/client/admin/custom-question-visibility.ts";
 import {
   childQtySpec,
@@ -37,7 +37,7 @@ const findControl = (roots: FakeElement[], type: string): FakeElement =>
 describe("custom question visibility", () => {
   afterEach(restoreDocument);
 
-  test("does not attach change listeners when there are no scoped questions", () => {
+  it("does not attach change listeners when there are no scoped questions", () => {
     let listenerAttached = false;
     const roots = installFakeDom([quantitySpec("101", "1")]);
     roots[0]!.addEventListener = () => {
@@ -94,7 +94,7 @@ describe("custom question visibility", () => {
   ];
 
   for (const [name, source, controls] of LINE_SOURCES) {
-    test(`a line that takes two tickets from ${name} shows and requires two fields, and hides and disables the third`, () => {
+    it(`a line that takes two tickets from ${name} shows and requires two fields, and hides and disables the third`, () => {
       const roots = installFakeDom([
         ...[0, 1, 2].map((unit) => ticketField(source, unit)),
         ...controls,
@@ -137,7 +137,7 @@ describe("custom question visibility", () => {
   ];
 
   for (const [name, specs] of HIDDEN_TICKET_CASES) {
-    test(name, () => {
+    it(name, () => {
       const roots = installFakeDom(specs);
       const text = roots[0]!.querySelectorAll('input[type="text"]')[0]!;
 
@@ -151,7 +151,7 @@ describe("custom question visibility", () => {
     });
   }
 
-  test("hides and de-requires a question with no active listing", () => {
+  it("hides and de-requires a question with no active listing", () => {
     const control = textControl();
     const roots = installFakeDom([
       question("101", control),
@@ -164,7 +164,7 @@ describe("custom question visibility", () => {
     assertHiddenAndDeRequired(roots, text);
   });
 
-  test("shows and requires a question for a child given a positive quantity under an in-cart parent", () => {
+  it("shows and requires a question for a child given a positive quantity under an in-cart parent", () => {
     const control = textControl();
     const roots = installFakeDom([
       question("202", control), // 202 is the child listing id
@@ -179,7 +179,7 @@ describe("custom question visibility", () => {
     expect(text.required).toBe(true);
   });
 
-  test("redistributing the quantity hides the first child's question and reveals the sibling's", () => {
+  it("redistributing the quantity hides the first child's question and reveals the sibling's", () => {
     const firstQ = textControl();
     const siblingQ = textControl();
     const roots = installFakeDom([
@@ -206,7 +206,7 @@ describe("custom question visibility", () => {
     expect(roots[1]!.hidden).toBe(false); // 303 now visible
   });
 
-  test("both children's questions show when each is given a positive quantity", () => {
+  it("both children's questions show when each is given a positive quantity", () => {
     const firstQ = textControl();
     const siblingQ = textControl();
     const roots = installFakeDom([
@@ -224,7 +224,7 @@ describe("custom question visibility", () => {
     expect(roots[1]!.hidden).toBe(false);
   });
 
-  test("a child-only question stays hidden when its parent is at zero quantity", () => {
+  it("a child-only question stays hidden when its parent is at zero quantity", () => {
     const control = textControl();
     const roots = installFakeDom([
       question("202", control),

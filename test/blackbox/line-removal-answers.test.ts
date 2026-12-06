@@ -3,7 +3,7 @@
  * by accident. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
 import {
   attendeeIds,
@@ -72,7 +72,7 @@ describeWithEnv(
   "an edit that removes a line with answers",
   { db: true },
   () => {
-    test("is refused, says why, and keeps the line and its answers", async () => {
+    it("is refused, says why, and keeps the line and its answers", async () => {
       const { sent, shop } = await removeDiscoB({});
 
       expect(sent.status).toBe(200);
@@ -82,7 +82,7 @@ describeWithEnv(
       );
     });
 
-    test("with the box ticked, removes the line but keeps the original answer in history", async () => {
+    it("with the box ticked, removes the line but keeps the original answer in history", async () => {
       const { sent, shop } = await removeDiscoB({
         delete_removed_answers: "1",
       });
@@ -97,7 +97,7 @@ describeWithEnv(
       );
     });
 
-    test("the box does not delete the answers of a line that stays", async () => {
+    it("the box does not delete the answers of a line that stays", async () => {
       const { shop } = await removeDiscoB({
         delete_removed_answers: "1",
         qty1: "1",
@@ -109,7 +109,7 @@ describeWithEnv(
     });
 
     for (const [name, extra, reason] of API_REFUSALS) {
-      test(`an API update that removes it and ${name} is refused`, async () => {
+      it(`an API update that removes it and ${name} is refused`, async () => {
         const { answer, shop } = await updateWithoutDiscoB(extra);
 
         expect([answer.status, answer.body]).toEqual([400, { error: reason }]);
@@ -119,7 +119,7 @@ describeWithEnv(
       });
     }
 
-    test("an API update with deleteRemovedAnswers removes the line but keeps the original answer in history", async () => {
+    it("an API update with deleteRemovedAnswers removes the line but keeps the original answer in history", async () => {
       const { answer, shop } = await updateWithoutDiscoB({
         deleteRemovedAnswers: true,
       });

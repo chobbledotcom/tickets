@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
   type AdvancedSettingsPageState,
@@ -21,28 +21,28 @@ describe("admin advanced settings rendering contracts", () => {
       { ...advancedDefaultState, ...updates },
     );
 
-  test("marks the advanced settings route as active", () => {
+  it("marks the advanced settings route as active", () => {
     assertStringIncludes(
       render(),
       '<a class="active" href="/admin/settings-advanced">',
     );
   });
 
-  test("renders the scheduled maintenance section with its prose class", () => {
+  it("renders the scheduled maintenance section with its prose class", () => {
     assertStringIncludes(
       render(),
       '<article class="prose"><h2>Scheduled maintenance</h2>',
     );
   });
 
-  test("shows the configured scheduled maintenance key as code", () => {
+  it("shows the configured scheduled maintenance key as code", () => {
     const html = render({ scheduledTaskKey: "scheduled-secret" });
 
     assertStringIncludes(html, "<code>scheduled-secret</code>");
     assert(!html.includes("No scheduled maintenance key is set on this site."));
   });
 
-  test("shows the unset message when no scheduled maintenance key exists", () => {
+  it("shows the unset message when no scheduled maintenance key exists", () => {
     const html = render();
 
     assertStringIncludes(
@@ -51,7 +51,7 @@ describe("admin advanced settings rendering contracts", () => {
     );
   });
 
-  test("renders the reset form with its exact action and id", () => {
+  it("renders the reset form with its exact action and id", () => {
     const html = render();
 
     expectIncludesAll(html, [

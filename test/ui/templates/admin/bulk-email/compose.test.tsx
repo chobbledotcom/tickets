@@ -3,7 +3,7 @@
 // ternaries, and attribute strings unpinned (issue #2370).
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   type BulkEmailComposeState,
@@ -49,7 +49,7 @@ const composeState = (
 describe("bulkEmailComposePage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the heading, intro, form, and submit buttons", () => {
+  it("renders the heading, intro, form, and submit buttons", () => {
     const html = bulkEmailComposePage(OWNER_SESSION, composeState());
 
     expectIncludesAll(html, [
@@ -68,7 +68,7 @@ describe("bulkEmailComposePage", () => {
     ]);
   });
 
-  test("renders the recipient selector with its selected option", () => {
+  it("renders the recipient selector with its selected option", () => {
     const html = bulkEmailComposePage(OWNER_SESSION, composeState());
 
     expectIncludesAll(html, [
@@ -78,7 +78,7 @@ describe("bulkEmailComposePage", () => {
     ]);
   });
 
-  test("renders a fixed recipient as hidden inputs and a label", () => {
+  it("renders a fixed recipient as hidden inputs and a label", () => {
     const plural = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({
@@ -107,7 +107,7 @@ describe("bulkEmailComposePage", () => {
     assert(!single.includes("<strong>Recipients:</strong>"));
   });
 
-  test("warns with the reason when provider sending is unavailable", () => {
+  it("warns with the reason when provider sending is unavailable", () => {
     const html = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({
@@ -123,12 +123,12 @@ describe("bulkEmailComposePage", () => {
     ]);
   });
 
-  test("keeps the warning off the page when sending is available", () => {
+  it("keeps the warning off the page when sending is available", () => {
     const html = bulkEmailComposePage(OWNER_SESSION, composeState());
     assert(!html.includes("Heads up"));
   });
 
-  test("prefills the draft subject, body, and marketing checkbox", () => {
+  it("prefills the draft subject, body, and marketing checkbox", () => {
     const html = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({
@@ -150,7 +150,7 @@ describe("bulkEmailComposePage", () => {
     ]);
   });
 
-  test("leaves the draft fields empty when no draft is saved", () => {
+  it("leaves the draft fields empty when no draft is saved", () => {
     const html = bulkEmailComposePage(OWNER_SESSION, composeState());
     expectIncludesAll(html, [
       `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" name="subject" required type="text">`,
@@ -160,7 +160,7 @@ describe("bulkEmailComposePage", () => {
     assert(!html.includes('checked name="marketing"'));
   });
 
-  test("leaves the subject value empty when the saved subject is blank", () => {
+  it("leaves the subject value empty when the saved subject is blank", () => {
     const html = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({
@@ -175,7 +175,7 @@ describe("bulkEmailComposePage", () => {
     assert(!html.includes('name="subject" required type="text" value='));
   });
 
-  test("counts recipients with singular and plural wording", () => {
+  it("counts recipients with singular and plural wording", () => {
     const single = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({ single: true }),
@@ -203,7 +203,7 @@ describe("bulkEmailComposePage", () => {
     assertStringIncludes(many, "<strong>4</strong> recipients.");
   });
 
-  test("lists saved templates with load and delete links", () => {
+  it("lists saved templates with load and delete links", () => {
     const html = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({
@@ -234,7 +234,7 @@ describe("bulkEmailComposePage", () => {
     assert(!html.includes('checked name="updateExisting"'));
   });
 
-  test("shows the template controls with exactly one saved template", () => {
+  it("shows the template controls with exactly one saved template", () => {
     const html = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({
@@ -250,7 +250,7 @@ describe("bulkEmailComposePage", () => {
     ]);
   });
 
-  test("keeps the submit button's two labelled spans", () => {
+  it("keeps the submit button's two labelled spans", () => {
     const html = bulkEmailComposePage(OWNER_SESSION, composeState());
     expectIncludesAll(html, [
       '<span class="save-as-new">Save as new template</span>',
@@ -258,7 +258,7 @@ describe("bulkEmailComposePage", () => {
     ]);
   });
 
-  test("omits the template controls when no templates exist", () => {
+  it("omits the template controls when no templates exist", () => {
     const html = bulkEmailComposePage(OWNER_SESSION, composeState());
     assert(!html.includes("Load a template"));
     assert(!html.includes('name="templateId"'));

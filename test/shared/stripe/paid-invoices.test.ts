@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { stripeApi } from "#shared/stripe.ts";
@@ -25,7 +25,7 @@ const readAnswering = async (
 };
 
 describeWithEnv("Stripe paid invoices", { db: true }, () => {
-  test("finds the invoices in the site currency", async () => {
+  it("finds the invoices in the site currency", async () => {
     const invoice = stripePaidInvoice({
       currency: settings.currency.toLowerCase(),
     });
@@ -35,7 +35,7 @@ describeWithEnv("Stripe paid invoices", { db: true }, () => {
     });
   });
 
-  test("finds invoices in another currency, for the recorder to judge", async () => {
+  it("finds invoices in another currency, for the recorder to judge", async () => {
     const site = stripePaidInvoice({
       currency: settings.currency.toLowerCase(),
       id: "in_site",

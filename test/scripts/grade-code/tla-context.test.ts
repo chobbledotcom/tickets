@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assertSpyCalls, spy, stub } from "@std/testing/mock";
 import { denoCliDeps } from "#scripts/grade-code/cli.ts";
 import { gradeCode } from "#scripts/grade-code/grade.ts";
@@ -35,7 +35,7 @@ const assertContextRefusal = async (path: string) => {
 };
 
 describe("declared TLA source context", () => {
-  test("accepts declared TS, TSX and TLA paths from the approved roots", () => {
+  it("accepts declared TS, TSX and TLA paths from the approved roots", () => {
     for (const path of [
       "src/shared/sample.ts",
       "src/ui/sample.tsx",
@@ -45,7 +45,7 @@ describe("declared TLA source context", () => {
     }
   });
 
-  test("rejects escapes, hidden paths, data files, unsupported roots and noncanonical spellings", () => {
+  it("rejects escapes, hidden paths, data files, unsupported roots and noncanonical spellings", () => {
     for (const path of [
       "../src/file.ts",
       "src/../scripts/file.ts",
@@ -63,7 +63,7 @@ describe("declared TLA source context", () => {
     }
   });
 
-  test("refuses forbidden context before attempting filesystem access", async () => {
+  it("refuses forbidden context before attempting filesystem access", async () => {
     for (const path of [
       "/unavailable/private-source.ts",
       "../private-source.ts",
@@ -78,7 +78,7 @@ describe("declared TLA source context", () => {
     }
   });
 
-  test("preserves maintained model, helper and production context as complete one-based source evidence", async () => {
+  it("preserves maintained model, helper and production context as complete one-based source evidence", async () => {
     const file = "verification/VatLedger.tla";
     const deps = denoCliDeps().grade;
     const content = await deps.readFile(file);
@@ -101,11 +101,11 @@ describe("declared TLA source context", () => {
     expect(facts.kind).toBe("tla-model");
   });
 
-  test("reports a missing real context source without making a paid request", async () => {
+  it("reports a missing real context source without making a paid request", async () => {
     await assertContextRefusal("scripts/missing-grader-context.ts");
   });
 
-  test("refuses context that has become a directory before reading or paying for it", async () => {
+  it("refuses context that has become a directory before reading or paying for it", async () => {
     using dir = tempDir();
     const path = "scripts/verify-models/vat.ts";
     const lstat = Deno.lstat;

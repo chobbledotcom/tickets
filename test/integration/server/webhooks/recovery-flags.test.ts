@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -22,7 +22,7 @@ import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
 describeWithEnv("paid booking lost-result recovery flags", { db: true }, () => {
   const fetchSpy = stubFetchEachTest(() => new Response());
 
-  test("the recovery's queued sends own the pending flags they clear", async () => {
+  it("the recovery's queued sends own the pending flags they clear", async () => {
     // The lost create raised both flags and never sent; the recovery
     // replays the sends and owns their flags. An accepted replay clears
     // both, a refused replay leaves both up for the admin, and the

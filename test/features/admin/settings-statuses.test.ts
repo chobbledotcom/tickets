@@ -6,7 +6,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
   expectFlashRedirect,
@@ -19,7 +19,7 @@ import { arrangeBusy, create, statusIdOf } from "./settings-statuses/held.ts";
 const PATH = "/admin/settings/statuses";
 
 describeWithEnv("attendee statuses", { db: true }, () => {
-  test("returns a new status to the list, not to its own page", async () => {
+  it("returns a new status to the list, not to its own page", async () => {
     // A status is short enough to create several in a row, so creating one
     // leaves the operator where they can create the next.
     const { response } = await adminFormPost(PATH, { name: "Waiting" });
@@ -28,7 +28,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
     assertStringIncludes(await (await adminGet(PATH)).text(), "Waiting");
   });
 
-  test("sends the operator to the status's own page after an edit", async () => {
+  it("sends the operator to the status's own page after an edit", async () => {
     const id = await create("Rename Me");
 
     const { response } = await adminFormPost(`${PATH}/${id}/edit`, {
@@ -38,7 +38,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
     await expectFlashRedirect(`${PATH}/${id}`, "Status updated")(response);
   });
 
-  test("names the field an operator must type to delete", async () => {
+  it("names the field an operator must type to delete", async () => {
     const id = await create("Spare");
 
     const html = await (await adminGet(`${PATH}/${id}/delete`)).text();
@@ -94,7 +94,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
       Slot,
       readonly Slot[],
     ])[]) {
-      test(title, async () => {
+      it(title, async () => {
         const { first, second, third } = await threeStatuses();
         const ids = [first, second, third] as const;
         const before = await names();
@@ -108,7 +108,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
       });
     }
 
-    test("the same move twice gives the same order", async () => {
+    it("the same move twice gives the same order", async () => {
       const { first, third } = await threeStatuses();
       await move(third, "before", String(first));
       const once = await names();
@@ -122,7 +122,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
       ["a status that is gone", () => "99999"],
       ["the status itself", (id: number) => String(id)],
     ] as const) {
-      test(`an anchor naming ${title} changes nothing`, async () => {
+      it(`an anchor naming ${title} changes nothing`, async () => {
         const { second } = await threeStatuses();
         const order = await names();
 
@@ -136,7 +136,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
       });
     }
 
-    test("answers 404 moving a status that is not there", async () => {
+    it("answers 404 moving a status that is not there", async () => {
       const response = await move(99999, "before", "1");
 
       expect(response.status).toBe(404);
@@ -172,14 +172,14 @@ describeWithEnv("attendee statuses", { db: true }, () => {
         stored: { isReservation: true, reservationAmount: "10%" },
       },
     ]) {
-      test(name, async () => {
+      it(name, async () => {
         await create(status, fields);
 
         expect(await storedByName(status)).toMatchObject(stored);
       });
     }
 
-    test("refuses a status with no name", async () => {
+    it("refuses a status with no name", async () => {
       const { response } = await adminFormPost(PATH, { name: "" });
 
       await expectFlashRedirect(
@@ -191,7 +191,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
   });
 
   describe("deleting a status attendees hold", () => {
-    test("shows the count and a picker only when one attendee holds it", async () => {
+    it("shows the count and a picker only when one attendee holds it", async () => {
       const { busyId } = await arrangeBusy();
       const freeId = await create("Free To Go");
 
@@ -206,7 +206,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
       expect(free).not.toContain('name="reassignStatusId"');
     });
 
-    test("moves its attendees to the chosen status, then deletes it", async () => {
+    it("moves its attendees to the chosen status, then deletes it", async () => {
       const { attendeeId, busyId, otherId } = await arrangeBusy();
 
       const { response } = await adminFormPost(`${PATH}/${busyId}/delete`, {

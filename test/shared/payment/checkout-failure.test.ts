@@ -1,6 +1,6 @@
 import { assert, assertThrows } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkoutErrorFrom,
   checkoutFailure,
@@ -17,7 +17,7 @@ const read = (error: ProviderCheckoutError) => ({
 });
 
 describe("what a checkout may say about a provider failure", () => {
-  test("names a refusing provider by the status it answered with", () => {
+  it("names a refusing provider by the status it answered with", () => {
     expect(read(checkoutErrorFrom("stripe", { statusCode: 402 }))).toEqual({
       message: "stripe checkout failed (provider_error:402)",
       provider: "stripe",
@@ -26,7 +26,7 @@ describe("what a checkout may say about a provider failure", () => {
     });
   });
 
-  test("names a provider it could not reach by why", () => {
+  it("names a provider it could not reach by why", () => {
     expect(
       read(checkoutErrorFrom("sumup", { connectionReason: "timeout" })),
     ).toEqual({
@@ -37,7 +37,7 @@ describe("what a checkout may say about a provider failure", () => {
     });
   });
 
-  test("calls an answer it could not read unreadable, not a provider error", () => {
+  it("calls an answer it could not read unreadable, not a provider error", () => {
     // A provider that answers 502 with a broken body has still given us an
     // answer we cannot read, so the status must not hide that.
     expect(
@@ -50,13 +50,13 @@ describe("what a checkout may say about a provider failure", () => {
     });
   });
 
-  test("refuses to name a failure that carries no facts", () => {
+  it("refuses to name a failure that carries no facts", () => {
     expect(() => checkoutErrorFrom("stripe", {})).toThrow(
       "stripe transport failure carries no facts",
     );
   });
 
-  test("keeps every field the buyer's provider must never see out of the words", () => {
+  it("keeps every field the buyer's provider must never see out of the words", () => {
     const error = checkoutFailure.provider("stripe", 402);
     expect(error.name).toBe("ProviderCheckoutError");
     expect(error).toBeInstanceOf(Error);
@@ -66,7 +66,7 @@ describe("what a checkout may say about a provider failure", () => {
 describe("running one provider's checkout calls", () => {
   const closed = closedCheckoutErrorFor("sumup");
 
-  test("closes a transport failure into provider facts", () => {
+  it("closes a transport failure into provider facts", () => {
     const closedError = closed(
       transportError.answered(
         providerDetail.sumup(),
@@ -83,7 +83,7 @@ describe("running one provider's checkout calls", () => {
     assert(!closedError.message.includes("private.person@example.com"));
   });
 
-  test("lets a bug of ours keep travelling instead of blaming the provider", () => {
+  it("lets a bug of ours keep travelling instead of blaming the provider", () => {
     const ours = new TypeError("a bug of ours");
     expect(assertThrows(() => closed(ours))).toBe(ours);
   });

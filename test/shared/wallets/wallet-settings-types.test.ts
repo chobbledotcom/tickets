@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { createWalletSettingsKit } from "#shared/wallets/wallet-settings-types.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -25,7 +25,7 @@ describe("createWalletSettingsKit", () => {
   });
 
   describe("reading the database", () => {
-    test("gives each field its stored value", () => {
+    it("gives each field its stored value", () => {
       const read = kit.createReadSettings(
         storing({ test_wallet_issuer: "abc", test_wallet_team: "xyz" }),
       );
@@ -33,7 +33,7 @@ describe("createWalletSettingsKit", () => {
       expect(read.team).toBe("xyz");
     });
 
-    test("builds the config when every field is filled", () => {
+    it("builds the config when every field is filled", () => {
       const read = kit.createReadSettings(
         storing({ test_wallet_issuer: "abc", test_wallet_team: "xyz" }),
       );
@@ -41,7 +41,7 @@ describe("createWalletSettingsKit", () => {
       expect(read.dbConfig).toEqual({ issuer: "abc", team: "xyz" });
     });
 
-    test("builds no config while a field is still blank", () => {
+    it("builds no config while a field is still blank", () => {
       const read = kit.createReadSettings(storing({ test_wallet_issuer: "a" }));
       expect(read.hasDbConfig).toBe(false);
       expect(read.dbConfig).toBeNull();
@@ -49,7 +49,7 @@ describe("createWalletSettingsKit", () => {
   });
 
   describe("falling back to the host", () => {
-    test("reads the host's environment when the database has nothing", () => {
+    it("reads the host's environment when the database has nothing", () => {
       using _env = withEnv({
         TEST_WALLET_ISSUER: "host-issuer",
         TEST_WALLET_TEAM: "host-team",
@@ -63,7 +63,7 @@ describe("createWalletSettingsKit", () => {
       expect(read.hasConfig).toBe(true);
     });
 
-    test("prefers the database over the host", () => {
+    it("prefers the database over the host", () => {
       using _env = withEnv({
         TEST_WALLET_ISSUER: "host-issuer",
         TEST_WALLET_TEAM: "host-team",
@@ -74,7 +74,7 @@ describe("createWalletSettingsKit", () => {
       expect(read.config).toEqual({ issuer: "db", team: "db-team" });
     });
 
-    test("has no config at all when neither side is set up", () => {
+    it("has no config at all when neither side is set up", () => {
       const read = kit.createReadSettings(storing({}));
       expect(read.config).toBeNull();
       expect(read.hasConfig).toBe(false);
@@ -82,13 +82,13 @@ describe("createWalletSettingsKit", () => {
   });
 
   describe("the host override a test stands in front", () => {
-    test("is read instead of the environment", () => {
+    it("is read instead of the environment", () => {
       const read = kit.createReadSettings(storing({}));
       read.setHostConfigForTest({ issuer: "stood-in", team: "here" });
       expect(read.hostConfig).toEqual({ issuer: "stood-in", team: "here" });
     });
 
-    test("goes away when it is reset", () => {
+    it("goes away when it is reset", () => {
       const read = kit.createReadSettings(storing({}));
       read.setHostConfigForTest({ issuer: "stood-in", team: "here" });
       read.resetHostConfig();

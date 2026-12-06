@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import {
@@ -32,7 +32,7 @@ import {
 } from "./engine-helpers.ts";
 
 describeWithEnv("provider refund state transitions", { db: true }, () => {
-  test("already-returned evidence stores no DB-key-readable provider id", async () => {
+  it("already-returned evidence stores no DB-key-readable provider id", async () => {
     const payment = refundReference("txn-owner-only");
 
     expect(
@@ -68,7 +68,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
       },
     ],
   ] as const) {
-    test(`provider conflict becomes ${expected.kind} work for ${reference}`, async () => {
+    it(`provider conflict becomes ${expected.kind} work for ${reference}`, async () => {
       const payment = refundReference(reference, "stripe");
       expect(
         await requestProviderRefund(
@@ -82,7 +82,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
     });
   }
 
-  test("observation records fresh evidence without arming a send", async () => {
+  it("observation records fresh evidence without arming a send", async () => {
     const payment = refundReference("txn-observe-only");
     const pending = chargeMoneyWith({
       refunds: [refundObservation({ status: "pending" })],
@@ -129,7 +129,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
     });
   });
 
-  test("two workers observing returned money converge on one completion", async () => {
+  it("two workers observing returned money converge on one completion", async () => {
     const payment = refundReference("txn-concurrent-completion");
     const provider = notSentRefundProvider("sumup").provider;
     expect(
@@ -173,7 +173,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
     ).rejects.toThrow("Refund authority disappeared");
   });
 
-  test("fresh partial evidence replaces an ordinary owner choice", async () => {
+  it("fresh partial evidence replaces an ordinary owner choice", async () => {
     const payment = refundReference("txn-owner-conflict");
     let now = 100;
     let observed = chargeMoney();
@@ -237,7 +237,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
     expect(sends).toBe(1);
   });
 
-  test("only identical provider-check evidence leaves its case unchanged", async () => {
+  it("only identical provider-check evidence leaves its case unchanged", async () => {
     const payment = refundReference("txn-exact-owner-conflict", "stripe");
     const waitMoney = (captured: number, refunded: number) =>
       chargeMoneyWith({

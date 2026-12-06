@@ -6,14 +6,14 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the news post page", { db: true }, () => {
-  test("opens on the edit form for the post named in the path", async () => {
+  it("opens on the edit form for the post named in the path", async () => {
     const post = await createTestNewsPost("Summer opening");
 
     const response = await adminGet(`/admin/site/news/${post.id}`);
@@ -27,7 +27,7 @@ describeWithEnv("the news post page", { db: true }, () => {
     ]);
   });
 
-  test("titles the page with the post's own name", async () => {
+  it("titles the page with the post's own name", async () => {
     const post = await createTestNewsPost("Winter hours");
 
     const html = await (await adminGet(`/admin/site/news/${post.id}`)).text();
@@ -35,7 +35,7 @@ describeWithEnv("the news post page", { db: true }, () => {
     assertStringIncludes(html, "<h1>Winter hours</h1>");
   });
 
-  test("opens the edit tab and leaves out pictures with no storage", async () => {
+  it("opens the edit tab and leaves out pictures with no storage", async () => {
     // The images tab needs a storage zone. With none configured the tab is
     // absent rather than rendered and broken.
     const post = await createTestNewsPost("With pictures");
@@ -49,7 +49,7 @@ describeWithEnv("the news post page", { db: true }, () => {
     assert(!html.includes(`href="/admin/site/news/${post.id}/images"`));
   });
 
-  test("offers deleting the post on its actions tab", async () => {
+  it("offers deleting the post on its actions tab", async () => {
     const post = await createTestNewsPost("Old news");
 
     const response = await adminGet(`/admin/site/news/${post.id}/actions`);

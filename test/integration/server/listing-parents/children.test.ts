@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
@@ -42,7 +42,7 @@ const expectChildrenRefused = async (
 };
 
 describeWithEnv("server > listing parents > children", { db: true }, () => {
-  test("saves the chosen children and redirects", async () => {
+  it("saves the chosen children and redirects", async () => {
     const { parent, child } = await parentAndChild();
     const res = await postChildren(parent.id, [child.id]);
     assertStringIncludes(
@@ -63,7 +63,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     );
   });
 
-  test("shows a validation error when a child vanishes before the write", async () => {
+  it("shows a validation error when a child vanishes before the write", async () => {
     const { parent, child } = await parentAndChild();
     const restore = beforeNextTransaction(async () => {
       await execute(sql`DELETE FROM listings WHERE id = ${child.id}`);
@@ -84,7 +84,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("refuses a child list the form cannot save", async () => {
+  it("refuses a child list the form cannot save", async () => {
     const { parent, child } = await parentAndChild();
     const cases: readonly (readonly [number[], string])[] = [
       [
@@ -104,14 +104,14 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     }
   });
 
-  test("saves one edge for a child id the form repeats", async () => {
+  it("saves one edge for a child id the form repeats", async () => {
     const { parent, child } = await parentAndChild();
     const response = await postChildren(parent.id, [child.id, child.id]);
     expectFlash(response, "Required children updated");
     expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
   });
 
-  test("renders the section with the chosen child checked", async () => {
+  it("renders the section with the chosen child checked", async () => {
     const { parent, child } = await linkedParentChild();
     const html = await listingEditPageHtml(parent.id);
     expectIncludesAll(html, [
@@ -120,7 +120,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     ]);
   });
 
-  test("saves multiple children", async () => {
+  it("saves multiple children", async () => {
     const parent = await createTestListing({ name: "Base unit" });
     const childA = await createTestListing({ name: "Add-on A" });
     const childB = await createTestListing({ name: "Add-on B" });
@@ -137,7 +137,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     ).toEqual(["Listing 'Base unit' required children set to 2 listings"]);
   });
 
-  test("renders unticked siblings without the checked attribute", async () => {
+  it("renders unticked siblings without the checked attribute", async () => {
     const parent = await createTestListing({ name: "Base unit" });
     const child = await createTestListing({ name: "Add-on" });
     const other = await createTestListing({ name: "Unrelated" });
@@ -149,7 +149,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     ]);
   });
 
-  test("shows what a child is offered under", async () => {
+  it("shows what a child is offered under", async () => {
     const { child } = await linkedParentChild();
     const html = await listingEditPageHtml(child.id);
     assertStringIncludes(
@@ -158,7 +158,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     );
   });
 
-  test("pre-disables a candidate that is itself a parent (usability #4)", async () => {
+  it("pre-disables a candidate that is itself a parent (usability #4)", async () => {
     // `child` already has its own child `grandchild`, so it can't also be a
     // child of `parent` — its candidate checkbox is disabled with the reason,
     // so the operator can't tick an edge the save would reject.
@@ -173,7 +173,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     ]);
   });
 
-  test("pre-disables a daily candidate under a non-daily parent (usability #4)", async () => {
+  it("pre-disables a daily candidate under a non-daily parent (usability #4)", async () => {
     const parent = await createTestListing({ name: "Base unit" });
     const daily = await createTestListing({
       listingType: "daily",
@@ -186,7 +186,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     );
   });
 
-  test("a child listing's edit page shows the inherited-fields banner (usability #3)", async () => {
+  it("a child listing's edit page shows the inherited-fields banner (usability #3)", async () => {
     const { child } = await linkedParentChild();
     const html = await listingEditPageHtml(child.id);
     expectIncludesAll(html, [
@@ -195,7 +195,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     ]);
   });
 
-  test("a non-child listing's edit page shows no inherited-fields banner", async () => {
+  it("a non-child listing's edit page shows no inherited-fields banner", async () => {
     const standalone = await createTestListing({ name: "Standalone" });
     const html = await listingEditPageHtml(standalone.id);
     assert(!html.includes("This listing is offered as a child of"));
@@ -206,7 +206,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     );
   });
 
-  test("a parent's detail page warns when manually adding an attendee (usability #2b)", async () => {
+  it("a parent's detail page warns when manually adding an attendee (usability #2b)", async () => {
     const { parent } = await linkedParentChild();
     const html = await listingRosterPageHtml(parent.id);
     assertStringIncludes(
@@ -215,13 +215,13 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     );
   });
 
-  test("a non-parent's detail page shows no manual-add child warning", async () => {
+  it("a non-parent's detail page shows no manual-add child warning", async () => {
     const standalone = await createTestListing({ name: "Standalone" });
     const html = await listingRosterPageHtml(standalone.id);
     assert(!html.includes("requires a child listing"));
   });
 
-  test("the edit tab of an attendee who booked only a parent names both missing children (usability #6)", async () => {
+  it("the edit tab of an attendee who booked only a parent names both missing children (usability #6)", async () => {
     const { bookAttendee } = await import(
       "#test-utils/db-helpers/attendee-payments.ts"
     );
@@ -238,7 +238,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     );
   });
 
-  test("the edit tab of an attendee who booked both parent and child shows no missing-child warning", async () => {
+  it("the edit tab of an attendee who booked both parent and child shows no missing-child warning", async () => {
     const { attendeesApi } = await import("#db/attendees/api.ts");
     const { parent, child } = await linkedParentChild();
     // Both lines booked on the one attendee — the gate is satisfied.
@@ -251,7 +251,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     assert(!html.includes("needs one of its child listings"));
   });
 
-  test("notes when there are no other listings to choose from", async () => {
+  it("notes when there are no other listings to choose from", async () => {
     const only = await createTestListing({ name: "Solo" });
     const html = await listingEditPageHtml(only.id);
     assertStringIncludes(html, "No other listings to choose from yet.");

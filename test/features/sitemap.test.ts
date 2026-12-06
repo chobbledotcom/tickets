@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
@@ -32,7 +32,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("server public > sitemap.xml", { db: true }, () => {
-  test("answers 404 from a site before setup", async () => {
+  it("answers 404 from a site before setup", async () => {
     // A site before setup has no settings table, so the feature cannot be
     // on. The document answers 404 instead of an error, like robots.txt.
     await enablePublicSite();
@@ -41,7 +41,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     expect(response.status).toBe(404);
   });
 
-  test("rethrows a settings failure that is not a missing table", async () => {
+  it("rethrows a settings failure that is not a missing table", async () => {
     using _stub = stub(settings, "loadKeys", () =>
       Promise.reject(new Error("database unreachable")),
     );
@@ -50,13 +50,13 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     );
   });
 
-  test("answers 404 while the public site is off", async () => {
+  it("answers 404 while the public site is off", async () => {
     await disablePublicSite();
     const response = await handleRequest(mockRequest("/sitemap.xml"));
     expect(response.status).toBe(404);
   });
 
-  test("lists the site's public pages, listings and groups", async () => {
+  it("lists the site's public pages, listings and groups", async () => {
     await enablePublicSite();
     try {
       const group = await createTestGroup({ name: "Package Deal" });
@@ -93,7 +93,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("lists a content page only while it is not hidden", async () => {
+  it("lists a content page only while it is not hidden", async () => {
     await enablePublicSite();
     try {
       const visible = await createTestSitePage("season-guide");
@@ -114,7 +114,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("lists a fixed page only when its handler serves it", async () => {
+  it("lists a fixed page only when its handler serves it", async () => {
     await enablePublicSite();
     try {
       // With no terms text, no contact content, the order page off, and no
@@ -165,7 +165,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("lists a listing only when its /ticket page would serve it", async () => {
+  it("lists a listing only when its /ticket page would serve it", async () => {
     await enablePublicSite();
     try {
       const parent = await createTestListing({ name: "Parent Deal" });
@@ -189,7 +189,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("lists a group only when its page still offers a booking", async () => {
+  it("lists a group only when its page still offers a booking", async () => {
     await enablePublicSite();
     try {
       await createTestGroup({ name: "Members Only Club" });
@@ -204,7 +204,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("names a regular group whose sole member is a sold-out parent", async () => {
+  it("names a regular group whose sole member is a sold-out parent", async () => {
     await enablePublicSite();
     try {
       const { group } = await soldOutParentInGroup("Sold-out parent group");
@@ -225,7 +225,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("names no listing or group whose slug the route rejects", async () => {
+  it("names no listing or group whose slug the route rejects", async () => {
     await enablePublicSite();
     try {
       // The edit form refuses an unroutable slug, so the listing write goes
@@ -270,7 +270,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("a cold read applies the inherited hidden flag", async () => {
+  it("a cold read applies the inherited hidden flag", async () => {
     await enablePublicSite();
     try {
       const listing = await createTestListing({
@@ -293,7 +293,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("names no lastmod, because no public page kind carries a true one", async () => {
+  it("names no lastmod, because no public page kind carries a true one", async () => {
     await enablePublicSite();
     try {
       await createTestListing({ name: "Dated Listing" });
@@ -305,7 +305,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("names no page whose slug the route rejects", async () => {
+  it("names no page whose slug the route rejects", async () => {
     await enablePublicSite();
     try {
       await createTestSitePage("plans&pricing");
@@ -320,7 +320,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("names no page whose stored slug ends in a line terminator", async () => {
+  it("names no page whose stored slug ends in a line terminator", async () => {
     await enablePublicSite();
     try {
       await createTestSitePage("latest\n");
@@ -334,7 +334,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     }
   });
 
-  test("names the configured domain over the request's host", async () => {
+  it("names the configured domain over the request's host", async () => {
     await enablePublicSite();
     try {
       await settings.update.customDomain("custom.example");

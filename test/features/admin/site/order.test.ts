@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
@@ -17,7 +17,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin site order)", { db: true }, () => {
   describe("GET /admin/site/order", () => {
-    test("shows order editor when authenticated", async () => {
+    it("shows order editor when authenticated", async () => {
       const response = await adminGet("/admin/site/order");
       await expectHtmlResponse(
         response,
@@ -29,13 +29,13 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       );
     });
 
-    test("warns when there are no bookable listings", async () => {
+    it("warns when there are no bookable listings", async () => {
       const response = await adminGet("/admin/site/order");
       const html = await response.text();
       assertStringIncludes(html, "no bookable listings");
     });
 
-    test("counts every active, visible listing", async () => {
+    it("counts every active, visible listing", async () => {
       const { createTestListing } = await import(
         "#test-utils/db-helpers/listings.ts"
       );
@@ -47,7 +47,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       assert(!html.includes("no bookable listings"));
     });
 
-    test("uses the singular for a single listing", async () => {
+    it("uses the singular for a single listing", async () => {
       const { createTestListing } = await import(
         "#test-utils/db-helpers/listings.ts"
       );
@@ -57,14 +57,14 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       assertStringIncludes(html, "1 listing will be shown");
     });
 
-    test("displays existing intro text", async () => {
+    it("displays existing intro text", async () => {
       await settings.update.orderIntroText("Pick your items");
       const response = await adminGet("/admin/site/order");
       const html = await response.text();
       assertStringIncludes(html, "Pick your items");
     });
 
-    test("greys the intro text box until the order page is on", async () => {
+    it("greys the intro text box until the order page is on", async () => {
       const off = await (await adminGet("/admin/site/order")).text();
       assertStringIncludes(inputNamed(off, "orderIntroText"), "disabled");
       assert(!off.includes('action="/admin/site/order"'));
@@ -75,7 +75,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       assertStringIncludes(on, 'action="/admin/site/order"');
     });
 
-    test("reflects the enabled state in the checkbox", async () => {
+    it("reflects the enabled state in the checkbox", async () => {
       await settings.update.orderEnabled(true);
       const response = await adminGet("/admin/site/order");
       const html = await response.text();
@@ -84,7 +84,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
   });
 
   describe("POST /admin/site/order", () => {
-    test("saves the order intro text", async () => {
+    it("saves the order intro text", async () => {
       const { response } = await adminFormPost("/admin/site/order", {
         orderIntroText: "Browse our range",
       });
@@ -95,7 +95,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       expect(settings.orderIntroText).toBe("Browse our range");
     });
 
-    test("rejects intro text exceeding max length", async () => {
+    it("rejects intro text exceeding max length", async () => {
       const { response } = await adminFormPost("/admin/site/order", {
         orderIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
       });
@@ -108,7 +108,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
   });
 
   describe("POST /admin/site/order/toggle", () => {
-    test("enables the order page", async () => {
+    it("enables the order page", async () => {
       const { response } = await adminFormPost("/admin/site/order/toggle", {
         orderEnabled: "true",
       });
@@ -117,7 +117,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       expect(settings.orderEnabled).toBe(true);
     });
 
-    test("disables the order page when the box is unchecked", async () => {
+    it("disables the order page when the box is unchecked", async () => {
       await settings.update.orderEnabled(true);
       const { response } = await adminFormPost("/admin/site/order/toggle", {});
       expectRedirect(response, "/admin/site/order");

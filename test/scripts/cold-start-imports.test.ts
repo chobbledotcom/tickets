@@ -11,7 +11,7 @@
  * import) fails it loudly.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   collectModuleGraphFiles,
   staticGraphFiles,
@@ -60,7 +60,7 @@ describe("cold-start import boundaries", () => {
   };
 
   for (const deferred of DEFERRED_MODULES) {
-    test(`${deferred} is deferred, not statically imported by ${ENTRY}`, async () => {
+    it(`${deferred} is deferred, not statically imported by ${ENTRY}`, async () => {
       await collectOnce();
       // The module must be in the full graph at all — otherwise the deferral
       // is imaginary and the next assertion would pass for the wrong reason.

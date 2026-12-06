@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -20,7 +20,7 @@ describeWithEnv(
     const stubs: { restore(): void }[] = [];
     restoreStubsAfterEach(stubs);
 
-    test("adds a missing monitor", async () => {
+    it("adds a missing monitor", async () => {
       const site = await insertScheduledTestSite();
       // The site's name lives in its encrypted blob, so the name the activity
       // line must carry is read from the site the service was handed.
@@ -53,7 +53,7 @@ describeWithEnv(
       ]);
     });
 
-    test("reports an existing monitor without adding another", async () => {
+    it("reports an existing monitor without adding another", async () => {
       const site = await insertScheduledTestSite();
       stubs.push(
         stub(uptimeKumaMonitorService, "add", () =>
@@ -71,7 +71,7 @@ describeWithEnv(
       expectFlash(response, "The Uptime Kuma monitor already exists.");
     });
 
-    test("shows provider failures", async () => {
+    it("shows provider failures", async () => {
       const site = await insertScheduledTestSite();
       stubs.push(
         stub(uptimeKumaMonitorService, "add", () =>

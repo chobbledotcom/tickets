@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type FileScan,
   treeCounts,
@@ -122,7 +122,7 @@ const CASES: readonly Case[] = [
 /* jscpd:ignore-end */
 
 describe("check-single-assignment treeCounts", () => {
-  test("counts the unmarked sites of each tree, zero for a clean tree", () => {
+  it("counts the unmarked sites of each tree, zero for a clean tree", () => {
     const files = [file("src/a.ts", [letSite(1), pushSite(2)]), file("b.ts")];
     expect(
       treeCounts([
@@ -136,12 +136,12 @@ describe("check-single-assignment treeCounts", () => {
 
 describe("check-single-assignment treeFindings", () => {
   for (const comparison of CASES) {
-    test(comparison.name, () => {
+    it(comparison.name, () => {
       expect(findingsOf(comparison)).toEqual(comparison.expected);
     });
   }
 
-  test("reports each marker problem with its file and line", () => {
+  it("reports each marker problem with its file and line", () => {
     const marker = {
       fix: "delete the marker",
       line: 7,
@@ -165,7 +165,7 @@ describe("check-single-assignment treeFindings", () => {
     ]);
   });
 
-  test("throws when the record holds a tree nobody scans", () => {
+  it("throws when the record holds a tree nobody scans", () => {
     expect(() =>
       findingsOf({
         accepted: { src: 0, test: 0, vendor: 0 },

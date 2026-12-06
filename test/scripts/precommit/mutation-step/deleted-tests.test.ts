@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { changedFiles } from "#scripts/precommit/mutation-step.ts";
 import { fakeGit } from "#test/scripts/precommit/fake-git.ts";
 import { capturedFail, capturedOk } from "#test-utils/captured-output.ts";
@@ -47,12 +47,12 @@ const MIRRORS: Record<string, [string[], string[], string[]]> = {
 
 describe("changedFiles with deleted tests", () => {
   for (const [name, [deleted, held, expected]] of Object.entries(MIRRORS)) {
-    test(`adds ${name}`, async () => {
+    it(`adds ${name}`, async () => {
       expect((await afterDeleting(deleted, held))?.sources).toEqual(expected);
     });
   }
 
-  test("lists a source once when it also changed", async () => {
+  it("lists a source once when it also changed", async () => {
     const result = await afterDeleting(
       ["test/shared/dates.test.ts"],
       ["src/shared/dates.ts"],
@@ -61,7 +61,7 @@ describe("changedFiles with deleted tests", () => {
     expect(result?.sources).toEqual(["src/shared/dates.ts"]);
   });
 
-  test("fails loudly when git cannot list the deleted paths", async () => {
+  it("fails loudly when git cannot list the deleted paths", async () => {
     const git = fakeGit({
       base: "origin/main",
       deleted: capturedFail(1, "boom"),

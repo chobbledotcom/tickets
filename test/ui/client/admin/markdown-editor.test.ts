@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { enhanceMarkdownTextarea } from "#src/ui/client/admin/markdown-editor.ts";
@@ -47,14 +47,14 @@ const typeText = (view: EditorView, text: string): void => {
 };
 
 describe("markdown editor input rules", () => {
-  test("typing '- ' starts a bullet list", () => {
+  it("typing '- ' starts a bullet list", () => {
     const { handle, textarea } = enhanced("");
     typeText(handle.view, "- milk");
     expect(handle.view.state.doc.firstChild?.type.name).toBe("bullet_list");
     expect(textarea.value).toBe("* milk");
   });
 
-  test("typing a second list item keeps the list tight", () => {
+  it("typing a second list item keeps the list tight", () => {
     // Enter after a list item starts the next item; the saved markdown must
     // not grow a blank line between the items.
     const bullet = enhanced("");
@@ -74,7 +74,7 @@ describe("markdown editor input rules", () => {
     expect(ordered.textarea.value).toBe("1. milk\n2. honey");
   });
 
-  test("Tab-joining a stored loose nested list keeps it loose", () => {
+  it("Tab-joining a stored loose nested list keeps it loose", () => {
     const bullet = enhanced("* parent\n  * child one\n\n  * child two\n* next");
     // The caret in the last top-level item's text; Tab sinks it under the
     // parent, where the command reuses the existing loose nested list
@@ -88,7 +88,7 @@ describe("markdown editor input rules", () => {
     );
   });
 
-  test("Tab-nesting an item keeps the nested list tight", () => {
+  it("Tab-nesting an item keeps the nested list tight", () => {
     // Enter, then Tab on the second item sinks it under the first: the
     // nested list the command creates must save tight.
     const bullet = enhanced("");
@@ -126,7 +126,7 @@ describe("markdown editor input rules", () => {
     );
   });
 
-  test("Tab-sinking a cross-depth selection tightens only the new list", () => {
+  it("Tab-sinking a cross-depth selection tightens only the new list", () => {
     // The selection spans outer items b and c but starts inside the nested
     // list under b. The command creates one fresh list under a containing
     // b and c; the pre-existing list holding x keeps its own flag.
@@ -145,7 +145,7 @@ describe("markdown editor input rules", () => {
     expect(ordered.textarea.value).toBe("1. a\n   1. b\n      1. x\n   2. c");
   });
 
-  test("Tab-sinking keeps a loose pre-existing descendant loose", () => {
+  it("Tab-sinking keeps a loose pre-existing descendant loose", () => {
     const bullet = enhanced("* a\n* b\n  * x\n\n  * y\n* c");
     select(bullet.handle.view, 13, 26);
     editorKeymap().Tab!(bullet.handle.view.state, (tr) =>
@@ -154,7 +154,7 @@ describe("markdown editor input rules", () => {
     expect(bullet.textarea.value).toBe("* a\n  * b\n    * x\n\n    * y\n  * c");
   });
 
-  test("typing '3. ' starts an ordered list at 3", () => {
+  it("typing '3. ' starts an ordered list at 3", () => {
     const { handle, textarea } = enhanced("");
     typeText(handle.view, "3. third");
     const list = handle.view.state.doc.firstChild;
@@ -163,14 +163,14 @@ describe("markdown editor input rules", () => {
     expect(textarea.value).toBe("3. third");
   });
 
-  test("typing '> ' starts a blockquote", () => {
+  it("typing '> ' starts a blockquote", () => {
     const { handle, textarea } = enhanced("");
     typeText(handle.view, "> wise");
     expect(handle.view.state.doc.firstChild?.type.name).toBe("blockquote");
     expect(textarea.value).toBe("> wise");
   });
 
-  test("typing '## ' makes a level-two heading", () => {
+  it("typing '## ' makes a level-two heading", () => {
     const { handle, textarea } = enhanced("");
     typeText(handle.view, "## Head");
     const heading = handle.view.state.doc.firstChild;
@@ -179,14 +179,14 @@ describe("markdown editor input rules", () => {
     expect(textarea.value).toBe("## Head");
   });
 
-  test("typing ``` makes a code block", () => {
+  it("typing ``` makes a code block", () => {
     const { handle, textarea } = enhanced("");
     typeText(handle.view, "```code");
     expect(handle.view.state.doc.firstChild?.type.name).toBe("code_block");
     expect(textarea.value).toBe("```\ncode\n```");
   });
 
-  test("typing [text](url) creates a link", () => {
+  it("typing [text](url) creates a link", () => {
     const { handle, textarea } = enhanced("");
     typeText(handle.view, "[docs](/admin/formatting)");
     const text = handle.view.state.doc.firstChild?.firstChild;
@@ -197,7 +197,7 @@ describe("markdown editor input rules", () => {
 });
 
 describe("enhanceMarkdownTextarea", () => {
-  test("mounts a rich editor over the textarea's markdown", () => {
+  it("mounts a rich editor over the textarea's markdown", () => {
     const { handle, textarea, window } = enhanced("Some **bold** words");
     const mount = window.document.querySelector(".md-editor");
     expect(mount).not.toBeNull();
@@ -209,7 +209,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(mount?.querySelector("strong")?.textContent).toBe("bold");
   });
 
-  test("puts its toggle at the start of the preview footer when present", () => {
+  it("puts its toggle at the start of the preview footer when present", () => {
     const { window } = enhanced("", { footer: true });
     const footer = window.document.querySelector(".md-editor-footer");
     const toggle = footer?.firstElementChild;
@@ -219,7 +219,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(toggle?.getAttribute("type")).toBe("button");
   });
 
-  test("puts its toggle after the editor when there is no footer", () => {
+  it("puts its toggle after the editor when there is no footer", () => {
     const { window } = enhanced("");
     const mount = window.document.querySelector(".md-editor");
     expect(
@@ -227,7 +227,7 @@ describe("enhanceMarkdownTextarea", () => {
     ).toBe(true);
   });
 
-  test("ignores a next sibling that is not the footer strip", () => {
+  it("ignores a next sibling that is not the footer strip", () => {
     const window = installDom(
       '<textarea data-markdown-preview></textarea><div class="other"></div>',
     );
@@ -246,13 +246,13 @@ describe("enhanceMarkdownTextarea", () => {
     ).toBe(true);
   });
 
-  test("serializes rich edits back into the textarea as markdown", () => {
+  it("serializes rich edits back into the textarea as markdown", () => {
     const { handle, textarea } = enhanced("hello");
     handle.view.dispatch(handle.view.state.tr.insertText("Oh ", 1));
     expect(textarea.value).toBe("Oh hello");
   });
 
-  test("announces rich edits as input events for the char counter", () => {
+  it("announces rich edits as input events for the char counter", () => {
     const { handle, textarea } = enhanced("hello");
     let inputs = 0;
     textarea.addEventListener("input", () => {
@@ -262,7 +262,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(inputs).toBe(1);
   });
 
-  test("the input events bubble up to the textarea's form", () => {
+  it("the input events bubble up to the textarea's form", () => {
     const window = installDom(
       "<form><textarea data-markdown-preview>hello</textarea></form>",
     );
@@ -279,7 +279,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(formInputs).toBe(1);
   });
 
-  test("leaves the textarea alone on selection-only transactions", () => {
+  it("leaves the textarea alone on selection-only transactions", () => {
     const { handle, textarea } = enhanced("hello");
     textarea.value = "sentinel";
     let inputs = 0;
@@ -295,7 +295,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(textarea.value).toBe("sentinel");
   });
 
-  test("the toggle switches to the raw textarea and back", () => {
+  it("the toggle switches to the raw textarea and back", () => {
     const { textarea, window } = enhanced("hello", { footer: true });
     const toggle = requireElement<HTMLElement>(
       window.document,
@@ -314,7 +314,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(toggle.textContent).toBe("Edit markdown");
   });
 
-  test("re-parses raw-mode textarea edits when switching back to rich", () => {
+  it("re-parses raw-mode textarea edits when switching back to rich", () => {
     const { handle, textarea } = enhanced("plain");
     handle.setMode("raw");
     textarea.value = "* switched";
@@ -322,7 +322,7 @@ describe("enhanceMarkdownTextarea", () => {
     expect(handle.view.state.doc.firstChild?.type.name).toBe("bullet_list");
   });
 
-  test("opens in raw mode when the content would not survive rich editing", () => {
+  it("opens in raw mode when the content would not survive rich editing", () => {
     const table = "| a | b |\n|---|---|\n| 1 | 2 |";
     const { textarea, window } = enhanced(table, { footer: true });
     expect(textarea.classList.contains("md-editor-hidden")).toBe(false);
@@ -337,14 +337,14 @@ describe("enhanceMarkdownTextarea", () => {
     expect(textarea.value).toBe(table);
   });
 
-  test("rich mode stays an explicit toggle for non-round-tripping content", () => {
+  it("rich mode stays an explicit toggle for non-round-tripping content", () => {
     const { handle, textarea, window } = enhanced("- one", { footer: true });
     requireElement<HTMLElement>(window.document, ".md-editor-toggle").click();
     expect(textarea.classList.contains("md-editor-hidden")).toBe(true);
     expect(handle.view.state.doc.firstChild?.type.name).toBe("bullet_list");
   });
 
-  test("reveals the textarea when a hidden required field blocks submit", () => {
+  it("reveals the textarea when a hidden required field blocks submit", () => {
     const { textarea, window } = enhanced("");
     fireEvent(textarea, new window.Event("invalid"));
     expect(textarea.classList.contains("md-editor-hidden")).toBe(false);
@@ -368,33 +368,33 @@ describe("markdown editor maxlength", () => {
     return { handle: enhanceMarkdownTextarea(textarea), textarea, window };
   };
 
-  test("rejects an edit that grows the markdown past the field's maxlength", () => {
+  it("rejects an edit that grows the markdown past the field's maxlength", () => {
     const { handle, textarea } = withMaxlength("hello", 8);
     handle.view.dispatch(handle.view.state.tr.insertText("world!!", 6));
     expect(textarea.value).toBe("hello");
     expect(serializeMarkdown(handle.view.state.doc)).toBe("hello");
   });
 
-  test("still allows deletions when the content already exceeds maxlength", () => {
+  it("still allows deletions when the content already exceeds maxlength", () => {
     const { handle, textarea } = withMaxlength("abcdefgh", 5);
     handle.view.dispatch(handle.view.state.tr.delete(7, 9));
     expect(textarea.value).toBe("abcdef");
     expect(serializeMarkdown(handle.view.state.doc)).toBe("abcdef");
   });
 
-  test("permits edits that stay within the limit", () => {
+  it("permits edits that stay within the limit", () => {
     const { handle, textarea } = withMaxlength("hi", 8);
     handle.view.dispatch(handle.view.state.tr.insertText("!", 3));
     expect(textarea.value).toBe("hi!");
   });
 
-  test("enforces a maxlength of one (the guard is > 0, not > 1)", () => {
+  it("enforces a maxlength of one (the guard is > 0, not > 1)", () => {
     const { handle, textarea } = withMaxlength("a", 1);
     handle.view.dispatch(handle.view.state.tr.insertText("b", 2));
     expect(textarea.value).toBe("a");
   });
 
-  test("does not limit a field with no maxlength attribute", () => {
+  it("does not limit a field with no maxlength attribute", () => {
     const window = installDom("<textarea data-markdown-preview>hi</textarea>");
     const textarea = requireElement<HTMLTextAreaElement>(
       window.document,
@@ -409,7 +409,7 @@ describe("markdown editor maxlength", () => {
 });
 
 describe("booting the markdown editor", () => {
-  test("enhances every markdown textarea on the page", () => {
+  it("enhances every markdown textarea on the page", () => {
     const window = installDom(
       "<textarea data-markdown-preview>one</textarea><textarea data-markdown-preview>two</textarea>",
     );
@@ -420,7 +420,7 @@ describe("booting the markdown editor", () => {
     expect(window.document.querySelectorAll(".md-editor").length).toBe(2);
   });
 
-  test("leaves plain textareas alone", () => {
+  it("leaves plain textareas alone", () => {
     const window = installDom("<textarea></textarea>");
     forEachMatch<HTMLTextAreaElement>(
       "textarea[data-markdown-preview]",

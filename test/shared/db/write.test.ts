@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
   among,
@@ -13,7 +13,7 @@ import { deleteFrom, insertInto, update } from "#db/write.ts";
 import { placed } from "#test-utils/sql-text.ts";
 
 describe("insertInto", () => {
-  test("adds one row with its values bound", () => {
+  it("adds one row with its values bound", () => {
     expect(
       placed(
         insertInto(tables.holidays, {
@@ -28,7 +28,7 @@ describe("insertInto", () => {
     });
   });
 
-  test("adds several rows in one statement", () => {
+  it("adds several rows in one statement", () => {
     expect(
       placed(
         insertInto(tables.listing_parents, [
@@ -42,13 +42,13 @@ describe("insertInto", () => {
     });
   });
 
-  test("leaves out a column whose value is undefined", () => {
+  it("leaves out a column whose value is undefined", () => {
     expect(
       insertInto(tables.settings, { key: "k", value: undefined as never }).sql,
     ).toBe("INSERT INTO settings (key) VALUES (?1)");
   });
 
-  test("refuses rows that name different columns", () => {
+  it("refuses rows that name different columns", () => {
     expect(() =>
       insertInto(tables.listing_parents, [
         { childListingId: 1, parentListingId: 2 },
@@ -59,7 +59,7 @@ describe("insertInto", () => {
 
   // A field and its column name both reach the same column. SQLite keeps one
   // value and drops the other, so the write refuses the pair.
-  test("refuses a row and an update that name one column twice", () => {
+  it("refuses a row and an update that name one column twice", () => {
     const twice = { end_date: "b", endDate: "c", startDate: "a" } as never;
     expect(() => insertInto(tables.holidays, twice)).toThrow(
       "names the column end_date twice",
@@ -69,7 +69,7 @@ describe("insertInto", () => {
     );
   });
 
-  test("refuses an empty list of rows and a row with no column", () => {
+  it("refuses an empty list of rows and a row with no column", () => {
     expect(() => insertInto(tables.settings, [] as never)).toThrow(
       "has no row",
     );
@@ -78,14 +78,14 @@ describe("insertInto", () => {
     );
   });
 
-  test("says how SQLite answers a broken rule", () => {
+  it("says how SQLite answers a broken rule", () => {
     expect(
       insertInto(tables.settings, { key: "k", value: "v" }, { or: "REPLACE" })
         .sql,
     ).toBe("INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)");
   });
 
-  test("keeps the stored row on a conflict", () => {
+  it("keeps the stored row on a conflict", () => {
     expect(
       insertInto(
         tables.settings,
@@ -97,7 +97,7 @@ describe("insertInto", () => {
     );
   });
 
-  test("takes, sets and guards the stored row on a conflict", () => {
+  it("takes, sets and guards the stored row on a conflict", () => {
     expect(
       placed(
         insertInto(
@@ -119,7 +119,7 @@ describe("insertInto", () => {
     });
   });
 
-  test("refuses an upsert that changes nothing", () => {
+  it("refuses an upsert that changes nothing", () => {
     expect(() =>
       insertInto(
         tables.settings,
@@ -129,7 +129,7 @@ describe("insertInto", () => {
     ).toThrow("names no column to change");
   });
 
-  test("adds the one row only where a condition holds", () => {
+  it("adds the one row only where a condition holds", () => {
     expect(
       insertInto(
         tables.settings,
@@ -149,7 +149,7 @@ describe("insertInto", () => {
     ).toThrow("adds one row");
   });
 
-  test("reads back the named columns of each written row", () => {
+  it("reads back the named columns of each written row", () => {
     expect(
       insertInto(tables.holidays, {
         endDate: "b",
@@ -163,7 +163,7 @@ describe("insertInto", () => {
 });
 
 describe("update", () => {
-  test("changes the matched rows", () => {
+  it("changes the matched rows", () => {
     expect(
       placed(
         update(tables.settings, { value: "v" }).where({ key: ["a", "b"] }),
@@ -174,7 +174,7 @@ describe("update", () => {
     });
   });
 
-  test("works out a new value from the current row", () => {
+  it("works out a new value from the current row", () => {
     expect(
       update(tables.login_attempts, (row) => ({
         attempts: plus(row.attempts, 1),
@@ -185,14 +185,14 @@ describe("update", () => {
     );
   });
 
-  test("refuses an update with no change and a match of every row", () => {
+  it("refuses an update with no change and a match of every row", () => {
     expect(() => update(tables.settings, {})).toThrow("names no column");
     expect(() => update(tables.settings, { value: "v" }).where({})).toThrow(
       "Say everyRow()",
     );
   });
 
-  test("changes every row when it says so", () => {
+  it("changes every row when it says so", () => {
     expect(update(tables.settings, { value: "v" }).everyRow().sql).toBe(
       "UPDATE settings SET value = ?1",
     );
@@ -200,13 +200,13 @@ describe("update", () => {
 });
 
 describe("deleteFrom", () => {
-  test("removes the matched rows and can read them back", () => {
+  it("removes the matched rows and can read them back", () => {
     expect(
       deleteFrom(tables.sessions).where({ token: "t" }).returning("token").sql,
     ).toBe("DELETE FROM sessions WHERE sessions.token = ?1 RETURNING token");
   });
 
-  test("removes every row when it says so", () => {
+  it("removes every row when it says so", () => {
     expect(deleteFrom(tables.holidays).everyRow().sql).toBe(
       "DELETE FROM holidays",
     );

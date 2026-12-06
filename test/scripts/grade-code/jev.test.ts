@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import type { FetchTextResult } from "#scripts/fetch-text.ts";
 import { CHECKS } from "#scripts/grade-code/checks.ts";
@@ -22,7 +22,7 @@ const jevCheck = (id: string) => {
 };
 
 describe("loadJevKey", () => {
-  test("takes the environment key first", async () => {
+  it("takes the environment key first", async () => {
     expect(
       await loadJevKey(
         () => "env-key ",
@@ -31,7 +31,7 @@ describe("loadJevKey", () => {
     ).toBe("env-key");
   });
 
-  test("falls to the secret file when the environment is empty", async () => {
+  it("falls to the secret file when the environment is empty", async () => {
     expect(
       await loadJevKey(
         () => "",
@@ -52,7 +52,7 @@ describe("loadJevKey", () => {
     ).toBeNull();
   });
 
-  test("treats a key of only spaces as no key", async () => {
+  it("treats a key of only spaces as no key", async () => {
     expect(
       await loadJevKey(
         () => "   ",
@@ -69,7 +69,7 @@ describe("loadJevKey", () => {
 });
 
 describe("buildJevState", () => {
-  test("carries the facts and the source", () => {
+  it("carries the facts and the source", () => {
     const facts = extractCode("src/features/a.ts", "// Note.\nconst a = 1;\n");
     const state = buildJevState(facts) as Record<string, unknown>;
     expect(state.file).toBe("src/features/a.ts");
@@ -81,7 +81,7 @@ describe("buildJevState", () => {
     assertStringIncludes(state.standards, "AGENTS.md");
   });
 
-  test("sends the whole source of a long file", () => {
+  it("sends the whole source of a long file", () => {
     const source = `const value = "${"x".repeat(60_000)}";\n`;
     const state = buildJevState(extractCode("src/features/a.ts", source));
     expect(state.content).toBe(source);
@@ -108,7 +108,7 @@ describe("callJev", () => {
 
   const answered = { q1: { score: 2, type: "score" } };
 
-  test("returns the answers and usage of a good call", async () => {
+  it("returns the answers and usage of a good call", async () => {
     const result = await callJev(request, reply(200, okBody(answered)), () =>
       Promise.resolve(),
     );
@@ -119,7 +119,7 @@ describe("callJev", () => {
     }
   });
 
-  test("retries a rate limit until it succeeds", async () => {
+  it("retries a rate limit until it succeeds", async () => {
     let calls = 0;
     const sleeps: number[] = [];
     const result = await callJev(
@@ -142,7 +142,7 @@ describe("callJev", () => {
     expect(sleeps).toEqual([5000]);
   });
 
-  test("stops at once when the answer cannot be paid for", async () => {
+  it("stops at once when the answer cannot be paid for", async () => {
     let calls = 0;
     const result = await callJev(
       request,
@@ -156,14 +156,14 @@ describe("callJev", () => {
     expect(calls).toBe(1);
   });
 
-  test("refuses a response in the wrong shape", async () => {
+  it("refuses a response in the wrong shape", async () => {
     const result = await callJev(request, reply(200, '{"model": 5}'), () =>
       Promise.resolve(),
     );
     expect(result.ok).toBe(false);
   });
 
-  test("reports a reply that is not JSON as a failed call", async () => {
+  it("reports a reply that is not JSON as a failed call", async () => {
     const result = await callJev(
       request,
       reply(200, "<html>Bad gateway</html>"),
@@ -174,7 +174,7 @@ describe("callJev", () => {
       assertStringIncludes(result.error, "the answer is not JSON");
   });
 
-  test("retries a malformed 200 body until a healthy one arrives", async () => {
+  it("retries a malformed 200 body until a healthy one arrives", async () => {
     let calls = 0;
     const result = await callJev(
       request,
@@ -192,7 +192,7 @@ describe("callJev", () => {
     expect(calls).toBe(2);
   });
 
-  test("bounds a hung attempt instead of blocking forever", async () => {
+  it("bounds a hung attempt instead of blocking forever", async () => {
     using time = new FakeTime();
     const resultPromise = callJev(
       request,
@@ -213,14 +213,14 @@ describe("callJev", () => {
     if (!result.ok) assertStringIncludes(result.error, "AbortError");
   });
 
-  test("refuses a reply that leaves a question unanswered", async () => {
+  it("refuses a reply that leaves a question unanswered", async () => {
     const result = await callJev(request, reply(200, okBody({})), () =>
       Promise.resolve(),
     );
     expect(result).toEqual({ error: "no answer for q1", ok: false });
   });
 
-  test("refuses an answer that carries no score", async () => {
+  it("refuses an answer that carries no score", async () => {
     const result = await callJev(
       request,
       reply(200, okBody({ q1: { type: "score" } })),
@@ -229,7 +229,7 @@ describe("callJev", () => {
     expect(result.ok).toBe(false);
   });
 
-  test("refuses a score or a confidence outside its range", async () => {
+  it("refuses a score or a confidence outside its range", async () => {
     for (const answer of [
       { score: 7, type: "score" },
       { score: -1, type: "score" },
@@ -244,7 +244,7 @@ describe("callJev", () => {
     }
   });
 
-  test("retries a network failure and reports it", async () => {
+  it("retries a network failure and reports it", async () => {
     let calls = 0;
     const sleeps: number[] = [];
     const result = await callJev(
@@ -263,7 +263,7 @@ describe("callJev", () => {
     expect(sleeps).toEqual([1000, 2000]);
   });
 
-  test("waits only between attempts when every attempt is rate limited", async () => {
+  it("waits only between attempts when every attempt is rate limited", async () => {
     const sleeps: number[] = [];
     const result = await callJev(request, reply(429, "slow down"), (ms) => {
       sleeps.push(ms);
@@ -277,7 +277,7 @@ describe("callJev", () => {
 describe("gradeJevAnswers", () => {
   const check = jevCheck("comments_earn_place");
 
-  test("grades a score into pass, warn, and fail", () => {
+  it("grades a score into pass, warn, and fail", () => {
     const results = gradeJevAnswers(
       {
         high: { score: 2.5, type: "score" },
@@ -296,7 +296,7 @@ describe("gradeJevAnswers", () => {
     expect(results.low?.note).toBe("score=0.20");
   });
 
-  test("asks a person to look whenever the model is unsure", () => {
+  it("asks a person to look whenever the model is unsure", () => {
     const results = gradeJevAnswers(
       {
         sureFail: { confidence: 0.9, score: 0, type: "score" },
@@ -316,13 +316,13 @@ describe("gradeJevAnswers", () => {
     assertStringIncludes(results.unsurePass!.note, "conf 0.20");
   });
 
-  test("throws when a question it was given has no answer", () => {
+  it("throws when a question it was given has no answer", () => {
     expect(() => gradeJevAnswers({}, [{ ...check, id: "missing" }])).toThrow(
       "Jev returned no answer for missing",
     );
   });
 
-  test("skips a mechanical check that reaches the answer grader", () => {
+  it("skips a mechanical check that reaches the answer grader", () => {
     const results = gradeJevAnswers({ jev: { score: 3, type: "score" } }, [
       { ...check, engine: "code" },
       { ...check, id: "jev" },
@@ -340,7 +340,7 @@ describe("callJev usage fallbacks", () => {
     state: {},
   };
 
-  test("names the request's model when the reply carries none", async () => {
+  it("names the request's model when the reply carries none", async () => {
     const result = await callJev(
       request,
       () => Promise.resolve({ ok: true, status: 200, text: '{"answers":{}}' }),
@@ -350,7 +350,7 @@ describe("callJev usage fallbacks", () => {
     if (result.ok) expect(result.usage.model).toBe("jev-1.13");
   });
 
-  test("reports a network failure that is not an Error", async () => {
+  it("reports a network failure that is not an Error", async () => {
     const result = await callJev(
       request,
       () => Promise.reject("socket closed"),

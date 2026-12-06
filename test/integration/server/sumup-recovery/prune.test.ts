@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
@@ -33,7 +33,7 @@ describeWithEnv("server > SumUp recovery pruning", { db: true }, () => {
       )
     ).map((row) => row.recovery_state);
 
-  test("keeps every old row that may still be holding money", async () => {
+  it("keeps every old row that may still be holding money", async () => {
     await seedOldRows();
 
     await runDatabasePruning(null);
@@ -47,7 +47,7 @@ describeWithEnv("server > SumUp recovery pruning", { db: true }, () => {
     expect(kept).toEqual(["owed", "waiting"]);
   });
 
-  test("still deletes an old row that reached a definitive answer", async () => {
+  it("still deletes an old row that reached a definitive answer", async () => {
     await seedOldRows();
 
     await runDatabasePruning(null);
@@ -58,7 +58,7 @@ describeWithEnv("server > SumUp recovery pruning", { db: true }, () => {
     }
   });
 
-  test("keeps an owed row however old it gets", async () => {
+  it("keeps an owed row however old it gets", async () => {
     // Age alone never deletes a row that may owe somebody a booking, so
     // pruning it twice more must still leave it there.
     await seedOldRows();

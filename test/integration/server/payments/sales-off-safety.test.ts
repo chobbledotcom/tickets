@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
@@ -58,7 +58,7 @@ describeWithEnv(
     };
 
     describe("replayed callbacks and completion", () => {
-      test("a captured payment that needs refunding is still refunded", async () => {
+      it("a captured payment that needs refunding is still refunded", async () => {
         await salesOffAfterStripe();
         const listing = await createTestListing({
           maxAttendees: 50,
@@ -87,7 +87,7 @@ describeWithEnv(
         expect(mockRefund.calls.length).toBe(1);
       });
 
-      test("an in-flight payment completes and issues the ticket", async () => {
+      it("an in-flight payment completes and issues the ticket", async () => {
         await salesOffAfterStripe();
         const listing = await createTestListing({
           maxAttendees: 50,
@@ -128,7 +128,7 @@ describeWithEnv(
         await expectAttendeeCreatedWithPiiBlob(listing.id);
       });
 
-      test("a handled failure replays the same outcome on a redelivered callback", async () => {
+      it("a handled failure replays the same outcome on a redelivered callback", async () => {
         const listing = await createStripeTestListing();
         await deactivateTestListing(listing.id);
 
@@ -179,7 +179,7 @@ describeWithEnv(
     });
 
     describe("refunds and provider outages", () => {
-      test("an operator can refund an existing paid booking", async () => {
+      it("an operator can refund an existing paid booking", async () => {
         await setupStripe();
         const { setupRefundTest } = await import(
           "#test/features/admin/refunds-helpers.ts"

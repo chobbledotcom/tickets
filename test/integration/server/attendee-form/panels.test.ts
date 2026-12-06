@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { moveTickets } from "#db/attendees/update.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("bookings summary on the edit page", () => {
-      test("lists each booked listing with its quantity and a total", async () => {
+      it("lists each booked listing with its quantity and a total", async () => {
         const kayak = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -68,7 +68,7 @@ describeWithEnv(
         assertStringIncludes(html, '<td class="col-quantity">5</td>');
       });
 
-      test("surfaces the checked-in status of a booking", async () => {
+      it("surfaces the checked-in status of a booking", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           name: "Tour",
@@ -114,7 +114,7 @@ describeWithEnv(
         return attendee.id;
       };
 
-      test("an owner sees the attendee's running-balance statement with counterparties", async () => {
+      it("an owner sees the attendee's running-balance statement with counterparties", async () => {
         const id = await seedLedgerAttendee();
         const response = await awaitTestRequest(
           `/admin/attendees/${id}/ledger`,
@@ -131,7 +131,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a manager's Ledger tab 404s and is absent from the strip (owner-only money movements)", async () => {
+      it("a manager's Ledger tab 404s and is absent from the strip (owner-only money movements)", async () => {
         // The tab exposes payment/refund/writeoff legs, so it is owner-only —
         // matching the standalone /admin/ledger* routes. Naming the URL directly
         // 404s (visibility IS authorization), and the strip never links it.
@@ -169,7 +169,7 @@ describeWithEnv(
         return response.text();
       };
 
-      test("shows the mixed-timing alert when daily bookings differ in start date", async () => {
+      it("shows the mixed-timing alert when daily bookings differ in start date", async () => {
         const daily = await everydayDailyListing({ name: "Mixed Daily" });
         // Two distinct dates for one attendee — both daily, different starts.
         const html = await editPageHtmlForBookings([
@@ -179,7 +179,7 @@ describeWithEnv(
         assertStringIncludes(html, "different start dates or lengths");
       });
 
-      test("does not show the mixed-timing alert when daily bookings are uniform", async () => {
+      it("does not show the mixed-timing alert when daily bookings are uniform", async () => {
         const daily = await everydayDailyListing({ name: "Uniform Daily" });
         const html = await editPageHtmlForBookings([
           { date: "2026-06-15", listingId: daily.id, quantity: 1 },
@@ -198,7 +198,7 @@ describeWithEnv(
         return expectHtmlResponse(response, 200);
       };
 
-      test("warns when the range is longer than a daily listing allows", async () => {
+      it("warns when the range is longer than a daily listing allows", async () => {
         const oneDay = await createDailyTestListing({
           durationDays: 1,
           name: "One Day",
@@ -224,7 +224,7 @@ describeWithEnv(
         ]);
       });
 
-      test("no warning when the range fits the listing's duration", async () => {
+      it("no warning when the range fits the listing's duration", async () => {
         const daily = await createDailyTestListing({
           durationDays: 3,
           name: "Three Day",

@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { checkoutFacts } from "#scripts/verify-models/subscriptions/checkout.ts";
@@ -31,7 +31,7 @@ const expectExcess = <Fact extends { scenario: string }>(
   ).toEqual(scenarios.map((scenario) => ({ excess: amount, scenario })));
 
 describe("subscription checkout boundary faults", () => {
-  test("a changed recurring request amount reaches every extracted request", async () => {
+  it("a changed recurring request amount reaches every extracted request", async () => {
     const facts = await checkoutFacts({
       request: (params) => ({
         ...params,
@@ -56,7 +56,7 @@ describe("subscription checkout boundary faults", () => {
     );
   });
 
-  test("a changed supplied provider amount is stored on its true booking", async () => {
+  it("a changed supplied provider amount is stored on its true booking", async () => {
     const facts = await checkoutFacts({
       subscription: (resource) => ({
         ...resource,
@@ -90,7 +90,7 @@ describe("subscription checkout boundary faults", () => {
     );
   });
 
-  test("a stored amount rewrite remains seven units wrong after the real edits", async () => {
+  it("a stored amount rewrite remains seven units wrong after the real edits", async () => {
     const facts = await checkoutFacts(
       storedWrite(
         sql`UPDATE listing_attendees SET recurring_price = recurring_price + 7 WHERE subscription_id <> ''`,
@@ -104,7 +104,7 @@ describe("subscription checkout boundary faults", () => {
     );
   });
 
-  test("plans written onto ordinary rows remain wrongly attributed", async () => {
+  it("plans written onto ordinary rows remain wrongly attributed", async () => {
     const facts = await checkoutFacts(
       storedWrite(
         sql`UPDATE listing_attendees SET subscription_id = 'sub_wrong_row' WHERE recurring_price = 0`,
@@ -132,7 +132,7 @@ describe("subscription checkout boundary faults", () => {
     );
   });
 
-  test("an unbooked listing returned by the provider is an extraction error", async () => {
+  it("an unbooked listing returned by the provider is an extraction error", async () => {
     await expect(
       checkoutFacts({
         subscription: (resource) => ({
@@ -143,7 +143,7 @@ describe("subscription checkout boundary faults", () => {
     ).rejects.toBeInstanceOf(Error);
   });
 
-  test("another invoice identity cannot substitute for the session invoice", async () => {
+  it("another invoice identity cannot substitute for the session invoice", async () => {
     await expect(
       checkoutFacts({
         invoice: (invoice) => ({
@@ -154,7 +154,7 @@ describe("subscription checkout boundary faults", () => {
     ).rejects.toBeInstanceOf(Error);
   });
 
-  test("a wrong selected subscription records the actual read and rejects the mismatched reply", async () => {
+  it("a wrong selected subscription records the actual read and rejects the mismatched reply", async () => {
     const reads: string[] = [];
     await expect(
       checkoutFacts({
@@ -170,7 +170,7 @@ describe("subscription checkout boundary faults", () => {
     expect(reads).toEqual(["sub_wrong_selected"]);
   });
 
-  test("a wrong paid intent remains the observed first-payment reference", async () => {
+  it("a wrong paid intent remains the observed first-payment reference", async () => {
     const facts = await checkoutFacts({
       invoice: (invoice) => ({
         ...invoice,
@@ -204,7 +204,7 @@ describe("subscription checkout boundary faults", () => {
     );
   });
 
-  test("a one-second recurring timing fault survives extraction exactly", async () => {
+  it("a one-second recurring timing fault survives extraction exactly", async () => {
     const facts = await checkoutFacts({
       request: (params) => {
         if (params.subscription_data === undefined)
@@ -226,7 +226,7 @@ describe("subscription checkout boundary faults", () => {
     );
   });
 
-  test("a missing persisted subscribed row cannot become a default plan", async () => {
+  it("a missing persisted subscribed row cannot become a default plan", async () => {
     await expect(
       checkoutFacts(
         storedWrite(
@@ -236,7 +236,7 @@ describe("subscription checkout boundary faults", () => {
     ).rejects.toBeInstanceOf(Error);
   });
 
-  test("unexpected client boundary errors retain their identity", async () => {
+  it("unexpected client boundary errors retain their identity", async () => {
     const fault = new Error("synthetic boundary fault");
     await expect(
       checkoutFacts({

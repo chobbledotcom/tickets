@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import {
   registerPublicTemplateHooks,
@@ -57,7 +57,7 @@ describe("ticketPage (cart conflict notes)", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("warns when the page's daily listings share no available date", () => {
+  it("warns when the page's daily listings share no available date", () => {
     const html = ticketPage({
       ...dateClash({ name: "Near", slug: "near1" }),
       slugs: ["near1", "far01"],
@@ -68,7 +68,7 @@ describe("ticketPage (cart conflict notes)", () => {
     );
   });
 
-  test("warns when the page's customisable listings share no booking length", () => {
+  it("warns when the page's customisable listings share no booking length", () => {
     const html = ticketPage({
       listings: lengthClashListings({ name: "Short", slug: "shrt1" }),
       slugs: ["shrt1", "long1"],
@@ -79,7 +79,7 @@ describe("ticketPage (cart conflict notes)", () => {
     );
   });
 
-  test("names a member that the cart also sells standalone", () => {
+  it("names a member that the cart also sells standalone", () => {
     const html = ticketPage({
       ...dateClash({ name: "Secret Unit", slug: "secret" }),
       packages: hiddenPackage(),
@@ -100,7 +100,7 @@ describe("ticketPage (concealed cart conflict items)", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("stays silent when the clashing cart date item is only offered concealed", () => {
+  it("stays silent when the clashing cart date item is only offered concealed", () => {
     const html = ticketPage({
       ...dateClash({ name: "Hidden Unit", slug: "secret" }),
       packages: hiddenPackage(),
@@ -109,7 +109,7 @@ describe("ticketPage (concealed cart conflict items)", () => {
     assert(!html.includes("do not share an available date"));
   });
 
-  test("warns about booking lengths for a member the cart also sells standalone", () => {
+  it("warns about booking lengths for a member the cart also sells standalone", () => {
     const html = ticketPage({
       listings: lengthClashListings({ name: "Short", slug: "shrt1" }),
       packages: hiddenPackage(),
@@ -121,7 +121,7 @@ describe("ticketPage (concealed cart conflict items)", () => {
     );
   });
 
-  test("stays silent when the clashing customisable listing is only offered concealed", () => {
+  it("stays silent when the clashing customisable listing is only offered concealed", () => {
     const html = ticketPage({
       listings: lengthClashListings({ name: "Hidden Unit", slug: "secret" }),
       packages: hiddenPackage(),

@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -27,7 +27,7 @@ const sessionFor = (request: Request): Promise<AuthSession | null> =>
   getAuthenticatedApiKey(request);
 
 describeWithEnv("reading the Bearer token", { db: true }, () => {
-  test("accepts a key sent the way the API documents it", async () => {
+  it("accepts a key sent the way the API documents it", async () => {
     const apiKey = await createTestApiKeyToken();
 
     const session = await sessionFor(withAuthorization(`Bearer ${apiKey}`));
@@ -35,19 +35,19 @@ describeWithEnv("reading the Bearer token", { db: true }, () => {
     expect(session?.adminLevel).toBe("owner");
   });
 
-  test("ignores a key sent without the Bearer word", async () => {
+  it("ignores a key sent without the Bearer word", async () => {
     const apiKey = await createTestApiKeyToken();
 
     expect(await sessionFor(withAuthorization(apiKey))).toBe(null);
   });
 
-  test("ignores an authorization header of another scheme", async () => {
+  it("ignores an authorization header of another scheme", async () => {
     const apiKey = await createTestApiKeyToken();
 
     expect(await sessionFor(withAuthorization(`Basic ${apiKey}`))).toBe(null);
   });
 
-  test("ignores a scheme that only looks like Bearer", async () => {
+  it("ignores a scheme that only looks like Bearer", async () => {
     // "Bearer!" is the same length as "Bearer ", so a check that counted
     // characters instead of matching the word would let this through.
     const apiKey = await createTestApiKeyToken();
@@ -55,7 +55,7 @@ describeWithEnv("reading the Bearer token", { db: true }, () => {
     expect(await sessionFor(withAuthorization(`Bearer!${apiKey}`))).toBe(null);
   });
 
-  test("ignores a request with no authorization header at all", async () => {
+  it("ignores a request with no authorization header at all", async () => {
     expect(await sessionFor(new Request("http://localhost/api/admin/x"))).toBe(
       null,
     );
@@ -78,14 +78,14 @@ describeWithEnv("refusing a Bearer token", { db: true }, () => {
     expect(errors.contains(reason)).toBe(true);
   };
 
-  test("says the token matched no key", async () => {
+  it("says the token matched no key", async () => {
     expect(await sessionFor(withAuthorization("Bearer nonsense"))).toBe(null);
     expect(errors.contains("Bearer token does not match any API key")).toBe(
       true,
     );
   });
 
-  test("counts each wrong token and locks the caller out", async () => {
+  it("counts each wrong token and locks the caller out", async () => {
     for (let attempt = 0; attempt < MAX_APIKEY_ATTEMPTS; attempt++) {
       await sessionFor(withAuthorization(`Bearer wrong-${attempt}`));
     }
@@ -95,7 +95,7 @@ describeWithEnv("refusing a Bearer token", { db: true }, () => {
     await expectRefusedKey("API key authentication rate limited");
   });
 
-  test("says the key's stored data key could not be opened", async () => {
+  it("says the key's stored data key could not be opened", async () => {
     await expectRefusedKey("API key wrapped data key corrupted", () =>
       execute(
         sql`UPDATE api_keys SET wrapped_data_key = ${"not-a-wrapped-key"} WHERE user_id = 1`,
@@ -103,7 +103,7 @@ describeWithEnv("refusing a Bearer token", { db: true }, () => {
     );
   });
 
-  test("says the key points at a user who is gone", async () => {
+  it("says the key points at a user who is gone", async () => {
     await expectRefusedKey("API key references non-existent user", () =>
       execute(sql`UPDATE api_keys SET user_id = 9999 WHERE user_id = 1`),
     );

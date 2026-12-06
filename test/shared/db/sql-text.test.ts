@@ -1,6 +1,6 @@
 import type { Client } from "@libsql/client";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isReadSql, sqlOf, writeSqlOf } from "#db/sql-text.ts";
 
 describe("SQL text", () => {
@@ -9,13 +9,13 @@ describe("SQL text", () => {
     { args: [2], sql: "SELECT ?" },
     ["SELECT ?", [2]],
   ] satisfies Parameters<Client["batch"]>[0]) {
-    test(`reads SQL from ${JSON.stringify(statement)}`, () => {
+    it(`reads SQL from ${JSON.stringify(statement)}`, () => {
       expect(sqlOf(statement)).toBe("SELECT ?");
     });
   }
 
   for (const sql of ["SELECT 1", " \n\tSeLeCt 2", "SELECT(3)"]) {
-    test(`recognises a read: ${JSON.stringify(sql)}`, () => {
+    it(`recognises a read: ${JSON.stringify(sql)}`, () => {
       expect(isReadSql(sql)).toBe(true);
       expect(writeSqlOf(sql)).toBe(sql);
     });
@@ -34,7 +34,7 @@ describe("SQL text", () => {
     "DELETE FROM listings",
     "REPLACE INTO listings VALUES (1)",
   ]) {
-    test(`does not classify non-SELECT SQL as a read: ${JSON.stringify(sql)}`, () => {
+    it(`does not classify non-SELECT SQL as a read: ${JSON.stringify(sql)}`, () => {
       expect(isReadSql(sql)).toBe(false);
       expect(writeSqlOf(sql)).toBe(sql);
     });
@@ -56,14 +56,14 @@ describe("SQL text", () => {
       "DELETE FROM listings",
       "REPLACE INTO listings SELECT * FROM chosen",
     ]) {
-      test(`classifies the final command in ${prefix}${command}`, () => {
+      it(`classifies the final command in ${prefix}${command}`, () => {
         expect(writeSqlOf(prefix + command)).toBe(command);
         expect(isReadSql(prefix + command)).toBe(command.startsWith("SELECT"));
       });
     }
   }
 
-  test("leaves an incomplete CTE unchanged", () => {
+  it("leaves an incomplete CTE unchanged", () => {
     const sql = "WITH chosen AS (SELECT 1)";
     expect(writeSqlOf(sql)).toBe(sql);
     expect(isReadSql(sql)).toBe(false);

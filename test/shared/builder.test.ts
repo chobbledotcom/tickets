@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builderApi } from "#shared/builder.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
@@ -134,18 +134,18 @@ describeWithEnv(
     },
   },
   () => {
-    test("generateEncryptionKey returns 32-byte base64 string", () => {
+    it("generateEncryptionKey returns 32-byte base64 string", () => {
       const key = builderApi.generateEncryptionKey();
       const bytes = Uint8Array.from(atob(key), (c) => c.charCodeAt(0));
       expect(bytes.length).toBe(32);
     });
 
-    test("testDbConnection succeeds with valid in-memory database", async () => {
+    it("testDbConnection succeeds with valid in-memory database", async () => {
       const result = await builderApi.testDbConnection(":memory:", "");
       expect(result.ok).toBe(true);
     });
 
-    test("testDbConnection returns error for invalid URL", async () => {
+    it("testDbConnection returns error for invalid URL", async () => {
       const result = await builderApi.testDbConnection(
         "libsql://nonexistent.invalid.host.example",
         "bad-token",
@@ -157,7 +157,7 @@ describeWithEnv(
     });
 
     for (const { name, mocks, input, error } of ERROR_CASES) {
-      test(name, async () => {
+      it(name, async () => {
         await withMocks(mocks, async () => {
           const result = await buildSite(input);
           expectBuildError(result, error);
@@ -165,7 +165,7 @@ describeWithEnv(
       });
     }
 
-    test("buildSite copies host secrets when env vars are set", () =>
+    it("buildSite copies host secrets when env vars are set", () =>
       withBuildSiteMocks(async ({ secretStub }) => {
         const result = await buildSite(BUILD_INPUT);
         expect(result.ok).toBe(true);
@@ -182,7 +182,7 @@ describeWithEnv(
         expectSecret(secretsSet, "SUPPORT_FORM_NAG_DAYS", "14");
       }));
 
-    test("buildSite succeeds with all steps", () =>
+    it("buildSite succeeds with all steps", () =>
       withBuildSiteMocks(
         async ({ createStub, updatePzStub, publishStub, secretStub }) => {
           const result = await buildSite({
@@ -219,7 +219,7 @@ describeWithEnv(
         },
       ));
 
-    test("buildSite auto-creates database when dbUrl is not provided", () =>
+    it("buildSite auto-creates database when dbUrl is not provided", () =>
       withBuildSiteMocks(async ({ createDbStub, secretStub }) => {
         const result = await buildSite({ siteName: "Auto Site" });
 
@@ -237,7 +237,7 @@ describeWithEnv(
         expectSecret(secretsSet, "DB_TOKEN", MOCK_DB_RESULT.value.dbToken);
       }));
 
-    test("buildSite uses provided dbUrl and dbToken without calling createDatabase", () =>
+    it("buildSite uses provided dbUrl and dbToken without calling createDatabase", () =>
       withBuildSiteMocks(async ({ createDbStub }) => {
         await buildSite({
           dbToken: "provided-token",
@@ -247,7 +247,7 @@ describeWithEnv(
         expect(createDbStub.calls.length).toBe(0);
       }));
 
-    test("buildSite uses provided code without fetching from GitHub", () =>
+    it("buildSite uses provided code without fetching from GitHub", () =>
       withBuildSiteMocks(async ({ createStub, fetchStub }) => {
         const result = await buildSite({
           code: "console.log('local-bundle')",
@@ -262,7 +262,7 @@ describeWithEnv(
         expect(deployedCode).toEqual(["console.log('local-bundle')"]);
       }));
 
-    test("buildSite uses empty string dbToken when dbUrl provided without dbToken", () =>
+    it("buildSite uses empty string dbToken when dbUrl provided without dbToken", () =>
       withBuildSiteMocks(async ({ createDbStub, secretStub }) => {
         await buildSite({
           dbUrl: "libsql://provided.io",
@@ -272,7 +272,7 @@ describeWithEnv(
         expectSecret(secretsFrom(secretStub), "DB_TOKEN", "");
       }));
 
-    test("buildSite succeeds on Deno Deploy hosting", () =>
+    it("buildSite succeeds on Deno Deploy hosting", () =>
       withMocks(
         () => stubDenoBuilderApis(),
         async ({ deployStub }) => {
@@ -334,7 +334,7 @@ describeWithEnv(
       },
     ];
     for (const { name, mocks, error } of DENO_ERROR_CASES) {
-      test(name, () =>
+      it(name, () =>
         withMocks(mocks, async () => {
           const result = await buildSite({
             dbToken: "tok",
@@ -347,7 +347,7 @@ describeWithEnv(
       );
     }
 
-    test("createDatabase dispatches to tursoDbProvider when provider is turso", () =>
+    it("createDatabase dispatches to tursoDbProvider when provider is turso", () =>
       withMocks(
         () =>
           stub(tursoDbProvider, "createDatabase", () =>
@@ -367,7 +367,7 @@ describeWithEnv(
         },
       ));
 
-    test("createDatabase dispatches to bunnyDbProvider when provider is bunny", () =>
+    it("createDatabase dispatches to bunnyDbProvider when provider is bunny", () =>
       withMocks(
         () =>
           stub(bunnyDbProvider, "createDatabase", () =>
@@ -387,7 +387,7 @@ describeWithEnv(
         },
       ));
 
-    test("buildSite auto-creates turso database when dbProvider is turso", () =>
+    it("buildSite auto-creates turso database when dbProvider is turso", () =>
       withMocks(
         () => ({
           ...stubBuildSiteApis(),
@@ -415,7 +415,7 @@ describeWithEnv(
         },
       ));
 
-    test("buildSite on Deno does not include Bunny DNS secrets in env vars", async () => {
+    it("buildSite on Deno does not include Bunny DNS secrets in env vars", async () => {
       using _env = withEnv({
         BUNNY_API_KEY: "host-bunny-key",
         BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets",

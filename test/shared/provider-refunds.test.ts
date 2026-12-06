@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
   recordProviderRefunds,
@@ -23,7 +23,7 @@ import {
 } from "./provider-refunds/engine-helpers.ts";
 
 describeWithEnv("provider refund engine", { db: true }, () => {
-  test("clean observations remain stateless for one or many charges", async () => {
+  it("clean observations remain stateless for one or many charges", async () => {
     const provider = completingRefundProvider("sumup", chargeMoney());
     const payments = [
       refundReference("txn-clean-one"),
@@ -53,7 +53,7 @@ describeWithEnv("provider refund engine", { db: true }, () => {
     ).toEqual([null, null]);
   });
 
-  test("an existing ready refund remains observation-only", async () => {
+  it("an existing ready refund remains observation-only", async () => {
     const payment = refundReference("txn-ready-observation", "stripe");
     const refunding = notSentRefundProvider("stripe");
     const dependencies = refundDependencies(refunding.provider);
@@ -77,7 +77,7 @@ describeWithEnv("provider refund engine", { db: true }, () => {
   // A provider can no longer disagree with its own refund capability: the
   // capability is a column on the provider registry, read by the id, so the
   // only way a loader can contradict the stored identity is the id itself.
-  test("refuses a loader returning another provider", async () => {
+  it("refuses a loader returning another provider", async () => {
     await expect(
       requestProviderRefund(
         sendRefundTarget(refundReference("txn-wrong-provider", "stripe")),
@@ -86,7 +86,7 @@ describeWithEnv("provider refund engine", { db: true }, () => {
     ).rejects.toThrow("Refund provider does not match its durable identity");
   });
 
-  test("a spent local-recording budget leaves returned money recoverable", async () => {
+  it("a spent local-recording budget leaves returned money recoverable", async () => {
     const payment = refundReference("txn-record-budget");
     const dependencies = refundDependencies(
       completingRefundProvider("sumup", chargeMoney()),
@@ -130,7 +130,7 @@ describeWithEnv("provider refund engine", { db: true }, () => {
     ).toMatchObject({ kind: "returned", local: "recorded" });
   });
 
-  test("local recording refuses a stale receipt for unfinished money", async () => {
+  it("local recording refuses a stale receipt for unfinished money", async () => {
     const payment = refundReference("txn-stale-local-recording");
     let now = 100;
     const provider = fakeRefundProvider(

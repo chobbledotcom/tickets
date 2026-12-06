@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -15,14 +15,14 @@ describeWithEnv(
   "server > parents booking — JSON API booking",
   { db: true, triggers: true },
   () => {
-    test("the JSON API rejects booking a child slug", async () => {
+    it("the JSON API rejects booking a child slug", async () => {
       await enablePublicApi();
       const { child } = await makeParent();
       const res = await apiBook(child.slug);
       expect(res.status).toBe(400);
     });
 
-    test("the JSON API books a free parent with its sole child auto-filled", async () => {
+    it("the JSON API books a free parent with its sole child auto-filled", async () => {
       await enablePublicApi();
       const { parent, child } = await makeParent();
       // No `children` array: the sole bookable child is auto-filled.
@@ -45,7 +45,7 @@ describeWithEnv(
       expect(childBooking?.parent_listing_id).toBe(parent.id);
     });
 
-    test("the JSON API books a parent with an explicit per-unit child mix", async () => {
+    it("the JSON API books a parent with an explicit per-unit child mix", async () => {
       await enablePublicApi();
       const { parent, children } = await makeParent({
         children: [{}, {}],
@@ -126,7 +126,7 @@ describeWithEnv(
       },
     ];
     for (const c of API_REJECTION_CASES) {
-      test(c.name, async () => {
+      it(c.name, async () => {
         await enablePublicApi();
         const { parent, child } = await makeParent(c.makeParentArgs);
         const res = await apiBook(parent.slug, await c.body(child));
@@ -144,7 +144,7 @@ describeWithEnv(
       });
     }
 
-    test("the JSON API sums repeated child slugs to the parent quantity", async () => {
+    it("the JSON API sums repeated child slugs to the parent quantity", async () => {
       await enablePublicApi();
       const { parent, child } = await makeParent({
         children: [{ maxQuantity: 5 }],
@@ -165,7 +165,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(child.id))[0]?.quantity).toBe(2);
     });
 
-    test("the JSON API requires a date when booking a daily parent", async () => {
+    it("the JSON API requires a date when booking a daily parent", async () => {
       await enablePublicApi();
       const { parent, child } = await makeParent({
         children: [{ daily: true }],
@@ -175,7 +175,7 @@ describeWithEnv(
       expect(res.status).toBe(400);
     });
 
-    test("the JSON API validates merged parent+child contact fields", async () => {
+    it("the JSON API validates merged parent+child contact fields", async () => {
       await enablePublicApi();
       // The child requires a phone the parent doesn't, so a body without one is
       // rejected against the MERGED field set (contact validation after the fold).
@@ -187,7 +187,7 @@ describeWithEnv(
       expect(res.status).toBe(400);
     });
 
-    test("the JSON API returns 409 when a child sells out before creation", async () => {
+    it("the JSON API returns 409 when a child sells out before creation", async () => {
       await enablePublicApi();
       // A 1-capacity daily child passes the date-less fold but fails the atomic
       // date-specific capacity check, so the all-or-nothing save reports 409.
@@ -202,7 +202,7 @@ describeWithEnv(
       expect(res.status).toBe(409);
     });
 
-    test("the JSON API still books an ordinary listing", async () => {
+    it("the JSON API still books an ordinary listing", async () => {
       await enablePublicApi();
       const listing = await createTestListing({ name: "Plain" });
       const res = await apiBook(listing.slug);

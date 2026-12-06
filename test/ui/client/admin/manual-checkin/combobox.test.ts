@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { wordingOf } from "#shared/scanner-words.ts";
 import { initManualCheckin } from "#src/ui/client/admin/manual-checkin.ts";
 import { fireEvent } from "#test-utils/happy-dom.ts";
@@ -8,7 +8,7 @@ import { FORM_WORDS, useManualCheckinPage } from "./fixture.ts";
 describe("manual check-in combobox", () => {
   const { dom, fresh, pickedPage, setup } = useManualCheckinPage();
 
-  test("fails loudly on a page without the manual check-in form", () => {
+  it("fails loudly on a page without the manual check-in form", () => {
     dom.installDom("<p>Other page</p>");
     expect(() =>
       initManualCheckin({
@@ -21,7 +21,7 @@ describe("manual check-in combobox", () => {
     ).toThrow("Missing element: #manual-checkin-input");
   });
 
-  test("arrow keys move through the found people and wrap", async () => {
+  it("arrow keys move through the found people and wrap", async () => {
     const page = await setup();
     page.input.focus();
 
@@ -39,7 +39,7 @@ describe("manual check-in combobox", () => {
     expect(page.scrolledIds).toEqual(["11", "12", "13", "11", "13"]);
   });
 
-  test("ArrowUp moves to the prior option when three are visible", async () => {
+  it("ArrowUp moves to the prior option when three are visible", async () => {
     const page = await setup();
     page.input.focus();
     page.keydown("ArrowDown");
@@ -49,7 +49,7 @@ describe("manual check-in combobox", () => {
     expect(page.activeId()).toBe("13");
   });
 
-  test("arrow keys do nothing before a search finds anyone", () => {
+  it("arrow keys do nothing before a search finds anyone", () => {
     const page = fresh(null);
     page.input.focus();
 
@@ -61,7 +61,7 @@ describe("manual check-in combobox", () => {
     expect(page.listbox.classList.contains("hidden")).toBe(true);
   });
 
-  test("typing clears the pick and closes the stale results", async () => {
+  it("typing clears the pick and closes the stale results", async () => {
     const page = await pickedPage("11");
     page.input.value = "Bea";
 
@@ -71,7 +71,7 @@ describe("manual check-in combobox", () => {
     expect(page.listbox.classList.contains("hidden")).toBe(true);
   });
 
-  test("the option list only closes for clicks outside the combobox", async () => {
+  it("the option list only closes for clicks outside the combobox", async () => {
     const page = await setup();
     page.input.focus();
     expect(page.listbox.classList.contains("hidden")).toBe(false);
@@ -89,7 +89,7 @@ describe("manual check-in combobox", () => {
     expect(page.listbox.classList.contains("hidden")).toBe(true);
   });
 
-  test("clicking an option replaces the current selection", async () => {
+  it("clicking an option replaces the current selection", async () => {
     const page = await pickedPage("11");
     expect(page.input.value).toBe("Ada (2 tickets) - Camping · 12 Jun");
     const option = document.querySelector<HTMLElement>("[data-key='12']")!;
@@ -100,7 +100,7 @@ describe("manual check-in combobox", () => {
     expect(page.input.value).toBe("Bea (1 pass)");
   });
 
-  test("a pick carries its day and listing beside the name", async () => {
+  it("a pick carries its day and listing beside the name", async () => {
     const page = await setup();
     const option = document.querySelector<HTMLElement>("[data-key='11']")!;
 
@@ -110,7 +110,7 @@ describe("manual check-in combobox", () => {
     expect(page.input.value).toBe("Ada (2 tickets) - Camping · 12 Jun");
   });
 
-  test("Enter selects the active option", async () => {
+  it("Enter selects the active option", async () => {
     const page = await setup();
     page.input.focus();
     page.keydown("ArrowDown");
@@ -124,21 +124,21 @@ describe("manual check-in combobox", () => {
     expect(page.input.getAttribute("aria-expanded")).toBe("false");
   });
 
-  test("Enter keeps its default action when no option is active", async () => {
+  it("Enter keeps its default action when no option is active", async () => {
     const page = await setup();
     const enter = page.keydown("Enter");
     expect(enter.defaultPrevented).toBe(false);
     expect(page.buttonLabel()).toBe("Search");
   });
 
-  test("other keys keep their default action", async () => {
+  it("other keys keep their default action", async () => {
     const page = await setup();
     const tab = page.keydown("Tab");
     expect(tab.defaultPrevented).toBe(false);
     expect(page.activeId()).toBeNull();
   });
 
-  test("Escape closes the option list", async () => {
+  it("Escape closes the option list", async () => {
     const page = await setup();
     page.input.focus();
     expect(page.listbox.classList.contains("hidden")).toBe(false);

@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   handleCustomDomainPost,
@@ -59,7 +59,7 @@ describeWithEnv(
       path,
       value,
     } of DOMAIN_ROUTES) {
-      test(`refuses an over-long ${field} before any Bunny call`, async () => {
+      it(`refuses an over-long ${field} before any Bunny call`, async () => {
         using fetch = stubFetch(new Error("Unexpected external call"));
         const response = await handler(
           mockFormRequest(

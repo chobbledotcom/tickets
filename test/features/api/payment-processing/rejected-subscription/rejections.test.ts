@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { stripeApi } from "#shared/stripe.ts";
@@ -30,7 +30,7 @@ describeWithEnv("rejected subscription checkout", { db: true }, () => {
     "unpaid malformed charge",
   ] as const) {
     for (const sealed of [false, true]) {
-      test(`stores the plan and retries cancellation for a signed ${reason}${sealed ? ", with the order sealed in a bundle" : ""}`, async () => {
+      it(`stores the plan and retries cancellation for a signed ${reason}${sealed ? ", with the order sealed in a bundle" : ""}`, async () => {
         await setupStripe();
         const listingId = await checkoutListingId();
         const metadata = sealed
@@ -72,7 +72,7 @@ describeWithEnv("rejected subscription checkout", { db: true }, () => {
       });
     }
 
-    test(`never cancels or refunds another instance's ${reason}`, async () => {
+    it(`never cancels or refunds another instance's ${reason}`, async () => {
       await withUntouchedSubscription(async (listingId) => {
         await withRejectedCheckout(listingId, reason, true, async () => {
           await expectStatuses(deliver, 400);
@@ -83,7 +83,7 @@ describeWithEnv("rejected subscription checkout", { db: true }, () => {
   }
 
   for (const pruned of [false, true]) {
-    test(`never cancels a successful booking after a malformed replay (pruned=${pruned})`, async () => {
+    it(`never cancels a successful booking after a malformed replay (pruned=${pruned})`, async () => {
       await withUntouchedSubscription(async (listingId) => {
         await withRejectedCheckout(
           listingId,
@@ -118,7 +118,7 @@ describeWithEnv("rejected subscription checkout", { db: true }, () => {
     refund: stubRefundPayment("re_never_sent", 2000),
   });
 
-  test("an unpaid rejected checkout stores its plan with no payment reference", async () => {
+  it("an unpaid rejected checkout stores its plan with no payment reference", async () => {
     await setupStripe();
     const listingId = await checkoutListingId();
     const { cancel, refund } = endingSubscription();

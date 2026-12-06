@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   addGlowPack,
@@ -76,7 +76,7 @@ describeWithEnv(
   "admin writes of scoped free text",
   { db: true, triggers: true },
   () => {
-    test("creates and patches a listing answer without deleting other answers", async () => {
+    it("creates and patches a listing answer without deleting other answers", async () => {
       const { api, discoA, discoB, owner } = await openDiscos();
       const line = await addQuestion(owner, "Listing note", "listing");
       const booking = await addQuestion(owner, "Booking note", "booking");
@@ -112,7 +112,7 @@ describeWithEnv(
     });
 
     for (const [level, quantity] of FOLDED_CHILD_ORDERS) {
-      test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
+      it(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
         const { api, child, discoA, discoB, owner, question } =
           await openChildNote(level);
         const answer = freeTextAnswer(
@@ -155,7 +155,7 @@ describeWithEnv(
       });
     }
 
-    test("keeps folded child answers separate through merge, Edit, export, and resend", async () => {
+    it("keeps folded child answers separate through merge, Edit, export, and resend", async () => {
       const shop = await openDiscos();
       const { api, discoA, owner } = shop;
       const child = await addGlowPack(shop, [discoA]);
@@ -284,7 +284,7 @@ describeWithEnv(
       expect(sent.split("Standalone API note")).toHaveLength(2);
     });
 
-    test("uses each dated row's own field and requires a date for an ambiguous slot", async () => {
+    it("uses each dated row's own field and requires a date for an ambiguous slot", async () => {
       const {
         api,
         fair: listing,
@@ -349,7 +349,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses a wrong assignment, unit, or duplicate before touching the booking", async () => {
+    it("refuses a wrong assignment, unit, or duplicate before touching the booking", async () => {
       const { api, discoA, discoB, owner } = await openDiscos();
       const line = await addQuestion(owner, "Listing note", "listing", discoA);
       const valid = freeTextAnswer(line, discoA.id, "Kept text");
@@ -389,7 +389,7 @@ describeWithEnv(
       expect((await owner.get(edit(id))).html).toContain("Still Booked");
     });
 
-    test("a hidden scoped answer survives saves in both admin surfaces", async () => {
+    it("a hidden scoped answer survives saves in both admin surfaces", async () => {
       const { api, discoA, owner } = await openDiscos();
       const question = await addQuestion(
         owner,
@@ -426,7 +426,7 @@ describeWithEnv(
       expect(await textareaValue(owner, id, field)).toBe("Keep this answer");
     });
 
-    test("checks tickets against the desired quantity and preserves a dropped ticket's answer", async () => {
+    it("checks tickets against the desired quantity and preserves a dropped ticket's answer", async () => {
       const shop = await withPupilName(
         await openDiscos(),
         undefined,

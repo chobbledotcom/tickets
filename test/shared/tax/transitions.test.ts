@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assessTax } from "#shared/tax/assessment.ts";
 import {
   reassessTax,
@@ -26,11 +26,11 @@ const assessed = (
 ): TaxState => ({ assessment: assessTax(basis, policy), kind, revision });
 
 describe("tax assessment transitions", () => {
-  test("names the two states", () => {
+  it("names the two states", () => {
     expect(TAX_STATE_KINDS).toEqual(["active", "refunded"]);
   });
 
-  test("tells two policies apart", () => {
+  it("tells two policies apart", () => {
     expect(sameTaxPolicy(NO_TAX, NO_TAX)).toBe(true);
     expect(sameTaxPolicy(atTwenty, atTwenty)).toBe(true);
     expect(sameTaxPolicy(atTwenty, atTen)).toBe(false);
@@ -39,13 +39,13 @@ describe("tax assessment transitions", () => {
     expect(sameTaxPolicy(atTwenty, NO_TAX)).toBe(false);
   });
 
-  test("refuses a save against an older revision", () => {
+  it("refuses a save against an older revision", () => {
     expect(() =>
       reassessTax(assessed("active", 2, NO_TAX), atTwenty, 1),
     ).toThrow("The booking tax assessment changed. Reload the attendee.");
   });
 
-  test("keeps a refunded assessment as it is", () => {
+  it("keeps a refunded assessment as it is", () => {
     const refunded = assessed("refunded", 3, NO_TAX);
 
     expect(reassessTax(refunded, atTwenty, 3)).toEqual({
@@ -55,7 +55,7 @@ describe("tax assessment transitions", () => {
     });
   });
 
-  test("keeps an assessment whose policy did not change", () => {
+  it("keeps an assessment whose policy did not change", () => {
     const active = assessed("active", 3, atTwenty);
 
     expect(reassessTax(active, atTwenty, 3)).toEqual({
@@ -65,7 +65,7 @@ describe("tax assessment transitions", () => {
     });
   });
 
-  test("reassesses a save that changes the policy", () => {
+  it("reassesses a save that changes the policy", () => {
     const active = assessed("active", 3, NO_TAX);
 
     expect(reassessTax(active, atTwenty, 3)).toEqual({
@@ -79,19 +79,19 @@ describe("tax assessment transitions", () => {
     });
   });
 
-  test("refuses a refund against an older revision", () => {
+  it("refuses a refund against an older revision", () => {
     expect(() => refundTax(assessed("active", 2, NO_TAX), 1)).toThrow(
       "The booking tax assessment changed. Reload the refund.",
     );
   });
 
-  test("leaves an assessment that is already refunded", () => {
+  it("leaves an assessment that is already refunded", () => {
     const refunded = assessed("refunded", 3, NO_TAX);
 
     expect(refundTax(refunded, 3)).toBe(refunded);
   });
 
-  test("closes an active assessment", () => {
+  it("closes an active assessment", () => {
     const active = assessed("active", 3, atTwenty);
 
     expect(refundTax(active, 3)).toEqual({
@@ -115,7 +115,7 @@ describe("tax assessment transitions", () => {
       revision: 2,
     });
 
-    test("changes a charge, or adds one, at the booking's own policy", () => {
+    it("changes a charge, or adds one, at the booking's own policy", () => {
       const active = withCharges("active", includedAtTwenty);
       for (const charges of [
         [{ gross: 300 }, { gross: 900 }],
@@ -133,7 +133,7 @@ describe("tax assessment transitions", () => {
       }
     });
 
-    test("keeps a removed charge in its place as zero", () => {
+    it("keeps a removed charge in its place as zero", () => {
       const after = setTaxCharges(
         withCharges("active", atTwenty),
         [{ gross: 0 }, { gross: 500 }],
@@ -143,7 +143,7 @@ describe("tax assessment transitions", () => {
       expect(after.total).toBe(1800);
     });
 
-    test("keeps an assessment whose charges did not change", () => {
+    it("keeps an assessment whose charges did not change", () => {
       const active = withCharges("active", atTwenty);
       expect(setTaxCharges(active, charged.charges, 2)).toEqual({
         after: active,
@@ -152,7 +152,7 @@ describe("tax assessment transitions", () => {
       });
     });
 
-    test("refuses an older revision, a refunded booking and a dropped charge", () => {
+    it("refuses an older revision, a refunded booking and a dropped charge", () => {
       for (const [kind, charges, revision, message] of [
         [
           "active",

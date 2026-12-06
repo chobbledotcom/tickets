@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { feedDiscoveryTag } from "#templates/public/shared.tsx";
@@ -11,34 +11,34 @@ import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("server public > home", { db: true, triggers: true }, () => {
   describe("GET /", () => {
-    test("redirects to admin when public site is disabled", async () => {
+    it("redirects to admin when public site is disabled", async () => {
       const response = await handleRequest(mockRequest("/"));
       expectRedirect(response, /^\/admin\/login$/);
     });
 
-    test("shows public homepage when enabled", async () => {
+    it("shows public homepage when enabled", async () => {
       await enablePublicSite();
       await assertPublicHtml("/", "Home", "/admin/login");
     });
 
-    test("shows website title on homepage", async () => {
+    it("shows website title on homepage", async () => {
       await enablePublicSite();
       await settings.update.websiteTitle("My Cool Site");
       await assertPublicHtml("/", "My Cool Site");
     });
 
-    test("shows homepage text when configured", async () => {
+    it("shows homepage text when configured", async () => {
       await enablePublicSite();
       await settings.update.homepageText("Welcome to our listings!");
       await assertPublicHtml("/", "Welcome to our listings!");
     });
 
-    test("shows no content message when homepage text not set", async () => {
+    it("shows no content message when homepage text not set", async () => {
       await enablePublicSite();
       await assertPublicHtml("/", "No content.");
     });
 
-    test("shows public nav links", async () => {
+    it("shows public nav links", async () => {
       await enablePublicSite();
       await settings.update.terms("Some terms");
       await settings.update.contactPageText("Contact us");
@@ -51,14 +51,14 @@ describeWithEnv("server public > home", { db: true, triggers: true }, () => {
       );
     });
 
-    test("hides terms and contact nav links when pages are empty", async () => {
+    it("hides terms and contact nav links when pages are empty", async () => {
       await enablePublicSite();
       const html = await assertPublicHtml("/", 'href="/"', 'href="/listings"');
       assert(!html.includes('href="/terms"'));
       assert(!html.includes('href="/contact"'));
     });
 
-    test("shows login link styled as footer", async () => {
+    it("shows login link styled as footer", async () => {
       await enablePublicSite();
       await assertPublicHtml(
         "/",
@@ -68,29 +68,29 @@ describeWithEnv("server public > home", { db: true, triggers: true }, () => {
       );
     });
 
-    test("returns 404 for non-GET requests to /", async () => {
+    it("returns 404 for non-GET requests to /", async () => {
       const response = await handleRequest(mockRequest("/", { method: "PUT" }));
       expect(response.status).toBe(404);
     });
 
-    test("redirects legacy /events to listings when public site is enabled", async () => {
+    it("redirects legacy /events to listings when public site is enabled", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/events"));
       expectRedirect(response, /^\/listings$/);
     });
 
-    test("does not redirect legacy /events when public site is disabled", async () => {
+    it("does not redirect legacy /events when public site is disabled", async () => {
       const response = await handleRequest(mockRequest("/events"));
       expect(response.status).toBe(404);
     });
 
-    test("renders markdown paragraphs in homepage text", async () => {
+    it("renders markdown paragraphs in homepage text", async () => {
       await enablePublicSite();
       await settings.update.homepageText("Line one\n\nLine two");
       await assertPublicHtml("/", "<p>Line one</p>", "<p>Line two</p>");
     });
 
-    test("includes RSS and ICS feed discovery tags", async () => {
+    it("includes RSS and ICS feed discovery tags", async () => {
       await enablePublicSite();
       await assertPublicHtml(
         "/",

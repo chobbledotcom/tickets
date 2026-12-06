@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   defineMaintenanceTasks,
   MAINTENANCE_RELEASE_HEADROOM_MS,
@@ -23,7 +23,7 @@ const task = (
   });
 
 describe("maintenance task declarations", () => {
-  test("totals every startup call and the shared settings and sync calls", () => {
+  it("totals every startup call and the shared settings and sync calls", () => {
     expect(maintenanceStartupCalls([])).toEqual({
       database: 0,
       external: 0,
@@ -47,7 +47,7 @@ describe("maintenance task declarations", () => {
     ).toEqual({ database: 8, external: 9, total: 17 });
   });
 
-  test("keeps scheduler work below Bunny's request limits", () => {
+  it("keeps scheduler work below Bunny's request limits", () => {
     expect(BUNNY_SUBREQUEST_LIMIT - MAINTENANCE_REQUEST_CALL_LIMIT).toBe(8);
     expect(MAINTENANCE_REQUEST_DATABASE_CALL_LIMIT).toBe(40);
     expect(MAINTENANCE_REQUEST_CALL_LIMIT - MAINTENANCE_TASK_CALL_LIMIT).toBe(
@@ -59,36 +59,36 @@ describe("maintenance task declarations", () => {
     expect(MAINTENANCE_RELEASE_HEADROOM_MS).toBe(1_000);
   });
 
-  test("rejects a name that cannot be stored as a task key", () => {
+  it("rejects a name that cannot be stored as a task key", () => {
     expect(() => defineMaintenanceTasks([task({ name: "Not valid" })])).toThrow(
       "Invalid maintenance task name",
     );
   });
 
-  test("fails loudly when a claimed task was not declared", () => {
+  it("fails loudly when a claimed task was not declared", () => {
     expect(() => maintenanceTaskByName([task()], "missing")).toThrow(
       "Claimed undeclared maintenance task: missing",
     );
   });
 
-  test("keeps one validated static declaration", () => {
+  it("keeps one validated static declaration", () => {
     const declaration = task();
     expect(defineMaintenanceTasks([declaration])[0]).toBe(declaration);
   });
 
-  test("rejects duplicate stable names", () => {
+  it("rejects duplicate stable names", () => {
     expect(() => defineMaintenanceTasks([task(), task()])).toThrow(
       "Duplicate maintenance task: test_task",
     );
   });
 
-  test("rejects intervals shorter than one minute", () => {
+  it("rejects intervals shorter than one minute", () => {
     expect(() =>
       defineMaintenanceTasks([task({ intervalMs: 59_999 })]),
     ).toThrow("test_task interval must be at least 60000ms");
   });
 
-  test("rejects retries longer than the normal interval", () => {
+  it("rejects retries longer than the normal interval", () => {
     expect(() =>
       defineMaintenanceTasks([
         task({ failureRetryIntervalMs: 60_001, intervalMs: 60_000 }),
@@ -96,7 +96,7 @@ describe("maintenance task declarations", () => {
     ).toThrow("test_task failure retry must be between 60000ms and 60000ms");
   });
 
-  test("rejects a task that cannot fit the whole request budget", () => {
+  it("rejects a task that cannot fit the whole request budget", () => {
     expect(() =>
       defineMaintenanceTasks([
         task({
@@ -109,7 +109,7 @@ describe("maintenance task declarations", () => {
     );
   });
 
-  test("accepts the exact whole-request task allowance", () => {
+  it("accepts the exact whole-request task allowance", () => {
     expect(() =>
       defineMaintenanceTasks([
         task({ maxDatabaseCalls: MAINTENANCE_TASK_CALL_LIMIT }),
@@ -117,7 +117,7 @@ describe("maintenance task declarations", () => {
     ).not.toThrow();
   });
 
-  test("rejects activation checks above the database request limit", () => {
+  it("rejects activation checks above the database request limit", () => {
     expect(() =>
       defineMaintenanceTasks([
         task({
@@ -131,7 +131,7 @@ describe("maintenance task declarations", () => {
     );
   });
 
-  test("rejects activation checks above the combined request limit", () => {
+  it("rejects activation checks above the combined request limit", () => {
     expect(() =>
       defineMaintenanceTasks([
         task({
@@ -143,7 +143,7 @@ describe("maintenance task declarations", () => {
     );
   });
 
-  test("rejects invalid call counts and deadlines", () => {
+  it("rejects invalid call counts and deadlines", () => {
     expect(() =>
       defineMaintenanceTasks([task({ maxDatabaseCalls: -1 })]),
     ).toThrow("test_task database calls must be a non-negative integer");

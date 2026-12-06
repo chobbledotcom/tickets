@@ -3,7 +3,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { rosterListSetup } from "#routes/admin/listings-view.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import {
@@ -33,15 +33,15 @@ describe("filterAttendees", () => {
   const ids = (filtered: ReturnType<typeof filterAttendees>) =>
     filtered.map((a) => a.id);
 
-  test("all keeps every row, quantity or not", () => {
+  it("all keeps every row, quantity or not", () => {
     expect(ids(filterAttendees(rows, "all"))).toEqual([1, 2, 3, 4, 5]);
   });
 
-  test("in keeps only fully checked-in tickets", () => {
+  it("in keeps only fully checked-in tickets", () => {
     expect(ids(filterAttendees(rows, "in"))).toEqual([1]);
   });
 
-  test("out keeps tickets that still owe, including part bookings", () => {
+  it("out keeps tickets that still owe, including part bookings", () => {
     expect(ids(filterAttendees(rows, "out"))).toEqual([2, 5]);
   });
 });
@@ -75,14 +75,14 @@ describe("AttendeesSection", () => {
       }),
     );
 
-  test("heads the section and omits the listing column it cannot need", () => {
+  it("heads the section and omits the listing column it cannot need", () => {
     const html = sectionHtml(undefined);
     assertStringIncludes(html, '<h2 id="attendees">Customers</h2>');
     // The page is already one listing's roster, so no Listings column.
     assert(!html.includes("<th>Listings</th>"));
   });
 
-  test("renders the email action only when the compose page would open", () => {
+  it("renders the email action only when the compose page would open", () => {
     assert(!sectionHtml(undefined).includes("Email this date's customers"));
     assertStringIncludes(
       sectionHtml("/admin/emails?mock"),
@@ -99,14 +99,14 @@ describe("FailedPaymentsSection", () => {
     FailedPaymentsSection({ attendees: [attendee], listingId: 7 }),
   );
 
-  test("heads the section and counts the unresolved rows", () => {
+  it("heads the section and counts the unresolved rows", () => {
     expectIncludesAll(html, [
       '<h2 id="failed-payments">Failed Payments</h2>',
       "<p>1 customer(s) with unresolved payments</p>",
     ]);
   });
 
-  test("renders one delete row per attendee with its own columns", () => {
+  it("renders one delete row per attendee with its own columns", () => {
     expectIncludesAll(html, [
       "<th>Name</th>",
       '<th class="col-quantity">Qty</th>',
@@ -117,7 +117,7 @@ describe("FailedPaymentsSection", () => {
     ]);
   });
 
-  test("points each row's delete at that attendee's record", () => {
+  it("points each row's delete at that attendee's record", () => {
     expectIncludesAll(html, [
       'action="/admin/listing/7/attendee/9/delete-incomplete"',
       'class="inline"',
@@ -131,7 +131,7 @@ describe("FailedPaymentsSection", () => {
 describe("AddAttendeeSection", () => {
   registerListingTemplateHooks();
 
-  test("warns about the child listing a public booking would need", () => {
+  it("warns about the child listing a public booking would need", () => {
     const html = String(
       AddAttendeeSection({
         childNames: ["Kayak Hire", "Wetsuit Hire"],
@@ -146,7 +146,7 @@ describe("AddAttendeeSection", () => {
     ]);
   });
 
-  test("warns about one child listing the same way", () => {
+  it("warns about one child listing the same way", () => {
     const html = String(
       AddAttendeeSection({
         childNames: ["Kayak Hire"],
@@ -159,7 +159,7 @@ describe("AddAttendeeSection", () => {
     );
   });
 
-  test("shows no child warning without child listings", () => {
+  it("shows no child warning without child listings", () => {
     const html = String(
       AddAttendeeSection({
         listing: testListingWithCount({ id: 7, listingType: "daily" }),
@@ -169,7 +169,7 @@ describe("AddAttendeeSection", () => {
     assert(!html.includes('class="notice"'));
   });
 
-  test("offers the day count only on a customisable daily listing", () => {
+  it("offers the day count only on a customisable daily listing", () => {
     const customisable = testListingWithCount({
       customisableDays: true,
       dayPrices: { 1: 100, 2: 180 },

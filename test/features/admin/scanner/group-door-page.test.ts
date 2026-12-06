@@ -9,7 +9,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -30,7 +30,7 @@ import {
 } from "./support.ts";
 
 describeWithEnv("group scanner page", { db: true }, () => {
-  test("renders one door for the whole group", async () => {
+  it("renders one door for the whole group", async () => {
     const { group, members } = await groupDoor();
     const body = await doorPage(group.id);
 
@@ -41,7 +41,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     assert(!body.includes(`/admin/listing/${members[0]!.id}/scan`));
   });
 
-  test("offers one option per person, with the places one check-in admits", async () => {
+  it("offers one option per person, with the places one check-in admits", async () => {
     const { group, members } = await groupDoor(2);
     await createMultiBookingAttendee("Sam", "sam@example.com", [
       { listingId: members[0]!.id, quantity: 2 },
@@ -61,7 +61,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     ]);
   });
 
-  test("does not offer refunded or fully checked-in people", async () => {
+  it("does not offer refunded or fully checked-in people", async () => {
     const { group, members } = await groupDoor(2);
     const refunded = await createMultiBookingAttendee(
       "Rob",
@@ -81,7 +81,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     expect(await doorSearch(group.id, "Mel")).toEqual([]);
   });
 
-  test("warns that one scan checks in every listing only once that rule is on", async () => {
+  it("warns that one scan checks in every listing only once that rule is on", async () => {
     const door = await groupDoor(2);
     // The rule off its default: every door walks one listing per scan, so
     // the page says nothing about spanning listings.
@@ -114,7 +114,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     );
   });
 
-  test("a scan after the saved rule checks in every listing at once", async () => {
+  it("a scan after the saved rule checks in every listing at once", async () => {
     const { group, members } = await groupDoor(2);
     const ticket = await createMultiBookingAttendee("Van", "van@example.com", [
       { listingId: members[0]!.id, quantity: 1 },
@@ -136,7 +136,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     expect(json.remaining).toBe(0);
   });
 
-  test("a No check-in member alone gives the door no warning and no roster", async () => {
+  it("a No check-in member alone gives the door no warning and no roster", async () => {
     const group = await createTestGroup({ name: "Merch only" });
     const merch = await createTestListing({
       groupId: group.id,
@@ -154,7 +154,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     expect(await doorSearch(group.id, "Ola")).toEqual([]);
   });
 
-  test("redirects to the login flow with the door page when not authenticated", async () => {
+  it("redirects to the login flow with the door page when not authenticated", async () => {
     const { group } = await groupDoor(1);
     const response = await handleRequest(
       new Request(`http://localhost/admin/groups/${group.id}/scanner`, {
@@ -166,7 +166,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     );
   });
 
-  test("a one-listing door names no listing in its roster details", async () => {
+  it("a one-listing door names no listing in its roster details", async () => {
     // The page title already names the door's one listing, so the option
     // carries only the day, and a place without a day carries nothing.
     const door = await groupDoor(1);
@@ -184,7 +184,7 @@ describeWithEnv("group scanner page", { db: true }, () => {
     ]);
   });
 
-  test("answers the scan of a missing group with not_found", async () => {
+  it("answers the scan of a missing group with not_found", async () => {
     const missing = await scanAtDoor(99999, { token: "any" });
     expect(missing.response.status).toBe(404);
     expect(missing.json).toEqual({ status: "not_found" });

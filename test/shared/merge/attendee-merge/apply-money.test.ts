@@ -1,6 +1,6 @@
 /** Paid-booking behavior for attendee merges. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -58,7 +58,7 @@ const mergePaidSourceConflict = async (
 
 describeWithEnv("attendee merge service", { db: true }, () => {
   describe("applyAttendeeMerge money", () => {
-    test("merges many paid duplicate bookings in a bounded number of round-trips", async () => {
+    it("merges many paid duplicate bookings in a bounded number of round-trips", async () => {
       const bookingCount = 12;
       const listings: Awaited<ReturnType<typeof createTestListing>>[] = [];
       // Listing setup creates sessions, so it must stay sequential.
@@ -120,7 +120,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expect(roundTrips).toBeLessThanOrEqual(10);
     });
 
-    test("credits the over-collected cash when a paid conflict is decided credit", async () => {
+    it("credits the over-collected cash when a paid conflict is decided credit", async () => {
       const { listing, result, target } = await mergePaidSourceConflict(
         "credit-grp",
         "credit",
@@ -166,7 +166,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       ]);
     });
 
-    test("writes off a discarded booking whose sale is one minor unit", async () => {
+    it("writes off a discarded booking whose sale is one minor unit", async () => {
       const { listing, result } = await mergePaidSourceConflict(
         "evt-1p",
         "writeoff",

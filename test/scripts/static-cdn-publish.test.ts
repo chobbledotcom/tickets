@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   type CdnObject,
@@ -115,7 +115,7 @@ const urlsOf = (requests: readonly Request[], method: string): string[] =>
     .toSorted();
 
 describe("publishCdnObjects", () => {
-  test("uploads each object under its own path and verifies it", async () => {
+  it("uploads each object under its own path and verifies it", async () => {
     const requests: Request[] = [];
     const published = await publishCdnObjects(
       CONFIG,
@@ -142,7 +142,7 @@ describe("publishCdnObjects", () => {
     ]);
   });
 
-  test("uses the object path directly when the CDN URL has no base path", async () => {
+  it("uses the object path directly when the CDN URL has no base path", async () => {
     const requests: Request[] = [];
 
     const published = await publishCdnObjects(
@@ -160,7 +160,7 @@ describe("publishCdnObjects", () => {
     );
   });
 
-  test("rejects duplicate paths before uploading", async () => {
+  it("rejects duplicate paths before uploading", async () => {
     await expectDuplicateRejected((fetcher) =>
       publishCdnObjects(
         CONFIG,
@@ -170,7 +170,7 @@ describe("publishCdnObjects", () => {
     );
   });
 
-  test("hashes the same objects the same way in any order", async () => {
+  it("hashes the same objects the same way in any order", async () => {
     const first = await cdnObjectsHash(GUIDE_OBJECTS);
     const reversed = await cdnObjectsHash([...GUIDE_OBJECTS].reverse());
     const changed = await cdnObjectsHash([
@@ -185,7 +185,7 @@ describe("publishCdnObjects", () => {
 });
 
 describe("publishStaticCdnAssets", () => {
-  test("uploads one immutable release and returns its public URLs", async () => {
+  it("uploads one immutable release and returns its public URLs", async () => {
     const requests: Request[] = [];
     const assetForUrl = styleOrWasm(STYLE_ASSET);
     const fetcher: typeof fetch = (input, init) => {
@@ -237,7 +237,7 @@ describe("publishStaticCdnAssets", () => {
     expect(requests[4]?.url).toBe(published.urls[WASM_ASSET.filename]);
   });
 
-  test("release URLs ignore input order and change with content", async () => {
+  it("release URLs ignore input order and change with content", async () => {
     const original = await publishStaticCdnAssets(
       CONFIG,
       [STYLE_ASSET, WASM_ASSET],
@@ -264,7 +264,7 @@ describe("publishStaticCdnAssets", () => {
     );
   });
 
-  test("release URLs change with content type", async () => {
+  it("release URLs change with content type", async () => {
     const changedType = {
       ...STYLE_ASSET,
       contentType: "text/x-css; charset=utf-8",
@@ -285,7 +285,7 @@ describe("publishStaticCdnAssets", () => {
     );
   });
 
-  test("uploads through the configured regional Bunny host", async () => {
+  it("uploads through the configured regional Bunny host", async () => {
     let uploadUrl = "";
     await publishStaticCdnAssets(
       { ...CONFIG, storageHost: "uk.storage.bunnycdn.com" },
@@ -306,7 +306,7 @@ describe("publishStaticCdnAssets", () => {
     );
   });
 
-  test("fails the build when Bunny Storage rejects an upload", async () => {
+  it("fails the build when Bunny Storage rejects an upload", async () => {
     await expect(
       publishStaticCdnAssets(
         CONFIG,
@@ -322,7 +322,7 @@ describe("publishStaticCdnAssets", () => {
     ).rejects.toThrow("admin.js");
   });
 
-  test("rejects duplicate filenames before uploading", async () => {
+  it("rejects duplicate filenames before uploading", async () => {
     const asset = {
       bytes: new Uint8Array([1]),
       contentType: "application/javascript",
@@ -333,7 +333,7 @@ describe("publishStaticCdnAssets", () => {
     );
   });
 
-  test("fails the build when the pull-zone purge fails", async () => {
+  it("fails the build when the pull-zone purge fails", async () => {
     await expect(
       publishStaticCdnAssets(
         { ...CONFIG, cdnUrl: "https://assets.example.com" },
@@ -348,7 +348,7 @@ describe("publishStaticCdnAssets", () => {
     ).rejects.toThrow("Failed to purge static CDN: HTTP 503");
   });
 
-  test("fails the build when a public CDN asset is unavailable", async () => {
+  it("fails the build when a public CDN asset is unavailable", async () => {
     await expect(
       publishStaticCdnAssets(
         CONFIG,
@@ -358,7 +358,7 @@ describe("publishStaticCdnAssets", () => {
     ).rejects.toThrow("style.css: HTTP 404");
   });
 
-  test("fails the build when public CDN bytes differ", async () => {
+  it("fails the build when public CDN bytes differ", async () => {
     await expect(
       publishStaticCdnAssets(
         CONFIG,
@@ -372,7 +372,7 @@ describe("publishStaticCdnAssets", () => {
     ).rejects.toThrow("style.css does not match the uploaded file");
   });
 
-  test("fails the build when the public content type differs", async () => {
+  it("fails the build when the public content type differs", async () => {
     await expect(
       publishStaticCdnAssets(
         CONFIG,
@@ -388,7 +388,7 @@ describe("publishStaticCdnAssets", () => {
     );
   });
 
-  test("fails the build when the public content type is missing", async () => {
+  it("fails the build when the public content type is missing", async () => {
     await expect(
       publishStaticCdnAssets(
         CONFIG,
@@ -398,7 +398,7 @@ describe("publishStaticCdnAssets", () => {
     ).rejects.toThrow("Static CDN asset style.css is missing its content type");
   });
 
-  test("allows Bunny requests to complete before the deadline", async () => {
+  it("allows Bunny requests to complete before the deadline", async () => {
     const fetcher: typeof fetch = (_input, init) => {
       const signal = init?.signal;
       if (!signal) throw new Error("Expected bounded Bunny request");
@@ -431,7 +431,7 @@ describe("publishStaticCdnAssets", () => {
   });
 
   for (const { method: stalledMethod, stage } of STALLED_REQUESTS) {
-    test(`aborts a stalled ${stage} request after 30 seconds`, async () => {
+    it(`aborts a stalled ${stage} request after 30 seconds`, async () => {
       using time = new FakeTime();
       const started = Promise.withResolvers<void>();
       let error: unknown;

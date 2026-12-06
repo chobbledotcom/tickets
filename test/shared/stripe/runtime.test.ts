@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
@@ -45,13 +45,13 @@ describeStripe("Stripe client configuration", () => {
     return requestedUrl;
   };
 
-  test("uses the default stripe-mock port for requests", async () => {
+  it("uses the default stripe-mock port for requests", async () => {
     expect(await requestBalanceAt(undefined)).toBe(
       "http://mock.local:12111/v1/balance",
     );
   });
 
-  test("reads changed mock configuration for each client", async () => {
+  it("reads changed mock configuration for each client", async () => {
     using _env = withEnv({
       STRIPE_MOCK_HOST: "mock.local",
       STRIPE_MOCK_PORT: "12111",
@@ -74,7 +74,7 @@ describeStripe("Stripe client configuration", () => {
     ]);
   });
 
-  test("replaces the cached client when the secret key changes", async () => {
+  it("replaces the cached client when the secret key changes", async () => {
     const authorizations: (string | null)[] = [];
     await withFetchMock(async () => {
       globalThis.fetch = (_input, init) => {
@@ -95,13 +95,13 @@ describeStripe("Stripe client configuration", () => {
     ]);
   });
 
-  test("rejects a malformed mock port", async () => {
+  it("rejects a malformed mock port", async () => {
     await expect(requestBalanceAt("0x10")).rejects.toThrow(
       "STRIPE_MOCK_PORT must be a number from 1 to 65535",
     );
   });
 
-  test("propagates malformed Stripe responses", async () => {
+  it("propagates malformed Stripe responses", async () => {
     await settings.update.stripe.secretKey("sk_test_123");
     await withFetchMock(async () => {
       globalThis.fetch = () => Promise.resolve(Response.json({ id: "cs_bad" }));
@@ -111,7 +111,7 @@ describeStripe("Stripe client configuration", () => {
     });
   });
 
-  test("does not retry mock-server failures", async () => {
+  it("does not retry mock-server failures", async () => {
     using _env = withEnv({
       STRIPE_MOCK_HOST: "mock.local",
       STRIPE_MOCK_PORT: "12111",
@@ -136,7 +136,7 @@ describeStripe("Stripe client configuration", () => {
     expect(attempts).toBe(1);
   });
 
-  test("logs why no client can be created", async () => {
+  it("logs why no client can be created", async () => {
     setSuppressDebugLogs(false);
     const debugSpy = spy(console, "debug");
     try {
@@ -151,7 +151,7 @@ describeStripe("Stripe client configuration", () => {
     }
   });
 
-  test("logs safe Stripe fields instead of the raw error message", async () => {
+  it("logs safe Stripe fields instead of the raw error message", async () => {
     const client = await stripeClient();
     // Stripe's own wording lands on the message, so the sanitiser must read
     // the closed fields beside it and never the message itself.
@@ -198,7 +198,7 @@ describe("naming a Stripe failure without repeating what Stripe said", () => {
       "Payment failed for private.person@example.com",
     );
 
-  test("names every fact it has, separated so each stays readable", () => {
+  it("names every fact it has, separated so each stays readable", () => {
     expect(
       sanitizeStripeError(
         stripeAnswer(500, {
@@ -210,11 +210,11 @@ describe("naming a Stripe failure without repeating what Stripe said", () => {
     ).toBe("status=500 code=api_error type=StripeAPIError request=req_1");
   });
 
-  test("names the one fact it has when that is all Stripe sent", () => {
+  it("names the one fact it has when that is all Stripe sent", () => {
     expect(sanitizeStripeError(stripeAnswer(429))).toBe("status=429");
   });
 
-  test("falls back to the error's own name when it has no facts at all", () => {
+  it("falls back to the error's own name when it has no facts at all", () => {
     // A provider we never reached carries no status and no Stripe fields.
     expect(
       sanitizeStripeError(
@@ -223,7 +223,7 @@ describe("naming a Stripe failure without repeating what Stripe said", () => {
     ).toBe("ProviderTransportError");
   });
 
-  test("reads no Stripe fields off another provider's failure", () => {
+  it("reads no Stripe fields off another provider's failure", () => {
     expect(
       sanitizeStripeError(
         transportError.answered(providerDetail.square("email"), 400),
@@ -231,13 +231,13 @@ describe("naming a Stripe failure without repeating what Stripe said", () => {
     ).toBe("status=400");
   });
 
-  test("names an ordinary error by its kind, never by its message", () => {
+  it("names an ordinary error by its kind, never by its message", () => {
     expect(
       sanitizeStripeError(new RangeError("private.person@example.com")),
     ).toBe("RangeError");
   });
 
-  test("says a thrown value that is not an error at all is unknown", () => {
+  it("says a thrown value that is not an error at all is unknown", () => {
     expect(sanitizeStripeError("private.person@example.com")).toBe("unknown");
   });
 });

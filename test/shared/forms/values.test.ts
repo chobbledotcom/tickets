@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { field } from "#test-utils/field.ts";
@@ -10,12 +10,12 @@ describe("entityToFieldValues", () => {
     field({ label: "B", name: "b" }),
   ];
 
-  test("derives field values from the entity", () => {
+  it("derives field values from the entity", () => {
     const values = entityToFieldValues({ a: "1", b: "2" }, fields, {});
     expect(values).toEqual({ a: "1", b: "2" });
   });
 
-  test("applies a formatter when one is supplied for the field", () => {
+  it("applies a formatter when one is supplied for the field", () => {
     const values = entityToFieldValues({ a: "1", b: "2" }, fields, {
       a: (e) => `formatted-${e.a}`,
     });
@@ -23,12 +23,12 @@ describe("entityToFieldValues", () => {
     expect(values.b).toBe("2");
   });
 
-  test("yields empty strings when there is no entity", () => {
+  it("yields empty strings when there is no entity", () => {
     const values = entityToFieldValues(undefined, fields, {});
     expect(values).toEqual({ a: "", b: "" });
   });
 
-  test("merges extra values over the entity-derived fields", () => {
+  it("merges extra values over the entity-derived fields", () => {
     const values = entityToFieldValues(
       { a: "1", b: "2" },
       fields,
@@ -51,7 +51,7 @@ describe("entityToFieldValues", () => {
     type: "checkbox-group",
   });
 
-  test("a stored boolean fills its yes/no box with the tick it carries", () => {
+  it("a stored boolean fills its yes/no box with the tick it carries", () => {
     expect(entityToFieldValues({ keep: true }, [yesNoBox], {})).toEqual({
       keep: "1",
     });
@@ -60,7 +60,7 @@ describe("entityToFieldValues", () => {
     });
   });
 
-  test("a stored boolean picks the yes option of its yes/no dropdown", () => {
+  it("a stored boolean picks the yes option of its yes/no dropdown", () => {
     const yesNoSelect = field({
       label: "Keep it",
       name: "keep",
@@ -78,14 +78,14 @@ describe("entityToFieldValues", () => {
     });
   });
 
-  test("a stored boolean keeps its own text when the box is not yes/no", () => {
+  it("a stored boolean keeps its own text when the box is not yes/no", () => {
     // The number box has no tick to draw, so the raw value stays as text.
     expect(entityToFieldValues({ a: true }, [fields[0]!], {})).toEqual({
       a: "true",
     });
   });
 
-  test("a form box with a multi-word name reads the row field of the same name", () => {
+  it("a form box with a multi-word name reads the row field of the same name", () => {
     const listing = testListing({
       maxAttendees: 40,
       thankYouUrl: "https://example.com/done",

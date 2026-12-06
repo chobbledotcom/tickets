@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -53,7 +53,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
       200,
     );
 
-  test("refuses a quantity that is not a positive whole number", async () => {
+  it("refuses a quantity that is not a positive whole number", async () => {
     const { listing, token, session } = await setupScanTest(
       "Quinn",
       "quinn@test.com",
@@ -83,7 +83,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
     expect(after.status).toBe("checked_in");
   });
 
-  test("a line owing exactly one admits straight in with no ask", async () => {
+  it("a line owing exactly one admits straight in with no ask", async () => {
     const { listing, token, session } = await setupScanTest(
       "Solo",
       "solo@test.com",
@@ -115,7 +115,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
       );
     });
 
-  test("a scan another door beat to the last ticket answers already checked in", async () => {
+  it("a scan another door beat to the last ticket answers already checked in", async () => {
     const { listing, token, session } = await setupScanTest(
       "Race",
       "race@test.com",
@@ -133,7 +133,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
     expect(await activityMessages(listing.id)).toEqual([]);
   });
 
-  test("a pick another door partly beat admits and reports only what was left", async () => {
+  it("a pick another door partly beat admits and reports only what was left", async () => {
     const { listing, token } = await createTestAttendeeWithToken(
       "Party",
       "party@test.com",

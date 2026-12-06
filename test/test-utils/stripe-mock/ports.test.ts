@@ -2,7 +2,7 @@
 // listeners by hand, and a shared isolate would run other suites' unload
 // cleanup with them, dropping its golden database and suite mock.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import {
   expectStartFailsWith,
@@ -32,7 +32,7 @@ const offerPort = (port: number, everyLook: boolean): Stub => {
 };
 
 describe("handing out ports", () => {
-  test("does not hand out a port another handout still holds", async () => {
+  it("does not hand out a port another handout still holds", async () => {
     await withUnusedPort(async (held) => {
       // The next look at the kernel offers the port the handout above still
       // holds, which is what a raced handout sees.
@@ -44,7 +44,7 @@ describe("handing out ports", () => {
     });
   });
 
-  test("fails loudly when every try lands on a held port", async () => {
+  it("fails loudly when every try lands on a held port", async () => {
     await withUnusedPort(async (held) => {
       // Every look at the kernel offers the port the handout above holds, as
       // if the machine had nothing else free and it kept being taken.
@@ -56,7 +56,7 @@ describe("handing out ports", () => {
     });
   });
 
-  test("reports a lock failure it does not recognize", async () => {
+  it("reports a lock failure it does not recognize", async () => {
     const brokenLocks = (() => {
       throw new Deno.errors.NotFound("no lock folder");
     }) as typeof Deno.openSync;
@@ -65,7 +65,7 @@ describe("handing out ports", () => {
     await expect(withUnusedPort(() => {})).rejects.toThrow("no lock folder");
   });
 
-  test("releases a claim when the isolate exits before the body finished", async () => {
+  it("releases a claim when the isolate exits before the body finished", async () => {
     // The body never finishes, the way an interrupted test leaves its
     // handout. Its claim has nobody left to release it but the isolate's
     // exit, which this test fires by hand.
@@ -90,7 +90,7 @@ describe("handing out ports", () => {
     });
   });
 
-  test("keeps a rebound claim when the abandoned body settles after the exit", async () => {
+  it("keeps a rebound claim when the abandoned body settles after the exit", async () => {
     let abandonedPort = 0;
     let resumeAbandoned = () => {};
     const abandonedSettles = new Promise<void>((resolve) => {
@@ -128,17 +128,17 @@ describe("handing out ports", () => {
 });
 
 describe("telling a failed start from a taken port", () => {
-  test("says the port was taken when starting worked", async () => {
+  it("says the port was taken when starting worked", async () => {
     expect(await startFailedOrPortTaken(startedMock)).toBe(true);
   });
 
-  test("says the port was not taken when starting failed", async () => {
+  it("says the port was not taken when starting failed", async () => {
     const failing = () => Promise.reject(new Error("no good"));
 
     expect(await startFailedOrPortTaken(failing)).toBe(false);
   });
 
-  test("checks the failure said what the test asked about", async () => {
+  it("checks the failure said what the test asked about", async () => {
     const failing = () => Promise.reject(new Error("wrong binary"));
 
     await expect(
@@ -148,7 +148,7 @@ describe("telling a failed start from a taken port", () => {
 });
 
 describe("asking again when the port keeps being taken", () => {
-  test("stops as soon as the body says the port was fine", async () => {
+  it("stops as soon as the body says the port was fine", async () => {
     let asked = 0;
     await withFreshPortWhileTaken(() => {
       asked += 1;
@@ -158,7 +158,7 @@ describe("asking again when the port keeps being taken", () => {
     expect(asked).toBe(1);
   });
 
-  test("asks again while the body says the port was taken", async () => {
+  it("asks again while the body says the port was taken", async () => {
     let asked = 0;
     await withFreshPortWhileTaken(() => {
       asked += 1;
@@ -168,7 +168,7 @@ describe("asking again when the port keeps being taken", () => {
     expect(asked).toBe(3);
   });
 
-  test("gives up loudly when the port is taken every time", async () => {
+  it("gives up loudly when the port is taken every time", async () => {
     let asked = 0;
     await expect(
       withFreshPortWhileTaken(() => {
@@ -182,7 +182,7 @@ describe("asking again when the port keeps being taken", () => {
 });
 
 describe("expecting a start to fail", () => {
-  test("asks again on a fresh port when the first one was taken", async () => {
+  it("asks again on a fresh port when the first one was taken", async () => {
     const portsTried: number[] = [];
     let holder: Deno.Listener | undefined;
     let starts = 0;
@@ -207,7 +207,7 @@ describe("expecting a start to fail", () => {
     expect(portsTried[0]).not.toBe(portsTried[1]);
   });
 
-  test("passes as soon as the start fails for the stated reason", async () => {
+  it("passes as soon as the start fails for the stated reason", async () => {
     let starts = 0;
     await expectStartFailsWith(() => {
       starts += 1;

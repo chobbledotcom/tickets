@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Holiday } from "#db/holidays.ts";
 import type {
   EmailTemplateRow,
@@ -30,7 +30,7 @@ type AnswerOf<Command extends (...args: never[]) => unknown> = Awaited<
 >;
 
 describe("the answers a record declares", () => {
-  test("each command answers only what its declaration can give", () => {
+  it("each command answers only what its declaration can give", () => {
     const answers: [
       Same<AnswerOf<typeof holidayRecord.remove>, Deleted | Missing>,
       Same<AnswerOf<typeof imageRecord.remove>, DeleteVerdict>,

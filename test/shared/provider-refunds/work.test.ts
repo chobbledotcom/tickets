@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { readyRefund } from "#payment/refund-authority.ts";
 import { withRefundWorkFacts } from "#shared/provider-refunds/work.ts";
 import type { ProviderRefundWork } from "#shared/provider-refunds.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
 import { fakeRefundProvider, refundReference } from "./engine-helpers.ts";
 
-test("refund work supplies the same named facts and untouched work", async () => {
+it("refund work supplies the same named facts and untouched work", async () => {
   const charge = chargeMoney();
   const reference = refundReference("txn-work", "stripe");
   const target = {

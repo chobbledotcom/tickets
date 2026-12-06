@@ -2,7 +2,7 @@
  *  is refused when the body names it, whatever the value. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { editorSession, requestAs } from "#test-utils/api/admin-json.ts";
@@ -35,7 +35,7 @@ const answerFor = async (
 };
 
 describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
-  test("an owner session sets the listing state through the body", async () => {
+  it("an owner session sets the listing state through the body", async () => {
     const result = await bodyToUpdateInput(
       { active: false, max_attendees: 10, name: "Hall" },
       STORED,
@@ -46,7 +46,7 @@ describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
     expect(result.value.active).toBe(false);
   });
 
-  test("an editor body that names a locked field is refused, even at its stored value", async () => {
+  it("an editor body that names a locked field is refused, even at its stored value", async () => {
     expect([
       await answerFor("editor", { active: true }),
       await answerFor("editor", { use_defaults: false }),
@@ -60,7 +60,7 @@ describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
     ]);
   });
 
-  test("an editor update that omits the locked fields succeeds at the boundary", async () => {
+  it("an editor update that omits the locked fields succeeds at the boundary", async () => {
     const listing = await createTestListing({ name: "Editor Lock HTTP" });
     const path = `/api/admin/listings/${listing.id}`;
     const session = await editorSession();
@@ -91,7 +91,7 @@ describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
     }
   });
 
-  test("the demo refuses a webhook address", async () => {
+  it("the demo refuses a webhook address", async () => {
     setDemoModeForTest(true);
     try {
       expect(
@@ -102,7 +102,7 @@ describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
     }
   });
 
-  test("a site building field is refused while site building is off, and read while it is on", async () => {
+  it("a site building field is refused while site building is off, and read while it is on", async () => {
     const off = await answerFor("owner", { assign_built_site: false });
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     expect([

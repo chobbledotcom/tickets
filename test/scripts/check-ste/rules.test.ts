@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { proseBlocks } from "#scripts/check-ste/prose.ts";
 import { findIssues } from "#scripts/check-ste/rules.ts";
 import { testCases } from "#test-utils/test-cases.ts";
@@ -10,7 +10,7 @@ const rulesOn = (line: string) => issuesOn(line).map((issue) => issue.rule);
 
 describe("check-ste rules", () => {
   describe("contract data", () => {
-    test("sees a rule's finding as one issue and reports it in line order", () => {
+    it("sees a rule's finding as one issue and reports it in line order", () => {
       const issues = findIssues(
         "This has been done.\nIt's fine.\nKeep it; do not lose it.\n",
       );
@@ -22,7 +22,7 @@ describe("check-ste rules", () => {
       expect(issues.map((issue) => issue.line)).toEqual([1, 2, 3]);
     });
 
-    test("reports the prose a rule flags with its fix", () => {
+    it("reports the prose a rule flags with its fix", () => {
       const [issue] = issuesOn("Run this simply to utilize the cache.");
       expect(issue?.problem).toBe('"simply"');
       expect(rulesOn("Run this simply to utilize the cache.")).toEqual([
@@ -33,12 +33,12 @@ describe("check-ste rules", () => {
   });
 
   describe("what the machine does not read", () => {
-    test("never reads fenced code blocks", () => {
+    it("never reads fenced code blocks", () => {
       const content = "```\nRun this; it should work.\n```\n";
       expect(findIssues(content)).toEqual([]);
     });
 
-    test("never reads indented code blocks", () => {
+    it("never reads indented code blocks", () => {
       const content =
         "Prose before.\n\n    Run this; it should work.\n\n    More code; still code.\n\nProse after.\n";
       expect(findIssues(content)).toEqual([]);
@@ -46,19 +46,19 @@ describe("check-ste rules", () => {
       expect(rulesOn(content)).toEqual([]);
     });
 
-    test("keeps reading an indented line that continues a paragraph", () => {
+    it("keeps reading an indented line that continues a paragraph", () => {
       const content = "Text\n    Should this continue?\n";
       expect(rulesOn(content)).toEqual(["banned-modal"]);
       assertStringIncludes(proseBlocks(content)[0]!.text, "Should");
     });
 
-    test("never reads table rows", () => {
+    it("never reads table rows", () => {
       const content =
         '| left | right |\n| --- | --- |\n| "has been; done" | should |\n';
       expect(findIssues(content)).toEqual([]);
     });
 
-    test("never reads inline code or link targets", () => {
+    it("never reads inline code or link targets", () => {
       expect(
         proseBlocks("Use `should` now. [See docs](http://x?a=b;c=d)\n")[0]
           ?.text,
@@ -66,13 +66,13 @@ describe("check-ste rules", () => {
       expect(rulesOn("Use `would` here.")).toEqual([]);
     });
 
-    test("reads a quoted span that wraps across lines, keeping line numbers", () => {
+    it("reads a quoted span that wraps across lines, keeping line numbers", () => {
       const content = 'The bad text is "a would\nhere" and more would.\n';
       expect(rulesOn(content)).toEqual(["banned-modal", "banned-modal"]);
       expect(findIssues(content).map((issue) => issue.line)).toEqual([1, 2]);
     });
 
-    test("blanks the token that fired the link, not an earlier one", () => {
+    it("blanks the token that fired the link, not an earlier one", () => {
       // The lowercase e.g. before the noun is ordinary prose; the E.G. that
       // links the noun to the quotation is the machine-owned one.
       const issues = findIssues(
@@ -81,12 +81,12 @@ describe("check-ste rules", () => {
       expect(issues.map(({ problem }) => problem)).toEqual(['"e.g."']);
     });
 
-    test("keeps the line numbers of every prose line", () => {
+    it("keeps the line numbers of every prose line", () => {
       const blocks = proseBlocks("one\n```\ncode\n```\nfour\n");
       expect(blocks.map((block) => block.lines[0])).toEqual([1, 5]);
     });
 
-    test("leaves a line reading as inside the fence, whatever its marker", () => {
+    it("leaves a line reading as inside the fence, whatever its marker", () => {
       // A ``` block holding a ~~~ line: the tilde line is code, and prose
       // after the block still reads.
       const content = "a;\n```\nwrap\n~~~\nstill code\n```\nb;\n";
@@ -98,12 +98,12 @@ describe("check-ste rules", () => {
       ]);
     });
 
-    test("leaves a tilde block holding a backtick line inside too", () => {
+    it("leaves a tilde block holding a backtick line inside too", () => {
       const content = "a;\n~~~\n```\ninside\n~~~\nb;\n";
       expect(findIssues(content).map((issue) => issue.line)).toEqual([1, 6]);
     });
 
-    test("closes only on a fence at least as long as its opener", () => {
+    it("closes only on a fence at least as long as its opener", () => {
       // Four backticks open; three are content, not a close.
       const content = "````\n```\n````\ncoffee; cup\n";
       expect(proseBlocks(content).map((line) => line.text)).toEqual([
@@ -111,14 +111,14 @@ describe("check-ste rules", () => {
       ]);
     });
 
-    test("a typed fence inside an open block is code, not a close", () => {
+    it("a typed fence inside an open block is code, not a close", () => {
       // `` ```ts `` carries an info string, so it cannot close the block it
       // sits in; prose after the true closer still reads.
       const content = "```\ncode\n```ts\nalso code\n```\na;\n";
       expect(proseBlocks(content).map((line) => line.text)).toEqual(["a;"]);
     });
 
-    test("a typed fence opens when no block is open", () => {
+    it("a typed fence opens when no block is open", () => {
       const content = "a;\n```ts\ncode\n```\nb;\n";
       expect(findIssues(content).map((issue) => issue.line)).toEqual([1, 5]);
     });
@@ -324,7 +324,7 @@ describe("check-ste rules", () => {
       rulesOn,
     );
 
-    test("banned-modal flags the modals the guide bans", () => {
+    it("banned-modal flags the modals the guide bans", () => {
       expect(
         ["Run it. It should work and it could fail.", "It may fail."].map(
           rulesOn,
@@ -332,7 +332,7 @@ describe("check-ste rules", () => {
       ).toEqual([["banned-modal", "banned-modal"], ["banned-modal"]]);
     });
 
-    test("wordy flags each banned word with its own fix", () => {
+    it("wordy flags each banned word with its own fix", () => {
       const issues = issuesOn("Prior to this, in order to run it.");
       expect(issues.map((issue) => issue.problem)).toEqual([
         '"Prior to"',
@@ -342,7 +342,7 @@ describe("check-ste rules", () => {
       expect(issues[1]!.fix).toBe('write "to"');
     });
 
-    test("wordy flags e.g. with periods, but not inside a longer word", () => {
+    it("wordy flags e.g. with periods, but not inside a longer word", () => {
       expect([
         rulesOn("Run it, e.g. now."),
         rulesOn("Utilized text stays."),

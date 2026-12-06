@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import {
@@ -30,7 +30,7 @@ const fieldNames = (setting: string, isPaid = false): string[] =>
   getTicketFields(storedListingFields(setting), isPaid).map((f) => f.name);
 
 describe("getTicketFields — field composition", () => {
-  test("includes the correct contact fields in order for each setting", () => {
+  it("includes the correct contact fields in order for each setting", () => {
     expect(fieldNames("email")).toEqual(["name", "email"]);
     expect(fieldNames("phone")).toEqual(["name", "phone"]);
     expect(fieldNames("address")).toEqual(["name", "address"]);
@@ -48,15 +48,15 @@ describe("getTicketFields — field composition", () => {
     ]);
   });
 
-  test("ignores unknown field names", () => {
+  it("ignores unknown field names", () => {
     expect(fieldNames("email,bogus,phone")).toEqual(["name", "email", "phone"]);
   });
 
-  test("returns only name for empty setting", () => {
+  it("returns only name for empty setting", () => {
     expect(fieldNames("")).toEqual(["name"]);
   });
 
-  test("pins the name and email field definitions", () => {
+  it("pins the name and email field definitions", () => {
     expect(getTicketFields(storedListingFields("email"), false)).toEqual([
       {
         autocomplete: "name",
@@ -79,7 +79,7 @@ describe("getTicketFields — field composition", () => {
     ]);
   });
 
-  test("pins the phone field's pattern and tooltip", () => {
+  it("pins the phone field's pattern and tooltip", () => {
     const phone = getTicketFields(storedListingFields("phone"), false)[1]!;
     expect(phone.pattern).toBe("[+\\d][\\d\\s\\-\\(\\)]{5,}");
     expect(phone.title).toBe(
@@ -87,13 +87,13 @@ describe("getTicketFields — field composition", () => {
     );
   });
 
-  test("keeps the subdomain input pattern a DNS label", () => {
+  it("keeps the subdomain input pattern a DNS label", () => {
     expect(SUBDOMAIN_INPUT_PATTERN).toBe(
       "[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?",
     );
   });
 
-  test("attaches the lookup panel to the address field only when a provider is set", async () => {
+  it("attaches the lookup panel to the address field only when a provider is set", async () => {
     await withSetting({ address_lookup_provider: "none" }, () => {
       expect(
         getTicketFields(storedListingFields("address"), false)[1]!.beforeHtml,
@@ -115,7 +115,7 @@ describe("getTicketFields — field composition", () => {
 });
 
 describe("extractContact", () => {
-  test("reads every contact field from validated values", () => {
+  it("reads every contact field from validated values", () => {
     expect(
       extractContact({
         address: "1 Road",
@@ -133,7 +133,7 @@ describe("extractContact", () => {
     });
   });
 
-  test("answers with empty strings for absent optional fields", () => {
+  it("answers with empty strings for absent optional fields", () => {
     expect(
       extractContact({
         address: null,
@@ -153,7 +153,7 @@ describe("extractContact", () => {
 });
 
 describe("getTicketFields — field validation", () => {
-  test("email field validates format and is required", () => {
+  it("email field validates format and is required", () => {
     expectInvalid("Please enter a valid email address")(
       getTicketFields(storedListingFields("email"), false),
       { email: "not-an-email", name: "Jane" },
@@ -164,7 +164,7 @@ describe("getTicketFields — field validation", () => {
     });
   });
 
-  test("phone field validates format and is required", () => {
+  it("phone field validates format and is required", () => {
     expectInvalid("Please enter a valid phone number")(
       getTicketFields(storedListingFields("phone"), false),
       { name: "Jane", phone: "abc" },
@@ -179,7 +179,7 @@ describe("getTicketFields — field validation", () => {
     });
   });
 
-  test("address field is required and validates length", () => {
+  it("address field is required and validates length", () => {
     expectInvalid("Your Address is required")(
       getTicketFields(storedListingFields("address"), false),
       { address: "", name: "Jane" },
@@ -190,14 +190,14 @@ describe("getTicketFields — field validation", () => {
     });
   });
 
-  test("special_instructions field is required", () => {
+  it("special_instructions field is required", () => {
     expectInvalid("Special Instructions is required")(
       getTicketFields(storedListingFields("special_instructions"), false),
       { name: "Jane", specialInstructions: "" },
     );
   });
 
-  test("renders with correct autocomplete attributes for HTML", () => {
+  it("renders with correct autocomplete attributes for HTML", () => {
     const html = renderFields(
       getTicketFields(storedListingFields("email,phone,address"), false),
     );
@@ -211,7 +211,7 @@ describe("getTicketFields — field validation", () => {
 });
 
 describe("getAddAttendeeFields — autocomplete", () => {
-  test("disables native autofill on the admin contact fields", () => {
+  it("disables native autofill on the admin contact fields", () => {
     // Admin enters another person's PII here; the browser must not store or
     // suggest it, so every contact field is forced to autocomplete="off"
     // (unlike the public ticket form, which keeps semantic autocomplete).
@@ -234,7 +234,7 @@ describe("getAddAttendeeFields — autocomplete", () => {
 });
 
 describe("getTicketFields — Square payment provider", () => {
-  test("injects email for paid listings when Square is active", () => {
+  it("injects email for paid listings when Square is active", () => {
     const s = stub(fieldsApi, "getSettingCached", () => "square");
     try {
       expect(fieldNames("phone", true)).toEqual(["name", "email", "phone"]);
@@ -243,7 +243,7 @@ describe("getTicketFields — Square payment provider", () => {
     }
   });
 
-  test("does not inject email for free listings", () => {
+  it("does not inject email for free listings", () => {
     const s = stub(fieldsApi, "getSettingCached", () => "square");
     try {
       expect(fieldNames("phone", false)).toEqual(["name", "phone"]);
@@ -252,7 +252,7 @@ describe("getTicketFields — Square payment provider", () => {
     }
   });
 
-  test("does not duplicate email when already present", () => {
+  it("does not duplicate email when already present", () => {
     const s = stub(fieldsApi, "getSettingCached", () => "square");
     try {
       expect(fieldNames("email,phone", true)).toEqual([
@@ -265,7 +265,7 @@ describe("getTicketFields — Square payment provider", () => {
     }
   });
 
-  test("injects email even for empty fields setting when paid", () => {
+  it("injects email even for empty fields setting when paid", () => {
     const s = stub(fieldsApi, "getSettingCached", () => "square");
     try {
       expect(fieldNames("", true)).toEqual(["name", "email"]);
@@ -276,21 +276,21 @@ describe("getTicketFields — Square payment provider", () => {
 });
 
 describe("mergeListingFields", () => {
-  test("returns empty string for empty input", () => {
+  it("returns empty string for empty input", () => {
     expect(mergeListingFields([])).toBe("");
     expect(
       mergeListingFields([storedListingFields(""), storedListingFields("")]),
     ).toBe("");
   });
 
-  test("returns the single setting unchanged", () => {
+  it("returns the single setting unchanged", () => {
     expect(mergeListingFields([storedListingFields("phone")])).toBe("phone");
     expect(mergeListingFields([storedListingFields("email,phone")])).toBe(
       "email,phone",
     );
   });
 
-  test("returns the union of all fields across listings", () => {
+  it("returns the union of all fields across listings", () => {
     expect(
       mergeListingFields([
         storedListingFields("email"),
@@ -311,7 +311,7 @@ describe("mergeListingFields", () => {
     ).toBe("email,phone,special_instructions");
   });
 
-  test("sorts output in canonical CONTACT_FIELDS order", () => {
+  it("sorts output in canonical CONTACT_FIELDS order", () => {
     expect(
       mergeListingFields([
         storedListingFields("address"),
@@ -322,20 +322,20 @@ describe("mergeListingFields", () => {
 });
 
 describe("validatePhone", () => {
-  test("accepts international and local formats", () => {
+  it("accepts international and local formats", () => {
     expect(validatePhone("+1 234 567 8900")).toBeNull();
     expect(validatePhone("+1 (555) 123-4567")).toBeNull();
     expect(validatePhone("+44-20-1234-5678")).toBeNull();
     expect(validatePhone("1234567890")).toBeNull();
   });
 
-  test("rejects short, lettered, or empty values", () => {
+  it("rejects short, lettered, or empty values", () => {
     expect(validatePhone("123")).not.toBeNull();
     expect(validatePhone("abc1234567")).not.toBeNull();
     expect(validatePhone("")).not.toBeNull();
   });
 
-  test("rejects a phone number too long for checkout metadata", () => {
+  it("rejects a phone number too long for checkout metadata", () => {
     expect(validatePhone("2".repeat(33))).toBe(
       "Phone number must be 32 characters or fewer",
     );
@@ -344,12 +344,12 @@ describe("validatePhone", () => {
 });
 
 describe("validateName", () => {
-  test("accepts a name within 250 characters", () => {
+  it("accepts a name within 250 characters", () => {
     expect(validateName("Ada Lovelace")).toBeNull();
     expect(validateName("n".repeat(250))).toBeNull();
   });
 
-  test("rejects a name too long for checkout metadata", () => {
+  it("rejects a name too long for checkout metadata", () => {
     expect(validateName("n".repeat(251))).toBe(
       "Name must be 250 characters or fewer",
     );
@@ -357,7 +357,7 @@ describe("validateName", () => {
 });
 
 describe("validateAddress", () => {
-  test("accepts addresses within 250 characters", () => {
+  it("accepts addresses within 250 characters", () => {
     expect(validateAddress("123 Main St")).toBeNull();
     expect(validateAddress("a".repeat(250))).toBeNull();
     expect(
@@ -365,7 +365,7 @@ describe("validateAddress", () => {
     ).toBeNull();
   });
 
-  test("rejects addresses over 250 characters", () => {
+  it("rejects addresses over 250 characters", () => {
     expect(validateAddress("a".repeat(251))).toBe(
       "Address must be 250 characters or fewer",
     );
@@ -373,12 +373,12 @@ describe("validateAddress", () => {
 });
 
 describe("validateSpecialInstructions", () => {
-  test("accepts instructions within 250 characters", () => {
+  it("accepts instructions within 250 characters", () => {
     expect(validateSpecialInstructions("No nuts please")).toBeNull();
     expect(validateSpecialInstructions("a".repeat(250))).toBeNull();
   });
 
-  test("rejects instructions over 250 characters", () => {
+  it("rejects instructions over 250 characters", () => {
     expect(validateSpecialInstructions("a".repeat(251))).toBe(
       "Special instructions must be 250 characters or fewer",
     );

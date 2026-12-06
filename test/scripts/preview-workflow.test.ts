@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { unique } from "#fp";
 import { readCopiedSecrets } from "#scripts/preview/copied-secrets.ts";
 import { readSitePlan, readStripeKey } from "#scripts/preview/site-plan.ts";
@@ -99,7 +99,7 @@ const allowedEnv = (step: string): string[] =>
   (step.match(/--allow-env=(\S+)/)?.[1] ?? "").split(",").sort();
 
 describe("preview workflow", () => {
-  test("sets up a new preview after the deploy, and reaches only the preview", async () => {
+  it("sets up a new preview after the deploy, and reaches only the preview", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
     const setup = stepText(deploy, "Set up the preview");
 
@@ -115,7 +115,7 @@ describe("preview workflow", () => {
     expect(setup).not.toContain("BUNNY_");
   });
 
-  test("deletes the Stripe webhooks when it deletes the preview", async () => {
+  it("deletes the Stripe webhooks when it deletes the preview", async () => {
     const cleanup = jobText(await readWorkflow(), "cleanup");
 
     expectIncludesAll(stepText(cleanup, "Delete the preview"), [
@@ -128,14 +128,14 @@ describe("preview workflow", () => {
     );
   });
 
-  test("runs on the events of a pull request", async () => {
+  it("runs on the events of a pull request", async () => {
     expectIncludesAll(await readWorkflow(), [
       "pull_request:",
       "types: [opened, reopened, synchronize, closed]",
     ]);
   });
 
-  test("runs one job at a time for each branch and never cancels a run", async () => {
+  it("runs one job at a time for each branch and never cancels a run", async () => {
     const text = await readWorkflow();
 
     expect(text).toMatch(
@@ -143,7 +143,7 @@ describe("preview workflow", () => {
     );
   });
 
-  test("gives a fork no preview", async () => {
+  it("gives a fork no preview", async () => {
     const check = jobText(await readWorkflow(), "check");
 
     expect(check).toContain(
@@ -151,7 +151,7 @@ describe("preview workflow", () => {
     );
   });
 
-  test("makes no new preview for a pull request that is closed by the time the run starts", async () => {
+  it("makes no new preview for a pull request that is closed by the time the run starts", async () => {
     const text = await readWorkflow();
     const deploy = jobText(text, "deploy");
 
@@ -165,7 +165,7 @@ describe("preview workflow", () => {
     ]);
   });
 
-  test("publishes the guide videos before the build", async () => {
+  it("publishes the guide videos before the build", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
     const guides = stepText(deploy, "Publish guide videos");
 
@@ -187,7 +187,7 @@ describe("preview workflow", () => {
     );
   });
 
-  test("deletes the preview of a closed pull request, merged or not", async () => {
+  it("deletes the preview of a closed pull request, merged or not", async () => {
     const cleanup = jobText(await readWorkflow(), "cleanup");
 
     expectIncludesAll(cleanup, [
@@ -197,7 +197,7 @@ describe("preview workflow", () => {
     ]);
   });
 
-  test("lets a person delete the preview of a named branch by hand", async () => {
+  it("lets a person delete the preview of a named branch by hand", async () => {
     const text = await readWorkflow();
     const reset = jobText(text, "reset");
 
@@ -212,7 +212,7 @@ describe("preview workflow", () => {
     expect(reset).not.toContain("pull_request");
   });
 
-  test("keeps a hand start out of the jobs of a pull request", async () => {
+  it("keeps a hand start out of the jobs of a pull request", async () => {
     const text = await readWorkflow();
 
     expect(jobText(text, "check")).toContain(
@@ -223,7 +223,7 @@ describe("preview workflow", () => {
     }
   });
 
-  test("names the preview environment in each job that reads a secret", async () => {
+  it("names the preview environment in each job that reads a secret", async () => {
     const text = await readWorkflow();
 
     expect(jobText(text, "cleanup")).toMatch(/^ {4}environment: preview$/m);
@@ -231,7 +231,7 @@ describe("preview workflow", () => {
     expect(jobText(text, "check")).not.toContain("secrets.");
   });
 
-  test("links the deployment of each preview to its address", async () => {
+  it("links the deployment of each preview to its address", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
 
     expectIncludesAll(deploy, [
@@ -240,7 +240,7 @@ describe("preview workflow", () => {
     ]);
   });
 
-  test("reads only the preview secrets", async () => {
+  it("reads only the preview secrets", async () => {
     const names = [
       ...codeOf(await readWorkflow()).matchAll(/\bsecrets\.([A-Z_]+)/g),
     ].map(([, name]) => name);
@@ -248,7 +248,7 @@ describe("preview workflow", () => {
     expect(unique(names).sort()).toEqual(PREVIEW_SECRETS);
   });
 
-  test("never reads the key that serves the fleet or the production Bunny key", async () => {
+  it("never reads the key that serves the fleet or the production Bunny key", async () => {
     const text = codeOf(await readWorkflow());
 
     for (const name of [
@@ -261,7 +261,7 @@ describe("preview workflow", () => {
     }
   });
 
-  test("hands the branch name to each script through the environment", async () => {
+  it("hands the branch name to each script through the environment", async () => {
     const text = codeOf(await readWorkflow());
 
     expect(
@@ -272,7 +272,7 @@ describe("preview workflow", () => {
   });
 
   for (const [job, name, readNames, keys] of SCRIPT_STEPS) {
-    test(`lets "${name}" read exactly the variables that its code asks for`, async () => {
+    it(`lets "${name}" read exactly the variables that its code asks for`, async () => {
       const step = stepText(jobText(await readWorkflow(), job), name);
       const asked = requestedBy(readNames);
 
@@ -287,7 +287,7 @@ describe("preview workflow", () => {
     });
   }
 
-  test("checks the secrets before the build and deploys an old preview through the update-mode action", async () => {
+  it("checks the secrets before the build and deploys an old preview through the update-mode action", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
 
     expect(deploy.indexOf("Check the secrets this run needs")).toBeLessThan(

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   BLANK_CONTACT_INFO,
   CONTACT_INFO_FIELDS,
@@ -17,7 +17,7 @@ const ADA = {
 };
 
 describe("contact-info", () => {
-  test("describes each field in reading order: the name, then each field a listing can ask for", () => {
+  it("describes each field in reading order: the name, then each field a listing can ask for", () => {
     expect(
       CONTACT_INFO_KEYS.map((key) => ({ key, ...CONTACT_INFO_FIELDS[key] })),
     ).toEqual([
@@ -53,7 +53,7 @@ describe("contact-info", () => {
     ]);
   });
 
-  test("builds contact details by asking for each field key", () => {
+  it("builds contact details by asking for each field key", () => {
     expect(contactInfoFrom((key) => `${key}!`)).toEqual({
       address: "address!",
       email: "email!",
@@ -63,12 +63,12 @@ describe("contact-info", () => {
     });
   });
 
-  test("keeps only the contact details of a larger record", () => {
+  it("keeps only the contact details of a larger record", () => {
     const booking = { ...ADA, payment_id: "pi_1", ticket_token: "t" };
     expect(pickContactInfo(booking)).toEqual(ADA);
   });
 
-  test("blank contact details hold an empty value for every field", () => {
+  it("blank contact details hold an empty value for every field", () => {
     expect(BLANK_CONTACT_INFO).toEqual({
       address: "",
       email: "",

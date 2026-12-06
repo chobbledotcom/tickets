@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { escapeIcs } from "#routes/feeds.ts";
@@ -59,7 +59,7 @@ const expectExcludesClosedRegistration = async (
 };
 
 const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
-  test("excludes hidden listings", async () => {
+  it("excludes hidden listings", async () => {
     await enablePublicSite();
     await createTestListing({
       hidden: true,
@@ -71,7 +71,7 @@ const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
     });
   });
 
-  test("excludes purchase_only listings", async () => {
+  it("excludes purchase_only listings", async () => {
     await enablePublicSite();
     await createTestListing({
       maxAttendees: 100,
@@ -83,7 +83,7 @@ const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
     });
   });
 
-  test("syndicates a package and its standalone member", async () => {
+  it("syndicates a package and its standalone member", async () => {
     await enablePublicSite();
     const group = await createHiddenPackageGroup("Bundle");
     await createTestListing({
@@ -97,7 +97,7 @@ const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
     });
   });
 
-  test("omits an unbookable package from the feed", async () => {
+  it("omits an unbookable package from the feed", async () => {
     await enablePublicSite();
     const group = await createTestGroup({
       isPackage: true,
@@ -118,13 +118,13 @@ const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
 
 describeWithEnv("feeds", { db: true }, () => {
   describe("GET /feeds/listings.ics", () => {
-    test("redirects to admin when public site is disabled", async () => {
+    it("redirects to admin when public site is disabled", async () => {
       const response = await handleRequest(mockRequest("/feeds/listings.ics"));
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe("/admin/login");
     });
 
-    test("returns text/calendar content type", async () => {
+    it("returns text/calendar content type", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/feeds/listings.ics"));
       expect(response.status).toBe(200);
@@ -133,7 +133,7 @@ describeWithEnv("feeds", { db: true }, () => {
       );
     });
 
-    test("returns valid VCALENDAR wrapper with no listings", async () => {
+    it("returns valid VCALENDAR wrapper with no listings", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/feeds/listings.ics"));
       const body = await response.text();
@@ -146,7 +146,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assert(!body.includes("BEGIN:VLISTING"));
     });
 
-    test("uses website title as calendar name", async () => {
+    it("uses website title as calendar name", async () => {
       await enablePublicSite();
       await settings.update.websiteTitle("My Listings");
       const response = await handleRequest(mockRequest("/feeds/listings.ics"));
@@ -154,14 +154,14 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "X-WR-CALNAME:My Listings");
     });
 
-    test("defaults calendar name to Listings when no title set", async () => {
+    it("defaults calendar name to Listings when no title set", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/feeds/listings.ics"));
       const body = await response.text();
       assertStringIncludes(body, "X-WR-CALNAME:Listings");
     });
 
-    test("includes VLISTING for active listings", async () => {
+    it("includes VLISTING for active listings", async () => {
       await enablePublicSite();
       const listing = await createTestListing({
         maxAttendees: 100,
@@ -177,7 +177,7 @@ describeWithEnv("feeds", { db: true }, () => {
       ]);
     });
 
-    test("includes UID and DTSTAMP", async () => {
+    it("includes UID and DTSTAMP", async () => {
       await enablePublicSite();
       const listing = await createTestListing({
         maxAttendees: 50,
@@ -188,7 +188,7 @@ describeWithEnv("feeds", { db: true }, () => {
       expectIncludesAll(body, [`UID:listing-${listing.id}@`, "DTSTAMP:"]);
     });
 
-    test("includes DTSTART when listing has a date", async () => {
+    it("includes DTSTART when listing has a date", async () => {
       await enablePublicSite();
       await createTestListing({
         date: "2026-06-15T14:00",
@@ -200,7 +200,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "DTSTART:20260615T140000Z");
     });
 
-    test("includes DESCRIPTION when listing has a description", async () => {
+    it("includes DESCRIPTION when listing has a description", async () => {
       await enablePublicSite();
       await createTestListing({
         description: "A great listing",
@@ -212,7 +212,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "DESCRIPTION:A great listing");
     });
 
-    test("includes LOCATION when listing has a location", async () => {
+    it("includes LOCATION when listing has a location", async () => {
       await enablePublicSite();
       await createTestListing({
         location: "Town Hall",
@@ -224,11 +224,11 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "LOCATION:Town Hall");
     });
 
-    test("excludes inactive listings", async () => {
+    it("excludes inactive listings", async () => {
       await expectExcludesInactive("/feeds/listings.ics", "BEGIN:VLISTING");
     });
 
-    test("excludes listings with closed registration", async () => {
+    it("excludes listings with closed registration", async () => {
       await expectExcludesClosedRegistration(
         "/feeds/listings.ics",
         "BEGIN:VLISTING",
@@ -237,7 +237,7 @@ describeWithEnv("feeds", { db: true }, () => {
 
     feedExclusionTests("/feeds/listings.ics", "BEGIN:VLISTING");
 
-    test("escapes special characters in listing fields", async () => {
+    it("escapes special characters in listing fields", async () => {
       await enablePublicSite();
       await createTestListing({
         description: "Fun, games; and more",
@@ -256,13 +256,13 @@ describeWithEnv("feeds", { db: true }, () => {
   });
 
   describe("GET /feeds/listings.rss", () => {
-    test("redirects to admin when public site is disabled", async () => {
+    it("redirects to admin when public site is disabled", async () => {
       const response = await handleRequest(mockRequest("/feeds/listings.rss"));
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe("/admin/login");
     });
 
-    test("returns application/rss+xml content type", async () => {
+    it("returns application/rss+xml content type", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/feeds/listings.rss"));
       expect(response.status).toBe(200);
@@ -271,7 +271,7 @@ describeWithEnv("feeds", { db: true }, () => {
       );
     });
 
-    test("returns valid RSS wrapper with no listings", async () => {
+    it("returns valid RSS wrapper with no listings", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/feeds/listings.rss"));
       const body = await response.text();
@@ -285,7 +285,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assert(!body.includes("<item>"));
     });
 
-    test("uses website title in channel", async () => {
+    it("uses website title in channel", async () => {
       await enablePublicSite();
       await settings.update.websiteTitle("My Listings");
       const response = await handleRequest(mockRequest("/feeds/listings.rss"));
@@ -296,14 +296,14 @@ describeWithEnv("feeds", { db: true }, () => {
       ]);
     });
 
-    test("defaults title to Listings when no title set", async () => {
+    it("defaults title to Listings when no title set", async () => {
       await enablePublicSite();
       const response = await handleRequest(mockRequest("/feeds/listings.rss"));
       const body = await response.text();
       assertStringIncludes(body, "<title>Listings</title>");
     });
 
-    test("includes items for active listings", async () => {
+    it("includes items for active listings", async () => {
       await enablePublicSite();
       const listing = await createTestListing({
         maxAttendees: 100,
@@ -320,7 +320,7 @@ describeWithEnv("feeds", { db: true }, () => {
       ]);
     });
 
-    test("includes guid as permalink", async () => {
+    it("includes guid as permalink", async () => {
       await enablePublicSite();
       const listing = await createTestListing({
         maxAttendees: 50,
@@ -334,7 +334,7 @@ describeWithEnv("feeds", { db: true }, () => {
       ]);
     });
 
-    test("includes description when listing has one", async () => {
+    it("includes description when listing has one", async () => {
       await enablePublicSite();
       await createTestListing({
         description: "A great listing",
@@ -346,7 +346,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "A great listing");
     });
 
-    test("includes date in description when listing has a date", async () => {
+    it("includes date in description when listing has a date", async () => {
       await enablePublicSite();
       await createTestListing({
         date: "2026-06-15T14:00",
@@ -358,7 +358,7 @@ describeWithEnv("feeds", { db: true }, () => {
       expectIncludesAll(body, ["Date:", "15 Jun 2026"]);
     });
 
-    test("includes location in description when listing has a location", async () => {
+    it("includes location in description when listing has a location", async () => {
       await enablePublicSite();
       await createTestListing({
         location: "Town Hall",
@@ -370,7 +370,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "Location: Town Hall");
     });
 
-    test("includes description, date, and location together", async () => {
+    it("includes description, date, and location together", async () => {
       await enablePublicSite();
       await createTestListing({
         date: "2026-06-15T14:00",
@@ -388,17 +388,17 @@ describeWithEnv("feeds", { db: true }, () => {
       ]);
     });
 
-    test("excludes inactive listings", async () => {
+    it("excludes inactive listings", async () => {
       await expectExcludesInactive("/feeds/listings.rss", "<item>");
     });
 
-    test("excludes listings with closed registration", async () => {
+    it("excludes listings with closed registration", async () => {
       await expectExcludesClosedRegistration("/feeds/listings.rss", "<item>");
     });
 
     feedExclusionTests("/feeds/listings.rss", "<item>");
 
-    test("XML-escapes special characters", async () => {
+    it("XML-escapes special characters", async () => {
       await enablePublicSite();
       await createTestListing({
         description: 'He said "hello" & goodbye',
@@ -415,41 +415,41 @@ describeWithEnv("feeds", { db: true }, () => {
   });
 
   describe("escapeIcs", () => {
-    test("escapes backslashes", () => {
+    it("escapes backslashes", () => {
       expect(escapeIcs("a\\b")).toBe("a\\\\b");
     });
 
-    test("escapes semicolons", () => {
+    it("escapes semicolons", () => {
       expect(escapeIcs("a;b")).toBe("a\\;b");
     });
 
-    test("escapes commas", () => {
+    it("escapes commas", () => {
       expect(escapeIcs("a,b")).toBe("a\\,b");
     });
 
-    test("escapes newlines", () => {
+    it("escapes newlines", () => {
       expect(escapeIcs("a\nb")).toBe("a\\nb");
     });
 
-    test("handles multiple special characters", () => {
+    it("handles multiple special characters", () => {
       expect(escapeIcs("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
     });
   });
 
   describe("escapeXml", () => {
-    test("escapes ampersands", () => {
+    it("escapes ampersands", () => {
       expect(escapeXml("a&b")).toBe("a&amp;b");
     });
 
-    test("escapes angle brackets", () => {
+    it("escapes angle brackets", () => {
       expect(escapeXml("<tag>")).toBe("&lt;tag&gt;");
     });
 
-    test("escapes quotes", () => {
+    it("escapes quotes", () => {
       expect(escapeXml("\"hello'")).toBe("&quot;hello&apos;");
     });
 
-    test("handles multiple special characters", () => {
+    it("handles multiple special characters", () => {
       expect(escapeXml("a&b<c>\"d'e")).toBe("a&amp;b&lt;c&gt;&quot;d&apos;e");
     });
   });

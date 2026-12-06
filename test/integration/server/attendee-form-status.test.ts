@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { requirePaidDefaultStatus } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -78,7 +78,7 @@ describeWithEnv(
         return expectHtmlResponse(response, 200);
       };
 
-      test("edit persists an updated status; the balance is ledger-driven, not form-set", async () => {
+      it("edit persists an updated status; the balance is ledger-driven, not form-set", async () => {
         const reservation = await newReservation();
         const id = await seedAttendee(null, 0);
         const form = await buildAttendeeEditForm(id, {
@@ -98,7 +98,7 @@ describeWithEnv(
         expect(state?.remainingBalance).toBe(0);
       });
 
-      test("edit coerces a blank status back to the public default, not null", async () => {
+      it("edit coerces a blank status back to the public default, not null", async () => {
         // The form offers no "no status" choice, so a blank statusId (only
         // reachable from a hand-crafted POST) must not clear the attendee — it
         // falls back to the public default instead.
@@ -117,14 +117,14 @@ describeWithEnv(
         expect(state?.remainingBalance).toBe(1500);
       });
 
-      test("edit page warns when a paid status still owes a balance", async () => {
+      it("edit page warns when a paid status still owes a balance", async () => {
         const paid = await requirePaidDefaultStatus();
         const id = await seedAttendee(paid!.id, 1500);
         const html = await getEdit(id);
         assertStringIncludes(html, "paid status but still owes");
       });
 
-      test("edit page warns when a reservation has lost its balance", async () => {
+      it("edit page warns when a reservation has lost its balance", async () => {
         const reservation = await newReservation();
         const id = await seedAttendee(reservation.id, 900);
         // £1 was paid on the £10 order, then a manual write-off cleared the £9
@@ -139,7 +139,7 @@ describeWithEnv(
         assertStringIncludes(html, "still unpaid");
       });
 
-      test("edit page nudges to move a fully-paid reservation on", async () => {
+      it("edit page nudges to move a fully-paid reservation on", async () => {
         const reservation = await newReservation();
         const id = await seedAttendee(reservation.id, 0, 1000); // paid in full
         const html = await getEdit(id);
@@ -149,7 +149,7 @@ describeWithEnv(
         ]);
       });
 
-      test("edit page treats a fully-paid discounted reservation as paid", async () => {
+      it("edit page treats a fully-paid discounted reservation as paid", async () => {
         const reservation = await newReservation();
         // The saved £9 order is fully paid even though the listing now costs £10.
         const id = await seedAttendee(reservation.id, 0, 900);
@@ -160,7 +160,7 @@ describeWithEnv(
         expectOmitsAll(html, ["still unpaid"]);
       });
 
-      test("edit page stays quiet for a reservation that still owes a balance", async () => {
+      it("edit page stays quiet for a reservation that still owes a balance", async () => {
         const reservation = await newReservation();
         const id = await seedAttendee(reservation.id, 900);
         const html = await getEdit(id);
@@ -169,13 +169,13 @@ describeWithEnv(
         expectOmitsAll(html, ["still unpaid", "consider moving"]);
       });
 
-      test("edit page stays quiet when nothing is owed", async () => {
+      it("edit page stays quiet when nothing is owed", async () => {
         const id = await seedAttendee(null, 0);
         const html = await getEdit(id);
         expectOmitsAll(html, ["still unpaid", "paid status but still owes"]);
       });
 
-      test("edit page shows the attendee's status as a heading when multiple statuses exist", async () => {
+      it("edit page shows the attendee's status as a heading when multiple statuses exist", async () => {
         const reservation = await newReservation();
         const id = await seedAttendee(reservation.id, 900);
         const html = await getEdit(id);
@@ -187,21 +187,21 @@ describeWithEnv(
         ]);
       });
 
-      test("edit page status heading reads None when the attendee has no status", async () => {
+      it("edit page status heading reads None when the attendee has no status", async () => {
         await newReservation(); // a second status, so the heading is shown
         const id = await seedAttendee(null, 0);
         const html = await getEdit(id);
         assertStringIncludes(html, "<h2>Status: None</h2>");
       });
 
-      test("edit page omits the status heading when only one status exists", async () => {
+      it("edit page omits the status heading when only one status exists", async () => {
         // Fresh installs seed a single status, which carries no information.
         const id = await seedAttendee(null, 0);
         const html = await getEdit(id);
         expectOmitsAll(html, ["<h2>Status:"]);
       });
 
-      test("edit page status select offers no 'no status' option", async () => {
+      it("edit page status select offers no 'no status' option", async () => {
         const reservation = await newReservation(); // a second status, so the select is shown
         const id = await seedAttendee(reservation.id, 0);
         const html = await getEdit(id);
@@ -213,7 +213,7 @@ describeWithEnv(
         ]);
       });
 
-      test("edit page pre-selects the public default when the attendee has no status", async () => {
+      it("edit page pre-selects the public default when the attendee has no status", async () => {
         await newReservation(); // a second status, so the select is shown
         const defaultStatus = await requirePaidDefaultStatus(); // also the public default seed
         const id = await seedAttendee(null, 0); // attendee has no status
@@ -221,7 +221,7 @@ describeWithEnv(
         expect(hasSelectedOption(html, String(defaultStatus!.id))).toBe(true);
       });
 
-      test("edit page submits the lone status as a hidden field (no dropdown)", async () => {
+      it("edit page submits the lone status as a hidden field (no dropdown)", async () => {
         const only = await requirePaidDefaultStatus(); // the single seeded status
         const id = await seedAttendee(only!.id, 0);
         const html = await getEdit(id);
@@ -251,7 +251,7 @@ describeWithEnv(
         visits: 0,
       });
 
-      test("admin create records an admin booking against the email contact", async () => {
+      it("admin create records an admin booking against the email contact", async () => {
         const listing = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -273,7 +273,7 @@ describeWithEnv(
         expect(record.publicBookingCount).toBe(0);
       });
 
-      test("creating a second attendee with an existing email keeps that contact's note", async () => {
+      it("creating a second attendee with an existing email keeps that contact's note", async () => {
         const listing = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -299,7 +299,7 @@ describeWithEnv(
         expect(record.adminBookingCount).toBe(1);
       });
 
-      test("changing an attendee's email on edit never copies the note onto the new email", async () => {
+      it("changing an attendee's email on edit never copies the note onto the new email", async () => {
         const { attendee } = await listingWithAttendee(
           100,
           "Alice",
@@ -333,7 +333,7 @@ describeWithEnv(
     });
 
     describe("attendee page tabs", () => {
-      test("an unknown tab slug 404s", async () => {
+      it("an unknown tab slug 404s", async () => {
         const { attendee } = await listingWithAttendee(
           10,
           "Tabbed",
@@ -345,7 +345,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("an unknown attendee id 404s on every tab", async () => {
+      it("an unknown attendee id 404s on every tab", async () => {
         await createTestListing({ maxAttendees: 10 });
         expect((await adminGet("/admin/attendees/999999")).status).toBe(404);
         expect((await adminGet("/admin/attendees/999999/edit")).status).toBe(
@@ -353,7 +353,7 @@ describeWithEnv(
         );
       });
 
-      test("the banner notes are visible on non-overview tabs too", async () => {
+      it("the banner notes are visible on non-overview tabs too", async () => {
         const { attendee } = await listingWithAttendee(
           10,
           "Noted",

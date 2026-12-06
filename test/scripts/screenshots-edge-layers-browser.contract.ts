@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser } from "playwright";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 import {
@@ -20,7 +20,7 @@ describe("screenshot layer edge browser contracts", () => {
     await browser.close();
   });
 
-  test("resolves screenshot CSS assets from the custom stylesheet path", async () => {
+  it("resolves screenshot CSS assets from the custom stylesheet path", async () => {
     await withPage(browser, "<p>Initial</p>", async (page) => {
       const nestedUrl = new URL("/setup/", page.url()).toString();
       const importedUrl = new URL("/theme.css", page.url()).toString();
@@ -53,7 +53,7 @@ describe("screenshot layer edge browser contracts", () => {
     });
   });
 
-  test("keeps file selector button chrome out of the text layer", async () => {
+  it("keeps file selector button chrome out of the text layer", async () => {
     await withPage(
       browser,
       `<style>
@@ -70,7 +70,7 @@ describe("screenshot layer edge browser contracts", () => {
   });
 
   for (const root of ["body", "html"] as const) {
-    test(`recombines ${root} opacity exactly`, async () => {
+    it(`recombines ${root} opacity exactly`, async () => {
       await withPage(
         browser,
         `<style>
@@ -82,7 +82,7 @@ describe("screenshot layer edge browser contracts", () => {
     });
   }
 
-  test("recombines a filter group exactly", async () => {
+  it("recombines a filter group exactly", async () => {
     await withPage(
       browser,
       `<style>

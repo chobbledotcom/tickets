@@ -7,7 +7,7 @@ import {
 } from "@libsql/client";
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
 import { getDb, setDb } from "#db/client.ts";
@@ -135,7 +135,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     };
 
-    test("initDb does not re-baseline over an orphaned history row", async () => {
+    it("initDb does not re-baseline over an orphaned history row", async () => {
       // A restored backup may carry a row for a renamed migration id;
       // counting it would send every cold boot down the baseline reconcile.
       await getDb().execute(
@@ -168,7 +168,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       ).toEqual([]);
     });
 
-    test("runs a schema-hash-neutral data migration on a site upgrading from the previous release", async () => {
+    it("runs a schema-hash-neutral data migration on a site upgrading from the previous release", async () => {
       // A data-only migration leaves SCHEMA_HASH unchanged. Without a
       // LATEST_UPDATE bump beside it, a site last migrated at the previous
       // release reads up_to_date and baselines the migration id WITHOUT
@@ -185,7 +185,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       );
     });
 
-    test("runs the broken-image cleanup on a site upgrading from the previous release", async () => {
+    it("runs the broken-image cleanup on a site upgrading from the previous release", async () => {
       await insertBrokenImage();
       await runUpgrade(
         "Index processed_payments by attendee for roster, export, and refund lookups.",
@@ -195,7 +195,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(images.rows.map((row) => row.id)).toEqual([]);
     });
 
-    test("runs the holiday date padding on a site upgrading from the previous release", async () => {
+    it("runs the holiday date padding on a site upgrading from the previous release", async () => {
       await getDb().execute(
         sql`INSERT INTO holidays (name, start_date, end_date) VALUES (${"Upgrade Party"}, ${"2027-6-1"}, ${"2027-6-2"})`,
       );
@@ -212,7 +212,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       });
     });
 
-    test("runs the completed activity backfill migration on an old completed site", async () => {
+    it("runs the completed activity backfill migration on an old completed site", async () => {
       await getDb().execute(
         sql`DELETE FROM maintenance_tasks WHERE name = 'activity_log_backfill'`,
       );
@@ -228,7 +228,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       ]);
     });
 
-    test("moves feature visibility on a site upgrading from the previous release", async () => {
+    it("moves feature visibility on a site upgrading from the previous release", async () => {
       await getDb().execute(
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('has_logistics', 'true')`,
       );
@@ -251,7 +251,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(await settingsValueOrNull("show_public_site")).toBeNull();
     });
 
-    test("initDb restores stale markers after a crash between recording migrations and writing markers", async () => {
+    it("initDb restores stale markers after a crash between recording migrations and writing markers", async () => {
       // Crash state: all named migrations recorded in schema_migrations,
       // but the isolate died before refreshing the settings markers.
       await getDb().execute(
@@ -269,7 +269,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(await settingsValueOrNull("migration_lock")).toBeNull();
     });
 
-    test("recovers when the system errors partway through the pending migrations", async () => {
+    it("recovers when the system errors partway through the pending migrations", async () => {
       // Seed a row that must survive a crash mid-upgrade and the recovery boot.
       const seeded = await getDb().execute(
         await listingRowStatement("crash-survivor"),
@@ -319,7 +319,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(survived.rows.length).toBe(1);
     });
 
-    test("initDb fails without rewriting markers when the schema does not match and no migration is pending", async () => {
+    it("initDb fails without rewriting markers when the schema does not match and no migration is pending", async () => {
       await getDb().execute(sql`DROP INDEX idx_listings_slug_index`);
       await getDb().execute(
         sql`UPDATE settings SET value = 'stale' WHERE key = 'db_schema_hash'`,
@@ -334,14 +334,14 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(await settingsValueOrNull("migration_lock")).toBeNull();
     });
 
-    test("initDb can be called multiple times safely", async () => {
+    it("initDb can be called multiple times safely", async () => {
       await initDb();
 
       const listings = await getAllListings();
       expect(listings).toEqual([]);
     });
 
-    test("initDb does not treat transient settings read failures as a new database", async () => {
+    it("initDb does not treat transient settings read failures as a new database", async () => {
       await expectNtfySilent(
         mockMigrationClient(
           rejectSettingsRead("temporary libsql read failure"),
@@ -354,7 +354,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       );
     });
 
-    test("initDb does not treat transient lock write failures as an acquired lock", async () => {
+    it("initDb does not treat transient lock write failures as an acquired lock", async () => {
       await expectNtfySilent(
         mockMigrationClient((sql) => {
           if (sql.includes("FROM settings")) {
@@ -378,7 +378,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       );
     });
 
-    test("initDb does not mistake another missing table for a missing settings table", async () => {
+    it("initDb does not mistake another missing table for a missing settings table", async () => {
       setDb(
         mockMigrationClient(rejectSettingsRead("no such table: user_settings")),
       );
@@ -391,7 +391,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       }
     });
 
-    test("initDb recognizes a schema-qualified missing settings table error", async () => {
+    it("initDb recognizes a schema-qualified missing settings table error", async () => {
       setDb(
         mockMigrationClient(rejectSettingsRead("no such table: main.settings")),
       );
@@ -404,7 +404,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       }
     });
 
-    test("initDb refuses to bootstrap a fresh database by default", async () => {
+    it("initDb refuses to bootstrap a fresh database by default", async () => {
       await resetDatabase();
       invalidateTestDbCache();
 
@@ -413,7 +413,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       expect(await settingsTableExists()).toBe(false);
     });
 
-    test("initDb refuses to bootstrap an empty settings table by default", async () => {
+    it("initDb refuses to bootstrap an empty settings table by default", async () => {
       await resetDatabase();
       invalidateTestDbCache();
       await createEmptySettingsTable();
@@ -423,19 +423,19 @@ describeWithEnv("db > migrations", { db: true }, () => {
       await assertSchemaEmpty();
     });
 
-    test("initDb bootstraps a missing settings table when explicitly allowed", async () => {
+    it("initDb bootstraps a missing settings table when explicitly allowed", async () => {
       await bootstrapSettingsTable();
       expect(await settingsTableExists()).toBe(true);
     });
 
-    test("initDb bootstraps an empty settings table when explicitly allowed", async () => {
+    it("initDb bootstraps an empty settings table when explicitly allowed", async () => {
       await bootstrapSettingsTable(() => createEmptySettingsTable());
       expect(await tableExists("listings")).toBe(true);
     });
   });
 
   describe("initDb ready cache", () => {
-    test("resetDatabase clears the ready cache so initDb re-checks", async () => {
+    it("resetDatabase clears the ready cache so initDb re-checks", async () => {
       await initDb();
 
       await resetDatabase();
@@ -444,7 +444,7 @@ describeWithEnv("db > migrations", { db: true }, () => {
       await expect(initDb()).rejects.toBeInstanceOf(MissingSettingsTableError);
     });
 
-    test("a different client is not treated as ready", async () => {
+    it("a different client is not treated as ready", async () => {
       await initDb();
 
       const client = createClient({ url: ":memory:" });

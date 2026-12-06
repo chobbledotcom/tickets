@@ -1,7 +1,7 @@
 /** The ticket view shows the tax that a tax-added order adds to its total. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { formatCurrency } from "#shared/currency.ts";
@@ -40,7 +40,7 @@ describeWithEnv("ticket view > tax", { db: true }, () => {
     ],
   ];
   for (const [name, mode, shown, hidden] of pages) {
-    test(name, async () => {
+    it(name, async () => {
       await settings.update.tax({ mode, rateBasisPoints: 2000 });
       const listing = await createTestListing({
         maxAttendees: 10,

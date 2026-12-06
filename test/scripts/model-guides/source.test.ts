@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readSourceDefinition } from "#scripts/model-guides/source.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -65,7 +65,7 @@ const SIMPLE_DECLARATIONS = [
 /* jscpd:ignore-end */
 
 describe("readSourceDefinition", () => {
-  test("reads a doc comment and an arrow signature", () => {
+  it("reads a doc comment and an arrow signature", () => {
     const definition = readSourceDefinition("fixture.ts", fixture, "add");
     expect(definition.line).toBe(2);
     expect(definition.text.startsWith("/** Adds one to a value. */")).toBe(
@@ -76,7 +76,7 @@ describe("readSourceDefinition", () => {
     );
   });
 
-  test("reads a function, class, interface, type, and enum", () => {
+  it("reads a function, class, interface, type, and enum", () => {
     const signature = (symbol: string) =>
       readSourceDefinition("fixture.ts", fixture, symbol).signature;
     expect([signature("readName"), signature("Counter")]).toEqual([
@@ -93,13 +93,13 @@ describe("readSourceDefinition", () => {
     );
   });
 
-  test("resolves an export alias to its local declaration", () => {
+  it("resolves an export alias to its local declaration", () => {
     const definition = readSourceDefinition("fixture.ts", fixture, "visible");
     expect(definition.signature).toBe("const hidden = 1;");
     expect(definition.line).toBe(24);
   });
 
-  test("resolves a string export name to its local declaration", () => {
+  it("resolves a string export name to its local declaration", () => {
     const content = 'const hidden = 1;\nexport { hidden as "visible-name" };\n';
     const definition = readSourceDefinition(
       "string-name.ts",
@@ -109,14 +109,14 @@ describe("readSourceDefinition", () => {
     expect(definition.signature).toBe("const hidden = 1;");
   });
 
-  test("resolves a default declaration by its local and default name", () => {
+  it("resolves a default declaration by its local and default name", () => {
     const named = readSourceDefinition("fixture.ts", fixture, "main");
     const unnamed = readSourceDefinition("fixture.ts", fixture, "default");
     expect(named.signature).toContain("export default function main");
     expect(unnamed.signature).toBe(named.signature);
   });
 
-  test("returns the full declaration when the caller asks for it", () => {
+  it("returns the full declaration when the caller asks for it", () => {
     const definition = readSourceDefinition(
       "fixture.ts",
       fixture,
@@ -127,7 +127,7 @@ describe("readSourceDefinition", () => {
     expect(definition.signature).toBe(definition.text);
   });
 
-  test("reads one declaration with several names", () => {
+  it("reads one declaration with several names", () => {
     const content = "export const one = 1, two = 2;\n";
     const signatures = ["one", "two"].map(
       (symbol) => readSourceDefinition("multi.ts", content, symbol).signature,
@@ -135,7 +135,7 @@ describe("readSourceDefinition", () => {
     expect(signatures).toEqual([content.trimEnd(), content.trimEnd()]);
   });
 
-  test("reads simple declarations", () => {
+  it("reads simple declarations", () => {
     expect(
       SIMPLE_DECLARATIONS.map(([path, content, symbol]) =>
         signatureOf(path, content, symbol),
@@ -143,7 +143,7 @@ describe("readSourceDefinition", () => {
     ).toEqual(SIMPLE_DECLARATIONS.map(([, , , expected]) => expected));
   });
 
-  test("reads a default expression and an anonymous default function", () => {
+  it("reads a default expression and an anonymous default function", () => {
     const signatures = [
       "export default 1;\n",
       "export default function () {}\n",
@@ -157,7 +157,7 @@ describe("readSourceDefinition", () => {
     ]);
   });
 
-  test("clips a long signature", () => {
+  it("clips a long signature", () => {
     const body = Array.from({ length: 30 }, (_, index) => `  line${index}: 1,`);
     const content = `export const data = {\n${body.join("\n")}\n};\n`;
     const signature = signatureOf("long.ts", content, "data");
@@ -165,14 +165,14 @@ describe("readSourceDefinition", () => {
     expect(signature.endsWith("// ...")).toBe(true);
   });
 
-  test("reads a default class without a name", () => {
+  it("reads a default class without a name", () => {
     const content = "export default class { value = 1; }\n";
     expect(signatureOf("default.ts", content, "default")).toBe(
       "export default class { ... }",
     );
   });
 
-  test("rejects a missing declaration and a duplicate declaration", () => {
+  it("rejects a missing declaration and a duplicate declaration", () => {
     expect(() =>
       readSourceDefinition("fixture.ts", fixture, "missing"),
     ).toThrow(/has no top-level declaration named missing/);
@@ -185,13 +185,13 @@ describe("readSourceDefinition", () => {
     ).toThrow(/declares same more than once/);
   });
 
-  test("rejects a declaration that does not parse", () => {
+  it("rejects a declaration that does not parse", () => {
     expect(() =>
       readSourceDefinition("bad.ts", "export const = ;\n", "bad"),
     ).toThrow(/does not parse/);
   });
 
-  test("does not follow an export from another module", () => {
+  it("does not follow an export from another module", () => {
     const content = 'export { thing } from "./other.ts";\n';
     expect(() =>
       readSourceDefinition("re-export.ts", content, "thing"),

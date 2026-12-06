@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fieldsOf, pathsOf } from "./fields-of-source.ts";
 
 /**
@@ -9,7 +9,7 @@ import { fieldsOf, pathsOf } from "./fields-of-source.ts";
  * caller does not give it.
  */
 describe("what the walk does with a reference", () => {
-  test("records the field and stops when the target has no shape", async () => {
+  it("records the field and stops when the target has no shape", async () => {
     const paths = pathsOf(
       await fieldsOf(
         `
@@ -31,7 +31,7 @@ export type UsesAMissingTarget = { gone: NotThere; kept: Targetless };
     ]);
   });
 
-  test("tolerates a name no file declares", async () => {
+  it("tolerates a name no file declares", async () => {
     const paths = pathsOf(
       await fieldsOf(
         `
@@ -44,7 +44,7 @@ export type OtherSide = { read: number };
     expect(paths).toEqual(["NamesNowhere.held", "OtherSide.read"]);
   });
 
-  test("answers a shape's default when the caller supplies nothing", async () => {
+  it("answers a shape's default when the caller supplies nothing", async () => {
     const paths = pathsOf(
       await fieldsOf(
         `
@@ -66,7 +66,7 @@ export type UsesTheDefault = WithDefault;
     ]);
   });
 
-  test("skips the argument when neither supply nor default exists", async () => {
+  it("skips the argument when neither supply nor default exists", async () => {
     const paths = pathsOf(
       await fieldsOf(
         `
@@ -89,7 +89,7 @@ export type UsesSomething = WithoutDefault<ReachedWhenSupplied>;
     assert(!paths.includes("UsesNothing.value.onlySeenWhenGiven"));
   });
 
-  test("keeps standing when an inheritance clause names nothing", async () => {
+  it("keeps standing when an inheritance clause names nothing", async () => {
     const paths = pathsOf(
       await fieldsOf(
         `
@@ -107,7 +107,7 @@ export type UsesGhostAndReal = GhostBase | ReachedThroughAGhost;
     assertArrayIncludes(paths, ["UsesGhostAndReal.theOnlyField"]);
   });
 
-  test("counts no export from a file that is not a module", async () => {
+  it("counts no export from a file that is not a module", async () => {
     const paths = pathsOf(
       await fieldsOf(
         `
@@ -132,7 +132,7 @@ interface InAScriptFile {
     ]);
   });
 
-  test("fails loudly when an asynchronous result holds no value", async () => {
+  it("fails loudly when an asynchronous result holds no value", async () => {
     await expect(
       fieldsOf(`
 export type HoldsABarePromise = { wrapped: Promise };
@@ -140,7 +140,7 @@ export type HoldsABarePromise = { wrapped: Promise };
     ).rejects.toThrow("The compiler had no asynchronous result type");
   });
 
-  test("walks the members a repository declaration file declares", async () => {
+  it("walks the members a repository declaration file declares", async () => {
     // A `.d.ts` file inside the repository is the repository's own code, so
     // the reference to its interface must walk its members, not drop them as
     // a library's. The base is a script's declaration, so it is no exported
@@ -164,7 +164,7 @@ export interface HoldsADeclaredShape {
     ]);
   });
 
-  test("walks a repository-declared container as a shape, not a built-in", async () => {
+  it("walks a repository-declared container as a shape, not a built-in", async () => {
     // A repository `.d.ts` that merges a member into `Set` is repository
     // code. Its `Set` is a shape the walk enters, not the language's element
     // container, so the borrowed member reports and the element step does not.

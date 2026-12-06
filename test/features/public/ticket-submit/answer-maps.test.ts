@@ -1,7 +1,7 @@
 /** Direct tests for filing chosen answers under their listing at form parse. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AnswerInfo } from "#routes/public/ticket-form.ts";
 import { computeListingAnswerMap } from "#routes/public/ticket-submit/parse.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
@@ -31,7 +31,7 @@ const answerInfo = (
 
 describeWithEnv("ticket-submit parse", { db: true }, () => {
   describe("the answer maps", () => {
-    test("files chosen answer ids under the listing the question is on", async () => {
+    it("files chosen answer ids under the listing the question is on", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const { answerId } = await createQuestionWithAnswer([listing.id]);
       const ctx = await ticketContext([listing.id]);
@@ -47,7 +47,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       ).toEqual({ [String(listing.id)]: [answerId] });
     });
 
-    test("is undefined when no answer was chosen", async () => {
+    it("is undefined when no answer was chosen", async () => {
       const { ctx, listing } = await oneListingTicketContext();
 
       expect(computeListingAnswerMap(ctx, answerInfo(ctx, listing.id))).toBe(

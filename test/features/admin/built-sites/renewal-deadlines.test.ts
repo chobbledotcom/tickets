@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites } from "#db/built-sites.ts";
 import { handleRequest } from "#routes";
@@ -29,7 +29,7 @@ describeWithEnv(
     const suite = renewalSuiteHelpers();
 
     describe("POST /admin/built-sites/:id/re-sync-deadline", () => {
-      test("re-pushes stored deadline and RENEWAL_URL when provisioned", async () => {
+      it("re-pushes stored deadline and RENEWAL_URL when provisioned", async () => {
         const secretNames = await reSyncDeadlineSecrets(
           suite,
           "6030",
@@ -46,7 +46,7 @@ describeWithEnv(
         );
       });
 
-      test("re-pushes deadline without RENEWAL_URL when unprovisioned", async () => {
+      it("re-pushes deadline without RENEWAL_URL when unprovisioned", async () => {
         const secretNames = await reSyncDeadlineSecrets(
           suite,
           "6031",
@@ -59,7 +59,7 @@ describeWithEnv(
         assert(!secretNames.includes("RENEWAL_URL"));
       });
 
-      test("redirects when deadline is empty", async () => {
+      it("redirects when deadline is empty", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6032",
           name: "Resync Empty",
@@ -79,7 +79,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/built-sites/:id/provision-renewal", () => {
-      test("provisions an unprovisioned site with token and deadline (no tier id stored)", async () => {
+      it("provisions an unprovisioned site with token and deadline (no tier id stored)", async () => {
         // A qualifying tier must exist so the customer has something to pick at /renew.
         await createTestListing({
           hidden: true,
@@ -116,7 +116,7 @@ describeWithEnv(
         );
       });
 
-      test("rejects when no qualifying tier listing exists", async () => {
+      it("rejects when no qualifying tier listing exists", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6041",
           name: "No Tier Provision",
@@ -136,7 +136,7 @@ describeWithEnv(
         expect(updated.renewalTokenIndex).toBeNull();
       });
 
-      test("redirects on already provisioned site", async () => {
+      it("redirects on already provisioned site", async () => {
         await createTestListing({
           hidden: true,
           monthsPerUnit: 1,
@@ -160,7 +160,7 @@ describeWithEnv(
         )(response);
       });
 
-      test("Bunny failure leaves renewal state unprovisioned", async () => {
+      it("Bunny failure leaves renewal state unprovisioned", async () => {
         await createTestListing({
           hidden: true,
           monthsPerUnit: 1,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   calculateBookingFee,
   feeSubtotalFor,
@@ -12,11 +12,11 @@ import { testWithSetting } from "#test-utils/settings.ts";
 describe("feeSubtotalFor", () => {
   const items = [{ quantity: 2, unitPrice: 500 }];
 
-  test("uses the item subtotal when no override is given", () => {
+  it("uses the item subtotal when no override is given", () => {
     expect(feeSubtotalFor({ items })).toBe(1000);
   });
 
-  test("uses an explicit feeSubtotal override when present", () => {
+  it("uses an explicit feeSubtotal override when present", () => {
     // 0 (fee-free balance payment) and a larger value (deposit fee on full).
     expect(feeSubtotalFor({ feeSubtotal: 0, items })).toBe(0);
     expect(feeSubtotalFor({ feeSubtotal: 4000, items })).toBe(4000);
@@ -24,18 +24,18 @@ describe("feeSubtotalFor", () => {
 });
 
 describe("calculateBookingFee", () => {
-  test("applies the fee percentage to the subtotal", () => {
+  it("applies the fee percentage to the subtotal", () => {
     expect(calculateBookingFee(1000, 2.9)).toBe(29);
   });
 
-  test("rounds fractional results to the nearest minor unit", () => {
+  it("rounds fractional results to the nearest minor unit", () => {
     // 999 × 1.5% = 14.985 → 15; 100 × 2.5% = 2.5 → 3 (half rounds up).
     // Fees must land on whole minor units so Stripe/Square accept the charge.
     expect(calculateBookingFee(999, 1.5)).toBe(15);
     expect(calculateBookingFee(100, 2.5)).toBe(3);
   });
 
-  test("charges no fee when the percent is zero or negative", () => {
+  it("charges no fee when the percent is zero or negative", () => {
     expect(calculateBookingFee(1000, 0)).toBe(0);
     expect(calculateBookingFee(1000, -1)).toBe(0);
   });
@@ -109,11 +109,11 @@ describe("reservation booking fee", () => {
 });
 
 describe("itemsSubtotal", () => {
-  test("returns 0 for an empty cart", () => {
+  it("returns 0 for an empty cart", () => {
     expect(itemsSubtotal([])).toBe(0);
   });
 
-  test("sums unitPrice × quantity across mixed items", () => {
+  it("sums unitPrice × quantity across mixed items", () => {
     expect(
       itemsSubtotal([
         { quantity: 3, unitPrice: 500 },
@@ -123,7 +123,7 @@ describe("itemsSubtotal", () => {
     ).toBe(3750);
   });
 
-  test("counts free (zero-priced) items as contributing nothing", () => {
+  it("counts free (zero-priced) items as contributing nothing", () => {
     // Free tickets alongside paid ones must not inflate the subtotal, which
     // would otherwise push up the percentage-based booking fee.
     expect(

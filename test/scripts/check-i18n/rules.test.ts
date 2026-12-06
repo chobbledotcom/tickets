@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   flashLiterals,
   isI18nScanTarget,
@@ -7,7 +7,7 @@ import {
 } from "#scripts/check-i18n/rules.ts";
 
 describe("leftoverLiterals", () => {
-  test("object copy properties are scanned in TS and TSX without false positives", () => {
+  it("object copy properties are scanned in TS and TSX without false positives", () => {
     const dollar = String.fromCodePoint(36);
     const nameExpression = `${dollar}{name}`;
     const translationExpression = `${dollar}{t("common.name")}`;
@@ -44,13 +44,13 @@ describe("leftoverLiterals", () => {
     ).toEqual(['L1 placeholder="Enter name"']);
   });
 
-  test("table template strings are scanned in TS as well as TSX", () => {
+  it("table template strings are scanned in TS as well as TSX", () => {
     expect(
       leftoverLiterals("const table = { header: `No results` };", true),
     ).toEqual(['L1 header: "No results"']);
   });
 
-  test("a quoted fallback inside a template interpolation is scanned once", () => {
+  it("a quoted fallback inside a template interpolation is scanned once", () => {
     const nameFallback = `${String.fromCodePoint(36)}{name ?? "unknown"}`;
     const line = `const table = { header: \`Status: ${nameFallback}\` };`;
     expect(leftoverLiterals(line, false)).toEqual([
@@ -61,7 +61,7 @@ describe("leftoverLiterals", () => {
     ]);
   });
 
-  test("a table template spanning lines keeps its opening line", () => {
+  it("a table template spanning lines keeps its opening line", () => {
     const multiline = "const table = {\n  header: `No\n  results`,\n};";
     expect(leftoverLiterals(multiline, false)).toEqual([
       'L2 header: "No results"',
@@ -71,21 +71,21 @@ describe("leftoverLiterals", () => {
     ]);
   });
 
-  test("a newline right after the opening backtick is still scanned", () => {
+  it("a newline right after the opening backtick is still scanned", () => {
     const afterNewline = "const table = { header: `\nNo results` };";
     expect(leftoverLiterals(afterNewline, false)).toEqual([
       'L1 header: "No results"',
     ]);
   });
 
-  test("a template example inside a comment is not copy", () => {
+  it("a template example inside a comment is not copy", () => {
     const commented = "// e.g. header: `No results`\nconst table = {};";
     expect(leftoverLiterals(commented, false)).toEqual([]);
   });
 });
 
 describe("isI18nScanTarget", () => {
-  test("covers the template tree and the copy-bearing form modules", () => {
+  it("covers the template tree and the copy-bearing form modules", () => {
     expect(isI18nScanTarget("src/ui/templates/public/news.tsx")).toBe(true);
     expect(isI18nScanTarget("src/ui/templates/email/defaults.ts")).toBe(true);
     expect(isI18nScanTarget("src/shared/forms/validation.ts")).toBe(true);
@@ -96,7 +96,7 @@ describe("isI18nScanTarget", () => {
 });
 
 describe("flashLiterals", () => {
-  test("the rule flags a hard-coded message and passes a catalog key", () => {
+  it("the rule flags a hard-coded message and passes a catalog key", () => {
     const dollar = String.fromCodePoint(36);
     const nameExpression = `${dollar}{name}`;
     expect(
@@ -138,7 +138,7 @@ describe("flashLiterals", () => {
     expect(flashLiterals("errorRedirect(path, message, formId);")).toEqual([]);
   });
 
-  test("the rule passes catalog calls that only look like literals", () => {
+  it("the rule passes catalog calls that only look like literals", () => {
     expect(
       flashLiterals(
         'redirect(url, result.confirmation === "current"\n    ? t("success.current")\n    : t("success.refunded"), true);',
@@ -156,7 +156,7 @@ describe("flashLiterals", () => {
     ).toEqual([]);
   });
 
-  test("the rule ignores paths, options, and names that are not the helper", () => {
+  it("the rule ignores paths, options, and names that are not the helper", () => {
     expect(
       flashLiterals(
         `redirect(target, t("check-in.invalid_direction"), false, { form });`,

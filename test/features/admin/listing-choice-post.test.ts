@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -47,7 +47,7 @@ const postChoices = async (
   );
 
 describeWithEnv("admin listing choice post", { db: true }, () => {
-  test("saves the posted ids, logs the plural count, and redirects", async () => {
+  it("saves the posted ids, logs the plural count, and redirects", async () => {
     await enableFeature("questions");
     const listing = await createTestListing({ name: "Fair" });
     const { handler, saved } = makeHandler();
@@ -64,7 +64,7 @@ describeWithEnv("admin listing choice post", { db: true }, () => {
     ]);
   });
 
-  test("logs a single choice in the singular", async () => {
+  it("logs a single choice in the singular", async () => {
     await enableFeature("questions");
     const listing = await createTestListing({ name: "Solo" });
     const { handler } = makeHandler();
@@ -79,7 +79,7 @@ describeWithEnv("admin listing choice post", { db: true }, () => {
     ]);
   });
 
-  test("hands a custom id reader the configured field name", async () => {
+  it("hands a custom id reader the configured field name", async () => {
     await enableFeature("questions");
     const listing = await createTestListing({ name: "Custom" });
     const seen: string[] = [];
@@ -99,7 +99,7 @@ describeWithEnv("admin listing choice post", { db: true }, () => {
     expect(saved).toEqual([{ ids: [3], listingId: listing.id }]);
   });
 
-  test("is not found while the feature is off", async () => {
+  it("is not found while the feature is off", async () => {
     const listing = await createTestListing({ name: "Gated" });
     const { handler, saved } = makeHandler();
 

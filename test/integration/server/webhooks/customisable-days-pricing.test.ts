@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
@@ -27,7 +27,7 @@ describeWithEnv(
   "server webhooks > customisable-days pricing",
   { db: true },
   () => {
-    test("prices a customisable-days webhook booking by the chosen day count", async () => {
+    it("prices a customisable-days webhook booking by the chosen day count", async () => {
       await setupStripe();
 
       const listing = await createCustomisableDaysListing({
@@ -67,7 +67,7 @@ describeWithEnv(
       expect(attendees[0]?.date).toBe("2026-07-01");
     });
 
-    test("defaults a customisable-days webhook with no day_count to a single day", async () => {
+    it("defaults a customisable-days webhook with no day_count to a single day", async () => {
       await setupStripe();
 
       const listing = await createCustomisableDaysListing();
@@ -97,7 +97,7 @@ describeWithEnv(
       expect(Number(attendees[0]?.price_paid)).toBe(1000);
     });
 
-    test("keeps and refunds a customisable-days webhook whose day count has no price", async () => {
+    it("keeps and refunds a customisable-days webhook whose day count has no price", async () => {
       await setupStripe();
 
       const listing = await createCustomisableDaysListing();

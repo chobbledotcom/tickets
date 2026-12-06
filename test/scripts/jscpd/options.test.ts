@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { scanOptions } from "#scripts/jscpd/options.ts";
 
 const COUNTS = "cfg/cpd-counts.json";
 
 describe("scanOptions", () => {
-  test("forwards every other argument to jscpd and reads the config", () => {
+  it("forwards every other argument to jscpd and reads the config", () => {
     expect(
       scanOptions([
         "--config",
@@ -33,14 +33,14 @@ describe("scanOptions", () => {
     });
   });
 
-  test("reads a config in the joined form and hands jscpd the spaced form", () => {
+  it("reads a config in the joined form and hands jscpd the spaced form", () => {
     expect(scanOptions(["--config=cfg/jscpd.json"]).args).toEqual([
       "--config",
       "cfg/jscpd.json",
     ]);
   });
 
-  test("reads and drops the counts file and the scan name in either form", () => {
+  it("reads and drops the counts file and the scan name in either form", () => {
     expect(
       scanOptions([
         "--config",
@@ -69,7 +69,7 @@ describe("scanOptions", () => {
     });
   });
 
-  test("keeps the values of the wrapper flags out of the jscpd arguments", () => {
+  it("keeps the values of the wrapper flags out of the jscpd arguments", () => {
     expect(
       scanOptions([
         "--counts",
@@ -82,7 +82,7 @@ describe("scanOptions", () => {
     ).toEqual(["--config", "cfg/jscpd.json"]);
   });
 
-  test("checks against the count on --fail-on-new-clones", () => {
+  it("checks against the count on --fail-on-new-clones", () => {
     expect(
       scanOptions([
         "--config",
@@ -96,7 +96,7 @@ describe("scanOptions", () => {
     ).toMatchObject({ args: ["--config", "cfg/jscpd.json"], check: true });
   });
 
-  test("updates without checking when both --update and the check are given", () => {
+  it("updates without checking when both --update and the check are given", () => {
     expect(
       scanOptions([
         "--config",
@@ -111,13 +111,13 @@ describe("scanOptions", () => {
     ).toMatchObject({ check: false, update: true });
   });
 
-  test("refuses a scan with no config", () => {
+  it("refuses a scan with no config", () => {
     expect(() => scanOptions(["--reporters", "json"])).toThrow(
       "scripts/cpd.ts needs --config <file>",
     );
   });
 
-  test("refuses every flag that names no value", () => {
+  it("refuses every flag that names no value", () => {
     const refusals: [args: string[], message: string][] = [
       [["--config"], "--config needs a path."],
       [["--config", "--update"], "--config needs a path."],
@@ -139,7 +139,7 @@ describe("scanOptions", () => {
     }
   });
 
-  test("refuses a check with no count", () => {
+  it("refuses a check with no count", () => {
     expect(() =>
       scanOptions(["--config", "cfg/jscpd.json", "--fail-on-new-clones"]),
     ).toThrow(
@@ -148,7 +148,7 @@ describe("scanOptions", () => {
     );
   });
 
-  test("refuses an update with no scan name", () => {
+  it("refuses an update with no scan name", () => {
     expect(() =>
       scanOptions([
         "--config",

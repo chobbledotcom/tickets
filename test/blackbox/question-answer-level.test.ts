@@ -2,7 +2,7 @@
  * question, and nothing can change it afterwards. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   addQuestion,
@@ -22,7 +22,7 @@ const CHOICE_AT_EACH: [string, string, string][] = [
 ];
 
 describeWithQuestions("the answer level of a question", { db: true }, () => {
-  test("the add form creates a question that asks once for each listing", async () => {
+  it("the add form creates a question that asks once for each listing", async () => {
     const { owner, question } = await withPupilName(await openDiscos());
 
     const page = await owner.get(`/admin/questions/${question}`);
@@ -30,7 +30,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     expect(page.html).toContain(ASKS_EACH_LISTING);
   });
 
-  test("the edit form refuses a changed level, and a plain save keeps the stored one", async () => {
+  it("the edit form refuses a changed level, and a plain save keeps the stored one", async () => {
     const { owner, question } = await withPupilName(await openDiscos());
     const path = `/admin/questions/${question}`;
     const edit = `${path}/edit`;
@@ -44,7 +44,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     expect((await owner.get(path)).html).toContain(ASKS_EACH_LISTING);
   });
 
-  test("the add form names each level, and a question for the whole booking says so on its page", async () => {
+  it("the add form names each level, and a question for the whole booking says so on its page", async () => {
     const discos = await openDiscos();
     const form = await discos.owner.get("/admin/questions");
     const note = await addQuestion(discos.owner, "Note", "booking");
@@ -56,7 +56,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     expect(page.html).toContain("This question asks: One per order.");
   });
 
-  test("the add form refuses an unknown answer level", async () => {
+  it("the add form refuses an unknown answer level", async () => {
     const { owner } = await openDiscos();
     const refused = await owner.submit("/admin/questions", {
       answerLevel: "seat",
@@ -77,7 +77,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
   });
 
   for (const [displayType, answerLevel, each] of CHOICE_AT_EACH) {
-    test(`the add form refuses a ${displayType} question that asks once for each ${each}`, async () => {
+    it(`the add form refuses a ${displayType} question that asks once for each ${each}`, async () => {
       const { owner } = await openDiscos();
       const refused = await owner.submit("/admin/questions", {
         answerLevel,
@@ -96,7 +96,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
       );
     });
 
-    test(`the API refuses a ${displayType} question that asks once for each ${each}`, async () => {
+    it(`the API refuses a ${displayType} question that asks once for each ${each}`, async () => {
       const { api } = await openDiscos();
       const refused = await api.post("/api/admin/questions", {
         answer_level: answerLevel,

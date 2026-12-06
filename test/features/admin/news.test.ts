@@ -2,7 +2,7 @@
  * panel that its content handlers bind. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getNewsPostCards } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
@@ -37,7 +37,7 @@ const expectLinkedImages = async (
 
 describeWithEnv("admin news routes", { db: true, storage: "cdn" }, () => {
   describe("create", () => {
-    test("keeps the snippet and the shared content fields", async () => {
+    it("keeps the snippet and the shared content fields", async () => {
       const form = {
         content: "Body text",
         metaDescription: "Meta description",
@@ -54,7 +54,7 @@ describeWithEnv("admin news routes", { db: true, storage: "cdn" }, () => {
   });
 
   describe("edit", () => {
-    test("normalises the slug and keeps the snippet", async () => {
+    it("normalises the slug and keeps the snippet", async () => {
       const post = await createTestNewsPost("Before");
       const form = { name: "After", snippet: "Half price." };
 
@@ -71,7 +71,7 @@ describeWithEnv("admin news routes", { db: true, storage: "cdn" }, () => {
   });
 
   describe("images", () => {
-    test("links the chosen images to the post and logs it", async () => {
+    it("links the chosen images to the post and logs it", async () => {
       const post = await createTestNewsPost("Pictured post");
       const first = await makeImage("First");
       const second = await makeImage("Second");
@@ -87,7 +87,7 @@ describeWithEnv("admin news routes", { db: true, storage: "cdn" }, () => {
       await expectLinkedImages(post.id, "Pictured post", ["Second", "First"]);
     });
 
-    test("answers not found for a post that does not exist", async () => {
+    it("answers not found for a post that does not exist", async () => {
       const { response } = await adminFormPost(`${BASE}/9999/images`, {
         imageIds: "1",
       });

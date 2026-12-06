@@ -6,7 +6,7 @@
  * it.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { handleRequest } from "#routes";
 import {
@@ -26,7 +26,7 @@ describeWithEnv(
   "update mode keeps migrations running",
   { db: true, env: { UPDATE_IN_PROGRESS: "1" }, triggers: true },
   () => {
-    test("a guarded request re-runs a pending migration", async () => {
+    it("a guarded request re-runs a pending migration", async () => {
       const migration = additiveMigrations.at(-1)!;
       const previous = MIGRATIONS[MIGRATIONS.indexOf(migration) - 1]!;
 

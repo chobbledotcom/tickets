@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ResolvedEntry } from "#scripts/mutation/equivalent-registry.ts";
 import {
   type ReproveDeps,
@@ -92,7 +92,7 @@ const deps = (
 });
 
 describe("the audit's distinguishing-input phase", () => {
-  test("drops an entry a test kills and keeps the chunk id with the line", async () => {
+  it("drops an entry a test kills and keeps the chunk id with the line", async () => {
     const first = entryAt("/work/a.ts", 0, 3);
     const outcome = await reproveEntries(
       [first],
@@ -105,7 +105,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(outcome.untested).toEqual([]);
   });
 
-  test("keeps an entry the direct tests do not distinguish", async () => {
+  it("keeps an entry the direct tests do not distinguish", async () => {
     const outcome = await reproveEntries(
       [entryAt("/work/a.ts", 0, 0)],
       deps(() => Promise.resolve(evaluation("survived"))),
@@ -117,7 +117,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(outcome.untested).toEqual([]);
   });
 
-  test("runs each entry's mutant against that file's own direct tests", async () => {
+  it("runs each entry's mutant against that file's own direct tests", async () => {
     const runs: string[] = [];
     const first = entryAt("/work/a.ts", 0, 0);
     const second = entryAt("/work/b.ts", 0, 5);
@@ -133,7 +133,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(runs).toEqual(["/work/a.ts", "/work/b.ts"]);
   });
 
-  test("skips an entry whose source has no direct test to distinguish with", async () => {
+  it("skips an entry whose source has no direct test to distinguish with", async () => {
     const tested = entryAt("/work/a.ts", 1, 2);
     const untested = entryAt("/work/b.ts", 0, 7);
     const outcome = await reproveEntries(
@@ -157,7 +157,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(outcome.killedLines).toEqual([]);
   });
 
-  test("creates one plan per file with that file's direct tests", async () => {
+  it("creates one plan per file with that file's direct tests", async () => {
     const plans: [string, string[]][] = [];
     const outcome = await reproveEntries(
       [entryAt("/work/a.ts", 0, 0), entryAt("/work/a.ts", 0, 1)],
@@ -174,7 +174,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(outcome.killedLines).toEqual([]);
   });
 
-  test("stops at an aborted signal instead of running more entries", async () => {
+  it("stops at an aborted signal instead of running more entries", async () => {
     const controller = new AbortController();
     const first = entryAt("/work/a.ts", 0, 0);
     const second = entryAt("/work/b.ts", 0, 1);
@@ -195,7 +195,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(runs).toBe(1);
   });
 
-  test("runs the original once per file before that file's mutants", async () => {
+  it("runs the original once per file before that file's mutants", async () => {
     const order: string[] = [];
     const outcome = await reproveEntries(
       [entryAt("/work/a.ts", 0, 0), entryAt("/work/a.ts", 0, 1)],
@@ -218,7 +218,7 @@ describe("the audit's distinguishing-input phase", () => {
     expect(outcome.killedLines).toEqual([]);
   });
 
-  test("keeps an entry whose direct tests already fail the original", async () => {
+  it("keeps an entry whose direct tests already fail the original", async () => {
     // The test fails for the original and for the mutant alike, so the kill
     // says nothing about the mutant: the sweep must refuse to prune on it.
     await expect(
@@ -232,7 +232,7 @@ describe("the audit's distinguishing-input phase", () => {
     ).rejects.toThrow(/does not pass its direct tests/);
   });
 
-  test("reports a cancellation that lands on the final entry", async () => {
+  it("reports a cancellation that lands on the final entry", async () => {
     const controller = new AbortController();
 
     await expect(
@@ -247,7 +247,7 @@ describe("the audit's distinguishing-input phase", () => {
     ).rejects.toThrow(/abort/i);
   });
 
-  test("stops when the baseline's own run is cancelled", async () => {
+  it("stops when the baseline's own run is cancelled", async () => {
     const controller = new AbortController();
 
     await expect(

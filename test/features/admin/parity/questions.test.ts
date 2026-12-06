@@ -5,7 +5,7 @@
 // same-message pins are the contract; the required-text pin records the one
 // deliberate word difference (the form names the label, the API names the key).
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { questionDisplayTypeError } from "#db/question-types.ts";
 import {
   getAllQuestionsWithAnswers,
@@ -131,7 +131,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     expect((await getQuestionWithAnswers(id))!.answers).toEqual([]);
   };
 
-  test("page create stores the posted text and type", async () => {
+  it("page create stores the posted text and type", async () => {
     const response = await ownerPagePost("/admin/questions", {
       displayType: "radio",
       text: "Pinned page question?",
@@ -144,14 +144,14 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     expect(row.displayType).toBe("radio");
   });
 
-  test("both surfaces refuse a question text past the textarea cap with the same message", async () => {
+  it("both surfaces refuse a question text past the textarea cap with the same message", async () => {
     await expectCreateRefused(
       { display_type: "radio", text: "x".repeat(MAX_TEXTAREA_LENGTH + 1) },
       maxLengthMessage(t("questions.name_label"), MAX_TEXTAREA_LENGTH),
     );
   });
 
-  test("both surfaces accept a question text exactly at the textarea cap", async () => {
+  it("both surfaces accept a question text exactly at the textarea cap", async () => {
     const id = await createdQuestionId({
       display_type: "select",
       text: "y".repeat(MAX_TEXTAREA_LENGTH),
@@ -174,7 +174,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     );
   });
 
-  test("each surface answers a missing question text in its own words", async () => {
+  it("each surface answers a missing question text in its own words", async () => {
     await expectCreateRefused(
       { display_type: "radio" },
       "Question text is required",
@@ -182,7 +182,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     );
   });
 
-  test("both surfaces refuse an unknown display type with the same message", async () => {
+  it("both surfaces refuse an unknown display type with the same message", async () => {
     await expectCreateRefused(
       { display_type: "dropdown", text: "Typed how?" },
       questionDisplayTypeError,
@@ -212,7 +212,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
   /* jscpd:ignore-end */
 
   for (const kept of TYPE_KEPT_CASES) {
-    test(kept.name, async () => {
+    it(kept.name, async () => {
       const id = await createdQuestionId({
         display_type: kept.stored,
         text: kept.text,
@@ -228,7 +228,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     });
   }
 
-  test("a silent update keeps the stored switch and type on both surfaces", async () => {
+  it("a silent update keeps the stored switch and type on both surfaces", async () => {
     const id = await createdQuestionId({
       assign_all: true,
       display_type: "select",
@@ -256,7 +256,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     );
   });
 
-  test("both surfaces refuse an answer on a free-text question with the same message", async () => {
+  it("both surfaces refuse an answer on a free-text question with the same message", async () => {
     const id = await createdQuestionId({
       display_type: "free_text",
       text: "Pinned no-options question?",
@@ -269,7 +269,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     );
   });
 
-  test("both surfaces refuse an answer text past the input cap with the same message", async () => {
+  it("both surfaces refuse an answer text past the input cap with the same message", async () => {
     const id = await createdQuestionId({
       display_type: "radio",
       text: "Pinned long-answer question?",
@@ -282,7 +282,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     );
   });
 
-  test("both surfaces accept an answer text exactly at the input cap", async () => {
+  it("both surfaces accept an answer text exactly at the input cap", async () => {
     const id = await createdQuestionId({
       display_type: "radio",
       text: "Pinned capped-answer question?",
@@ -307,7 +307,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     ).toEqual(["c".repeat(MAX_INPUT_LENGTH), "d".repeat(MAX_INPUT_LENGTH)]);
   });
 
-  test("both surfaces list the question under the questions tab the operator reads", async () => {
+  it("both surfaces list the question under the questions tab the operator reads", async () => {
     await ownerApiPost("/api/admin/questions", {
       display_type: "radio",
       text: "Pinned listed question?",

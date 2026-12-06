@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { auditSetup, gate, setup } from "./helpers.ts";
 
 /** A lint pass that kills the second mutant it sees, with a type-check that
@@ -16,7 +16,7 @@ describe("a registry written with CRLF line endings", () => {
   /** A Windows checkout writes the registry with `\r\n` line endings. The
    * carriage return is the line ending, never entry content, so a CRLF
    * registry audits, prunes and rewrites exactly like an LF one. */
-  test("audits, prunes and rewrites like an LF one", async () => {
+  it("audits, prunes and rewrites like an LF one", async () => {
     const lf = await setup();
     using _lfDir = lf.dir;
     const crlf = await setup();

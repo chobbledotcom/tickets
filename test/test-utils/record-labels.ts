@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -34,7 +34,7 @@ export const describeRecord = (
 ): void => {
   const words = { activityName, deleteLabel };
   describe(`the ${words.activityName} record's words`, () => {
-    test("names the record on its pages and its delete page", () => {
+    it("names the record on its pages and its delete page", () => {
       expect(wordsOf(record)).toEqual(words);
     });
   });

@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
@@ -20,7 +20,7 @@ import { setupAnswerTier } from "#test-utils/modifiers.ts";
 import { createStripeListing } from "#test-utils/stripe-listing.ts";
 
 describeWithEnv("server (/calculate running total)", { db: true }, () => {
-  test("returns a priced summary for a valid selection", async () => {
+  it("returns a priced summary for a valid selection", async () => {
     const listing = await createStripeListing({
       maxQuantity: 5,
       name: "Adult Ticket",
@@ -41,7 +41,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     ]);
   });
 
-  test("prices a multi-unit line with a booking-fee extra line", async () => {
+  it("prices a multi-unit line with a booking-fee extra line", async () => {
     await settings.update.bookingFee("10");
     const listing = await createStripeListing({
       maxQuantity: 5,
@@ -66,7 +66,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     ]);
   });
 
-  test("totals without any contact details (PII is stripped)", async () => {
+  it("totals without any contact details (PII is stripped)", async () => {
     const listing = await createStripeListing({
       maxQuantity: 5,
       name: "Free Entry",
@@ -81,7 +81,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     assertStringIncludes(await response.text(), "Free Entry");
   });
 
-  test("shows a prompt when nothing is selected", async () => {
+  it("shows a prompt when nothing is selected", async () => {
     const listing = await createTestListing({ maxQuantity: 5, name: "Seat" });
 
     const response = await postRunningTotal(listing.slug, listing.slug, {
@@ -95,7 +95,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     ]);
   });
 
-  test("rejects an invalid CSRF token", async () => {
+  it("rejects an invalid CSRF token", async () => {
     const listing = await createTestListing({ maxQuantity: 5, name: "Seat" });
 
     const response = await handleRequest(
@@ -108,7 +108,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     assertStringIncludes(await response.text(), "order-summary-message");
   });
 
-  test("rejects a sold-out answer tier in the quote", async () => {
+  it("rejects a sold-out answer tier in the quote", async () => {
     const listing = await createStripeListing({ maxAttendees: 50 });
     // A stock-limited answer tier with no stock left, selected by the quote.
     const { answerId, modifierId, questionId } = await setupAnswerTier(listing);
@@ -130,7 +130,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     );
   });
 
-  test("reports unavailable tickets when capacity is exhausted", async () => {
+  it("reports unavailable tickets when capacity is exhausted", async () => {
     const listing = await createStripeListing({
       maxQuantity: 5,
       name: "Capped",
@@ -156,14 +156,14 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     }
   });
 
-  test("returns 404 for an unknown single slug", async () => {
+  it("returns 404 for an unknown single slug", async () => {
     const response = await handleRequest(
       mockFormRequest("/calculate/does-not-exist", {}),
     );
     expect(response.status).toBe(404);
   });
 
-  test("returns 404 for unknown multi slugs without a group fallback", async () => {
+  it("returns 404 for unknown multi slugs without a group fallback", async () => {
     const response = await handleRequest(
       mockFormRequest("/calculate/missing-a+missing-b", {}),
     );

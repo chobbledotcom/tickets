@@ -1,7 +1,7 @@
 import type { InStatement } from "@libsql/client";
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, getDb, queryAll } from "#db/client.ts";
 import noteEntities from "#db/migrations/2026-07-28_note_entities.ts";
 import { MIGRATION_IDS } from "#db/migrations/registry.ts";
@@ -112,7 +112,7 @@ describeWithEnv(
   "db > migrations > 2026-07-28_note_entities",
   { db: true },
   () => {
-    test("turns an attendee's notes into notes about an attendee", async () => {
+    it("turns an attendee's notes into notes about an attendee", async () => {
       await downgradeToAttendeeNotes();
       await execute(
         sql`INSERT INTO system_notes (attendee_id, type, note) VALUES (${7}, ${"system"}, ${"kept system"}), (${9}, ${"owner"}, ${"kept owner"})`,
@@ -142,7 +142,7 @@ describeWithEnv(
     });
 
     for (const stopped of stoppedRuns) {
-      test(stopped.name, async () => {
+      it(stopped.name, async () => {
         await downgradeToAttendeeNotes();
         await execute(
           sql`INSERT INTO system_notes (attendee_id, type, note) VALUES (${stopped.attendeeId}, ${stopped.type}, ${stopped.note})`,
@@ -164,7 +164,7 @@ describeWithEnv(
       });
     }
 
-    test("puts the index back when a run died right after the rebuild", async () => {
+    it("puts the index back when a run died right after the rebuild", async () => {
       await downgradeToAttendeeNotes();
       await runMigration();
       // The state a run that stopped between the rebuild and the index leaves:
@@ -172,7 +172,7 @@ describeWithEnv(
       await expectIndexRepaired("idx_system_notes_entity", runMigration);
     });
 
-    test("finishes when the work is done but the schema read is behind", async () => {
+    it("finishes when the work is done but the schema read is behind", async () => {
       await downgradeToAttendeeNotes();
       // What a finished table answers to each step, when the read that chose
       // to run them was a moment out of date.
@@ -203,7 +203,7 @@ describeWithEnv(
     });
 
     for (const failing of ["ALTER", "UPDATE"]) {
-      test(`stops when ${failing} fails for any other reason`, async () => {
+      it(`stops when ${failing} fails for any other reason`, async () => {
         await downgradeToAttendeeNotes();
         // Only this one statement fails, and not with an "already so" answer,
         // so each step's tolerance has to be about its own answer alone.
@@ -230,7 +230,7 @@ describeWithEnv(
       });
     }
 
-    test("is registered under the id it declares, and says what it does", () => {
+    it("is registered under the id it declares, and says what it does", () => {
       const { description, id } = migration();
 
       // The id is what the applied-marker is written under: a mismatch with the
@@ -239,7 +239,7 @@ describeWithEnv(
       expectIncludesAll(description, ["entity_type", "entity_id"]);
     });
 
-    test("refuses a note about a kind of record it does not know", async () => {
+    it("refuses a note about a kind of record it does not know", async () => {
       await downgradeToAttendeeNotes();
       await runMigration();
 

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { groupPackageRows } from "#shared/package-rows.ts";
 
 type Row = { groupId: number; name: string };
@@ -16,7 +16,7 @@ const groupedNames =
     );
 
 describe("groupPackageRows", () => {
-  test("keeps rows whose group does not collapse standing alone", () => {
+  it("keeps rows whose group does not collapse standing alone", () => {
     const walk = groupedNames(() => false);
 
     expect(
@@ -29,7 +29,7 @@ describe("groupPackageRows", () => {
     ).toEqual([["plain"], ["other plain"]]);
   });
 
-  test("gathers a collapsed package at its first row's position", () => {
+  it("gathers a collapsed package at its first row's position", () => {
     const walk = groupedNames((groupId) => groupId !== 0);
     const groups = groupPackageRows(
       rowsOf([
@@ -62,7 +62,7 @@ describe("groupPackageRows", () => {
     expect(groups[1]!.groupId).toBe(7);
   });
 
-  test("keeps two collapsed packages separate, each at its own first row", () => {
+  it("keeps two collapsed packages separate, each at its own first row", () => {
     expect(
       groupedNames((groupId) => groupId !== 0)(
         rowsOf([
@@ -78,7 +78,7 @@ describe("groupPackageRows", () => {
     ]);
   });
 
-  test("answers an empty walk for no rows", () => {
+  it("answers an empty walk for no rows", () => {
     expect(groupedNames(() => true)([])).toEqual([]);
   });
 });

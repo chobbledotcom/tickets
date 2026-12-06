@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ProviderInvalidReason } from "#payment/provider-read.ts";
 import {
   classifySumupCheckout,
@@ -53,7 +53,7 @@ const classify = (body: unknown, facts: SumupReadFacts = FACTS) =>
   classifySumupCheckout(body, facts);
 
 describe("classifySumupCheckout", () => {
-  test("reads a paid checkout into the normalized shape", () => {
+  it("reads a paid checkout into the normalized shape", () => {
     expect(classify(wirePaid())).toEqual({
       resource: {
         amountMinor: 1000,
@@ -67,7 +67,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("reads a pending checkout with no attempts yet", () => {
+  it("reads a pending checkout with no attempts yet", () => {
     const read = classify(wirePending());
     expect(read).toEqual({
       resource: expect.objectContaining({
@@ -81,20 +81,20 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("allows failed attempts under a pending checkout", () => {
+  it("allows failed attempts under a pending checkout", () => {
     const failedAttempt = { ...WIRE_TXN, id: "txn_old", status: "FAILED" };
     const read = classify(wirePending({ transactions: [failedAttempt] }));
     expect(read).toEqual(expect.objectContaining({ status: "found" }));
   });
 
-  test("allows a charge landing under its own still-open checkout", () => {
+  it("allows a charge landing under its own still-open checkout", () => {
     // The one unrecorded child the boundary accepts: a charge under the same
     // pending checkout — the next fetch will read the checkout as paid.
     const read = classify(wirePending({ transactions: [WIRE_TXN] }));
     expect(read).toEqual(expect.objectContaining({ status: "found" }));
   });
 
-  test("reads a failed checkout with its failed attempt", () => {
+  it("reads a failed checkout with its failed attempt", () => {
     const failedTxn = { ...WIRE_TXN, status: "FAILED" };
     const read = classify(
       wirePending({ status: "FAILED", transactions: [failedTxn] }),
@@ -110,7 +110,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("reads an expired checkout like a failed one", () => {
+  it("reads an expired checkout like a failed one", () => {
     const read = classify(wirePending({ status: "EXPIRED" }));
     expect(read).toEqual({
       resource: expect.objectContaining({ status: "EXPIRED" }),
@@ -118,7 +118,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("carries unreadable money through for the boundary to refuse", () => {
+  it("carries unreadable money through for the boundary to refuse", () => {
     // Ownership is proven (id, merchant, named child agree), so malformed
     // money must not refuse the read: the session boundary turns it into a
     // refundable rejection, which is what returns the buyer's captured money.
@@ -130,7 +130,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("carries an amount finer than the currency through as unreadable", () => {
+  it("carries an amount finer than the currency through as unreadable", () => {
     const txn = { ...WIRE_TXN, amount: 10.001 };
     const read = classify(wirePaid({ amount: 10.001, transactions: [txn] }));
     expect(read).toEqual({
@@ -139,7 +139,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("reads precision by the checkout's own currency", () => {
+  it("reads precision by the checkout's own currency", () => {
     // 12.5 yen is finer than yen can hold, even though the site's GBP could
     // hold it: the charge's own currency decides its decimal places.
     const txn = { ...WIRE_TXN, amount: 12.5, currency: "JPY" };
@@ -152,7 +152,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("reads amounts with the site currency given a blank currency", () => {
+  it("reads amounts with the site currency given a blank currency", () => {
     // A blank code never reaches the conversion helpers (Intl throws on
     // one): the amount converts with the site's currency, and the carried
     // null code is for the boundary to refuse.
@@ -164,7 +164,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("reads a paid checkout that carries no amount", () => {
+  it("reads a paid checkout that carries no amount", () => {
     // Nothing to convert or precision-check; the null reaches the session
     // boundary, whose refusal is what sends the charge to the refund path.
     const txn = { ...WIRE_TXN, amount: undefined };
@@ -180,11 +180,11 @@ describe("classifySumupCheckout", () => {
     status: "invalid",
   });
 
-  test("refuses a body that is not a checkout at all", () => {
+  it("refuses a body that is not a checkout at all", () => {
     expect(classify("nonsense")).toEqual(invalid("malformed_response"));
   });
 
-  test("refuses a checkout with no usable reference", () => {
+  it("refuses a checkout with no usable reference", () => {
     expect(classify(wirePaid({ checkout_reference: " " }))).toEqual(
       invalid("malformed_response"),
     );
@@ -192,19 +192,19 @@ describe("classifySumupCheckout", () => {
     expect(classify(withoutReference)).toEqual(invalid("malformed_response"));
   });
 
-  test("refuses a checkout answering for a different id", () => {
+  it("refuses a checkout answering for a different id", () => {
     expect(classify(wirePaid({ id: "co_other" }))).toEqual(
       invalid("mismatched_id"),
     );
   });
 
-  test("refuses a checkout under another merchant", () => {
+  it("refuses a checkout under another merchant", () => {
     expect(classify(wirePaid({ merchant_code: "MC999" }))).toEqual(
       invalid("mismatched_account"),
     );
   });
 
-  test("refuses a status outside the documented lifecycle", () => {
+  it("refuses a status outside the documented lifecycle", () => {
     expect(classify(wirePaid({ status: "REFUNDED" }))).toEqual(
       invalid("unsupported_status"),
     );
@@ -212,32 +212,32 @@ describe("classifySumupCheckout", () => {
     expect(classify(withoutStatus)).toEqual(invalid("unsupported_status"));
   });
 
-  test("refuses a paid checkout that names no transaction", () => {
+  it("refuses a paid checkout that names no transaction", () => {
     const { transaction_id: _, ...unnamed } = wirePaid();
     expect(classify(unnamed)).toEqual(invalid("missing_documented_resource"));
   });
 
-  test("refuses a paid checkout whose named transaction is absent", () => {
+  it("refuses a paid checkout whose named transaction is absent", () => {
     expect(classify(wirePaid({ transactions: [] }))).toEqual(
       invalid("missing_documented_resource"),
     );
   });
 
-  test("refuses a second captured charge on a paid checkout", () => {
+  it("refuses a second captured charge on a paid checkout", () => {
     const second = { ...WIRE_TXN, id: "txn_2" };
     expect(classify(wirePaid({ transactions: [WIRE_TXN, second] }))).toEqual(
       invalid("unrecorded_child"),
     );
   });
 
-  test("refuses a successful charge that is not the named one", () => {
+  it("refuses a successful charge that is not the named one", () => {
     const other = { ...WIRE_TXN, id: "txn_other" };
     expect(classify(wirePaid({ transactions: [other] }))).toEqual(
       invalid("unrecorded_child"),
     );
   });
 
-  test("refuses a charge captured under another merchant", () => {
+  it("refuses a charge captured under another merchant", () => {
     const foreign = { ...WIRE_TXN, merchant_code: "MC999" };
     expect(classify(wirePaid({ transactions: [foreign] }))).toEqual(
       invalid("unrecorded_child"),
@@ -255,7 +255,7 @@ describe("classifySumupCheckout", () => {
     ["states no amount", { amount: undefined }],
     ["states no currency", { currency: undefined }],
   ] as const) {
-    test(`carries money to the refund path when the charge ${name}`, () => {
+    it(`carries money to the refund path when the charge ${name}`, () => {
       const txn = { ...WIRE_TXN, ...txnOverrides };
       expect(classify(wirePaid({ transactions: [txn] }))).toEqual({
         resource: expect.objectContaining({ amountMinor: null }),
@@ -267,7 +267,7 @@ describe("classifySumupCheckout", () => {
   // The clauses above forgive a checkout that states less than its charge
   // does, rather than reading silence as a dispute. Only the checkout's own
   // record prices the booking, so what each absence costs differs.
-  test("reads the money when only the charge names the currency", () => {
+  it("reads the money when only the charge names the currency", () => {
     const { currency: _, ...noCurrency } = wirePaid();
     // A site currency that holds no minor units at all, so the amount proves
     // which currency read it: 10 in yen, and 1000 had it read the pounds the
@@ -284,7 +284,7 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("cannot read the money when only the charge names the amount", () => {
+  it("cannot read the money when only the charge names the amount", () => {
     const { amount: _, ...noAmount } = wirePaid();
     expect(classify(noAmount)).toEqual({
       // The charge vouches for the checkout, but a booking is priced by the
@@ -294,13 +294,13 @@ describe("classifySumupCheckout", () => {
     });
   });
 
-  test("refuses a second successful charge on a pending checkout", () => {
+  it("refuses a second successful charge on a pending checkout", () => {
     const second = { ...WIRE_TXN, id: "txn_2" };
     const read = classify(wirePending({ transactions: [WIRE_TXN, second] }));
     expect(read).toEqual(invalid("unrecorded_child"));
   });
 
-  test("refuses a pending charge captured under another merchant", () => {
+  it("refuses a pending charge captured under another merchant", () => {
     // The pending allowance covers a charge under this checkout — a charge
     // under someone else's merchant is not that.
     const foreign = { ...WIRE_TXN, merchant_code: "MC999" };
@@ -308,7 +308,7 @@ describe("classifySumupCheckout", () => {
     expect(read).toEqual(invalid("unrecorded_child"));
   });
 
-  test("refuses captured money on a failed checkout", () => {
+  it("refuses captured money on a failed checkout", () => {
     // Decided behavior: a dead checkout showing captured money stops
     // automatic work — never booked, never silently acknowledged.
     const read = classify(
@@ -317,7 +317,7 @@ describe("classifySumupCheckout", () => {
     expect(read).toEqual(invalid("unrecorded_child"));
   });
 
-  test("refuses captured money on an expired checkout", () => {
+  it("refuses captured money on an expired checkout", () => {
     const read = classify(
       wirePending({ status: "EXPIRED", transactions: [WIRE_TXN] }),
     );

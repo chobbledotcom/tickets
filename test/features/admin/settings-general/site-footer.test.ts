@@ -1,7 +1,7 @@
 // Demo mode has no switch on the public surface, so this claim stays a direct
 // test. test/blackbox/settings-texts.test.ts covers the rest of the form.
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_PAGE_TEXT } from "#shared/demo/samples.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -14,7 +14,7 @@ const samplesShown = async (): Promise<string[]> => {
 };
 
 describeAdminSettings(() => {
-  test("demo mode saves sample text in place of the typed site footer", async () => {
+  it("demo mode saves sample text in place of the typed site footer", async () => {
     expect(await samplesShown()).toEqual([]);
     setDemoModeForTest(true);
     const { response } = await adminFormPost("/admin/settings/site-footer", {

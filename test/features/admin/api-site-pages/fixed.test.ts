@@ -5,7 +5,7 @@
 // field refusals in api-site-pages-input.test.ts, and the form-side parity
 // pins in test/features/admin/parity/site-pages.test.ts.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -18,7 +18,7 @@ import { settingsAsStored } from "#test-utils/settings.ts";
 
 describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
   describe("the fixed pages (home, contact, terms)", () => {
-    test("reads the home page content the settings store", async () => {
+    it("reads the home page content the settings store", async () => {
       await settings.update.homepageText("Welcome to the hut.");
       await assertJson(
         apiRequest("/api/admin/site-pages/home"),
@@ -32,7 +32,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       );
     });
 
-    test("reads the contact page content the settings store", async () => {
+    it("reads the contact page content the settings store", async () => {
       await settings.update.contactPageText("Write to us.");
       await assertJson(
         apiRequest("/api/admin/site-pages/contact"),
@@ -46,7 +46,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       );
     });
 
-    test("reads the terms page content the settings store", async () => {
+    it("reads the terms page content the settings store", async () => {
       await settings.update.terms("No refunds after booking.");
       await assertJson(
         apiRequest("/api/admin/site-pages/terms"),
@@ -60,7 +60,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       );
     });
 
-    test("updates the home page content through the settings writer", async () => {
+    it("updates the home page content through the settings writer", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/home", {
           body: { content: "New home text" },
@@ -76,7 +76,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(await wasActivityLogged("Page 'home' updated")).toBe(true);
     });
 
-    test("updates the contact page content", async () => {
+    it("updates the contact page content", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/contact", {
           body: { content: "Email us." },
@@ -88,7 +88,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(settings.contactPageText).toBe("Email us.");
     });
 
-    test("updates the terms page content", async () => {
+    it("updates the terms page content", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/terms", {
           body: { content: "Agree to the rules." },
@@ -100,7 +100,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(settings.terms).toBe("Agree to the rules.");
     });
 
-    test("keeps the stored content when the update body is silent", async () => {
+    it("keeps the stored content when the update body is silent", async () => {
       await settings.update.homepageText("Existing text");
       await assertJson(
         apiRequest("/api/admin/site-pages/home", { body: {}, method: "PUT" }),
@@ -113,7 +113,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(settings.homepageText).toBe("Existing text");
     });
 
-    test("refuses to create a fixed page", async () => {
+    it("refuses to create a fixed page", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/home", {
           body: { content: "A new home" },
@@ -126,7 +126,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       );
     });
 
-    test("refuses to delete a fixed page", async () => {
+    it("refuses to delete a fixed page", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/home", {
           body: { confirm_identifier: "home" },
@@ -139,7 +139,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       );
     });
 
-    test("refuses to hide a fixed page", async () => {
+    it("refuses to hide a fixed page", async () => {
       await settings.update.homepageText("Existing");
       await assertJson(
         apiRequest("/api/admin/site-pages/home", {
@@ -155,7 +155,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(settings.homepageText).toBe("Existing");
     });
 
-    test("refuses a fixed-page field the page does not carry", async () => {
+    it("refuses a fixed-page field the page does not carry", async () => {
       await settings.update.homepageText("Existing");
       await assertJson(
         apiRequest("/api/admin/site-pages/home", {
@@ -171,7 +171,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(settings.homepageText).toBe("Existing");
     });
 
-    test("refuses every content-page write field except content", async () => {
+    it("refuses every content-page write field except content", async () => {
       // The cases come from the declared update body. A field the schema
       // gains must get the refusal here, or this test fails.
       for (const field of Object.keys(
@@ -191,7 +191,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       }
     });
 
-    test("keeps stored text past the cap when the update body is silent", async () => {
+    it("keeps stored text past the cap when the update body is silent", async () => {
       // The terms editor stores text with no length cap, so the stored terms
       // can be longer than the cap a supplied value must meet. A silent body
       // keeps that stored text. The cap check applies to a supplied value
@@ -209,7 +209,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       expect(settings.terms).toBe(stored);
     });
 
-    test("refuses a non-string content value with the field message", async () => {
+    it("refuses a non-string content value with the field message", async () => {
       await assertJson(
         apiRequest("/api/admin/site-pages/home", {
           body: { content: 5 },
@@ -222,7 +222,7 @@ describeWithSitePages("Admin API - Site pages fixed", { db: true }, () => {
       );
     });
 
-    test("refuses fixed-page content past the textarea cap", async () => {
+    it("refuses fixed-page content past the textarea cap", async () => {
       await settings.update.homepageText("Existing");
       const response = await apiRequest("/api/admin/site-pages/home", {
         body: { content: "x".repeat(MAX_TEXTAREA_LENGTH + 1) },

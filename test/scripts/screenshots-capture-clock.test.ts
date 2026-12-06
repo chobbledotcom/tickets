@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { installLayerCaptureClock } from "#scripts/screenshots/capture.ts";
 import { createGlobalStash } from "#test-utils/happy-dom.ts";
 
@@ -8,7 +8,7 @@ const globals = createGlobalStash();
 describe("installLayerCaptureClock", () => {
   afterEach(() => globals.restore());
 
-  test("holds page callbacks while layer captures are frozen", async () => {
+  it("holds page callbacks while layer captures are frozen", async () => {
     let intervalCallback: unknown;
     let timeoutCallback: unknown;
     let frameCallback: unknown;
@@ -100,7 +100,7 @@ describe("installLayerCaptureClock", () => {
     expect(frameTime).toBe(50);
   });
 
-  test("fails when the browser has no animation frame method", async () => {
+  it("fails when the browser has no animation frame method", async () => {
     globals.set("requestAnimationFrame", undefined);
     const page = {
       addInitScript: (script: () => void) => Promise.resolve(script()),

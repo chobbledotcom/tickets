@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
@@ -69,7 +69,7 @@ const statusAs = async (path: string, cookie: string): Promise<number> =>
   ).status;
 
 describeWithEnv("the scanner class's doors", { db: true }, () => {
-  test("tells a scanner there are no doors yet on an empty site", async () => {
+  it("tells a scanner there are no doors yet on an empty site", async () => {
     const { cookie } = await createTestScannerSession();
 
     const response = await getAs("/admin/scanner", cookie);
@@ -78,7 +78,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     assertStringIncludes(body, t("admin.scanner.doors_empty"));
   });
 
-  test("lists every listing door and group door on the doors page", async () => {
+  it("lists every listing door and group door on the doors page", async () => {
     const { cookie } = await createTestScannerSession();
     await createTestListing({ maxAttendees: 10, name: "Ceilidh" });
     await createTestListing({
@@ -97,7 +97,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     assert(!body.includes("Merch Stand"));
   });
 
-  test("orders the doors by name", async () => {
+  it("orders the doors by name", async () => {
     const { cookie } = await createTestScannerSession();
     await createTestListing({ maxAttendees: 10, name: "Zumba" });
     await createTestListing({ maxAttendees: 10, name: "Archery" });
@@ -111,7 +111,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     );
   });
 
-  test("opens the listing scanner page for a scanner login", async () => {
+  it("opens the listing scanner page for a scanner login", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "Quiz" });
     const attendee = await bookTestAttendee(
       [listing.id],
@@ -138,7 +138,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     assert(!body.includes(attendee.ticket_token));
   });
 
-  test("answers 404 for a no-check-in listing's door and refuses its scan", async () => {
+  it("answers 404 for a no-check-in listing's door and refuses its scan", async () => {
     const { attendee, listing, token } = await createTestAttendeeWithToken(
       "Ida",
       "ida@example.com",
@@ -165,7 +165,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 0 }]);
   });
 
-  test("opens the group scanner page for a scanner login", async () => {
+  it("opens the group scanner page for a scanner login", async () => {
     const { group } = await groupDoor(1);
     const { cookie } = await createTestScannerSession();
 
@@ -173,7 +173,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     expect(response.status).toBe(200);
   });
 
-  test("checks a ticket in through the listing door as a scanner", async () => {
+  it("checks a ticket in through the listing door as a scanner", async () => {
     const { attendee, listing, token } = await createTestAttendeeWithToken(
       "Ann",
       "ann@example.com",
@@ -194,7 +194,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 1 }]);
   });
 
-  test("checks a member ticket in through the group door as a scanner", async () => {
+  it("checks a member ticket in through the group door as a scanner", async () => {
     const { group, members } = await groupDoor(1);
     const { ticket_token } = await createMultiBookingAttendee(
       "Pat",
@@ -213,7 +213,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     expect(json.status).toBe("checked_in");
   });
 
-  test("counts one check-in the same online and offline when days and listings disagree", async () => {
+  it("counts one check-in the same online and offline when days and listings disagree", async () => {
     const { group, members } = await groupDoor(2, {
       bookableDays: allDays,
       listingType: "daily",
@@ -239,7 +239,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     expect(found!.quantity).toBe(3);
   });
 
-  test("names the same-named picks apart by their day and listing on a group door", async () => {
+  it("names the same-named picks apart by their day and listing on a group door", async () => {
     const { group, members } = await groupDoor(
       2,
       {
@@ -289,7 +289,7 @@ describeWithEnv("the scanner class's doors", { db: true }, () => {
     expect(found).toHaveLength(2);
   });
 
-  test("an editor and an agent are refused every door and every scan", async () => {
+  it("an editor and an agent are refused every door and every scan", async () => {
     const { attendee, listing, token } = await createTestAttendeeWithToken(
       "Turned Away",
       "turnedaway@example.com",

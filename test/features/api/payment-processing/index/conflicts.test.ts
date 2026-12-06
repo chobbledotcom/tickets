@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
 import {
   formatPaymentError,
@@ -17,7 +17,7 @@ const failure = (refunded?: boolean) => ({
   success: false as const,
 });
 
-test("formats the action that matches the refund outcome", () => {
+it("formats the action that matches the refund outcome", () => {
   expect(formatPaymentError(failure(true))).toBe(
     "Booking failed. Your payment has been automatically refunded.",
   );
@@ -31,7 +31,7 @@ describeWithEnv(
   "payment processing reservation conflicts",
   { db: true },
   () => {
-    test("reports a fresh reservation as still processing", async () => {
+    it("reports a fresh reservation as still processing", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         unitPrice: 500,
@@ -51,7 +51,7 @@ describeWithEnv(
       });
     });
 
-    test("returns the attendee and stored token for a finalized reservation", async () => {
+    it("returns the attendee and stored token for a finalized reservation", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         unitPrice: 500,
@@ -84,7 +84,7 @@ describeWithEnv(
       });
     });
 
-    test("replays a stored terminal failure without processing again", async () => {
+    it("replays a stored terminal failure without processing again", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         unitPrice: 500,

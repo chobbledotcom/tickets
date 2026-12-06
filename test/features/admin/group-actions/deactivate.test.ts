@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlash, expectStatus } from "#test-utils/assertions.ts";
@@ -41,7 +41,7 @@ describeWithEnv("Group actions — deactivate", { db: true }, () => {
         adminGet("/admin/groups/999999/deactivate"),
     });
 
-    test("renders the confirmation form with singular listing count", async () => {
+    it("renders the confirmation form with singular listing count", async () => {
       const { group } = await createGroupWithListings("Solo Deact", ["Only"]);
 
       const html = await getDeactivateForm(group.id);
@@ -50,7 +50,7 @@ describeWithEnv("Group actions — deactivate", { db: true }, () => {
       assert(!html.includes("deactivate 1 active listings"));
     });
 
-    test("renders the confirmation form with plural listing count", async () => {
+    it("renders the confirmation form with plural listing count", async () => {
       const { group } = await createGroupWithListings("Multi Deact", [
         "A",
         "B",
@@ -63,7 +63,7 @@ describeWithEnv("Group actions — deactivate", { db: true }, () => {
   });
 
   describe("POST /admin/groups/:id/deactivate", () => {
-    test("deactivates every listing in the group and redirects to the group page on success", async () => {
+    it("deactivates every listing in the group and redirects to the group page on success", async () => {
       // Pins the success branch for the coverage gate: `setGroupListingsActive`
       // runs, the 302 redirect to the group page is returned, and every member
       // is inactive.
@@ -89,7 +89,7 @@ describeWithEnv("Group actions — deactivate", { db: true }, () => {
       }
     });
 
-    test("rejects deactivating a group that holds the only rescuing page of a child add-on, leaving every listing active", async () => {
+    it("rejects deactivating a group that holds the only rescuing page of a child add-on, leaving every listing active", async () => {
       // Pins the orphan-prevention guard: a child-scoped opt-in add-on is
       // reachable only via a rescuing page in the group, so a bulk deactivate
       // would orphan it. The guard must block the whole batch before any UPDATE.

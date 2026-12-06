@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import {
   createTestDbWithSetup,
   rawListingRange,
@@ -26,14 +26,14 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("books one attendee onto every listing given", async () => {
+    it("books one attendee onto every listing given", async () => {
       const a = await createTestListing({ maxAttendees: 10 });
       const b = await createTestListing({ maxAttendees: 10, name: "B" });
       const attendee = await bookTestAttendee([a.id, b.id], "Multi");
       expect(attendee.id).toBeGreaterThan(0);
     });
 
-    test("rolls back the partial booking and fails loudly when a listing can't take it", async () => {
+    it("rolls back the partial booking and fails loudly when a listing can't take it", async () => {
       const open = await createTestListing({ maxAttendees: 10 });
       const full = await createTestListing({ maxAttendees: 1, name: "Full" });
       await bookTestAttendee([full.id], "Filler"); // uses the only spot
@@ -69,7 +69,7 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("creates an listing with thankYouUrl override", async () => {
+    it("creates an listing with thankYouUrl override", async () => {
       const listing = await createTestListing({
         thankYouUrl: "https://custom.example.com/done",
       });
@@ -77,14 +77,14 @@ describe("test-utils — listing & attendee factories", () => {
       expect(listing.slug).toMatch(/^[0-9a-h]{5}$/);
     });
 
-    test("creates an listing with default settings", async () => {
+    it("creates an listing with default settings", async () => {
       const listing = await createTestListing();
       expect(listing.id).toBeGreaterThan(0);
       expect(listing.maxAttendees).toBe(100);
       expect(listing.active).toBe(true);
     });
 
-    test("creates an listing with maxPrice", async () => {
+    it("creates an listing with maxPrice", async () => {
       const listing = await createTestListing({ maxPrice: 5000 });
       expect(listing.maxPrice).toBe(5000);
     });
@@ -95,7 +95,7 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("updates listing fields via the REST API", async () => {
+    it("updates listing fields via the REST API", async () => {
       const listing = await createTestListing();
       const updated = await updateTestListing(listing.id, {
         maxAttendees: 200,
@@ -109,13 +109,13 @@ describe("test-utils — listing & attendee factories", () => {
       expect(updated.thankYouUrl).toBe("https://thanks.example.com");
     });
 
-    test("throws when listing does not exist", async () => {
+    it("throws when listing does not exist", async () => {
       await expect(
         updateTestListing(99999, { maxAttendees: 50 }),
       ).rejects.toThrow("Listing not found: 99999");
     });
 
-    test("preserves existing values when updates are partial", async () => {
+    it("preserves existing values when updates are partial", async () => {
       const listing = await createTestListing({
         thankYouUrl: "https://original.example.com",
       });
@@ -126,7 +126,7 @@ describe("test-utils — listing & attendee factories", () => {
       expect(updated.thankYouUrl).toBe("https://original.example.com");
     });
 
-    test("clears fields when set to zero/empty", async () => {
+    it("clears fields when set to zero/empty", async () => {
       const listing = await createTestListing({
         unitPrice: 1000,
         webhookUrl: "https://hook.example.com",
@@ -139,13 +139,13 @@ describe("test-utils — listing & attendee factories", () => {
       expect(updated.webhookUrl).toBe("");
     });
 
-    test("updates max_price when explicitly set", async () => {
+    it("updates max_price when explicitly set", async () => {
       const listing = await createTestListing();
       const updated = await updateTestListing(listing.id, { maxPrice: 7500 });
       expect(updated.maxPrice).toBe(7500);
     });
 
-    test("preserves existing max_price when not specified in update", async () => {
+    it("preserves existing max_price when not specified in update", async () => {
       const listing = await createTestListing({ maxPrice: 3000 });
       const updated = await updateTestListing(listing.id, { maxAttendees: 50 });
       expect(updated.maxPrice).toBe(3000);
@@ -157,13 +157,13 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("throws when listing does not exist", async () => {
+    it("throws when listing does not exist", async () => {
       await expect(deactivateTestListing(99999)).rejects.toThrow(
         "Listing not found: 99999",
       );
     });
 
-    test("deactivates an existing listing", async () => {
+    it("deactivates an existing listing", async () => {
       const listing = await createTestListing();
       expect(listing.active).toBe(true);
       await deactivateTestListing(listing.id);
@@ -178,7 +178,7 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("creates an attendee via the public ticket form", async () => {
+    it("creates an attendee via the public ticket form", async () => {
       const listing = await createTestListing();
       const attendee = await createTestAttendee(
         listing.id,
@@ -191,7 +191,7 @@ describe("test-utils — listing & attendee factories", () => {
       expect(attendee.quantity).toBe(1);
     });
 
-    test("creates an attendee with custom quantity", async () => {
+    it("creates an attendee with custom quantity", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         maxQuantity: 5,
@@ -212,7 +212,7 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("books one person onto an existing listing", async () => {
+    it("books one person onto an existing listing", async () => {
       const listing = await createTestListing();
       const attendee = await createAttendeeOn(
         listing,
@@ -229,7 +229,7 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("creates an attendee directly and returns plaintext token", async () => {
+    it("creates an attendee directly and returns plaintext token", async () => {
       const { createTestAttendeeDirect } = await import(
         "#test-utils/db-helpers/attendees.ts"
       );
@@ -245,7 +245,7 @@ describe("test-utils — listing & attendee factories", () => {
       expect(token).toMatch(/^\S+$/);
     });
 
-    test("throws error when capacity is exceeded", async () => {
+    it("throws error when capacity is exceeded", async () => {
       const { createTestAttendeeDirect } = await import(
         "#test-utils/db-helpers/attendees.ts"
       );
@@ -266,7 +266,7 @@ describe("test-utils — listing & attendee factories", () => {
       await createTestDbWithSetup();
     });
 
-    test("returns start_at/end_at/quantity for the first booking", async () => {
+    it("returns start_at/end_at/quantity for the first booking", async () => {
       const { createDailyTestListing } = await import(
         "#test-utils/db-helpers/listings.ts"
       );
@@ -286,7 +286,7 @@ describe("test-utils — listing & attendee factories", () => {
       expect(range!.quantity).toBe(3);
     });
 
-    test("returns null when no bookings exist for the listing", async () => {
+    it("returns null when no bookings exist for the listing", async () => {
       const listing = await createTestListing();
       expect(await rawListingRange(listing.id)).toBeNull();
     });

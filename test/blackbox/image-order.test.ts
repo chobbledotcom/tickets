@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
@@ -62,7 +62,7 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
   afterEach(() => dom.cleanup());
 
   for (const kind of ["listing", "group"] as const) {
-    test(`a ${kind}'s up arrow moves an image before the one above`, async () => {
+    it(`a ${kind}'s up arrow moves an image before the one above`, async () => {
       const record = await withImages(kind);
       const [a, b, c] = record.images;
 
@@ -76,7 +76,7 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
       ]);
     });
 
-    test(`a ${kind}'s drop moves an image several places`, async () => {
+    it(`a ${kind}'s drop moves an image several places`, async () => {
       const record = await withImages(kind);
       const [a, b, c] = record.images;
 
@@ -90,7 +90,7 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
     });
   }
 
-  test("a drop on the left half of a card puts the image before it in the form, and posts nothing", async () => {
+  it("a drop on the left half of a card puts the image before it in the form, and posts nothing", async () => {
     const record = await withImages("listing");
     const [a, b, c] = record.images;
     const page = openSortablePage(
@@ -119,7 +119,7 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
     }).toEqual({ moves: 1, sent: [], shown: [c, a, b] });
   });
 
-  test("a drop on the right half of a card puts the image after it", async () => {
+  it("a drop on the right half of a card puts the image after it", async () => {
     const record = await withImages("listing");
     const [a, b, c] = record.images;
     const page = openSortablePage(
@@ -133,7 +133,7 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
     expect(shownIds(page.document.body.innerHTML)).toEqual([b, c, a]);
   });
 
-  test("the listing's cards are a sortable grid inside the Images form", async () => {
+  it("the listing's cards are a sortable grid inside the Images form", async () => {
     const record = await withImages("listing");
 
     const html = (await record.app.get(record.tab)).html;

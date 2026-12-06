@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { WithheldRefund } from "#payment/admit-refund.ts";
 import { reportWithheldRefund } from "#shared/payment-review.ts";
 import { initSentry } from "#shared/sentry.ts";
@@ -21,7 +21,7 @@ const where = {
 describe("reporting a withheld refund", () => {
   const errors = setupErrorSpy();
 
-  test("a disagreement an owner must resolve is reported without a reference", () => {
+  it("a disagreement an owner must resolve is reported without a reference", () => {
     reportWithheldRefund(
       { issue: { kind: "partial_refund" }, kind: "refused" },
       where,
@@ -38,7 +38,7 @@ describe("reporting a withheld refund", () => {
     );
   });
 
-  test("keeps the raw reference out of Sentry and preserves typed ids", async () => {
+  it("keeps the raw reference out of Sentry and preserves typed ids", async () => {
     using _env = withEnv({
       NTFY_URL: undefined,
       SENTRY_URL: "https://abc123@bugs.example.test/2",
@@ -63,7 +63,7 @@ describe("reporting a withheld refund", () => {
     }
   });
 
-  test("names the conflict it found, not just that there was one", () => {
+  it("names the conflict it found, not just that there was one", () => {
     reportWithheldRefund(
       { issue: { kind: "refund_exceeds_capture" }, kind: "refused" },
       where,
@@ -84,7 +84,7 @@ describe("reporting a withheld refund", () => {
   ];
 
   for (const admission of ordinary) {
-    test(`${admission.kind} is an answer, not an incident`, () => {
+    it(`${admission.kind} is an answer, not an incident`, () => {
       reportWithheldRefund(admission, where);
 
       // These happen in normal running — money already back, a refund still
@@ -98,7 +98,7 @@ describe("reporting a withheld refund", () => {
     { status: "missing" },
     { reason: "malformed_response", status: "invalid" },
   ] as const) {
-    test(`${read.status} provider evidence is an incident`, () => {
+    it(`${read.status} provider evidence is an incident`, () => {
       reportWithheldRefund({ kind: "read_failed", read }, where);
 
       expect(errors.calls).toHaveLength(1);

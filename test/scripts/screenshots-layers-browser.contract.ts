@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser, Page } from "playwright";
 import sharp from "sharp";
 import { capturePreparedLayers } from "#scripts/screenshots/capture.ts";
@@ -37,7 +37,7 @@ describe("screenshot layer browser contracts", () => {
     await browser.close();
   });
 
-  test("keeps SVG control icons in the controls layer", async () => {
+  it("keeps SVG control icons in the controls layer", async () => {
     await withPage(
       browser,
       '<button style="color: rgb(0, 0, 255)"><svg style="fill: currentColor"><use href="#save"></use></svg><span>Save</span></button>',
@@ -52,7 +52,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps generated control labels out of the controls layer", async () => {
+  it("keeps generated control labels out of the controls layer", async () => {
     await withPage(
       browser,
       '<style>button::after { color: rgb(255, 0, 0); content: "3"; }</style><button>Cart</button>',
@@ -73,7 +73,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps selection highlights out of the controls layer", async () => {
+  it("keeps selection highlights out of the controls layer", async () => {
     await withPage(
       browser,
       `<style>input::selection { background: rgb(255, 255, 0); color: rgb(0, 0, 255); }</style>
@@ -105,7 +105,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps nested generated control labels out of the controls layer", async () => {
+  it("keeps nested generated control labels out of the controls layer", async () => {
     await withPage(
       browser,
       `<style>
@@ -128,7 +128,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps foreignObject labels in the text layer", async () => {
+  it("keeps foreignObject labels in the text layer", async () => {
     await withPage(
       browser,
       '<svg><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">Label</div></foreignObject></svg>',
@@ -143,7 +143,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps embedded documents out of the text layer", async () => {
+  it("keeps embedded documents out of the text layer", async () => {
     await withPage(
       browser,
       '<iframe srcdoc="<p>Embedded words</p>"></iframe>',
@@ -158,7 +158,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("puts disabled btn spans in the controls layer", async () => {
+  it("puts disabled btn spans in the controls layer", async () => {
     await withPage(
       browser,
       '<span class="btn btn--disabled">Unavailable</span>',
@@ -173,7 +173,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("applies layer masks without bypassing page CSP", async () => {
+  it("applies layer masks without bypassing page CSP", async () => {
     await withPage(
       browser,
       `<meta http-equiv="Content-Security-Policy" content="style-src 'self'">
@@ -189,7 +189,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("puts label-backed and disclosure widgets in the controls layer", async () => {
+  it("puts label-backed and disclosure widgets in the controls layer", async () => {
     await withPage(
       browser,
       `<label class="order-card"><input type="checkbox">Ticket</label>
@@ -208,7 +208,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("puts combobox options in the controls layer", async () => {
+  it("puts combobox options in the controls layer", async () => {
     await withPage(
       browser,
       '<div role="option">Matching attendee</div>',
@@ -223,7 +223,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("preserves native control geometry in the text layer", async () => {
+  it("preserves native control geometry in the text layer", async () => {
     await withPage(
       browser,
       '<label><input id="check" type="checkbox"><span>Remember me</span></label>',
@@ -252,7 +252,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps modal backdrops out of the text layer", async () => {
+  it("keeps modal backdrops out of the text layer", async () => {
     await withPage(
       browser,
       "<style>dialog::backdrop { background: rgb(1, 2, 3); }</style><dialog>Words</dialog>",
@@ -282,7 +282,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("keeps date picker indicator pixels out of the text layer", async () => {
+  it("keeps date picker indicator pixels out of the text layer", async () => {
     await withPage(
       browser,
       `<style>
@@ -303,7 +303,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("preserves imports in screenshot CSS", async () => {
+  it("preserves imports in screenshot CSS", async () => {
     await withPage(browser, "<p>Imported</p>", async (page) => {
       await expectScreenshotStyle(
         page,
@@ -313,7 +313,7 @@ describe("screenshot layer browser contracts", () => {
     });
   });
 
-  test("adds screenshot CSS on a page with a URL fragment", async () => {
+  it("adds screenshot CSS on a page with a URL fragment", async () => {
     await withPage(browser, "<p>Styled</p>", async (page) => {
       await page.goto(`${page.url()}#terms`);
 
@@ -325,7 +325,7 @@ describe("screenshot layer browser contracts", () => {
     });
   });
 
-  test("layer masks outrank existing important cascade layers", async () => {
+  it("layer masks outrank existing important cascade layers", async () => {
     await withPage(
       browser,
       `<style>@layer __screenshot_layer__; @layer components {
@@ -345,7 +345,7 @@ describe("screenshot layer browser contracts", () => {
     );
   });
 
-  test("recombines an opacity group exactly", async () => {
+  it("recombines an opacity group exactly", async () => {
     await withPage(
       browser,
       `<style>

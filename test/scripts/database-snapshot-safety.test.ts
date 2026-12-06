@@ -1,7 +1,7 @@
 import type { Config } from "@libsql/client";
 import { expect } from "@std/expect";
 import { fromFileUrl, join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   createDatabaseSnapshot,
@@ -89,7 +89,7 @@ const assertAbortedSnapshot = async (
 };
 
 describe("database snapshot safety", () => {
-  test("stops a source sync when its signal is aborted", () =>
+  it("stops a source sync when its signal is aborted", () =>
     withTempDir(async (dir) => {
       const controller = new AbortController();
       const interruption = new Error("snapshot interrupted");
@@ -122,7 +122,7 @@ describe("database snapshot safety", () => {
       );
     }));
 
-  test("stops verification when its signal is aborted", () =>
+  it("stops verification when its signal is aborted", () =>
     withTempDir(async (dir) => {
       const controller = new AbortController();
       const interruption = new Error("verification interrupted");
@@ -167,7 +167,7 @@ describe("database snapshot safety", () => {
       );
     }));
 
-  test("refuses an existing output before syncing", () =>
+  it("refuses an existing output before syncing", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       await Deno.writeTextFile(outputPath, "keep me");
@@ -186,7 +186,7 @@ describe("database snapshot safety", () => {
       expect(clientCreated).toBe(false);
     }));
 
-  test("refuses existing SQLite sidecars before syncing", () =>
+  it("refuses existing SQLite sidecars before syncing", () =>
     withTempDir(async (dir) => {
       for (const suffix of ["-wal", "-shm"]) {
         const outputPath = join(dir, `snapshot${suffix}.sqlite`);
@@ -208,7 +208,7 @@ describe("database snapshot safety", () => {
       }
     }));
 
-  test("rejects a missing output directory before syncing", () =>
+  it("rejects a missing output directory before syncing", () =>
     withTempDir(async (dir) => {
       const parentPath = join(dir, "missing");
       await expect(
@@ -219,7 +219,7 @@ describe("database snapshot safety", () => {
       ).rejects.toThrow(`Output directory does not exist: ${parentPath}`);
     }));
 
-  test("rejects an output parent that is not a directory", () =>
+  it("rejects an output parent that is not a directory", () =>
     withTempDir(async (dir) => {
       const parentPath = join(dir, "file");
       await Deno.writeTextFile(parentPath, "not a directory");
@@ -231,7 +231,7 @@ describe("database snapshot safety", () => {
       ).rejects.toThrow(`Output directory is not a directory: ${parentPath}`);
     }));
 
-  test("surfaces output directory read errors", () =>
+  it("surfaces output directory read errors", () =>
     withTempDir(async (dir) => {
       const readError = new Deno.errors.PermissionDenied("blocked");
       using _stat = stub(Deno, "stat", () => Promise.reject(readError));
@@ -243,7 +243,7 @@ describe("database snapshot safety", () => {
       ).rejects.toBe(readError);
     }));
 
-  test("does not overwrite an output created while syncing", () =>
+  it("does not overwrite an output created while syncing", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const factory = fakeDatabaseFactory(
@@ -263,7 +263,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual(["snapshot.sqlite"]);
     }));
 
-  test("does not publish beside a sidecar created while syncing", () =>
+  it("does not publish beside a sidecar created while syncing", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const sidecarPath = `${outputPath}-wal`;
@@ -284,7 +284,7 @@ describe("database snapshot safety", () => {
       expect(await pathExists(outputPath)).toBe(false);
     }));
 
-  test("does not overwrite an output created during atomic publication", () =>
+  it("does not overwrite an output created during atomic publication", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const factory = fakeDatabaseFactory(
@@ -306,7 +306,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual(["snapshot.sqlite"]);
     }));
 
-  test("closes the replica and cleans temporary files when sync fails", () =>
+  it("closes the replica and cleans temporary files when sync fails", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const syncError = new Error("sync failed");
@@ -330,7 +330,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual([]);
     }));
 
-  test("rejects a busy WAL checkpoint and cleans temporary files", () =>
+  it("rejects a busy WAL checkpoint and cleans temporary files", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const factory = fakeDatabaseFactory(
@@ -344,7 +344,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual([]);
     }));
 
-  test("rejects an invalid integrity result and cleans temporary files", () =>
+  it("rejects an invalid integrity result and cleans temporary files", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const factory = fakeDatabaseFactory(
@@ -358,7 +358,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual([]);
     }));
 
-  test("rejects WAL frames left after checkpoint and cleans temporary files", () =>
+  it("rejects WAL frames left after checkpoint and cleans temporary files", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const factory = fakeDatabaseFactory(
@@ -374,7 +374,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual([]);
     }));
 
-  test("surfaces atomic publication errors and cleans temporary files", () =>
+  it("surfaces atomic publication errors and cleans temporary files", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const linkError = new Deno.errors.PermissionDenied("links blocked");
@@ -391,7 +391,7 @@ describe("database snapshot safety", () => {
       expect(await directoryNames(dir)).toEqual([]);
     }));
 
-  test("publishes the snapshot with owner-only permissions", () =>
+  it("publishes the snapshot with owner-only permissions", () =>
     withTempDir(async (dir) => {
       const outputPath = join(dir, "snapshot.sqlite");
       const factory = fakeDatabaseFactory(
@@ -406,7 +406,7 @@ describe("database snapshot safety", () => {
       expect(mode & 0o777).toBe(0o600);
     }));
 
-  test("reports each snapshot stage in order", () =>
+  it("reports each snapshot stage in order", () =>
     withTempDir(async (dir) => {
       const progress: string[] = [];
       const factory = fakeDatabaseFactory(

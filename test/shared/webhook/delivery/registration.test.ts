@@ -5,7 +5,7 @@
 
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   logAndNotifyRegistration,
   sendRegistrationWebhooks,
@@ -34,7 +34,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
   const fetchSpy = stubWebhookFetch();
 
-  test("sends to all unique webhook URLs", async () => {
+  it("sends to all unique webhook URLs", async () => {
     const entries = [
       makeTestEntry({ id: 1, webhookUrl: "https://hook-a.com" }),
       makeTestEntry({ id: 2, webhookUrl: "https://hook-b.com" }),
@@ -49,7 +49,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(await activityMessages()).toEqual([]);
   });
 
-  test("deduplicates identical webhook URLs", async () => {
+  it("deduplicates identical webhook URLs", async () => {
     const entries = [
       makeTestEntry({ id: 1, webhookUrl: "https://same-hook.com" }),
       makeTestEntry({ id: 2, webhookUrl: "https://same-hook.com" }),
@@ -60,7 +60,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(1);
   });
 
-  test("skips entries with empty webhook URLs", async () => {
+  it("skips entries with empty webhook URLs", async () => {
     const entries = [
       makeTestEntry({ id: 1, webhookUrl: "" }),
       makeTestEntry({ id: 2, webhookUrl: "https://hook.com" }),
@@ -73,7 +73,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(url).toBe("https://hook.com");
   });
 
-  test("does nothing when all webhook URLs are empty", async () => {
+  it("does nothing when all webhook URLs are empty", async () => {
     await sendRegistrationWebhooks(
       [makeTestEntry({ webhookUrl: "" })],
       "GBP",
@@ -83,7 +83,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(0);
   });
 
-  test("loads package overrides for a package booking's webhook", async () => {
+  it("loads package overrides for a package booking's webhook", async () => {
     // A package member (package_group_id > 0) drives the override load; with no
     // override row for the member, its unit_price falls back to the base price.
     const entries = [
@@ -99,7 +99,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(fetchSpy.firstBody().tickets[0]!.unit_price).toBe(900);
   });
 
-  test("reports how the booking was made", async () => {
+  it("reports how the booking was made", async () => {
     const entries = [makeTestEntry({ id: 1, webhookUrl: "https://hook.com" })];
 
     await sendRegistrationWebhooks(entries, "GBP", "admin");
@@ -107,7 +107,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(fetchSpy.firstBody().source).toBe("admin");
   });
 
-  test("accepts 16 distinct webhook URLs", async () => {
+  it("accepts 16 distinct webhook URLs", async () => {
     const entries = Array.from({ length: 16 }, (_, index) =>
       makeTestEntry({ id: index + 1, webhookUrl: `https://hook-${index}.com` }),
     );
@@ -117,7 +117,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(16);
   });
 
-  test("refuses 17 distinct webhook URLs before fetching", async () => {
+  it("refuses 17 distinct webhook URLs before fetching", async () => {
     const entries = Array.from({ length: 17 }, (_, index) =>
       makeTestEntry({ id: index + 1, webhookUrl: `https://hook-${index}.com` }),
     );
@@ -129,7 +129,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
     expect(await activityMessages()).toEqual([]);
   });
 
-  test("records one value-free activity for all failed deliveries", async () => {
+  it("records one value-free activity for all failed deliveries", async () => {
     const sentinels = {
       attendee: "PRIVATE-ATTENDEE-VALUE",
       body: "PRIVATE-BODY-VALUE",
@@ -164,7 +164,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
   });
 
   for (const count of [1, 2, 16]) {
-    test(`records exactly one failure activity for ${count} refused webhook sends`, async () => {
+    it(`records exactly one failure activity for ${count} refused webhook sends`, async () => {
       fetchSpy.reply(() => new Response("refused", { status: 503 }));
       const entries = Array.from({ length: count }, (_, index) =>
         makeTestEntry({
@@ -189,7 +189,7 @@ describeWithEnv("sendRegistrationWebhooks", { db: true }, () => {
 describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
   const fetchSpy = stubWebhookFetch();
 
-  test("sends webhook when listing has webhook_url", async () => {
+  it("sends webhook when listing has webhook_url", async () => {
     const dbListing = await createTestListing({
       webhookUrl: "https://example.com/hook",
     });
@@ -218,7 +218,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     ).toHaveLength(0);
   });
 
-  test("does not send webhook when listing has no webhook_url", async () => {
+  it("does not send webhook when listing has no webhook_url", async () => {
     const dbListing = await createTestListing();
     const listing = makeTestListing(listingFromDb(dbListing, ""));
 
@@ -233,7 +233,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(0);
   });
 
-  test("records the attendee id on the registration activity log", async () => {
+  it("records the attendee id on the registration activity log", async () => {
     const dbListing = await createTestListing();
     const listing = makeTestListing(listingFromDb(dbListing, ""));
 
@@ -253,7 +253,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
 describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
   const fetchSpy = stubWebhookFetch();
 
-  test("sends webhooks for multi-listing registration", async () => {
+  it("sends webhooks for multi-listing registration", async () => {
     const dbListingA = await createTestListing({
       webhookUrl: "https://hook.com",
     });
@@ -274,7 +274,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     expect(body.tickets).toHaveLength(2);
   });
 
-  test("does not send webhook when no listings have webhook URLs", async () => {
+  it("does not send webhook when no listings have webhook URLs", async () => {
     const dbListingA = await createTestListing();
     const dbListingB = await createTestListing();
     const entries = [
@@ -288,7 +288,7 @@ describeWithEnv("logAndNotifyRegistration", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(0);
   });
 
-  test("still sends email when the webhook URL limit is exceeded", async () => {
+  it("still sends email when the webhook URL limit is exceeded", async () => {
     await configureTestEmail();
     const entries = Array.from({ length: 17 }, (_, index) =>
       makeTestEntry({

@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { queryAll } from "#db/client.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
@@ -148,7 +148,7 @@ describeWithEnv(
       return { after, before, source: pair.source };
     };
 
-    test("a failed answers write leaves every row as it was", async () => {
+    it("a failed answers write leaves every row as it was", async () => {
       const { after, before, source } = await mergeUnderFault(
         "sess-merge-answers-fault",
         withAnswersWriteFault,
@@ -163,7 +163,7 @@ describeWithEnv(
       expect(after).toEqual(before);
     });
 
-    test("a failed PII write leaves every row as it was", async () => {
+    it("a failed PII write leaves every row as it was", async () => {
       const { after, before, source } = await mergeUnderFault(
         "sess-merge-pii-fault",
         withPiiWriteFault,

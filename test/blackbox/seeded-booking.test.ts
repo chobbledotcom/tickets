@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addBooking, addListing, openApi } from "#test/blackbox/seed.ts";
@@ -25,7 +25,7 @@ describeWithEnv("a shop set up through the admin API", { db: true }, () => {
     return { api, listing };
   };
 
-  test("a booking that the API adds shows on the listing's roster with its places", async () => {
+  it("a booking that the API adds shows on the listing's roster with its places", async () => {
     const { api, listing } = await openShop();
     const id = await addBooking(api, listing, { name: "Ada", quantity: 3 });
 
@@ -37,7 +37,7 @@ describeWithEnv("a shop set up through the admin API", { db: true }, () => {
     ).toEqual([[id, "Ada", 3]]);
   });
 
-  test("the API refuses a booking above what the listing allows, and seeding says why", async () => {
+  it("the API refuses a booking above what the listing allows, and seeding says why", async () => {
     const { api, listing } = await openShop();
     await expect(
       addBooking(api, listing, { name: "Ada", quantity: 5 }),

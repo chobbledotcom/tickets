@@ -4,7 +4,7 @@
  * attribution reads.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type JunitErroredTest,
   junitErroredTests,
@@ -17,7 +17,7 @@ const expectErrored = (xml: string, expected: JunitErroredTest[]): void => {
 };
 
 describe("reading deno's JUnit report for uncaught errors", () => {
-  test("names the suites whose tests carry error entries", () => {
+  it("names the suites whose tests carry error entries", () => {
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<testsuites name="deno test" tests="3" failures="0" errors="2">',
@@ -36,14 +36,14 @@ describe("reading deno's JUnit report for uncaught errors", () => {
     expect(junitErrorFiles(xml)).toEqual(["./uncaught.test.ts"]);
   });
 
-  test("answers nothing when the report holds no error entries", () => {
+  it("answers nothing when the report holds no error entries", () => {
     const xml =
       '<testsuite name="./fine.test.ts" tests="1" errors="0" failures="0"></testsuite>';
 
     expect(junitErrorFiles(xml)).toEqual([]);
   });
 
-  test("reads each errored testcase with its declare site and message", () => {
+  it("reads each errored testcase with its declare site and message", () => {
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<testsuites name="deno test" tests="4" failures="0" errors="1">',
@@ -70,14 +70,14 @@ describe("reading deno's JUnit report for uncaught errors", () => {
     ]);
   });
 
-  test("answers nothing when no testcase carries an error entry", () => {
+  it("answers nothing when no testcase carries an error entry", () => {
     const xml =
       '<testcase name="fine" classname="./fine.test.ts" line="3" col="1"></testcase>';
 
     expectErrored(xml, []);
   });
 
-  test("skips a self-closing passed testcase before an errored one", () => {
+  it("skips a self-closing passed testcase before an errored one", () => {
     // quick-junit writes a passed testcase as a self-closing element. The
     // errored record after it must keep its own declare site, and the
     // passed test's attributes must not leak into it.
@@ -99,7 +99,7 @@ describe("reading deno's JUnit report for uncaught errors", () => {
     ]);
   });
 
-  test("keeps a record with absent attributes as empty values", () => {
+  it("keeps a record with absent attributes as empty values", () => {
     // A record the JUnit writer left with no classname, name, line, column,
     // or message still parses, so a malformed report cannot crash the
     // summary that a failing run reads.
@@ -118,7 +118,7 @@ describe("reading deno's JUnit report for uncaught errors", () => {
     ]);
   });
 
-  test("reads non-numeric line and column as absent", () => {
+  it("reads non-numeric line and column as absent", () => {
     const xml = [
       '<testcase name="wordy" classname="./w.test.ts" line="top" col="left">',
       '            <error message="Cancelled"/>',
@@ -136,7 +136,7 @@ describe("reading deno's JUnit report for uncaught errors", () => {
     ]);
   });
 
-  test("decodes named, numeric, and hexadecimal entities in values", () => {
+  it("decodes named, numeric, and hexadecimal entities in values", () => {
     const xml = [
       '<testcase name="probe &amp; suite &#65;&#x42;&AMP;&nbsp;&#0;&#99999999999;"',
       '            classname="./p.test.ts" line="1" col="1">',
@@ -149,7 +149,7 @@ describe("reading deno's JUnit report for uncaught errors", () => {
     ]);
   });
 
-  test("does not read a name out of a classname attribute", () => {
+  it("does not read a name out of a classname attribute", () => {
     const xml = [
       '<testcase classname="./only-classname.test.ts" line="2" col="3">',
       '            <error message="Cancelled"/>',

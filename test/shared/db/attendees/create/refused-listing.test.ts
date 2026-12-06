@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
@@ -59,7 +59,7 @@ describeWithEnv(
       return { daily, roomy };
     };
 
-    test("a failed later line is the one named, not the first line", async () => {
+    it("a failed later line is the one named, not the first line", async () => {
       const { daily, roomy } = await roomyAndFullDaily();
 
       await expectLateOrderRefusedNaming(
@@ -73,7 +73,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(roomy.id)).length).toBe(0);
     });
 
-    test("a line that tips a shared group limit is the one named", async () => {
+    it("a line that tips a shared group limit is the one named", async () => {
       // Each line fits ALONE, so only a check that counts the order's own
       // lines together can name the second one — the line the write batch
       // really aborted on.
@@ -89,7 +89,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(first.id)).length).toBe(0);
     });
 
-    test("lines on different days still name the full day's listing", async () => {
+    it("lines on different days still name the full day's listing", async () => {
       // An operator can build one creation with lines on different days — a
       // dateless one included; the one-day cumulative check does not apply,
       // so each line is checked alone and the full day's listing is still
@@ -110,7 +110,7 @@ describeWithEnv(
       );
     });
 
-    test("a zero-quantity line does not draw the blame onto its listing", async () => {
+    it("a zero-quantity line does not draw the blame onto its listing", async () => {
       // The zero line passes the write guard even on a full listing, so the
       // refusal must name the real line's listing, not the zero line's.
       const { daily } = await roomyAndFullDaily();
@@ -134,7 +134,7 @@ describeWithEnv(
       );
     });
 
-    test("a line without a quantity is counted as one place", async () => {
+    it("a line without a quantity is counted as one place", async () => {
       const { daily, roomy } = await roomyAndFullDaily();
 
       await expectLateOrderRefusedNaming(
@@ -146,7 +146,7 @@ describeWithEnv(
       );
     });
 
-    test("a line whose listing does not exist keeps the refusal", async () => {
+    it("a line whose listing does not exist keeps the refusal", async () => {
       // The naming read cannot answer for a listing that is not there. The
       // refusal must still come back — with no listing named — rather than
       // being replaced by the diagnosis's own failure.
@@ -156,7 +156,7 @@ describeWithEnv(
       );
     });
 
-    test("a listing another isolate deleted keeps the refusal too", async () => {
+    it("a listing another isolate deleted keeps the refusal too", async () => {
       // The isolate's listings cache still holds the listing, so the missing
       // check must read the database directly. The raw delete stands in for
       // another isolate: it bypasses the write sniffing that would clear this

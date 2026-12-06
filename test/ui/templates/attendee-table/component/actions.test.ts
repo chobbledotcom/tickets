@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import {
   attendeeTableSuite,
@@ -15,19 +15,19 @@ import { testAttendee } from "#test-utils/factories.ts";
 
 attendeeTableSuite(() => {
   describe("check-in button", () => {
-    test("shows Check in for an unchecked attendee", () => {
+    it("shows Check in for an unchecked attendee", () => {
       const attendee = testAttendee({ checked_in: 0 });
       const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
       expectIncludesAll(html, ["Check in", 'class="link-button checkin"']);
     });
 
-    test("shows Check out for a checked-in attendee", () => {
+    it("shows Check out for a checked-in attendee", () => {
       const attendee = testAttendee({ checked_in: 1 });
       const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
       expectIncludesAll(html, ["Check out", 'class="link-button checkout"']);
     });
 
-    test("includes the current CSRF token", () => {
+    it("includes the current CSRF token", () => {
       expect(
         hasInputWithValue(
           render(makeOpts()),
@@ -37,7 +37,7 @@ attendeeTableSuite(() => {
       ).toBe(true);
     });
 
-    test("acts on the row's own listing", () => {
+    it("acts on the row's own listing", () => {
       const rows = [makeRow({ listings: [{ id: 42, name: "Test Listing" }] })];
       assertStringIncludes(
         render(makeOpts({ rows })),
@@ -45,7 +45,7 @@ attendeeTableSuite(() => {
       );
     });
 
-    test("rejects a check-in row without a listing", () => {
+    it("rejects a check-in row without a listing", () => {
       expect(() =>
         render(
           makeOpts({
@@ -55,30 +55,30 @@ attendeeTableSuite(() => {
       ).toThrow("Attendee 1 has no listing");
     });
 
-    test("includes activeFilter as return_filter", () => {
+    it("includes activeFilter as return_filter", () => {
       const html = render(makeOpts({ activeFilter: "in" }));
       expect(hasInputWithValue(html, "returnFilter", "in")).toBe(true);
     });
 
-    test("includes return_url when provided", () => {
+    it("includes return_url when provided", () => {
       const html = render(makeOpts({ returnUrl: "/checkin/abc" }));
       expect(hasInputWithValue(html, "returnUrl", "/checkin/abc")).toBe(true);
     });
 
-    test("omits return_url when not provided", () => {
+    it("omits return_url when not provided", () => {
       assert(!render(makeOpts()).includes('name="returnUrl"'));
     });
   });
 
   describe("row state", () => {
-    test("does not render moved refund or delete actions", () => {
+    it("does not render moved refund or delete actions", () => {
       const attendee = testAttendee({ payment_id: "pay_123" });
       const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
       assert(!html.includes("/refund"));
       assert(!html.includes("/delete"));
     });
 
-    test("shows Refunded for a refunded attendee", () => {
+    it("shows Refunded for a refunded attendee", () => {
       const attendee = testAttendee({ refunded: true });
       assertStringIncludes(
         render(makeOpts({ rows: [makeRow({ attendee })] })),
@@ -86,7 +86,7 @@ attendeeTableSuite(() => {
       );
     });
 
-    test("marks servicing attendee rows", () => {
+    it("marks servicing attendee rows", () => {
       const attendee = testAttendee({ kind: "servicing" });
       assertStringIncludes(
         render(makeOpts({ rows: [makeRow({ attendee })] })),
@@ -94,21 +94,21 @@ attendeeTableSuite(() => {
       );
     });
 
-    test("does not show check-in actions for a refunded attendee", () => {
+    it("does not show check-in actions for a refunded attendee", () => {
       const attendee = testAttendee({ refunded: true });
       const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
       assert(!html.includes("Check in"));
       assert(!html.includes("Check out"));
     });
 
-    test("shows Check in for a non-refunded attendee", () => {
+    it("shows Check in for a non-refunded attendee", () => {
       const attendee = testAttendee({ refunded: false });
       const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
       assertStringIncludes(html, "Check in");
       assert(!html.includes("Refunded"));
     });
 
-    test("shows No quantity instead of live actions and ticket link", () => {
+    it("shows No quantity instead of live actions and ticket link", () => {
       const attendee = testAttendee({
         quantity: 0,
         ticket_token: "ghost-token",
@@ -121,25 +121,25 @@ attendeeTableSuite(() => {
   });
 
   describe("empty state", () => {
-    test("shows the default empty message", () => {
+    it("shows the default empty message", () => {
       assertStringIncludes(render(makeOpts({ rows: [] })), "No customers yet");
     });
 
-    test("shows a custom empty message", () => {
+    it("shows a custom empty message", () => {
       assertStringIncludes(
         render(makeOpts({ emptyMessage: "Select a date", rows: [] })),
         "Select a date",
       );
     });
 
-    test("uses the minimal column count", () => {
+    it("uses the minimal column count", () => {
       const html = render(
         makeOpts({ rows: [], showDate: false, showListing: false }),
       );
       assertStringIncludes(html, 'colspan="5"');
     });
 
-    test("counts optional visible columns", () => {
+    it("counts optional visible columns", () => {
       const html = render(
         makeOpts({ rows: [], showDate: true, showListing: true }),
       );
@@ -148,34 +148,34 @@ attendeeTableSuite(() => {
   });
 
   describe("showCheckin option", () => {
-    test("hides check-in when false", () => {
+    it("hides check-in when false", () => {
       assert(!render(makeOpts({ showCheckin: false })).includes("Check in"));
     });
 
-    test("retains data columns when false", () => {
+    it("retains data columns when false", () => {
       const html = render(makeOpts({ showCheckin: false }));
       expectIncludesAll(html, ["John Doe", "test-token-1"]);
     });
 
-    test("shows check-in by default", () => {
+    it("shows check-in by default", () => {
       assertStringIncludes(render(makeOpts()), "Check in");
     });
 
-    test("drops the status column from empty colspan when false", () => {
+    it("drops the status column from empty colspan when false", () => {
       const html = render(makeOpts({ rows: [], showCheckin: false }));
       assertStringIncludes(html, 'colspan="4"');
     });
   });
 
   describe("presorted option", () => {
-    test("preserves row order when true", () => {
+    it("preserves row order when true", () => {
       const html = render(
         makeOpts({ presorted: true, rows: zaraAliceRows(), showListing: true }),
       );
       expect(html.indexOf("Zara")).toBeLessThan(html.indexOf("Alice"));
     });
 
-    test("sorts rows by default", () => {
+    it("sorts rows by default", () => {
       const html = render(
         makeOpts({ rows: zaraAliceRows(), showListing: true }),
       );

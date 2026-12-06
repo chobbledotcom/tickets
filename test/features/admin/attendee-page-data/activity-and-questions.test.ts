@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { logActivity } from "#db/activity-log.ts";
 import { loadExistingLines } from "#db/attendees/atomic-update.ts";
 import { execute } from "#db/client.ts";
@@ -23,7 +23,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminGet, withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("attendee page activity and questions", { db: true }, () => {
-  test("the overview returns three recent activities while the full tab returns all", async () => {
+  it("the overview returns three recent activities while the full tab returns all", async () => {
     const listing = await createTestListing({ name: "Activity listing" });
     const attendee = await bookTestAttendee([listing.id], "Activity attendee");
     for (const message of [
@@ -54,7 +54,7 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     ]);
   });
 
-  test("loads the questions and selected choices for existing booking lines", async () => {
+  it("loads the questions and selected choices for existing booking lines", async () => {
     const listing = await createTestListing({ name: "Question listing" });
     const attendee = await bookTestAttendee([listing.id], "Question attendee");
     const { answer, question } = await assignQuestion(
@@ -78,7 +78,7 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     expect(selected.selectedTextAnswers).toEqual(new Map());
   });
 
-  test("loads the answers at booking after the listing stops asking the question", async () => {
+  it("loads the answers at booking after the listing stops asking the question", async () => {
     const listing = await createTestListing({ name: "Record listing" });
     const attendee = await bookTestAttendee([listing.id], "Record attendee");
     const { answer, question } = await assignQuestion(
@@ -119,7 +119,7 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     ]);
   });
 
-  test("returns independent empty question selections when no question applies", async () => {
+  it("returns independent empty question selections when no question applies", async () => {
     const first = emptySelectedQuestionAnswers();
     const second = emptySelectedQuestionAnswers();
 

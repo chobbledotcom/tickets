@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
@@ -24,7 +24,7 @@ describeWithEnv("Group actions — reactivate", { db: true }, () => {
   };
 
   describe("GET /admin/groups/:id/reactivate", () => {
-    test("renders the reactivate confirmation form with a singular listing count", async () => {
+    it("renders the reactivate confirmation form with a singular listing count", async () => {
       const group = await createTestGroup({ name: "Solo Off" });
       const listing = await createTestListing({
         groupId: group.id,
@@ -43,7 +43,7 @@ describeWithEnv("Group actions — reactivate", { db: true }, () => {
       });
     });
 
-    test("renders the reactivate form with a plural listing count", async () => {
+    it("renders the reactivate form with a plural listing count", async () => {
       const { group } = await createInactiveListGroup("Many Off");
 
       await expectHtml(await adminGet(`/admin/groups/${group.id}/reactivate`), {
@@ -54,7 +54,7 @@ describeWithEnv("Group actions — reactivate", { db: true }, () => {
   });
 
   describe("POST /admin/groups/:id/reactivate", () => {
-    test("reactivates every listing in the group when the name is confirmed", async () => {
+    it("reactivates every listing in the group when the name is confirmed", async () => {
       // Pins the reactivate success branch for the coverage gate: the toggle
       // skips the deactivation-only orphan guard, `setGroupListingsActive`
       // runs with active = true, and every member comes back. The story
@@ -78,7 +78,7 @@ describeWithEnv("Group actions — reactivate", { db: true }, () => {
       expect((await getListingWithCount(b.id))?.active).toBe(true);
     });
 
-    test("rejects when the group name does not match and leaves listings inactive", async () => {
+    it("rejects when the group name does not match and leaves listings inactive", async () => {
       // Pins the shared group-toggle mismatch redirect for the coverage gate —
       // the deactivate twin of this test was replaced by its story, so this is
       // the one direct cover of that branch for both directions. The story

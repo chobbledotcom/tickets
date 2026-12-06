@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   readOnlyGetRoutePatterns,
   readOnlyWriteRoutePatterns,
@@ -146,23 +146,23 @@ const apiFailures = async (app: App, status: number): Promise<string[]> => {
 
 for (const mode of MODES) {
   describeWithEnv(`${mode.name} writes`, { db: true, env: mode.env }, () => {
-    test("every write page redirects to the read-only page", async () => {
+    it("every write page redirects to the read-only page", async () => {
       expect(await getFailures(createApp(inProcess))).toEqual([]);
     });
 
-    test("every blocked admin write redirects to the read-only page", async () => {
+    it("every blocked admin write redirects to the read-only page", async () => {
       expect(
         await writeFailures(createApp(inProcess), blockedWrites(mode)),
       ).toEqual([]);
     });
 
-    test("every admin API write answers the refusal of its mode", async () => {
+    it("every admin API write answers the refusal of its mode", async () => {
       expect(await apiFailures(createApp(inProcess), mode.apiStatus)).toEqual(
         [],
       );
     });
 
-    test("the writes the routes keep open are not redirected", async () => {
+    it("the writes the routes keep open are not redirected", async () => {
       const app = createApp(inProcess);
       for (const { pattern } of WRITES.filter(({ pattern }) =>
         mode.safe.has(pattern),

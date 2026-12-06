@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminScannerPage } from "#templates/admin/scanner.tsx";
 import {
   OWNER_SESSION,
@@ -34,7 +34,7 @@ const LISTING_PATHS = {
 describe("the admin scanner page template", () => {
   beforeAll(setupAdminPageTest);
 
-  test("points both checking paths at the door it scans for", () => {
+  it("points both checking paths at the door it scans for", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       GROUP_PATHS,
@@ -52,7 +52,7 @@ describe("the admin scanner page template", () => {
     assert(!html.includes("Scanning a ticket in this group"));
   });
 
-  test("draws an empty name search, with no person in the page", () => {
+  it("draws an empty name search, with no person in the page", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       GROUP_PATHS,
@@ -74,7 +74,7 @@ describe("the admin scanner page template", () => {
     assert(!html.includes("data-attendee-id"));
   });
 
-  test("carries the door's cache key for the device, once", () => {
+  it("carries the door's cache key for the device, once", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       GROUP_PATHS,
@@ -90,7 +90,7 @@ describe("the admin scanner page template", () => {
     expect(times(html, "data-door-cache-key=")).toBe(1);
   });
 
-  test("carries the door's replay window for the device, once", () => {
+  it("carries the door's replay window for the device, once", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       GROUP_PATHS,
@@ -107,7 +107,7 @@ describe("the admin scanner page template", () => {
     expect(times(html, "data-scan-operation-retention-days=")).toBe(1);
   });
 
-  test("hands the queue count to a polite live region", () => {
+  it("hands the queue count to a polite live region", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       GROUP_PATHS,
@@ -124,7 +124,7 @@ describe("the admin scanner page template", () => {
     expect(times(html, "aria-live=")).toBe(1);
   });
 
-  test("carries the check-every-listing warning as an alert, with no way to change it at the door", () => {
+  it("carries the check-every-listing warning as an alert, with no way to change it at the door", () => {
     // The flag, not the door's kind, draws the warning: the group's route
     // passes it only for a multi-listing door whose stored rule is on.
     const warned = adminScannerPage(
@@ -154,7 +154,7 @@ describe("the admin scanner page template", () => {
     assert(!quiet.includes("Scanning a ticket in this group"));
   });
 
-  test("a caller that omits the every-listing rule stays quiet, not warned", () => {
+  it("a caller that omits the every-listing rule stays quiet, not warned", () => {
     // A one-listing door's route passes the flag itself; a direct caller
     // that leaves it out gets the safe default, never the warning.
     const html = adminScannerPage(
@@ -168,7 +168,7 @@ describe("the admin scanner page template", () => {
     assert(!html.includes("Scanning a ticket in this group"));
   });
 
-  test("draws the skeleton the scanner script drives", () => {
+  it("draws the skeleton the scanner script drives", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       GROUP_PATHS,

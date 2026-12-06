@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   declaredPathOrNull,
   defineAdminRoutes,
@@ -24,7 +24,7 @@ const recordingPage = () => {
 };
 
 describe("entityTabRoutes", () => {
-  test("binds the detail and tab routes under the declared path", async () => {
+  it("binds the detail and tab routes under the declared path", async () => {
     const page = recordingPage();
     const routes = entityTabRoutes("/admin/things/:id", page);
     expect(Object.keys(routes).toSorted()).toEqual([
@@ -42,7 +42,7 @@ describe("entityTabRoutes", () => {
     ]);
   });
 
-  test("reads the record from whichever parameter the path names", async () => {
+  it("reads the record from whichever parameter the path names", async () => {
     const page = recordingPage();
     const routes = entityTabRoutes("/admin/things/:thingId", page);
     expect(Object.keys(routes).toSorted()).toEqual([
@@ -60,7 +60,7 @@ describe("entityTabRoutes", () => {
     ]);
   });
 
-  test("finds the record parameter however short the path before it", () => {
+  it("finds the record parameter however short the path before it", () => {
     // The helper makes no assumption about what precedes the parameter, so a
     // one-character base binds exactly like an /admin/... one.
     const page = recordingPage();
@@ -72,7 +72,7 @@ describe("entityTabRoutes", () => {
     ]);
   });
 
-  test("refuses a path that names no record", () => {
+  it("refuses a path that names no record", () => {
     // Binding a list path here would serve the whole collection's URL to a
     // handler that wants one record's id, and read undefined for it.
     expect(() => entityTabRoutes("/admin/things", recordingPage())).toThrow(
@@ -80,13 +80,13 @@ describe("entityTabRoutes", () => {
     );
   });
 
-  test("refuses a path whose parameter is not its last part", () => {
+  it("refuses a path whose parameter is not its last part", () => {
     expect(() =>
       entityTabRoutes("/admin/things/:id/edit", recordingPage()),
     ).toThrow("Entity detail path names no record: /admin/things/:id/edit");
   });
 
-  test("refuses a path whose last part only looks like the parameter", () => {
+  it("refuses a path whose last part only looks like the parameter", () => {
     // The tail after the last `:` crosses a slash here, so `subId` is a fixed
     // part of the path and not the parameter the page would be handed.
     expect(() =>
@@ -94,7 +94,7 @@ describe("entityTabRoutes", () => {
     ).toThrow("Entity detail path names no record: /admin/things/:id/subId");
   });
 
-  test("refuses a parameter the router does not read as a number", () => {
+  it("refuses a parameter the router does not read as a number", () => {
     // The page is handed the record as a number, and the router only converts
     // a parameter called `id` or ending in `Id`. A `:slug` would arrive as a
     // string wearing a number's type.
@@ -124,7 +124,7 @@ describe("pageRoutes", () => {
     newPath: "/admin/things/new",
   };
 
-  test("binds each handler under the path its pages resolved", async () => {
+  it("binds each handler under the path its pages resolved", async () => {
     const routes = pageRoutes(paths, handlers);
     const keys = [
       "GET /admin/things",
@@ -143,7 +143,7 @@ describe("pageRoutes", () => {
     expect(bodies).toEqual(["list", "3", "new", "create", "4", "3"]);
   });
 
-  test("leaves out a route with no path or no handler", () => {
+  it("leaves out a route with no path or no handler", () => {
     const routes = pageRoutes(
       { ...paths, editPath: null, newPath: null },
       { ...handlers, createPost: null, listGet: null },
@@ -154,13 +154,13 @@ describe("pageRoutes", () => {
     ]);
   });
 
-  test("leaves out a record route with no handler", () => {
+  it("leaves out a record route with no handler", () => {
     const routes = pageRoutes(paths, { ...handlers, editPost: null });
     expect(Object.keys(routes)).not.toContain("POST /admin/things/:id/edit");
     expect(Object.keys(routes)).toHaveLength(5);
   });
 
-  test("refuses a record path whose parameter is not a number", () => {
+  it("refuses a record path whose parameter is not a number", () => {
     expect(() =>
       pageRoutes(
         { ...paths, deletePath: "/admin/things/:slug/delete" },
@@ -171,14 +171,14 @@ describe("pageRoutes", () => {
 });
 
 describe("declaredPathOrNull", () => {
-  test("keeps only a path the surface declares", () => {
+  it("keeps only a path the surface declares", () => {
     const paths = ["/admin/settings", "/admin/settings/never-declared"];
     expect(paths.map(declaredPathOrNull)).toEqual(["/admin/settings", null]);
   });
 });
 
 describe("defineAdminRoutes", () => {
-  test("passes a route whose path a declared destination serves", () => {
+  it("passes a route whose path a declared destination serves", () => {
     const handler = () => Promise.resolve(new Response("ok"));
     const routes = defineAdminRoutes({
       "GET /admin/settings": handler,
@@ -186,7 +186,7 @@ describe("defineAdminRoutes", () => {
     expect(routes["GET /admin/settings"]).toBe(handler);
   });
 
-  test("refuses a route whose path no destination declares", () => {
+  it("refuses a route whose path no destination declares", () => {
     expect(() =>
       defineAdminRoutes({
         "POST /admin/settings/never-declared": () =>
@@ -199,7 +199,7 @@ describe("defineAdminRoutes", () => {
 });
 
 describe("recordRoutes", () => {
-  test("binds the page routes and the record page's two tabs", async () => {
+  it("binds the page routes and the record page's two tabs", async () => {
     const page = recordingPage();
     const list = () => Promise.resolve(new Response("list"));
     const routes = recordRoutes(
@@ -222,7 +222,7 @@ describe("recordRoutes", () => {
 });
 
 describe("destinationRoutes", () => {
-  test("binds each method under the path its route declares", async () => {
+  it("binds each method under the path its route declares", async () => {
     const answer = (body: string) => () => Promise.resolve(new Response(body));
     const routes = destinationRoutes({
       attendeeDelete: {
@@ -249,14 +249,14 @@ describe("destinationRoutes", () => {
     expect(bodies).toEqual(["delete", "list", "get", "post"]);
   });
 
-  test("binds only the methods a route names", () => {
+  it("binds only the methods a route names", () => {
     const post = () => Promise.resolve(new Response("post"));
     expect(Object.keys(destinationRoutes({ attendees: { post } }))).toEqual([
       "POST /admin/attendees",
     ]);
   });
 
-  test("binds nothing for an empty table", () => {
+  it("binds nothing for an empty table", () => {
     expect(destinationRoutes({})).toEqual({});
   });
 });

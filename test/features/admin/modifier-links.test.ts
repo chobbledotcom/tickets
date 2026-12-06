@@ -2,7 +2,7 @@
  * for a link to write, and what a blocked scope save leaves behind. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { modifierListings } from "#db/modifiers.ts";
 import { t } from "#i18n";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
@@ -19,7 +19,7 @@ describeWithEnv("db > admin modifier links", { db: true }, () => {
   /** A listings-scoped, active, opt-in modifier with no links yet. */
   const seedScopedModifier = (name: string) => activeOptInAddOn(name);
 
-  test("links the positive integers and drops every hole the group submits", async () => {
+  it("links the positive integers and drops every hole the group submits", async () => {
     const { id } = await seedScopedModifier("Checked");
     const linked = await createTestListing({ name: "Linked" });
     const alsoLinked = await createTestListing({ name: "Also linked" });
@@ -39,7 +39,7 @@ describeWithEnv("db > admin modifier links", { db: true }, () => {
     ]);
   });
 
-  test("a blocked scope save writes no links but keeps the edit reachable", async () => {
+  it("a blocked scope save writes no links but keeps the edit reachable", async () => {
     const { id } = await seedScopedModifier("Blocked");
     const { child } = await makeParent();
     await optInAddOnForListings("Link extra", [child.id]);

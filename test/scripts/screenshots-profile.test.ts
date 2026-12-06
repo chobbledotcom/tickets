@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   DESKTOP_SCREENSHOT_PROFILE,
   MOBILE_SCREENSHOT_PROFILE,
@@ -8,7 +8,7 @@ import {
 } from "#scripts/screenshots/profile.ts";
 
 describe("screenshot browser profile", () => {
-  test("uses the deterministic settings at each profile's viewport", () => {
+  it("uses the deterministic settings at each profile's viewport", () => {
     const settings = (
       deviceScaleFactor: number,
       viewport: { height: number; width: number },

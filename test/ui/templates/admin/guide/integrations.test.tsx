@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { adminApiRoutes } from "#routes/admin/api.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -55,7 +55,7 @@ const namedPaths = (answer: string): string[] => [
 ];
 
 describe("guide integrations section", () => {
-  test("the booking example answers are labelled and code-fenced", () => {
+  it("the booking example answers are labelled and code-fenced", () => {
     const html = String(renderGuideSections(integrationsSections()));
     expectIncludesAll(html, [
       "<p><strong>Free listing response:</strong></p>",
@@ -65,7 +65,7 @@ describe("guide integrations section", () => {
     ]);
   });
 
-  test("PricedJsonExample code-fences its JSON, then notes the currency unit", () => {
+  it("PricedJsonExample code-fences its JSON, then notes the currency unit", () => {
     const html = String(
       PricedJsonExample({
         children: <>Amounts include the booking fee.</>,
@@ -79,7 +79,7 @@ describe("guide integrations section", () => {
     ]);
   });
 
-  test("ExampleCode pairs a bold label with its code block", () => {
+  it("ExampleCode pairs a bold label with its code block", () => {
     const html = String(
       <ExampleCode code='{"a":1}' label="Free listing response:" />,
     );
@@ -89,7 +89,7 @@ describe("guide integrations section", () => {
     );
   });
 
-  test("the guide's links, anchors, and inline-code joins stay intact", () => {
+  it("the guide's links, anchors, and inline-code joins stay intact", () => {
     const html = String(renderGuideSections(integrationsSections()));
     // Links the sections are reachable through.
     expectIncludesAll(html, [
@@ -123,7 +123,7 @@ describe("guide integrations section", () => {
     ]);
   });
 
-  test("names the same paths the admin API route table serves", () => {
+  it("names the same paths the admin API route table serves", () => {
     const named = namedPaths(adminApiAnswer());
     const roots = Object.values(ADMIN_API_RESOURCES).map(
       (resource) => `/api/admin/${resource.path}`,
@@ -137,7 +137,7 @@ describe("guide integrations section", () => {
     expect(named.filter((path) => !served.has(path))).toEqual([]);
   });
 
-  test("the Admin API answer links its own section", () => {
+  it("the Admin API answer links its own section", () => {
     expectIncludesAll(adminApiAnswer(), [
       '<a href="#external-sources">External sources</a>',
     ]);

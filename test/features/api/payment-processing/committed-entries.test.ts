@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
@@ -37,7 +37,7 @@ const storedLineOf = async (
 };
 
 describeWithEnv("payment processing > committed entries", { db: true }, () => {
-  test("rebuilds the paid booking's entries from the committed rows", async () => {
+  it("rebuilds the paid booking's entries from the committed rows", async () => {
     const { data, listing } = await singleListingPayment(
       "committed-entries-1",
       2500,

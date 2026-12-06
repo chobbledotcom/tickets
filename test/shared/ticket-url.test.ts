@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,
@@ -13,17 +13,17 @@ describe("buildTicketUrl", () => {
   beforeEach(() => setEffectiveDomainForTest(DOMAIN));
   afterEach(() => resetEffectiveDomain());
 
-  test("joins each attendee's token with '+' under the /t path", () => {
+  it("joins each attendee's token with '+' under the /t path", () => {
     expect(buildTicketUrl([entry("aaa"), entry("bbb"), entry("ccc")])).toBe(
       `https://${DOMAIN}/t/aaa+bbb+ccc`,
     );
   });
 
-  test("renders a single token without any separator", () => {
+  it("renders a single token without any separator", () => {
     expect(buildTicketUrl([entry("solo")])).toBe(`https://${DOMAIN}/t/solo`);
   });
 
-  test("de-duplicates repeated tokens, preserving first-seen order", () => {
+  it("de-duplicates repeated tokens, preserving first-seen order", () => {
     expect(
       buildTicketUrl([
         entry("a"),
@@ -35,11 +35,11 @@ describe("buildTicketUrl", () => {
     ).toBe(`https://${DOMAIN}/t/a+b+c`);
   });
 
-  test("produces a trailing /t/ with no tokens for an empty selection", () => {
+  it("produces a trailing /t/ with no tokens for an empty selection", () => {
     expect(buildTicketUrl([])).toBe(`https://${DOMAIN}/t/`);
   });
 
-  test("uses the effective domain (falling back to localhost when unset)", () => {
+  it("uses the effective domain (falling back to localhost when unset)", () => {
     resetEffectiveDomain();
     expect(buildTicketUrl([entry("x")])).toBe("https://localhost/t/x");
   });
@@ -49,11 +49,11 @@ describe("buildCheckinUrl", () => {
   beforeEach(() => setEffectiveDomainForTest(DOMAIN));
   afterEach(() => resetEffectiveDomain());
 
-  test("builds the single-token check-in URL under /checkin", () => {
+  it("builds the single-token check-in URL under /checkin", () => {
     expect(buildCheckinUrl("tok123")).toBe(`https://${DOMAIN}/checkin/tok123`);
   });
 
-  test("uses the effective domain (falling back to localhost when unset)", () => {
+  it("uses the effective domain (falling back to localhost when unset)", () => {
     resetEffectiveDomain();
     expect(buildCheckinUrl("tok123")).toBe("https://localhost/checkin/tok123");
   });

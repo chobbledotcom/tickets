@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { tableExists } from "#db/migrations/schema-sync.ts";
 import { initDb, SCHEMA_HASH } from "#db/migrations.ts";
@@ -22,7 +22,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("pre-rename migration ordering", () => {
-      test("a pre-rename database migrates successfully and preserves rows in the renamed tables", async () => {
+      it("a pre-rename database migrates successfully and preserves rows in the renamed tables", async () => {
         const listingId = await seedListingDomainRows();
         await downgradeListingDomainToLegacyNames();
 
@@ -41,7 +41,7 @@ describeWithEnv(
         expect(await tableRowCount("listings")).toBe(1);
       });
 
-      test("a failed intermediate state self-heals by dropping empty target tables and renaming legacy ones", async () => {
+      it("a failed intermediate state self-heals by dropping empty target tables and renaming legacy ones", async () => {
         const listingId = await seedListingDomainRows();
         await downgradeListingDomainToLegacyNames();
 
@@ -72,7 +72,7 @@ describeWithEnv(
         expect(await schemaHashMarker()).toBe(SCHEMA_HASH);
       });
 
-      test("a database with duplicate legacy and target column values self-heals by dropping the legacy column", async () => {
+      it("a database with duplicate legacy and target column values self-heals by dropping the legacy column", async () => {
         const listing = await createTestListing();
         await getDb().execute(
           sql`INSERT INTO activity_log (created, listing_id, message) VALUES ('2024-01-01T00:00:00Z', ${listing.id}, 'duplicate listing activity')`,
@@ -96,7 +96,7 @@ describeWithEnv(
         expect(await schemaHashMarker()).toBe(SCHEMA_HASH);
       });
 
-      test("a duplicate column state with a stale legacy foreign key self-heals by rebuilding the table", async () => {
+      it("a duplicate column state with a stale legacy foreign key self-heals by rebuilding the table", async () => {
         const listing = await createTestListing();
         await getDb().execute(sql`DROP TABLE activity_log`);
         await getDb().execute(
@@ -135,7 +135,7 @@ describeWithEnv(
         expect(await schemaHashMarker()).toBe(SCHEMA_HASH);
       });
 
-      test("a database with both legacy and target tables containing rows fails with a clear manual-repair error", async () => {
+      it("a database with both legacy and target tables containing rows fails with a clear manual-repair error", async () => {
         await seedListingDomainRows();
         await getDb().batch(
           [
@@ -164,7 +164,7 @@ describeWithEnv(
         expect(lockResult.rows.length).toBe(0);
       });
 
-      test("a database with both legacy and target columns containing data fails with a clear manual-repair error", async () => {
+      it("a database with both legacy and target columns containing data fails with a clear manual-repair error", async () => {
         const listing = await createTestListing();
         const listingId = listing.id;
         await getDb().execute(

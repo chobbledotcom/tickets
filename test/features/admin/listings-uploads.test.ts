@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -17,7 +17,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 describe("the redirect after a save that handled uploads", () => {
-  test("says plainly that the save worked when nothing else happened", async () => {
+  it("says plainly that the save worked when nothing else happened", async () => {
     const response = await processUploadsAndRedirect(
       new FormData(),
       1,
@@ -28,7 +28,7 @@ describe("the redirect after a save that handled uploads", () => {
     expectRedirectWithFlash("/admin/listing/1", "Listing updated")(response);
   });
 
-  test("carries a caveat rather than an unqualified success", async () => {
+  it("carries a caveat rather than an unqualified success", async () => {
     // A partial outcome must never read as a plain success, so the caveat
     // rides along with the message, and the flash stops being a success.
     const response = await processUploadsAndRedirect(
@@ -49,7 +49,7 @@ describe("the redirect after a save that handled uploads", () => {
 });
 
 describeWithEnv("removing a listing's attachment", { db: true }, () => {
-  test("keeps the stored URL when the file could not be deleted", async () => {
+  it("keeps the stored URL when the file could not be deleted", async () => {
     // No storage zone is configured here, so the delete fails. Clearing the
     // record anyway would lose the only pointer to a file still sitting in
     // storage, so the record keeps it and the operator is told.
@@ -76,7 +76,7 @@ describeWithEnv("removing a listing's attachment", { db: true }, () => {
     ).toEqual({ attachmentUrl: "https://example.test/leaflet.pdf" });
   });
 
-  test("reports success when there was nothing to remove", async () => {
+  it("reports success when there was nothing to remove", async () => {
     const listing = await createTestListing({ name: "No Leaflet" });
 
     const { response } = await adminFormPost(

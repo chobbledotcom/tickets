@@ -1,7 +1,7 @@
 import type { ResultSet } from "@libsql/client";
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch, getDb, queryBatch } from "#db/client.ts";
 import { initDb, invalidateInitDbCache } from "#db/migrations.ts";
 import {
@@ -395,14 +395,14 @@ export const rerunMigrationsAndExpectListingDomainRestored = async (
 export const runAggregateColumnDropTests = (
   spec: LegacyAggregateTriggerSpec,
 ): void => {
-  test(`drops the ${spec.dropColumn} column from ${spec.targetTable}`, async () => {
+  it(`drops the ${spec.dropColumn} column from ${spec.targetTable}`, async () => {
     await seedLegacyAggregateColumnDropSchema(spec);
     assertArrayIncludes(await columnNames(spec.targetTable), [spec.dropColumn]);
     await spec.runMigration();
     assert(!(await columnNames(spec.targetTable)).includes(spec.dropColumn));
   });
 
-  test("keeps the three aggregate triggers in place", async () => {
+  it("keeps the three aggregate triggers in place", async () => {
     await seedLegacyAggregateColumnDropSchema(spec);
     await spec.runMigration();
     const triggers = await triggerNames();
@@ -411,7 +411,7 @@ export const runAggregateColumnDropTests = (
     }
   });
 
-  test(`rebuilt triggers still maintain the counts without ${spec.dropColumnPhrase} column`, async () => {
+  it(`rebuilt triggers still maintain the counts without ${spec.dropColumnPhrase} column`, async () => {
     // Create the subject before restoring the dropped column, so the app's
     // ledger-based read (which projects its own aggregate) isn't run against a
     // table that also carries the stored column.

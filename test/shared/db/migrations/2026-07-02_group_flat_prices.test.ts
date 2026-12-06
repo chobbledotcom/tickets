@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import groupFlatPricesMigration from "#db/migrations/2026-07-02_group_flat_prices.ts";
 import { recreateTable } from "#db/migrations/schema-sync.ts";
@@ -45,7 +45,7 @@ describeWithEnv(
   "db > migrations > 2026-07-02_group_flat_prices",
   { db: true },
   () => {
-    test("backfills each non-null package_price into a 'group' price row and drops the column", async () => {
+    it("backfills each non-null package_price into a 'group' price row and drops the column", async () => {
       await addLegacyColumn();
       // A positive override, an explicit free (0), and a no-override (NULL) in
       // one group, plus the same listing overridden in a second group.
@@ -75,7 +75,7 @@ describeWithEnv(
       );
     });
 
-    test("is a no-op when the legacy column is already gone (idempotent re-run)", async () => {
+    it("is a no-op when the legacy column is already gone (idempotent re-run)", async () => {
       await addLegacyColumn();
       await seedMember(3, 20, 1, 900);
       await runMigration();

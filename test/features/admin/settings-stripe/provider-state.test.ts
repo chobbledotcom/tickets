@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
@@ -11,7 +11,7 @@ import {
 } from "#test-utils/settings.ts";
 
 describeAdminSettings(() => {
-  test("rejects configuration in demo mode", async () => {
+  it("rejects configuration in demo mode", async () => {
     setDemoModeForTest(true);
     try {
       const { response } = await adminFormPost("/admin/settings/stripe", {
@@ -23,7 +23,7 @@ describeAdminSettings(() => {
     }
   });
 
-  test("updates credentials without turning sales back on", async () => {
+  it("updates credentials without turning sales back on", async () => {
     await activateStripe("whsec_sales_off");
     await settings.update.setPaymentProviderNone();
 

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MANUAL_LISTING_COST,
   MANUAL_LISTING_INCOME,
@@ -67,7 +67,7 @@ const seedLedger = (): Promise<unknown> =>
 describe("db > accounting > operator ledger stats and visible list", () => {
   useTransactionalDb();
 
-  test("ledgerTotals derives the four headline figures over the whole ledger", async () => {
+  it("ledgerTotals derives the four headline figures over the whole ledger", async () => {
     await seedLedger();
     // income = sale 5000 + write-up 300; due = (sale 5000 + fee 200 +
     // refund_cash 1000) - payment 5000; refunded = 1000; fees = 200.
@@ -80,7 +80,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     });
   });
 
-  test("ledgerTotals counts owner-entered outside listing income", async () => {
+  it("ledgerTotals counts owner-entered outside listing income", async () => {
     await postTransfers([
       tx({
         amount: 700,
@@ -106,7 +106,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     });
   });
 
-  test("ledgerTotals is empty (all zero) for a ledger with no rows", async () => {
+  it("ledgerTotals is empty (all zero) for a ledger with no rows", async () => {
     expect(await ledgerTotals(emptyRange)).toEqual({
       due: 0,
       fees: 0,
@@ -116,7 +116,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     });
   });
 
-  test("visibleTransfers hides every external cash leg, newest first", async () => {
+  it("visibleTransfers hides every external cash leg, newest first", async () => {
     await seedLedger();
     const rows = await visibleTransfers(emptyRange, null, 100);
     // The payment and refund_cash legs are gone. Only internal legs remain.
@@ -129,7 +129,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     expect(rows.every((r) => r.destination.type !== "external")).toBe(true);
   });
 
-  test("visibleTransfers keeps owner-entered manual rows with external accounts", async () => {
+  it("visibleTransfers keeps owner-entered manual rows with external accounts", async () => {
     await postTransfers([
       tx({
         destination: account("attendee", 1),
@@ -149,7 +149,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     expect(rows[0]?.source).toEqual(world);
   });
 
-  test("visibleTransfers does not treat manual wildcard prefixes as manual rows", async () => {
+  it("visibleTransfers does not treat manual wildcard prefixes as manual rows", async () => {
     await postTransfers([
       tx({
         destination: account("attendee", 1),
@@ -161,13 +161,13 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     expect(await visibleTransfers(emptyRange, null, 100)).toEqual([]);
   });
 
-  test("visibleTransfers scoped to a listing keeps only that revenue account's legs", async () => {
+  it("visibleTransfers scoped to a listing keeps only that revenue account's legs", async () => {
     await seedLedger();
     const rows = await visibleTransfers(emptyRange, [1], 100);
     expect(rows.map((r) => r.kind).toSorted()).toEqual(["adjustment", "sale"]);
   });
 
-  test("visibleTransfers uses one path for several listing accounts", async () => {
+  it("visibleTransfers uses one path for several listing accounts", async () => {
     await postTransfers([
       tx({
         destination: account("revenue", 1),
@@ -192,7 +192,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     ]);
   });
 
-  test("visibleTransfers asks the database nothing when no listing is chosen", async () => {
+  it("visibleTransfers asks the database nothing when no listing is chosen", async () => {
     await seedLedger();
     await withRequestContext(async () => {
       enableQueryLog();
@@ -201,12 +201,12 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     });
   });
 
-  test("visibleTransfers caps to the limit", async () => {
+  it("visibleTransfers caps to the limit", async () => {
     await seedLedger();
     expect(await visibleTransfers(emptyRange, null, 2)).toHaveLength(2);
   });
 
-  test("a date range bounds the totals and the list to [start, end)", async () => {
+  it("a date range bounds the totals and the list to [start, end)", async () => {
     await postTransfers([
       tx({
         amount: 1000,
@@ -248,7 +248,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     expect(rows.map((r) => r.reference)).toEqual(["inside", "at-start"]);
   });
 
-  test("transferActivityBounds spans the earliest and latest occurred_at", async () => {
+  it("transferActivityBounds spans the earliest and latest occurred_at", async () => {
     await postTransfers([
       tx({ occurredAt: "2026-06-20T12:00:00.000Z", reference: "a" }),
     ]);
@@ -265,7 +265,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     });
   });
 
-  test("transferActivityBounds is null for an empty ledger", async () => {
+  it("transferActivityBounds is null for an empty ledger", async () => {
     expect(await transferActivityBounds()).toBeNull();
   });
 });

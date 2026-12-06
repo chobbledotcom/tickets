@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -84,7 +84,7 @@ const expectOnlySafeGroupWasReversed = async (): Promise<void> => {
 describeWithEnv("refund ledger > partial returns", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("does not cancel an underfunded booking when only its deposit came back", async () => {
+  it("does not cancel an underfunded booking when only its deposit came back", async () => {
     await postBooking({
       amountPaid: 1000,
       eventId: "deposit-session",
@@ -101,7 +101,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     expect(await accountBalance(revenueAccount(1))).toBe(3000);
   });
 
-  test("posts a safe return while an underfunded sibling waits for review", async () => {
+  it("posts a safe return while an underfunded sibling waits for review", async () => {
     await postSafeAndUnsafeBookings();
     const { safe, unsafe } = safeAndUnsafeReferences();
 
@@ -109,7 +109,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     await expectOnlySafeGroupWasReversed();
   });
 
-  test("keeps an earlier safe reversal when a returned sibling needs review", async () => {
+  it("keeps an earlier safe reversal when a returned sibling needs review", async () => {
     await postSafeAndUnsafeBookings();
     const { safe, unsafe } = safeAndUnsafeReferences();
     await recordAttendeeRefund(ATTENDEE, [safe]);
@@ -117,7 +117,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     await expectSafeRecordedAndUnsafeReview(safe, unsafe);
   });
 
-  test("keeps a multi-booking reference open until every named group is safe", async () => {
+  it("keeps a multi-booking reference open until every named group is safe", async () => {
     const returned = await postMixedSafetyAccount();
 
     expect(await recordAttendeeRefund(ATTENDEE, [returned])).toEqual(
@@ -126,7 +126,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     await expectOnlySafeGroupWasReversed();
   });
 
-  test("keeps the obligation review when a safe reversal cannot be posted", async () => {
+  it("keeps the obligation review when a safe reversal cannot be posted", async () => {
     const returned = await postMixedSafetyAccount();
     const safeEventGroup = await bookingEventGroup("safe-session");
     const safeSale = (await transfersByAccount(attendeeAccount(ATTENDEE))).find(
@@ -161,7 +161,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     );
   });
 
-  test("keeps an earlier exact reversal recorded when a sibling post fails", async () => {
+  it("keeps an earlier exact reversal recorded when a sibling post fails", async () => {
     await postBooking({
       amountPaid: 1000,
       eventId: "already-recorded",

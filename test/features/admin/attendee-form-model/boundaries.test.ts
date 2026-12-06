@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   isPaymentLockedLine,
   parseAttendeeForm,
@@ -12,7 +12,7 @@ import {
 import { bookingRow } from "#test-utils/factories.ts";
 
 describe("attendee form model > boundaries", () => {
-  test("one penny paid locks a line", () => {
+  it("one penny paid locks a line", () => {
     expect(
       isPaymentLockedLine(
         line({ existingBooking: bookingRow({ price_paid: 1 }) }),
@@ -20,7 +20,7 @@ describe("attendee form model > boundaries", () => {
     ).toBe(true);
   });
 
-  test("reads the return link and a status id of 1", () => {
+  it("reads the return link and a status id of 1", () => {
     const parsed = parseAttendeeForm(
       makeForm({ name: "X", returnUrl: "/admin/calendar", statusId: "1" }),
       new Map(),
@@ -33,21 +33,21 @@ describe("attendee form model > boundaries", () => {
     const paid = { isPaidDefault: true, isReservation: false };
     const reservation = { isPaidDefault: false, isReservation: true };
 
-    test("still warns on a paid status", () => {
+    it("still warns on a paid status", () => {
       expect(attendeeBalanceNotice(paid, 1, 1000, 999)?.tone).toBe("warning");
     });
 
-    test("keeps a reservation quiet", () => {
+    it("keeps a reservation quiet", () => {
       expect(attendeeBalanceNotice(reservation, 1, 1000, 999)).toBeNull();
     });
 
-    test("still owed on a reservation warns", () => {
+    it("still owed on a reservation warns", () => {
       expect(attendeeBalanceNotice(reservation, 0, 1000, 999)?.tone).toBe(
         "warning",
       );
     });
 
-    test("paid in full on a reservation nudges", () => {
+    it("paid in full on a reservation nudges", () => {
       expect(attendeeBalanceNotice(reservation, 0, 1, 1)?.tone).toBe("info");
     });
   });
