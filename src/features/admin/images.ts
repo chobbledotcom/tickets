@@ -1,14 +1,13 @@
-import { records } from "#db/record-table.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-
 /**
  * First-class image library admin routes.
  */
 
 import { getImageUsesForImage } from "#db/images.ts";
+import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
+  type AuthSession,
   CONTENT_FORM,
   CONTENT_MULTIPART,
   contentPage,
@@ -24,13 +23,10 @@ import {
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-  redirect,
 } from "#routes/response.ts";
+import type { TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { logImageAction } from "#shared/images/activity.ts";
-import { whenSiteContentBlocksManager } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
@@ -38,11 +34,10 @@ import {
   type ItemLinkTarget,
   isSiteContentItemLinkType,
 } from "#shared/item-links/target.ts";
-import { deleteImageWithStorage, imageRecord } from "#shared/records/images.ts";
+import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-
 import {
   adminImageDeletePage,
   adminImageEditPage,
@@ -52,7 +47,7 @@ import {
   imageEditBody,
 } from "#templates/admin/images.tsx";
 import { type AdminLevel, type Image, isSiteRole } from "#types";
-import { imageMetadataFromForm, withUploadedImage } from "./image-upload.ts";
+import { withUploadedImage } from "./image-upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
  *  the image grid's modal shows it. */
@@ -65,14 +60,14 @@ const imageHandler = createIdEntityHandler<Image>(records.images.find);
 type ImagePost = (
   image: Image,
   form: FormParams,
-  adminLevel: AdminLevel,
+  session: AuthSession,
 ) => Promise<Response>;
 const imagePost = imageHandler(formGuard(CONTENT_FORM));
 const imageHandlers = {
   get: imageHandler(requireContentOr),
   post: (action: ImagePost): IdRouteHandler =>
     imagePost((image, session, form) =>
-      withStorageEnabled(() => action(image, form, session.adminLevel)),
+      withStorageEnabled(() => action(image, form, session)),
     ),
 };
 
@@ -94,15 +89,9 @@ const handleImageCreatePost: TypedRouteHandler<"POST /admin/images"> = (
 ) =>
   withAuth(request, CONTENT_MULTIPART, (_session, formData) =>
     withStorageEnabled(() =>
-      withUploadedImage(formData, "/admin/images/new", async (image) => {
-        await logImageAction("uploaded", image.name);
-        return adminRedirect(
-          "imageEdit",
-          { id: image.id },
-          t("images.created"),
-          true,
-        );
-      }),
+      withUploadedImage(formData, "/admin/images/new", (image) =>
+        adminRedirect("imageEdit", { id: image.id }, t("images.created"), true),
+      ),
     ),
   );
 
@@ -141,29 +130,10 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
     });
   });
 
-/** Block a non-Site session (a manager) from a save that changes an image
- * a news post or page uses. That image's metadata and links both surface as
- * public Site content. Returns the bounce-back response, or null when the
- * save can proceed. Shared by the edit and delete handlers. */
-const siteContentImageGate = async (
-  adminLevel: AdminLevel,
-  image: Image,
-  redirectTo: string,
-): Promise<Response | null> => {
-  const blocked = await whenSiteContentBlocksManager(
-    adminLevel,
-    image.id,
-    redirect(redirectTo, t("images.news_gated"), false),
-  );
-  if (blocked !== null) await logImageAction("denied", image.name);
-  return blocked;
-};
-
 /** The link targets a save can apply. A non-Site session (manager) never
  * attaches a Site-content target — any submitted `news:<id>`/`page:<id>` is
- * dropped. Editing an image that already HAS such a use is blocked outright by
- * {@link siteContentImageGate}, so there are no existing Site links to preserve
- * here. */
+ * dropped. Editing an image that already has such a use is refused by
+ * `imageRecord.update`, so there are no existing Site links to preserve here. */
 const allowedImageTargets = (
   adminLevel: AdminLevel,
   submitted: ItemLinkTarget[],
@@ -173,32 +143,23 @@ const allowedImageTargets = (
     : submitted.filter((target) => !isSiteContentItemLinkType(target.kind));
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
-  imageHandlers.post(async (image, form, adminLevel) => {
-    const blocked = await siteContentImageGate(
-      adminLevel,
-      image,
-      adminPath("imageEdit", { id: image.id }),
+  imageHandlers.post(async (image, form, session) => {
+    const verdict = await imageRecord.update(
+      image.id,
+      {
+        altText: form.getString("altText"),
+        filename: image.filename,
+        filenameThumb: image.filenameThumb,
+        items: allowedImageTargets(
+          session.adminLevel,
+          parseItemLinkTargets(form, "imageItems"),
+        ),
+        name: form.getString("name"),
+        skipMissingItems: true,
+      },
+      undefined,
+      { session },
     );
-    if (blocked) return blocked;
-    const metadata = imageMetadataFromForm(form);
-    if (!metadata.ok) {
-      return adminRedirect(
-        "imageEdit",
-        { id: image.id },
-        metadata.error,
-        false,
-      );
-    }
-    const verdict = await imageRecord.update(image.id, {
-      ...metadata.value,
-      filename: image.filename,
-      filenameThumb: image.filenameThumb,
-      items: allowedImageTargets(
-        adminLevel,
-        parseItemLinkTargets(form, "imageItems"),
-      ),
-      skipMissingItems: true,
-    });
     // A save answers the library list. The full page load then drops the modal
     // and shows the updated grid.
     return answerImageWrite(
@@ -230,20 +191,12 @@ const confirmDelete = (form: FormParams, image: Image): string | null =>
     : t("images.delete.mismatch");
 
 const handleImageDeletePost: TypedRouteHandler<"POST /admin/images/:id/delete"> =
-  imageHandlers.post(async (image, form, adminLevel) => {
-    const deletePath = adminPath("imageDelete", { id: image.id });
-    // The record delete prunes every use, including a news one, so a non-Site
-    // role cannot delete an image a news post uses (public Site content).
-    const blocked = await siteContentImageGate(adminLevel, image, deletePath);
-    if (blocked) return blocked;
+  imageHandlers.post(async (image, form, session) => {
     const mismatch = confirmDelete(form, image);
     if (mismatch) {
       return imageRefusalRedirect("imageDelete", image.id, mismatch);
     }
-    const verdict = await deleteImageWithStorage(image);
-    if (verdict.kind === "storage-failed") {
-      return imageRefusalRedirect("imageDelete", image.id, verdict.message);
-    }
+    const verdict = await imageRecord.remove(image.id, undefined, { session });
     return answerImageWrite(
       verdict,
       notFoundResponse,

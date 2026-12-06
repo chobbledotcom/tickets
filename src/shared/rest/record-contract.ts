@@ -45,8 +45,8 @@ export type Written<Row> = { kind: "written"; row: Row };
 export type Deleted = { kind: "deleted" };
 
 /** A command a domain rule refused. A page and the JSON API answer it with the
- * same text. */
-export type Refused = { kind: "refused"; message: string };
+ * same text. `status` overrides the JSON API's default 400 when set. */
+export type Refused = { kind: "refused"; message: string; status?: number };
 
 /** A command whose row is not there. */
 export type Missing = { kind: "not-found" };

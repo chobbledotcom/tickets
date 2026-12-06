@@ -40,10 +40,12 @@ import {
   type GetAllCommand,
   type InputOf,
   jsonAudienceFor,
+  type Missing,
   type RecordAnswers,
   type RecordShape,
   type RecordShapeSource,
   type RecordSurface,
+  type Refused,
   type StateOf,
   type WritePlan,
   type WriteVerdict,
@@ -309,11 +311,9 @@ export const recordApi = <
   };
 
   /** The answer a refused or vanished write gives. */
-  const failureResponse = (
-    verdict: { kind: "refused"; message: string } | { kind: "not-found" },
-  ): Response =>
+  const failureResponse = (verdict: Refused | Missing): Response =>
     verdict.kind === "refused"
-      ? apiErrorResponse(verdict.message)
+      ? apiErrorResponse(verdict.message, verdict.status)
       : apiErrorResponse(`${singular} not found`, 404);
 
   /** Validate one write input, run the write, and answer its verdict. */
