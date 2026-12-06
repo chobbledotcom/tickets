@@ -33,7 +33,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
+import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -43,7 +43,10 @@ import {
   uploadImageTargets,
   validateImage,
 } from "#shared/storage.ts";
-import { tryDeleteFile } from "#shared/storage-cleanup.ts";
+import {
+  deleteImageStorageFilesStrict,
+  tryDeleteFile,
+} from "#shared/storage-cleanup.ts";
 import {
   type NonEmptyString,
   nonEmptyString,
@@ -152,18 +155,9 @@ export type ImageWriteInput = ImageInput & {
   skipMissingItems?: true;
 };
 
-/** The metadata both doors store, or the refusal they answer. */
-export const imageMetadataOrError = (
-  name: string,
-  altText: string,
-): Result<ImageMetadata> => {
-  const metadata = imageMetadata(name, altText);
-  return metadata.ok ? metadata : errorResult(metadata.error);
-};
-
 /** The one image rule: the name and alt text both doors answer with. */
 const imageRule = (input: ImageWriteInput): Result<ImageWriteInput> => {
-  const metadata = imageMetadataOrError(input.name, input.altText ?? "");
+  const metadata = imageMetadata(input.name, input.altText ?? "");
   if (!metadata.ok) return metadata;
   return okResult({
     ...input,
@@ -230,3 +224,25 @@ export const imageRecord = defineNamedRowRecord<
     update: updateImage,
   }),
 });
+
+/** The outcome of deleting an image's stored files and its database row. */
+export type ImageDeleteVerdict =
+  | DeleteVerdict
+  | { kind: "storage-failed"; message: string };
+
+/** Delete the stored files first, then remove the database record. If storage
+ *  cleanup fails, keep the database record so the operator can retry instead
+ *  of leaving orphaned files with no library entry. */
+export const deleteImageWithStorage = async (
+  image: Image,
+): Promise<ImageDeleteVerdict> => {
+  try {
+    await deleteImageStorageFilesStrict(image);
+  } catch {
+    return {
+      kind: "storage-failed",
+      message: t("images.delete.storage_failed"),
+    };
+  }
+  return imageRecord.remove(image.id);
+};

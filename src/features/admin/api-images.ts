@@ -34,9 +34,10 @@ import {
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import {
+  deleteImageWithStorage,
   type ImageMetadata,
   type ImageWriteInput,
-  imageMetadataOrError,
+  imageMetadata,
   imageRecord,
   uploadImageFiles,
 } from "#shared/records/images.ts";
@@ -58,7 +59,6 @@ import {
 } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { deleteImageStorageFilesStrict } from "#shared/storage-cleanup.ts";
 import {
   type AdminLevel,
   type AdminSession,
@@ -144,7 +144,7 @@ const toCreateInput: WriteMapper<
   WriteBody<ImageEntry["createBodySchema"]>,
   null
 > = async (body) => {
-  const metadata = imageMetadataOrError(body.name, body.alt_text ?? "");
+  const metadata = imageMetadata(body.name, body.alt_text ?? "");
   if (!metadata.ok) return metadata;
   const bytes = base64Bytes(body.file);
   if (!bytes.ok) return bytes;
@@ -167,7 +167,7 @@ const toUpdateInput: WriteMapper<
   WriteBody<ImageEntry["updateBodySchema"]>,
   Image
 > = (body, existing) => {
-  const metadata = imageMetadataOrError(
+  const metadata = imageMetadata(
     body.name ?? existing.name,
     body.alt_text ?? existing.altText,
   );
@@ -285,14 +285,10 @@ const handleDelete: RouteHandlerFn = withImageWrite(
     if (!isStorageEnabled()) {
       return apiErrorResponse(t("images.storage_off"));
     }
-    // The files go first. A failed storage delete keeps the record, so the
-    // caller can retry instead of leaving files no library entry names.
-    try {
-      await deleteImageStorageFilesStrict(image);
-    } catch {
-      return apiErrorResponse(t("images.delete.storage_failed"), 500);
+    const verdict = await deleteImageWithStorage(image);
+    if (verdict.kind === "storage-failed") {
+      return apiErrorResponse(verdict.message, 500);
     }
-    const verdict = await imageRecord.remove(image.id);
     if (verdict.kind === "deleted") return jsonResponse({ status: "ok" });
     return apiErrorResponse(`${ENTRY.label} not found`, 404);
   },
