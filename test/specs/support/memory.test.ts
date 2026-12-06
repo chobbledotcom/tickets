@@ -14,6 +14,14 @@ import {
 import { TestBrowser } from "#test-utils/test-browser.ts";
 
 describe("what a story remembers", () => {
+  const storyWith = (
+    seed: (things: ReturnType<typeof namedThings>) => void,
+  ): ReturnType<typeof namedThings> => {
+    const things = namedThings();
+    seed(things);
+    return things;
+  };
+
   test("hands back the thing it was given, so setting up and keeping is one step", () => {
     const things = namedThings();
     const browser = new TestBrowser();
@@ -21,15 +29,15 @@ describe("what a story remembers", () => {
   });
 
   test("gives back what was kept under a name", () => {
-    const things = namedThings();
-    things.remember("ticket", "Ada", "abc123");
+    const things = storyWith((s) => s.remember("ticket", "Ada", "abc123"));
     expect(things.require("ticket", "Ada")).toBe("abc123");
   });
 
   test("keeps each kind apart, so one name can mean two things", () => {
-    const things = namedThings();
-    things.remember("ticket", "Pottery", "abc123");
-    things.remember("key", "Pottery", "sk_live");
+    const things = storyWith((s) => {
+      s.remember("ticket", "Pottery", "abc123");
+      s.remember("key", "Pottery", "sk_live");
+    });
     expect(things.require("ticket", "Pottery")).toBe("abc123");
     expect(things.require("key", "Pottery")).toBe("sk_live");
   });
@@ -93,14 +101,16 @@ describe("what a story remembers", () => {
 });
 
 describe("what a story puts back", () => {
+  type PutBackSetup = (
+    cleanup: PutsThingsBack,
+    note: (what: string) => () => void,
+  ) => void;
+
   /** What one story's put-backs did, in the order they really ran, and
    * whatever they raised. Every check here is the same three steps: say what
    * to put back, run them all, read what happened. */
   const whatHappened = async (
-    sayWhatToPutBack: (
-      cleanup: PutsThingsBack,
-      note: (what: string) => () => void,
-    ) => void,
+    sayWhatToPutBack: PutBackSetup,
   ): Promise<{ done: string[]; raised: unknown }> => {
     const done: string[] = [];
     const cleanup = putsThingsBack();
@@ -120,7 +130,7 @@ describe("what a story puts back", () => {
   const PUT_BACKS: Array<{
     does: string;
     ran: string[];
-    say: (cleanup: PutsThingsBack, note: (what: string) => () => void) => void;
+    say: PutBackSetup;
   }> = [
     {
       does: "runs a task it was given",
