@@ -211,7 +211,7 @@ src/shared/db/listings/daily-switch.ts::moveStatement.line.exists~1w8epkj  true�
 src/shared/db/users.ts::getUserAuthFieldsById~1cnuneu ??→||  audited:0wt82ga   # queryAll()[0] is a truthy UserAuthFields object or undefined, so both operators return the row or null
 src/shared/update.ts::fetchLatestRelease.assetUrl~16g02qy  ?? → || audited:0iassr4 # the primary row value is a string or absent and the fallback is empty, so both operators return the same string
 src/shared/db/capacity.ts::buildCapacityCondition.conditionFor.excludeAttendeeId~1jgxbsh  ?? → || audited:13edx5i # excludeAttendeeId is an attendee row id or undefined. A row id starts at 1, so the only falsy value is the absent one.
-src/shared/db/groups.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
+src/shared/db/groups/statements.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
 src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:1rsuobq # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:1rsuobq # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:01qrelt # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy

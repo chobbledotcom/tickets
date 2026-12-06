@@ -1,5 +1,4 @@
 {
-  "src/shared/db/groups.ts": 691,
   "test/features/admin/debug/server.test.ts": 628,
   "test/fp/collections.test.ts": 511,
   "test/integration/bunny-cdn/domain.test.ts": 584,

@@ -529,14 +529,6 @@
     "banned-modal": 2,
     "semicolon": 1
   },
-  "src/shared/db/groups.ts": {
-    "long-sentence": 23,
-    "banned-modal": 9,
-    "present-perfect": 1,
-    "wordy": 1,
-    "semicolon": 12,
-    "contraction": 6
-  },
   "src/shared/db/groups/candidates.ts": {
     "long-sentence": 2,
     "semicolon": 2,

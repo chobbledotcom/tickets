@@ -13,10 +13,8 @@ import {
   type OptionVerdict,
   widestAlternative,
 } from "#booking/option-demand.ts";
-import {
-  getGroupPackagePricesByGroupIds,
-  packageMemberMaps,
-} from "#db/groups.ts";
+import { packageMemberMaps } from "#db/groups/statements.ts";
+import { getGroupPackagePricesByGroupIds } from "#db/groups.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import { isPublicListing } from "#shared/listing-visibility.ts";
