@@ -132,6 +132,65 @@ describe("Etsy review scrape", () => {
     await expect(result).rejects.toThrow(/invalid review/);
   });
 
+  test("keeps a review with no listing, an unknown listing, or a bad rating", async () => {
+    const { result } = scrape(
+      [
+        { ...reviewData(1), listing_id: null, rating: 9 },
+        { ...reviewData(2), listing_id: 999 },
+        { ...reviewData(3), listing_id: 123 },
+      ],
+      "SomeShop",
+      ["SUCCEEDED"],
+      { listings: [] },
+    );
+    expect(await result).toMatchObject([
+      {
+        externalId: "1",
+        fields: { rating: null },
+        items: [{ id: 2, kind: "page" }],
+      },
+      {
+        externalId: "2",
+        fields: { rating: 5 },
+        items: [{ id: 2, kind: "page" }],
+      },
+      {
+        externalId: "3",
+        fields: { rating: 5 },
+        items: [
+          { id: 5, kind: "listing" },
+          { id: 2, kind: "page" },
+        ],
+      },
+    ]);
+  });
+
+  test("refuses a collection address that is not Etsy", async () => {
+    const api = site();
+    await expect(
+      scrapeEtsyReviews(
+        { collectionUrl: "https://example.com/shop/SomeShop", maxReviews: 20 },
+        { fetch: reviewRun([]).fetch, token: "test-token" },
+        api.transport,
+      ),
+    ).rejects.toThrow("The Etsy collection address is invalid.");
+  });
+
+  test("refuses an Apify run that ends with another status", async () => {
+    const { result } = scrape([], "SomeShop", ["FAILED"]);
+    await expect(result).rejects.toThrow("Apify run run-1 ended with FAILED.");
+  });
+
+  test("the review run fake refuses an unexpected request", () => {
+    const run = reviewRun([]);
+    expect(() => run.fetch("https://example.com")).toThrow(
+      "Unexpected Apify origin",
+    );
+    expect(() => run.fetch("https://api.apify.com/v2/unexpected")).toThrow(
+      "Unexpected Apify request",
+    );
+  });
+
   test("links the listing, its groups, and named content", () => {
     expect(
       reviewLinkTargets({

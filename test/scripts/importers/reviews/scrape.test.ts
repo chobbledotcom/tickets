@@ -76,6 +76,12 @@ describe("scraped review normalization", () => {
     );
   });
 
+  test("refuses the Etsy provider in the shared scraper", async () => {
+    await expect(
+      scrapeReviews(options("etsy"), { fetch, token }),
+    ).rejects.toThrow("The Etsy reviews use their own scraper.");
+  });
+
   test("uses only valid Facebook story IDs and links them only with a valid page ID", async () => {
     using _requests = scrape([
       facebookRow({

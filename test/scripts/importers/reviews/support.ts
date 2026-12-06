@@ -4,6 +4,7 @@ import type {
 } from "#scripts/importers/reviews/flags.ts";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import {
   answer,
   type Routes,
@@ -31,7 +32,7 @@ export const reviewLinkRow = (
   linkId: number,
   sourceId: number,
   url: string | null,
-) => ({
+): AdminApiExternalSourceLink => ({
   created,
   external_id: externalId,
   id: linkId * 10 + sourceId,

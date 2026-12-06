@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import { etsyLegacyLinks } from "#scripts/importers/reviews/etsy.ts";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import {
   options,
@@ -160,6 +161,19 @@ describe("Etsy review import", () => {
       text: "Lovely gift",
       url: "https://www.etsy.com/shop/someshop/reviews#review-1",
     });
+  });
+
+  test("links no legacy review without a source", async () => {
+    const api = site();
+    await expect(
+      etsyLegacyLinks({
+        links: [],
+        plan: false,
+        reviews: [],
+        source: null,
+        transport: api.transport,
+      }),
+    ).resolves.toEqual([]);
   });
 
   test("links a linked listing and the news title that the review names", async () => {

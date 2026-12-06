@@ -2,6 +2,7 @@
 
 import { ETSY_REVIEW_ACTOR } from "#scripts/importers/reviews/etsy.ts";
 import { etsyCollection } from "#scripts/importers/reviews/urls.ts";
+import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import { reviewLinkRow } from "#test/scripts/importers/reviews/support.ts";
 import {
   answer,
@@ -52,7 +53,11 @@ export const listingLink = (externalId = "123", linkId = 5) => ({
   url: null,
 });
 
-export const reviewLink = (externalId: string, linkId: number, sourceId = 3) =>
+export const reviewLink = (
+  externalId: string,
+  linkId: number,
+  sourceId = 3,
+): AdminApiExternalSourceLink =>
   reviewLinkRow(date, externalId, linkId, sourceId, etsyCollection("SomeShop"));
 
 export const reviewData = (id: number | string) => ({

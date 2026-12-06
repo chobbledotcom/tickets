@@ -68,6 +68,18 @@ describeWithEnv("review admin API", { db: true }, () => {
     expect(listed.body).toEqual({ reviews: [] });
   });
 
+  test("refuses a review body that the rule rejects", async () => {
+    const api = await apiFor();
+    const refused = await api.post(REVIEWS, {
+      date: "2026-11-01",
+      name: "Ada",
+      text: "Lovely",
+      url: "not a web address",
+    });
+    expect(refused.status).toBe(400);
+    expect(await listedReviews(api)).toEqual([]);
+  });
+
   test("creates a review with item links and lists it", async () => {
     const { api, listing } = await setupListing("Winter box");
 

@@ -48,12 +48,10 @@ const inputForCreate = (
   session?: AdminSession,
 ): Result<ReviewInput> => {
   const input = createReviewInput(body, targetsOf(body.items));
-  if (
-    !input.ok ||
-    (body.external_source_id === undefined && body.external_id === undefined)
-  ) {
-    return input;
-  }
+  if (!input.ok) return input;
+  const link = externalLinkReference(body);
+  if (!link.ok) return link;
+  if (link.value === undefined) return input;
   if (session?.adminLevel !== "owner") {
     return errorResult(
       "Only the owner can link a review to an external source.",
@@ -62,11 +60,7 @@ const inputForCreate = (
   if (!settings.features.externalSources) {
     return errorResult(featureOffMessage("externalSources"));
   }
-  const link = externalLinkReference(body);
-  if (!link.ok) return link;
-  return link.value === undefined
-    ? input
-    : okResult({ ...input.value, externalLink: link.value });
+  return okResult({ ...input.value, externalLink: link.value });
 };
 
 export const reviewApiRoutes = recordApi<
