@@ -69,7 +69,9 @@ describe("operations guide schema", () => {
       columnOrderSection().entries.map((entry) =>
         typeof entry === "string"
           ? { id: entry, kind: "faq" }
-          : { id: entry.custom, kind: "custom" },
+          : "id" in entry
+            ? { id: entry.id, kind: "faq" }
+            : { id: entry.custom, kind: "custom" },
       ),
     ).toEqual([
       { id: "customise_table_columns", kind: "faq" },

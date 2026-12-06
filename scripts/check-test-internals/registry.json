@@ -1740,7 +1740,6 @@
   "test/ui/templates/admin/feature-page-test.ts": 1,
   "test/ui/templates/admin/footer.test.ts": 1,
   "test/ui/templates/admin/groups/list.test.tsx": 1,
-  "test/ui/templates/admin/guide/accounts.test.tsx": 1,
   "test/ui/templates/admin/guide/anchor-links.test.ts": 1,
   "test/ui/templates/admin/guide/integrations.test.tsx": 3,
   "test/ui/templates/admin/guide/schema.test.ts": 1,

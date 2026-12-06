@@ -37,21 +37,6 @@ export const EXTRA_SCAN_FILES = [
 /** The template tree the backward scan walks. */
 export const TEMPLATES_DIR = "src/ui/templates";
 
-/** Files (relative to src/) with hard-coded user-facing strings still pending
- * i18n wiring, mapped to the exact number of leftover literals each still has.
- * Wire a file's strings with t(), then lower its number — or delete the entry
- * once it reaches zero. The number may never go up. */
-export const LEFTOVER_ALLOWLIST = new Map<string, number>([
-  ["ui/templates/admin/guide/email.tsx", 4],
-  ["ui/templates/admin/guide/accounts.tsx", 3],
-  ["ui/templates/admin/guide/domains.tsx", 2],
-  ["ui/templates/admin/guide/listings.tsx", 1],
-  ["ui/templates/admin/guide/operations.tsx", 1],
-  ["ui/templates/admin/guide/integrations.tsx", 6],
-  ["ui/templates/admin/guide/payments.tsx", 2],
-  ["ui/templates/admin/guide/tickets.tsx", 11],
-]);
-
 /** Comment lines never render to users, so strings in them aren't leftovers. */
 const isCommentLine = (line: string): boolean => {
   const t = line.trimStart();
@@ -288,9 +273,6 @@ export const leftoverLiterals = (src: string, isTs: boolean): string[] => {
   return hits;
 };
 
-/** The file's path relative to src/, the form the allowlist keys use. */
-export const relFromSrc = (file: string): string => file.slice("src/".length);
-
 /** Whether one source module ends in .ts rather than .tsx. */
 export const isTsModule = (file: string): boolean => file.endsWith(".ts");
 
@@ -300,7 +282,3 @@ export const isI18nScanTarget = (file: string): boolean =>
   (file.startsWith(`${TEMPLATES_DIR}/`) &&
     (file.endsWith(".ts") || file.endsWith(".tsx"))) ||
   EXTRA_SCAN_FILES.includes(file);
-
-/** The hard-coded strings a file may still carry under the ratchet. */
-export const leftoverBudget = (file: string): number =>
-  LEFTOVER_ALLOWLIST.get(relFromSrc(file)) ?? 0;
