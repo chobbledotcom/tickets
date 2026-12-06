@@ -1,3 +1,4 @@
+import { requireValue } from "#shared/required-value.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { RefundProviderScript } from "./provider-script.ts";
@@ -57,19 +58,15 @@ export const refundSafety = (world: TicketsWorld): RefundSafetyState => {
 export const safetyBooking = (
   world: TicketsWorld,
   who: string,
-): SafetyBooking => {
-  const booking = refundSafety(world).bookings.get(who);
-  if (booking === undefined) {
-    throw new Error(`The story has no paid booking for ${who}`);
-  }
-  return booking;
-};
+): SafetyBooking =>
+  requireValue(
+    refundSafety(world).bookings.get(who),
+    `The story has no paid booking for ${who}`,
+  );
 
 /** The provider script installed for this story. */
-export const safetyProvider = (world: TicketsWorld): RefundProviderScript => {
-  const provider = refundSafety(world).provider;
-  if (provider === undefined) {
-    throw new Error("The story has no refund provider script");
-  }
-  return provider;
-};
+export const safetyProvider = (world: TicketsWorld): RefundProviderScript =>
+  requireValue(
+    refundSafety(world).provider,
+    "The story has no refund provider script",
+  );

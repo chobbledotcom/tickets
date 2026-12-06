@@ -6,7 +6,11 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { openAdminPage, withAdminPage } from "#test/specs/support/browser.ts";
+import {
+  definedFields,
+  openAdminPage,
+  withAdminPage,
+} from "#test/specs/support/browser.ts";
 import {
   csvDateColumn,
   csvEvidencePage,
@@ -37,15 +41,14 @@ export const organiserAddsBooking = (
       assertStringIncludes(browser.currentHtml, 'name="date"');
     }
     await browser.submitForm(
-      {
+      definedFields({
+        date: booking.day,
+        dayCount:
+          booking.dayCount === undefined ? undefined : String(booking.dayCount),
         email: booking.email,
         name: booking.who,
         quantity: String(booking.places ?? 1),
-        ...(booking.day === undefined ? {} : { date: booking.day }),
-        ...(booking.dayCount === undefined
-          ? {}
-          : { dayCount: String(booking.dayCount) }),
-      },
+      }),
       "Add Customer",
     );
   });

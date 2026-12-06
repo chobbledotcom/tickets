@@ -203,7 +203,10 @@ export const invitedRoleJourney = (named: {
     await logsIn(world, who);
   };
 
-  return { followsInvite, invites, logsIn, signedIn };
+  const browser = (world: TicketsWorld): TestBrowser =>
+    browserSeenBy(world, named.browserName);
+
+  return { browser, followsInvite, invites, logsIn, signedIn };
 };
 
 /** The owner invites a manager through the rendered Users form. */

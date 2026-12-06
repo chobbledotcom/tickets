@@ -10,6 +10,7 @@ import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import {
+  definedFields,
   openAdminPage,
   openAsNewcomer,
   requireGroup,
@@ -51,13 +52,11 @@ export const organiserShowsCode = async (
     `/admin/listing/${listingIdNamed(world, name)}/qr`,
   );
   await browser.submitForm(
-    {
-      ...(wanted.who === undefined ? {} : { customerName: wanted.who }),
-      ...(wanted.places === undefined
-        ? {}
-        : { quantity: String(wanted.places) }),
-      ...(wanted.price === undefined ? {} : { value: wanted.price.toFixed(2) }),
-    },
+    definedFields({
+      customerName: wanted.who,
+      quantity: wanted.places === undefined ? undefined : String(wanted.places),
+      value: wanted.price === undefined ? undefined : wanted.price.toFixed(2),
+    }),
     "Generate",
   );
   const link = browser.currentHtml.match(

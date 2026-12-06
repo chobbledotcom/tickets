@@ -3,7 +3,10 @@
  * and what their dashboard carries a short version of.
  */
 
-import { organiserReads } from "#test/specs/support/browser.ts";
+import {
+  organiserReads,
+  tableRowContaining,
+} from "#test/specs/support/browser.ts";
 import { copyFrom } from "#test/specs/support/copy.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -82,11 +85,8 @@ type ReadsOneEvent<Answer> = (
 
 /** One service event's own row on the Servicing page, so a date or a number
  * belonging to another event cannot answer for this one. */
-export const rowFor: ReadsOneEvent<string> = (world, page, name) => {
-  const start = page.indexOf(wayInto(world, name));
-  if (start < 0) throw new Error(`The list does not offer "${name}"`);
-  return page.slice(start, page.indexOf("</tr>", start));
-};
+export const rowFor: ReadsOneEvent<string> = (world, page, name) =>
+  tableRowContaining(page, wayInto(world, name), name);
 
 /** How many service events the page lists, counted by the mark each row
  * carries rather than by any one name appearing. */

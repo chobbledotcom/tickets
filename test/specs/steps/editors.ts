@@ -6,22 +6,18 @@ import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { formatCurrency, toMinorUnits } from "#shared/currency.ts";
 import {
   editorAddsListing,
-  editorBrowser,
   editorCraftsForwardingTo,
-  editorFollowsInvite,
-  editorLogsIn,
+  editorJourney,
   editorOpensListing,
   editorRenames,
   forwardingAddressOrNull,
   listingSoldAsOrNull,
   OWNERS_ADDRESS,
-  ownerInvitesEditor,
   ownerSetsForwardingTo,
   ownersListingsPage,
   pagesOfferedTo,
   privatePagePath,
   SOMEWHERE_ELSE,
-  signedInEditor,
   somethingSoldAndPaidFor,
   TAKINGS,
 } from "#test/specs/support/editors.ts";
@@ -35,28 +31,28 @@ import {
 Given(
   "the owner invites {word} to help with the listings",
   function (this: TicketsWorld, who: string): Promise<void> {
-    return ownerInvitesEditor(this, who);
+    return editorJourney.invites(this, who);
   },
 );
 
 When(
   "{word} follows the invite and chooses a password",
   function (this: TicketsWorld, _who: string): Promise<void> {
-    return editorFollowsInvite(this);
+    return editorJourney.followsInvite(this);
   },
 );
 
 When(
   "{word} logs in",
   async function (this: TicketsWorld, who: string): Promise<void> {
-    await editorLogsIn(this, who);
+    await editorJourney.logsIn(this, who);
   },
 );
 
 Given(
   "{word} is signed in as an editor",
   async function (this: TicketsWorld, who: string): Promise<void> {
-    await signedInEditor(this, who);
+    await editorJourney.signedIn(this, who);
   },
 );
 
@@ -119,9 +115,11 @@ Then(
     // Back on the thing they just made, so the next edit needs no hunting and
     // the site has somewhere to say it worked. The page opens on the first tab
     // its reader can see, which for an editor is the edit form.
-    expect(editorBrowser(this).currentUrl).toBe(`/admin/listing/${made.id}`);
+    expect(editorJourney.browser(this).currentUrl).toBe(
+      `/admin/listing/${made.id}`,
+    );
     assertStringIncludes(
-      editorBrowser(this).pageText,
+      editorJourney.browser(this).pageText,
       t("success.listing_created"),
     );
   },
@@ -130,14 +128,14 @@ Then(
 Then(
   "{word} is looking at the listings",
   function (this: TicketsWorld, _who: string): void {
-    expect(editorBrowser(this).currentUrl).toBe("/admin/listings");
+    expect(editorJourney.browser(this).currentUrl).toBe("/admin/listings");
   },
 );
 
 When(
   "{word} opens the listings",
   async function (this: TicketsWorld, _who: string): Promise<void> {
-    const browser = editorBrowser(this);
+    const browser = editorJourney.browser(this);
     await browser.visit("/admin/listings");
     leaveEvidencePage(
       this,
@@ -155,9 +153,9 @@ When(
     _who: string,
     page: string,
   ): Promise<void> {
-    this.editorAnswer = await editorBrowser(this).statusOf(
-      privatePagePath(page),
-    );
+    this.editorAnswer = await editorJourney
+      .browser(this)
+      .statusOf(privatePagePath(page));
   },
 );
 
@@ -175,7 +173,7 @@ Then(
 Then(
   "{word} is offered the listings and the groups",
   async function (this: TicketsWorld, _who: string): Promise<void> {
-    const offered = (await pagesOfferedTo(editorBrowser(this))).map(
+    const offered = (await pagesOfferedTo(editorJourney.browser(this))).map(
       ({ href }) => href,
     );
     assertArrayIncludes(offered, ["/admin/listings"]);
@@ -189,7 +187,7 @@ Then(
     // Asking the site about each link is stronger than naming the pages an
     // editor must not see: a page nobody thought of is covered too, and a link
     // that shuts in their face fails wherever it came from.
-    const asked = await pagesOfferedTo(editorBrowser(this));
+    const asked = await pagesOfferedTo(editorJourney.browser(this));
     expect(asked.length).toBeGreaterThan(0);
     const shutInTheirFace = asked.filter(({ answered }) => answered !== 200);
     expect(shutInTheirFace).toEqual([]);
@@ -209,7 +207,7 @@ Then(
     // just as happily against a sale that never happened.
     assertStringIncludes(await ownersListingsPage(this), takings);
 
-    const shown = editorBrowser(this).pageText;
+    const shown = editorJourney.browser(this).pageText;
     assertStringIncludes(shown, name);
     // Not the column headings, and not the figure itself — a takings column
     // renamed or left unlabelled would still be money on their screen.
@@ -235,7 +233,7 @@ Then(
   function (this: TicketsWorld, _who: string): void {
     // No box for it, and no sight of it either — showing the address as plain
     // text would tell them just as much as a box would.
-    const served = editorBrowser(this).currentHtml;
+    const served = editorJourney.browser(this).currentHtml;
     assert(!served.includes('name="webhookUrl"'));
     assert(!served.includes(OWNERS_ADDRESS));
   },
@@ -251,7 +249,7 @@ When(
 Then(
   "{word} is told the form sent a field it does not show",
   function (this: TicketsWorld, _who: string): void {
-    expect(editorBrowser(this).pageText).toContain(
+    expect(editorJourney.browser(this).pageText).toContain(
       t("fields.validation.unshown_field"),
     );
   },

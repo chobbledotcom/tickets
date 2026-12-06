@@ -1,3 +1,4 @@
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import {
@@ -464,3 +465,34 @@ export const takesDownFromList =
       submit: t(labelled.submitKey),
     });
   };
+
+/** Keep only defined entries, for optional form and JSON fields. */
+export const definedFields = <T>(
+  fields: Record<string, T | undefined>,
+): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries(fields).filter(
+      (entry): entry is [string, T] => entry[1] !== undefined,
+    ),
+  );
+
+/** Submit each text item through one "Add ..." form and verify it appears. */
+export const addTextItems = async (
+  browser: TestBrowser,
+  items: readonly string[],
+  button: string,
+): Promise<void> => {
+  for (const text of items) await fillInAndSend(browser, { text }, button);
+  for (const text of items) assertStringIncludes(browser.pageText, text);
+};
+
+/** One table row starting at `needle`, or a loud failure when absent. */
+export const tableRowContaining = (
+  html: string,
+  needle: string,
+  label: string,
+): string => {
+  const start = html.indexOf(needle);
+  if (start < 0) throw new Error(`The list does not offer "${label}"`);
+  return html.slice(start, html.indexOf("</tr>", start));
+};

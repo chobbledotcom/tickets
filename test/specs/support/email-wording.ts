@@ -131,6 +131,7 @@ export const emailTheSiteWouldSend = readsAnEmail(async (which) => {
  * each one must offer. Reading the boxes one at a time is the point: a page
  * that carried the right wording on one box and nothing on the other three
  * would still hold the words somewhere. */
+/* jscpd:ignore-start -- static data, not code */
 export const BOXES_WITH_A_DEFAULT = [
   { box: "confirmation_html", part: "html", which: "confirmation" },
   { box: "confirmation_text", part: "text", which: "confirmation" },
@@ -141,6 +142,7 @@ export const BOXES_WITH_A_DEFAULT = [
   part: "html" | "text";
   which: EmailTemplateType;
 }>;
+/* jscpd:ignore-end */
 
 /** The subject the page shows behind one email's empty subject box, read from
  * that email's own form. Both subjects sit on the same page, so a page-wide

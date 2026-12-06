@@ -2,6 +2,7 @@
 
 import { t } from "#i18n";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import type { PutsThingsBack } from "#test/specs/support/memory.ts";
 import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
@@ -73,6 +74,23 @@ export const logInOwnerWindows = async (): Promise<RefundWindows> => {
   return { first, second };
 };
 
+/** Follow the attendee list to one attendee's Actions tab. */
+export const openAttendeeActions = async (
+  browser: TestBrowser,
+  attendeeId: number,
+  attendeeName: string,
+): Promise<void> => {
+  await browser.visit("/admin/");
+  await browser.clickLink(t("terms.attendees"));
+  const attendeePath = `/admin/attendees/${attendeeId}`;
+  const attendeeLink = requireValue(
+    browser.links.find(({ href }) => href === attendeePath),
+    `The attendee list has no way into ${attendeeName}`,
+  );
+  await browser.visit(attendeeLink.href);
+  await browser.clickLink(t("entity.tab.actions"));
+};
+
 /** Follow the attendee list and Actions links to one confirmation form. */
 const openActionForm = async (
   browser: TestBrowser,
@@ -80,15 +98,7 @@ const openActionForm = async (
   attendeeName: string,
   action: OwnerAction,
 ): Promise<RenderedActionForm> => {
-  await browser.visit("/admin/");
-  await browser.clickLink(t("terms.attendees"));
-  const attendeePath = `/admin/attendees/${attendeeId}`;
-  const attendeeLink = browser.links.find(({ href }) => href === attendeePath);
-  if (attendeeLink === undefined) {
-    throw new Error(`The attendee list has no way into ${attendeeName}`);
-  }
-  await browser.visit(attendeeLink.href);
-  await browser.clickLink(t("entity.tab.actions"));
+  await openAttendeeActions(browser, attendeeId, attendeeName);
   const words = actionWords(action);
   await browser.clickLink(words.link);
   const typedValues = { confirmIdentifier: attendeeName };
@@ -163,27 +173,23 @@ export const openDeleteInSecondWindow: OpensAction = opensAction(
 
 const preparedForms = (
   windows: RefundWindows,
-): NonNullable<RefundWindows["forms"]> => {
-  if (windows.forms === undefined) {
-    throw new Error("The owner has not opened both confirmation forms");
-  }
-  return windows.forms;
-};
+): NonNullable<RefundWindows["forms"]> =>
+  requireValue(
+    windows.forms,
+    "The owner has not opened both confirmation forms",
+  );
 
-const secondPreparedForm = (windows: RefundWindows): RenderedActionForm => {
-  const second = preparedForms(windows).second;
-  if (second === undefined) {
-    throw new Error("The second owner window has not opened an action form");
-  }
-  return second;
-};
+const secondPreparedForm = (windows: RefundWindows): RenderedActionForm =>
+  requireValue(
+    preparedForms(windows).second,
+    "The second owner window has not opened an action form",
+  );
 
-const runningRefund = (windows: RefundWindows): RunningRefund => {
-  if (windows.running === undefined) {
-    throw new Error("No owner window has started the paused refund");
-  }
-  return windows.running;
-};
+const runningRefund = (windows: RefundWindows): RunningRefund =>
+  requireValue(
+    windows.running,
+    "No owner window has started the paused refund",
+  );
 
 /** Send only values that the kept rendered form really offered. */
 const submitRenderedForm = async (

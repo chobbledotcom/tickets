@@ -17,6 +17,7 @@ import {
   ORGANISER,
   openAdminPage,
   rememberBrowser,
+  tableRowContaining,
 } from "#test/specs/support/browser.ts";
 import { copyLoaded } from "#test/specs/support/copy.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
@@ -160,11 +161,8 @@ export const ownerLooksAtSettings: ActOnTheStory = async (world) => {
 export const featureRowOn = async (
   list: string,
   printed: string,
-): Promise<string> => {
-  const start = list.indexOf(linkToFeature(await featureNamed(printed)));
-  if (start < 0) throw new Error(`The list does not offer "${printed}"`);
-  return list.slice(start, list.indexOf("</tr>", start));
-};
+): Promise<string> =>
+  tableRowContaining(list, linkToFeature(await featureNamed(printed)), printed);
 
 /** The word one row says about where its feature stands. */
 export const statusIn = (row: string, printed: string): string => {

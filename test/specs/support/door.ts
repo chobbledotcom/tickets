@@ -18,6 +18,7 @@ import {
 import { jsonWrite } from "#test/specs/support/api-request.ts";
 import { personBookedOnListing } from "#test/specs/support/booked-person.ts";
 import {
+  definedFields,
   expectAccepted,
   openAdminPage,
   requireGroup,
@@ -221,16 +222,16 @@ export const sendDoorScan = async (
   ticket: string,
   choices: DoorChoice = {},
 ): Promise<DoorAnswer> =>
-  sendDoorJson(scanPath, browser, {
-    token: ticket,
-    ...(choices.letInAnyway === undefined
-      ? {}
-      : { force: choices.letInAnyway }),
-    ...(choices.confirmedTheirId === undefined
-      ? {}
-      : { id_verified: choices.confirmedTheirId }),
-    ...(choices.tickets === undefined ? {} : { quantity: choices.tickets }),
-  });
+  sendDoorJson(
+    scanPath,
+    browser,
+    definedFields<boolean | number | string>({
+      force: choices.letInAnyway,
+      id_verified: choices.confirmedTheirId,
+      quantity: choices.tickets,
+      token: ticket,
+    }),
+  );
 
 /** Post one scanned ticket to a scanner page's own JSON door, as the page's
  * own script would. The page is opened first so the code and cookies are its

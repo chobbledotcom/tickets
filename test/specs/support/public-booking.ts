@@ -16,6 +16,7 @@ import { expect } from "@std/expect";
 import { bookingError } from "#booking/form.ts";
 import {
   CUSTOMER,
+  definedFields,
   openAsNewcomer,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
@@ -133,26 +134,25 @@ export const visitorFillsInOrder: FillsInOrder<FilledOrder> = async (
     ),
   );
   const fields = {
-    email: choices.email,
-    name: choices.who,
     ...quantities,
     ...chosenPrices,
-    ...(choices.phone === undefined ? {} : { phone: choices.phone }),
-    ...(choices.day === undefined ? {} : { date: choices.day }),
-    ...(choices.dayCount === undefined
-      ? {}
-      : { dayCount: String(choices.dayCount) }),
-    ...(choices.answer === undefined
-      ? {}
-      : { [choices.answer.field]: choices.answer.choice }),
-    // Ticking the box sends the value the page's own box carries, so a form
-    // whose box changes or disappears fails the story instead of being
-    // papered over with a hard-coded value.
-    ...(choices.agreesToTerms
-      ? {
-          agreeTerms: checkboxValueOffered(browser.currentHtml, "agreeTerms"),
-        }
-      : {}),
+    ...definedFields({
+      // Ticking the box sends the value the page's own box carries, so a form
+      // whose box changes or disappears fails the story instead of being
+      // papered over with a hard-coded value.
+      agreeTerms: choices.agreesToTerms
+        ? checkboxValueOffered(browser.currentHtml, "agreeTerms")
+        : undefined,
+      date: choices.day,
+      dayCount:
+        choices.dayCount === undefined ? undefined : String(choices.dayCount),
+      email: choices.email,
+      name: choices.who,
+      phone: choices.phone,
+      ...(choices.answer === undefined
+        ? {}
+        : { [choices.answer.field]: choices.answer.choice }),
+    }),
   };
   // Only send what a visitor could send: every control must be rendered, usable,
   // and able to carry this value — a dropdown must list it, and a fixed hidden

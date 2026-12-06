@@ -28,6 +28,7 @@ import {
   type ActOnSomeMoney,
   type ActOnTheStory,
   requiredWorldValue,
+  type SetUpWithList,
   type TicketsWorld,
   theListing,
 } from "#test/specs/support/world.ts";
@@ -111,14 +112,7 @@ const firstProviderCharge = (world: TicketsWorld) => {
 };
 
 /** One listing, one paid place each for the named people. */
-type PaysForOnePlaceEach = (
-  world: TicketsWorld,
-  name: string,
-  price: string,
-  people: string[],
-) => Promise<void>;
-
-export const paidPlaceEach: PaysForOnePlaceEach = async (
+export const paidPlaceEach: SetUpWithList = async (
   world,
   name,
   price,

@@ -15,14 +15,10 @@ import { privatePagePath } from "#test/specs/support/editors.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   openScannerPage,
-  ownerInvitesScanner,
   queuedCheckInAtDoor,
   scanAtDoorAsScanner,
-  scannerBrowser,
-  scannerFollowsInvite,
-  scannerLogsIn,
+  scannerJourney,
   sendQueuedCheckIn,
-  signedInScanner,
 } from "#test/specs/support/scanners.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -30,35 +26,35 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 Given(
   "the owner invites {word} to work a door",
   function (this: TicketsWorld, who: string): Promise<void> {
-    return ownerInvitesScanner(this, who);
+    return scannerJourney.invites(this, who);
   },
 );
 
 When(
   "{word} follows the door invite and chooses a password",
   function (this: TicketsWorld, _who: string): Promise<void> {
-    return scannerFollowsInvite(this);
+    return scannerJourney.followsInvite(this);
   },
 );
 
 When(
   "{word} signs in",
   function (this: TicketsWorld, who: string): Promise<void> {
-    return scannerLogsIn(this, who);
+    return scannerJourney.logsIn(this, who);
   },
 );
 
 Given(
   "{word} is signed in as a scanner",
   function (this: TicketsWorld, who: string): Promise<void> {
-    return signedInScanner(this, who);
+    return scannerJourney.signedIn(this, who);
   },
 );
 
 Then(
   "{word} is looking at the doors",
   function (this: TicketsWorld, _who: string): void {
-    expect(scannerBrowser(this).currentUrl.replace(/\/$/, "")).toBe(
+    expect(scannerJourney.browser(this).currentUrl.replace(/\/$/, "")).toBe(
       "/admin/scanner",
     );
   },
@@ -75,7 +71,7 @@ When(
     // following its link there, so a door the page stopped listing fails
     // the story instead of being jumped to.
     await openScannerPage(this, "/admin/scanner");
-    await scannerBrowser(this).clickLink(listing);
+    await scannerJourney.browser(this).clickLink(listing);
   },
 );
 
@@ -111,7 +107,7 @@ Then(
   function (this: TicketsWorld, listing: string, _who: string): void {
     // The scanner's own window stands on the door's scanner page: the page
     // carries the door's scan target and answers with the door's own heading.
-    const page = scannerBrowser(this).currentHtml;
+    const page = scannerJourney.browser(this).currentHtml;
     expectIncludesAll(page, [
       "data-scan-path=",
       t("admin.scanner.title", { name: listing }),
@@ -122,7 +118,7 @@ Then(
 Then(
   "the door page offers an offline mode switch that starts off",
   function (this: TicketsWorld): void {
-    const page = scannerBrowser(this).currentHtml;
+    const page = scannerJourney.browser(this).currentHtml;
     // This harness serves the page and never runs its script, so the step
     // reads the switch the door worker sees: the site's own label, and
     // the off state the page serves it in.
@@ -137,7 +133,7 @@ Then(
 Then(
   "the door page keeps a place that will list the queued check-ins",
   function (this: TicketsWorld): void {
-    const page = scannerBrowser(this).currentHtml;
+    const page = scannerJourney.browser(this).currentHtml;
     // This harness serves the page and never runs its script, so the step
     // reads the promise the served page makes: the panel whose polite
     // live region will carry the queued count, and the list the queued
@@ -320,7 +316,7 @@ Then(
   "the ticket page offers to check them out",
   function (this: TicketsWorld): void {
     assertStringIncludes(
-      scannerBrowser(this).currentHtml,
+      scannerJourney.browser(this).currentHtml,
       t("admin.checkin.check_out_all"),
     );
   },
@@ -330,7 +326,7 @@ When(
   "{word} checks them out",
   async function (this: TicketsWorld, _who: string): Promise<void> {
     await fillInAndSend(
-      scannerBrowser(this),
+      scannerJourney.browser(this),
       {},
       t("admin.checkin.check_out_all"),
     );
@@ -342,7 +338,7 @@ Then(
   function (this: TicketsWorld): void {
     // The check-in page answers with its own words, and the person it is
     // about is on the page underneath them.
-    assertStringIncludes(scannerBrowser(this).pageText, "Checked out");
+    assertStringIncludes(scannerJourney.browser(this).pageText, "Checked out");
   },
 );
 
@@ -353,9 +349,9 @@ When(
     _who: string,
     page: string,
   ): Promise<void> {
-    this.scannerAnswer = await scannerBrowser(this).statusOf(
-      privatePagePath(page),
-    );
+    this.scannerAnswer = await scannerJourney
+      .browser(this)
+      .statusOf(privatePagePath(page));
   },
 );
 
@@ -393,7 +389,7 @@ Then(
   "the ticket page says {int} of {int} are checked in",
   function (this: TicketsWorld, admitted: number, total: number): void {
     assertStringIncludes(
-      scannerBrowser(this).pageText,
+      scannerJourney.browser(this).pageText,
       t("attendee_form.checked_in_count", { count: admitted, total }),
     );
   },
@@ -404,7 +400,7 @@ Then(
   function (this: TicketsWorld, total: number): void {
     // Every place the booking holds is in: the party's badge reads its
     // full state, and no partial count for the party stays on the page.
-    const html = scannerBrowser(this).currentHtml;
+    const html = scannerJourney.browser(this).currentHtml;
     assertStringIncludes(
       html,
       `<span class="badge-ok">${t("admin.attendee_table.checked_in_badge")}</span>`,
@@ -416,7 +412,7 @@ Then(
 Then(
   "the ticket page offers to check them in and out",
   function (this: TicketsWorld): void {
-    const page = scannerBrowser(this).currentHtml;
+    const page = scannerJourney.browser(this).currentHtml;
     expectIncludesAll(page, [
       t("admin.checkin.check_in_all"),
       t("admin.checkin.check_out_all"),

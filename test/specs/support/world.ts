@@ -82,6 +82,15 @@ export type ChangeOneThing<Choice> = (
   choice: Choice,
 ) => Promise<void>;
 
+/** Something a story sets up on one named thing with a text value and a list
+ * of entries (such as a price plus people, or a question plus answers). */
+export type SetUpWithList = (
+  world: TicketsWorld,
+  name: string,
+  detail: string,
+  items: string[],
+) => Promise<void>;
+
 /** The record a story just looked up, or a loud failure when the site no longer
  * has it. A story that carried on with nothing would report the wrong thing:
  * "it forwards nowhere" reads the same as "the listing was destroyed". */
