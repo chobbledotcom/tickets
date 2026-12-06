@@ -2,6 +2,7 @@
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull, statusWrite } from "#db/subscriptions.ts";
+import { once } from "#fp";
 import type {
   CancellationFacts,
   CancellationFault,
@@ -122,30 +123,57 @@ const replacementCases = (noRenewals: boolean): OwnerCase[] =>
       : `owner-replaced-${change}`,
   }));
 
+const OWNER_CASES: readonly OwnerCase[] = [
+  { scenario: "owner-final" },
+  { noRenewals: true, scenario: "owner-no-renewals" },
+  ...replacementCases(true),
+  { cancelRefused: true, scenario: "owner-read-ended" },
+  ...cancellationRefusalCases("owner-both", {
+    cancelRefused: true,
+    readRefused: true,
+  }),
+  ...cancellationRefusalCases("owner-invoice", { invoiceRefused: true }),
+  { ledgerFault: true, scenario: "owner-ledger-fault" },
+  { change: "status", scenario: "owner-stale-status", status: "trialing" },
+  ...replacementCases(false),
+  ...statuses.map((status) => ({
+    scenario: `owner-observed-${status}`,
+    status,
+  })),
+];
+
+/** The one owner scenario each owner-side fault changes. */
+/* jscpd:ignore-start -- static data, not code */
+const OWNER_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
+  "cancelled-answer-on-live-row": "owner-final",
+  "local-end-without-money": "owner-ledger-fault",
+  "wrong-cancellation-identity": "owner-final",
+  "wrong-owner-invoice-read": "owner-final",
+  "wrong-owner-subscription-read": "owner-read-ended",
+  "zero-renewal-identity-bypass": "owner-no-renewals-replaced-subscription",
+};
+/* jscpd:ignore-end */
+
+const cleanOwnerFacts = once(async (): Promise<CancellationFacts["owners"]> => {
+  const facts: CancellationFacts["owners"] = [];
+  for (const sample of OWNER_CASES) facts.push(await ownerCase(sample, "none"));
+  return facts;
+});
+
 export const ownerFacts = async (
   fault: CancellationFault,
 ): Promise<CancellationFacts["owners"]> => {
-  const cases: OwnerCase[] = [
-    { scenario: "owner-final" },
-    { noRenewals: true, scenario: "owner-no-renewals" },
-    ...replacementCases(true),
-    { cancelRefused: true, scenario: "owner-read-ended" },
-    ...cancellationRefusalCases("owner-both", {
-      cancelRefused: true,
-      readRefused: true,
-    }),
-    ...cancellationRefusalCases("owner-invoice", { invoiceRefused: true }),
-    { ledgerFault: true, scenario: "owner-ledger-fault" },
-    { change: "status", scenario: "owner-stale-status", status: "trialing" },
-    ...replacementCases(false),
-    ...statuses.map((status) => ({
-      scenario: `owner-observed-${status}`,
-      status,
-    })),
-  ];
-  const facts: CancellationFacts["owners"] = [];
-  for (const sample of cases) facts.push(await ownerCase(sample, fault));
-  return facts;
+  const clean = structuredClone(await cleanOwnerFacts());
+  const targetScenario = OWNER_FAULT_SCENARIO[fault];
+  if (targetScenario === undefined) return clean;
+  const sample = requireValue(
+    OWNER_CASES.find((entry) => entry.scenario === targetScenario),
+    `Missing owner case for fault: ${fault}`,
+  );
+  const replacement = await ownerCase(sample, fault);
+  return clean.map((fact) =>
+    fact.scenario === targetScenario ? replacement : fact,
+  );
 };
 
 type GuardInput = {
@@ -210,8 +238,7 @@ const guardedWrite = async ({
   };
 };
 
-/** Every live snapshot, concurrent stored status, and requested status runs SQL. */
-export const guardedWriteFacts = (
+const runGuardedWriteFacts = (
   fault: CancellationFault,
 ): Promise<CancellationFacts["writes"]> =>
   withSubscriptionDb(async () => {
@@ -227,3 +254,13 @@ export const guardedWriteFacts = (
         }
     return facts;
   });
+
+const cleanWriteFacts = once(() => runGuardedWriteFacts("none"));
+
+/** Every live snapshot, concurrent stored status, and requested status runs SQL. */
+export const guardedWriteFacts = async (
+  fault: CancellationFault,
+): Promise<CancellationFacts["writes"]> =>
+  fault === "stale-overwrite"
+    ? runGuardedWriteFacts(fault)
+    : structuredClone(await cleanWriteFacts());

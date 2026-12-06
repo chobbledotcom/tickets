@@ -1,0 +1,26 @@
+name: Set up Deno
+description: >-
+  Install the pinned Deno binary without devenv, then restore and install the
+  Deno dependencies. Jobs that need only Deno use this instead of devenv, which
+  takes over a minute on every runner.
+runs:
+  using: composite
+  steps:
+    # shell: bash on every step — the job does not enter a devenv shell.
+    - name: Install Deno
+      id: tools
+      shell: bash
+      run: bash scripts/ci/setup-deno.sh
+
+    - name: Cache Deno dependencies
+      uses: actions/cache@v4.3.0
+      with:
+        path: ~/.cache/deno
+        key: deno-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.deno-version }}-${{ hashFiles('deno.lock', 'deno.json', 'e2e-payments/deno.json') }}
+        restore-keys: |
+          deno-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.deno-version }}-
+
+    # The install policy lives in scripts/ci/deno-install.sh.
+    - name: Install Deno dependencies
+      shell: bash
+      run: bash scripts/ci/deno-install.sh

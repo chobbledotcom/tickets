@@ -40,15 +40,15 @@ describe("precommit steps", () => {
 
     expect(tasks.length).toBeGreaterThan(0);
     // The static job mirrors every step except the suite and the model
-    // checks. The test job runs the suite. The model-checks job runs the
-    // model task once for each model.
+    // checks. The test-shards job runs the suite in parallel shards, and the
+    // model-checks job runs the model task once for each model.
     const suiteTask = "test:coverage";
     const modelTask = "verify:models";
     expect(taskSteps(jobBody(workflow, "static"))).toEqual(
       tasks.filter((task) => task !== suiteTask && task !== modelTask),
     );
     expect(taskSteps(jobBody(workflow, "model-checks"))).toEqual([modelTask]);
-    expect(taskSteps(jobBody(workflow, "test"))).toEqual([suiteTask]);
+    expect(taskSteps(jobBody(workflow, "test-shards"))).toEqual([suiteTask]);
   });
 
   test("summarises the slow-tests report when it exists and when it does not", async () => {

@@ -363,24 +363,57 @@ export type WrittenTestGroups = {
   cleanup: () => Promise<void>;
 };
 
+export type TestShard = {
+  readonly index: number;
+  readonly total: number;
+};
+
+const SHARD_PATTERN = /^(\d+)\/(\d+)$/;
+
+/** Parse a `1/4` shard specifier into a 1-based shard index and total. */
+export const parseShard = (spec: string): TestShard => {
+  const match = SHARD_PATTERN.exec(spec);
+  if (!match) {
+    throw new Error(
+      `Invalid --shard value "${spec}": expected "<index>/<total>", such as "1/4".`,
+    );
+  }
+  const index = Number(match[1]);
+  const total = Number(match[2]);
+  if (total < 1 || index < 1 || index > total) {
+    throw new Error(
+      `Invalid --shard value "${spec}": index must sit between 1 and total.`,
+    );
+  }
+  return { index, total };
+};
+
+/** Select the items that belong to `shard` by round-robin position. */
+export const selectShard = <T>(items: readonly T[], shard: TestShard): T[] =>
+  items.filter((_, position) => position % shard.total === shard.index - 1);
+
 /**
  * Plan and write the group entry files for a full-suite run. Entries import
  * their members with paths relative to GROUPS_DIR, so the project's import
- * map applies unchanged.
+ * map applies unchanged. When `shard` is given, only that shard's groups and
+ * solo files are written and returned.
  */
 export const writeTestGroups = async (
   root: string,
   groupCount?: number,
+  shard?: TestShard,
 ): Promise<WrittenTestGroups> => {
   const paths = await collectTestFiles(root);
   const plan = planTestGroups(
     await classifyRunAlone(paths),
     groupCount ?? defaultGroupCount(testWorkerCount(), paths.length),
   );
+  const grouped = shard ? selectShard(plan.grouped, shard) : plan.grouped;
+  const solo = shard ? selectShard(plan.solo, shard) : plan.solo;
 
   const entries = await writeGroupEntries(
     root,
-    plan.grouped,
+    grouped,
     (index) => `group-${index}.test.ts`,
   );
 
@@ -389,7 +422,7 @@ export const writeTestGroups = async (
       await entries.cleanup();
       await Deno.remove(join(root, GROUPS_DIR)).catch(rethrowUnlessLeftoverDir);
     },
-    runArgs: [...entries.paths, ...plan.solo],
-    testFiles: paths,
+    runArgs: [...entries.paths, ...solo],
+    testFiles: shard ? [...grouped.flat(), ...solo] : paths,
   };
 };

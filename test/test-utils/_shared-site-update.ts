@@ -103,9 +103,12 @@ export const recordingUpdateGuard = (
   overrides: Partial<UpdateGuardIo> = {},
 ): { calls: string[]; io: UpdateGuardIo } => {
   const calls: string[] = [];
+  const clock = fakeClock();
   return {
     calls,
     io: {
+      now: clock.now,
+      sleep: clock.sleep,
       ...overrides,
       clearFlag: async () => {
         calls.push("clear");

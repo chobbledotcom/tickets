@@ -9,32 +9,36 @@
 
 import { findCoverageFailures, printCoverageReport } from "./coverage-check.ts";
 import { COVERAGE_OUTPUT_DIR } from "./coverage-output.ts";
+import { splitFlagValues } from "./flag-values.ts";
 import { extractNameFilter } from "./name-filter.ts";
 import { denoCommand } from "./process.ts";
 import { projectRoot } from "./project-root.ts";
 import { readSlowTestsReport } from "./test-durations.ts";
+import { parseShard } from "./test-groups.ts";
 import { runSuiteWithHarness } from "./test-harness.ts";
+
+const coverageCommand = (
+  extraArgs: string[],
+  io: Partial<Deno.CommandOptions>,
+): Deno.Command =>
+  denoCommand(["coverage", COVERAGE_OUTPUT_DIR, ...extraArgs], {
+    cwd: projectRoot,
+    stderr: "inherit",
+    ...io,
+  });
 
 /** Print the coverage table, parse lcov, and enforce 100% line and branch
  *  coverage. */
 const checkCoverage = async (): Promise<void> => {
   console.log("\nChecking coverage...");
 
-  const coverageCommand = (
-    extraArgs: string[],
-    io: Partial<Deno.CommandOptions>,
-  ): Deno.Command =>
-    denoCommand(["coverage", COVERAGE_OUTPUT_DIR, ...extraArgs], {
-      cwd: projectRoot,
-      stderr: "inherit",
-      ...io,
+  if (!Deno.env.get("CI")) {
+    const tableCmd = coverageCommand([], {
+      stdin: "inherit",
+      stdout: "inherit",
     });
-
-  const tableCmd = coverageCommand([], {
-    stdin: "inherit",
-    stdout: Deno.env.get("CI") ? "null" : "inherit",
-  });
-  await tableCmd.output();
+    await tableCmd.output();
+  }
 
   const lcovCmd = coverageCommand(["--lcov"], { stdout: "piped" });
   const lcovResult = await lcovCmd.output();
@@ -47,12 +51,32 @@ const checkCoverage = async (): Promise<void> => {
 
 /** Main: run the whole suite inside the harness, then enforce coverage */
 const main = async (): Promise<void> => {
-  const { args, nameFilter } = extractNameFilter(Deno.args);
+  const { args: afterFilter, nameFilter } = extractNameFilter(Deno.args);
+  const { rest: args, values: shardValues } = splitFlagValues(
+    afterFilter,
+    "--shard",
+  );
+  if (shardValues.includes(undefined)) {
+    throw new Error("--shard needs a value such as 1/4");
+  }
+  if (args.includes("--check-coverage-only")) {
+    await checkCoverage();
+    Deno.exit(0);
+  }
+  const shardSpec = (shardValues as string[]).at(-1);
+  const shard = shardSpec === undefined ? undefined : parseShard(shardSpec);
   const useCoverage = args.includes("--coverage");
-  const exitCode = await runSuiteWithHarness(useCoverage, nameFilter);
+  const skipSpecs = args.includes("--skip-specs");
+  const skipCoverageCheck = args.includes("--skip-coverage-check");
+  const exitCode = await runSuiteWithHarness(
+    useCoverage,
+    nameFilter,
+    skipSpecs,
+    shard,
+  );
 
   if (exitCode !== 0) Deno.exit(exitCode);
-  if (useCoverage) await checkCoverage();
+  if (useCoverage && !skipCoverageCheck) await checkCoverage();
   const slowTestsReport = await readSlowTestsReport();
   if (slowTestsReport) console.log(slowTestsReport);
   Deno.exit(0);

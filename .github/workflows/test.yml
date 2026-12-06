@@ -34,10 +34,11 @@ concurrency:
 permissions:
   contents: read
 
-# Every run step executes inside the `ci` devenv profile, evaluated by the
-# setup-devenv action. The profile gives the same tools developers get from
-# `devenv shell`, and leaves out the commit-time Git hook. The deno task
-# commands stay byte-identical to the local ones.
+# The default shell enters the `ci` devenv profile evaluated by setup-devenv
+# (used by `static`, while `browser-contracts` uses `browser`). Jobs that need
+# only Deno (`test-shards`, `test`, `specs`, `model-plan`) or model tools
+# (`model-checks`) override `shell: bash` and use `setup-deno` or
+# `setup-model-tools` instead.
 defaults:
   run:
     shell: devenv --profile ci shell bash -- -e {0}
@@ -198,8 +199,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up model tools
-        uses: $/.github/actions/setup-model-tools
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       # The registry is the one list of models, so a new model gets a job
       # without a workflow edit.
@@ -269,14 +270,19 @@ jobs:
             fi
           done
 
-  test:
-    runs-on: ubicloud-standard-8
-    # A healthy full suite with coverage finishes in eight to thirteen minutes,
-    # and a loaded runner is slower. A limit of 15 minutes cancelled runs with
-    # 98 percent of the suite done, and a cancelled run reports no result. A
-    # wedged test can hold a runner for hours with no failure text (issue
-    # #2225), so the job gives up loudly instead.
-    timeout-minutes: 30
+  test-shards:
+    name: test (${{ matrix.shard }}/4)
+    runs-on: ubicloud-standard-4
+    # A wedged test can hold a runner for hours with no failure text (issue
+    # #2225), so each shard gives up loudly instead.
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout repository
@@ -289,10 +295,8 @@ jobs:
           # inside a test.
           fetch-depth: 0
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       # stripe-mock is downloaded, started, and stopped by scripts/run-tests.ts
       # (invoked via the test:coverage step). Caching .bin just avoids
@@ -306,14 +310,77 @@ jobs:
       - name: Test with coverage
         env:
           DB_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-        run: deno task test:coverage
+        # The parallel `specs` job already runs every Cucumber journey as a
+        # required check, and Cucumber runs do not contribute to coverage.
+        # Each shard collects raw V8 coverage profiles for the `test` gate job
+        # to merge with `deno coverage`.
+        run: deno task test:coverage --skip-specs --skip-coverage-check --shard "${{ matrix.shard }}/4"
+
+      - name: Pack shard coverage
+        run: tar -czf "coverage-shard-${{ matrix.shard }}.tar.gz" -C coverage .
+
+      - name: Upload shard coverage
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: coverage-shard-${{ matrix.shard }}.tar.gz
+          retention-days: 1
+
+  # The required status check. Merges every shard's raw V8 coverage profiles
+  # through `deno coverage` and enforces 100% line and branch coverage across
+  # the whole suite.
+  test:
+    needs: [test-shards]
+    if: ${{ always() }}
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Require every test shard to pass
+        env:
+          RESULT: ${{ needs.test-shards.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::A test shard finished with the result $RESULT."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Deno for coverage merge
+        uses: $/.github/actions/setup-deno
+
+      - name: Download shard coverage
+        uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: coverage-shard-*
+          path: coverage-shards
+
+      - name: Unpack shard coverage
+        run: |
+          for shard in 1 2 3 4; do
+            mkdir -p "coverage/shard-$shard"
+            tar -xzf "coverage-shards/coverage-shard-$shard/coverage-shard-$shard.tar.gz" -C "coverage/shard-$shard"
+          done
+
+      - name: Prime Deno transpile cache for coverage
+        run: find src cli scripts test e2e-payments/src -type f \( -name '*.ts' -o -name '*.tsx' \) -print0 | xargs -0 deno cache
+
+      - name: Check merged coverage
+        run: deno task check:coverage
 
       - name: Generate HTML coverage report
-        if: always()
+        if: ${{ !cancelled() && needs.test-shards.result == 'success' }}
         run: deno coverage coverage --html
 
       - name: Upload coverage report
-        if: always()
+        if: ${{ !cancelled() && needs.test-shards.result == 'success' }}
         uses: actions/upload-artifact@v4.6.2
         with:
           name: coverage-report
@@ -361,6 +428,9 @@ jobs:
     # scenario can hold a runner for hours with no failure text (issue #2225),
     # so the job gives up loudly instead.
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout repository
@@ -368,10 +438,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       # stripe-mock is downloaded, started, and stopped by the harness inside
       # scripts/run-specs.ts. Caching .bin just avoids re-downloading it on

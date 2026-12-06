@@ -5,10 +5,10 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing, openApi } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+import { describeWithEnv, setupTestDbEnvironment } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
@@ -90,34 +90,42 @@ const openClub = async () => {
   return { app, groups: { empty, friday, past, saturday, sunday } };
 };
 
-/** The club with group cards chosen, and the page `path` shows the owner. */
-const clubShowing = async (path: string) => {
-  const club = await openClub();
-  await chooseDashboard(club.app, "groups");
-  return { ...club, html: (await club.app.get(path)).html };
-};
-
 /** The links a card offers, by the end of each address. */
 const cardLinks = (id: number, ends: readonly string[]): string[] =>
   ends.map((end) => `/admin/groups/${id}/${end}`);
 
 const EVERY_CARD_LINK = ["scanner", "attendees", "duplicate"];
 
-describeWithEnv("group cards dashboard", { db: true }, () => {
-  test("a site that has not chosen group cards keeps the listings table", async () => {
-    const { app } = await openClub();
+type Club = Awaited<ReturnType<typeof openClub>>;
 
-    const { html, status } = await app.get("/admin/");
+describe("group cards dashboard (read-only)", () => {
+  const shared: {
+    cleanup?: (() => void) | undefined;
+    club?: Club | undefined;
+    html?: string | undefined;
+  } = {};
 
-    expect(status).toBe(200);
-    expect(html).toContain("Friday entry");
-    expect(html).not.toContain(SHOW_CARDS);
-    expect(html).not.toContain(SHOW_TABLE);
-    expect(blockHeadings(html)).not.toContain("Other listings");
+  beforeAll(async () => {
+    shared.cleanup = await setupTestDbEnvironment();
+    try {
+      const club = await openClub();
+      await chooseDashboard(club.app, "groups");
+      shared.club = club;
+      shared.html = (await club.app.get("/admin/")).html;
+    } catch (error) {
+      shared.cleanup();
+      shared.cleanup = undefined;
+      throw error;
+    }
   });
 
-  test("shows each live group with its listings on sale, then the rest", async () => {
-    const { groups, html } = await clubShowing("/admin/");
+  afterAll(() => {
+    shared.cleanup?.();
+  });
+
+  test("shows each live group with its listings on sale, then the rest", () => {
+    const { groups } = shared.club!;
+    const html = shared.html!;
 
     expect(blockHeadings(html)).toEqual([
       `<a href="/admin/groups/${groups.friday}">Friday Club</a>`,
@@ -141,8 +149,9 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
     expect(html).toContain(`href="/admin/?view=listings">${SHOW_TABLE}`);
   });
 
-  test("gives each card its scanner, attendees, and duplicate links", async () => {
-    const { groups, html } = await clubShowing("/admin/");
+  test("gives each card its scanner, attendees, and duplicate links", () => {
+    const { groups } = shared.club!;
+    const html = shared.html!;
 
     expect(buttonLinks(blockAfter(html, "Friday Club</a>"))).toEqual(
       cardLinks(groups.friday, EVERY_CARD_LINK),
@@ -150,7 +159,8 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
   });
 
   test("every link on the group cards dashboard opens a page", async () => {
-    const { app, html } = await clubShowing("/admin/");
+    const { app } = shared.club!;
+    const html = shared.html!;
     const links = [...html.matchAll(/<main[\s\S]*<\/main>/g)]
       .flatMap((main) => [...main[0].matchAll(/href="(\/admin[^"#]*)"/g)])
       .map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
@@ -167,7 +177,7 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
   });
 
   test("the listings table is one link away, and links back", async () => {
-    const { html } = await clubShowing("/admin/?view=listings");
+    const { html } = await shared.club!.app.get("/admin/?view=listings");
 
     expect(blockHeadings(html)).not.toContain("Other listings");
     expect(html).toContain("Active Listing Statistics");
@@ -176,9 +186,47 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
   });
 
   test("any other view value shows the group cards", async () => {
-    const { html } = await clubShowing("/admin/?view=nonsense");
+    const { html } = await shared.club!.app.get("/admin/?view=nonsense");
 
     expect(blockHeadings(html)).toContain("Other listings");
+  });
+
+  test("a read-only site hides the links that change things", async () => {
+    const { app, groups } = shared.club!;
+    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+
+    const { html } = await app.get("/admin/");
+
+    expect(buttonLinks(blockAfter(html, "Friday Club</a>"))).toEqual(
+      cardLinks(groups.friday, ["scanner", "attendees"]),
+    );
+    expect(html).not.toContain('href="/admin/listing/new"');
+  });
+
+  test("a manager sees the group cards with every link", async () => {
+    const { groups } = shared.club!;
+    const manager = createApp(inProcess, await createTestManagerSession());
+
+    const { html, status } = await manager.get("/admin/");
+
+    expect(status).toBe(200);
+    expect(buttonLinks(blockAfter(html, "Friday Club</a>"))).toEqual(
+      cardLinks(groups.friday, EVERY_CARD_LINK),
+    );
+  });
+});
+
+describeWithEnv("group cards dashboard", { db: true }, () => {
+  test("a site that has not chosen group cards keeps the listings table", async () => {
+    const { app } = await openClub();
+
+    const { html, status } = await app.get("/admin/");
+
+    expect(status).toBe(200);
+    expect(html).toContain("Friday entry");
+    expect(html).not.toContain(SHOW_CARDS);
+    expect(html).not.toContain(SHOW_TABLE);
+    expect(blockHeadings(html)).not.toContain("Other listings");
   });
 
   test("choosing the listings table again brings it back", async () => {
@@ -192,31 +240,6 @@ describeWithEnv("group cards dashboard", { db: true }, () => {
     expect(html).not.toContain(SHOW_CARDS);
   });
 
-  test("a read-only site hides the links that change things", async () => {
-    const { app, groups } = await openClub();
-    await chooseDashboard(app, "groups");
-    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-
-    const { html } = await app.get("/admin/");
-
-    expect(buttonLinks(blockAfter(html, "Friday Club</a>"))).toEqual(
-      cardLinks(groups.friday, ["scanner", "attendees"]),
-    );
-    expect(html).not.toContain('href="/admin/listing/new"');
-  });
-
-  test("a manager sees the group cards with every link", async () => {
-    const { app, groups } = await openClub();
-    await chooseDashboard(app, "groups");
-    const manager = createApp(inProcess, await createTestManagerSession());
-
-    const { html, status } = await manager.get("/admin/");
-
-    expect(status).toBe(200);
-    expect(buttonLinks(blockAfter(html, "Friday Club</a>"))).toEqual(
-      cardLinks(groups.friday, EVERY_CARD_LINK),
-    );
-  });
   test("other roles keep the landing page they had", async () => {
     const { app } = await openClub();
     const cookies = [

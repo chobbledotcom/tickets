@@ -7,67 +7,90 @@ import { type LexicalSpan, lexicalSpans } from "#scripts/typescript-lex.ts";
 import { templateHoles } from "#test-utils/template-holes.ts";
 
 /**
- * One loader clause, anchored where the walk stands. The pass copies a match
- * through whole by default, so the quoted names — which live inside string
- * literals the pass blanks — still reach the clause matcher. A
- * `routeFromModule` entry names one export. A `getPostRoute` entry names its
- * GET and POST handlers, and its path stays outside the match so it can never
- * read as a symbol.
+ * One loader clause in source order. The pass copies a match through whole by
+ * default, so the quoted names — which live inside string literals the pass
+ * blanks — still reach the clause matcher. A `routeFromModule` entry names
+ * one export. A `getPostRoute` entry names its GET and POST handlers, and its
+ * path stays outside the match so it can never read as a symbol.
  */
-const LOADER_CLAUSE =
-  /(?:lazyExport|routeFromModule)\(\s*\(\)\s*=>\s*import\([^)]+\),\s*"\w+"|getPostRoute\(\s*\(\)\s*=>\s*import\([^)]+\),\s*"\w+",\s*"\w+"/y;
+const LOADER_CLAUSE_GLOBAL =
+  /(?:lazyExport|routeFromModule)\(\s*\(\)\s*=>\s*import\([^)]+\),\s*"\w+"|getPostRoute\(\s*\(\)\s*=>\s*import\([^)]+\),\s*"\w+",\s*"\w+"/g;
 
-/** One span blanked to spaces, newlines kept so line offsets stay fixed. */
-const blankRange = (
-  content: string,
-  out: string[],
-  start: number,
-  end: number,
-): void => {
-  for (let k = start; k < end; k++) {
-    out[k] = content[k] === "\n" ? "\n" : " ";
-  }
-};
+const HAS_LOADER = /(?:lazyExport|routeFromModule|getPostRoute)\(/;
+
+/** Replace every non-newline character with a space so line offsets stay fixed. */
+const blankText = (text: string): string => text.replace(/[^\n]/g, " ");
 
 /** The text of one template span: its literal chunks blanked, the code inside
  * each top-level interpolation kept through a recursive code-only pass. An
  * interpolation is executable code, so a name read there is a real use; a
  * nested template inside an interpolation follows the whole-literal rule. */
 const templateCodeOnly = (content: string, span: LexicalSpan): string => {
-  const out: string[] = [];
-  for (let k = span.start; k < span.end; k++) {
-    out.push(content[k] === "\n" ? "\n" : " ");
-  }
+  const parts: string[] = [];
+  let cursor = span.start;
   for (const hole of templateHoles(content, span.start, span.end)) {
     const opening = hole.start - 2;
-    const code = codeOnlyWalk(content.slice(opening, hole.end + 1), true);
-    out.splice(opening - span.start, code.length, ...code.split(""));
+    parts.push(blankText(content.slice(cursor, opening)));
+    parts.push(codeOnlyWalk(content.slice(opening, hole.end + 1), true));
+    cursor = hole.end + 1;
   }
-  return out.join("");
+  parts.push(blankText(content.slice(cursor, span.end)));
+  return parts.join("");
 };
 
-/** Write one lexical span into `out`: a template keeps its interpolation
- * code, anything else blanks whole. Returns the index just past the span. */
-const writeSpan = (
+/** Render one lexical span: a template keeps its interpolation code, anything
+ * else blanks whole. */
+const renderSpan = (content: string, span: LexicalSpan): string =>
+  span.kind === "string" && content[span.start] === "`"
+    ? templateCodeOnly(content, span)
+    : blankText(content.slice(span.start, span.end));
+
+type TextRange = { end: number; start: number };
+
+/** Every loader clause outside comments and string spans, in source order. */
+const collectClauses = (content: string): TextRange[] => {
+  if (!HAS_LOADER.test(content)) return [];
+  return Array.from(content.matchAll(LOADER_CLAUSE_GLOBAL), (match) => ({
+    end: match.index + match[0].length,
+    start: match.index,
+  }));
+};
+
+const renderClause = (
   content: string,
-  out: string[],
-  span: LexicalSpan,
-): number => {
-  if (span.kind === "string" && content[span.start] === "`") {
-    const text = templateCodeOnly(content, span);
-    out.splice(span.start, text.length, ...text.split(""));
-  } else {
-    blankRange(content, out, span.start, span.end);
-  }
-  return span.end;
+  clause: TextRange,
+  keepClause: boolean,
+): string => {
+  const slice = content.slice(clause.start, clause.end);
+  return keepClause ? slice : blankText(slice);
 };
 
-/** The whole loader clause at a code position, or null when none starts
- * there or the shape differs from a declaration entry's. */
-const loaderClauseAt = (content: string, i: number): string | null => {
-  LOADER_CLAUSE.lastIndex = i;
-  const clause = LOADER_CLAUSE.exec(content);
-  return clause === null ? null : clause[0];
+/** Advance past already-covered items and return the earliest remaining span
+ * or loader clause. */
+const nextWalkItem = (
+  spans: readonly LexicalSpan[],
+  clauses: readonly TextRange[],
+  state: { clauseIndex: number; cursor: number; spanIndex: number },
+): { end: number; span?: LexicalSpan; start: number } | null => {
+  while (
+    state.clauseIndex < clauses.length &&
+    clauses[state.clauseIndex]!.start < state.cursor
+  )
+    state.clauseIndex++;
+  while (
+    state.spanIndex < spans.length &&
+    spans[state.spanIndex]!.end <= state.cursor
+  )
+    state.spanIndex++;
+  const span = spans[state.spanIndex];
+  const clause = clauses[state.clauseIndex];
+  if (clause && (!span || clause.start < span.start)) {
+    state.clauseIndex++;
+    return clause;
+  }
+  if (!span) return null;
+  state.spanIndex++;
+  return { end: span.end, span, start: span.start };
 };
 
 /**
@@ -75,9 +98,9 @@ const loaderClauseAt = (content: string, i: number): string | null => {
  * chunks, and regex literals blanked to spaces, with newlines kept so line
  * offsets stay fixed. Clause-shaped text in a comment or a literal therefore
  * registers no import and no usage. The walk reuses the call-site scanner's
- * lexer spans and {@link interpolationEnd}, so it adds no second lexer. Two
- * stretches survive blanking: a loader clause (see {@link LOADER_CLAUSE}), and
- * the executable code inside a template's interpolations.
+ * lexer spans and {@link templateHoles}, so it adds no second lexer. Two
+ * stretches survive blanking: a loader clause (see {@link LOADER_CLAUSE_GLOBAL}),
+ * and the executable code inside a template's interpolations.
  *
  * The loader clause's quoted names name the remote module and its export. The
  * import matchers read them, so {@link codeOnly} keeps the clause; a usage
@@ -85,35 +108,26 @@ const loaderClauseAt = (content: string, i: number): string | null => {
  * those names, so {@link usageOnly} blanks it.
  */
 const codeOnlyWalk = (content: string, keepClause: boolean): string => {
-  const out: string[] = new Array(content.length);
   const spans = [...lexicalSpans(content)];
-  let spanIndex = 0;
-  let i = 0;
-  while (i < content.length) {
-    const span = spans[spanIndex];
-    if (span && span.start === i) {
-      spanIndex++;
-      i = writeSpan(content, out, span);
-      continue;
-    }
-    const clause = loaderClauseAt(content, i);
-    if (clause) {
-      if (keepClause) {
-        out.splice(i, clause.length, ...clause.split(""));
-      } else {
-        blankRange(content, out, i, i + clause.length);
-      }
-      i += clause.length;
-      // The clause swallowed the string spans inside it; drop them.
-      while (spanIndex < spans.length && spans[spanIndex]!.end <= i) {
-        spanIndex++;
-      }
-      continue;
-    }
-    out[i] = content[i]!;
-    i++;
+  const clauses = collectClauses(content);
+  const parts: string[] = [];
+  const state = { clauseIndex: 0, cursor: 0, spanIndex: 0 };
+
+  for (
+    let item = nextWalkItem(spans, clauses, state);
+    item !== null;
+    item = nextWalkItem(spans, clauses, state)
+  ) {
+    parts.push(
+      content.slice(state.cursor, item.start),
+      item.span
+        ? renderSpan(content, item.span)
+        : renderClause(content, item, keepClause),
+    );
+    state.cursor = item.end;
   }
-  return out.join("");
+  parts.push(content.slice(state.cursor));
+  return parts.join("");
 };
 
 /** The code-only text the import matchers read: a loader clause keeps its

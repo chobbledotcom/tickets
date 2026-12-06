@@ -22,13 +22,7 @@ import {
   DB_SCHEMA_HASH_KEY,
   LATEST_DB_UPDATE_KEY,
 } from "#db/migrations/schema/version.ts";
-import {
-  initDb,
-  LATEST_UPDATE,
-  rebuildWipedSchema,
-  resetDatabase,
-  SCHEMA_HASH,
-} from "#db/migrations.ts";
+import { initDb, LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
 import {
   assertPopulatedFixtureSurvived,
   MIGRATIONS,
@@ -41,7 +35,7 @@ import {
   verifyMigratedSchema,
 } from "#test/integration/db/migration-restore/helpers.ts";
 import { seedPreDropLedgerColumns } from "#test-utils/db/migration-test-helpers.ts";
-import { setupTestDbEnvironment } from "#test-utils/db.ts";
+import { describeWithEnv, setupTestDbEnvironment } from "#test-utils/db.ts";
 import { settingsValueOrNull } from "#test-utils/migrations.ts";
 
 /**
@@ -183,13 +177,11 @@ describe("db > migration chain", () => {
     expect(await settingsValueOrNull(DB_SCHEMA_HASH_KEY)).toBe(SCHEMA_HASH);
   });
 
-  // A pristine start begins from the full current schema, so it rebuilds that
-  // schema in the one database this file shares.
-  describe("pristine starts", () => {
+  // Each pristine start copies the prebuilt schema database instead of
+  // dropping and rebuilding every table in place.
+  describeWithEnv("pristine starts", { db: true, triggers: true }, () => {
     for (const boundaryId of PRISTINE_BOUNDARY_IDS) {
       test(`migrates a pristine database from ${boundaryId} to the current schema`, async () => {
-        await resetDatabase();
-        await rebuildWipedSchema();
         await migrateFromBoundary(boundaryId);
         expect((await getAppliedMigrationIds()).size).toBe(MIGRATIONS.length);
       });

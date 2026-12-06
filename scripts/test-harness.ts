@@ -37,6 +37,7 @@ import {
 } from "./tap-estimate.ts";
 import { JUNIT_PATH } from "./test-durations.ts";
 import { withEnvironment } from "./test-environment.ts";
+import type { TestShard } from "./test-groups.ts";
 
 const verboseHarness = Deno.env.get("TICKETS_TEST_HARNESS_VERBOSE") === "1";
 
@@ -81,7 +82,9 @@ const buildDenoTestArgs = (
     "--v8-flags=--expose-gc",
   ];
   if (reporter) args.push("--reporter", reporter);
-  if (useCoverage) args.push(`--coverage=${COVERAGE_OUTPUT_DIR}`);
+  if (useCoverage) {
+    args.push(`--coverage=${COVERAGE_OUTPUT_DIR}`, "--coverage-raw-data-only");
+  }
   if (junitPath) args.push("--junit-path", junitPath);
   args.push(...extraArgs);
   return args;
@@ -299,6 +302,8 @@ export const withTestHarness = async <T>(
 export const runSuiteWithHarness = async (
   useCoverage: boolean,
   nameFilter?: string,
+  skipSpecs = false,
+  shard?: TestShard,
 ): Promise<number> => {
   // Only a missing file is expected here; a real removal failure (e.g.
   // permissions) must surface rather than leave a stale JUnit file behind.
@@ -328,7 +333,7 @@ export const runSuiteWithHarness = async (
       );
     } else {
       const { writeTestGroups } = await import("./test-groups.ts");
-      const groups = await writeTestGroups(projectRoot);
+      const groups = await writeTestGroups(projectRoot, undefined, shard);
       try {
         testCode = await runTests(
           [...groups.runArgs, ...filterArgs],
@@ -344,7 +349,9 @@ export const runSuiteWithHarness = async (
     // A name filter selects direct Deno tests; the acceptance stories are
     // Cucumber features with no test name to match, so a filtered run skips
     // them instead of running the whole suite behind a one-test request.
-    if (nameFilter !== undefined) return 0;
+    // Callers can also skip specs when a parallel job runs them separately,
+    // or when running one shard of the direct suite.
+    if (nameFilter !== undefined || skipSpecs || shard !== undefined) return 0;
 
     // Acceptance stories run in this harness process after direct Deno tests.
     // Their behavior is required, but their execution never fills a gap in the
