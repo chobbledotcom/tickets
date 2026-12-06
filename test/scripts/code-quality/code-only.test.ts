@@ -44,6 +44,13 @@ describe("the matchers read code, not raw text", () => {
     expectNotImported('const hint = `import { foo } from "./x.ts"`;', "foo");
   });
 
+  test("does not count a lazyExport entry inside a comment", () => {
+    expectNotImported(
+      '// lazyExport(() => import("#routes/foo.ts"), "routeFoo")\nexport const bar = 1;',
+      "routeFoo",
+    );
+  });
+
   test("still detects a lazyExport entry that shares a file with comments", () => {
     const content = [
       "// The route table defers each page's module.",

@@ -19,24 +19,26 @@ const captured = (text: string, pattern: RegExp, name: string): string => {
   return value;
 };
 
-const readScript = (): Promise<string> =>
-  readProjectFile("scripts", "ci", "setup-model-tools.sh");
+const readScript = (name: string): Promise<string> =>
+  readProjectFile("scripts", "ci", name);
 
 const scriptPin = (script: string, name: string): string =>
   captured(script, new RegExp(`^${name}="([^"]+)"$`, "m"), name);
 
 describe("model tools script", () => {
   test("installs the Deno version that devenv.nix pins", async () => {
-    const script = await readScript();
+    const denoScript = await readScript("setup-deno.sh");
+    const modelScript = await readScript("setup-model-tools.sh");
     const nix = await readProjectFile("devenv.nix");
 
-    expect(scriptPin(script, "DENO_VERSION")).toBe(
+    expect(modelScript).toContain('bash "$script_dir/setup-deno.sh"');
+    expect(scriptPin(denoScript, "DENO_VERSION")).toBe(
       captured(nix, /denoVersion = "([^"]+)";/, "denoVersion"),
     );
   });
 
   test("installs the Apalache release that devenv.nix pins", async () => {
-    const script = await readScript();
+    const script = await readScript("setup-model-tools.sh");
     const nix = await readProjectFile("devenv.nix");
 
     expect({

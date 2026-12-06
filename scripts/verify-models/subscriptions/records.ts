@@ -4,6 +4,7 @@
  * the producer also executes one writer-time overlap and one late rollback.
  */
 import { generateKeyPair } from "#crypto/hybrid.ts";
+import { once } from "#fp";
 import { tlaModule } from "#scripts/verify-models/data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type Faults, producerFor, recordSetsFor } from "./controls.ts";
@@ -12,7 +13,7 @@ import { RECORD_TABLES, type RecordFacts } from "./records-facts.ts";
 import { recordScenarios, runRecordScenario } from "./records-operations.ts";
 import { projectionFacts } from "./records-projection.ts";
 
-export const collectRecordFacts = async (): Promise<RecordFacts> => {
+const runRecordFacts = async (): Promise<RecordFacts> => {
   const keys = await generateKeyPair();
   const operations: RecordFacts["operations"] = [];
   // The global application database is replaced only within each fixture scope.
@@ -21,6 +22,14 @@ export const collectRecordFacts = async (): Promise<RecordFacts> => {
     operations.push(await runRecordScenario(scenario, undefined, keys));
   return { operations, ...(await withSubscriptionDb(() => projectionFacts())) };
 };
+
+/** The scenarios run once for each process: 218 real writes are slow. */
+const observedRecordFacts = once(runRecordFacts);
+
+/** Each caller gets a copy of its own, so a control cannot change the clean
+ * facts. */
+export const collectRecordFacts = async (): Promise<RecordFacts> =>
+  structuredClone(await observedRecordFacts());
 
 const recordSets = recordSetsFor(RECORD_TABLES);
 

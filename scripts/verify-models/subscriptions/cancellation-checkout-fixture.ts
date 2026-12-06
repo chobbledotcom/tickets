@@ -11,6 +11,7 @@ import {
 } from "#db/processed-payments.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
+import { once } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
@@ -53,8 +54,9 @@ export const checkoutReference = taggedPaymentReference("stripe", "pi_failed");
 export const CHECKOUT_SESSION = "cs_failed";
 
 /** The public key belongs only to this synthetic run. The private half is unused. */
-export const checkoutPublicKey = async (): Promise<string> =>
-  (await generateKeyPair()).publicKey;
+export const checkoutPublicKey: () => Promise<string> = once(
+  async (): Promise<string> => (await generateKeyPair()).publicKey,
+);
 export const seedCheckout = async (publicKey: string): Promise<void> => {
   await installPublicKey(publicKey);
   await ensureDefaultAttendeeStatus();

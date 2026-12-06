@@ -1,4 +1,5 @@
 /** Run exported production rejected-session and placeholder completion tails. */
+import { once } from "#fp";
 import {
   isSessionRejection,
   type MalformedRejection,
@@ -181,40 +182,80 @@ const factFor = async (
   threw,
 });
 
+const CHECKOUT_CASES: readonly CheckoutCase[] = [
+  { retry: true, scenario: "retry" },
+  { placeholder: true, scenario: "placeholder" },
+  { interruption: true, scenario: "ledger-interrupted" },
+  { cancelRefused: true, scenario: "read-ended" },
+  ...cancellationRefusalCases("both", {
+    cancelRefused: true,
+    readRefused: true,
+  }),
+  { scenario: "already-ended", start: "canceled" },
+  { scenario: "unreadable", shape: "unreadable" },
+  { scenario: "foreign", shape: "foreign" },
+  { scenario: "unpaid-charge", unpaid: true },
+  ...(["booked", "orphaned", "occupied", "anchorless"] as const).map(
+    (protectedCase) => ({
+      protected: protectedCase,
+      scenario: protectedCase,
+    }),
+  ),
+  ...SubscriptionStatusSchema.options.map((status) => ({
+    scenario: `failed-start-${status}`,
+    start: status,
+  })),
+  ...SubscriptionStatusSchema.options.map((status) => ({
+    end: status,
+    scenario: `failed-end-${status}`,
+  })),
+];
+
+/** The one checkout scenario each checkout-side fault changes. */
+/* jscpd:ignore-start -- static data, not code */
+const CHECKOUT_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
+  "anchorless-plan-loss": "anchorless",
+  "duplicate-refund": "retry",
+  "false-local-completion": "retry",
+  "refund-before-confirmed-end": "retry",
+  "wrong-checkout-subscription-read": "read-ended",
+};
+/* jscpd:ignore-end */
+
+const cleanCheckoutFacts = once(
+  async (): Promise<CancellationFacts["checkouts"]> => {
+    const key = await checkoutPublicKey();
+    const facts: CancellationFacts["checkouts"] = [];
+    for (const sample of CHECKOUT_CASES)
+      facts.push(...(await checkoutCase(sample, key, "none")));
+    return facts;
+  },
+);
+
 export const checkoutFacts = async (
   fault: CancellationFault,
 ): Promise<CancellationFacts["checkouts"]> => {
-  const key = await checkoutPublicKey();
-  const cases: CheckoutCase[] = [
-    { retry: true, scenario: "retry" },
-    { placeholder: true, scenario: "placeholder" },
-    { interruption: true, scenario: "ledger-interrupted" },
-    { cancelRefused: true, scenario: "read-ended" },
-    ...cancellationRefusalCases("both", {
-      cancelRefused: true,
-      readRefused: true,
-    }),
-    { scenario: "already-ended", start: "canceled" },
-    { scenario: "unreadable", shape: "unreadable" },
-    { scenario: "foreign", shape: "foreign" },
-    { scenario: "unpaid-charge", unpaid: true },
-    ...(["booked", "orphaned", "occupied", "anchorless"] as const).map(
-      (protectedCase) => ({
-        protected: protectedCase,
-        scenario: protectedCase,
-      }),
-    ),
-    ...SubscriptionStatusSchema.options.map((status) => ({
-      scenario: `failed-start-${status}`,
-      start: status,
-    })),
-    ...SubscriptionStatusSchema.options.map((status) => ({
-      end: status,
-      scenario: `failed-end-${status}`,
-    })),
+  const clean = structuredClone(await cleanCheckoutFacts());
+  const targetScenario = CHECKOUT_FAULT_SCENARIO[fault];
+  if (targetScenario === undefined) return clean;
+  const sample = requireValue(
+    CHECKOUT_CASES.find((entry) => entry.scenario === targetScenario),
+    `Missing checkout case for fault: ${fault}`,
+  );
+  const replacement = await checkoutCase(
+    sample,
+    await checkoutPublicKey(),
+    fault,
+  );
+  const firstIndex = clean.findIndex(
+    (fact) => fact.scenario === targetScenario,
+  );
+  const withoutTarget = clean.filter(
+    (fact) => fact.scenario !== targetScenario,
+  );
+  return [
+    ...withoutTarget.slice(0, firstIndex),
+    ...replacement,
+    ...withoutTarget.slice(firstIndex),
   ];
-  const facts: CancellationFacts["checkouts"] = [];
-  for (const sample of cases)
-    facts.push(...(await checkoutCase(sample, key, fault)));
-  return facts;
 };

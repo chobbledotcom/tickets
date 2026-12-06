@@ -20,6 +20,7 @@ import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 import { stubReleaseFetch } from "#test-utils/mocks.ts";
 import { adminFormPost, testCookie } from "#test-utils/session.ts";
+import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /** A built site database URL whose backups land in a site-specific folder. */
 const SITE_DB_URL = "libsql://01ABC-client-site.lite.bunnydb.net";
@@ -89,8 +90,8 @@ describeWithEnv(
       using _deploy = deploy;
       using _fetch = fetch;
       using _flag = flag;
-      const { response } = await adminFormPost(
-        `/admin/built-sites/${site.id}/update`,
+      const { response } = await withVirtualBackoff(() =>
+        adminFormPost(`/admin/built-sites/${site.id}/update`),
       );
       await expectFlashRedirect(
         `/admin/built-sites/${site.id}/update`,
@@ -127,8 +128,8 @@ describeWithEnv(
       using _deploy = deploy;
       using _fetch = fetch;
       using _flag = flag;
-      const { response } = await adminFormPost(
-        `/admin/built-sites/${site.id}/update`,
+      const { response } = await withVirtualBackoff(() =>
+        adminFormPost(`/admin/built-sites/${site.id}/update`),
       );
       await expectFlashRedirect(
         `/admin/built-sites/${site.id}/update`,
@@ -261,8 +262,8 @@ describeWithEnv(
         Promise.resolve({ ok: true as const, value: [] }),
       );
       try {
-        const { response } = await adminFormPost(
-          `/admin/built-sites/${site.id}/update`,
+        const { response } = await withVirtualBackoff(() =>
+          adminFormPost(`/admin/built-sites/${site.id}/update`),
         );
         await expectFlashRedirect(
           `/admin/built-sites/${site.id}/update`,

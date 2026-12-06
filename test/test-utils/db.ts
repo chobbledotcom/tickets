@@ -1,5 +1,5 @@
 import type { Client } from "@libsql/client";
-import { afterAll, afterEach, beforeEach, describe } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { queryOne, setDb } from "#db/client.ts";
 import { groups } from "#db/groups.ts";
@@ -32,10 +32,7 @@ import {
   setTestStoragePath,
   TEST_STORAGE_ZONE,
 } from "#test-utils/internal.ts";
-import {
-  maybeReclaimLeakedFds,
-  reclaimLeakedFdsNow,
-} from "#test-utils/reclaim-fds.ts";
+import { maybeReclaimLeakedFds } from "#test-utils/reclaim-fds.ts";
 import {
   cleanupTestDbPath,
   createTrackedTestDbFile,
@@ -297,11 +294,6 @@ export const describeWithEnv = (
         ...(envCleanup ? [() => envCleanup.dispose()] : []),
         ...(dbCleanup ? [dbCleanup] : []),
       ]);
-    });
-    // A small suite may never reach the amortised reclaim threshold, so hand
-    // back its leaked descriptors when it finishes (see reclaim-fds.ts).
-    afterAll(() => {
-      reclaimLeakedFdsNow();
     });
   });
 };

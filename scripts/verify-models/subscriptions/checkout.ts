@@ -1,4 +1,5 @@
 /** Production-backed checkout evidence. No live provider or application DB is used. */
+import { once } from "#fp";
 import { tlaModule, tlaStringSet } from "#scripts/verify-models/data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
@@ -14,8 +15,7 @@ import { observePlans } from "./checkout-storage.ts";
 import { type Faults, producerFor, recordSetsFor } from "./controls.ts";
 import { withSubscriptionDb } from "./environment.ts";
 
-/** Uncached: injected client replies and SQL writes reach extraction on each call. */
-export const checkoutFacts = (
+const runCheckoutFacts = (
   boundary: CheckoutBoundary = {},
 ): Promise<CheckoutFacts> =>
   withSubscriptionDb(async () => {
@@ -69,6 +69,18 @@ export const checkoutFacts = (
     }
     return facts;
   });
+
+/** Clean facts run once for each process; injected boundaries run fresh. */
+const observedCheckoutFacts = once(() => runCheckoutFacts());
+
+/** Each clean caller gets a copy of its own; injected client replies and SQL
+ * writes reach extraction on each call. */
+export const checkoutFacts = async (
+  boundary?: CheckoutBoundary,
+): Promise<CheckoutFacts> =>
+  boundary === undefined
+    ? structuredClone(await observedCheckoutFacts())
+    : runCheckoutFacts(boundary);
 
 const recordSets = recordSetsFor(CHECKOUT_TABLES);
 const moduleFor = (facts: CheckoutFacts): string =>
