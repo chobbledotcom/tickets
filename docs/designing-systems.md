@@ -10,11 +10,11 @@ systems we want more of.
 Model the thing as data first — a typed schema plus a few functions folded over
 it — and derive everything else (types, validation, rendering, routes) from that
 one declaration. The philosophy is in the Preferences of AGENTS.md ("Schema over
-organic structure", "Shared interfaces over branch-per-case"); these are the
+organic structure", "Shared interfaces over branch-per-case"). These are the
 mechanisms to copy:
 
 - **A valibot schema as the single source of truth for a value type.** Declare
-  once; derive the TS type, the runtime guard, and the options list:
+  once, then derive the TS type, the runtime guard, and the options list:
 
   ```typescript
   export const ContactFieldSchema = v.picklist([
@@ -50,7 +50,7 @@ mechanisms to copy:
   `src/shared/records/statuses.ts`.
 - **Schema-driven forms.** `defineForm` + a `Field[]`
   (`src/shared/forms/definition.ts`): one field list drives the HTML rendering,
-  the parsing/validation, and the `FormValuesFor<>` value types;
+  the parsing/validation, and the `FormValuesFor<>` value types.
   `createFormRoute`/`createAuthedFormRoute` (`src/shared/app-forms.ts`) wire
   that same schema to both the GET (render) and POST (validate) handlers.
 - **Form section headers are a `FormSection[]`, never a hand-rolled heading.** A
@@ -75,8 +75,8 @@ mechanisms to copy:
   any record" feature declares its kinds, it does not invent a fourth
   vocabulary.
 - **A data table plus one fold.** `LISTING_DEFAULT_FIELDS` +
-  `resolveListingDefaults` (`src/shared/listing-defaults.ts`); the admin guide's
-  `GuideSection[]` + `renderGuideSections`.
+  `resolveListingDefaults` (`src/shared/listing-defaults.ts`), and the admin
+  guide's `GuideSection[]` + `renderGuideSections`.
 
 If your plan contains a hand-rolled dispatcher, an ad-hoc form, bespoke CRUD
 routes, or hand-written row (de)serialization, stop: there is a `define*`
@@ -91,7 +91,7 @@ These checks serve different purposes.
 - **Declare the machine as data.** Nodes carrying representative states built
   through the production transitions, events, and an exhaustive moves table — a
   cell missing from the table is a declared refusal, never a fallthrough. The
-  framework is `src/shared/schema-atlas/machine-spec.ts`; the machines are
+  framework is `src/shared/schema-atlas/machine-spec.ts`. The machines are
   `src/shared/payment/{row,refund,review,sumup-recovery}-machine-spec.ts`, with
   whole-graph properties (all reachable, all can end, one declared
   provider-wait) in their `graph.test.ts` suites over the shared
@@ -120,11 +120,11 @@ These checks serve different purposes.
   cannot erase a recorded violation. The observer checks the authority revision
   and request identity at arm time. Callback refunds can precede an attendee
   anchor. Keep the schema, permission, concurrency, provider and crash tests.
-- **Enumerate flows × crash windows.** List every flow; every await between two
-  durable writes is a window; each window gets an idempotent-redelivery proof or
-  a fault-injected test. Faults are triggers at SQLite's own boundary, not stubs
-  (`test/test-utils/db-fault.ts`), so the failing write rolls back exactly as
-  production would.
+- **Enumerate flows × crash windows.** List every flow. Every await between two
+  durable writes is a window, and each window gets an idempotent-redelivery
+  proof or a fault-injected test. Faults are triggers at SQLite's own boundary,
+  not stubs (`test/test-utils/db-fault.ts`), so the failing write rolls back
+  exactly as it does in production.
 - **Check stored data separately.** A bounded scan reads SumUp state, checkout-id
   and clock rules from the live database. It shows each fault to the operator
   (`src/shared/db/schema-anomaly-scan.ts`, the `/admin/schema` "Live check").
@@ -138,11 +138,11 @@ unit-testable, which is what keeps 100% coverage and a 100% mutation kill rate
 cheap to sustain.
 
 - `src/shared/largest-remainder.ts` — a complete allocation algorithm with zero
-  imports; the hardest logic in the money paths and the easiest to test.
+  imports: the hardest logic in the money paths and the easiest to test.
 - `src/shared/listing-defaults.ts` — the header states "This module is pure":
   callers fetch, it computes.
-- `src/shared/ledger/project.ts` — pure projections over a slice of transfers;
-  every derived total reuses the single `allBalances` fold, so no two totals can
+- `src/shared/ledger/project.ts` — pure projections over a slice of transfers.
+  Every derived total reuses the single `allBalances` fold, so no two totals can
   disagree.
 - `src/shared/phone.ts`, `src/shared/countries.ts` — pure normalization, and a
   pure data table with total accessors.
@@ -155,7 +155,7 @@ testable without a database.
 
 ## Modularised
 
-One concept per file; one layer per directory. `docs/repo-structure.md` defines
+One concept per file, one layer per directory. `docs/repo-structure.md` defines
 where things go (`src/features/*` routes, `src/shared/*` domain logic,
 `src/ui/*` presentation). Within `shared/`, the shapes to copy:
 
@@ -174,7 +174,7 @@ files.
 
 ## Well-named files
 
-The filename states the concept; the concept fills the file.
+The filename states the concept, and the concept fills the file.
 `largest-remainder.ts`, `phone.ts`, `slug.ts`, `record-table.ts`,
 `request-cache.ts`, `keyed-cache.ts` — you can guess each file's exports from
 its name and vice versa. Function names carry contracts the same way: the `Raw`
@@ -185,10 +185,10 @@ it is probably two concepts — split it.
 
 ## Valibot and standard libraries
 
-Validation is valibot; collections are `@std/collections` (via `#fp`); paths,
-media types, and cookies are `@std/path`, `@std/media-types`, and
-`@std/http/cookie`; date/timezone math is `Temporal` (temporal-polyfill);
-formatting is `Intl`. Valibot patterns to copy:
+Validation uses valibot. Collections use `@std/collections` (via `#fp`). Paths,
+media types, and cookies use `@std/path`, `@std/media-types`, and
+`@std/http/cookie`. Date and timezone math uses `Temporal` (temporal-polyfill),
+and formatting uses `Intl`. Valibot patterns to copy:
 
 - **Branded scalar** — `src/shared/validation/email.ts`:
   `v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email(), v.brand("ValidEmail"))`.
@@ -196,11 +196,11 @@ formatting is `Intl`. Valibot patterns to copy:
   re-checks.
 - **Coercing schema factory** — `src/shared/validation/number.ts`:
   `createIntSchema(minimum)` validates digits _before_ `v.transform(Number)`
-  (closing the `parseInt("5abc")` hole); `PositiveIntSchema` and friends are its
+  (closing the `parseInt("5abc")` hole). `PositiveIntSchema` and friends are its
   specializations.
 - **Boundary validation** — `src/features/api/sms-webhook.ts`: `v.safeParse` an
   envelope `v.object` immediately after `JSON.parse`, 400 on failure. Validate
-  at the boundary; pass typed values inward.
+  at the boundary, and pass typed values inward.
 - **Deliberate non-use is fine when the platform is better** —
   `src/shared/validation/timestamp.ts` delegates instant validation to
   `Temporal.Instant.from` (valibot's `isoTimestamp` accepts overflow days) and
@@ -210,15 +210,15 @@ formatting is `Intl`. Valibot patterns to copy:
 
 Before writing an algorithm, formatter, or parser, check `deno.json` — the
 answer is usually already a dependency. When the project's calling convention
-differs from a library's, write a thin adapter; do not re-implement:
+differs from a library's, write a thin adapter. Do not re-implement:
 
 - `src/fp.ts` — `unique`, `uniqueBy`, `mapNotNullish`, `sumOf`, `chunk` are
   one-line curried adapters over `@std/collections`.
 - `src/shared/column-names.ts` — `toCamelCase` delegates to the valibot
   case action rather than a bespoke regex.
-- `src/shared/timezone.ts` — all DST/offset math is `Temporal`;
+- `src/shared/timezone.ts` — all DST/offset math is `Temporal`.
   `src/shared/currency.ts` gets currency symbols and decimal places from
-  `Intl.NumberFormat` instead of a hand-maintained table; `src/shared/slug.ts`
+  `Intl.NumberFormat` instead of a hand-maintained table. `src/shared/slug.ts`
   validates with `v.slug()`.
 
 When you genuinely must hand-roll, document the reason at the definition the way
@@ -329,13 +329,13 @@ rules, with their reference implementations:
   `UPDATE … RETURNING` instead of update-then-select (`src/shared/db/record-table.ts`),
   and `queryBatch` for multi-read round-trips. Bunny has a hard limit of 50
   subrequests per request. One libsql `execute`, batch, transaction
-  begin/statement/commit/rollback, or external fetch counts as one; statements
+  begin/statement/commit/rollback, or external fetch counts as one. Statements
   inside one batch still count as one. The client guard blocks database call 51,
   but routes that also call providers or storage must target at most 40 database
   calls so those other fetches still fit.
 - **Model realistic database latency.** The request benchmark uses 0, 5, 10, and
   20 ms per libsql round trip. Treat 20 ms as the expected worst case for a
-  replicated database; do not publish 50 or 100 ms projections as realistic
+  replicated database. Do not publish 50 or 100 ms projections as realistic
   production measurements without evidence from production.
 
 A new feature that adds a top-level `await`, an import-time SDK load, or a
@@ -356,8 +356,8 @@ reads, batches vs interactive transactions). Beyond those, copy these shapes:
   (`src/shared/db/migrations/2026-06-16_listing_aggregates.ts`), so listing
   reads never sum attendee rows.
 - **One-round-trip patterns.** `UPDATE … RETURNING` in
-  `src/shared/db/record-table.ts`; `queryBatch`/`executeBatchWithResults` in
-  `src/shared/db/client.ts`; keyset pagination for unbounded reads
+  `src/shared/db/record-table.ts`, `queryBatch`/`executeBatchWithResults` in
+  `src/shared/db/client.ts`, and keyset pagination for unbounded reads
   (`src/shared/db/backup.ts` with `BACKUP_PAGE_SIZE`).
 
 ## Decrypt only what you need
@@ -370,7 +370,7 @@ require decryption:
   (`src/shared/db/users.ts`), `ticket_token_index`
   (`src/shared/crypto/hashing.ts`, `src/shared/db/attendees/queries.ts`),
   `phone_index` for inbound SMS (`src/shared/db/attendee-phone-index.ts`),
-  `code_index` on modifiers. Query `WHERE …_index = ?`; never scan-and-decrypt.
+  `code_index` on modifiers. Query `WHERE …_index = ?` and never scan-and-decrypt.
   (The one sanctioned scan-decrypt — invite codes in `users.ts` — is documented
   and bounded by a tiny keyspace.)
 - **One blob, one decrypt, decrypt late.** All attendee PII lives in a single

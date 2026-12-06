@@ -1,13 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { countsRose } from "#scripts/check-runner.ts";
 import { findIssues } from "#scripts/check-ste/rules.ts";
-import { identityOf } from "#scripts/check-ste/run.ts";
-import { countBy } from "#scripts/count-by.ts";
 
-/** The baseline entry one document holds today. */
-const freshEntry = (content: string): Record<string, number> =>
-  countBy(identityOf)(findIssues(content));
+/** The normalised context of every STE finding in `content`. */
+const contextsOf = (content: string): string[] =>
+  findIssues(content).map(({ context }) => context);
 
 describe("STE Markdown block contract", () => {
   test("finds phrases across soft wraps at their source line", () => {
@@ -121,21 +118,18 @@ describe("STE Markdown block contract", () => {
     expect(findIssues('Say the error "has been" now.')).toEqual([]);
   });
 
-  test("keeps allowances stable under soft wraps and exempt span lengths", () => {
-    const before = freshEntry(
+  test("keeps context stable under soft wraps and exempt span lengths", () => {
+    const before = contextsOf(
       'It should use `x` and the error "bad example" now.',
     );
     expect(
-      freshEntry(
+      contextsOf(
         'It should\nuse `long code` and the error "another long example" now.',
       ),
     ).toEqual(before);
     expect(
-      countsRose(
-        before,
-        freshEntry('It should use `x` and the error "bad example" elsewhere.'),
-      ),
-    ).toBe(true);
+      contextsOf('It should use `x` and the error "bad example" elsewhere.'),
+    ).not.toEqual(before);
   });
 
   test("flags the named filler phrase and unambiguous contractions", () => {
@@ -152,10 +146,9 @@ describe("STE Markdown block contract", () => {
     ]);
   });
 
-  test("does not transfer a code allowance to literal placeholder prose", () => {
-    const recorded = { "a.md": freshEntry("It should use `value`.") };
-    expect(countsRose(recorded["a.md"]!, freshEntry("It should use %."))).toBe(
-      true,
+  test("keeps code placeholders distinct from literal percent signs", () => {
+    expect(contextsOf("It should use `value`.")).not.toEqual(
+      contextsOf("It should use %."),
     );
   });
 

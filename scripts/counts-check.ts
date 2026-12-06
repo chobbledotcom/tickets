@@ -35,7 +35,6 @@ const RATCHETS: Record<RegistryName, () => Promise<AnyRatchet>> = {
     );
     return singleAssignmentRatchet(SOURCE_DIRS, runCommand);
   },
-  ste: async () => (await import("./check-ste/run.ts")).steRatchetAt("."),
   "test-internals": async () =>
     (await import("./check-test-internals/run.ts")).testInternalsRatchet(
       ["test"],

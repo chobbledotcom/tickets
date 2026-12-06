@@ -1,12 +1,12 @@
 # Comment limits: the measurement, the options, and where we are
 
 This measured what the comments in `src/` cost, tested the three claims that
-prompted the question, priced every cap we could set, and now records the
+prompted the question, priced every cap we can set, and now records the
 decision taken and what is left to do.
 
-**Decided and shipped.** A comment may run at most **12 lines**, and one of its
+**Decided and shipped.** A comment can run at most **12 lines**, and one of its
 lines at most **100 columns**. `deno task check:comments` enforces both in
-`precommit`; the numbers live in `scripts/check-comments/run.ts` and are meant
+`precommit`. The numbers live in `scripts/check-comments/run.ts` and are meant
 to come down. See [Where we are](#where-we-are) for the remaining steps.
 
 **Decided and shipped.** A comment also holds to the mechanical
@@ -38,8 +38,8 @@ never confused with the working unit:
   `jscpd:ignore`, 80 `<reference`, 7 `deno-lint-ignore`, 1 `biome-ignore`. Those
   four are every directive in `src/`, and they sum to the 630.
 - **9,744** comment _blocks_, which is the same corpus with each run of
-  consecutive `//` lines merged into one. Only the "blocks" figure uses this;
-  nothing is priced against it.
+  consecutive `//` lines merged into one. Only the "blocks" figure uses this.
+  Nothing is priced against it.
 
 ## What is there now
 
@@ -80,8 +80,8 @@ maintained by hand, and the fingerprint is visible in the corpus — of the 22,3
 lines inside multi-line comments:
 
 - 49.4% sit in columns 70–80, the band you only land in by deliberately filling
-  to the margin;
-- 1,291 lines have already drifted **past** 80 columns, because no check looks.
+  to the margin.
+- 1,291 lines already drifted **past** 80 columns, because no check looks.
 
 So the wrapping is hand-made, and it is not even holding. In history (1,548
 commits touching `src/`), comments are 14.0% of all changed lines, and **16.2%
@@ -94,7 +94,7 @@ Searching every backticked reference inside a comment for the thing it names:
 
 - **21 stale identifiers** — `ATTENDEE_JOIN_SELECT`, `checkLineCapacity`,
   `ReorderControls`, `computeAttendeeStats` and friends exist only in the
-  comment that mentions them;
+  comment that mentions them.
 - **8 stale paths** — five point into `test/lib/`, a directory that no longer
   exists.
 
@@ -129,8 +129,8 @@ Three independent reasons, any one of which is disqualifying.
 
 **1. It aims at the wrong half of the corpus.** A count cap treats a 30-line
 docstring and a five-word note as one thing each. A file with a single 44-line
-header passes a cap of 1; a file with six sharp one-liners fails it. The cap
-would delete the cheap, accurate comments and leave the long prose that actually
+header passes a cap of 1. A file with six sharp one-liners fails it. The cap
+deletes the cheap, accurate comments and leaves the long prose that actually
 drifts.
 
 **2. It is satisfied by splitting the file.** Comments move with the code they
@@ -147,19 +147,19 @@ needs at least this many files:
 | 5   | 2,283        | 1.9× more           |
 | 10  | 1,142        | already satisfiable |
 
-A cap of 10 is met today by shuffling; a cap of 5 is met by doubling the file
+A cap of 10 is met today by shuffling. A cap of 5 is met by doubling the file
 count. Neither outcome is the one we want.
 
 **3. Directives eat the budget.** 309 files (26%) carry comments that are not
 prose at all, and 299 of them carry two or more — a `jscpd:ignore-start` /
 `-end` pair around an import block, in 263 files. One file carries seven. Any
 cap under 3 is unmeetable for a quarter of `src/` unless directives are exempt,
-which any real rule would do anyway.
+which any real rule must do anyway.
 
 ## Every option, priced
 
-Directives exempt throughout. "Files over" is how many files fail on day one;
-"lines" is roughly how much prose has to go. Every figure here is the **whole**
+Directives exempt throughout. "Files over" is how many files fail on day one.
+"Lines" is roughly how much prose has to go. Every figure here is the **whole**
 cost of adopting that rule, not a per-step one — the staged table further down
 splits the same totals into per-PR instalments.
 
@@ -188,13 +188,13 @@ Read D against the mass table: **max 2 lines removes 13,729 lines while touching
 3,396 comments** — a third of the comments carrying nearly half the prose. Cap A
 at 3 has to touch 8,760 comments to remove fewer lines.
 
-## What a strict limit would actually cost
+## What a strict limit actually costs
 
-**It would delete comments `AGENTS.md` holds up as exemplary.** The guide cites
+**It deletes comments `AGENTS.md` holds up as exemplary.** The guide cites
 `src/shared/validation/timestamp.ts` under "Deliberate non-use is fine when the
 platform is better" — and that file's docstring runs 22 lines. Its load-bearing
 sentence ("valibot's `isoTimestamp` only checks the format and so accepts
-overflow days like Feb 30") is one line; the other twenty re-narrate the code
+overflow days like Feb 30") is one line. The other twenty re-narrate the code
 below. So the tension is real but mostly compressible — which is the argument
 for a length cap rather than a ban.
 
@@ -202,10 +202,10 @@ for a length cap rather than a ban.
 empty `catch` whose fallback is the contract (61 `catch {` sites in `src/`), a
 "why the absence is expected" note on `*OrNull` returns (139 mentions across 12
 files), and a reason at any hand-rolled utility. `// test-groups: run-alone` is
-read by `scripts/test-groups.ts`. None of these is threatened by a length cap;
-all of them are threatened by a tight count cap.
+read by `scripts/test-groups.ts`. None of these is threatened by a length cap.
+All of them are threatened by a tight count cap.
 
-**`deno doc` output would shrink.** `src/doc.ts` and the eleven barrels in
+**`deno doc` output shrinks.** `src/doc.ts` and the eleven barrels in
 `src/docs/` exist only to generate API documentation from jsdoc — 67% of `src/`
 comments are jsdoc, and they are what a reader sees on hover. Those barrel files
 are almost entirely `@module` prose and must be exempt from any ratio rule or
@@ -223,23 +223,23 @@ Two feared costs turn out not to exist:
   a comment inserted mid-body, still report as one 76-token clone, and both
   files tokenize identically. Deleting comments cannot create a new duplication
   finding, so the 0% threshold is not at risk.
-- **File-size pressure eases.** `src/` has 54 files over the 400-line guideline;
-  on code lines alone it would be 29. Comments are what push 25 files past it.
+- **File-size pressure eases.** `src/` has 54 files over the 400-line guideline.
+  On code lines alone it is 29. Comments are what push 25 files past it.
 
 ## Recommendation
 
 **Cap the length of one comment at two lines. Do not cap the count.**
 
 The case is that this is not new policy. `AGENTS.md` already says "One or two
-lines is the norm; a paragraph above a few lines of code is a smell" — and 29.8%
+lines is the norm. A paragraph above a few lines of code is a smell" — and 29.8%
 of comments break it, with 16.4% at the "paragraph" size. The gap is not a
 missing rule, it is that nothing checks the rule we wrote. A length cap:
 
 - hits the half of the prose that actually drifts, and leaves 7,126 accurate
-  one-liners alone;
-- cannot be gamed by splitting a file;
+  one-liners alone.
+- cannot be gamed by splitting a file.
 - leaves every mandated comment (`catch`, `*OrNull`, hand-rolled reason,
-  `test-groups:`) legal;
+  `test-groups:`) legal.
 - shrinks the wrapping problem to almost nothing — at two lines there is barely
   a wrapping decision left to re-make.
 
@@ -250,7 +250,7 @@ work either way.
 
 **Land it by lowering one number, not by grandfathering files.** The repo has no
 allow-lists and must not gain one. Set the cap in config at a number that passes
-today and lower it per PR; each step is bounded.
+today and lower it per PR. Each step is bounded.
 
 The first two columns are **incremental** — the work that one PR takes on, being
 only the comments that step newly catches. The last column is the running total,
@@ -270,7 +270,7 @@ the same number option D prices.
 (The ≤ 16 step, omitted for brevity, adds 55 comments between ≤ 20 and ≤ 12.)
 Each step's own cost falls and rises because the comments are not spread evenly
 across lengths — ≤ 4 catches a large cluster, ≤ 3 a smaller one. The last three
-steps are still large and would split by directory.
+steps are still large and can split by directory.
 
 **If a stricter version is wanted, the honest maximum is one line, not zero.**
 It costs 4,289 comments and 18,018 lines, and it ends hand-wrapping outright — a
@@ -285,7 +285,7 @@ that already exist:
    explain what the code replaced.
 
 Biome has no rule for any of this, so enforcement is a script. `skipComment` in
-`scripts/typescript-lex.ts` already does the parsing; a checker plus its
+`scripts/typescript-lex.ts` already does the parsing. A checker plus its
 `precommit` step is roughly 80 lines.
 
 ## Where we are
@@ -308,8 +308,8 @@ Two things the analysis got wrong, found by building it:
   to ratchet separately from the length limit.
 - **The count of over-length comments was slightly understated**, because the
   lexer was mis-parsing regular expressions and lost its place in three files.
-  Fixing it revealed three comments in `db/client.ts` and `schema-sync.ts` that
-  had been hidden.
+  Fixing it revealed three hidden comments in `db/client.ts` and
+  `schema-sync.ts`.
 
 **The check scans `src/` only**, which is where the measurement was taken.
 Nothing holds `scripts/` or `test/` to any size, and it shows: the comments

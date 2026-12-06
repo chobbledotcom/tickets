@@ -1,12 +1,12 @@
 # End-to-end and acceptance tests
 
 How this repository writes Cucumber acceptance specifications and the direct
-tests that live alongside them. [AGENTS.md](../AGENTS.md) covers everything else;
-this file is the detail for anyone writing, migrating, or reviewing a story.
+tests that live alongside them. [AGENTS.md](../AGENTS.md) covers everything else.
+This file is the detail for anyone writing, migrating, or reviewing a story.
 
 Read [Migrating a test to a story](#migrating-a-test-to-a-story) before turning
 an existing test into a Feature — the checklist there exists because the same
-mistakes have been made repeatedly.
+mistakes happened repeatedly.
 
 ## What Cucumber owns, and what it does not
 
@@ -38,8 +38,8 @@ a Cucumber story or a narrowly scoped direct technical contract test.
 test, ask: can the claim be stated as an actor-facing rule without technical
 nouns? If yes, move the narrative to Cucumber and delete the old test. Is the
 production behavior fully determined by explicit values? If yes, keep or extract
-a pure function and test it directly. Would replacing the real boundary make the
-assertion stop proving its subject? If yes, keep a direct technical contract
+a pure function and test it directly. Does replacing the real boundary stop the
+assertion from proving its subject? If yes, keep a direct technical contract
 test. Split tests that mix all three concerns by claim rather than duplicating.
 
 **New features need Cucumber coverage when applicable.** A new feature that
@@ -60,8 +60,8 @@ The authored hierarchy is strict:
 - A `Scenario Outline` is one coherent family of examples. Its Examples table
   has a unique `case_id` column because individual rows cannot carry tags.
 - Every Feature has one known `@owner:`, `@risk:`, at least one `@actor:`, and
-  at least one `@edition:` tag. Other tag kinds come from the checked registry;
-  ad-hoc metadata tags are forbidden.
+  at least one `@edition:` tag. Other tag kinds come from the checked registry.
+  Ad-hoc metadata tags are forbidden.
 - Feature and Rule descriptions explain their purpose in plain language. Do not
   hide JSON, YAML, evidence paths, or another schema in comments.
 
@@ -80,13 +80,13 @@ Write the smallest scenario that proves the rule:
 - Use `Scenario Outline` only for the same rule over a real input family, never
   to combine unrelated facts or reduce line count.
 - Validate DataTable rows, DocStrings, custom parameters, and Examples cells at
-  the boundary with a typed schema. All table cells begin as strings; never cast
+  the boundary with a typed schema. All table cells begin as strings. Never cast
   and hope.
 - Business setup belongs in Given steps. Hooks contain only technical fixture
   setup and cleanup that a reader does not need to understand the rule.
 - Every step must match exactly one definition. Undefined, ambiguous, pending,
   skipped, and retried steps fail. The full suite also fails on unused step
-  definitions; focused runs can leave unrelated shared definitions unused.
+  definitions. Focused runs can leave unrelated shared definitions unused.
 - **Drive through the real rendered form.** A Cucumber `When`/`Then` that
   submits an admin edit must read the production HTML form, parse its fields and
   CSRF token, and POST exactly what a browser sends. Do not reconstruct the form
@@ -107,11 +107,11 @@ Execution is equally strict:
 - Run Scenarios through the bounded Cucumber worker pool. Each worker has its
   own isolate, and every Scenario gets a fresh database and World. Test
   environment changes must use `withEnv` so `Deno.env` and the worker's
-  `process.env` stay aligned. Do not add retries; a pass after retry is still a
+  `process.env` stay aligned. Do not add retries. A pass after retry is still a
   flaky failure.
 - Reuse the existing golden database, stripe-mock, static assets, encryption,
   browser, cache reset, and cleanup mechanisms. Extract one hook-free fixture
-  when Cucumber and Deno hooks need the same lifecycle; never maintain two.
+  when Cucumber and Deno hooks need the same lifecycle. Never maintain two.
 - Cucumber Messages NDJSON is the generated machine result. HTML and JUnit are
   reports. Generated AST, Pickle, Messages, and report files are never sources
   of truth and are not committed.
@@ -119,8 +119,8 @@ Execution is equally strict:
   names, paths, and line numbers are not durable IDs.
 - Screenshot evidence uses those authored story, rule, and case IDs plus a
   separate stable capture ID. Its public contract is
-  `reports/evidence/manifest.json` with files under `reports/evidence/assets/`;
-  raw Cucumber Messages stay generated and private.
+  `reports/evidence/manifest.json` with files under `reports/evidence/assets/`.
+  Raw Cucumber Messages stay generated and private.
 - A capture that is always at one address declares it. A capture of a page the
   story only finds an address for while it runs declares no address, and the
   story hands the finished one over by capture ID with `leaveEvidencePage`.
@@ -220,7 +220,7 @@ the whole site.
 ## Migrating a test to a story
 
 A migration is a **replacement**, and the risk is always the same: the story
-reads better than the test it replaced while quietly proving less. This has
+reads better than the test it replaced while quietly proving less. This
 happened repeatedly, so it is a required step, not advice.
 
 **Before you delete the old test, list every claim it made, and tick each one
@@ -281,10 +281,10 @@ which:
    status code, a stored shape, a query budget, a branch a story can never be
    the only cover of.
 3. **Deliberately dropped**, because the claim was about the old test's own
-   scaffolding rather than the product. Say so out loud; do not let it vanish
-   silently.
+   scaffolding rather than the product. Say so out loud, and do not let it
+   vanish silently.
 
-Claims that have gone missing in real migrations here, to show the shape of the
+Claims that went missing in real migrations here, to show the shape of the
 problem:
 
 - the double-entry conservation check (`sumOfAllBalances()`) after each money
@@ -296,7 +296,8 @@ problem:
 - the ordinary "duration changed" history entry, when only the exceptional
   overflow warning was carried across,
 - that a booking still exists, as opposed to merely having no refund against it,
-- that a race was settled by capacity rather than by one request simply failing,
+- that a race was settled by capacity rather than by one request failing
+  outright,
 - the exact reason a refusal was given, where only its absence was checked.
 
 One batch (PR #2154) lost three more claims **after** this checklist existed.
@@ -336,12 +337,12 @@ A story that submits a form must send what a visitor can actually send. The test
 browser will post anything you hand it, so "it passed" says nothing on its own.
 Before submitting, check that:
 
-- every field you are about to send is **rendered on the page**;
-- any value chosen from a dropdown is **one of the options offered**;
+- every field you are about to send is **rendered on the page**,
+- any value chosen from a dropdown is **one of the options offered**,
 - the control is **usable** — not `disabled`, and not a hidden input fixed at a
   different value.
 
-`test/specs/support/form-controls.ts` does all of this; use it rather than
+`test/specs/support/form-controls.ts` does all of this. Use it rather than
 writing a new check. Two traps it exists because of: matching
 `<select
 name="…">` misses markup that writes `id` first, and looking for
@@ -364,9 +365,9 @@ Two sharper versions of the same trap:
 
 - **A refusal must leave nothing behind.** Prove the row is absent, not just
   that a later booking still fits. A scenario with a limit of 3 refused a
-  2-place booking and then probed with 1 place: had the refused booking leaked a
-  row, the probe would _still_ have passed on the one place left over. Assert
-  the refused thing does not exist.
+  2-place booking and then probed with 1 place: when the refused booking leaks a
+  row, the probe still passes on the one place left over. Assert the refused
+  thing does not exist.
 - **Both halves of a race need proving.** When two requests run at once, assert
   the loser was turned away _for want of room_. Counting one winner and one row
   passes just as well when the loser died on a validation error.
@@ -376,7 +377,7 @@ Two sharper versions of the same trap:
 A `Then` that calls the same production helper that produced the value proves
 nothing: change the helper and both sides move together. A download's date
 column was checked with `csvDateRange`, the very function that writes it, so
-changing its exclusive-end arithmetic would have kept the story green. Write the
+changing its exclusive-end arithmetic keeps the story green. Write the
 expected value out in the step from the story's own numbers.
 
 This is not the same as importing a production _constant_ or _message_, which
@@ -399,8 +400,8 @@ These cost hours each, and none of them fail in a way that names the cause.
   Note the `(s)` is pattern syntax — never write it in a Scenario's own text.
 - **Two definitions matching one step text is an Ambiguous error**, and a
   generic `{word}` step will collide with the literal ones already registered.
-  Before adding a generic step, grep for the literals it would swallow. Merge
-  them only when their assertions are genuinely the same; if a literal asserts
+  Before adding a generic step, grep for the literals it can swallow. Merge
+  them only when their assertions are genuinely the same. If a literal asserts
   _more_ (a conservation check, an extra surface), keep it and word the new step
   differently.
 
@@ -459,7 +460,7 @@ as a duplicate.
 
 Plain language must still be true. "The organiser hands the money back"
 described a choice that returns nothing to the customer's card — it records
-credit owed to them. A reader would have learned the opposite of the truth. When
+credit owed to them. A reader learns the opposite of the truth. When
 naming a money decision, a status, or an outcome, check what the code does
 before you name it.
 
@@ -467,15 +468,14 @@ before you name it.
 paragraph under each `Rule:` are published in the story catalog as statements
 about the product, and _nothing executes them_. A Feature description promising
 that "the room they take up is still counted" survived after the scenario that
-would have tested it was removed — so the catalog would have published a
-guarantee the product does not give, with every scenario passing. Describe only
-what the Rules below actually exercise. When you remove a scenario, re-read the
-prose above it.
+tested it was removed — so the catalog published a guarantee the product does
+not give, with every scenario passing. Describe only what the Rules below
+actually exercise. When you remove a scenario, re-read the prose above it.
 
 **When the story fails because the product does not do that, do not soften the
 story.** This is the most valuable thing a migration finds, and the temptation
 is to reword the `Then` until it goes green. Instead: delete the scenario, leave
 the original test where it is, and write the question up in a GitHub issue with
-what you expected, what the product does, and the ways it could be settled. Say
+what you expected, what the product does, and the ways to settle it. Say
 it in the pull request too. A scenario weakened to match behaviour nobody chose
 is worse than no scenario — it makes the accident look intended.

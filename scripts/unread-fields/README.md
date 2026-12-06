@@ -141,7 +141,7 @@ block holds only code, so a type declared inside one does not count either.
 
 `C.made` and `held.made` are two fields. A static belongs to the class object,
 and the report calls that object `typeof C`, which is what TypeScript calls it.
-One line for both would call a field on a value read because the class side is.
+One line for both calls a field on a value read because the class side is.
 
 A field is named in seven ways. `total`, `"quoted-name"`, `1`,
 `["quoted-name"]`, `[2]`, `[-2]`, and ``[`quoted-name`]`` are the supported
@@ -154,7 +154,7 @@ nobody outside can reach it.
 A `declare global` block does not count either. It adds its shapes to the global
 scope rather than to what the file exports. The one in
 `src/shared/jsx/jsx-runtime.ts` holds the JSX contract, and the compiler reads
-those fields rather than any code here, so the scan would call them unread.
+those fields rather than any code here, so the scan flags them as unread.
 
 A shape also hands on the fields it takes from somewhere else. That means a base
 it extends, an intersection, another type it names, or every arm of a

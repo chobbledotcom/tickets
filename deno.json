@@ -45,7 +45,7 @@
     "model-guides": "deno run --allow-read=verification,scripts,src --allow-write=docs-output/models --allow-env --allow-sys --allow-ffi scripts/model-guides.ts",
     "check:tla": "deno run --allow-read=verification,scripts,src scripts/check-tla.ts",
     "check:copy": "deno run --allow-read=src/locales scripts/check-copy.ts",
-    "check:ste": "env -u LD_LIBRARY_PATH deno run --allow-read=. --allow-write=scripts/check-ste/baseline.json --allow-run=git scripts/counts-check.ts ste",
+    "check:ste": "deno run --allow-read=. scripts/check-ste.ts",
     "check:alias-exports": "deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi scripts/check-alias-exports.ts",
     "check:no-js": "env -u LD_LIBRARY_PATH deno run --allow-run=git scripts/check-no-js.ts",
     "check:empty-catch": "deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi scripts/check-empty-catch.ts",
