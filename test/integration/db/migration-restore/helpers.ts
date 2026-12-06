@@ -19,10 +19,8 @@ import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import type { Trigger } from "#db/migrations/schema/types.ts";
-import {
-  schemaSqlIdentifiers,
-  verifyCurrentAppSchema,
-} from "#db/migrations/schema-sync.ts";
+import { schemaSqlIdentifiers } from "#db/migrations/schema-sql.ts";
+import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import {
   invalidateInitDbCache,
   LATEST_UPDATE,

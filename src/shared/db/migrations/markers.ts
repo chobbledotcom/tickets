@@ -20,7 +20,7 @@ import {
   LATEST_UPDATE,
   SCHEMA_MIGRATIONS_TABLE,
 } from "./schema/version.ts";
-import { createTableSql } from "./schema-sync.ts";
+import { createTableSql } from "./schema-sql.ts";
 import type { Migration } from "./types.ts";
 
 /** The key/value pairs naming the schema this build expects. */

@@ -10,10 +10,8 @@ import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import type { Trigger } from "#db/migrations/schema/types.ts";
 import { assertLiveTableColumns } from "#db/migrations/schema-assertions.ts";
-import {
-  currentSchemaColumnsPresentIn,
-  runMigration,
-} from "#db/migrations/schema-sync.ts";
+import { currentSchemaColumnsPresentIn } from "#db/migrations/schema-sql.ts";
+import { runMigration } from "#db/migrations/schema-sync.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import {
   additiveMigrations,

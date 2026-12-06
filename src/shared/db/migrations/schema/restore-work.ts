@@ -1,4 +1,5 @@
-import { fullSchemaCreateStatements } from "#db/migrations/schema-sync.ts";
+// effects: pure
+import { fullSchemaCreateStatements } from "#db/migrations/schema-sql.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { compact } from "#fp";
 import { TRIGGERS } from "./triggers.ts";
