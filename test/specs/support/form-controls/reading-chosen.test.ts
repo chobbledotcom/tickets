@@ -8,8 +8,10 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
   answerTicked,
+  choicesOffered,
   optionChosen,
   optionMarkedChosen,
+  optionsOffered,
 } from "#test/specs/support/form-controls/reading.ts";
 
 const chooser = (options: string): string =>
@@ -30,31 +32,31 @@ describe("optionMarkedChosen", () => {
 });
 
 describe("optionChosen", () => {
+  const chosenDate = (html: string): string | null =>
+    optionChosen(html, "date");
+
   test("gives the value the dropdown has already picked", () => {
     expect(
-      optionChosen(
-        chooser('<option value="a"><option value="b" selected>'),
-        "date",
-      ),
+      chosenDate(chooser('<option value="a"><option value="b" selected>')),
     ).toBe("b");
   });
 
   test("gives null when the dropdown has picked nothing", () => {
-    expect(
-      optionChosen(chooser('<option value="a"><option value="b">'), "date"),
-    ).toBe(null);
+    expect(chosenDate(chooser('<option value="a"><option value="b">'))).toBe(
+      null,
+    );
   });
 
   test("reads a marked option with no value of its own as empty", () => {
-    expect(
-      optionChosen(chooser("<option selected>Pick</option>"), "date"),
-    ).toBe("");
+    expect(chosenDate(chooser("<option selected>Pick</option>"))).toBe("");
   });
 
-  test("throws when the page has no such dropdown", () => {
-    expect(() => optionChosen("<p>No form here</p>", "date")).toThrow(
-      "no date to choose",
-    );
+  test("every dropdown reader throws when the page has no such dropdown", () => {
+    for (const reader of [optionChosen, optionsOffered, choicesOffered]) {
+      expect(() => reader("<p>No form here</p>", "date")).toThrow(
+        "The page offers no date to choose",
+      );
+    }
   });
 });
 

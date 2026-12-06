@@ -32,6 +32,12 @@ describe("checking a whole form's worth of values at once", () => {
 });
 
 describe("what an untouched dropdown holds", () => {
+  const expectEmptyDropdownRefused = (selectHtml: string, field: string) => {
+    expect(() => expectNothingInsistedIsEmpty(selectHtml, {})).toThrow(
+      `The ${field} box must be filled in to send the form`,
+    );
+  };
+
   test("an insisted dropdown holds the option the page marked", () => {
     expectNothingInsistedIsEmpty(
       '<select name="tier" required><option value="">Pick</option><option value="gold" selected>Gold</option></select>',
@@ -47,29 +53,23 @@ describe("what an untouched dropdown holds", () => {
   });
 
   test("a marked option with no value of its own holds nothing", () => {
-    expect(() =>
-      expectNothingInsistedIsEmpty(
-        '<select name="tier" required><option selected>Pick one</option></select>',
-        {},
-      ),
-    ).toThrow("The tier box must be filled in to send the form");
+    expectEmptyDropdownRefused(
+      '<select name="tier" required><option selected>Pick one</option></select>',
+      "tier",
+    );
   });
 
   test("a first option with no value of its own holds nothing", () => {
-    expect(() =>
-      expectNothingInsistedIsEmpty(
-        '<select name="tier" required><option>Pick one</option></select>',
-        {},
-      ),
-    ).toThrow("The tier box must be filled in to send the form");
+    expectEmptyDropdownRefused(
+      '<select name="tier" required><option>Pick one</option></select>',
+      "tier",
+    );
   });
 
   test("an insisted many-answer list with nothing marked holds nothing", () => {
-    expect(() =>
-      expectNothingInsistedIsEmpty(
-        '<select name="tiers" multiple required><option value="gold">Gold</option></select>',
-        {},
-      ),
-    ).toThrow("The tiers box must be filled in to send the form");
+    expectEmptyDropdownRefused(
+      '<select name="tiers" multiple required><option value="gold">Gold</option></select>',
+      "tiers",
+    );
   });
 });

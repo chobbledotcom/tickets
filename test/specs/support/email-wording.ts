@@ -33,6 +33,8 @@ const A_TICKET_PAGE = "https://example.test/t/ABC";
 const savePathFor = (which: EmailTemplateType): string =>
   `/admin/settings/email-templates/${which}`;
 
+type WriteWordingOptions = { throughTheForm?: boolean };
+
 /** The owner writes one email's wording and saves it. Through the form the
  * page really serves by default; straight into the store when the story
  * starts with the wording already written. */
@@ -40,7 +42,7 @@ export const ownerWrites = async (
   world: TicketsWorld,
   which: EmailTemplateType,
   wording: EmailContent,
-  { throughTheForm = true }: { throughTheForm?: boolean } = {},
+  { throughTheForm = true }: WriteWordingOptions = {},
 ): Promise<void> => {
   if (throughTheForm) {
     await organiserSendsTheFormAt(world, ADVANCED_PATH, savePathFor(which), {
