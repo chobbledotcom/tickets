@@ -10,7 +10,7 @@ import { records } from "#db/record-table.ts";
 import {
   imageMetadata,
   imageRecord,
-  insertUploadedImage,
+  uploadAndCreateImage,
   uploadImageFiles,
 } from "#shared/records/images.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
@@ -29,6 +29,7 @@ import {
   withCdnRejecting,
   withExpectedError,
   withStorageDisabled,
+  withStorageMock,
 } from "#test-utils/mocks.ts";
 import {
   expectRecordDelete,
@@ -194,7 +195,7 @@ describeWithEnv(
       );
       try {
         await expect(
-          insertUploadedImage({
+          imageRecord.create({
             altText: "",
             filename,
             filenameThumb,
@@ -208,6 +209,18 @@ describeWithEnv(
         await storedFileExists(filename),
         await storedFileExists(filenameThumb),
       ]).toEqual([false, false]);
+    });
+
+    test("uploads files, inserts the row, and logs the upload in one step", async () => {
+      const result = await uploadAndCreateImage(
+        { altText: "A sunset", name: "Sunset" },
+        { bytes: await makeTestPng(4, 4), contentType: "image/png" },
+      );
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error(result.error);
+      expect(await storedFileExists(result.value.filename)).toBe(true);
+      expect(await loggedMessages()).toEqual(["Image 'Sunset' uploaded"]);
     });
   },
 );
@@ -243,7 +256,7 @@ describeWithEnv(
       try {
         await withExpectedError(() =>
           withCdnRejecting(new Error("delete down"), async () => {
-            await expect(insertUploadedImage(imageInput)).rejects.toThrow(
+            await expect(imageRecord.create(imageInput)).rejects.toThrow(
               "insert down",
             );
           }),
@@ -402,10 +415,25 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await loggedMessages()).toEqual([]);
   });
 
-  test("deletes an image and logs it with the image name", async () => {
+  test("refuses deleting an image while file storage is off", async () => {
+    const image = await makeImage("Protected");
+
+    expect(
+      await withStorageDisabled(() => imageRecord.remove(image.id)),
+    ).toEqual({
+      kind: "refused",
+      message: "File storage is not configured.",
+      status: 400,
+    });
+    expect(await records.images.find(image.id)).not.toBeNull();
+  });
+
+  test("deletes an image and its stored files, and logs it with the image name", async () => {
     const image = await makeImage("Old");
 
-    await expectRecordDelete(imageRecord, image.id, ["Image 'Old' deleted"]);
+    await withStorageMock(async () => {
+      await expectRecordDelete(imageRecord, image.id, ["Image 'Old' deleted"]);
+    });
     expect(await records.images.find(image.id)).toBe(null);
   });
 });

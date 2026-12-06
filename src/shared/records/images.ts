@@ -1,7 +1,7 @@
 /**
- * The image record: its table, its one write rule, its upload boundary, and
- * its admin surface. The JSON API reads this declaration. The image pages stay
- * hand-wired because an upload form and a base64 body differ at the door.
+ * The image record: its table, its one write rule, its upload boundary, its
+ * Site-content authorization, and its storage-backed delete. Both the admin
+ * pages and the JSON API run their writes through this one module.
  */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
@@ -23,18 +23,33 @@ import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
-import { byNameThenUpload } from "#shared/images/library.ts";
+import {
+  byNameThenUpload,
+  siteContentBlocksManager,
+} from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
   THUMB_IMAGE_TARGET,
 } from "#shared/images/targets.ts";
-import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import {
+  type ItemLinkTarget,
+  isSiteContentItemLinkType,
+} from "#shared/item-links/target.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
-import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
+import {
+  type DeleteVerdict,
+  logNameActivity,
+  type RecordActor,
+  type RecordShapeOf,
+  type Refused,
+} from "#shared/rest/record.ts";
+import {
+  removeRowOrRefuse,
+  resultWrites,
+} from "#shared/rest/record-command.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -51,7 +66,9 @@ import {
   type NonEmptyString,
   nonEmptyString,
 } from "#shared/validation/string.ts";
-import type { Image } from "#types";
+import { type Image, isSiteRole } from "#types";
+
+const logImage = logNameActivity("Image");
 
 /** The name and alt text one image record carries. */
 export type ImageMetadata = {
@@ -126,9 +143,7 @@ export const uploadImageFiles = async (
 
 /** Insert one image whose files are already uploaded. A failed insert removes
  *  the files it names, so no upload is left without a library entry. */
-export const insertUploadedImage = async (
-  input: ImageInput,
-): Promise<Image> => {
+const insertUploadedImage = async (input: ImageInput): Promise<Image> => {
   try {
     return await insertImageRecord(input);
   } catch (err) {
@@ -144,6 +159,18 @@ export const insertUploadedImage = async (
     );
     throw err;
   }
+};
+
+/** Upload one image's files, insert its library row, and log the upload. */
+export const uploadAndCreateImage = async (
+  metadata: ImageMetadata,
+  file: ImageFile,
+): Promise<Result<Image>> => {
+  const filenames = await uploadImageFiles(file);
+  if (!filenames.ok) return filenames;
+  const row = await insertUploadedImage({ ...metadata, ...filenames.value });
+  await logImage(row.name, "uploaded");
+  return okResult(row);
 };
 
 /** What one image write carries: the stored metadata and the links an update
@@ -163,6 +190,49 @@ const imageRule = (input: ImageWriteInput): Result<ImageWriteInput> => {
     ...input,
     ...metadata.value,
   });
+};
+
+/** Log and block a manager from changing or deleting a Site-content image. */
+const deniedBySiteContent = async (
+  image: Image,
+  actor: RecordActor | undefined,
+): Promise<boolean> => {
+  if (
+    actor === undefined ||
+    !(await siteContentBlocksManager(actor.session.adminLevel, image.id))
+  ) {
+    return false;
+  }
+  await logImage(image.name, "denied");
+  return true;
+};
+
+const hasSiteContentLink = (
+  items: readonly ItemLinkTarget[] | null | undefined,
+): boolean =>
+  (items ?? []).some((item) => isSiteContentItemLinkType(item.kind));
+
+/** Block managers from editing Site-content images or adding Site links. */
+const authorizeImageUpdate = async (
+  stored: Image,
+  input: ImageWriteInput,
+  actor: RecordActor | undefined,
+): Promise<Refused | null> => {
+  if (await deniedBySiteContent(stored, actor)) {
+    return { kind: "refused", message: t("images.news_gated"), status: 403 };
+  }
+  if (
+    actor !== undefined &&
+    !isSiteRole(actor.session.adminLevel) &&
+    hasSiteContentLink(input.items)
+  ) {
+    return {
+      kind: "refused",
+      message: t("images.news_target_gated"),
+      status: 403,
+    };
+  }
+  return null;
 };
 
 /** The row write and its links commit together. A link that names no stored
@@ -202,6 +272,37 @@ const updateImage = (
     errorResult(transactionValidationMessageOrRethrow(error)),
   );
 
+type ImageRemoveError = "site_content" | "storage_failed" | "storage_off";
+
+const IMAGE_REMOVE_ERRORS: Record<
+  ImageRemoveError,
+  { key: string; status: number }
+> = {
+  site_content: { key: "images.news_gated", status: 403 },
+  storage_failed: { key: "images.delete.storage_failed", status: 500 },
+  storage_off: { key: "images.storage_off", status: 400 },
+};
+
+/** Delete the stored files first, then remove the database record. Keeping the
+ *  row when storage fails lets the operator retry instead of orphaning files. */
+const destroyImage = async (
+  image: Image,
+  _input: unknown,
+  actor?: RecordActor,
+): Promise<Result<void, ImageRemoveError>> => {
+  if (await deniedBySiteContent(image, actor)) {
+    return errorResult("site_content");
+  }
+  if (!isStorageEnabled()) return errorResult("storage_off");
+  try {
+    await deleteImageStorageFilesStrict(image);
+  } catch {
+    return errorResult("storage_failed");
+  }
+  await deleteImageRecord(image.id);
+  return okResult(undefined);
+};
+
 export const imageRecord = defineNamedRowRecord<
   RecordShapeOf<Image, ImageWriteInput>
 >()({
@@ -212,37 +313,18 @@ export const imageRecord = defineNamedRowRecord<
   rule: imageRule,
   surface: { deleteDestination: "imageDelete", list: "images" },
   table: tables.images,
-  // The create is the upload boundary. Every other error is the message of a
-  // link conflict.
-  write: resultWrites<Image, ImageWriteInput, string>({
+  write: resultWrites<Image, ImageWriteInput, string, DeleteVerdict>({
+    authorizeUpdate: authorizeImageUpdate,
     create: async (input) => okResult(await insertUploadedImage(input)),
     createVerb: "uploaded",
     message: (conflict) => conflict,
     notFound: "notFound",
-    remove: removeRow((image) => deleteImageRecord(image.id)),
+    remove: removeRowOrRefuse<Image, ImageRemoveError>({
+      destroy: destroyImage,
+      message: (error) => t(IMAGE_REMOVE_ERRORS[error].key),
+      status: (error) => IMAGE_REMOVE_ERRORS[error].status,
+    }),
     transaction: "own",
     update: updateImage,
   }),
 });
-
-/** The outcome of deleting an image's stored files and its database row. */
-export type ImageDeleteVerdict =
-  | DeleteVerdict
-  | { kind: "storage-failed"; message: string };
-
-/** Delete the stored files first, then remove the database record. If storage
- *  cleanup fails, keep the database record so the operator can retry instead
- *  of leaving orphaned files with no library entry. */
-export const deleteImageWithStorage = async (
-  image: Image,
-): Promise<ImageDeleteVerdict> => {
-  try {
-    await deleteImageStorageFilesStrict(image);
-  } catch {
-    return {
-      kind: "storage-failed",
-      message: t("images.delete.storage_failed"),
-    };
-  }
-  return imageRecord.remove(image.id);
-};
