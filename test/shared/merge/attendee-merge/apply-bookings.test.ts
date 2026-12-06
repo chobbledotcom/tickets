@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { bookingKey } from "#shared/merge/attendee-merge.ts";
+import { bookingKey } from "#shared/merge/diff-rules.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { givePlan, MONTHLY } from "#test-utils/db-helpers/subscriptions.ts";
 import {
