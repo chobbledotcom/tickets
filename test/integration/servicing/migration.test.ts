@@ -140,14 +140,7 @@ describeWithEnv(
 describe("servicing §1 — schema and migration stay in sync", () => {
   test("the migration's requires declares the kind column and idx_attendees_kind", () => {
     const migration = MIGRATIONS.find((m) => m.id === MIGRATION_ID)!;
-    const requires = (
-      migration as unknown as {
-        requires?: {
-          columns?: Record<string, unknown>;
-          indexes?: string[];
-        };
-      }
-    ).requires;
+    const requires = migration.requires;
     expect(requires?.columns?.kind).toEqual(["attendees.kind"]);
     assertArrayIncludes(requires?.indexes ?? [], ["idx_attendees_kind"]);
   });

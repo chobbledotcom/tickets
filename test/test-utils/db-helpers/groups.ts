@@ -175,9 +175,8 @@ export const deleteTestGroup = async (groupId: number): Promise<void> => {
 export const getTestPackagePrices = async (
   groupId: number,
 ): Promise<Map<number, number>> => {
-  const { getGroupPackagePrices, packageMemberMaps } = await import(
-    "#db/groups.ts"
-  );
+  const { getGroupPackagePrices } = await import("#db/groups.ts");
+  const { packageMemberMaps } = await import("#db/groups/statements.ts");
   return packageMemberMaps(await getGroupPackagePrices(groupId)).prices;
 };
 

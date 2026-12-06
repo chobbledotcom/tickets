@@ -131,9 +131,10 @@ describe("interrupting a snapshot run", () => {
       await writeFakeMutationScript(root, "await new Promise(() => {});\n");
 
       const exitCodes: number[] = [];
-      using _exit = stub(Deno, "exit", ((code?: number) => {
+      using _exit = stub(Deno, "exit", (code?: number): never => {
         exitCodes.push(code ?? 0);
-      }) as unknown as typeof Deno.exit);
+        return undefined as never;
+      });
       await withCapturedStopChild(async (getStopChild) => {
         // The failure is expected and caught from the very start: it can
         // land while the test is still watching for the claim to go.

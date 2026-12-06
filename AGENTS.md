@@ -765,10 +765,8 @@ automatic.
   base on `origin/main`. Pass `--update` after a split. The update refuses a
   rise. The 400-line aim is policy, not a gate: a file
   slightly over it owes a splitting issue
-- `deno task check:double-casts` — fail every `as unknown as` cast above the
-  count its baseline entry holds, and hold the baseline to the merge base on
-  `origin/main`. Pass `--update` after removing casts. The update refuses a
-  rise
+- `deno task check:double-casts` — fail every `as unknown as` cast across every
+  source tree. Nothing is accepted
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
   place of the chain. Nothing is accepted

@@ -259,16 +259,16 @@ describeStripe("Stripe webhook cleanup", () => {
       let listCalls = 0;
       const client = {
         webhookEndpoints: {
-          del: (id: string) => {
+          del: ((id: string) => {
             deleted.push(id);
             return Promise.resolve({ deleted: true, id });
-          },
-          list: () => {
+          }) as StripeClient["webhookEndpoints"]["del"],
+          list: (() => {
             listCalls++;
             return Promise.resolve({ data: [], has_more: false });
-          },
-        },
-      } as unknown as StripeClient;
+          }) as StripeClient["webhookEndpoints"]["list"],
+        } as StripeClient["webhookEndpoints"],
+      } as StripeClient;
       const createStub = stub(stripeClientRuntime, "create", () => client);
 
       try {

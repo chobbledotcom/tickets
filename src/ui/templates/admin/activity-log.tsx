@@ -123,13 +123,11 @@ const rowOnlyColumns = <TContext,>(): readonly TableColumn<
   ActivityLogEntry,
   TContext
 >[] => [
-  translatedTableColumn<ActivityLogEntry, "time", TContext>(
-    "time",
+  translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.time",
     (entry) => formatDatetimeShort(entry.created),
   ),
-  translatedTableColumn<ActivityLogEntry, "activity", TContext>(
-    "activity",
+  translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.activity",
     (entry) => (
       <>
@@ -145,13 +143,11 @@ const rowOnlyColumns = <TContext,>(): readonly TableColumn<
 /** The global log's table: every column, with the references it links by. */
 const activityLogTable = defineTable<ActivityLogEntry, ActivityLogRefs>([
   ...rowOnlyColumns(),
-  translatedTableColumn<ActivityLogEntry, "attendee", ActivityLogRefs>(
-    "attendee",
+  translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
     "terms.attendee",
     (entry, refs) => attendeeRefLink(entry.attendeeId, refs.attendees),
   ),
-  translatedTableColumn<ActivityLogEntry, "listing", ActivityLogRefs>(
-    "listing",
+  translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
     "terms.listing",
     (entry, refs) => refLink(entry.listingId, refs.listings, "/admin/listing"),
   ),

@@ -24,11 +24,11 @@ export type BuiltSiteDisplay = {
 };
 
 const builtSitesTable = defineTable<BuiltSiteDisplay>([
-  translatedTableColumn("name", "common.name", (site) => site.name),
-  translatedTableColumn("url", "builder.table_url", (site) => (
+  translatedTableColumn("common.name", (site) => site.name),
+  translatedTableColumn("builder.table_url", (site) => (
     <NewTabUrl url={siteBaseUrl(site.siteUrl)} />
   )),
-  translatedTableColumn("built", "builder.table_built", (site) => site.created),
+  translatedTableColumn("builder.table_built", (site) => site.created),
 ]);
 
 /** Form to create a new site */

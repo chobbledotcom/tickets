@@ -41,6 +41,15 @@ describe("guide > email sections", () => {
       "using <strong>Host Mail</strong> and the address <code>host@example.com</code>. You can use your own company instead",
       'enter it in <a href="/admin/settings-advanced#settings-email">Advanced Settings</a>. Your own settings come first',
     ]);
+    const withoutFrom = String(
+      renderGuideSections(
+        emailSections({ ...hostWithEmail, hostEmailFromAddress: null }),
+      ),
+    );
+    assertStringIncludes(
+      withoutFrom,
+      "using <strong>Host Mail</strong> and the address <code></code>.",
+    );
   });
 
   test("the setup steps and section anchors render exactly", () => {

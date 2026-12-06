@@ -418,7 +418,7 @@ export const installFakeDom = (specs: ElementSpec[]): FakeElement[] => {
         all.find((el) => matchesSelector(el, selector)) ?? null,
       querySelectorAll: (selector: string) =>
         all.filter((el) => matchesSelector(el, selector)),
-    } as unknown as Document,
+    },
   });
   return roots;
 };

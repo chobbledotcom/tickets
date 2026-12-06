@@ -33,7 +33,7 @@ import {
 import { executeScript, getDb, setDb } from "#db/client.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "#db/migrations/schema/version.ts";
-import { fullSchemaCreateStatements } from "#db/migrations/schema-sync.ts";
+import { fullSchemaCreateStatements } from "#db/migrations/schema-sql.ts";
 import { LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";

@@ -5,14 +5,7 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { stringColumnSet } from "#db/query.ts";
-import {
-  type SqlStatement,
-  sql,
-  sqlCommas,
-  sqlLiteral,
-  sqlName,
-  sqlNames,
-} from "#db/sql.ts";
+import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { logDebug } from "#shared/logger.ts";
 import {
   backfillAnswerAggregates,
@@ -20,19 +13,29 @@ import {
 } from "./aggregate-backfills.ts";
 import { pragmaRows } from "./live-schema.ts";
 import { APP_SCHEMA, SCHEMA } from "./schema/index.ts";
-import {
-  TICKET_COUNTS_PREDICATE,
-  ticketCountPredicateFor,
-} from "./schema/listing-aggregates.ts";
 import { TRIGGERS } from "./schema/triggers.ts";
-import type { Column, Index, Schema, Table, Trigger } from "./schema/types.ts";
 import {
   assertColumnsPresent,
   assertLiveTableColumns,
 } from "./schema-assertions.ts";
+import {
+  BACKFILL_LISTING_AGGREGATES_SQL_BY_SCHEMA,
+  canCreateTrigger,
+  columnsUsedByIndex,
+  createIndexSql,
+  createTableSql,
+  currentSchemaColumnsPresentIn,
+  currentSchemaTable,
+  getAppSchemaColumns,
+  type LiveTables,
+  type RebuildParams,
+  rebuildStatements,
+  scopedSchema,
+  triggersDependingOn,
+} from "./schema-sql.ts";
 import type { SchemaApplyScope } from "./types.ts";
 
-/** Run an idempotent migration — swallows expected "already done" errors */
+/** Run an idempotent migration — swallows expected "already done" errors. */
 export const runMigration = async (statement: SqlStatement): Promise<void> => {
   try {
     await getDb().execute(statement);
@@ -43,13 +46,12 @@ export const runMigration = async (statement: SqlStatement): Promise<void> => {
     if (msg.includes("already exists") || msg.includes("duplicate")) {
       return;
     }
-    // Anything else is a real error — log and rethrow
     logDebug("Migration", `Error: ${msg} — SQL: ${statement.sql.slice(0, 80)}`);
     throw e;
   }
 };
 
-/** Get the set of existing column names for a table */
+/** Get the set of existing column names for a table. */
 export const getExistingColumns = async (table: string): Promise<Set<string>> =>
   stringColumnSet(await pragmaRows("table_info", table), "name");
 
@@ -60,12 +62,9 @@ export const tableExists = async (table: string): Promise<boolean> => {
   return result.rows.length > 0;
 };
 
-/** Each table's live column names, keyed by table name. */
-type LiveTables = Map<string, Set<string>>;
-
 /** Live schema snapshot: every table's columns, every index, every trigger. */
 export type LiveSchema = {
-  /** table name → set of its column names */
+  /** table name -> set of its column names */
   tables: LiveTables;
   /** all index names present (including sqlite_autoindex_*) */
   indexes: Set<string>;
@@ -74,12 +73,8 @@ export type LiveSchema = {
 };
 
 /**
- * Two SELECTs in one read batch, because an edge request caps outbound
- * subrequests and a per-table probe loop spends dozens of them.
- *
- * Pinned to the primary, not a replica: every caller runs inside a migration,
- * where the snapshot must reflect DDL applied moments earlier. A lagging
- * replica reports a just-created table as missing and fails verify() spuriously.
+ * Snapshot live tables, indexes, and triggers in one primary read batch.
+ * Pinned to the primary so recently applied DDL is always visible.
  */
 export const snapshotLiveSchema = async (): Promise<LiveSchema> => {
   const [columns, indexRows, triggerRows] = await queryBatchPrimary([
@@ -101,113 +96,16 @@ export const snapshotLiveSchema = async (): Promise<LiveSchema> => {
   return { indexes, tables, triggers };
 };
 
-/** Build a sync/verify step that loads its live-schema probe once, then hands
- * it to the work. Every step below opens with the same read. */
+/** Build a sync or verify step that loads its live-schema probe once. */
 const stepUsing =
   <Probe>(loadProbe: () => Promise<Probe>) =>
   (work: (probe: Probe) => Promise<void>) =>
   async (): Promise<void> =>
     work(await loadProbe());
 
-/** Steps that work from one whole-schema snapshot (a single batched read). */
 const fromLiveSchema = stepUsing(snapshotLiveSchema);
 
-/** Steps that fork on the live attendees table's columns — the legacy-schema
- * probe the attendee backfills and the legacy-column drop all open with. */
 const fromAttendeeColumns = stepUsing(() => getExistingColumns("attendees"));
-
-/** Build the idempotent CREATE INDEX statement for a declared index. */
-const createIndexSql = (tableName: string, idx: Index): SqlStatement =>
-  sql`CREATE ${idx.unique ? sql`UNIQUE ` : sql``}INDEX IF NOT EXISTS ${sqlName(
-    idx.name,
-  )} ON ${sqlName(tableName)}(${sqlNames(idx.columns)})${
-    idx.where === undefined ? sql`` : sql` WHERE ${idx.where}`
-  }`;
-
-/** SQL identifiers, normalised the same way SQLite matches their case. */
-export const schemaSqlIdentifiers = (sql: string): Set<string> =>
-  new Set(
-    (sql.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []).map((name) =>
-      name.toLowerCase(),
-    ),
-  );
-
-/** Every table column an index definition reads, including its predicate. */
-const columnsUsedByIndex = (index: Index, table: Table): string[] => {
-  const predicateNames = schemaSqlIdentifiers(index.where?.sql ?? "");
-  return [
-    ...new Set([
-      ...index.columns,
-      ...table.columns
-        .map(([column]) => column)
-        .filter((column) => predicateNames.has(column.toLowerCase())),
-    ]),
-  ];
-};
-
-const currentSchemaTable = (tableName: string): Table => {
-  const table = SCHEMA.find(([name]) => name === tableName)?.[1];
-  if (!table) throw new Error(`Unknown schema table ${tableName}`);
-  return table;
-};
-
-export const currentSchemaColumnsPresentIn = (
-  tableName: string,
-  existingColumns: Set<string>,
-): Column[] =>
-  currentSchemaTable(tableName).columns.filter(([column]) =>
-    existingColumns.has(column),
-  );
-
-const copyExpressionFor = ([column, type]: Column): SqlStatement => {
-  const defaultMatch = type.sql.match(/DEFAULT\s+'([^']*)'/i);
-  return defaultMatch
-    ? sql`COALESCE(${sqlName(column)}, ${sqlLiteral(defaultMatch[1]!)})`
-    : sqlName(column);
-};
-
-/** Each column's name and type, as a table definition lists them. */
-const columnDefinitions = (columns: readonly Column[]): SqlStatement =>
-  sqlCommas(columns.map(([column, type]) => sql`${sqlName(column)} ${type}`));
-
-type RebuildParams = {
-  columns: readonly Column[];
-  copyColumns?: readonly Column[];
-  sourceExists?: boolean;
-  tableName: string;
-  tmpName?: string;
-};
-
-/**
- * The ordered statements that rebuild a table from a column list, preserving
- * data for the listed columns: stage a fresh table, copy the rows across, drop
- * the original, then rename the staged table into its place. Shared by the
- * batch rebuild ({@link rebuildTableWithColumns}) and the atomic
- * {@link recreateTable}.
- */
-const rebuildStatements = ({
-  columns,
-  copyColumns = columns,
-  sourceExists = true,
-  tableName,
-  tmpName = `${tableName}_new`,
-}: RebuildParams): SqlStatement[] => {
-  const source = sqlName(tableName);
-  const staged = sqlName(tmpName);
-  return [
-    sql`DROP TABLE IF EXISTS ${staged}`,
-    sql`CREATE TABLE ${staged} (${columnDefinitions(columns)})`,
-    ...(sourceExists && copyColumns.length > 0
-      ? [
-          sql`INSERT INTO ${staged} (${sqlNames(
-            copyColumns.map(([column]) => column),
-          )}) SELECT ${sqlCommas(copyColumns.map(copyExpressionFor))} FROM ${source}`,
-        ]
-      : []),
-    sql`DROP TABLE ${sourceExists ? sql`` : sql`IF EXISTS `}${source}`,
-    sql`ALTER TABLE ${staged} RENAME TO ${source}`,
-  ];
-};
 
 export const rebuildTableWithColumns = async (
   params: RebuildParams,
@@ -215,46 +113,9 @@ export const rebuildTableWithColumns = async (
   await executeBatch(rebuildStatements(params));
 };
 
-const triggersDependingOn = (tableName: string) =>
-  TRIGGERS.filter((trigger) => tableName in trigger.uses);
-
-const liveColumnsForTriggerDependency = (
-  dependency: string,
-  liveTables: LiveTables,
-  rebuildingTable?: string,
-): Set<string> | undefined =>
-  dependency === rebuildingTable
-    ? new Set(currentSchemaTable(dependency).columns.map(([column]) => column))
-    : liveTables.get(dependency);
-
-const canCreateTrigger = (
-  trigger: Trigger,
-  liveTables: LiveTables,
-  rebuildingTable?: string,
-): boolean =>
-  Object.keys(trigger.uses).every((dependency) => {
-    const columns = liveColumnsForTriggerDependency(
-      dependency,
-      liveTables,
-      rebuildingTable,
-    );
-    return (
-      columns !== undefined &&
-      trigger.uses[dependency]!.every((column) => columns.has(column))
-    );
-  });
-
 /**
- * The copy, its indexes, and its triggers all run in one interactive
- * transaction. A failure that left a live table without a UNIQUE index can
- * open a window for duplicates to land and break it permanently. They go as one
- * structured batch, so a trigger body stays a single statement whose semicolons
- * are not read as separators.
- *
- * The new table has no foreign keys. If other tables hold FKs referencing this
- * one and hold data, recreate those first, or DROP TABLE fails.
- * `PRAGMA foreign_keys=OFF` does not persist across HTTP requests in remote
- * libsql, so it is no help.
+ * Rebuild one table along with its indexes and triggers in one transaction.
+ * Tables holding foreign keys to this table must be recreated first.
  */
 export const recreateTable = async (tableName: string): Promise<void> => {
   const tableSchema = currentSchemaTable(tableName);
@@ -280,9 +141,7 @@ export const recreateTable = async (tableName: string): Promise<void> => {
       tableName,
     }),
     ...(tableSchema.indexes ?? []).map((idx) => createIndexSql(tableName, idx)),
-    // The drop removed the triggers on this table, and it can also remove
-    // triggers on other tables that read this one. Restore both in the same
-    // transaction when their dependencies are present.
+    // Restore triggers on this table and dependent tables in the same transaction.
     ...TRIGGERS.filter(
       (trg) =>
         (trg.table === tableName || liveDependentTriggerNames.has(trg.name)) &&
@@ -293,11 +152,6 @@ export const recreateTable = async (tableName: string): Promise<void> => {
     await tx.batch(statements);
   });
 };
-
-export const getAppSchemaColumns = (tableName: string): Set<string> =>
-  new Set(
-    APP_SCHEMA.find(([n]) => n === tableName)![1].columns.map(([c]) => c),
-  );
 
 const requireColumns = (
   table: string,
@@ -337,10 +191,6 @@ const backfillListingAttendees = fromAttendeeColumns(
       ],
     );
 
-    // refunded and price_paid were both dropped from listing_attendees (both
-    // project from the transfers ledger), so the legacy refunded_v2 /
-    // price_paid_v2 values are not restored. A historical paid or refunded
-    // booking re-surfaces via its backfilled ledger legs, not a per-row column.
     await getDb().execute(
       sql`INSERT OR IGNORE INTO listing_attendees (listing_id, attendee_id, start_at, end_at, quantity, checked_in, attachment_downloads)
      SELECT listing_id, id,
@@ -354,12 +204,7 @@ const backfillListingAttendees = fromAttendeeColumns(
   },
 );
 
-/**
- * Drop any legacy columns from attendees that are not in the current schema
- * (the columns SCHEMA no longer declares).
- * SQLite can't DROP COLUMN when a FK references the column, so we recreate
- * the table. Idempotent: if every existing column matches the schema, skip.
- */
+/** Drop legacy columns from attendees by recreating dependent tables first. */
 const dropDeprecatedAttendeeColumns = fromAttendeeColumns(async (cols) => {
   const expected = getAppSchemaColumns("attendees");
   const hasLegacy = [...cols].some((c) => !expected.has(c));
@@ -370,17 +215,12 @@ const dropDeprecatedAttendeeColumns = fromAttendeeColumns(async (cols) => {
     );
     return;
   }
-  // Recreate tables that reference attendees(id) FIRST — the live DB's
-  // original tables have FK declarations baked in from their CREATE TABLE.
-  // libsql won't let us DROP attendees while those FKs exist. Recreating
-  // them first replaces the FK-bearing originals with clean versions.
   logDebug("Migration", "Recreating listing_attendees (removing FKs)...");
   await recreateTable("listing_attendees");
   logDebug("Migration", "Recreating processed_payments (removing FKs)...");
   await recreateTable("processed_payments");
   logDebug("Migration", "Recreating attendee_answers (removing FKs)...");
   await recreateTable("attendee_answers");
-  // Now safe to recreate attendees — no other table references it via FK
   logDebug(
     "Migration",
     "Recreating attendees (dropping deprecated columns)...",
@@ -389,71 +229,33 @@ const dropDeprecatedAttendeeColumns = fromAttendeeColumns(async (cols) => {
   logDebug("Migration", "Table recreation complete.");
 });
 
-/** Create missing tables and add missing columns in a single pass */
-export const createTableSql = ([name, table]: Schema[number]): SqlStatement =>
-  sql`CREATE TABLE IF NOT EXISTS ${sqlName(name)} (${columnDefinitions(
-    table.columns,
-  )})`;
-
-/**
- * Every CREATE TABLE and CREATE INDEX statement for the full current schema,
- * in SCHEMA (FK-dependency) order, each table followed by its own indexes.
- * All IF NOT EXISTS and derived purely from the SCHEMA declaration — no
- * database reads — so a caller that KNOWS the database is blank (the restore
- * path, straight after resetDatabase()) can rebuild it without trusting a
- * schema snapshot that may lag behind the drops.
- */
-export const fullSchemaCreateStatements = (): SqlStatement[] =>
-  SCHEMA.flatMap(([name, table]) => [
-    createTableSql([name, table]),
-    ...(table.indexes ?? []).map((index) => createIndexSql(name, index)),
-  ]);
-
-/** The SCHEMA subset a scoped step can touch. A name outside SCHEMA is
- * refused. */
-const scopedSchema = (tables: readonly string[]): Schema[number][] => {
-  const wanted = new Set(tables);
-  return SCHEMA.filter(([name]) => {
-    if (!wanted.has(name)) return false;
-    currentSchemaTable(name);
-    return true;
-  });
-};
-
 export const applySchemaChanges = async (
   scope?: SchemaApplyScope,
 ): Promise<void> => {
   const live = await snapshotLiveSchema();
   const schema = scope ? scopedSchema(scope.tables) : SCHEMA;
-  const creates: SqlStatement[] = [];
-  const alters: SqlStatement[] = [];
-  for (const entry of schema) {
-    const [name, table] = entry;
+  const creates = schema
+    .filter(([name]) => !live.tables.has(name))
+    .map(createTableSql);
+  const alters = schema.flatMap(([name, table]) => {
     const existing = live.tables.get(name);
-    if (!existing) {
-      // Missing table: one CREATE carries every column, so no ALTERs follow.
-      creates.push(createTableSql(entry));
-      continue;
-    }
-    for (const [col, type] of table.columns) {
-      if (!existing.has(col)) {
-        alters.push(
+    if (!existing) return [];
+    return table.columns
+      .filter(([col]) => !existing.has(col))
+      .map(
+        ([col, type]) =>
           sql`ALTER TABLE ${sqlName(name)} ADD COLUMN ${sqlName(col)} ${type}`,
-        );
-      }
-    }
-  }
-  // Missing-table CREATEs are idempotent and independent, so one batch keeps a
-  // fresh setup within Bunny's 50-subrequest limit. ALTER ADD COLUMN can race
-  // another isolate after this snapshot; keep those on runMigration so an
-  // already-added column is accepted without hiding real failures.
+      );
+  });
+  // Batch missing-table CREATEs to stay within the edge subrequest cap.
+  // Run ALTER ADD COLUMN via runMigration so concurrent races are ignored.
   if (creates.length > 0) await executeBatch(creates);
   for (const statement of alters) {
     await runMigration(statement);
   }
 };
 
-/** Create missing indexes and drop legacy ones */
+/** Create missing indexes and drop legacy project-owned indexes. */
 export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
   const declared = SCHEMA.flatMap(([tableName, table]) =>
     (table.indexes ?? []).map((idx) => ({
@@ -465,12 +267,6 @@ export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
   );
   const declaredNames = new Set(declared.map((d) => d.name));
 
-  // Only create an index whose table+columns the snapshot already shows, so
-  // an index on a not-yet-created table waits for that table's migration. A
-  // table missing from this snapshot through read-your-writes lag reads the
-  // same way; that skip is repaired one layer up, where
-  // verifyMigrationWithRetry re-runs the migration (verify() scopes itself to
-  // the migration's own objects).
   const creates = declared
     .filter((d) => {
       const columns = live.tables.get(d.tableName);
@@ -482,22 +278,17 @@ export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
     })
     .map((d) => d.sql);
 
-  // Drop any project-owned (idx_*) index no longer declared in SCHEMA. The
-  // sqlite_autoindex_* entries backing UNIQUE/PRIMARY KEY constraints never
-  // match this prefix, so they're left untouched.
   const drops = [...live.indexes]
     .filter((name) => name.startsWith("idx_") && !declaredNames.has(name))
     .map((name) => sql`DROP INDEX IF EXISTS ${sqlName(name)}`);
 
-  // One batched write (one subrequest) instead of a CREATE/DROP per index.
   const statements = [...creates, ...drops];
   if (statements.length > 0) await executeBatch(statements);
 });
 
 /**
- * Create missing declared triggers and drop legacy project-owned (trg_*) ones.
- * Run sequentially (not batched) because a compound CREATE TRIGGER … BEGIN …
- * END carries internal semicolons that some batch transports mis-split.
+ * Create missing declared triggers and drop legacy project-owned triggers.
+ * Runs sequentially because compound trigger bodies contain internal semicolons.
  */
 export const syncTriggers: () => Promise<void> = fromLiveSchema(
   async (live) => {
@@ -515,35 +306,6 @@ export const syncTriggers: () => Promise<void> = fromLiveSchema(
   },
 );
 
-/**
- * Recompute the listings aggregate columns from listing_attendees in a single
- * statement. tickets_count counts only quantity > 0 rows (the no-quantity
- * sentinel is not a ticket — see {@link TICKET_COUNTS_PREDICATE}); the
- * booked_quantity sum stays over all rows. Income is no longer an aggregate
- * column (projected from the transfers ledger at read time). Exported for the
- * shared-predicate guard test. One-time on migration; afterwards the triggers
- * keep them current. Idempotent (absolute recompute, not a delta), so re-runs.
- */
-export const BACKFILL_LISTING_AGGREGATES_SQL = sql`UPDATE listings SET
-       booked_quantity = COALESCE(
-         (SELECT SUM(quantity) FROM listing_attendees WHERE listing_id = listings.id), 0),
-       tickets_count = COALESCE(
-         (SELECT COUNT(*) FROM listing_attendees WHERE listing_id = listings.id AND ${ticketCountPredicateFor(
-           sql`quantity`,
-           sql`attendee_id`,
-         )}), 0)`;
-
-const BACKFILL_LEGACY_LISTING_AGGREGATES_SQL = sql`UPDATE listings SET
-       booked_quantity = COALESCE(
-         (SELECT SUM(quantity) FROM listing_attendees WHERE listing_id = listings.id), 0),
-       tickets_count = COALESCE(
-         (SELECT COUNT(*) FROM listing_attendees WHERE listing_id = listings.id AND quantity > 0), 0)`;
-
-const BACKFILL_LISTING_AGGREGATES_SQL_BY_SCHEMA = {
-  current: BACKFILL_LISTING_AGGREGATES_SQL,
-  legacy: BACKFILL_LEGACY_LISTING_AGGREGATES_SQL,
-};
-
 export const backfillListingAggregates: () => Promise<void> =
   fromAttendeeColumns(async (attendeeColumns) => {
     await getDb().execute(
@@ -553,8 +315,6 @@ export const backfillListingAggregates: () => Promise<void> =
     );
   });
 
-// One batched snapshot replaces the per-table tableExists/getExistingColumns
-// probes — dozens of subrequests that could alone exceed the edge cap.
 export const verifyCurrentAppSchema: () => Promise<void> = fromLiveSchema(
   async (live) => {
     for (const [name, table] of APP_SCHEMA) {
@@ -592,8 +352,6 @@ export const syncCurrentSchema = async (
       "Migration",
       "Step 0: repairing legacy schema renames before schema apply...",
     );
-    // Must run BEFORE applySchemaChanges(): the declarative apply would create
-    // empty target tables and columns first, leaving legacy data behind.
     await repairLegacySchemaRenames();
   }
 

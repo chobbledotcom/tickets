@@ -9,6 +9,7 @@
  */
 
 import { settingsRead as settings } from "#db/settings/read.ts";
+import { t } from "#i18n";
 import { CONTACT_INFO_FIELDS, contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -43,28 +44,6 @@ export type TicketFormValues = {
 /** Re-exported for callers that build ticket values then derive contact info. */
 export type { ContactInfo };
 
-/** Name field shown on all ticket forms */
-const nameField: Field = {
-  autocomplete: "name",
-  label: "Your Name",
-  maxlength: MAX_INPUT_LENGTH,
-  name: "name",
-  required: true,
-  type: "text",
-  validate: validateName,
-};
-
-/** Email field for ticket forms */
-const emailField: Field = {
-  autocomplete: "email",
-  label: "Your Email",
-  maxlength: MAX_INPUT_LENGTH,
-  name: "email",
-  required: true,
-  type: "email",
-  validate: validateEmail,
-};
-
 /**
  * HTML `pattern` attribute for the phone input. Browsers compile `pattern` with
  * the RegExp `v` flag, under which an unescaped `(` `)` inside a character class
@@ -79,47 +58,67 @@ export const PHONE_INPUT_PATTERN = "[+\\d][\\d\\s\\-\\(\\)]{5,}";
  */
 export const SUBDOMAIN_INPUT_PATTERN = "[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?";
 
-/** Phone field for ticket forms */
-const phoneField: Field = {
-  autocomplete: "tel",
-  label: "Your Phone Number",
-  maxlength: PHONE_FIELD_LENGTH,
-  name: "phone",
-  pattern: PHONE_INPUT_PATTERN,
-  required: true,
-  title:
-    "Phone number (digits, spaces, hyphens, parentheses, optional leading +)",
-  type: "text",
-  validate: validatePhone,
+type TicketFieldKey = "name" | ContactField;
+
+/** Static shape of each ticket field. Localized labels resolve at render time. */
+type TicketFieldSpec = {
+  autocomplete?: string;
+  maxlength: number;
+  name: string;
+  pattern?: string;
+  titleKey?: string;
+  type: "email" | "text" | "textarea";
+  validate: NonNullable<Field["validate"]>;
 };
 
-/** Address field for ticket forms (textarea) */
-const addressField: Field = {
-  autocomplete: "street-address",
-  label: "Your Address",
-  maxlength: CONTACT_TEXTAREA_LIMIT,
-  name: "address",
-  required: true,
-  type: "textarea",
-  validate: validateAddress,
+const TICKET_FIELD_SPECS: Record<TicketFieldKey, TicketFieldSpec> = {
+  address: {
+    autocomplete: "street-address",
+    maxlength: CONTACT_TEXTAREA_LIMIT,
+    name: "address",
+    type: "textarea",
+    validate: validateAddress,
+  },
+  email: {
+    autocomplete: "email",
+    maxlength: MAX_INPUT_LENGTH,
+    name: "email",
+    type: "email",
+    validate: validateEmail,
+  },
+  name: {
+    autocomplete: "name",
+    maxlength: MAX_INPUT_LENGTH,
+    name: "name",
+    type: "text",
+    validate: validateName,
+  },
+  phone: {
+    autocomplete: "tel",
+    maxlength: PHONE_FIELD_LENGTH,
+    name: "phone",
+    pattern: PHONE_INPUT_PATTERN,
+    titleKey: "fields.ticket.phone_title",
+    type: "text",
+    validate: validatePhone,
+  },
+  special_instructions: {
+    maxlength: CONTACT_TEXTAREA_LIMIT,
+    name: "specialInstructions",
+    type: "textarea",
+    validate: validateSpecialInstructions,
+  },
 };
 
-/** Special instructions field for ticket forms (textarea) */
-const specialInstructionsField: Field = {
-  label: "Special Instructions",
-  maxlength: CONTACT_TEXTAREA_LIMIT,
-  name: "specialInstructions",
-  required: true,
-  type: "textarea",
-  validate: validateSpecialInstructions,
-};
-
-/** Map of contact field names to their Field definitions */
-const contactFieldMap: Record<ContactField, Field> = {
-  address: addressField,
-  email: emailField,
-  phone: phoneField,
-  special_instructions: specialInstructionsField,
+const buildTicketField = (key: TicketFieldKey): Field => {
+  const { titleKey, ...rest } = TICKET_FIELD_SPECS[key];
+  const base: Field = {
+    ...rest,
+    label: t(`fields.ticket.${key}`),
+    required: true,
+    ...(titleKey ? { title: t(titleKey) } : {}),
+  };
+  return base;
 };
 
 /** Stubbable API for testing */
@@ -135,10 +134,10 @@ const withAddressLookup = (field: Field): Field => {
 };
 
 /** Resolve one contact field, attaching the address search panel. */
-const resolveContactField = (name: ContactField): Field =>
-  name === "address"
-    ? withAddressLookup(contactFieldMap[name])
-    : contactFieldMap[name];
+const resolveContactField = (name: ContactField): Field => {
+  const field = buildTicketField(name);
+  return name === "address" ? withAddressLookup(field) : field;
+};
 
 /**
  * Get ticket form fields based on listing fields setting.
@@ -158,7 +157,7 @@ export const getTicketFields = (
       ? withRequiredEmail(fields)
       : fields;
   const parsed = parseListingFields(effective);
-  return [nameField, ...parsed.map(resolveContactField)];
+  return [buildTicketField("name"), ...parsed.map(resolveContactField)];
 };
 
 /** Validate ticket fields, mapping validation failure to a response via onError */

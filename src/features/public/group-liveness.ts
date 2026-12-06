@@ -11,12 +11,12 @@ import {
   getDatelessGroupRemaining,
   remainingByListingOverGroups,
 } from "#db/attendees/capacity/groups.ts";
+import { packageMemberMaps } from "#db/groups/statements.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   getGroupPackagePricesByGroupIds,
   getListingsByGroupIds,
   groups,
-  packageMemberMaps,
 } from "#db/groups.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { requiredMapValue, uniqueBy } from "#fp";

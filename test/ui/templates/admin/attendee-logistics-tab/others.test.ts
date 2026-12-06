@@ -21,7 +21,6 @@ import {
   bookedIntervals,
   overlapsAnyInterval,
 } from "#routes/admin/attendee-logistics-tab.ts";
-import type { LoadedAttendee } from "#routes/admin/attendee-page-data.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_ADDRESSES } from "#shared/demo/samples.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -261,14 +260,9 @@ describe("bookedIntervals and overlapsAnyInterval", () => {
       end_at: string | null;
       quantity: number;
     }>,
-  ): LoadedAttendee =>
-    ({
-      attendee: { id: 1 },
-      existing: bookings.map((booking, index) => ({
-        booking,
-        key: String(index),
-      })),
-    }) as unknown as LoadedAttendee;
+  ) => ({
+    existing: bookings.map((booking) => ({ booking })),
+  });
 
   test("collects one window per real dated booking", () => {
     const intervals = bookedIntervals(

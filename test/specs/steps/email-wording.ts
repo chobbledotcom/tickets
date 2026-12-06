@@ -1,7 +1,7 @@
 import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { DEFAULT_TEMPLATES } from "#templates/email/defaults.ts";
+import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import { ORGANISER } from "#test/specs/support/browser.ts";
 import { settingsCopy } from "#test/specs/support/email-provider.ts";
@@ -108,7 +108,7 @@ Then(
       // so a page-wide search passes with the two swapped, and each owner
       // reads the wrong default behind their subject box.
       expect(await subjectShownBehindTheBox(this, which)).toBe(
-        DEFAULT_TEMPLATES[which].subject,
+        defaultEmailTemplate(which).subject,
       );
       // "Behind" and not "in": every box is empty until the owner writes in
       // it. A page that filled one in would store the site's own wording as
@@ -134,7 +134,7 @@ Then(
     for (const { box, part, which } of BOXES_WITH_A_DEFAULT) {
       assertStringIncludes(page, `data-fill-default="${box}"`);
       expect(whatTheBoxCarries(page, box).fillsInWith).toBe(
-        DEFAULT_TEMPLATES[which][part],
+        defaultEmailTemplate(which)[part],
       );
     }
   },
@@ -168,7 +168,7 @@ Then(
       // wording, or a mixed-up part all fail here.
       assertStringIncludes(
         sent[part],
-        firstFixedWordsOf(DEFAULT_TEMPLATES[email][part]),
+        firstFixedWordsOf(defaultEmailTemplate(email)[part]),
       );
     }
   },

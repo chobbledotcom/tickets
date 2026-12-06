@@ -9,11 +9,9 @@ import { formDataToParams } from "#routes/csrf.ts";
 import { redirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
-  type ImageFile,
   type ImageMetadata,
   imageMetadata,
-  insertUploadedImage,
-  uploadImageFiles,
+  uploadAndCreateImage,
 } from "#shared/records/images.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -31,19 +29,6 @@ const imageFileFromForm = (formData: FormData): Result<File> => {
     : errorResult(t("images.error.file_required"));
 };
 
-/** Store one image: its two files, then its record. A failed insert removes
- *  the files it just wrote, so no upload is left without a library entry. */
-const storeImage = async (
-  metadata: ImageMetadata,
-  file: ImageFile,
-): Promise<Result<Image>> => {
-  const filenames = await uploadImageFiles(file);
-  if (!filenames.ok) return filenames;
-  return okResult(
-    await insertUploadedImage({ ...metadata, ...filenames.value }),
-  );
-};
-
 export const createImageFromUpload = async (
   formData: FormData,
 ): Promise<Result<Image>> => {
@@ -51,7 +36,7 @@ export const createImageFromUpload = async (
   if (!metadata.ok) return metadata;
   const file = imageFileFromForm(formData);
   if (!file.ok) return file;
-  return storeImage(metadata.value, {
+  return uploadAndCreateImage(metadata.value, {
     bytes: new Uint8Array(await file.value.arrayBuffer()),
     contentType: file.value.type,
   });

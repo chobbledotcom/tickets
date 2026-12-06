@@ -33,13 +33,13 @@ const reviewColumns = (): TableColumn<Review>[] => [
     (review) => `/admin/site/reviews/${review.id}/edit`,
     (review) => review.name,
   ),
-  translatedTableColumn("rating", "reviews.col.rating", (review) =>
+  translatedTableColumn("reviews.col.rating", (review) =>
     review.rating === null ? "" : String(review.rating),
   ),
-  translatedTableColumn("date", "reviews.col.date", (review) =>
+  translatedTableColumn("reviews.col.date", (review) =>
     formatDateLabel(review.date),
   ),
-  translatedTableColumn("url", "reviews.col.url", (review) =>
+  translatedTableColumn("reviews.col.url", (review) =>
     review.url === null ? (
       ""
     ) : (

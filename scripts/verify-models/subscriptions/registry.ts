@@ -258,6 +258,7 @@ const RECORD_CONTEXT = [
   "src/shared/db/payment-admit-move.ts",
   "src/shared/merge/subscription-rows.ts",
   "src/shared/merge/attendee-merge.ts",
+  "src/shared/merge/diff-rules.ts",
   "src/shared/merge/booking-copy.ts",
 ] as const;
 /* jscpd:ignore-end */

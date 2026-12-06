@@ -4,7 +4,7 @@
 
 import { type Client, createClient } from "@libsql/client";
 
-import { fullSchemaCreateStatements } from "#db/migrations/schema-sync.ts";
+import { fullSchemaCreateStatements } from "#db/migrations/schema-sql.ts";
 import type { SqlStatement } from "#db/sql.ts";
 
 export const schemaClientWith = async (

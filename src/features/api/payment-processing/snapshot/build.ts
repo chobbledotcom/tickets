@@ -1,4 +1,4 @@
-import { packageMemberMaps } from "#db/groups.ts";
+import { packageMemberMaps } from "#db/groups/statements.ts";
 import { byId } from "#fp";
 import type {
   PaidOrderSnapshot,

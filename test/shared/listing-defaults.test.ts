@@ -288,7 +288,7 @@ describe("shared > listing-defaults > parse/serialize round-trip", () => {
 
   test("names the setting when serialization rejects invalid defaults", () => {
     expect(() =>
-      serializeListingDefaults({ hidden: "yes" } as unknown as ListingDefaults),
+      serializeListingDefaults(JSON.parse('{"hidden":"yes"}')),
     ).toThrow(/^Invalid value for stored JSON in settings\.listing_defaults$/);
   });
 });

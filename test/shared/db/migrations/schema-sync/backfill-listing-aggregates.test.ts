@@ -1,10 +1,8 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
-import {
-  backfillListingAggregates,
-  schemaSqlIdentifiers,
-} from "#db/migrations/schema-sync.ts";
+import { schemaSqlIdentifiers } from "#db/migrations/schema-sql.ts";
+import { backfillListingAggregates } from "#db/migrations/schema-sync.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import {
   columnNames,

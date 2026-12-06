@@ -4,10 +4,8 @@ import { stub } from "@std/testing/mock";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { refusedOrderUnfitListingIds } from "#db/attendees/capacity/refusal-diagnosis.ts";
 import { execute, executeBatch, getDb } from "#db/client.ts";
-import {
-  cloneGroupMembershipStatement,
-  getListingsByGroupId,
-} from "#db/groups.ts";
+import { cloneGroupMembershipStatement } from "#db/groups/statements.ts";
+import { getListingsByGroupId } from "#db/groups.ts";
 import { newListingValues } from "#db/listings/records.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";

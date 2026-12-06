@@ -19,7 +19,7 @@ import {
   TICKET_COUNTS_PREDICATE,
 } from "#db/migrations/schema/listing-aggregates.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
-import { BACKFILL_LISTING_AGGREGATES_SQL } from "#db/migrations/schema-sync.ts";
+import { BACKFILL_LISTING_AGGREGATES_SQL } from "#db/migrations/schema-sql.ts";
 import { sql } from "#db/sql.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {

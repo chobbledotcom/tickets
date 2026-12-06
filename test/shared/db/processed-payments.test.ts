@@ -6,7 +6,7 @@ import { encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { getDb } from "#db/client.ts";
 import { SCHEMA } from "#db/migrations/schema/index.ts";
-import { createTableSql } from "#db/migrations/schema-sync.ts";
+import { createTableSql } from "#db/migrations/schema-sql.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
   clearSessionTokens,
@@ -21,10 +21,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import {
-  type StoredPaymentFailure,
-  writeRowState,
-} from "#payment/row-state.ts";
+import { writeRowState } from "#payment/row-state.ts";
 import { nowMs } from "#shared/now.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -249,9 +246,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
 
     test("markSessionFailed throws a labelled error for an invalid failure", async () => {
       await expect(
-        markSessionFailed("sess_invalid", {
-          error: 42 as unknown as string,
-        } as StoredPaymentFailure),
+        markSessionFailed("sess_invalid", JSON.parse('{"error":42}')),
       ).rejects.toThrow("processed_payments.failure_data");
     });
 

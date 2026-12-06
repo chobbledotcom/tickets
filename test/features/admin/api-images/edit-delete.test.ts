@@ -7,14 +7,9 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
-import {
-  deleteImageRecord,
-  getImagesForItem,
-  getImageUsesForImage,
-} from "#db/images.ts";
+import { getImagesForItem, getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { writeImageUpdate } from "#routes/admin/api-images.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { apiDeleteAs, apiPutAs } from "#test/features/admin/parity/helpers.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
@@ -149,6 +144,29 @@ describeWithEnv(
           "This image is used by public site content — only site editors can manage it.",
         );
         await expectImageName(image.id, "On a page");
+        assertArrayIncludes(await loggedMessages(), [
+          "Image 'On a page' denied",
+        ]);
+      });
+
+      test("lets a manager rename an image not on site content without changing links", async () => {
+        const { image, listingId } = await imageOnListing("Manager ok");
+
+        await assertJson<{ image: ApiImageRow }>(
+          apiPutAs(
+            imageApiPath(image.id),
+            { name: "Manager renamed" },
+            await createTestManagerSession(),
+          ),
+          200,
+          (body) => {
+            expect(body.image).toMatchObject({
+              items: [{ item_id: listingId, item_type: "listing" }],
+              name: "Manager renamed",
+            });
+          },
+        );
+        await expectImageName(image.id, "Manager renamed");
       });
 
       test("refuses a manager's news post link", async () => {
@@ -234,24 +252,17 @@ describeWithEnv(
           await expectApiError(putImage(image.id, body), 400, error);
         }
       });
-    });
-
-    describe("the update transaction", () => {
-      test("refuses an image deleted before the commit", async () => {
+      test("answers 404 when the image vanished before the update committed", async () => {
         const image = await makeImage("Vanished");
-        await deleteImageRecord(image.id);
+        using _update = stub(imageRecord, "update", () =>
+          Promise.resolve({ kind: "not-found" as const }),
+        );
 
-        const outcome = await writeImageUpdate(image, {
-          items: null,
-          metadata: { altText: "Alt Vanished", name: "Vanished" },
-        });
-        if ("row" in outcome) {
-          throw new Error("the vanished row did not refuse the update");
-        }
-        expect(outcome.refusal.status).toBe(404);
-        expect(await outcome.refusal.json()).toEqual({
-          error: "Image not found",
-        });
+        await expectApiError(
+          putImage(image.id, { name: "Renamed" }),
+          404,
+          "Image not found",
+        );
       });
     });
 

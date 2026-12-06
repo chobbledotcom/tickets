@@ -13,10 +13,8 @@ import {
   MIGRATION_LOCK_KEY,
   SCHEMA_MIGRATIONS_TABLE,
 } from "#db/migrations/schema/version.ts";
-import {
-  fullSchemaCreateStatements,
-  verifyCurrentAppSchema,
-} from "#db/migrations/schema-sync.ts";
+import { fullSchemaCreateStatements } from "#db/migrations/schema-sql.ts";
+import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import {
   initDb,
   invalidateInitDbCache,

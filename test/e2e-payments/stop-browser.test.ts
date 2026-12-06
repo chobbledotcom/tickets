@@ -47,11 +47,11 @@ const startAt = async (time: FakeTime, stage: Stage) => {
   };
   let closeRejected = false;
   const cdp = {
-    send: (method: string) => {
+    send: ((method: string) => {
       calls.push(method);
       return send.promise;
-    },
-  } as unknown as CDPSession;
+    }) as CDPSession["send"],
+  } as CDPSession;
   const browser = {
     close: () => {
       calls.push("close");

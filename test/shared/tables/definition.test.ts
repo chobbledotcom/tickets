@@ -2,10 +2,11 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import * as v from "valibot";
-import type { TableColumn } from "#shared/tables/column.ts";
+import type { KeyedTableColumn, TableColumn } from "#shared/tables/column.ts";
 import {
   attachTableRenderers,
   columnOrThrow,
+  defineKeyedTable,
   defineTable,
 } from "#shared/tables/definition.ts";
 import { defineTableLayout } from "#shared/tables/layout.ts";
@@ -13,6 +14,11 @@ import { defineTableLayout } from "#shared/tables/layout.ts";
 type Row = { name: string; status: string };
 
 const columns: TableColumn<Row>[] = [
+  { cell: (row) => row.name, header: "Name" },
+  { cell: (row) => row.status, header: "Status" },
+];
+
+const keyedColumns: KeyedTableColumn<Row, undefined, "name" | "status">[] = [
   { cell: (row) => row.name, header: "Name", key: "name" },
   { cell: (row) => row.status, header: "Status", key: "status" },
 ];
@@ -62,9 +68,9 @@ describe("defineTable", () => {
     ).toThrow("defineTable: columns cannot be empty");
   });
 
-  test("rejects duplicate fixed-table keys", () => {
+  test("rejects duplicate keyed-table keys", () => {
     expect(() =>
-      defineTable<Row>([
+      defineKeyedTable<Row>([
         { cell: (row) => row.name, header: "First", key: "name" },
         { cell: (row) => row.name, header: "Second", key: "name" },
       ]),
@@ -114,11 +120,18 @@ describe("defineTable", () => {
 
 describe("columnOrThrow", () => {
   test("returns the declared column", () => {
-    expect(columnOrThrow(defineTable(columns), "status")).toBe(columns[1]);
+    expect(columnOrThrow(defineKeyedTable(keyedColumns), "status")).toBe(
+      keyedColumns[1],
+    );
   });
 
   test("rejects an unknown column", () => {
-    expect(() => columnOrThrow(defineTable(columns), "missing")).toThrow(
+    expect(() =>
+      columnOrThrow(
+        defineKeyedTable(keyedColumns),
+        "missing" as "name" | "status",
+      ),
+    ).toThrow(
       'Column "missing" is not in the table\'s set (have name, status)',
     );
   });

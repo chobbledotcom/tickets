@@ -12,7 +12,8 @@ import { withEnv } from "#test-utils/env.ts";
 const DSN = "https://key@bugs.example.test/2";
 
 /** reportCrash never reads the client a real init returns, so a void is safe. */
-const noopInit = (() => undefined) as unknown as typeof sentrySdk.init;
+const noopInit: typeof sentrySdk.init = () =>
+  ({}) as ReturnType<typeof sentrySdk.init>;
 
 /** Point config.sentryUrl at a value for one test scope, then restore it. */
 const withSentryUrl = (value: string | undefined): Disposable => {

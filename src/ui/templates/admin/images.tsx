@@ -76,16 +76,11 @@ const thumbnail = (image: Image, position: number): JSX.Element => (
 
 const imageColumns: readonly TableColumn<Image>[] = [
   translatedTableColumn(
-    "thumbnail",
     "images.column.thumbnail",
     (image, _context, position) => thumbnail(image, position),
   ),
   editNameColumn("imageEdit"),
-  translatedTableColumn(
-    "alt_text",
-    "images.field.alt_text",
-    (image) => image.altText,
-  ),
+  translatedTableColumn("images.field.alt_text", (image) => image.altText),
 ];
 
 const imageTable = defineTable(imageColumns);

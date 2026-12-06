@@ -36,17 +36,12 @@ type InvoiceListRow = {
 };
 
 const invoiceListTable = defineTable<InvoiceListRow>([
-  translatedTableColumn("number", "invoices.column.number", (row) => (
+  translatedTableColumn("invoices.column.number", (row) => (
     <a href={adminPath("invoice", { id: row.id })}>{row.id}</a>
   )),
-  translatedTableColumn(
-    "attendee",
-    "invoices.column.attendee",
-    (row) => row.attendeeName,
-  ),
-  dateLabelColumn("created", "invoices.column.created", (row) => row.created),
+  translatedTableColumn("invoices.column.attendee", (row) => row.attendeeName),
+  dateLabelColumn("invoices.column.created", (row) => row.created),
   labelColumn(
-    "status",
     "invoices.column.status",
     INVOICE_STATUS_LABEL_KEYS,
     (row) => row.status,

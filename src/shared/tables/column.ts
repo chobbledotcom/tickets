@@ -1,11 +1,12 @@
 // effects: pure
 /**
- * Typed, keyed table column: the one declaration every rectangular admin table
+ * Typed table columns: the one declaration every rectangular admin table
  * renders from.
  *
- * The key is the column's identity outside this file. It names the column in
- * the configurable layout keys (the listing/attendee "column order" Liquid
- * template) and in the guide reference table, so a rename breaks both.
+ * Fixed tables declare plain {@link TableColumn}s in display order.
+ * Configurable tables add a stable `key` via {@link KeyedTableColumn}, which
+ * names the column in saved layout templates (`{{key}}`) and in the guide
+ * reference table.
  *
  * JSX escapes a cell's text. An explicit `Raw` node carries trusted markup.
  */
@@ -21,22 +22,15 @@ type TableHeader = Child | (() => Child);
  *  merges both into one class string. */
 export type TableAttrs = Record<string, string | number | boolean | undefined>;
 
-/** One column in a typed table: its key, header, cell renderer, optional
+/** One column in a fixed table: its header, cell renderer, optional
  *  column-kind class, optional per-cell attributes, and the optional pieces
  *  that drive configurable layouts (rawValue) and the guide reference
  *  table (label + description). */
-export type TableColumn<
-  TRow,
-  TContext = undefined,
-  TKey extends string = string,
-> = {
-  /** Stable identifier for this column. The same key appears in configurable
-   *  layout templates (`{{key}}`) and in the guide reference table. */
-  readonly key: TKey;
+export type TableColumn<TRow, TContext = undefined> = {
   /** The <th> content, or a function that reads translated copy at render time. */
   readonly header: TableHeader;
   /** Render the <td> inner content for one row. The context is the per-table
-   *  `TContext` (default `void`); an ordinary column with no context can
+   *  `TContext` (default `undefined`); an ordinary column with no context can
    *  ignore every parameter after `row`. */
   readonly cell: (
     row: TRow,
@@ -74,6 +68,17 @@ export type TableColumn<
   readonly label?: string | (() => string);
   /** Description for the guide, either ready text or translated at render time. */
   readonly description?: string | (() => string);
+};
+
+/** One column in a keyed or configurable table, carrying its stable layout key. */
+export type KeyedTableColumn<
+  TRow,
+  TContext = undefined,
+  TKey extends string = string,
+> = TableColumn<TRow, TContext> & {
+  /** Stable identifier for this column. The same key appears in configurable
+   *  layout templates (`{{key}}`) and in the guide reference table. */
+  readonly key: TKey;
 };
 
 /** The reorder column of one ordered list, from its declaration. `path` is

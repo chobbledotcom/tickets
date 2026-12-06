@@ -18,13 +18,9 @@ import {
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { filter, map, requiredMapValue } from "#fp";
-import {
-  type AuthSession,
-  DOOR_FORM,
-  getAuthenticatedSession,
-  withAuth,
-} from "#routes/auth.ts";
+import { type AuthSession, DOOR_FORM, withAuth } from "#routes/auth.ts";
 import { authFailure } from "#routes/auth-failures.ts";
+import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import {
   htmlResponse,
   notFoundResponse,

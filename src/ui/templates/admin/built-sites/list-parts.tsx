@@ -53,43 +53,32 @@ const sortableHeader = (
   );
 
 const sortableColumn = (
-  key: "name" | "created" | "read_only",
   current: BuiltSitesSort,
   sortOrder: BuiltSitesSort,
   labelKey: string,
   cell: TableColumn<BuiltSite>["cell"],
-) => ({
+): TableColumn<BuiltSite> => ({
   cell,
   header: () => sortableHeader(current, sortOrder, labelKey),
-  key,
 });
 
 const builtSiteColumns = (
   current: BuiltSitesSort,
 ): readonly TableColumn<BuiltSite>[] => [
-  sortableColumn("name", current, "name", "common.name", builtSiteNameCell),
-  translatedTableColumn(
-    "site_url",
-    "built_sites.table_site_url",
-    builtSiteUrlCell,
-  ),
-  translatedTableColumn("status", "common.status", (site) =>
+  sortableColumn(current, "name", "common.name", builtSiteNameCell),
+  translatedTableColumn("built_sites.table_site_url", builtSiteUrlCell),
+  translatedTableColumn("common.status", (site) =>
     site.assignedAttendeeId
       ? t("built_sites.status_assigned", { id: site.assignedAttendeeId })
       : site.assignable
         ? t("built_sites.status_available")
         : t("built_sites.status_not_assignable"),
   ),
-  translatedTableColumn(
-    "updates",
-    "built_sites.table_updates",
-    (site) => site.updates,
-  ),
-  sortableColumn("created", current, "created", "common.created", (site) =>
+  translatedTableColumn("built_sites.table_updates", (site) => site.updates),
+  sortableColumn(current, "created", "common.created", (site) =>
     formatDatetimeShort(site.created),
   ),
   sortableColumn(
-    "read_only",
     current,
     "read_only_from",
     "built_sites.table_read_only",

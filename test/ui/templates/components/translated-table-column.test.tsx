@@ -7,24 +7,21 @@ import { translatedTableColumn } from "#templates/components/translated-table-co
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 
-const nameColumn = translatedTableColumn<{ value: string }, "name">(
-  "name",
+const nameColumn = translatedTableColumn<{ value: string }>(
   "common.name",
   (row) => row.value,
 );
-const exactKey: "name" = nameColumn.key;
 const table = defineTable([nameColumn]);
-void exactKey;
 
 test("carries the extras a column with more than a heading needs", () => {
-  const remainingColumn = translatedTableColumn<
-    { value: string },
-    "name",
-    number
-  >("name", "common.name", (row, ctx) => `${row.value}/${ctx}`, {
-    cellAttrs: (row) => ({ "data-remaining": row.value }),
-    class: "quantity",
-  });
+  const remainingColumn = translatedTableColumn<{ value: string }, number>(
+    "common.name",
+    (row, ctx) => `${row.value}/${ctx}`,
+    {
+      cellAttrs: (row) => ({ "data-remaining": row.value }),
+      class: "quantity",
+    },
+  );
   const remainingTable = defineTable([remainingColumn]);
   const html = String(
     renderTable(remainingTable, [{ value: "2" }], {

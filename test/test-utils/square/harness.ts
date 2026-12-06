@@ -37,15 +37,34 @@ export const createMockClient = (
     impls.locationsList,
   ].map(asSpy) as [Spied, Spied, Spied, Spied, Spied];
 
+  const asMethod = <Fn extends (...args: never[]) => unknown>(fn: Spied): Fn =>
+    ((...args: Parameters<Fn>) => fn(...args)) as Fn;
+
   return {
     checkoutCreate,
     client: {
-      checkout: { paymentLinks: { create: checkoutCreate } },
-      locations: { list: locationsList },
-      orders: { get: ordersGet },
-      payments: { get: paymentsGet },
-      refunds: { refundPayment: refundsRefundPayment },
-    } as unknown as SquareClient,
+      checkout: {
+        paymentLinks: {
+          create:
+            asMethod<SquareClient["checkout"]["paymentLinks"]["create"]>(
+              checkoutCreate,
+            ),
+        },
+      },
+      locations: {
+        list: asMethod<SquareClient["locations"]["list"]>(locationsList),
+      },
+      orders: { get: asMethod<SquareClient["orders"]["get"]>(ordersGet) },
+      payments: {
+        get: asMethod<SquareClient["payments"]["get"]>(paymentsGet),
+      },
+      refunds: {
+        refundPayment:
+          asMethod<SquareClient["refunds"]["refundPayment"]>(
+            refundsRefundPayment,
+          ),
+      },
+    } as SquareClient,
     locationsList,
     ordersGet,
     paymentsGet,

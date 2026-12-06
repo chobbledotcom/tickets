@@ -41,13 +41,13 @@ const registeredExpressions = async (): Promise<
     },
     { cwd: projectRoot },
   );
-  const definitions = (
-    support as unknown as {
-      stepDefinitions: { expression: { match: (text: string) => unknown } }[];
-    }
-  ).stepDefinitions;
-  expect(definitions?.length).toBeGreaterThan(0);
-  return definitions.map((d) => d.expression);
+  const rawDefinitions: unknown = Reflect.get(support, "stepDefinitions");
+  if (!Array.isArray(rawDefinitions) || rawDefinitions.length === 0) {
+    throw new Error("Expected loaded support stepDefinitions");
+  }
+  return rawDefinitions.map(
+    (d: { expression: { match: (text: string) => unknown } }) => d.expression,
+  );
 };
 
 /** Every concrete step text in the Feature, in document order. */

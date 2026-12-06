@@ -70,7 +70,7 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
     : undefined;
   if (!segmentRouter) return null;
 
-  const { getAuthenticatedSession } = await import("#routes/auth.ts");
+  const { getAuthenticatedSession } = await import("#routes/auth-session.ts");
   const session = await getAuthenticatedSession(request);
   if (
     !session &&

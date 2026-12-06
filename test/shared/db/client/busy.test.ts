@@ -2,7 +2,8 @@ import type { Client, ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { DatabaseBusyError, execute, setDb } from "#db/client.ts";
+import { DatabaseBusyError } from "#db/busy-error.ts";
+import { execute, setDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { expectFullBackoffWalk } from "#test-utils/backoff-walk.ts";
 import {

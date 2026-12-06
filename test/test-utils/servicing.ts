@@ -40,7 +40,6 @@ import type { Attendee, Listing, ListingWithCount } from "#types";
 // ─── Production API re-exports (see contract above) ────────────────────────
 
 import {
-  buildDuplicateServicingInput,
   createServicingEvent as createServicingEventImpl,
   deleteServicingEvent as deleteServicingEventImpl,
   duplicateServicingEvent as duplicateServicingEventImpl,
@@ -51,6 +50,7 @@ import {
   type ServicingEventInput,
   updateServicingEvent as updateServicingEventImpl,
 } from "#db/attendees/servicing.ts";
+import { buildDuplicateServicingInput } from "#db/attendees/servicing-rules.ts";
 import { sql, sqlName } from "#db/sql.ts";
 
 export type { ServicingEvent, ServicingEventInput };
