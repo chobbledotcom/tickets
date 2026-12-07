@@ -183,13 +183,11 @@ export const wouldCycle = (
   parentLinks: ReadonlyMap<number, number | null>,
   move: { id: number; parentId: number },
 ): boolean => {
-  const seen = new Set<number>();
-  let current: number | null = move.parentId;
-  while (current !== null) {
-    if (current === move.id) return true;
-    if (seen.has(current)) return true;
-    seen.add(current);
-    current = parentLinks.get(current) ?? null;
-  }
-  return false;
+  const walk = (current: number | null, seen: ReadonlySet<number>): boolean =>
+    current === null
+      ? false
+      : current === move.id || seen.has(current)
+        ? true
+        : walk(parentLinks.get(current) ?? null, new Set([...seen, current]));
+  return walk(move.parentId, new Set());
 };

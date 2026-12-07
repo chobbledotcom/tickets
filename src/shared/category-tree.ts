@@ -44,14 +44,14 @@ export const categoryDescendantIds = (
   id: number,
 ): ReadonlySet<number> => {
   const byParent = Map.groupBy(all, (category) => category.parentCategoryId);
-  const descendants = new Set<number>();
-  const visit = (parentId: number): void => {
-    for (const child of byParent.get(parentId) ?? []) {
-      if (descendants.has(child.id)) continue;
-      descendants.add(child.id);
-      visit(child.id);
-    }
-  };
-  visit(id);
-  return descendants;
+  const below = (
+    parentId: number,
+    seen: ReadonlySet<number>,
+  ): readonly number[] =>
+    (byParent.get(parentId) ?? []).flatMap((child) =>
+      seen.has(child.id)
+        ? []
+        : [child.id, ...below(child.id, new Set([...seen, child.id]))],
+    );
+  return new Set(below(id, new Set([id])));
 };
