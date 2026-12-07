@@ -55,7 +55,7 @@ export type PreviousBooking = {
   attendeeId: number;
   created: string;
   statusName: string | null;
-  items: LineItem[];
+  items: (LineItem & { listingId: number })[];
   totalValue: number;
 };
 

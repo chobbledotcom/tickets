@@ -47,6 +47,7 @@ const previousBookingRow = (
   attendeeId: booked.id,
   created: booked.created,
   items: booked.bookings.map((line) => ({
+    listingId: line.listing_id,
     name: line.listing_name,
     quantity: line.quantity,
   })),

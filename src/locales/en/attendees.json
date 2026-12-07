@@ -49,6 +49,8 @@
   "attendee_form.emails_to_customer": "Emails to customer",
   "attendee_form.col_booking_date": "Date",
   "attendee_form.col_status": "Status",
+  "attendee_form.col_last_order_id": "Last order id",
+  "attendee_form.col_last_ordered": "Last ordered",
   "attendee_form.col_items": "Items ordered",
   "attendee_form.col_value": "Total value",
   "attendee_form.edit_contact_record": "Edit stats / notes",

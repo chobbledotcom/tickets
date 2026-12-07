@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDatetimeShort } from "#shared/dates.ts";
 import { AttendeeBookingsTable } from "#templates/admin/attendee-detail.tsx";
 import {
   expectIncludesAll,
@@ -53,6 +54,28 @@ describe("AttendeeBookingsTable", () => {
     expectIncludesAll(html, [
       '<th colspan="2" scope="row">Total</th>',
       '<td class="col-quantity">5</td>',
+    ]);
+  });
+
+  it("shows the most recent earlier order for each listing", () => {
+    const html = String(
+      AttendeeBookingsTable({
+        bookings: [
+          booking({ listingId: 7, listingName: "Kayak" }),
+          booking({ listingId: 8, listingName: "Canoe" }),
+        ],
+        lastOrderFor: (listingId) =>
+          listingId === 7
+            ? { attendeeId: 42, created: "2026-07-01T10:00:00Z" }
+            : undefined,
+      }),
+    );
+    expectIncludesAll(html, [
+      "Last ordered",
+      "Last order id",
+      formatDatetimeShort("2026-07-01T10:00:00Z"),
+      'href="/admin/attendees/42"',
+      "#42",
     ]);
   });
 

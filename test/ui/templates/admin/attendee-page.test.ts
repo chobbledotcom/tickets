@@ -88,7 +88,7 @@ describe("attendee page blocks", () => {
           {
             attendeeId: 42,
             created: "2026-07-01T10:00:00.000Z",
-            items: [{ name: "Camp", quantity: 2 }],
+            items: [{ listingId: 7, name: "Camp", quantity: 2 }],
             statusName: "Confirmed",
             totalValue: 1500,
           },

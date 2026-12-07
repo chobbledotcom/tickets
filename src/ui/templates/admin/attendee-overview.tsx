@@ -156,6 +156,12 @@ export const AttendeeOverviewRecordSheet = ({
       row.labelKey !== "common.email" &&
       !orderFact(row),
   );
+  // Previous bookings arrive newest first, so the first match is the most
+  // recent earlier order that carried this listing.
+  const lastOrderFor = (listingId: number) =>
+    previousBookings.find((booking) =>
+      booking.items.some((item) => item.listingId === listingId),
+    );
   return (
     <div class="attendee-record">
       <aside class="attendee-record-rail">
@@ -184,6 +190,7 @@ export const AttendeeOverviewRecordSheet = ({
           facts={
             orderFacts.length === 0 ? undefined : orderFactItems(orderFacts)
           }
+          lastOrderFor={lastOrderFor}
         />
         {AttendeeAnswersTable(atBooking)}
         {AttendeeLineAnswersTable(lineAnswers)}

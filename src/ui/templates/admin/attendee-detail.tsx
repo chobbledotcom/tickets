@@ -17,6 +17,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
@@ -81,8 +82,11 @@ export const InactiveNote = ({
     </span>
   );
 
+type LastOrder = { attendeeId: number; created: string };
+
 type BookingTableContext = {
   childNamesByParentId: Map<number, string[]>;
+  lastOrderFor: (listingId: number) => LastOrder | undefined;
   nameByListingId: Map<number, string>;
 };
 
@@ -136,6 +140,17 @@ const bookingColumns: readonly TableColumn<
         refunded: booking.refunded,
       }) ?? "—",
   ),
+  translatedTableColumn(
+    "attendee_form.col_last_order_id",
+    (booking, context) => {
+      const last = context.lastOrderFor(booking.listingId);
+      return last ? (
+        <a href={`/admin/attendees/${last.attendeeId}`}>#{last.attendeeId}</a>
+      ) : (
+        "—"
+      );
+    },
+  ),
 ];
 
 const bookingsTable = defineTable(bookingColumns);
@@ -149,6 +164,7 @@ const bookingsTable = defineTable(bookingColumns);
 export const AttendeeBookingsTable = ({
   bookings,
   facts,
+  lastOrderFor,
 }: {
   bookings: AttendeeBooking[];
   facts?: readonly { label: Child; value: Child }[] | undefined;
@@ -177,6 +193,7 @@ export const AttendeeBookingsTable = ({
       {renderTable(bookingsTable, bookings, {
         context: {
           childNamesByParentId,
+          lastOrderFor: lastOrderFor ?? (() => undefined),
           nameByListingId,
         },
         foot: (
@@ -188,6 +205,8 @@ export const AttendeeBookingsTable = ({
                 </th>
                 <td class={colClass("quantity")}>{totalQuantity}</td>
                 <td />
+                <td />
+                <td />
               </tr>
             )}
             {facts?.map((fact) => (
@@ -195,7 +214,7 @@ export const AttendeeBookingsTable = ({
                 <th colspan="2" scope="row">
                   {fact.label}
                 </th>
-                <td colspan="2">{fact.value}</td>
+                <td colspan="4">{fact.value}</td>
               </tr>
             ))}
           </>
