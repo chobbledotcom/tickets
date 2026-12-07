@@ -252,7 +252,7 @@
 .entity-page .attendee-record {
   align-items: start;
   display: grid;
-  gap: var(--space-m);
+  gap: 1rem;
   grid-template-columns: 1fr;
 }
 
@@ -260,19 +260,107 @@
   .entity-page .attendee-record {
     grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
   }
+
+  .attendee-record-rail {
+    position: sticky;
+    top: 1rem;
+  }
 }
 
 .attendee-record-rail,
 .attendee-record-document {
   display: flex;
   flex-direction: column;
-  gap: var(--space-m);
+  gap: 1rem;
   min-width: 0;
 }
 
+.attendee-record-rail {
+  background: var(--color-bg);
+  border: 1px solid var(--color-bg-secondary);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.attendee-record-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
 .attendee-record-identity h2 {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   margin: 0;
+}
+
+.attendee-record-rail .stat-strip {
+  gap: 0;
+}
+
+.attendee-record-rail .stat-item {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  border-radius: 0;
+  padding: 0.5rem 0;
+}
+
+.attendee-record-rail .stat-item:last-child {
+  border-bottom: 0;
+}
+
+.attendee-record-rail .panel,
+.attendee-record-document .panel {
+  background: transparent;
+  border-radius: 8px;
+}
+
+.attendee-record-rail .panel {
+  border: 0;
+}
+
+.attendee-record-rail .panel-header {
+  background: transparent;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  padding: 0 0 0.5rem;
+}
+
+.attendee-record-rail .panel-body {
+  padding: 0.75rem 0 0;
+}
+
+.attendee-record-document .panel-header {
+  background: transparent;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  padding: 0.75rem 1rem;
+}
+
+.attendee-record-document .panel-header h3,
+.attendee-record-rail .panel-header h3 {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.attendee-record-document .panel-body {
+  padding: 1rem;
+}
+
+.attendee-record-document .panel-body--flush {
+  padding: 0;
+}
+
+.attendee-record-document table thead {
+  background: transparent;
+}
+
+.attendee-record-document table thead th {
+  color: var(--color-text-secondary);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 /* Dark theme adjustments for surface contrast and muted label legibility */
@@ -282,8 +370,18 @@
     background: rgba(33, 34, 44, 0.6);
   }
 
+  .attendee-record-rail .panel,
+  .attendee-record-rail .stat-item {
+    background: transparent;
+  }
+
   .panel-header {
     background: rgba(255, 255, 255, 0.04);
+  }
+
+  .attendee-record-rail .panel-header,
+  .attendee-record-document .panel-header {
+    background: transparent;
   }
 
   .stat-item dt,

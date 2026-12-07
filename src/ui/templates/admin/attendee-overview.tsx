@@ -130,6 +130,11 @@ export const AttendeeOverviewRecordSheet = ({
     <aside class="attendee-record-rail">
       <div class="attendee-record-identity">
         <h2>{attendee.name}</h2>
+        {attendee.email && (
+          <a class="muted small" href={`mailto:${attendee.email}`}>
+            {attendee.email}
+          </a>
+        )}
       </div>
       <StatStrip
         items={[ticketsStat(bookings), paymentStat(attendee, isOwner)]}
@@ -137,7 +142,11 @@ export const AttendeeOverviewRecordSheet = ({
       <Panel title={t("attendee_form.details_heading")}>
         <KeyValueList
           items={summaryRows
-            .filter((row) => row.labelKey !== "common.name")
+            .filter(
+              (row) =>
+                row.labelKey !== "common.name" &&
+                row.labelKey !== "common.email",
+            )
             .map((row) => ({
               external: row.external,
               href: row.href,
