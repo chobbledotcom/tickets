@@ -22,6 +22,7 @@ const SAVED_RECORD = {
   adminBookingCount: 2,
   adminNotes: "Needs a quiet room",
   contactCount: 3,
+  sentCount: 0,
   lastContact: "2026-07-20T12:00:00Z",
   lastSubject: "Arrival details",
   publicBookingCount: 4,

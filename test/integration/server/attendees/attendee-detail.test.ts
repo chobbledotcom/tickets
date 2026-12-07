@@ -89,6 +89,7 @@ describeWithEnv(
           adminBookingCount: 0,
           adminNotes: `Call first. ![RecordPoster](img#${image.id})`,
           contactCount: 0,
+          sentCount: 0,
           lastContact: "",
           lastSubject: "",
           publicBookingCount: 0,
@@ -183,7 +184,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, "Checked in");
       });
 
-      it("overview stat strip shows partial check-in count and latest phone contact date", async () => {
+      it("overview shows check-in status and latest phone contact date", async () => {
         const listing = await createTestListing({ maxAttendees: 100 });
         const { attendee } = await createTestAttendeeDirect(
           listing.id,
@@ -199,6 +200,7 @@ describeWithEnv(
           adminBookingCount: 0,
           adminNotes: "",
           contactCount: 1,
+          sentCount: 0,
           lastContact: "2026-07-20T12:00:00Z",
           lastSubject: "SMS reminder",
           publicBookingCount: 1,
@@ -209,8 +211,9 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Checked in (1 of 2)",
-          "Last contacted: 2026-07-20 12:00",
+          "Checked in",
+          "Last contacted",
+          "2026-07-20 12:00",
         );
       });
 

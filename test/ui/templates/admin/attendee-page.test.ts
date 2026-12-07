@@ -63,6 +63,7 @@ describe("attendee page blocks", () => {
               adminBookingCount: 1,
               adminNotes: "Private note",
               contactCount: 2,
+              sentCount: 0,
               lastContact: "",
               lastSubject: "",
               publicBookingCount: 3,
@@ -71,7 +72,6 @@ describe("attendee page blocks", () => {
           },
           phone: null,
         },
-        previousBookings: [],
       }),
     );
 

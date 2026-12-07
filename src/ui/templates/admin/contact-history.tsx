@@ -85,6 +85,11 @@ export const ContactHistoryForm = ({
       value={record.adminBookingCount}
     />
     <CountField
+      label={t("contact_history.sent_messages_label")}
+      name="sentMessages"
+      value={record.sentCount}
+    />
+    <CountField
       label={t("contact_history.messages_label")}
       name="messages"
       value={record.contactCount}

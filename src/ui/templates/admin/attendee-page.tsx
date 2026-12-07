@@ -289,35 +289,27 @@ export const SendEmailAction = ({
 export const ContactHistory = ({
   attendee,
   contactRecords,
-  previousBookings,
 }: {
   attendee: Attendee;
   contactRecords: ContactRecordsByChannel;
-  previousBookings: PreviousBooking[];
 }): JSX.Element => (
   <Panel className="contact-history" title={t("attendee_form.contact_history")}>
-    <div class="contact-summary-stats">
-      <KeyValueList
-        items={[
-          {
-            label: t("attendee_form.previous_bookings_shown"),
-            value: previousBookings.length,
-          },
-          contactRecords.email
-            ? {
-                label: t("attendee_form.total_email_messages"),
-                value: contactRecords.email.record.contactCount,
-              }
-            : null,
-          contactRecords.phone
-            ? {
-                label: t("attendee_form.total_phone_messages"),
-                value: contactRecords.phone.record.contactCount,
-              }
-            : null,
-        ]}
-      />
-    </div>
+    {contactRecords.email && (
+      <div class="contact-summary-stats">
+        <KeyValueList
+          items={[
+            {
+              label: t("attendee_form.emails_sent"),
+              value: contactRecords.email.record.sentCount,
+            },
+            {
+              label: t("attendee_form.emails_received"),
+              value: contactRecords.email.record.contactCount,
+            },
+          ]}
+        />
+      </div>
+    )}
     {!contactRecords.email && (
       <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
     )}

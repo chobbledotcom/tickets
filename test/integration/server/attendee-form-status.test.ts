@@ -245,6 +245,7 @@ describeWithEnv(
         adminBookingCount: 0,
         adminNotes,
         contactCount: 0,
+        sentCount: 0,
         lastContact: "",
         lastSubject: "",
         publicBookingCount: 0,

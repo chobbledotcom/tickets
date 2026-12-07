@@ -40,6 +40,7 @@ export const recordNoteWithPicture: KeepsANoteWithPicture = async (
     adminBookingCount: 0,
     adminNotes: typed,
     contactCount: 0,
+    sentCount: 0,
     lastContact: "",
     lastSubject: "",
     publicBookingCount: 0,

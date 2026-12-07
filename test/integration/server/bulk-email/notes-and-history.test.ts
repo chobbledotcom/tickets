@@ -195,9 +195,8 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       // The shared summary lists previous bookings and each channel's messages;
       // the last-subject recap still surfaces the outreach send.
       expectIncludesAll(after, [
-        "<dt>Previous orders shown</dt><dd>0</dd>",
-        "<dt>Total email messages</dt><dd>1</dd>",
-        "<dt>Total phone messages</dt><dd>0</dd>",
+        "<dt>Emails sent</dt><dd>0</dd>",
+        "<dt>Emails received</dt><dd>1</dd>",
         "Newsletter",
         // The private notes render as MARKDOWN (bold), never raw asterisks.
         "<strong>Email VIP</strong> customer",
@@ -246,7 +245,6 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       // the first's status name and the booked listing named in the items
       // column.
       expectIncludesAll(html, [
-        "<dt>Previous orders shown</dt><dd>2</dd>",
         `/admin/attendees/${first.id}`,
         `/admin/attendees/${third.id}`,
         "Confirmed",
@@ -294,7 +292,6 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
 
       // Viewing the still-real booking, the emptied one neither counts nor links.
       const html = await (await adminGet(`/admin/attendees/${real.id}`)).text();
-      assertStringIncludes(html, "<dt>Previous orders shown</dt><dd>0</dd>");
       assert(!html.includes(`/admin/attendees/${emptied.id}`));
     });
 

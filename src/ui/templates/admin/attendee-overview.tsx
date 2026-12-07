@@ -125,7 +125,7 @@ export const AttendeeOverviewRecordSheet = ({
       <div class="attendee-record-identity">
         <h2>{attendee.name}</h2>
         {attendee.email && (
-          <a class="muted small" href={`mailto:${attendee.email}`}>
+          <a class="muted" href={`mailto:${attendee.email}`}>
             {attendee.email}
           </a>
         )}
@@ -166,7 +166,6 @@ export const AttendeeOverviewRecordSheet = ({
       <ContactHistory
         attendee={attendee}
         contactRecords={contactRecords}
-        previousBookings={previousBookings}
       />
       <PreviousBookingsPanel bookings={previousBookings} />
       <Panel

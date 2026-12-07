@@ -33,6 +33,7 @@ interface RecordEdit {
   bookedThroughTheSite?: string;
   messages?: string;
   note?: string;
+  sentMessages?: string;
   visits?: string;
 }
 
@@ -64,6 +65,7 @@ export const contactWithHistory = async (
     adminBookingCount: history.bookedByHand,
     adminNotes: history.note,
     contactCount: history.messages,
+    sentCount: 0,
     lastContact: history.lastContacted,
     lastSubject: "Hello",
     publicBookingCount: history.bookedThroughTheSite,
@@ -93,6 +95,7 @@ const BOXES = {
   bookedThroughTheSite: "publicBookingCount",
   messages: "messages",
   note: "adminNotes",
+  sentMessages: "sentMessages",
   visits: "visits",
 } as const;
 
