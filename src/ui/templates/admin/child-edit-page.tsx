@@ -7,56 +7,77 @@
  * (stats, related records, the delete link).
  */
 
-import type { Child } from "#jsx/jsx-runtime.ts";
+import { t } from "#i18n";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import type { IdRow } from "#shared/ordered-list.ts";
+import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
+import { SaveForm } from "#templates/components/save-form.tsx";
 import type { AdminSession } from "#types";
 
-export type ChildEditFrame = {
-  /** The route that the nav marks, for example the question list. */
-  route: AdminDestinationId;
-  /** Link back to the parent record's page. */
-  backHref: string;
-  backLabel: string;
-  /** Small line under the heading naming the parent record. */
-  context: string;
-  /** POST target of the entry's edit form. */
-  formAction: string;
-  heading: string;
-  title: string;
-};
-
+/** Build the edit-page renderer for one ordered text child type. Derives the
+ *  back, edit, and delete paths from the ordered-list spec, and reads heading,
+ *  save label, and title under `prefix`. */
 export const childEditPage =
-  (frame: ChildEditFrame) =>
+  <Parent extends IdRow, Params>(spec: {
+    backLabel: string;
+    context: (parent: Parent) => string;
+    deleteLabel: string;
+    form: { render: (values: { text: string }) => string };
+    list: {
+      readonly column: (parent: number) => ReorderColumnOptions<IdRow>;
+      readonly listPathFor: (params: Params) => string;
+      readonly paramsOf: (row: IdRow, parent: number) => Params;
+    };
+    /** Shared catalog prefix holding `.heading`, `.save`, and `.title`. */
+    prefix: string;
+    route: AdminDestinationId;
+  }) =>
   (
+    parent: Parent,
+    row: IdRow & { text: string },
     session: AdminSession,
     error: string | undefined,
-    formContent: Child,
-    after: Child,
-  ): string =>
-    renderAdminPageSpec({
+    slots: { after?: Child; extraFields?: Child } = {},
+  ): string => {
+    const base = spec.list.column(parent.id).path(row);
+    const backHref = spec.list.listPathFor(spec.list.paramsOf(row, parent.id));
+    return renderAdminPageSpec({
       body: (
         <>
           <p>
-            <BackButton href={frame.backHref}>{frame.backLabel}</BackButton>
+            <BackButton href={backHref}>{t(spec.backLabel)}</BackButton>
           </p>
 
           <div class="prose">
-            <h1>{frame.heading}</h1>
+            <h1>{t(`${spec.prefix}.heading`)}</h1>
             <p>
-              <small>{frame.context}</small>
+              <small>{spec.context(parent)}</small>
             </p>
           </div>
 
-          <CsrfForm action={frame.formAction}>{formContent}</CsrfForm>
+          <SaveForm
+            action={`${base}/edit`}
+            submitLabel={t(`${spec.prefix}.save`)}
+          >
+            <Raw html={spec.form.render({ text: row.text })} />
+            {slots.extraFields}
+          </SaveForm>
 
-          {after}
+          {slots.after}
+
+          <p>
+            <a class="danger" href={`${base}/delete`}>
+              {t(spec.deleteLabel)}
+            </a>
+          </p>
         </>
       ),
       flash: { error },
-      route: frame.route,
+      route: spec.route,
       session,
-      title: frame.title,
+      title: t(`${spec.prefix}.title`),
     });
+  };

@@ -3,6 +3,7 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import type {
   AdminApiChild,
@@ -90,6 +91,27 @@ export interface CrudChildHandlers {
   update: RouteHandlerFn;
 }
 
+/** The three core domain writes every text-named child resource shares. */
+export type TextChildMutations<Parent, Child extends { id: number }> = {
+  add: (parent: Parent, text: string) => Promise<unknown>;
+  remove: (parent: Parent, child: Child) => Promise<unknown>;
+  rename: (parent: Parent, child: Child, text: string) => Promise<unknown>;
+};
+
+/** Re-read the parent row from the primary and answer with its JSON envelope. */
+export type ParentRowResponder = (
+  id: number,
+  session: AuthSession,
+  status?: number,
+) => Promise<Response>;
+
+/** Either ready child handlers, or a builder receiving the parent's
+ *  primary-pinned response helper so child writes never re-implement the
+ *  parent envelope. */
+export type ChildHandlerSource =
+  | CrudChildHandlers
+  | ((respondParent: ParentRowResponder) => CrudChildHandlers);
+
 /** The handler records a record's JSON config must carry: one entry per child
  *  surface the resource table declares, and one per custom route. */
 export type CrudApiHandlers<Entry extends AdminApiResource> =
@@ -97,7 +119,7 @@ export type CrudApiHandlers<Entry extends AdminApiResource> =
     ? {
         childHandlers: {
           [K in keyof NonNullable<Entry["children"]> &
-            string]: CrudChildHandlers;
+            string]: ChildHandlerSource;
         };
       }
     : { childHandlers?: never }) &

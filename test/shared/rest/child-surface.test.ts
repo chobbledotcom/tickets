@@ -7,6 +7,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   apiChildSurface,
   childTextConfig,
@@ -83,7 +84,7 @@ const recordingWrites = (seen: unknown[], refusal?: Response | null) => ({
     seen.push(["rename", parent.id, child.id, text]);
     return Promise.resolve();
   },
-  respond: (parentId: number, status?: number) => {
+  respond: (parentId: number, _session: unknown, status?: number) => {
     seen.push(["respond", parentId, status]);
     return Promise.resolve(jsonResponse({ parentId }, status));
   },
@@ -231,15 +232,16 @@ describeWithEnv("one child surface", { db: true }, () => {
     expect(seen).toEqual([]);
   });
 
-  it("a record child surface answers the roles of its parent page", async () => {
+  it("a record child surface derives params, lookup, and roles from its record", async () => {
     const { cookie } = await createTestEditorSession();
-    const owned = recordChildSurface<Parent, Option>(
-      recordSurfaceOf("holidays"),
-      "attributeId",
-      "Attribute",
-      "optionId",
+    const owned = recordChildSurface(
+      {
+        ...recordSurfaceOf("holidays"),
+        api: ADMIN_API_RESOURCES.attributes,
+        loadAfterWrite: lookup,
+      },
+      "options",
       "Option",
-      lookup,
       (parent) => parent.options,
     );
     const route: RouteHandlerFn = (request, params) =>
