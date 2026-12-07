@@ -278,6 +278,7 @@ const printReport = (
 const main = async (): Promise<void> => {
   if (!Deno.args.includes("--skip-build")) await buildVariants();
 
+  /* jscpd:ignore-start -- static benchmark variant list, not code */
   const { reports, samples } = await measureVariants([
     { bundle: HELLO, mode: "request", name: "hello" },
     { bundle: FULL, mode: "request", name: "full" },
@@ -285,6 +286,7 @@ const main = async (): Promise<void> => {
     { bundle: NO_WASM, mode: "import", name: "no-wasm" },
     { bundle: NO_BIG_STRINGS, mode: "import", name: "no-big-strings" },
   ]);
+  /* jscpd:ignore-end */
   printReport(reports, samples);
 };
 

@@ -115,14 +115,16 @@ export const adminAdvancedSettingsPage = (
       {settingsForm(SETTINGS_FORMS.listingColumnOrder, s)}
       {settingsForm(SETTINGS_FORMS.attendeeColumnOrder, s)}
       {s.logisticsEnabled && LogisticsRunSheetTemplateForm(s)}
-      {settingsForm(SETTINGS_FORMS.customCss, s)}
-      {settingsForm(SETTINGS_FORMS.showPublicApi, s)}
-      {settingsForm(SETTINGS_FORMS.listingMode, s)}
-      {settingsForm(SETTINGS_FORMS.externalOrder, s)}
-      {settingsForm(SETTINGS_FORMS.googleWallet, s)}
-      {settingsForm(SETTINGS_FORMS.appleWallet, s)}
-      {settingsForm(SETTINGS_FORMS.smsGateway, s)}
-      {settingsForm(SETTINGS_FORMS.addressLookup, s)}
+      {[
+        SETTINGS_FORMS.customCss,
+        SETTINGS_FORMS.showPublicApi,
+        SETTINGS_FORMS.listingMode,
+        SETTINGS_FORMS.externalOrder,
+        SETTINGS_FORMS.googleWallet,
+        SETTINGS_FORMS.appleWallet,
+        SETTINGS_FORMS.smsGateway,
+        SETTINGS_FORMS.addressLookup,
+      ].map((form) => settingsForm(form, s))}
       <Note title={t("settings.advanced.redirects_title")}>
         <p>{t("settings.advanced.redirects_intro")}</p>
         <p>

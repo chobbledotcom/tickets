@@ -17,13 +17,28 @@ const filter = createTestNameFilter(
   Deno.test,
 );
 
-export const describe = filter.describe;
-export const it = filter.it;
-export const test = filter.test;
-export const beforeAll = filter.beforeAll;
-export const beforeEach = filter.beforeEach;
-export const afterAll = filter.afterAll;
-export const afterEach = filter.afterEach;
+export const {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  it,
+  test,
+} = filter;
+
+/** Run `setup` before each test and call the cleanup function it returns after. */
+export const useEachCleanup = (
+  setup: () => Promise<() => Promise<void>>,
+): void => {
+  let cleanup: () => Promise<void>;
+  beforeEach(async () => {
+    cleanup = await setup();
+  });
+  afterEach(async () => {
+    await cleanup();
+  });
+};
 export type {
   DescribeArgs,
   DescribeDefinition,

@@ -23,22 +23,19 @@ import { authFailure } from "#routes/auth-failures.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import {
   htmlResponse,
-  notFoundResponse,
   publicPageResponse,
   redirectResponse,
 } from "#routes/response.ts";
 import {
   createTokenRoute,
   decryptTokenEntries,
-  lookupAttendees,
-  resolveEntries,
   type TokenEntry,
   type TokenMethodHandler,
+  withResolvedTokenEntries,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
@@ -151,20 +148,9 @@ const renderAdminCheckin = async (
   );
 };
 
-/** Look up attendees by tokens and resolve to entries */
-const withLookup = async (
-  tokens: string[],
-  handler: ResponseHandler<[entries: TokenEntry[]]>,
-): Promise<Response> => {
-  const lookup = await lookupAttendees(tokens);
-  if (!lookup.ok) return lookup.response;
-  const entries = await resolveEntries(lookup.attendees);
-  return entries.length === 0 ? notFoundResponse() : handler(entries);
-};
-
 /** Handle GET /checkin/:tokens - show current status */
 const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
-  withLookup(tokens, async (entries) => {
+  withResolvedTokenEntries(tokens, async (entries) => {
     const session = await getAuthenticatedSession(request);
     if (!session) return publicPageResponse(checkinPublicPage);
 
@@ -215,7 +201,7 @@ const commitDoorMoves = async (
 /** Handle POST /checkin/:tokens - set check-in status from form field */
 const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
   withAuth(request, DOOR_FORM, (_session, form) =>
-    withLookup(tokens, async (entries) => {
+    withResolvedTokenEntries(tokens, async (entries) => {
       const checkedIn = form.get("checkIn") === "true";
       // The write needs no contact details, so the rows stay sealed.
       // Refunded rows are never touched, and purchase-only ("No Check-In")

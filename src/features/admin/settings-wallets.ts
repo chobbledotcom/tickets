@@ -146,6 +146,7 @@ const walletSaver = (wallet: WalletForm): SettingsFormSaver<WalletValues> => ({
   validate: (values) => validateWallet(wallet, values),
 });
 
+/* jscpd:ignore-start -- declarative Apple and Google wallet form specs */
 /** The three secret uploads on the Apple Wallet form. The signing pair is named
  *  because the pair check needs to read both back. */
 const APPLE_SIGNING_CERT: WalletSecretField = {
@@ -228,3 +229,4 @@ export const googleWalletSaver = walletSaver({
   ],
   updatedKey: "success.google_wallet_updated",
 });
+/* jscpd:ignore-end */

@@ -46,20 +46,34 @@ const fmt = (rs: BunnyRegion[]) =>
     .map((r) => `  ${r.id.padEnd(12)} ${r.group.padEnd(6)} ${r.name}`)
     .join("\n");
 
-console.log("Storage zones (use the id as `storage_region`):");
-console.log(fmt(config.storage_region_available));
-console.log("\nPrimary regions:");
-console.log(fmt(config.primary_regions));
-console.log("\nReplica regions:");
-console.log(fmt(config.replica_regions));
-
 const euIds = keepAndTake(
   (region: BunnyRegion) => region.group === "EU",
   (region) => region.id,
 );
-console.log("\nEuropean storage zone ids:");
-console.log(euIds(config.storage_region_available));
-console.log("European primary region ids:");
-console.log(euIds(config.primary_regions));
-console.log("European replica region ids:");
-console.log(euIds(config.replica_regions));
+
+const regionGroups: readonly [string, string, BunnyRegion[]][] = [
+  [
+    "Storage zones (use the id as `storage_region`):",
+    "\nEuropean storage zone ids:",
+    config.storage_region_available,
+  ],
+  [
+    "\nPrimary regions:",
+    "European primary region ids:",
+    config.primary_regions,
+  ],
+  [
+    "\nReplica regions:",
+    "European replica region ids:",
+    config.replica_regions,
+  ],
+];
+
+for (const [heading, , regions] of regionGroups) {
+  console.log(heading);
+  console.log(fmt(regions));
+}
+for (const [, euHeading, regions] of regionGroups) {
+  console.log(euHeading);
+  console.log(euIds(regions));
+}

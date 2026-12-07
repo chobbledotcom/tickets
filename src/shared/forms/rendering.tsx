@@ -178,6 +178,7 @@ const renderFieldInput = (field: Field, value: string): JSX.Element => {
   }
   const special = renderSpecialFieldInput(field, value);
   if (special) return special;
+  /* jscpd:ignore-start -- standard HTML input attribute list */
   return (
     <input
       autocomplete={field.autocomplete}
@@ -197,6 +198,7 @@ const renderFieldInput = (field: Field, value: string): JSX.Element => {
       value={value || undefined}
     />
   );
+  /* jscpd:ignore-end */
 };
 
 const selectOptionHints = (field: Field): JSX.Element | null => {

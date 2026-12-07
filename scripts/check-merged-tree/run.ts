@@ -228,27 +228,30 @@ export const runMergedTreeCheck = async (
     if (verdict === 0) deps.log(successLine(label, parsed.base));
     return verdict;
   };
+  const runGit = async (
+    args: string[],
+    failedLine: (head: string, base: string) => string,
+  ): Promise<boolean> => {
+    const result = await deps.command("git", args);
+    if (result.success) return true;
+    deps.log(failedLine(label, parsed.base));
+    deps.log(result.stderr.trim());
+    return false;
+  };
   try {
-    const fetched = await deps.command(
-      "git",
-      fetchArgs(parsed.head, parsed.base),
-    );
-    if (!fetched.success) {
-      deps.log(fetchFailedLine(label, parsed.base));
-      deps.log(fetched.stderr.trim());
+    if (!(await runGit(fetchArgs(parsed.head, parsed.base), fetchFailedLine))) {
       // Awaited so the finally below sees the post-cleanup state.
       return await finish(3);
     }
     const resolved = await resolveShas(deps, label, parsed.base);
     if (resolved === undefined) return await finish(3);
     tempDir = await deps.makeTempDir();
-    const created = await deps.command(
-      "git",
-      worktreeArgs(tempDir, resolved.baseSha),
-    );
-    if (!created.success) {
-      deps.log(worktreeFailedLine(label, parsed.base));
-      deps.log(created.stderr.trim());
+    if (
+      !(await runGit(
+        worktreeArgs(tempDir, resolved.baseSha),
+        worktreeFailedLine,
+      ))
+    ) {
       return await finish(3);
     }
     added = true;

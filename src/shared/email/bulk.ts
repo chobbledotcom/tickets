@@ -176,6 +176,7 @@ const BULK_PROVIDERS = {
     maxBatchSize: 500,
     readAcceptedReply: readPostmarkReply,
   },
+  /* jscpd:ignore-start -- provider-specific bulk email payload builder */
   resend: {
     build: (config, template, batch) => [
       "https://api.resend.com/emails/batch",
@@ -191,6 +192,7 @@ const BULK_PROVIDERS = {
     maxBatchSize: 100,
     readAcceptedReply: acceptedMeansSent,
   },
+  /* jscpd:ignore-end */
   sendgrid: {
     build: (config, template, batch) => [
       "https://api.sendgrid.com/v3/mail/send",

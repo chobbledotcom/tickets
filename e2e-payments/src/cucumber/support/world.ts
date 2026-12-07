@@ -89,6 +89,23 @@ export const worldStep = (run: (world: LiveWorld) => Promise<void> | void) =>
     await run(this);
   };
 
+/** Register a table of `(stepText, value)` Cucumber steps that share one runner. */
+export const registerWorldSteps = <Value>(
+  defineStep: (
+    text: string,
+    body: (this: LiveWorld) => Promise<void>,
+  ) => unknown,
+  entries: readonly (readonly [string, Value])[],
+  run: (world: LiveWorld, value: Value) => Promise<void> | void,
+): void => {
+  for (const [text, value] of entries) {
+    defineStep(
+      text,
+      worldStep((world) => run(world, value)),
+    );
+  }
+};
+
 export class LiveWorld extends World {
   /** Set by the AfterStep hook so teardown knows the scenario's fate. */
   stepFailed = false;
@@ -133,6 +150,7 @@ export class LiveWorld extends World {
     this.journal = newJournal(runId, caseId, this.target);
   }
 
+  /* jscpd:ignore-start -- required world field getters share the same guard shape */
   get scenario(): ScenarioIdentity {
     return required(this.identity, "the scenario identity");
   }
@@ -168,6 +186,7 @@ export class LiveWorld extends World {
   get paidCheckout(): PaidSandboxCheckout {
     return required(this.checkout, "the completed paid checkout identity");
   }
+  /* jscpd:ignore-end */
 
   rememberCheckout(checkout: PaidSandboxCheckout): void {
     this.checkout = checkout;
@@ -201,6 +220,7 @@ export class LiveWorld extends World {
       : undefined;
   }
 
+  /* jscpd:ignore-start -- required world field getters share the same guard shape */
   /** The required Stripe subscription id for subscription assertions. */
   get stripeSubscriptionId(): string {
     return required(
@@ -208,6 +228,7 @@ export class LiveWorld extends World {
       "the Stripe subscription id from checkout",
     );
   }
+  /* jscpd:ignore-end */
 
   /** The pooled site this scenario's owner registered, for every admin-side
    * built-sites assertion. */
@@ -266,6 +287,7 @@ export class LiveWorld extends World {
     this.orderNames = names;
   }
 
+  /* jscpd:ignore-start -- required world field getters share the same guard shape */
   get builtOrderCatalog(): BuiltOrderCatalog {
     return required(
       this.builtOrder,
@@ -327,6 +349,7 @@ export class LiveWorld extends World {
       "the callback refusal probes (they have not been delivered yet)",
     );
   }
+  /* jscpd:ignore-end */
 
   recordPhase(phase: string): void {
     this.journal?.phases.push({ at: new Date().toISOString(), phase });

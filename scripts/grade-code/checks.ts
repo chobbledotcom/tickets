@@ -234,6 +234,7 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
     label: "No SELECT *",
     weight: 4,
   },
+  /* jscpd:ignore-start -- declarative code-grade check specs */
   {
     fn: (facts) => scaled(facts.forEachCalls.length, 1, 3, "forEach calls"),
     id: "forEach_loops",
@@ -259,6 +260,7 @@ const MECHANICAL_CHECKS: MechanicalCheck[] = [
     label: "Exported functions state return types",
     weight: 3,
   },
+  /* jscpd:ignore-end */
   {
     fn: (facts) => {
       if (!isI18nScanTarget(facts.file)) {

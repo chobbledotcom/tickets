@@ -95,6 +95,7 @@ const PinnedLocation = ({ data }: LogisticsTabProps): JSX.Element => {
 /** A leg's time and (drop-off or collection) label in the others table. */
 const legLabel = (time: string): string => time || "—";
 
+/* jscpd:ignore-start -- declarative table column definitions, not code */
 const otherAttendeesTable = defineTable<OtherAttendeeLine>([
   {
     cell: linkCell(
@@ -128,6 +129,7 @@ const otherAttendeesTable = defineTable<OtherAttendeeLine>([
     header: () => t("attendee_logistics.col_end"),
   },
 ]);
+/* jscpd:ignore-end */
 
 /** The "Other Attendees" list: everyone else booked on overlapping dates,
  * each linking to their own Logistics tab. Renders nothing when empty. */

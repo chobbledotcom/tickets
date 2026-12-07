@@ -64,22 +64,24 @@ const handlePaymentReviewPost = attendeeActions[ACTION].verified(
       reviewIdentity: form.getString("reviewIdentity"),
     });
     const returnUrl = form.getString("returnUrl");
+    const reviewNotice = (message: string, level?: "info") =>
+      adminRedirect(
+        "attendeeActions",
+        { attendeeId: attendee.id },
+        message,
+        true,
+        {
+          form,
+          ...(level ? { level } : {}),
+        },
+      );
     switch (result.kind) {
       case "acknowledged":
-        return adminRedirect(
-          "attendeeActions",
-          { attendeeId: attendee.id },
-          t("success.payment_reviewed"),
-          true,
-          { form },
-        );
+        return reviewNotice(t("success.payment_reviewed"));
       case "already_acknowledged":
-        return adminRedirect(
-          "attendeeActions",
-          { attendeeId: attendee.id },
+        return reviewNotice(
           t("admin.attendees.payment_review_already_acknowledged"),
-          true,
-          { form, level: "info" },
+          "info",
         );
       case "review_changed":
         return reviewError(
@@ -88,13 +90,7 @@ const handlePaymentReviewPost = attendeeActions[ACTION].verified(
           "admin.attendees.payment_review_changed",
         );
       case "nothing_to_review":
-        return adminRedirect(
-          "attendeeActions",
-          { attendeeId: attendee.id },
-          t("admin.attendees.payment_review_none"),
-          true,
-          { form, level: "info" },
-        );
+        return reviewNotice(t("admin.attendees.payment_review_none"), "info");
       case "claim_in_progress":
         return reviewError(
           attendee.id,

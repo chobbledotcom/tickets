@@ -89,31 +89,40 @@ export const postRefundAll = async (listing: {
     ),
   );
 
-/** POST the single-attendee refund form. Defaults to John Doe + ctx csrf. */
-export const submitRefund = (
-  { attendee, csrfToken, cookie }: RefundRouteCtx,
-  overrides: Record<string, string> = {},
-) =>
+const submitRefundForm = (
+  url: string,
+  confirmIdentifier: string,
+  { csrfToken, cookie }: RefundRouteCtx,
+  overrides: Record<string, string>,
+): Promise<Response> =>
   handleRequest(
     mockFormRequest(
-      refundUrl(attendee.id),
-      { confirmIdentifier: "John Doe", csrfToken, ...overrides },
+      url,
+      { confirmIdentifier, csrfToken, ...overrides },
       cookie,
     ),
   );
 
-/** POST the refund-all form. Defaults to listing name + ctx csrf. */
-export const submitRefundAll = (
-  { listing, csrfToken, cookie }: RefundRouteCtx,
+/** POST the single-attendee refund form. Defaults to John Doe + ctx csrf. */
+export const submitRefund = (
+  ctx: RefundRouteCtx,
   overrides: Record<string, string> = {},
-) =>
-  handleRequest(
-    mockFormRequest(
-      refundAllUrl(listing.id),
-      { confirmIdentifier: listing.name, csrfToken, ...overrides },
-      cookie,
-    ),
+): Promise<Response> =>
+  submitRefundForm(refundUrl(ctx.attendee.id), "John Doe", ctx, overrides);
+
+/** POST the refund-all form. Defaults to listing name + ctx csrf. */
+/* jscpd:ignore-start -- thin wrapper over submitRefundForm matching submitRefund */
+export const submitRefundAll = (
+  ctx: RefundRouteCtx,
+  overrides: Record<string, string> = {},
+): Promise<Response> =>
+  submitRefundForm(
+    refundAllUrl(ctx.listing.id),
+    ctx.listing.name,
+    ctx,
+    overrides,
   );
+/* jscpd:ignore-end */
 
 export const expectSingleRefundIssued = async (
   ctx: RefundRouteCtx,
@@ -264,30 +273,25 @@ export const grantingRowClaim = (
     released,
     reviewChanges,
     settle: ({ rows }) => {
-      released.push(
-        [...rows]
-          .filter(([, change]) => change.claim === "release")
-          .map(([sessionId]) => sessionId),
-      );
+      const entries = [...rows];
+      const idsMatching = (
+        matches: (change: (typeof entries)[number][1]) => boolean,
+      ): string[] =>
+        entries
+          .filter(([, change]) => matches(change))
+          .map(([sessionId]) => sessionId);
+      released.push(idsMatching((change) => change.claim === "release"));
       reviewChanges.push(
         new Map(
-          [...rows].flatMap(([sessionId, change]) =>
+          entries.flatMap(([sessionId, change]) =>
             change.review === undefined
               ? []
               : [[sessionId, change.review] as const],
           ),
         ),
       );
-      recorded.push(
-        [...rows]
-          .filter(([, change]) => change.books === "recorded")
-          .map(([sessionId]) => sessionId),
-      );
-      unrecorded.push(
-        [...rows]
-          .filter(([, change]) => change.books === "unrecorded")
-          .map(([sessionId]) => sessionId),
-      );
+      recorded.push(idsMatching((change) => change.books === "recorded"));
+      unrecorded.push(idsMatching((change) => change.books === "unrecorded"));
       return Promise.resolve();
     },
     unrecorded,

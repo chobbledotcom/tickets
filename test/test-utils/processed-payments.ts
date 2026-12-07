@@ -90,20 +90,10 @@ export const releasedPayment = (sessionId: string): Promise<void> =>
 
 /** Reserve and finalize a payment row for tests that only need completed state. */
 export const finalizeProcessedPayment = async (
-  sessionId: string,
-  attendeeId: number,
-  ticketToken = "tok-test",
-  paymentReference: TaggedPaymentReference = taggedPaymentReference(
-    `pi_${sessionId}`,
-  ),
+  ...args: Parameters<typeof finalizeReservedPayment>
 ): Promise<void> => {
-  await reserveSession(sessionId);
-  await finalizeReservedPayment(
-    sessionId,
-    attendeeId,
-    ticketToken,
-    paymentReference,
-  );
+  await reserveSession(args[0]);
+  await finalizeReservedPayment(...args);
 };
 
 /** One attendee on a fresh listing, holding one finalized payment row. The

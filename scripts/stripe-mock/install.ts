@@ -76,11 +76,13 @@ const textDecoder = new TextDecoder();
  * what Deno calls it. Everything that is not a Mac is named as Linux, and every
  * processor that is not 64-bit ARM is named as amd64.
  */
+/* jscpd:ignore-start -- one-line platform and arch release-name lookups */
 const getPlatform = (): string =>
   Deno.build.os === "darwin" ? "darwin" : "linux";
 
 const getArch = (): string =>
   Deno.build.arch === "aarch64" ? "arm64" : "amd64";
+/* jscpd:ignore-end */
 
 const stripeMockDownloadUrl = (): string =>
   `https://github.com/stripe/stripe-mock/releases/download/v${STRIPE_MOCK_VERSION}/stripe-mock_${STRIPE_MOCK_VERSION}_${getPlatform()}_${getArch()}.tar.gz`;

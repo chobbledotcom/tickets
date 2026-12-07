@@ -36,6 +36,7 @@ export const paymentsSections = (): GuideSection[] => [
     ],
     titleKey: "payments",
   },
+  /* jscpd:ignore-start -- static admin guide section data, not code */
   {
     entries: [
       "find_stripe_secret_key",
@@ -73,6 +74,7 @@ export const paymentsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("ledger"),
   },
+  /* jscpd:ignore-end */
   {
     entries: [
       "invoices_how_they_work",

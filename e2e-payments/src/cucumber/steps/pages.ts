@@ -120,8 +120,10 @@ export const bookAsVisitor = (world: LiveWorld): Promise<void> =>
   );
 
 /** The scenario's owner session. */
+/* jscpd:ignore-start -- one-line world property accessor */
 export const ownerOf = (world: LiveWorld): BrowserSession =>
   world.resources.owner;
+/* jscpd:ignore-end */
 
 /** Open this scenario's attendee (the booker's row) on its Overview tab. */
 export const openAttendeePage = async (world: LiveWorld): Promise<void> => {
@@ -334,11 +336,21 @@ export const attendeeOverviewFacts = async (
   return { overview, paymentDetails };
 };
 
+const clickOwnerCatalogLink = async (
+  world: LiveWorld,
+  group: Parameters<typeof catalogWords>[0],
+  key: string,
+): Promise<void> => {
+  await ownerOf(world).clickLink(await catalogWords(group, key));
+};
+
 /** Open the attendee's rendered refund confirmation form (not submitted). */
 export const openRefundForm = async (world: LiveWorld): Promise<void> => {
   await attendeeTabOf(world, "actions");
-  await ownerOf(world).clickLink(
-    await catalogWords("attendees", "attendee_form.action_refund"),
+  await clickOwnerCatalogLink(
+    world,
+    "attendees",
+    "attendee_form.action_refund",
   );
 };
 
@@ -455,9 +467,7 @@ Then(
 /** The owner edits the listing's price while the visitor is mid-checkout. */
 const changeListingPrice = async (world: LiveWorld): Promise<void> => {
   await openScenarioListing(world, "overview");
-  await ownerOf(world).clickLink(
-    await catalogWords("entity-pages", "entity.tab.edit"),
-  );
+  await clickOwnerCatalogLink(world, "entity-pages", "entity.tab.edit");
   await ownerOf(world).fill(
     "unitPrice",
     ((config.unitPrice + 100) / 100).toFixed(2),

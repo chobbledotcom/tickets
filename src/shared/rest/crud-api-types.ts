@@ -114,6 +114,7 @@ export type ChildHandlerSource =
 
 /** The handler records a record's JSON config must carry: one entry per child
  *  surface the resource table declares, and one per custom route. */
+/* jscpd:ignore-start -- conditional mapped handler type fields */
 export type CrudApiHandlers<Entry extends AdminApiResource> =
   (Entry["children"] extends Record<string, AdminApiChild>
     ? {
@@ -130,6 +131,7 @@ export type CrudApiHandlers<Entry extends AdminApiResource> =
           };
         }
       : { customHandlers?: never });
+/* jscpd:ignore-end */
 
 /** The id param a resource's standard single-row verbs address. */
 type ResourceIdParam<Entry extends AdminApiResource> = Entry extends {

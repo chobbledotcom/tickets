@@ -12,6 +12,7 @@ import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
  * Rendered by pages built on `publicPage`/`PublicNav` (home, listings, terms,
  * contact, order, ticket forms). Pages on the bare `Layout` need none.
  */
+/* jscpd:ignore-start -- static setting-key bundle lists, not code */
 export const PUBLIC_NAV_SETTINGS: readonly string[] = [
   CONFIG_KEYS.WEBSITE_TITLE,
   CONFIG_KEYS.CONTACT_PAGE_TEXT,
@@ -98,3 +99,4 @@ export const ADMIN_SETTINGS: readonly string[] = [
   ...SNAPSHOT_KEYS,
   "db_schema_hash",
 ];
+/* jscpd:ignore-end */

@@ -136,6 +136,7 @@ const ADMIN_API_GROUP_CREATE_BODY = {
   name: "Summer Series",
 } satisfies CreateGroupBody;
 
+/* jscpd:ignore-start -- static admin API doc examples */
 const ADMIN_API_GROUP_UPDATE_BODY = {
   hidden: true,
   name: "Summer Series (Updated)",
@@ -152,7 +153,6 @@ const GROUP_DOCS = {
   updateBody: ADMIN_API_GROUP_UPDATE_BODY,
 };
 
-/* jscpd:ignore-start -- static data, not code */
 const REVIEW_DOCS = {
   createBody: {
     date: "2026-11-01",
@@ -174,7 +174,6 @@ const REVIEW_DOCS = {
   },
   updateBody: { name: "Ada B" },
 };
-/* jscpd:ignore-end */
 
 // =============================================================================
 // Holiday examples (owner only)
@@ -270,6 +269,7 @@ const ATTENDEE_STATUS_DOCS = {
   example: ADMIN_API_EXAMPLE_ATTENDEE_STATUS,
   updateBody: ADMIN_API_ATTENDEE_STATUS_UPDATE_BODY,
 };
+/* jscpd:ignore-end */
 
 /** The create body a caller copies: one booking line on a standard listing,
  * with the attendee's contact fields and the status by name. The line carries

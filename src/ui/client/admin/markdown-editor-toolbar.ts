@@ -98,6 +98,7 @@ export interface ToolbarItem {
   text: string;
 }
 
+/* jscpd:ignore-start -- static markdown toolbar button definitions, not code */
 export const TOOLBAR_ITEMS: ToolbarItem[] = [
   {
     isActive: (state) => markActive(state, marks.strong),
@@ -149,6 +150,7 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
     text: "Quote",
   },
 ];
+/* jscpd:ignore-end */
 
 /** Class toggled on a button whose formatting is active at the cursor. */
 const ACTIVE_CLASS = "md-toolbar-button-active";

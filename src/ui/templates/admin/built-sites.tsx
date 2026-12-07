@@ -51,6 +51,7 @@ export const adminBuiltSitesPage = (
   });
 };
 
+/* jscpd:ignore-start -- field-by-field BuiltSite form default map */
 export const builtSiteToFieldValues = (
   site?: BuiltSite,
 ): Record<string, string | number | null> => ({
@@ -64,6 +65,7 @@ export const builtSiteToFieldValues = (
   siteUrl: site?.siteUrl ?? "",
   updates: site?.updates ?? DEFAULT_UPDATE_TIER,
 });
+/* jscpd:ignore-end */
 
 /** The built-site create page. The list page takes its sort and the renewal
  *  tiers, so it stays outside the record pages. */

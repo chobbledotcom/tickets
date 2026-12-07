@@ -5,6 +5,7 @@
  * replaces this module to append a build timestamp.
  */
 
+/* jscpd:ignore-start -- static asset path constants */
 /** CSS stylesheet path, cache-busted at build time */
 export const CSS_PATH = "/style.css";
 
@@ -31,6 +32,7 @@ export const ICONS_PATH = "/icons.svg";
 
 /** Build-time CDN origin, or null for a self-contained bundle/dev server. */
 export const ASSET_CDN_ORIGIN: string | null = null;
+/* jscpd:ignore-end */
 
 /** Build-time map of guide slug to its CDN-hosted MP4. It is empty when the
  * build published no guide videos, and the admin camera link renders only when

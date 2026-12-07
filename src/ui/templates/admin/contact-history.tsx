@@ -69,26 +69,24 @@ export const ContactHistoryForm = ({
   <CsrfForm action={`/admin/history/${hmac}`} id="contact-history-form">
     {formError && <ErrorAlert>{formError}</ErrorAlert>}
 
-    <CountField
-      label={t("contact_history.visits_label")}
-      name="visits"
-      value={record.visits}
-    />
-    <CountField
-      label={t("contact_history.public_bookings_label")}
-      name="publicBookingCount"
-      value={record.publicBookingCount}
-    />
-    <CountField
-      label={t("contact_history.admin_bookings_label")}
-      name="adminBookingCount"
-      value={record.adminBookingCount}
-    />
-    <CountField
-      label={t("contact_history.messages_label")}
-      name="messages"
-      value={record.contactCount}
-    />
+    {(
+      [
+        ["visits", t("contact_history.visits_label"), record.visits],
+        [
+          "publicBookingCount",
+          t("contact_history.public_bookings_label"),
+          record.publicBookingCount,
+        ],
+        [
+          "adminBookingCount",
+          t("contact_history.admin_bookings_label"),
+          record.adminBookingCount,
+        ],
+        ["messages", t("contact_history.messages_label"), record.contactCount],
+      ] as const
+    ).map(([name, label, value]) => (
+      <CountField label={label} name={name} value={value} />
+    ))}
 
     <label>
       {t("contact_history.last_subject_label")}

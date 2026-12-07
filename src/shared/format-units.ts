@@ -18,6 +18,7 @@ const laddered =
     return `${value}${baseSuffix}`;
   };
 
+/* jscpd:ignore-start -- declarative unit conversion ladders */
 /** Format bytes as a human-readable size string */
 export const formatBytes = laddered(
   [
@@ -46,6 +47,7 @@ export const formatSeconds = laddered(
   ],
   "s",
 );
+/* jscpd:ignore-end */
 
 /** The units that carry their own ladder. Every other unit is a plain count,
  * so it reads as "<value> <unit>". */

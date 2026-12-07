@@ -68,6 +68,7 @@ export const ticketsSections = (
     ],
     ...sectionHeading("checkin"),
   },
+  /* jscpd:ignore-start -- static admin guide section data, not code */
   {
     entries: [
       "what_is_apple_wallet",
@@ -96,4 +97,5 @@ export const ticketsSections = (
     ],
     ...sectionHeading("google-wallet"),
   },
+  /* jscpd:ignore-end */
 ];

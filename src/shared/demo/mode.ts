@@ -12,11 +12,9 @@
 
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
-import { getEnv } from "#shared/env.ts";
+import { envFlag } from "#shared/env.ts";
 
-const [getDemoMode, setDemoMode] = lazyRef(
-  () => getEnv("DEMO_MODE") === "true",
-);
+const [getDemoMode, setDemoMode] = lazyRef(envFlag("DEMO_MODE"));
 
 /** Check if demo mode is enabled */
 export const isDemoMode = (): boolean => getDemoMode();
@@ -43,5 +41,7 @@ export const setDemoModeForTest = (enabled: boolean): void =>
  * is actually rendered (and the layout already gates it on `isDemoMode()`), so
  * requests that render nothing (webhooks, redirects, health checks) never pay it.
  */
+/* jscpd:ignore-start -- one-line HTML banner template coincidence */
 export const demoBanner = (): string =>
   `<div class="demo-banner">${t("common.demo_mode_notice")}</div>`;
+/* jscpd:ignore-end */

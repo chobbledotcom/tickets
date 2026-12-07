@@ -222,18 +222,23 @@ const assertPerPathEditor = async (
     await session.dumpPage("order-buyer-missing-from-roster");
     throw new Error(`${booker.name} not on the ${catalog.memberA} roster`);
   }
+  const followFirstLink = async (
+    selector: string,
+    missingMessage: string,
+  ): Promise<void> => {
+    const href = await hrefOf(
+      session.page.locator(selector).first(),
+      missingMessage,
+    );
+    await session.goto(href.startsWith("http") ? new URL(href).pathname : href);
+  };
   // A numeric attendee id specifically — the admin nav's own "Add Attendee"
   // link (/admin/attendees/new) also matches a bare substring.
-  const attendeeLink = session.page
-    .locator('a[href*="/admin/attendees/"]:not([href$="/new"])')
-    .first();
-  const href = await hrefOf(attendeeLink, "no attendee link on the roster");
-  await session.goto(href.startsWith("http") ? new URL(href).pathname : href);
-  const editTab = session.page.locator('a[href$="/edit"]').first();
-  const editHref = await hrefOf(editTab, "no edit tab on the attendee page");
-  await session.goto(
-    editHref.startsWith("http") ? new URL(editHref).pathname : editHref,
+  await followFirstLink(
+    'a[href*="/admin/attendees/"]:not([href$="/new"])',
+    "no attendee link on the roster",
   );
+  await followFirstLink('a[href$="/edit"]', "no edit tab on the attendee page");
 
   const editor = await session.page.content();
   if (!editor.includes(`via ${catalog.kit}`)) {

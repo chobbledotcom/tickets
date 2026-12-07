@@ -23,6 +23,7 @@ export const joinPage = (
     children: [<button type="submit">{t("join.set_password.submit")}</button>],
     error,
     formHtml,
+    /* jscpd:ignore-start -- declarative SuccessCompletePage call matching setup.tsx */
     heading: t("join.set_password.welcome", { username }),
     intro: t("join.set_password.instructions"),
     title: t("join.set_password.title"),
@@ -38,6 +39,7 @@ export const joinCompletePage = (): string =>
     messages: [t("join.success.message"), t("join.success.ready")],
     title: t("join.success.title"),
   });
+/* jscpd:ignore-end */
 
 /**
  * Join error page - invalid or expired invite

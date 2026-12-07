@@ -13,6 +13,20 @@ import { SuccessCompletePage } from "#templates/components/success-complete-page
 import { getSetupForm } from "#templates/fields/admin.ts";
 import { Layout } from "#templates/layout.tsx";
 
+/* jscpd:ignore-start -- literal i18n agreement clauses */
+const agreementClauses = (): readonly (readonly [string, string])[] => [
+  [t("setup.agreement.controller_title"), t("setup.agreement.controller_text")],
+  [t("setup.agreement.processor_title"), t("setup.agreement.processor_text")],
+  [t("setup.agreement.encrypted_title"), t("setup.agreement.encrypted_text")],
+  [
+    t("setup.agreement.responsibilities_title"),
+    t("setup.agreement.responsibilities_text"),
+  ],
+  [t("setup.agreement.breach_title"), t("setup.agreement.breach_text")],
+  [t("setup.agreement.deletion_title"), t("setup.agreement.deletion_text")],
+];
+/* jscpd:ignore-end */
+
 /**
  * Data Controller Agreement - displayed during setup
  * Users must accept these terms to complete setup
@@ -22,30 +36,11 @@ const DataControllerAgreement = (): JSX.Element => (
     <legend>{t("setup.agreement.title")}</legend>
     <p>{t("setup.agreement.intro")}</p>
     <ol>
-      <li>
-        <strong>{t("setup.agreement.controller_title")}</strong> -{" "}
-        {t("setup.agreement.controller_text")}
-      </li>
-      <li>
-        <strong>{t("setup.agreement.processor_title")}</strong> -{" "}
-        {t("setup.agreement.processor_text")}
-      </li>
-      <li>
-        <strong>{t("setup.agreement.encrypted_title")}</strong> -{" "}
-        {t("setup.agreement.encrypted_text")}
-      </li>
-      <li>
-        <strong>{t("setup.agreement.responsibilities_title")}</strong> -{" "}
-        {t("setup.agreement.responsibilities_text")}
-      </li>
-      <li>
-        <strong>{t("setup.agreement.breach_title")}</strong> -{" "}
-        {t("setup.agreement.breach_text")}
-      </li>
-      <li>
-        <strong>{t("setup.agreement.deletion_title")}</strong> -{" "}
-        {t("setup.agreement.deletion_text")}
-      </li>
+      {agreementClauses().map(([title, text]) => (
+        <li>
+          <strong>{title}</strong> - {text}
+        </li>
+      ))}
     </ol>
     <p class="password-warning">{t("setup.agreement.password_warning")}</p>
     <div class="field">

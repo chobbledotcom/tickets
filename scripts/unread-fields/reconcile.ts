@@ -74,10 +74,12 @@ const uniqueIdentities = (
   identities: readonly FindingIdentity[],
 ): FindingIdentity[] => uniqueBy(findingIdentityKey)([...identities]);
 
+/* jscpd:ignore-start -- two-field object constructor coincidence */
 const problem = (
   kind: PlainProblemKind,
   identity: FindingIdentity,
 ): PlainProblem => ({ identity, kind });
+/* jscpd:ignore-end */
 
 /** The owner a stale rule names, for a reader who has to repair it. */
 const ruleOwnerText = (rule: ExemptionRule): string =>

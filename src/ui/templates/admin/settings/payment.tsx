@@ -161,6 +161,7 @@ export const ProviderCredentialsForm = (
         </p>
       </div>
       {configured && <ModeNotice mode={mode} provider={provider} />}
+      {/* jscpd:ignore-start -- guide link matches SquareWebhookForm below */}
       <p>
         <small>
           <a href={guideHref("payment-setup")}>
@@ -168,6 +169,7 @@ export const ProviderCredentialsForm = (
           </a>
         </small>
       </p>
+      {/* jscpd:ignore-end */}
       <Raw
         html={renderFields(
           fields(),

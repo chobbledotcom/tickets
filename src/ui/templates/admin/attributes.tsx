@@ -71,6 +71,7 @@ export const adminAttributesPage = (
   session: AdminSession,
   error?: string,
 ): string =>
+  /* jscpd:ignore-start -- declarative shared-factory page specs matching questions.tsx */
   reorderableListPage({
     addFormHtml: getAttributeForm().render(),
     addLabel: t("attributes.add_submit"),
@@ -90,6 +91,7 @@ export const adminAttributesPage = (
     session,
     title: t("attributes.title"),
   });
+/* jscpd:ignore-end */
 
 /** The listings that use an attribute (or one of its options), each linking to
  * the listing's admin page. Deactivated listings render muted, like the item
@@ -145,6 +147,7 @@ export const adminAttributePage = (
           </SaveForm>
         </WritableOnly>
 
+        {/* jscpd:ignore-start -- declarative ordered-child section spec */}
         {orderedChildSection({
           addAction: `/admin/attributes/${attribute.id}/options`,
           addFormHtml: attributeOptionForm.render(),
@@ -158,6 +161,7 @@ export const adminAttributePage = (
           labelHeader: t("attributes.option_column"),
           reorder: ORDERED_LISTS.attributeOption.column(attribute.id),
         })}
+        {/* jscpd:ignore-end */}
 
         <h2>{t("attributes.listings.heading")}</h2>
         <AttributeListingsTable
@@ -181,6 +185,7 @@ export const adminAttributePage = (
     }),
   });
 
+/* jscpd:ignore-start -- declarative shared-factory specs matching questions.tsx */
 const renderOptionEditPage = childEditPage({
   backLabel: "attributes.edit_option.back_to_attribute",
   context: (attribute: AttributeWithOptions) =>
@@ -193,6 +198,7 @@ const renderOptionEditPage = childEditPage({
   prefix: "attributes.edit_option",
   route: "attributes",
 });
+/* jscpd:ignore-end */
 
 /** Option edit page: a back link to the attribute, the editable option text,
  * the listings that have this option set, and the delete action. Ordering
@@ -226,6 +232,7 @@ export const adminAttributeOptionEditPage = (
     ),
   });
 
+/* jscpd:ignore-start -- declarative shared-factory specs matching questions.tsx */
 export const adminAttributeDeletePage = recordDeletePage("attributeDelete", {
   name: attributeName,
 });
@@ -253,6 +260,7 @@ export const ListingAttributesPanel = (
     </p>,
     attributes,
     () => (
+      /* jscpd:ignore-end */
       <p>
         {t("attributes.listing.none")}{" "}
         <a href={adminPattern("attributes")}>

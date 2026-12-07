@@ -56,6 +56,7 @@ export const wrapTransactionOperations = (
     run: () => Promise<T>,
   ) => Promise<T>,
 ): Transaction => {
+  /* jscpd:ignore-start -- declarative transaction method proxy */
   const operations: WrappedTransactionOperations = {
     batch: (statements) => wrap("batch", () => transaction.batch(statements)),
     commit: () => wrap("commit", () => transaction.commit()),
@@ -64,5 +65,6 @@ export const wrapTransactionOperations = (
       wrap("executeMultiple", () => transaction.executeMultiple(sql)),
     rollback: () => wrap("rollback", () => transaction.rollback()),
   };
+  /* jscpd:ignore-end */
   return proxyMembers(transaction, operations);
 };

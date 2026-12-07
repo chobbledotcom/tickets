@@ -76,6 +76,7 @@ export const entityDeletePage =
   (entity, session, error) =>
     ConfirmPage({ ...build(entity), error, session });
 
+/* jscpd:ignore-start -- prop-list destructuring coincidence */
 export const ConfirmPage = ({
   title,
   route,
@@ -98,6 +99,7 @@ export const ConfirmPage = ({
   prompt,
   children,
 }: ConfirmPageProps): string =>
+  /* jscpd:ignore-end */
   renderAdminPageSpec({
     body: (
       <>

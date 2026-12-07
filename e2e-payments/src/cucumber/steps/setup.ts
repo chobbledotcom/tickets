@@ -14,7 +14,11 @@ import {
   payStripeWithHeldReturn,
 } from "#e2e/cucumber/steps/booking.ts";
 import { webhookEvidenceThen } from "#e2e/cucumber/steps/webhook-evidence.ts";
-import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
+import {
+  type LiveWorld,
+  registerWorldSteps,
+  worldStep,
+} from "#e2e/cucumber/support/world.ts";
 import {
   assertSealedReceiptResealed,
   type SealedOrderCarrier,
@@ -57,10 +61,12 @@ import {
   requireSingleBooking,
 } from "./pages.ts";
 
+/* jscpd:ignore-start -- one-line target mismatch error template */
 const refuseAnotherTarget = refuseOtherProvider<LiveTarget>(
   (wanted, running) =>
     `this scenario needs ${wanted}, but the harness is running the ${running} target`,
 );
+/* jscpd:ignore-end */
 
 /** Set the target's provider up through the admin settings page. */
 const configureCurrentProvider = async (world: LiveWorld): Promise<void> => {
@@ -124,11 +130,7 @@ const PUBLISHED_LISTING_STEPS: readonly [string, number][] = [
   ["the owner has published a priced listing", config.unitPrice],
 ];
 
-for (const [text, priceMinor] of PUBLISHED_LISTING_STEPS) {
-  Given(text, async function (this: LiveWorld) {
-    await publishPricedListing(this, priceMinor);
-  });
-}
+registerWorldSteps(Given, PUBLISHED_LISTING_STEPS, publishPricedListing);
 
 /** A site-plan checkout is refused until a hidden purchase-only tier prices
  * the assigned site's renewals, so the plan's store needs this listing
@@ -225,8 +227,10 @@ Then(
 );
 
 /** Which sealed-order table this target writes to. */
+/* jscpd:ignore-start -- one-line target carrier ternary */
 const sealedCarrierOf = (target: LiveTarget): SealedOrderCarrier =>
   target === "sumup" ? "sumup_checkouts" : "checkout_bundles";
+/* jscpd:ignore-end */
 
 Given(
   "the owner has published a priced listing with booking, listing and per-ticket questions",

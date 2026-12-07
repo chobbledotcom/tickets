@@ -188,6 +188,7 @@ type RejectedScenario = {
   readonly shape: "valid" | "unreadable";
 };
 
+/* jscpd:ignore-start -- static rejected-receipt scenario list, not code */
 const REJECTED_SCENARIOS: readonly RejectedScenario[] = [
   { rowBefore: "none", shape: "valid" },
   { rowBefore: "none", shape: "unreadable" },
@@ -196,6 +197,7 @@ const REJECTED_SCENARIOS: readonly RejectedScenario[] = [
   { rowBefore: "failed", shape: "valid" },
   { refuseRefund: true, rowBefore: "none", shape: "valid" },
 ];
+/* jscpd:ignore-end */
 
 const observeRejectedScenario =
   (publicKey: string) =>

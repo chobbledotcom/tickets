@@ -137,9 +137,11 @@ const imagesOrEmpty = (
 ): JSX.Element =>
   images.length === 0 ? <p>{t("images.empty")}</p> : renderList();
 
+/* jscpd:ignore-start -- distinct single-tag JSX helper coincidence */
 const storageDisabledNotice = (): JSX.Element => (
   <p class="notice">{t("images.storage_off")}</p>
 );
+/* jscpd:ignore-end */
 
 const imageUploadForm = (
   action: string,

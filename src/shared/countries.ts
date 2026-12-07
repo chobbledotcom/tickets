@@ -12,6 +12,7 @@ export type CountryData = {
   readonly phonePrefix: string;
 };
 
+/* jscpd:ignore-start -- static ISO country metadata table, not code */
 export const COUNTRIES: Record<string, CountryData> = {
   AT: {
     currency: "EUR",
@@ -152,6 +153,7 @@ export const COUNTRIES: Record<string, CountryData> = {
     timezone: "Africa/Johannesburg",
   },
 };
+/* jscpd:ignore-end */
 
 export const DEFAULT_COUNTRY = "GB";
 

@@ -339,6 +339,7 @@ type SourceSplice = (
 
 /** Splices one picture's resolved address into the inline form's source:
  * the alt text and the title keep their written bytes. */
+/* jscpd:ignore-start -- regex match assertion on distinct capture groups */
 const spliceInlineImage: SourceSplice = (match, url, href) => {
   const [, label, gap, dest] = match;
   // The three groups always join the match, and the address must read back
@@ -355,6 +356,7 @@ const spliceInlineImage: SourceSplice = (match, url, href) => {
   const start = 4 + label.length + gap.length;
   return `${match.input.slice(0, start)}${url}${match.input.slice(start + dest.length)}`;
 };
+/* jscpd:ignore-end */
 
 /** Splices the resolved address into a reference picture's source. The
  * reference becomes the editor's inline form, the way the HTML render shows

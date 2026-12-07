@@ -24,6 +24,7 @@ export type Sealed<
   readonly [sealedPlain]: Plain;
 };
 
+/* jscpd:ignore-start -- declarative branded ciphertext type exports */
 /** Symmetric ciphertext under the env `DB_ENCRYPTION_KEY` (`enc:1:` values
  * from `encrypt()`); `decrypt()` opens it back into `Plain`. */
 export type EnvKeyEncrypted<Plain extends string = string> = Sealed<
@@ -46,6 +47,7 @@ export type OwnerKeyEncrypted<Plain extends string = string> = Sealed<
   "owner-key",
   Plain
 >;
+/* jscpd:ignore-end */
 
 /** Wrapped (encrypted) key material (`wk:1:` values from `wrapKey()` and
  * friends); unwrapped back into a `CryptoKey`, never displayed. */

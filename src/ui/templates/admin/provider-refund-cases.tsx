@@ -23,6 +23,7 @@ import type { AdminSession } from "#types";
 
 const CASE_PATH = "/admin/privacy/refunds";
 
+/* jscpd:ignore-start -- static refund state label lookup tables, not code */
 const STATE_LABELS = {
   completed: "privacy.refunds.state.completed",
   needs_owner_choice: "privacy.refunds.state.needs_owner_choice",
@@ -48,6 +49,7 @@ const STATE_EXPLANATIONS = {
   ready: "privacy.refunds.explanation.ready",
   send_armed: "privacy.refunds.explanation.send_armed",
 } as const satisfies Record<ProviderRefundCase["state"], string>;
+/* jscpd:ignore-end */
 
 const stateLabel = (state: ProviderRefundCase["state"]): string =>
   t(STATE_LABELS[state]);

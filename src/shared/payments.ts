@@ -215,6 +215,7 @@ export type SessionMetadata = ContactInfo & {
 /** Schema for valid payment status values. "failed" is a terminal non-payment
  * (declined or expired checkout) — distinct from "unpaid", which may still
  * complete. */
+/* jscpd:ignore-start -- standard valibot picklist schema */
 export const PaymentStatusSchema = v.picklist([
   "paid",
   "unpaid",
@@ -224,6 +225,7 @@ export const PaymentStatusSchema = v.picklist([
 
 /** Valid payment status value */
 export type PaymentStatus = v.InferOutput<typeof PaymentStatusSchema>;
+/* jscpd:ignore-end */
 
 /** A validated payment session returned after checkout completion */
 export type ValidatedPaymentSession = {

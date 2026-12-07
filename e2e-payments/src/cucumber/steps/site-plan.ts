@@ -81,6 +81,7 @@ Given(
       name: `E2E Pooled ${world.scenario.runId}`,
       url: `https://pooled-${world.scenario.runId}.example.test`,
     };
+    /* jscpd:ignore-start -- sequential form fills matching unrelated flow helper */
     step(`Registering an assignable built site (${site.url})`);
     await owner.goto("/admin/built-sites/new");
     await owner.fill("name", site.name);
@@ -90,6 +91,7 @@ Given(
     // canned answer.
     await owner.fill("hostingId", "42");
     await owner.check("assignable");
+    /* jscpd:ignore-end */
     await owner.clickButton(
       await catalogWords("built-sites", "built_sites.add.submit"),
     );
@@ -346,6 +348,7 @@ Then(
   }),
 );
 
+/* jscpd:ignore-start -- Cucumber step shell matching unrelated step in setup.ts */
 Then(
   "deleting the subscriber is blocked while the subscription is live",
   worldStep(async (world) => {
@@ -358,6 +361,7 @@ Then(
     world.recordPhase("live-subscription-delete-blocked");
   }),
 );
+/* jscpd:ignore-end */
 
 When(
   "the owner cancels the subscription on the Subscriptions page",

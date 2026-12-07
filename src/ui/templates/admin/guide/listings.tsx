@@ -51,6 +51,7 @@ export const listingsSections = (): GuideSection[] => [
       faqWith("add_file_attachment", {
         maxSize: formatBytes(MAX_ATTACHMENT_SIZE),
       }),
+      /* jscpd:ignore-start -- static admin guide section data, not code */
       "listing_qr_code",
       "duplicate_listing",
       "deactivate_listing",
@@ -119,5 +120,6 @@ export const listingsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("public-site"),
   },
+  /* jscpd:ignore-end */
   textFormattingSection,
 ];

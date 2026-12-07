@@ -361,10 +361,14 @@ export const formatTimeAgo = (
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-  if (days >= 1) return relativeTime().format(-days, "day");
-  if (hours >= 1) return relativeTime().format(-hours, "hour");
-  if (minutes >= 1) return relativeTime().format(-minutes, "minute");
-  return relativeTime().format(-seconds, "second");
+  const [count, unit] = (
+    [
+      [days, "day"],
+      [hours, "hour"],
+      [minutes, "minute"],
+    ] as const
+  ).find(([n]) => n >= 1) ?? [seconds, "second"];
+  return relativeTime().format(-count, unit);
 };
 
 /**

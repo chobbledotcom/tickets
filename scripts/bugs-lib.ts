@@ -137,6 +137,7 @@ const IssueSchema = v.object({
   is_resolved: v.boolean(),
   last_seen: v.string(),
   project: v.number(),
+  /* jscpd:ignore-start -- static Valibot API response schemas, not code */
   stored_event_count: v.number(),
 });
 type IssueRecord = v.InferOutput<typeof IssueSchema>;
@@ -156,6 +157,7 @@ const ProjectSchema = v.object({
   name: v.string(),
   slug: v.string(),
 });
+/* jscpd:ignore-end */
 type ProjectRecord = v.InferOutput<typeof ProjectSchema>;
 
 const listPageSchema = <S extends v.GenericSchema>(item: S) =>

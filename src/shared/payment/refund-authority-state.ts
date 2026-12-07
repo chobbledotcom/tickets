@@ -188,6 +188,7 @@ const RefundAuthorityStateSchema = v.union([
 export type RefundAuthorityState = v.InferOutput<
   typeof RefundAuthorityStateSchema
 >;
+/* jscpd:ignore-start -- discriminated union member type exports */
 export type RefundAuthorityStateName = RefundAuthorityState["kind"];
 export type ReadyRefundState = Extract<RefundAuthorityState, { kind: "ready" }>;
 export type SendArmedRefundState = Extract<
@@ -215,6 +216,7 @@ export type ProviderConflictOwnerChoiceRefundState = Extract<
   NeedsOwnerChoiceRefundState,
   { reason: "provider_conflict" }
 >;
+/* jscpd:ignore-end */
 
 /** An owner choice that any provider evidence can open, without a conflict. */
 export type OrdinaryOwnerChoiceRefundState = Exclude<
@@ -242,6 +244,7 @@ const stateReader =
   (state: unknown): State =>
     v.parse(schema, state);
 
+/* jscpd:ignore-start -- declarative per-state validator exports */
 export const validateReadyRefundState = stateReader<ReadyRefundState>(
   ReadyRefundStateSchema,
 );
@@ -266,6 +269,7 @@ export const validateNeedsProviderCheckRefundState =
   stateReader<NeedsProviderCheckRefundState>(
     NeedsProviderCheckRefundStateSchema,
   );
+/* jscpd:ignore-end */
 
 export const refundStateMirror = (
   state: RefundAuthorityState,

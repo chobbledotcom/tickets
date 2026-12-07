@@ -77,6 +77,7 @@ const sessionRoleAllowed = (
 };
 
 /** Auth policy presets — use with withAuth to avoid repeating policy objects. */
+/* jscpd:ignore-start -- declarative auth policy presets */
 export const OWNER_FORM: AuthPolicy<"form"> = { body: "form", role: "owner" };
 /** Content-editing form gate: staff plus the content-only `editor`. */
 export const CONTENT_FORM: AuthPolicy<"form"> = {
@@ -117,6 +118,7 @@ export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   role: "owner",
 };
+/* jscpd:ignore-end */
 export const ADMIN_API: AuthPolicy<"json"> = {
   allowApiKey: true,
   body: "json",

@@ -30,11 +30,13 @@ import { guardFor } from "#shared/validation/guard.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount, NamedRecord } from "#types";
 
+/* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const AttendeeSortSchema = v.picklist(["newest", "oldest"]);
 export type AttendeeSort = v.InferOutput<typeof AttendeeSortSchema>;
 
 /** Type guard: narrows an arbitrary string to an {@link AttendeeSort}. */
 export const isAttendeeSort = guardFor(AttendeeSortSchema);
+/* jscpd:ignore-end */
 
 /** The check-in filter: everyone, checked in only, or not checked in only. */
 export type AttendeeFilter = "all" | "in" | "out";

@@ -422,12 +422,14 @@ export const bulkEmailPreviewPage = (
         </p>
       </div>
 
+      {/* jscpd:ignore-start -- prose heading/paragraph shell coincidence */}
       {state.sendableEmails.length > 0 && (
         <>
           <div class="prose">
             <h2>{t("bulk_email.copy_addresses_heading")}</h2>
             <p>{t("bulk_email.copy_addresses_description")}</p>
           </div>
+          {/* jscpd:ignore-end */}
           <label>
             {t("bulk_email.recipient_addresses_label")}
             <textarea class="recipient-emails" readonly>

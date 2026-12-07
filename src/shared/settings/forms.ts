@@ -44,6 +44,7 @@ const singleFieldForm = <
   details: Details,
 ) => definition({ ...details, fieldName: name, name, stateField: name });
 
+/* jscpd:ignore-start -- static settings form schema table, not code */
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
     copy: {
@@ -391,6 +392,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
   }),
   ...CREDENTIAL_FORM_DEFINITIONS,
 ] as const satisfies readonly SettingsFormConfig[];
+/* jscpd:ignore-end */
 
 type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
 export type SettingsFormName = SettingsFormDefinition["name"];

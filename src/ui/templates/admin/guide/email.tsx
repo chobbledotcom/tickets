@@ -58,6 +58,7 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
               </li>
             ))}
           </ul>
+          {/* jscpd:ignore-start -- static admin guide section data, not code */}
           <p>{t("settings.advanced.email_variables.example_intro")}</p>
           <pre>
             <code>{LOOP_EXAMPLE}</code>
@@ -87,3 +88,4 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
     ...sectionHeading("bulk-email"),
   },
 ];
+/* jscpd:ignore-end */

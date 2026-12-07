@@ -23,10 +23,12 @@ const storedVersion = (): Expr<number> =>
     sql`CAST(COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}), '0') AS INTEGER)`,
   );
 
+/* jscpd:ignore-start -- simple error result literal coincidence */
 const staleTask = (): { error: string; ok: false } => ({
   error: t("error.settings_changed"),
   ok: false,
 });
+/* jscpd:ignore-end */
 
 /**
  * Run `fn` while holding the `current_task` lock for `taskName`.

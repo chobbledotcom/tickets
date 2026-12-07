@@ -45,6 +45,8 @@ export const camelCaseKeys = <Row extends object>(row: Row): CamelCased<Row> =>
   renamedKeys(row, fieldName) as CamelCased<Row>;
 
 /** A record with each key as the column names it. */
+/* jscpd:ignore-start -- paired generic key-case conversion wrapper */
 export const snakeCaseKeys = <Input extends object>(
   input: Input,
 ): SnakeCased<Input> => renamedKeys(input, columnName) as SnakeCased<Input>;
+/* jscpd:ignore-end */

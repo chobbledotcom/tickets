@@ -21,6 +21,7 @@ import { byGroup } from "#test-utils/by-group-map.ts";
  *  output. A date-less surface has no per-date remaining, so `dateLess` is
  *  true and the dummy `remaining` is unused. A pair with no shared static cap
  *  has `hasStaticCap` false and a dummy `staticCap`. */
+/* jscpd:ignore-start -- static TLA field types and scenario matrix, not code */
 const groupFields = {
   allowed: "Bool",
   dateLess: "Bool",
@@ -29,6 +30,7 @@ const groupFields = {
   remaining: "Int",
   staticCap: "Int",
 } as const;
+/* jscpd:ignore-end */
 
 type GroupFact = TlaFact<typeof groupFields>;
 
@@ -54,6 +56,7 @@ const scenario = (
 
 /** One row per scenario. The generator test pins the fact each row must
  *  produce, and its comments name what each row covers. */
+/* jscpd:ignore-start -- static group-capacity scenario table, not code */
 const SCENARIOS: readonly Scenario[] = [
   scenario([], [], {}, {}),
   scenario([11], [11], { 11: 10 }, { 11: 5 }),
@@ -72,6 +75,7 @@ const SCENARIOS: readonly Scenario[] = [
   scenario([31], [31], { 31: 1 }, { 31: 1 }),
   scenario([32], [32], { 32: 10 }, {}),
 ];
+/* jscpd:ignore-end */
 
 /** The production outputs for one scenario. `sharedGroupRemaining` supplies
  *  the remaining fact, `sharedGroupCapacity` supplies the static cap and the

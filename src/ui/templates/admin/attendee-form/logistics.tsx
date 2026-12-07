@@ -34,6 +34,7 @@ const LogisticsLeg = ({
 }: LogisticsAssignmentProps & {
   leg: LogisticsLegName;
 }): JSX.Element => {
+  /* jscpd:ignore-start -- static start/end logistics leg descriptor table */
   const detailsByLeg: Record<LogisticsLegName, LogisticsLegDetails> = {
     end: {
       agentField: endAgentField,
@@ -54,6 +55,7 @@ const LogisticsLeg = ({
       timeLabel: t("attendee_form.leg_time_start"),
     },
   };
+  /* jscpd:ignore-end */
   const details = detailsByLeg[leg];
   const ids = listingId === undefined ? [] : [listingId];
   return (

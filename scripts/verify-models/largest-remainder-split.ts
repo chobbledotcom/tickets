@@ -56,6 +56,7 @@ export const splitCases: readonly SplitCase[] = [
     sampleTag: "negative amount above minus one",
     weights: [10, 20],
   },
+  /* jscpd:ignore-start -- static split-sample scenario table, not code */
   {
     amount: 10,
     caps: undefined,
@@ -100,6 +101,7 @@ export const splitCases: readonly SplitCase[] = [
     sampleTag: "deposit capped at the unit prices",
     weights: [1000, 1000, 1000],
   },
+  /* jscpd:ignore-end */
   {
     amount: 2000,
     caps: bindingCaps,
@@ -172,6 +174,7 @@ const capOf = (sample: SplitCase, index: number): number =>
 
 /** One case's accounting for the checker: which case it is, whether its parts
  *  carry caps, and how many units the award loop owes. */
+/* jscpd:ignore-start -- static TLA record field type tables, not code */
 export const splitCaseFields = {
   capped: "Bool",
   caseTag: "Str",
@@ -190,6 +193,7 @@ export const splitPartFields = {
 
 export type SplitCaseFact = TlaFact<typeof splitCaseFields>;
 export type SplitPartFact = TlaFact<typeof splitPartFields>;
+/* jscpd:ignore-end */
 
 export type SplitFacts = {
   readonly caseFacts: readonly SplitCaseFact[];
