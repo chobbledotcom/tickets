@@ -19,7 +19,7 @@ import {
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireSuccess } from "#shared/result.ts";
-import type { StockLocationEvent } from "#shared/stock/machines.ts";
+import type { StockLocationTransition } from "#shared/stock/commands.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
@@ -35,27 +35,25 @@ const fields = {
 
 type Fact = TlaFact<typeof fields>;
 
-type Command =
-  | { readonly action: "delete" }
-  | { readonly action: StockLocationEvent; readonly revision: number };
+type Command = { readonly event: "delete" } | StockLocationTransition;
 
 /** Read both sides of the real write. Zero denotes a missing revision, not
  *  a stored value. An unexpected error does not become a refusal fact. */
 const observe = async (id: number, command: Command): Promise<Fact> => {
   const before = await getStockLocation(id);
   const verdict =
-    command.action === "delete"
+    command.event === "delete"
       ? await deleteStockLocation(id)
-      : await transitionStockLocation(id, command.action, command.revision);
+      : await transitionStockLocation(id, command);
   const after = await getStockLocation(id);
   return {
-    action: command.action,
+    action: command.event,
     afterRevision: after?.revision ?? 0,
     afterStatus: after?.status ?? "absent",
     beforeRevision: before?.revision ?? 0,
     beforeStatus: before?.status ?? "absent",
     outcome: verdict.ok ? "written" : verdict.error,
-    requestRevision: command.action === "delete" ? 0 : command.revision,
+    requestRevision: command.event === "delete" ? 0 : command.revision,
   };
 };
 
@@ -78,7 +76,10 @@ const fullLocation = async (code: string): Promise<StockLocation> => {
     `The model cannot add ${code}`,
   );
   return requireSuccess(
-    await transitionStockLocation(made.id, "mark_full", made.revision),
+    await transitionStockLocation(made.id, {
+      event: "mark_full",
+      revision: made.revision,
+    }),
     `The model cannot mark ${code} as full`,
   );
 };
@@ -92,17 +93,17 @@ const proofFacts = (): Promise<Fact[]> =>
     await installPublicKey(publicKey);
     const full = await fullLocation("FIRST");
     const held = await observe(full.id, {
-      action: "quarantine",
+      event: "quarantine",
       revision: full.revision,
     });
-    const reopen = { action: "reopen", revision: full.revision } as const;
+    const reopen = { event: "reopen", revision: full.revision } as const;
     const stale = await observe(full.id, reopen);
     const retired = await observe(full.id, {
-      action: "retire",
+      event: "retire",
       revision: held.afterRevision,
     });
     const deletes = await Array.fromAsync([1, 2], () =>
-      observe(full.id, { action: "delete" }),
+      observe(full.id, { event: "delete" }),
     );
     const other = await fullLocation("SECOND");
     const fresh = await observe(other.id, {

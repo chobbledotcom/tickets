@@ -8,7 +8,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import type { App } from "#test/blackbox/driver.ts";
+import type { StockLocationTransition } from "#shared/stock/commands.ts";
+import type { App, Fields } from "#test/blackbox/driver.ts";
 import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import {
   addLocation,
@@ -39,7 +40,11 @@ const SITE_AND_ZONE: readonly Wanted[] = [
 
 /** One walk through each status: the event, and the status and the revision
  *  that the answer holds. */
-const WALK: readonly (readonly [string, string, number])[] = [
+const WALK: readonly (readonly [
+  StockLocationTransition["event"],
+  string,
+  number,
+])[] = [
   ["mark_full", "full", 2],
   ["reopen", "active", 3],
   ["quarantine", "quarantine", 4],
@@ -63,10 +68,16 @@ const REFUSED_COMMANDS: readonly (readonly [object, string])[] = [
   [{ event: "mark_full" }, NO_REVISION],
   [{ event: "mark_full", revision: 1.5 }, NO_REVISION],
   [{ event: "mark_full", revision: 0 }, NO_REVISION],
+  [{ event: "mark_full", revision: "1" }, NO_REVISION],
+  [{ event: "mark_full", revision: 9_007_199_254_740_992 }, NO_REVISION],
 ];
 
 /** Each status with the buttons that its page shows. */
-const BUTTONS: readonly (readonly [string, string, readonly string[]])[] = [
+const BUTTONS: readonly (readonly [
+  StockLocationTransition["event"] | "",
+  string,
+  readonly string[],
+])[] = [
   [
     "",
     "In use",
@@ -104,8 +115,10 @@ const statusShown = async (
 };
 
 /** The operator presses the button of one event on the page of a location. */
-const press = (app: App, id: number, event: string) =>
-  app.submit(`${LIST}/${id}`, { event }, `${LIST}/${id}/status`);
+const press = (app: App, id: number, event: string, fields?: Fields) => {
+  const path = `${LIST}/${id}`;
+  return app.submit(path, { event, ...fields }, `${path}/status`);
+};
 
 const quarantinedAfterFull = async () => {
   const shop = await warehouseWith(BIN);
@@ -125,17 +138,22 @@ const removeBeforeWrite = (id: number) =>
 describeWithEnv("the status of a stock location", { db: true }, () => {
   describe("over the admin API", () => {
     it("each event answers the location at its new status, one revision later", async () => {
-      const { api, app, rows } = await warehouseWith(BIN);
-      const answers = await inTurn(WALK, async ([event, , revision]) => {
-        const moved = savedRow(
-          await moveLocation(api, rows[0]!.id, event, revision - 1),
-        );
-        return [event, moved.status, moved.revision];
-      });
-      expect(answers).toEqual(WALK);
-      expect(await listed(api)).toEqual([
-        { ...rows[0], revision: 6, status: "retired" },
-      ]);
+      const {
+        api,
+        app,
+        rows: [bin],
+      } = await warehouseWith(BIN);
+      const original = bin!;
+      const answers = await inTurn(WALK, async ([event, , revision]) =>
+        savedRow(await moveLocation(api, original.id, event, revision - 1)),
+      );
+      const expected = WALK.map(([, status, revision]) => ({
+        ...original,
+        revision,
+        status,
+      }));
+      expect(answers).toEqual(expected);
+      expect(await listed(api)).toEqual(expected.slice(-1));
       expect(await activityLog(app)).toContain(
         "Stock location 'B1' moved to retired",
       );
@@ -248,25 +266,26 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
 
     it("a press of a button moves the location, and the list shows its status", async () => {
       const { api, app, rows } = await warehouseWith(BIN);
+      const bin = rows[0]!;
+      const full = savedRow(
+        await moveLocation(api, bin.id, "mark_full", bin.revision),
+      );
       const landed = await followed(
         app,
-        await press(app, rows[0]!.id, "quarantine"),
+        await press(app, full.id, "quarantine"),
       );
       expect(landed.html).toContain(t("stock.location.success.moved"));
-      expect((await listed(api)).map((row) => row.status)).toEqual([
-        "quarantine",
+      expect(await listed(api)).toEqual([
+        { ...full, revision: full.revision + 1, status: "quarantine" },
       ]);
       expect((await app.get(LIST)).html).toContain("<td>In quarantine</td>");
     });
 
     it("shows a reload message when the status form sends its old revision", async () => {
       const { api, app, full, held } = await quarantinedAfterFull();
-      const path = `${LIST}/${full.id}`;
-      const sent = await app.submit(
-        path,
-        { event: "reopen", revision: String(full.revision) },
-        `${path}/status`,
-      );
+      const sent = await press(app, full.id, "reopen", {
+        revision: String(full.revision),
+      });
       expect((await followed(app, sent)).html).toContain(
         t("stock.location.error.stale"),
       );
@@ -298,6 +317,17 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       expect(sent.status).toBe(404);
       expect(await sent.text()).toContain(t("public.not_found.heading"));
       expect(await listed(api)).toEqual([]);
+    });
+
+    it("refuses a revision in exponent notation without changing the location", async () => {
+      const { api, app, rows } = await warehouseWith(BIN);
+      const sent = await press(app, rows[0]!.id, "mark_full", {
+        revision: "1e0",
+      });
+      expect((await followed(app, sent)).html).toContain(
+        t("stock.location.error.refused"),
+      );
+      expect(await listed(api)).toEqual(rows);
     });
 
     it("a press that the location refuses says why", async () => {

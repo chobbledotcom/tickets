@@ -21,6 +21,11 @@ import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  planStockLocationTransition,
+  type StockLocationTransition,
+  type StockLocationTransitionFailure,
+} from "#shared/stock/commands.ts";
 import type { StockLocationFieldsInput } from "#shared/stock/fields.ts";
 import {
   codeOf,
@@ -30,13 +35,7 @@ import {
   parentPathOf,
   placeLocation,
 } from "#shared/stock/hierarchy.ts";
-import {
-  type StockLocationEvent,
-  stockLocationDeletable,
-  stockLocationEventsFrom,
-  stockLocationMoveTo,
-  stockLocationNode,
-} from "#shared/stock/machines.ts";
+import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import {
   type StockLocationKind,
   StockLocationKindSchema,
@@ -59,13 +58,6 @@ export type StockLocationInput = StockLocationFieldsInput & {
 
 /** Why a save writes nothing. */
 export type StockLocationSaveError = PlacementError | "path_taken" | "stale";
-
-/** Why a move to another status writes nothing. */
-export type StockLocationMoveError =
-  | "not-found"
-  | "not_empty"
-  | "refused"
-  | "stale";
 
 const withPathParts = (
   row: DecodedRowOf<"stock_locations">,
@@ -213,39 +205,30 @@ const onStoredLocation = <Value, Failure extends string>(
     return stored === undefined ? errorResult("not-found") : work(tx, stored);
   });
 
-/** Move one location to the status that an event names. The table of moves
- *  decides whether the event applies. A status that requires an empty
- *  location refuses one that still holds another location. */
+/** Apply one status command against the row inside the write transaction. */
 export const transitionStockLocation = (
   id: number,
-  event: StockLocationEvent,
-  expectedRevision: number,
-): Promise<Result<StockLocation, StockLocationMoveError>> =>
-  onStoredLocation<StockLocation, StockLocationMoveError>(
+  command: StockLocationTransition,
+): Promise<Result<StockLocation, StockLocationTransitionFailure>> =>
+  onStoredLocation<StockLocation, StockLocationTransitionFailure>(
     id,
     async (tx, stored) => {
-      if (expectedRevision !== stored.revision) return errorResult("stale");
-      if (!stockLocationEventsFrom(stored.status).includes(event)) {
-        return errorResult("refused");
+      const planned = planStockLocationTransition(stored, command);
+      if (!planned.ok) return planned;
+      const { blockedByChildren, changes } = planned.value;
+      if (
+        blockedByChildren !== null &&
+        (await existsOn(tx, from(table).where({ parentId: id })))
+      ) {
+        return errorResult(blockedByChildren);
       }
-      const status = stockLocationMoveTo(stored.status, event);
-      const holdsLocation =
-        stockLocationNode(status).requiresEmpty &&
-        (await existsOn(tx, from(table).where({ parentId: id })));
-      if (holdsLocation) return errorResult("not_empty");
+      const update = await recordsOf(table).updateStatement(id, changes);
       const [row] = firstOf(
-        resultRows(
-          await tx.execute(
-            await recordsOf(table).updateStatement(id, {
-              revision: stored.revision + 1,
-              status,
-            }),
-          ),
-        ),
+        resultRows(await tx.execute(update)),
         `Stock location ${id} left its transaction`,
       );
       await logActivity(
-        `Stock location '${row.name}' moved to ${status}`,
+        `Stock location '${row.name}' moved to ${changes.status}`,
         null,
         null,
         tx,

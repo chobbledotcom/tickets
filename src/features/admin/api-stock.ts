@@ -5,7 +5,6 @@
  */
 
 import {
-  getStockLocation,
   type StockLocation,
   type StockLocationInput,
   transitionStockLocation,
@@ -14,21 +13,25 @@ import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { StockLocationTransitionBodySchema } from "#shared/admin-api-stock.ts";
-import { snakeCaseKeys } from "#shared/column-names.ts";
-import { withoutKey } from "#shared/fp-records.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { stockLocationRecord } from "#shared/records/stock-locations.ts";
 import { parseApiBody, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { readOpenBody } from "#shared/rest/field-reads.ts";
-import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
+import {
+  recordApi,
+  recordJsonPolicy,
+  recordWireRow,
+} from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
+import {
+  StockLocationTransitionSchema,
+  stockLocationTransitionRefusal,
+} from "#shared/stock/commands.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const FIELDS = STOCK_SYSTEM.fields.location;
-
-/** The row as the API sends it. The blind index stays on the server. */
-const toApiLocation = (location: StockLocation) =>
-  withoutKey("path_index")(snakeCaseKeys(location));
+const LOCATION_LABEL = ADMIN_API_RESOURCES["stock-locations"].label;
+const PRIVATE_FIELDS = ["path_index"] as const;
 
 /** The input of one write: the fields of the body, and the revision that
  *  the caller read. */
@@ -45,25 +48,22 @@ const inputOf = (
 const handleTransition: RouteHandlerFn = (request, { locationId }) =>
   withApiEntity(
     request,
-    getStockLocation,
+    (id, session) => stockLocationRecord.load(id, { session }),
     locationId as number,
-    "Location",
+    LOCATION_LABEL,
     async (location, _session, body) => {
-      const parsed = parseApiBody(StockLocationTransitionBodySchema, body);
+      const parsed = parseApiBody(StockLocationTransitionSchema, body);
       if (!parsed.ok) return apiErrorResponse(parsed.error);
-      const moved = await transitionStockLocation(
-        location.id,
-        parsed.value.event,
-        parsed.value.revision,
-      );
-      if (moved.ok)
-        return jsonResponse({ location: toApiLocation(moved.value) });
-      if (moved.error === "not-found") {
-        return apiErrorResponse("Location not found", 404);
+      const moved = await transitionStockLocation(location.id, parsed.value);
+      if (moved.ok) {
+        return jsonResponse({
+          location: recordWireRow(moved.value, PRIVATE_FIELDS),
+        });
       }
+      const refusal = stockLocationTransitionRefusal(moved.error);
       return apiErrorResponse(
-        t(`stock.location.error.${moved.error}`),
-        moved.error === "stale" ? 409 : 400,
+        refusal.status === 404 ? `${LOCATION_LABEL} not found` : t(refusal.key),
+        refusal.status,
       );
     },
     recordJsonPolicy(stockLocationRecord),
@@ -71,7 +71,7 @@ const handleTransition: RouteHandlerFn = (request, { locationId }) =>
 
 export const stockLocationApiRoutes = recordApi(stockLocationRecord, {
   customHandlers: { transition: handleTransition },
-  stripKeys: ["path_index"],
+  stripKeys: PRIVATE_FIELDS,
   toCreateInput: (body) => inputOf(body, null, null),
   toUpdateInput: (body, stored) =>
     // An update that names no revision is stale.

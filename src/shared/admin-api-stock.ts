@@ -10,10 +10,7 @@ import {
   idRow,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import {
-  StockLocationEventSchema,
-  StockLocationStatusSchema,
-} from "#shared/stock/machines.ts";
+import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const views = apiFieldsOf(STOCK_SYSTEM.fields.location);
@@ -41,18 +38,3 @@ export const stockLocationApi = {
   feature: STOCK_SYSTEM.feature,
   updateBodySchema: bodies.update,
 } as const;
-
-const REVISION_ERROR = "revision must be a positive whole number";
-
-/** The body that moves a location to another status. */
-export const StockLocationTransitionBodySchema = v.object({
-  event: v.picklist(
-    StockLocationEventSchema.options,
-    `event must be one of: ${StockLocationEventSchema.options.join(", ")}`,
-  ),
-  revision: v.pipe(
-    v.number(REVISION_ERROR),
-    v.safeInteger(REVISION_ERROR),
-    v.minValue(1, REVISION_ERROR),
-  ),
-});

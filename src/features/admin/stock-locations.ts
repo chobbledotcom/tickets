@@ -3,7 +3,6 @@
  * location to another status. Both doors read the one stock location record.
  */
 
-import * as v from "valibot";
 import {
   type StockLocation,
   transitionStockLocation,
@@ -19,12 +18,15 @@ import {
 } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { StockLocationTransitionBodySchema } from "#shared/admin-api-stock.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { stockLocationRecord } from "#shared/records/stock-locations.ts";
 import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult } from "#shared/result.ts";
+import {
+  readStockLocationTransitionForm,
+  stockLocationTransitionRefusal,
+} from "#shared/stock/commands.ts";
 import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
@@ -72,28 +74,24 @@ const handleStatusPost: TypedRouteHandler<"POST /admin/stock/locations/:id/statu
   createIdEntityHandler(stockLocationRecord.load)(
     formGuardAt("stockLocationStatus"),
   )(async (location, _session, form) => {
-    const command = v.safeParse(StockLocationTransitionBodySchema, {
-      event: form.getString("event"),
-      revision: parseSignedInt(form.getString("revision")),
-    });
+    const command = readStockLocationTransitionForm(form);
     const moved = command.success
-      ? await transitionStockLocation(
-          location.id,
-          command.output.event,
-          command.output.revision,
-        )
+      ? await transitionStockLocation(location.id, command.output)
       : errorResult("refused" as const);
-    if (!moved.ok && moved.error === "not-found") return notFoundResponse();
-    return moved.ok
-      ? adminRedirect(
-          "stockLocation",
-          { id: location.id },
-          t("stock.location.success.moved"),
-          true,
-        )
+    if (moved.ok) {
+      return adminRedirect(
+        "stockLocation",
+        { id: location.id },
+        t("stock.location.success.moved"),
+        true,
+      );
+    }
+    const refusal = stockLocationTransitionRefusal(moved.error);
+    return refusal.status === 404
+      ? notFoundResponse()
       : errorRedirect(
           adminPath("stockLocation", { id: location.id }),
-          t(`stock.location.error.${moved.error}`),
+          t(refusal.key),
         );
   });
 

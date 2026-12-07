@@ -8,8 +8,10 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { stockLocationRecord } from "#shared/records/stock-locations.ts";
+import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import {
   formatVolumeCm3,
   formatWeightG,
@@ -96,20 +98,28 @@ const locationFieldValues = (location: StockLocation) =>
   );
 
 /** One button for each status that the location can move to. */
-const StatusButtons = ({ location }: { location: StockLocation }) => (
-  <div class="actions">
-    {stockLocationEventsFrom(location.status).map((event) => (
-      <SaveForm
-        action={adminPath("stockLocationStatus", { id: location.id })}
-        submitIcon="arrow-right"
-        submitLabel={t(`stock.location.event.${event}`)}
-      >
-        <input name="event" type="hidden" value={event} />
-        <input name="revision" type="hidden" value={location.revision} />
-      </SaveForm>
-    ))}
-  </div>
-);
+const StatusButtons = ({ location }: { location: StockLocation }) => {
+  const { id, revision, status } = location;
+  const action = adminPath("stockLocationStatus", { id });
+  return (
+    <div class="actions">
+      {stockLocationEventsFrom(status).map((event) => (
+        <SaveForm
+          action={action}
+          submitIcon="arrow-right"
+          submitLabel={t(`stock.location.event.${event}`)}
+        >
+          {hiddenInputs(
+            Object.entries({
+              event,
+              revision,
+            } satisfies StockLocationTransition),
+          )}
+        </SaveForm>
+      ))}
+    </div>
+  );
+};
 
 /** The entity page's Edit tab. The hidden revision names the row that the
  *  page read, so a save from a stale page is refused. */

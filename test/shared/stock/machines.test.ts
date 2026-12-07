@@ -4,13 +4,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
+import { planStockLocationTransition } from "#shared/stock/commands.ts";
 import {
   STOCK_LOCATION_EVENTS,
   STOCK_LOCATION_MOVES,
   STOCK_LOCATION_NODES,
   type StockLocationState,
   stockLocationEventsFrom,
-  stockLocationMoveTo,
   stockLocationNode,
 } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -104,11 +104,34 @@ describe("stock location machine", () => {
     ).toEqual(BUTTONS);
   });
 
-  it("moves a location where the table says, and throws for an absent cell", () => {
-    expect(stockLocationMoveTo("full", "reopen")).toBe("active");
-    expect(() => stockLocationMoveTo("retired", "reopen")).toThrow(
-      "stock location",
-    );
+  it("plans the revision, target, and required check for children", () => {
+    expect(
+      planStockLocationTransition(
+        { revision: 2, status: "active" },
+        {
+          event: "retire",
+          revision: 2,
+        },
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        blockedByChildren: "not_empty",
+        changes: { revision: 3, status: "retired" },
+      },
+    });
+  });
+
+  it("refuses an old revision before it checks whether a move is allowed", () => {
+    const retired = { revision: 2, status: "retired" } as const;
+    expect(
+      [1, 2].map((revision) =>
+        planStockLocationTransition(retired, { event: "reopen", revision }),
+      ),
+    ).toEqual([
+      { error: "stale", ok: false },
+      { error: "refused", ok: false },
+    ]);
   });
 
   it("gives each status its facts, and names a status that it does not know", () => {

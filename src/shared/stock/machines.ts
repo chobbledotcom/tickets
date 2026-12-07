@@ -59,13 +59,18 @@ export const STOCK_LOCATION_NODES: readonly StockLocationNode[] = [
   node("retired", { deletable: true, requiresEmpty: true }),
 ];
 
-export const StockLocationEventSchema = v.picklist([
+const eventIds = [
   "mark_full",
   "reopen",
   "quarantine",
   "start_maintenance",
   "retire",
-]);
+] as const;
+
+export const StockLocationEventSchema = v.picklist(
+  eventIds,
+  `event must be one of: ${eventIds.join(", ")}`,
+);
 
 /** Every way a location can move. `retired` takes no event: a retired
  *  location is deleted, not opened again. */
@@ -100,9 +105,16 @@ export type StockLocationEvent = v.InferOutput<typeof StockLocationEventSchema>;
 
 const STOCK_LOCATION_MOVES_READER = movesIn(STOCK_LOCATION_MOVES);
 
+/** The one move for a command. An empty cell is a refusal. */
+export const stockLocationMoveOrRefusal = (
+  from: StockLocationStatus,
+  event: StockLocationEvent,
+): StockLocationStatus | "refused" =>
+  STOCK_LOCATION_MOVES_READER.expected(from, event, "");
+
 /** Where one event moves a location. It throws for a cell that the table
  *  leaves out. */
-export const stockLocationMoveTo = refusingMove(
+const stockLocationMoveTo = refusingMove(
   () => STOCK_LOCATION_MOVES_READER,
   "stock location",
 );
@@ -113,7 +125,7 @@ export const stockLocationEventsFrom = (
   from: StockLocationStatus,
 ): StockLocationEvent[] =>
   StockLocationEventSchema.options.filter(
-    (event) => STOCK_LOCATION_MOVES_READER.targets(from, event).length > 0,
+    (event) => stockLocationMoveOrRefusal(from, event) !== "refused",
   );
 
 /** The facts of one status. */

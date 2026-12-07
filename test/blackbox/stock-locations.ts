@@ -7,6 +7,7 @@
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
+import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
@@ -159,6 +160,6 @@ export const answersOf = <Case extends NonNullable<unknown>>(
 export const moveLocation = (
   api: Api,
   id: number,
-  event: string,
-  revision: number,
+  event: StockLocationTransition["event"],
+  revision: StockLocationTransition["revision"],
 ): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event, revision });

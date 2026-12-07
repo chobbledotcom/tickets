@@ -4,9 +4,9 @@
  */
 
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { StockLocationTransitionBodySchema } from "#shared/admin-api-stock.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
+import { StockLocationTransitionSchema } from "#shared/stock/commands.ts";
 import {
   type DocsView,
   type EndpointDoc,
@@ -56,13 +56,13 @@ export const stockLocationDocs = (view: DocsView): EndpointDoc[] =>
     }),
     {
       description: "Move a location to another status",
-      fields: schemaRows(StockLocationTransitionBodySchema),
+      fields: schemaRows(StockLocationTransitionSchema),
       method: "POST",
       path: `/api/admin/stock-locations/${ADMIN_API_RESOURCES["stock-locations"].custom.transition.subpath}`,
       request: json({
         event: "mark_full",
         revision: 1,
-      } satisfies ApiBody<typeof StockLocationTransitionBodySchema>),
+      } satisfies ApiBody<typeof StockLocationTransitionSchema>),
       response: json({
         location: { ...EXAMPLE, revision: 2, status: "full" },
       }),

@@ -121,7 +121,7 @@ export const recordJsonDeletePolicy = (
 
 /** The row as the JSON API sends it: under its column names, without the
  *  keys that the resource keeps private. */
-const stripRow = <Row extends object>(
+export const recordWireRow = <Row extends object>(
   row: Row,
   keys: readonly string[],
 ): SnakeCased<Row> & Record<string, unknown> => {
@@ -201,7 +201,7 @@ export const recordApi = <
   ): Record<string, unknown> => {
     const extra = extraById?.get(row.id);
     const full = {
-      ...stripRow(row, stripKeys),
+      ...recordWireRow(row, stripKeys),
       ...(extra === undefined ? {} : extra),
     };
     return config.projectResponse
