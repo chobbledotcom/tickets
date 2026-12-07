@@ -59,7 +59,8 @@ export type SettingsPageState = {
   superuser: SuperuserState;
   calendarFeedsEnabled: boolean;
   calendarFeedsGroupBy: SettingChoice<"calendar_feeds_group_by">;
-  promoteChobbleTickets: boolean;
+  chobbleCreditInEmails: boolean;
+  chobbleCreditOnSite: boolean;
   siteFooter: string;
 };
 

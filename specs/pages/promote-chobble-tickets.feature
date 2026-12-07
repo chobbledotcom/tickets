@@ -13,5 +13,5 @@ Feature: Promote Chobble Tickets
     @case:promotion.owner-adds-credit
     Scenario: The owner adds credit to the public site
       Given the public site is on
-      When the owner ticks Promote Chobble Tickets and saves it
+      When the owner ticks Bottom of site and saves it
       Then a visitor on the front page sees Powered by Chobble Tickets in the footer

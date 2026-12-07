@@ -8,6 +8,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
+import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
@@ -40,7 +41,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
     {
       entries: [
         "available_settings",
-        "promote_chobble_tickets",
+        faqWith("promote_chobble_tickets", CHOBBLE_TICKETS_COPY),
         faqWith("how_does_the_header_image_work", {
           maxSize: formatBytes(MAX_IMAGE_SIZE),
         }),
