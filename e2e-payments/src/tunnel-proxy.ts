@@ -62,8 +62,11 @@ const forwardTo = (
   req.pipe(upstream);
 };
 
-/** Bind a local HTTP forwarder on an ephemeral loopback port. */
-export const startTunnelProxy = (): Promise<TunnelProxy> =>
+/** Bind a local HTTP forwarder (port 0 picks an ephemeral port). */
+export const startTunnelProxy = (
+  port = 0,
+  host = "127.0.0.1",
+): Promise<TunnelProxy> =>
   new Promise((resolve, reject) => {
     // single-assignment-ignore: tracks the active scenario server port
     let targetPort: number | null = null;
@@ -77,7 +80,7 @@ export const startTunnelProxy = (): Promise<TunnelProxy> =>
     });
 
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(port, host, () => {
       const address = server.address() as AddressInfo;
       resolve({
         attach: (serverPort) => {

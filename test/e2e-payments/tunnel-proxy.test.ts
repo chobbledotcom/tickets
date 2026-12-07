@@ -172,6 +172,22 @@ describe("startTunnelProxy", () => {
     }
   });
 
+  it("binds a requested loopback port when one is specified", async () => {
+    const probe = await startTunnelProxy();
+    const chosenPort = probe.port;
+    await probe.close();
+
+    const proxy = await startTunnelProxy(chosenPort);
+    try {
+      expect(proxy.port).toBe(chosenPort);
+      const health = await fetch(`http://127.0.0.1:${chosenPort}/health`);
+      expect(health.status).toBe(200);
+      expect(await health.text()).toBe("ok");
+    } finally {
+      await proxy.close();
+    }
+  });
+
   it("returns 502 cleanly when the attached backend refuses connections", async () => {
     const dead = await startBackend((_req, res) => res.end("gone"));
     const deadPort = dead.port;

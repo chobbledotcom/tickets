@@ -5,13 +5,23 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
-import { createWriteStream, mkdirSync, rmSync } from "node:fs";
+import {
+  createWriteStream,
+  mkdirSync,
+  rmSync,
+  type WriteStream,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { delay } from "#shared/now.ts";
 import { config } from "./config.ts";
 import { log, warn } from "./log.ts";
-import { probeSignal, stopChild } from "./util.ts";
+import {
+  attemptNumbers,
+  probeHealthUrl,
+  stopChild,
+  waitForChildReady,
+  watchChildExit,
+} from "./util.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..");
@@ -36,8 +46,14 @@ export interface AppServer {
   stop: () => Promise<void>;
 }
 
-/** Pick a port in a high range; the OS will reject a genuine clash on bind. */
-const pickPort = (): number => 34_000 + Math.floor(Math.random() * 4_000);
+/** Pick a port outside Linux's default ephemeral range (32768–60999). */
+const pickPort = (): number => 19_000 + Math.floor(Math.random() * 11_000);
+
+const DEFAULT_BOOT_ATTEMPTS = 3;
+
+type ServerAttemptResult =
+  | { ok: true; server: AppServer }
+  | { ok: false; reason: string };
 
 /** The child's env without NTFY_URL and SENTRY_URL (the app under test must
  * never notify) and without TEST_SUPPRESS_DEBUG_LOGS — the harness reads the
@@ -73,17 +89,19 @@ export const buildStaticAssets = async (): Promise<void> => {
   });
 };
 
-export const startAppServer = async (
-  extraEnv: Record<string, string | undefined> = {},
-): Promise<AppServer> => {
+const closeLogStream = (stream: WriteStream): Promise<void> => {
+  if (stream.closed) return Promise.resolve();
+  return new Promise<void>((done) => {
+    stream.once("close", () => done());
+    stream.end();
+  });
+};
+
+const attemptAppServer = async (
+  dbUrl: string,
+  extraEnv: Record<string, string | undefined>,
+): Promise<ServerAttemptResult> => {
   const port = pickPort();
-  mkdirSync(artifactsRoot, { recursive: true });
-
-  const dbDir = join(repoRoot, "e2e-payments", ".tmp");
-  rmSync(dbDir, { force: true, recursive: true });
-  mkdirSync(dbDir, { recursive: true });
-  const dbUrl = `file:${join(dbDir, "e2e.db")}`;
-
   const logPath = join(artifactsRoot, `server-${port}.log`);
   const logStream = createWriteStream(logPath, { flags: "a" });
 
@@ -130,38 +148,58 @@ export const startAppServer = async (
   );
   child.stdout?.pipe(logStream);
   child.stderr?.pipe(logStream);
-  child.on("exit", (code) => {
-    if (code && code !== 0) warn(`app server exited with code ${code}`);
+
+  const exitReason = watchChildExit(child, (code) => {
+    warn(`app server exited with code ${code}`);
   });
 
+  const stopProcess = stopChild(child);
+  const stop = async (): Promise<void> => {
+    await stopProcess();
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    await closeLogStream(logStream);
+  };
+
   const localBaseUrl = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + config.serverBootTimeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      // Bounded by what is left of the boot deadline, so one hung probe
-      // cannot carry the loop past its budget.
-      const res = await fetch(`${localBaseUrl}/health`, {
-        signal: probeSignal(deadline),
-      });
-      if (res.ok) {
-        await res.body?.cancel();
-        log(`App server is up at ${localBaseUrl} (log: ${logPath})`);
-        return {
-          dbUrl,
-          localBaseUrl,
-          logPath,
-          port,
-          stop: stopChild(child),
-        };
-      }
-      await res.body?.cancel();
-    } catch {
-      // not up yet
+  const ready = await waitForChildReady({
+    exitReason,
+    formatExit: (exited) => `App server ${exited} (see ${logPath})`,
+    formatTimeout: () =>
+      `App server did not become healthy within ${config.serverBootTimeoutMs}ms (see ${logPath})`,
+    intervalMs: 500,
+    probe: async (deadline) =>
+      (await probeHealthUrl(localBaseUrl, deadline))
+        ? { dbUrl, localBaseUrl, logPath, port, stop }
+        : null,
+    stop,
+    timeoutMs: config.serverBootTimeoutMs,
+  });
+  if (!ready.ok) return ready;
+  log(`App server is up at ${localBaseUrl} (log: ${logPath})`);
+  return { ok: true, server: ready.value };
+};
+
+export const startAppServer = async (
+  extraEnv: Record<string, string | undefined> = {},
+  attempts = DEFAULT_BOOT_ATTEMPTS,
+): Promise<AppServer> => {
+  mkdirSync(artifactsRoot, { recursive: true });
+
+  const dbDir = join(repoRoot, "e2e-payments", ".tmp");
+  rmSync(dbDir, { force: true, recursive: true });
+  mkdirSync(dbDir, { recursive: true });
+  const dbUrl = `file:${join(dbDir, "e2e.db")}`;
+
+  // single-assignment-ignore: tracks last boot failure across retries
+  let lastReason = `App server did not become healthy within ${config.serverBootTimeoutMs}ms`;
+  for (const attempt of attemptNumbers(attempts)) {
+    const result = await attemptAppServer(dbUrl, extraEnv);
+    if (result.ok) return result.server;
+    lastReason = result.reason;
+    if (attempt < attempts) {
+      warn(`  ${lastReason}; retrying on a fresh port…`);
     }
-    await delay(500);
   }
-  child.kill("SIGKILL");
-  throw new Error(
-    `App server did not become healthy within ${config.serverBootTimeoutMs}ms (see ${logPath})`,
-  );
+  throw new Error(lastReason);
 };
