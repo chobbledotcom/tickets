@@ -191,5 +191,33 @@ describeWithEnv("attribute scope", { db: true }, () => {
       ).toBe(400);
       expect(await scopeOf(api, forStock.id)).toBe("stock");
     });
+
+    it("keeps the latest scope when a rename overlaps another scope change", async () => {
+      const { api, forStock } = await openScopes();
+      using _changeScope = writeBeforeTransaction(
+        sql`UPDATE attributes SET scope = 'location' WHERE id = ${forStock.id}`,
+      );
+
+      const answer = await changeAttribute(api, forStock, { name: "Volts" });
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({
+        attribute: { name: "Volts", scope: "location" },
+      });
+    });
+
+    it("keeps the scope when the edit form submits only a name", async () => {
+      const { api, app, forStock } = await openScopes();
+      const page = `${LIST}/${forStock.id}`;
+      const answer = await app.submit(
+        page,
+        { name: "Volts", scope: null },
+        `${page}/edit`,
+      );
+      expect(answer.status).toBe(302);
+      const stored = await api.get(`${ATTRIBUTES}/${forStock.id}`);
+      expect(stored.body).toMatchObject({
+        attribute: { name: "Volts", scope: "stock" },
+      });
+    });
   });
 });

@@ -76,12 +76,11 @@ const pages = recordPages(attributeRecord, {
     ),
   renderList: (rows, session) =>
     adminAttributesPage(rows, session, getFlash().error),
-  // Both attribute forms show a box for every field.
-  toInput: (values) =>
+  toInput: (values, form) =>
     formFieldsInput(
       ATTRIBUTE_FIELDS,
       values,
-      new Set(ATTRIBUTE_FIELDS.map((field) => field.key)),
+      new Set([...form.keys()].filter((key) => form.getString(key) !== "")),
     ),
 });
 

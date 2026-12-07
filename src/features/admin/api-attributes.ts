@@ -28,6 +28,7 @@ import {
 import { withRequiredText } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
+import { okResult } from "#shared/result.ts";
 
 /** JSON body accepted by POST /api/admin/attributes */
 export type CreateAttributeBody = ApiBody<
@@ -87,13 +88,20 @@ const optionHandlers = childTextConfig(
   },
 );
 
+const attributeInputs = bodyMappers(ATTRIBUTE_FIELDS);
+
 export const attributeApiRoutes = recordApi(attributeRecord, {
   childHandlers: { options: optionHandlers },
-  ...bodyMappers(ATTRIBUTE_FIELDS),
   // The record API renames only the top-level keys. The row came from an
   // AttributeWithOptions, so its options are attribute option rows.
   projectResponse: (row) => ({
     ...row,
     options: wireOptions(row.options),
   }),
+  toCreateInput: attributeInputs.toCreateInput,
+  toUpdateInput: (body, existing) => {
+    const parsed = attributeInputs.toUpdateInput(body, existing);
+    if (!parsed.ok || body.scope !== undefined) return parsed;
+    return okResult({ name: parsed.value.name });
+  },
 });

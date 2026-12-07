@@ -13,6 +13,7 @@
 import { unzipSync, zipSync } from "fflate";
 import * as v from "valibot";
 import {
+  BACKUP_TABLE_NAMES,
   backupDumpDatabaseCalls,
   countSchemaTableRows,
   createBackup,
@@ -40,7 +41,6 @@ import {
   rebuildWipedSchema,
   resetDatabase,
   SCHEMA_HASH,
-  SCHEMA_TABLE_NAMES,
 } from "#db/migrations.ts";
 import {
   dumpMigrationState,
@@ -106,10 +106,6 @@ const RESTORE_CORE_TABLES = [
   "schema_migrations",
   "attendee_statuses",
 ] as const;
-const RESTORE_TABLE_NAMES = [
-  ...SCHEMA_TABLE_NAMES,
-  LEGACY_LISTING_ATTRIBUTE_LINKS,
-];
 
 type RestoreBatchState = {
   completed: SqlStatement[][];
@@ -330,7 +326,7 @@ const inspectSqlFiles = ({ decoder, files }: OpenBackup): InspectedSqlFile[] =>
         );
       }
       const table = name.slice(0, -4);
-      if (RESTORE_TABLE_NAMES.includes(table)) {
+      if (BACKUP_TABLE_NAMES.includes(table)) {
         const wrongTable = statements
           .map((statement) => insertTable(statement, name))
           .find((target) => target !== table);
@@ -348,7 +344,7 @@ const inspectOpenBackup = (backup: OpenBackup): BackupInspection => {
   const unsupported = sqlFiles
     .filter(
       ({ statementCount, table }) =>
-        statementCount > 0 && !RESTORE_TABLE_NAMES.includes(table),
+        statementCount > 0 && !BACKUP_TABLE_NAMES.includes(table),
     )
     .map(({ table }) => table);
   if (unsupported.length > 0) {
@@ -487,7 +483,7 @@ export const restoreFromZip = async (
   const { decoder, files } = backup;
   // Iterate in SCHEMA order for FK safety.
   const allSql = compact(
-    RESTORE_TABLE_NAMES.map((table) => files[`${table}.sql`]),
+    BACKUP_TABLE_NAMES.map((table) => files[`${table}.sql`]),
   ).map((content) => decoder.decode(content));
 
   // Every generated table file ends its statements with semicolons, so no

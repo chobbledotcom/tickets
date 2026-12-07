@@ -1,7 +1,7 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { unzipSync, zipSync } from "fflate";
+import { zipSync } from "fflate";
 import {
   createBackupZip,
   PostResetError,
@@ -87,7 +87,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     });
   });
 
-  it("restores selections from a backup before the attribute link rename", async () => {
+  it("backs up and restores selections before the attribute link migration", async () => {
     const listing = await createTestListing({ name: "Old listing" });
     const {
       options: [easy, hard],
@@ -104,23 +104,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       ],
       "write",
     );
-    const files = unzipSync(await createBackupZip());
-    const encoder = new TextEncoder();
-    const manifest = JSON.parse(
-      new TextDecoder().decode(files["manifest.json"]),
-    );
-    const zip = zipSync({
-      ...files,
-      "listing_attribute_options.sql": encoder.encode(
-        await exportInSnapshot("listing_attribute_options"),
-      ),
-      "manifest.json": encoder.encode(
-        JSON.stringify({
-          ...manifest,
-          tables: { ...manifest.tables, listing_attribute_options: 2 },
-        }),
-      ),
-    });
+    const zip = await createBackupZip();
     await db.execute(sql`DROP TABLE listing_attribute_options`);
 
     await restoreFromZip(zip);
