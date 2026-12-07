@@ -52,7 +52,7 @@ import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
-import { AttendeeOverviewDashboard } from "#templates/admin/attendee-overview.tsx";
+import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.tsx";
 import {
   attendeeBanner,
   attendeeSummaryRows,
@@ -256,14 +256,13 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
       entity.existing,
       entity.bookedListings,
     );
-    return AttendeeOverviewDashboard({
+    return AttendeeOverviewRecordSheet({
       activity: data.activity,
       activityTabHref: ctx.tabHref("activity"),
       atBooking: data.atBooking,
       attendee: entity.attendee,
       bookings,
       contactRecords: data.contactRecords,
-      invoices: entity.invoices,
       isOwner: isOwnerRole(ctx.session.adminLevel),
       lineAnswers: data.lineAnswers,
       paymentRefresh: paymentRefreshControl(

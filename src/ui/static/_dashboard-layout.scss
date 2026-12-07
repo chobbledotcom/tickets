@@ -249,10 +249,30 @@
   }
 }
 
-.entity-page .attendee-dashboard {
+.entity-page .attendee-record {
+  align-items: start;
+  display: grid;
+  gap: var(--space-m);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 960px) {
+  .entity-page .attendee-record {
+    grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+  }
+}
+
+.attendee-record-rail,
+.attendee-record-document {
   display: flex;
   flex-direction: column;
   gap: var(--space-m);
+  min-width: 0;
+}
+
+.attendee-record-identity h2 {
+  font-size: 1.25rem;
+  margin: 0;
 }
 
 /* Dark theme adjustments for surface contrast and muted label legibility */

@@ -59,12 +59,14 @@ describeWithEnv(
       const restore = recordQueries(seen);
       const html = await overviewHtmlFor(current.id).finally(restore);
 
-      // Rendered dashboard carries the bare attendee name, stat strip, grid,
-      // bookings, previous bookings, and recent activity.
+      // Rendered record sheet carries the bare attendee name, the pinned
+      // detail rail, the reading column, bookings, previous bookings, and
+      // recent activity.
       expectIncludesAll(html, [
         "<h1>Alex Current</h1>",
-        'class="stat-strip"',
-        'class="dashboard-grid dashboard-grid--asymmetric"',
+        'class="attendee-record"',
+        'class="attendee-record-rail"',
+        'class="attendee-record-document"',
         "Autumn Retreat",
         "Previous bookings",
         `/admin/attendees/${previous.id}`,
