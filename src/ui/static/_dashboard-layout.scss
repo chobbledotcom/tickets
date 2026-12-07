@@ -93,6 +93,10 @@
   display: flex;
   gap: var(--space-s);
   justify-content: space-between;
+  /* The page-level `header` rule centers and caps width for page headers.
+     A panel header is a section title, so it stays flush and full width. */
+  margin: 0;
+  max-width: none;
   padding: 0.6rem 1rem;
 
   h3 {
