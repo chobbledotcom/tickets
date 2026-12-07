@@ -9,7 +9,7 @@ import { orResponse, withHeaders } from "#routes/response.ts";
 import type { BookingResult } from "#shared/booking.ts";
 import { fieldName } from "#shared/column-names.ts";
 import { FormParams } from "#shared/form-data.ts";
-import type { KindAnswers } from "#shared/fp-bind.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
 import { isRecord, type ListingWithCount } from "#types";
@@ -46,7 +46,7 @@ const BOOKING_RESPONSES: KindAnswers<BookingResult, Response> = {
 
 /** The public booking JSON response for a placed booking. */
 export const bookingResultResponse = (result: BookingResult): Response =>
-  BOOKING_RESPONSES[result.kind](result as never);
+  dispatchKind(BOOKING_RESPONSES, result.kind, result);
 
 /** Read a JSON booking body through its kind's schema. A refused key answers
  * a 400 with the refusal's message. An explicit 0 quantity is refused: the

@@ -252,29 +252,13 @@ export const buildNavModel = (
   const leafNode = (item: SitePageItem, active: boolean): NavNode | null => {
     const key = sitePageItemTargets.key(targetOfPageItem(item));
     const t = targets.get(key);
-    return t
-      ? {
-          active,
-          children: [],
-          href: t.href,
-          key,
-          label: t.label,
-          live: t.live,
-        }
-      : null;
+    return t ? { active, href: t.href, label: t.label, live: t.live } : null;
   };
 
   const pageNode = (id: number, active: boolean): NavNode | null => {
     const row = forest.byId.get(id);
     return row
-      ? {
-          active,
-          children: [],
-          href: `/page/${row.slug}`,
-          key: pageKey(id),
-          label: row.name,
-          live: true,
-        }
+      ? { active, href: `/page/${row.slug}`, label: row.name, live: true }
       : null;
   };
 
@@ -309,7 +293,6 @@ export const buildNavModel = (
   }));
 
   return {
-    activeRootId,
     // A page current's own items are the deepest level's nodes (N7); a leaf
     // current's deepest level lists its siblings, which are not children.
     currentChildren:

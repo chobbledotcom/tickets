@@ -33,11 +33,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const KEPT_MS = 5 * DAY_MS;
 
 describeWithEnv("pruning checkout bundles", { db: true }, () => {
-  it("keeps the order through the longest Stripe retry window and a day of margin, then prunes it", async () => {
-    using clock = new FakeTime();
-    const token = await sealCheckoutBundle(ORDER);
-
-    clock.tick(KEPT_MS);
+  const expectKeptUntilPruned = async (
+    clock: FakeTime,
+    token: string,
+    keptMs: number,
+  ) => {
+    clock.tick(keptMs);
     await runDatabasePruning();
     expect(await openCheckoutBundle(token)).toEqual({
       record: ORDER,
@@ -46,8 +47,13 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
 
     clock.tick(1);
     await runDatabasePruning();
-
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
+  };
+
+  it("keeps the order through the longest Stripe retry window and a day of margin, then prunes it", async () => {
+    using clock = new FakeTime();
+    const token = await sealCheckoutBundle(ORDER);
+    await expectKeptUntilPruned(clock, token, KEPT_MS);
   });
 
   it("keeps a Square order through retries measured from the created link", async () => {
@@ -55,17 +61,7 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     const token = await sealCheckoutBundle(ORDER);
     clock.tick(1_000);
     await linkCheckoutBundleToSession(token, "square-order");
-
-    clock.tick(183 * DAY_MS);
-    await runDatabasePruning();
-    expect(await openCheckoutBundle(token)).toEqual({
-      record: ORDER,
-      status: "opened",
-    });
-
-    clock.tick(1);
-    await runDatabasePruning();
-    expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
+    await expectKeptUntilPruned(clock, token, 183 * DAY_MS);
   });
 
   it("resumes a subscription refund after scheduled cleanup takes the order", async () => {

@@ -26,7 +26,12 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { type Column, declaredTables, plainIndex } from "./types.ts";
+import {
+  type Column,
+  declaredTables,
+  plainIndex,
+  uniqueIndex,
+} from "./types.ts";
 
 /** The plan Stripe reported at subscription time, with the VAT inside each
  * payment. A later listing edit never changes it. */
@@ -93,11 +98,7 @@ export const attendeeTables = declaredTables([
           name: "idx_attendees_pending_flags",
           where: sql`email_pending > 0 OR webhooks_pending > 0`,
         },
-        {
-          columns: ["ticket_token_index"],
-          name: "idx_attendees_ticket_token_index",
-          unique: true,
-        },
+        uniqueIndex("idx_attendees_ticket_token_index", "ticket_token_index"),
         plainIndex("idx_attendees_status_id", "status_id"),
         plainIndex("idx_attendees_phone_index", "phone_index"),
       ],
@@ -221,11 +222,7 @@ export const attendeeTables = declaredTables([
         ...statefulColumns,
       ],
       indexes: [
-        {
-          columns: ["attendee_id"],
-          name: "idx_checkout_stages_attendee_id",
-          unique: true,
-        },
+        uniqueIndex("idx_checkout_stages_attendee_id", "attendee_id"),
         plainIndex(
           "idx_checkout_stages_state_created_at",
           "state",
@@ -308,11 +305,11 @@ export const attendeeTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        {
-          columns: ["operation_id", "token_hash"],
-          name: "idx_processed_scan_operations_delivery",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_processed_scan_operations_delivery",
+          "operation_id",
+          "token_hash",
+        ),
       ],
     },
   ],

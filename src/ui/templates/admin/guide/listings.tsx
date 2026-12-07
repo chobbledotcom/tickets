@@ -38,6 +38,7 @@ export const listingsSections = (): GuideSection[] => [
       "bookable_alone",
       "what_are_listing_defaults",
       "listing_page_tabs",
+      "choose_listing_attributes",
       "listing_date_and_location",
       "max_tickets_per_purchase",
       faqWith("allow_pay_more", { minDifference: formatCurrency(100) }),

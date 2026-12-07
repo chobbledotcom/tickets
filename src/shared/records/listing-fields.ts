@@ -128,8 +128,7 @@ export interface ListingInput
   /** The attachment pair, which the upload routes write. */
   attachmentName?: string | undefined;
   attachmentUrl?: string | undefined;
-  /** Transient selected attribute option ids. The listing_attribute_options
-   * table stores them. */
+  /** The options that a write selects for a listing. */
   attributeOptionIds?: number[] | undefined;
   /** Category links the page form submits. An absent set leaves the stored
    * links untouched. */

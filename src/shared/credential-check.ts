@@ -11,6 +11,12 @@ export type CredentialCheck = {
   mode?: string;
 };
 
+/** What a provider connection-test endpoint returns for display in settings. */
+export interface ConnectionAnswer {
+  readonly lines: readonly string[];
+  readonly ok: boolean;
+}
+
 /** The check that a refused provider call leaves: the error in plain words,
  * and no valid credential. Every provider's connection test reports a refusal
  * this way. */

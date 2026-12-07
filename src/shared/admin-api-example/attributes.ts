@@ -26,6 +26,7 @@ const ADMIN_API_EXAMPLE_ATTRIBUTE = {
     { attribute_id: 6, id: 11, sort_order: 0, text: "Easy" },
     { attribute_id: 6, id: 12, sort_order: 1, text: "Hard" },
   ],
+  scope: "listing",
   sort_order: 2,
 };
 

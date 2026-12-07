@@ -31,6 +31,7 @@ const attributeWithOptions = (
   id,
   name,
   options: [{ attributeId: id, id: id * 10, sortOrder: 0, text: optionText }],
+  scope: "listing",
   sortOrder: 0,
 });
 

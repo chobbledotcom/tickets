@@ -1,3 +1,4 @@
+import type { AttributeScope } from "#db/attributes/target.ts";
 import {
   type AttributeOption,
   type AttributeWithOptions,
@@ -10,8 +11,9 @@ import { adminFormPost } from "#test-utils/session.ts";
 
 export const createTestAttribute = async (
   name = "Test attribute",
+  scope: AttributeScope = "listing",
 ): Promise<AttributeWithOptions> => {
-  const attribute = await records.attributes.insert({ name });
+  const attribute = await records.attributes.insert({ name, scope });
   await attributesOrder.append({ key: attribute.id });
   return { ...attribute, options: [] };
 };

@@ -1,38 +1,11 @@
 /** Direct tests for the local HTTP forwarder backing the shared tunnel. */
 
 import { Buffer } from "node:buffer";
-import {
-  createServer,
-  type RequestListener,
-  request,
-  type Server,
-} from "node:http";
-import type { AddressInfo } from "node:net";
+import { request } from "node:http";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { startTunnelProxy } from "#e2e/tunnel-proxy.ts";
-
-interface Backend {
-  close: () => Promise<void>;
-  port: number;
-}
-
-/** Boot a tiny loopback HTTP backend for one test scope. */
-const startBackend = (handler: RequestListener): Promise<Backend> =>
-  new Promise((resolve, reject) => {
-    const server: Server = createServer(handler);
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address() as AddressInfo;
-      resolve({
-        close: () =>
-          new Promise<void>((done) => {
-            server.close(() => done());
-          }),
-        port: address.port,
-      });
-    });
-  });
+import { startLoopbackServer } from "./loopback.ts";
 
 /** Send a raw HTTP request (preserving custom Host headers fetch forbids). */
 const sendRawHttp = (
@@ -97,7 +70,7 @@ describe("startTunnelProxy", () => {
   });
 
   it("forwards requests verbatim including Host, signature, raw body, redirects, and Set-Cookie", async () => {
-    const backend1 = await startBackend((req, res) => {
+    const backend1 = await startLoopbackServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => {
         // single-assignment-ignore: buffers incoming HTTP body chunks
@@ -120,7 +93,7 @@ describe("startTunnelProxy", () => {
         res.end("forwarded");
       });
     });
-    const backend2 = await startBackend((_req, res) => {
+    const backend2 = await startLoopbackServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("backend-2");
     });
@@ -189,7 +162,7 @@ describe("startTunnelProxy", () => {
   });
 
   it("returns 502 cleanly when the attached backend refuses connections", async () => {
-    const dead = await startBackend((_req, res) => res.end("gone"));
+    const dead = await startLoopbackServer((_req, res) => res.end("gone"));
     const deadPort = dead.port;
     await dead.close();
 

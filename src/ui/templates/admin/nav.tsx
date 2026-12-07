@@ -31,15 +31,11 @@ import {
   isReadOnlyWarning,
   isUpdateInProgress,
 } from "#shared/read-only-mode.ts";
+import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
-import {
-  type LeveledNavLevel,
-  type LeveledNavNode,
-  leveledNav,
-  nodeLis,
-} from "#templates/components/nav.tsx";
+import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import type { AdminLevel, AdminSession } from "#types";
 
 /** The route to resolve highlighting from, for either `NavActive` shape. */
@@ -153,7 +149,7 @@ const resolveSection = (
  * (the schema already omits links the viewer's role can't open), and `highlight`
  * marks the current route's link — the section's top-level link at the root
  * level, and the exact current sub-page (e.g. an "Add X") in its sub-nav. */
-const toNodes = (items: NavItem[], highlight: string): LeveledNavNode[] =>
+const toNodes = (items: NavItem[], highlight: string): NavNode[] =>
   items.map((item) => ({
     ...item,
     active: item.href === highlight,
@@ -172,7 +168,7 @@ const toNodes = (items: NavItem[], highlight: string): LeveledNavNode[] =>
 const sectionLevels = (
   sectionItems: Section | null,
   active: string,
-): LeveledNavLevel[] => {
+): NavLevel[] => {
   if (!sectionItems) return [];
   const subHighlight = active === sectionItems.topHref ? "" : active;
   // Never repeat the section's own landing link inside its sub-nav — the

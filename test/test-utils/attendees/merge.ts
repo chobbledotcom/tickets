@@ -6,6 +6,7 @@ import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { expectFlash } from "#test-utils/assertions.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -234,6 +235,21 @@ export const submitBookingDecision = async (
     [`booking${listing1.id}:null:0:0`]: bookingChoice,
   });
   return { listing1, response, target };
+};
+
+/** Submit a `take_source` booking merge decision and assert its redirect flash. */
+export const submitTakeSourceMerge = async (
+  targetId: number,
+  sourceToken: string,
+  listingId: number,
+  expectedFlash: string,
+  ok: boolean,
+): Promise<void> => {
+  const { response } = await submitMerge(targetId, sourceToken, {
+    [`booking${listingId}:null:0:0`]: "take_source",
+  });
+  expect(response.status).toBe(302);
+  expectFlash(response, expect.stringContaining(expectedFlash), ok);
 };
 
 /** Set up a merge pair with a one-answer question, assign the answer to only

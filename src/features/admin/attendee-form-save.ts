@@ -30,7 +30,7 @@ import {
   emailPendingForAdminLines,
 } from "#routes/admin/attendees-route-helpers.ts";
 import { redirect } from "#routes/response.ts";
-import { createdBookingEntries } from "#shared/booking.ts";
+import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
   apiCreateLedgerPoster,
   NO_RECEIPTS,

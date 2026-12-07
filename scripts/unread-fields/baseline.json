@@ -1,16 +1,4 @@
 {
-  "src/features/admin/attendee-form-validation.ts": [
-    {
-      "path": [
-        {
-          "name": "AttendeeFieldError"
-        }
-      ],
-      "fields": [
-        "field"
-      ]
-    }
-  ],
   "src/shared/catalog-transfer/schema.ts": [
     {
       "path": [
@@ -117,19 +105,6 @@
       ]
     }
   ],
-  "src/features/admin/settings-connection-lines.ts": [
-    {
-      "path": [
-        {
-          "name": "ConnectionAnswer"
-        }
-      ],
-      "fields": [
-        "lines",
-        "ok"
-      ]
-    }
-  ],
   "src/features/api/payment-processing/create.ts": [
     {
       "path": [
@@ -175,18 +150,6 @@
       ],
       "fields": [
         "attendee"
-      ]
-    }
-  ],
-  "src/features/auth.ts": [
-    {
-      "path": [
-        {
-          "name": "AuthSession"
-        }
-      ],
-      "fields": [
-        "settingsNagItems"
       ]
     }
   ],
@@ -764,7 +727,7 @@
       ]
     }
   ],
-  "src/shared/listing-attribute-filter.ts": [
+  "src/shared/attribute-filter.ts": [
     {
       "path": [
         {
@@ -1634,44 +1597,6 @@
       ],
       "fields": [
         "key"
-      ]
-    }
-  ],
-  "src/shared/site-pages/types.ts": [
-    {
-      "path": [
-        {
-          "name": "NavLevel"
-        }
-      ],
-      "fields": [
-        "label",
-        "nodes"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "NavModel"
-        }
-      ],
-      "fields": [
-        "activeRootId"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "NavNode"
-        }
-      ],
-      "fields": [
-        "active",
-        "children",
-        "href",
-        "key",
-        "label",
-        "live"
       ]
     }
   ],

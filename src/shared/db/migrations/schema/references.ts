@@ -36,6 +36,7 @@ export const REFERENCES = {
     string_id: "strings",
   },
   attendees: { status_id: "attendee_statuses" },
+  attribute_option_links: { option_id: "attribute_options" },
   attribute_options: { attribute_id: "attributes" },
   booking_tax_assessments: { attendee_id: "attendees" },
   built_sites: {
@@ -59,10 +60,6 @@ export const REFERENCES = {
     package_group_id: "groups",
     parent_listing_id: "listings",
     start_agent_id: "logistics_agents",
-  },
-  listing_attribute_options: {
-    listing_id: "listings",
-    option_id: "attribute_options",
   },
   listing_parents: {
     child_listing_id: "listings",

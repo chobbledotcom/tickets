@@ -1,7 +1,6 @@
 import {
   type AttributeOption,
   type AttributeWithOptions,
-  attributeOptionIdsIn,
   attributeOptionsOrder,
   attributesOrder,
   deleteAttributeOption,
@@ -9,6 +8,7 @@ import {
   getAttributeListingUse,
   getAttributeWithOptions,
   listingAttributeOptions,
+  splitOptionIds,
 } from "#db/attributes.ts";
 import { tables } from "#db/select/tables.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
@@ -19,7 +19,9 @@ import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { attributeRecord } from "#shared/records/attributes.ts";
+import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminAttributeDeletePage,
@@ -29,8 +31,8 @@ import {
   adminAttributesPage,
 } from "#templates/admin/attributes.tsx";
 import {
-  attributeNameForm,
   attributeOptionForm,
+  getAttributeForm,
 } from "#templates/fields/attribute.ts";
 import type { AdminSession } from "#types";
 import {
@@ -45,7 +47,7 @@ import {
 
 const pages = recordPages(attributeRecord, {
   createErrorPath: "/admin/attributes",
-  form: attributeNameForm,
+  form: getAttributeForm(),
   identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
   renderEditError: (id, session, form, error) =>
@@ -60,7 +62,12 @@ const pages = recordPages(attributeRecord, {
     ),
   renderList: (rows, session) =>
     adminAttributesPage(rows, session, getFlash().error),
-  toInput: ({ name }) => ({ name }),
+  toInput: (values, form) =>
+    formFieldsInput(
+      ATTRIBUTE_FIELDS,
+      values,
+      new Set([...form.keys()].filter((key) => form.getString(key) !== "")),
+    ),
 });
 
 /** The listing usage both detail pages show: which listings selected each of
@@ -149,9 +156,9 @@ const handleListingAttributesPost = createListingChoicePost({
   label: "Attributes",
   noun: "option",
   pattern: "/admin/listing/:id/attributes",
-  readIds: async (form, fieldName) =>
-    attributeOptionIdsIn(await form.getNumberArray(fieldName)),
-  saveIds: listingAttributeOptions.setIds,
+  saveIds: listingAttributeOptions.setIdsTx,
+  selectIds: async (tx, ids) =>
+    (await splitOptionIds(tx, "listing", ids)).selectable,
   tab: "attributes",
 });
 

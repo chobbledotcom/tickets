@@ -18,24 +18,35 @@ import { featureSetting, useSetting } from "#test-utils/settings.ts";
 describeWithEnv("Admin API - External link search", { db: true }, () => {
   useSetting(featureSetting("externalSources"));
 
+  const seedTwoSourcesOnListing = async (
+    firstExternalId: string,
+    secondExternalId: string,
+  ) => {
+    const first = await createSource();
+    const second = await createSource({
+      name: "Imports",
+      url_pattern: "https://imports.example/{external_id}",
+    });
+    const listing = await addListing();
+    await createLink(Number(first.source.id), {
+      external_id: firstExternalId,
+      link_id: listing.id,
+      link_type: "listing",
+    });
+    await createLink(Number(second.source.id), {
+      external_id: secondExternalId,
+      link_id: listing.id,
+      link_type: "listing",
+    });
+    return { first, listing, second };
+  };
+
   describe("GET /api/admin/external-sources/links", () => {
     it("lists one record's links from every source", async () => {
-      const first = await createSource();
-      const second = await createSource({
-        name: "Imports",
-        url_pattern: "https://imports.example/{external_id}",
-      });
-      const listing = await addListing();
-      await createLink(Number(first.source.id), {
-        external_id: "INV-1",
-        link_id: listing.id,
-        link_type: "listing",
-      });
-      await createLink(Number(second.source.id), {
-        external_id: "IMP-1",
-        link_id: listing.id,
-        link_type: "listing",
-      });
+      const { first, listing, second } = await seedTwoSourcesOnListing(
+        "INV-1",
+        "IMP-1",
+      );
 
       await assertJson(
         apiRequest(
@@ -70,22 +81,10 @@ describeWithEnv("Admin API - External link search", { db: true }, () => {
 
   describe("GET /api/admin/external-sources/lookup", () => {
     it("finds the record an external id names in every source", async () => {
-      const first = await createSource();
-      const second = await createSource({
-        name: "Imports",
-        url_pattern: "https://imports.example/{external_id}",
-      });
-      const listing = await addListing();
-      await createLink(Number(first.source.id), {
-        external_id: "SHARED-1",
-        link_id: listing.id,
-        link_type: "listing",
-      });
-      await createLink(Number(second.source.id), {
-        external_id: "SHARED-1",
-        link_id: listing.id,
-        link_type: "listing",
-      });
+      const { first, listing } = await seedTwoSourcesOnListing(
+        "SHARED-1",
+        "SHARED-1",
+      );
 
       await assertJson(
         apiRequest("/api/admin/external-sources/lookup?external_id=SHARED-1"),

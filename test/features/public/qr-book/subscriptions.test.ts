@@ -18,23 +18,28 @@ import {
 import { scanRequest } from "./helpers.ts";
 
 describeWithEnv("subscription QR checkout", { db: true }, () => {
+  const seedMonthlyListing = async () => {
+    await setupStripe();
+    await enableFeature("subscriptions");
+    const listing = await createTestListing({
+      fields: "",
+      maxAttendees: 10,
+      unitPrice: 1000,
+    });
+    await updateListing(listing.id, {
+      recurringInterval: "month",
+      recurringPrice: 500,
+    });
+    return listing;
+  };
+
   for (const value of [0, 1000]) {
     it(
       value === 0
         ? "refuses a signed zero subscription value before contacting Stripe"
         : "starts a nonzero subscription QR checkout through the real provider",
       async () => {
-        await setupStripe();
-        await enableFeature("subscriptions");
-        const listing = await createTestListing({
-          fields: "",
-          maxAttendees: 10,
-          unitPrice: 1000,
-        });
-        await updateListing(listing.id, {
-          recurringInterval: "month",
-          recurringPrice: 500,
-        });
+        const listing = await seedMonthlyListing();
         const client = await stripeClient();
         using create = stub(client.checkout.sessions, "create", () =>
           Promise.resolve(stripeCheckoutSession()),
@@ -72,17 +77,7 @@ describeWithEnv("subscription QR checkout", { db: true }, () => {
   }
 
   it("refuses a subscription QR checkout on a site that pays through SumUp", async () => {
-    await setupStripe();
-    await enableFeature("subscriptions");
-    const listing = await createTestListing({
-      fields: "",
-      maxAttendees: 10,
-      unitPrice: 1000,
-    });
-    await updateListing(listing.id, {
-      recurringInterval: "month",
-      recurringPrice: 500,
-    });
+    const listing = await seedMonthlyListing();
     await setupSumUp();
     const response = await scanRequest(listing, { name: "Ada", value: 1000 });
 

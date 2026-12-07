@@ -82,12 +82,6 @@
     "participle": 1,
     "wordy": 1
   },
-  "src/features/public/free-reservation.ts": {
-    "banned-modal": 1,
-    "long-sentence": 7,
-    "contraction": 1,
-    "semicolon": 2
-  },
   "src/features/public/groups.ts": {
     "long-sentence": 5
   },
@@ -653,7 +647,7 @@
   "src/shared/db/migrations/schema/tables-questions.ts": {
     "banned-modal": 1,
     "long-sentence": 4,
-    "semicolon": 2,
+    "semicolon": 1,
     "wordy": 1
   },
   "src/shared/db/modifier-resolve.ts": {
@@ -1652,8 +1646,8 @@
     "wordy": 1
   },
   "src/ui/templates/components/nav.tsx": {
-    "semicolon": 4,
     "contraction": 1,
+    "semicolon": 2,
     "long-sentence": 2
   },
   "src/ui/templates/components/phone-links.tsx": {

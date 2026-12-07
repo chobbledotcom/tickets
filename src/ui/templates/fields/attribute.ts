@@ -1,13 +1,11 @@
 // effects: pure
-/** Attribute editor form fields (name and option text). */
+/** Attribute editor forms: the attribute fields, and the option text. */
 
 import { defineTextForm } from "#shared/forms/definition.ts";
+import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
+import { fieldsForm } from "#templates/fields/record-fields.ts";
 
-export const attributeNameForm = defineTextForm(
-  "Attribute name",
-  "name",
-  "e.g. Difficulty",
-);
+export const getAttributeForm = fieldsForm(ATTRIBUTE_FIELDS);
 
 export const attributeOptionForm = defineTextForm(
   "Option text",

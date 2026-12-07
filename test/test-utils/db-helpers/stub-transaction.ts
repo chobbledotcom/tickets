@@ -1,6 +1,7 @@
 import type { Transaction } from "@libsql/client";
 import { type Stub, stub } from "@std/testing/mock";
-import { getDb } from "#db/client.ts";
+import { execute, getDb } from "#db/client.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import type {
   StatementClient,
   StatementTransaction,
@@ -31,3 +32,13 @@ export const stubTransaction = (
  */
 export const transactionStub = (members: Partial<Transaction>): Transaction =>
   members as Transaction;
+
+/** Commit a competing write before the request opens its transaction. */
+export const writeBeforeTransaction = (statement: SqlStatement) => {
+  const client = getDb();
+  const begin = client.transaction.bind(client);
+  return stub(client, "transaction", async (mode) => {
+    await execute(statement);
+    return begin(mode);
+  });
+};

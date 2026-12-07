@@ -28,22 +28,20 @@ import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type AdminLevel,
+  type AdminSession,
   ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
   isStaffRole,
-  type NagItem,
   SITE_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
-export type AuthSession = {
+export type AuthSession = AdminSession & {
   token: string;
   wrappedDataKey: WrappedKey | null;
   userId: number;
-  adminLevel: AdminLevel;
-  settingsNagItems?: readonly NagItem[];
 };
 
 /** How the request was authenticated. */

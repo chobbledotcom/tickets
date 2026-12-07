@@ -6,20 +6,26 @@ import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import { sqlText } from "#test-utils/sql-text.ts";
 
-/** Run `around` in place of each check that row `id` of `table` is there.
- *  `check` runs the real read. Every other statement runs as it is. */
+/** Replace a database read at a specific point without changing the writer. */
+export const aroundDbRead = (
+  matches: (statement: string) => boolean,
+  around: (read: () => Promise<ResultSet>) => Promise<ResultSet>,
+) => {
+  const db = getDb();
+  const realExecute = db.execute.bind(db);
+  return stub(db, "execute", (statement) => {
+    const run = () => realExecute(statement);
+    return matches(statement.sql) ? around(run) : run();
+  });
+};
+
+/** Run `around` in place of each check that the row exists. */
 export const aroundRowCheck = <Name extends TableWithId>(
   table: TableHandle<Name>,
   id: number,
   around: (check: () => Promise<ResultSet>) => Promise<ResultSet>,
 ) => {
   const rowCheck = recordsOf(table).byId(id).probe().sql;
-  const db = getDb();
-  const realExecute = db.execute.bind(db);
-  return stub(db, "execute", (...args) => {
-    const run = () => realExecute(...(args as Parameters<typeof realExecute>));
-    return sqlText(args[0]) === rowCheck ? around(run) : run();
-  });
+  return aroundDbRead((statement) => statement === rowCheck, around);
 };

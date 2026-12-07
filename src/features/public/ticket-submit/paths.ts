@@ -10,7 +10,6 @@ import type { PlacedOrder } from "#booking/place-order.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { requirePublicDefaultStatus } from "#db/attendee-statuses.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { createFreeReservation } from "#routes/public/free-reservation.ts";
 import {
   type AnswerInfo,
   type extractContact,
@@ -33,7 +32,8 @@ import {
 } from "#shared/checkout-pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
-import type { KindAnswers } from "#shared/fp-bind.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
+import { createFreeReservation } from "#shared/free-reservation.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 
@@ -229,4 +229,4 @@ export const ticketPlacementResponse = (
   pages: PlacementPages,
   placement: TicketPlacement,
 ): Response | Promise<Response> =>
-  ticketPlacementResponses(pages)[placement.kind](placement as never);
+  dispatchKind(ticketPlacementResponses(pages), placement.kind, placement);

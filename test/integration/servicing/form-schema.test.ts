@@ -173,9 +173,7 @@ describe("servicing §0 — servicing form validation requires a name (reuses va
       new Map(),
     );
     const error = validateAttendeeBlock(blank);
-    expect(error).not.toBeNull();
-    expect(error?.field).toBe("name");
-    expect(error?.message).toBe(t("error.name_required"));
+    expect(error).toBe(t("error.name_required"));
   });
 
   it("a name with no email is valid (proves name-only is acceptable)", () => {

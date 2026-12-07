@@ -179,6 +179,14 @@ export type AnswerRowIdentity = AnswerRowDate & {
 /** A free-text answer for one ticket of one booking line. */
 export type LineTextAnswer = TextAnswer & LineTicket & AnswerRowDate;
 
+/** Both per-listing maps a submission's answers reduce to, each keyed by
+ * `String(listingId)`, and the answers for each line, each with its slot. */
+export type ListingAnswerMaps = {
+  answerIds: Record<string, number[]>;
+  lineTextAnswers: LineTextAnswer[];
+  textAnswers: Record<string, TextAnswer[]>;
+};
+
 /** One booking's chosen answers and free text, not attached to a line. */
 export type BookingAnswers = {
   answerIds: number[];

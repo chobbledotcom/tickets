@@ -7,16 +7,12 @@ import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import type { NavItem } from "#shared/nav-item.ts";
-import type { NavModel } from "#shared/site-pages/types.ts";
+import type { NavModel, NavNode } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
   type LabelledAmountProps,
 } from "#templates/components/labelled-amount.tsx";
-import {
-  type LeveledNavNode,
-  leveledNav,
-  nodeLis,
-} from "#templates/components/nav.tsx";
+import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { Group, Image, ItemImageColumns } from "#types";
 
@@ -65,7 +61,7 @@ const rootItems = (
     pages,
     showListings,
   }: PublicNavProps,
-  nested: (node: LeveledNavNode) => JSX.Element | null,
+  nested: (node: NavNode) => JSX.Element | null,
 ): JSX.Element[] => [
   <li>
     <a href="/">{t("nav.public.home")}</a>

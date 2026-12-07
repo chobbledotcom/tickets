@@ -22,7 +22,7 @@ import {
   wholeNumberStartingAtNull,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables, plainIndex } from "./types.ts";
+import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
 /* jscpd:ignore-start -- static table data, not code */
 const reviewsTable = [
@@ -46,13 +46,7 @@ const reviewsTable = [
       ["url", textOrNull],
       ["url_index", textOrNull],
     ],
-    indexes: [
-      {
-        columns: ["url_index"],
-        name: "idx_reviews_url_index",
-        unique: true,
-      },
-    ],
+    indexes: [uniqueIndex("idx_reviews_url_index", "url_index")],
   },
 ] as const;
 /* jscpd:ignore-end */
@@ -70,11 +64,12 @@ const reviewUsesTable = [
         columns: ["item_type", "item_id"],
         name: "idx_review_uses_item",
       },
-      {
-        columns: ["review_id", "item_type", "item_id"],
-        name: "idx_review_uses_unique",
-        unique: true,
-      },
+      uniqueIndex(
+        "idx_review_uses_unique",
+        "review_id",
+        "item_type",
+        "item_id",
+      ),
     ],
   },
 ] as const;
@@ -194,11 +189,7 @@ export const contentTables = declaredTables([
       ],
       indexes: [
         // Idempotency: one row per opaque reference (the ON CONFLICT target).
-        {
-          columns: ["reference"],
-          name: "idx_transfers_reference",
-          unique: true,
-        },
+        uniqueIndex("idx_transfers_reference", "reference"),
         // Balance projections scan by account.
         plainIndex("idx_transfers_source", "source_type", "source_id"),
         plainIndex("idx_transfers_dest", "dest_type", "dest_id"),
@@ -208,11 +199,7 @@ export const contentTables = declaredTables([
         plainIndex("idx_transfers_event_group", "event_group"),
         // At most one void per original: a non-NULL reverses_id is unique
         // (SQLite treats NULLs as distinct, so ordinary transfers are free).
-        {
-          columns: ["reverses_id"],
-          name: "idx_transfers_reverses_id",
-          unique: true,
-        },
+        uniqueIndex("idx_transfers_reverses_id", "reverses_id"),
         // The per-order refunded projection scans by the reversed order.
         plainIndex("idx_transfers_reverses_group", "reverses_group"),
       ],
@@ -240,11 +227,7 @@ export const contentTables = declaredTables([
       ],
       indexes: [
         plainIndex("idx_service_costs_servicing", "servicing_attendee_id"),
-        {
-          columns: ["transfer_id"],
-          name: "idx_service_costs_transfer",
-          unique: true,
-        },
+        uniqueIndex("idx_service_costs_transfer", "transfer_id"),
       ],
     },
   ],
@@ -263,13 +246,7 @@ export const contentTables = declaredTables([
         sortOrderColumn,
         ["hidden", wholeNumberStartingAtZero],
       ],
-      indexes: [
-        {
-          columns: ["slug_index"],
-          name: "idx_site_pages_slug_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_site_pages_slug_index", "slug_index")],
     },
   ],
 
@@ -293,11 +270,7 @@ export const contentTables = declaredTables([
       ],
       indexes: [
         plainIndex("idx_news_posts_created", "created"),
-        {
-          columns: ["slug_index"],
-          name: "idx_news_posts_slug_index",
-          unique: true,
-        },
+        uniqueIndex("idx_news_posts_slug_index", "slug_index"),
       ],
     },
   ],
@@ -314,11 +287,12 @@ export const contentTables = declaredTables([
       columns: [["page_id", wholeNumber], ...itemLinkColumns],
       indexes: [
         plainIndex("idx_site_page_items_page", "page_id", "sort_order"),
-        {
-          columns: ["page_id", "item_type", "item_id"],
-          name: "idx_site_page_items_key",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_site_page_items_key",
+          "page_id",
+          "item_type",
+          "item_id",
+        ),
         plainIndex("idx_site_page_items_child_page", "item_type", "item_id"),
       ],
     },
@@ -339,11 +313,7 @@ export const contentTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        {
-          columns: ["search_index"],
-          name: "idx_address_cache_search_index",
-          unique: true,
-        },
+        uniqueIndex("idx_address_cache_search_index", "search_index"),
         plainIndex("idx_address_cache_created", "created"),
       ],
     },

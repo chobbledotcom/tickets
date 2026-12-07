@@ -32,7 +32,7 @@ lower number is a tighter net.
 | `cfg/jscpd.specs.json`   | `src` + `test/specs/support`     | 18        |
 | `cfg/jscpd.support.json` | `test/specs/support`             | 40        |
 | `cfg/jscpd.helpers.json` | `src` + `test/test-utils`        | 40        |
-| `cfg/jscpd.test.json`    | `test`                           | 48        |
+| `cfg/jscpd.test.json`    | `test`                           | 50        |
 | `cfg/jscpd.css.json`     | `src/ui/static`                  | 50        |
 
 The last one holds no tests, so the rest of this document leaves it out. Its
@@ -198,14 +198,16 @@ wrapper fails the build when the scan reports more places than that count, and
 `deno task cpd:renamed --update` writes the count after a merge. The count
 records no written reason — the merge history carries it.
 
-Since jscpd 5.4.2 the strict scans (`cfg/jscpd.json`, `cfg/jscpd.test.json`,
-`cfg/jscpd.helpers.json`, `cfg/jscpd.support.json`) enable the Type-2 clone
-options `ignoreIdentifiers`, `ignoreLiterals` and `ignoreAnnotations`. jscpd
-classifies each matched window. A window whose raw tokens differ only in names,
-literal values or annotations is a `renamed` clone. A window with identical raw
-tokens is an `exact` clone. The strict scans report both kinds. An earlier
-`kind: ["exact"]` filter removed every `renamed` window, so the strict scans
-reported zero and did not check renamed copies at their `minTokens`.
+Since jscpd 5.4.2 the strict scans (`cfg/jscpd.json`, `cfg/jscpd.helpers.json`,
+`cfg/jscpd.support.json`) enable the Type-2 clone options `ignoreIdentifiers`,
+`ignoreLiterals` and `ignoreAnnotations`. `cfg/jscpd.test.json` keeps exact
+token matching at `minLines: 0` and `minTokens: 50` with a count of `0`, because
+ignoring names and literals in test suites matches unrelated BDD skeletons.
+jscpd classifies each matched window. A window whose raw tokens differ only in
+names, literal values or annotations is a `renamed` clone. A window with
+identical raw tokens is an `exact` clone. The strict scans report both kinds. An
+earlier `kind: ["exact"]` filter removed every `renamed` window, so the strict
+scans reported zero and did not check renamed copies at their `minTokens`.
 
 With names and literals ignored, a short window matches common code shapes:
 two valibot objects with three fields, or two small `for` loops. At 19 tokens

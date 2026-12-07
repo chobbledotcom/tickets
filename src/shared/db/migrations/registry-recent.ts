@@ -192,6 +192,12 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-05_backfill_answers_at_booking",
     () => import("./2026-12-05_backfill_answers_at_booking.ts"),
   ),
+  // An attribute names the kinds of record that it is offered to. Any kind of
+  // record can select an option.
+  entry(
+    "2026-12-07_attribute_option_links",
+    () => import("./2026-12-07_attribute_option_links.ts"),
+  ),
   // Categories and their ordered listing links.
   entry("2026-12-07_categories", () => import("./2026-12-07_categories.ts")),
 ];

@@ -79,20 +79,30 @@ describeWithEnv(
       storageTmp.dispose();
     });
 
+    const runSiteDeploy = async (
+      siteId: number,
+      uploadResult: Parameters<typeof stubBunnyDeploy>[0],
+    ) => {
+      await seedSiteBackup(SITE_DB_URL);
+      const { deploy, fetch, flag } = stubBunnyDeploy(uploadResult);
+      using _deploy = deploy;
+      using _fetch = fetch;
+      using _flag = flag;
+      const { response } = await withVirtualBackoff(() =>
+        adminFormPost(`/admin/built-sites/${siteId}/update`),
+      );
+      return { deploy, response };
+    };
+
     it("deploys the latest release to the site's own script", async () => {
       const site = await createTestBuiltSite({
         dbUrl: SITE_DB_URL,
         hostingId: "8500",
         name: "Update Me",
       });
-      await seedSiteBackup(SITE_DB_URL);
-      const { deploy, fetch, flag } = stubBunnyDeploy({ ok: true as const });
-      using _deploy = deploy;
-      using _fetch = fetch;
-      using _flag = flag;
-      const { response } = await withVirtualBackoff(() =>
-        adminFormPost(`/admin/built-sites/${site.id}/update`),
-      );
+      const { deploy, response } = await runSiteDeploy(site.id, {
+        ok: true as const,
+      });
       await expectFlashRedirect(
         `/admin/built-sites/${site.id}/update`,
         expect.stringContaining(
@@ -120,17 +130,10 @@ describeWithEnv(
         hostingId: "8501",
         name: "Deploy Fails",
       });
-      await seedSiteBackup(SITE_DB_URL);
-      const { deploy, fetch, flag } = stubBunnyDeploy({
+      const { response } = await runSiteDeploy(site.id, {
         error: "upload failed (500)",
         ok: false as const,
       });
-      using _deploy = deploy;
-      using _fetch = fetch;
-      using _flag = flag;
-      const { response } = await withVirtualBackoff(() =>
-        adminFormPost(`/admin/built-sites/${site.id}/update`),
-      );
       await expectFlashRedirect(
         `/admin/built-sites/${site.id}/update`,
         expect.stringContaining("Update failed"),

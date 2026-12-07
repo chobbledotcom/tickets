@@ -12,6 +12,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  */
 
 import { logActivity } from "#db/activity-log.ts";
+import { listingAttributeOptions } from "#db/attributes.ts";
 import { executeBatch, withTransaction } from "#db/client.ts";
 import { cloneGroupMembershipStatement } from "#db/groups/statements.ts";
 import { groupListings } from "#db/groups/table.ts";
@@ -35,7 +36,6 @@ import {
 } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
 import { groupFormPost } from "#routes/admin/group-form-post.ts";
@@ -365,14 +365,11 @@ const handleDuplicateGroupPost = groupFormPost(
       ),
     ]);
     await executeBatch(
-      cloneInputs.map(
-        ({
+      cloneInputs.map(({ sourceId }) =>
+        listingAttributeOptions.copyLinksStatement(
           sourceId,
-        }) => sql`INSERT INTO listing_attribute_options (listing_id, option_id)
-            SELECT ${requiredMapValue(
-              idMap,
-              sourceId,
-            )}, option_id FROM listing_attribute_options WHERE listing_id = ${sourceId}`,
+          requiredMapValue(idMap, sourceId),
+        ),
       ),
     );
 
