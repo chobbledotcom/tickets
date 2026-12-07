@@ -57,9 +57,18 @@ describe("dashboard layout primitives", () => {
       assert(!plain.includes("panel-footer"));
       assert(!plain.includes("panel-body--flush"));
 
+      const withoutHref = String(
+        Panel({
+          action: { label: "View all" },
+          children: <p>Body</p>,
+          title: "Overview",
+        }),
+      );
+      assert(!withoutHref.includes("panel-action"));
+
       const full = String(
         Panel({
-          action: <a href="/all">View all</a>,
+          action: { href: "/all", label: "View all" },
           children: (
             <table>
               <tr>

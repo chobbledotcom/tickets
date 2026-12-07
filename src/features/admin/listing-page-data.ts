@@ -193,26 +193,36 @@ const noteAuthorNames = async (
  *  individual attendee rows are never loaded or decrypted here (see
  *  {@link getListingOverviewStats}). */
 export const loadListingOverviewPanel = async (
-  { listing, publicPage }: LoadedListing,
+  loaded: LoadedListing,
   canViewLedger = false,
 ): Promise<JSX.Element> => {
+  const { listing, publicPage } = loaded;
   // Housekeeping the old detail view ran on every load: clear reservations
   // whose payment window lapsed, concurrently with the page's own reads.
-  const [stats, recalc, moneyTotals, groupContext, systemNotes, questionData] =
-    await Promise.all([
-      getListingOverviewStats(listing),
-      getListingAggregateRecalculation(listing),
-      listingMoneyTotals(emptyRange, [listing.id]),
-      // The Overview tab shows whole-listing totals (no date picker), so the
-      // group cap is the all-dates figure.
-      loadGroupContext(listing, null),
-      loadNotesForListing(listing.id, requireRequestPrivateKey),
-      loadOverviewQuestionData(listing.id),
-      deleteAllStaleReservations(),
-    ]);
+  const [
+    activity,
+    stats,
+    recalc,
+    moneyTotals,
+    groupContext,
+    systemNotes,
+    questionData,
+  ] = await Promise.all([
+    loadListingActivityPreview(loaded),
+    getListingOverviewStats(listing),
+    getListingAggregateRecalculation(listing),
+    listingMoneyTotals(emptyRange, [listing.id]),
+    // The Overview tab shows whole-listing totals (no date picker), so the
+    // group cap is the all-dates figure.
+    loadGroupContext(listing, null),
+    loadNotesForListing(listing.id, requireRequestPrivateKey),
+    loadOverviewQuestionData(listing.id),
+    deleteAllStaleReservations(),
+  ]);
   const noteNames = await noteAuthorNames(systemNotes);
   await addNoteImageUrls(systemNotes);
   return ListingOverviewPanel({
+    activity,
     aggregateRecalculation: recalc,
     allowedDomain: getEffectiveDomain(),
     groupContext,

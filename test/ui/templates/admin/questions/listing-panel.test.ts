@@ -121,6 +121,6 @@ describe("adminListingPage with questionData", () => {
         stats: overviewStatsFromAttendees(listing, []),
       }),
     );
-    expectIncludesAll(html, ["<th>Size?</th>", "S (0)"]);
+    expectIncludesAll(html, ["<dt>Size?</dt>", "S (0)"]);
   });
 });

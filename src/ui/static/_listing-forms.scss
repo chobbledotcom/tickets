@@ -216,15 +216,6 @@ label.terms-agree {
   font-size: 1.05rem;
 }
 
-/* The money hint and its ledger button are one footer, not two sections. */
-.money-summary-footer {
-  @include stack-tight;
-}
-
-.money-summary-footer > p {
-  margin: 0;
-}
-
 .listing-advanced > summary {
   font-size: 1.05rem;
 }

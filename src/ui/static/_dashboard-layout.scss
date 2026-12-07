@@ -284,16 +284,18 @@
 
 .record-sheet-rail .panel {
   border: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 
 .record-sheet-rail .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-text-secondary);
-  padding: 0 0 1rem;
+  padding: 0 0 0.5rem;
 }
 
 .record-sheet-rail .panel-body {
-  padding: 1rem 0 0;
+  padding: 0.5rem 0 0;
 }
 
 .record-sheet-rail .kv-row {
@@ -375,6 +377,44 @@
   padding: 0;
 }
 
+.record-sheet-document .panel-footer {
+  padding: 0.75rem 1rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.record-sheet-document table tbody tr {
+  background: transparent;
+}
+
+.record-sheet-document table tbody th,
+.record-sheet-document table tbody td {
+  border-bottom: 1px solid var(--color-bg-secondary);
+}
+
+.record-sheet-document table tbody tr:last-child th,
+.record-sheet-document table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.record-sheet-document .listing-details-table th {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding-right: 1.5rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.record-sheet-document .listing-breakdown-table th {
+  font-weight: 400;
+  text-align: left;
+}
+
 .record-sheet-document .panel-body--flush table thead tr:first-child th,
 .record-sheet-document .panel-body--flush table tbody tr:first-child td,
 .record-sheet-document .panel-body--flush table tbody tr:first-child th {
@@ -428,7 +468,7 @@
     background: transparent;
   }
 
-  .record-sheet-activity table tbody tr {
+  .record-sheet-document table tbody tr {
     background: transparent;
   }
 

@@ -54,7 +54,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
         `/admin/listing/${listing.id}`,
         "Listing Date",
         "Monday 15 June 2026 at 14:00 UTC",
-        "<th>Location</th>",
+        "<dt>Location</dt>",
         "Village Hall",
       );
     });
@@ -63,7 +63,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       const { listing } = await setupListingAndLogin();
       const html = await assertAdminHtml(`/admin/listing/${listing.id}`);
       assert(!html.includes("Listing Date"));
-      assert(!html.includes("<th>Location</th>"));
+      assert(!html.includes("<dt>Location</dt>"));
     });
 
     it("admin edit page pre-fills date as split inputs", async () => {
