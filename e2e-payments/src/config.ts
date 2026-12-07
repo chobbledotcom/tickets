@@ -181,6 +181,26 @@ export const readConfig = (lookup: EnvLookup): HarnessConfig => {
 /** The config snapshot for this process, read once at module load. */
 export const config = readConfig(processEnv);
 
+/** External reverse-proxy tunnel settings (for example Caddy over Tailscale). */
+export interface ExternalTunnelConfig {
+  host: string;
+  port: number;
+  publicBaseUrl: string;
+}
+
+/** Read external proxy config when `E2E_PUBLIC_URL` is set, or null for quick tunnels. */
+export const externalTunnelConfig = (
+  lookup: EnvLookup = processEnv,
+): ExternalTunnelConfig | null => {
+  const rawUrl = envValue(lookup, "E2E_PUBLIC_URL");
+  if (!rawUrl) return null;
+  return {
+    host: envValue(lookup, "E2E_PROXY_HOST") ?? "0.0.0.0",
+    port: envNum(envValue(lookup, "E2E_PROXY_PORT"), 18_787),
+    publicBaseUrl: rawUrl.replace(/\/+$/, ""),
+  };
+};
+
 /** Whether a public tunnel is required for the given target. */
 export const needsTunnel = (
   target: Target,

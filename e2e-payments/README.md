@@ -154,7 +154,7 @@ src/
   targets.ts           exhaustive target→case selection + catalog handshake
   config.ts            env-driven config, required secrets, identity generation
   server.ts            boot/teardown the real Deno app server on a file DB
-  tunnel.ts            cloudflared quick tunnel (+ no-tunnel passthrough)
+  tunnel.ts            external proxy or cloudflared quick tunnel (+ no-tunnel passthrough)
   browser.ts           Chromium lifecycle + honest form/navigation helpers
   cleanup.ts           attemptEveryCleanup + cleanup error precedence
   db-fault.ts          scoped Money-transfer refusal (persistent trigger)

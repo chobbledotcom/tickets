@@ -53,6 +53,7 @@ workflows:
         - 'actions/upload-artifact@v4.6.2'
         - 'cachix/cachix-action@v16'
         - 'cachix/install-nix-action@v31.11.1'
+        - 'tailscale/github-action@v4.4.0'
     '.github/workflows/preview.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
@@ -160,3 +161,8 @@ dependencies:
         commit: 'sha1-5fa2e3a4fdd40e3e7098645a0b8df08624352e5e'
         owner_id: 2278164
         repo_id: 474525663
+    'tailscale/github-action@v4.4.0':
+        ref: 'v4.4.0'
+        commit: 'sha1-064b10558093f38325e838ddea35486bdc6b1d5c'
+        owner_id: 48932923
+        repo_id: 360548653
