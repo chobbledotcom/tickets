@@ -25,6 +25,7 @@ const EXPECTED_VALUE_ROWS = [
   ["custom_css_bunny_fonts", "bool", false, null, "readOnly"],
   ["external_order_enabled", "bool", false, null, null],
   ["order_enabled", "bool", false, null, null],
+  ["promote_chobble_tickets", "bool", false, null, null],
   ["reviews_enabled", "bool", false, null, null],
   ["show_public_api", "bool", false, null, null],
   ["square_sandbox", "bool", false, null, "none"],

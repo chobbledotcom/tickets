@@ -34,6 +34,15 @@ const addressProviderLabel = (provider: AddressLookupSetting): string =>
     ? t("address_lookup.settings.provider_none")
     : ADDRESS_LOOKUP_PROVIDER_META[provider].label;
 
+/** A form whose field and page state use its endpoint name. */
+const singleFieldForm = <
+  const Name extends SettingsEndpointName,
+  const Details extends { kind: Exclude<SettingsFormConfig["kind"], "fields"> },
+>(
+  name: Name,
+  details: Details,
+) => definition({ ...details, fieldName: name, name, stateField: name });
+
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
     copy: {
@@ -70,7 +79,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     name: "tax",
     routeLabel: "Tax",
   }),
-  definition({
+  singleFieldForm("businessEmail", {
     copy: {
       descriptionKey: "settings.business_email_hint",
       labelKey: "settings.business_email",
@@ -78,13 +87,10 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_business_email",
       titleKey: "settings.business_email",
     },
-    fieldName: "businessEmail",
     inputType: "email",
     key: CONFIG_KEYS.BUSINESS_EMAIL,
     kind: "text",
-    name: "businessEmail",
     routeLabel: "Business email",
-    stateField: "businessEmail",
   }),
   definition({
     copy: {
@@ -185,7 +191,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     routeLabel: "Terms and conditions",
     stateField: "termsAndConditions",
   }),
-  definition({
+  singleFieldForm("siteFooter", {
     copy: {
       descriptionKey: "settings.site_footer_hint",
       labelHint: "formatting",
@@ -193,15 +199,23 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_site_footer",
       titleKey: "settings.site_footer",
     },
-    fieldName: "siteFooter",
     key: CONFIG_KEYS.SITE_FOOTER,
     kind: "textarea",
     markdownPreview: true,
-    name: "siteFooter",
     routeLabel: "Site footer",
-    stateField: "siteFooter",
   }),
-  definition({
+  singleFieldForm("promoteChobbleTickets", {
+    copy: {
+      descriptionHtml: "block",
+      descriptionKey: "settings.promote_chobble_tickets_hint",
+      labelKey: "settings.promote_chobble_tickets",
+      titleKey: "settings.promote_chobble_tickets",
+    },
+    key: CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
+    kind: "boolean",
+    routeLabel: "Promote Chobble Tickets",
+  }),
+  singleFieldForm("embedHosts", {
     copy: {
       descriptionKey: "settings.embed_hosts_hint",
       footerKey: "settings.embed_hosts_wildcard_hint",
@@ -210,31 +224,25 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_embed_hosts",
       titleKey: "settings.embed_hosts",
     },
-    fieldName: "embedHosts",
     inputType: "text",
     key: CONFIG_KEYS.EMBED_HOSTS,
     kind: "text",
-    name: "embedHosts",
     routeLabel: "Embed host restrictions",
-    stateField: "embedHosts",
   }),
-  definition({
+  singleFieldForm("bookingFee", {
     copy: {
       descriptionKey: "settings.booking_fee_hint",
       labelKey: "settings.booking_fee_label",
       submitLabelKey: "settings.save_booking_fee",
       titleKey: "settings.booking_fee",
     },
-    fieldName: "bookingFee",
     inputType: "number",
     key: CONFIG_KEYS.BOOKING_FEE,
     kind: "text",
     max: 10,
     min: 0,
-    name: "bookingFee",
     required: true,
     routeLabel: "Order fee",
-    stateField: "bookingFee",
     step: "0.1",
   }),
   definition({
@@ -275,7 +283,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     stateField: "attendeeColumnOrder",
     valueFallback: "placeholder",
   }),
-  definition({
+  singleFieldForm("customCss", {
     copy: {
       descriptionKey: "settings.advanced.custom_css_hint",
       labelKey: "settings.advanced.custom_css_label",
@@ -283,25 +291,19 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.advanced.save_custom_css",
       titleKey: "settings.advanced.custom_css",
     },
-    fieldName: "customCss",
     key: CONFIG_KEYS.CUSTOM_CSS,
     kind: "textarea",
-    name: "customCss",
     routeLabel: "Custom CSS",
-    stateField: "customCss",
   }),
-  definition({
+  singleFieldForm("showPublicApi", {
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.advanced.public_api_hint",
       titleKey: "settings.advanced.public_api",
     },
-    fieldName: "showPublicApi",
     key: CONFIG_KEYS.SHOW_PUBLIC_API,
     kind: "boolean",
-    name: "showPublicApi",
     routeLabel: "Public API",
-    stateField: "showPublicApi",
   }),
   definition({
     copy: {

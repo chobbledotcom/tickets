@@ -124,6 +124,7 @@ export const SETTING_DEFINITIONS = [
   }),
   boolSetting(CONFIG_KEYS.EXTERNAL_ORDER_ENABLED, false),
   boolSetting(CONFIG_KEYS.ORDER_ENABLED, false),
+  boolSetting(CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS, false),
   // The reviews switch drives the public nav on every public page.
   boolSetting(CONFIG_KEYS.REVIEWS_ENABLED, false),
   boolSetting(CONFIG_KEYS.SHOW_PUBLIC_API, false),

@@ -40,6 +40,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
     {
       entries: [
         "available_settings",
+        "promote_chobble_tickets",
         faqWith("how_does_the_header_image_work", {
           maxSize: formatBytes(MAX_IMAGE_SIZE),
         }),
