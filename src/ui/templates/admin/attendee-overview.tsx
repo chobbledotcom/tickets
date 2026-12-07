@@ -215,15 +215,6 @@ export const AttendeeOverviewRecordSheet = ({
         )}
       </aside>
       <div class="attendee-record-document">
-        <AttendeeOrderHistoryTable rows={orderRows} />
-        {AttendeeAnswersTable(atBooking)}
-        {AttendeeLineAnswersTable(lineAnswers)}
-        <PaymentDetails
-          attendee={attendee}
-          refresh={paymentRefresh}
-          showBalanceLink={isOwner}
-        />
-        <ContactHistory attendee={attendee} contactRecords={contactRecords} />
         <Panel
           className="attendee-activity"
           flush={activity.length > 0}
@@ -231,6 +222,15 @@ export const AttendeeOverviewRecordSheet = ({
         >
           <ActivityLogTable entries={activity} />
         </Panel>
+        <ContactHistory attendee={attendee} contactRecords={contactRecords} />
+        <PaymentDetails
+          attendee={attendee}
+          refresh={paymentRefresh}
+          showBalanceLink={isOwner}
+        />
+        {AttendeeLineAnswersTable(lineAnswers)}
+        {AttendeeAnswersTable(atBooking)}
+        <AttendeeOrderHistoryTable rows={orderRows} />
       </div>
     </div>
   );
