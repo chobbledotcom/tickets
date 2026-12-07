@@ -1,8 +1,10 @@
 // effects: pure
 import { t } from "#i18n";
+import { formatCurrency } from "#shared/currency.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
+import type { ColumnKind } from "#templates/components/table-columns.ts";
 
 /** Read one translated table heading in the active request. */
 export const translatedTableHeader =
@@ -24,30 +26,42 @@ export const translatedTableColumn = <TRow, TContext = undefined>(
   header: translatedTableHeader(headerKey),
 });
 
-/** A fixed table column whose cell is one formatted value. */
-export const formattedColumn = <Row, TContext = undefined>(
+type KindColumnBuilder = <Row, TContext = undefined>(
   headerKey: string,
-  format: (row: Row) => string,
-  extras: Omit<TableColumn<Row, TContext>, "cell" | "header"> = {},
-): TableColumn<Row, TContext> =>
-  translatedTableColumn<Row, TContext>(headerKey, format, extras);
+  cell: TableColumn<Row, TContext>["cell"],
+) => TableColumn<Row, TContext>;
 
-/** Makes a fixed table column that shows one ISO datetime through `format`. */
-const datetimeColumnOf =
-  (format: (datetime: string) => string) =>
+/** Makes a fixed table column that carries one codified {@link ColumnKind}. */
+const columnOfKind =
+  (kind: ColumnKind): KindColumnBuilder =>
+  (headerKey, cell) =>
+    translatedTableColumn(headerKey, cell, { class: kind });
+
+export const quantityColumn = columnOfKind("quantity");
+export const statusColumn = columnOfKind("status");
+export const invoiceColumn = columnOfKind("invoice");
+
+/** Makes a fixed table column that reads a value and renders it through `format`. */
+const mappedColumn =
+  <Input>(format: (value: Input) => string, kind?: ColumnKind) =>
   <Row, TContext = undefined>(
     headerKey: string,
-    datetime: (row: Row) => string,
+    read: (row: Row) => Input,
   ): TableColumn<Row, TContext> =>
-    translatedTableColumn<Row, TContext>(headerKey, (row) =>
-      format(datetime(row)),
+    translatedTableColumn<Row, TContext>(
+      headerKey,
+      (row) => format(read(row)),
+      kind === undefined ? {} : { class: kind },
     );
 
 /** A fixed table column that shows the day of one ISO datetime. */
-export const dateLabelColumn = datetimeColumnOf(datetimeDayLabel);
+export const dateLabelColumn = mappedColumn(datetimeDayLabel);
 
 /** A fixed table column that shows one ISO datetime in the site timezone. */
-export const datetimeColumn = datetimeColumnOf(formatDatetimeShort);
+export const datetimeColumn = mappedColumn(formatDatetimeShort);
+
+/** A fixed table column that formats one minor-unit currency amount. */
+export const currencyColumn = mappedColumn(formatCurrency, "amount");
 
 /** A fixed table column that names one value through its copy key, such as a
  *  status read from an exhaustive label record. */

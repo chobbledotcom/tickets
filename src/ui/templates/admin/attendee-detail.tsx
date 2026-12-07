@@ -16,7 +16,6 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
-import { formatCurrency } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -26,8 +25,11 @@ import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 import {
+  currencyColumn,
   datetimeColumn,
-  formattedColumn,
+  invoiceColumn,
+  quantityColumn,
+  statusColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 
@@ -129,10 +131,8 @@ const bookingColumns: readonly TableColumn<
       ? formatDateRangeLabel(booking.startAt, booking.endAt)
       : "—",
   ),
-  translatedTableColumn("common.quantity", (booking) => booking.quantity, {
-    class: "quantity",
-  }),
-  translatedTableColumn(
+  quantityColumn("common.quantity", (booking) => booking.quantity),
+  statusColumn(
     "common.status",
     (booking) =>
       BookingStatusBadges({
@@ -140,7 +140,6 @@ const bookingColumns: readonly TableColumn<
         quantity: booking.quantity,
         refunded: booking.refunded,
       }) ?? "—",
-    { class: "status" },
   ),
 ];
 
@@ -245,9 +244,7 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
           </span>
         )),
   ),
-  translatedTableColumn("common.quantity", (order) => order.quantity, {
-    class: "quantity",
-  }),
+  quantityColumn("common.quantity", (order) => order.quantity),
   translatedTableColumn(
     "attendee_form.checked_in",
     (order) =>
@@ -263,24 +260,15 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
       ),
     { class: "checkin" },
   ),
-  translatedTableColumn("common.status", (order) => order.statusName ?? "—", {
-    class: "status",
-  }),
-  translatedTableColumn(
-    "entity.invoice",
-    (order) =>
-      order.invoiceHref !== null && order.invoiceLabel !== null ? (
-        <a href={order.invoiceHref}>{order.invoiceLabel}</a>
-      ) : (
-        "—"
-      ),
-    { class: "invoice" },
+  statusColumn("common.status", (order) => order.statusName ?? "—"),
+  invoiceColumn("entity.invoice", (order) =>
+    order.invoiceHref !== null && order.invoiceLabel !== null ? (
+      <a href={order.invoiceHref}>{order.invoiceLabel}</a>
+    ) : (
+      "—"
+    ),
   ),
-  formattedColumn(
-    "attendee_form.col_value",
-    (order) => formatCurrency(order.totalValue),
-    { class: "amount" },
-  ),
+  currencyColumn("attendee_form.col_value", (order) => order.totalValue),
 ];
 
 const orderHistoryTable = defineTable(orderHistoryColumns);
