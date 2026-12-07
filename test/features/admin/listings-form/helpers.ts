@@ -5,14 +5,14 @@ import { getStoredListingWithCount } from "#db/listings/records.ts";
 import {
   buildCreateListingResource,
   buildUpdateListingResource,
-  type ListingUpdateResult,
 } from "#routes/admin/listings-form.ts";
+import type { WriteVerdict } from "#shared/rest/record.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import {
   type TestFormValues,
   testFormParams,
 } from "#test-utils/form-values.ts";
-import type { Listing } from "#types";
+import type { Listing, ListingWithCount } from "#types";
 
 /** The smallest form the create page accepts, plus the given boxes. Every
  *  box the page draws carries a value, and the count and price boxes carry
@@ -53,7 +53,7 @@ export const createListing = async (
 export const saveListingEdit = async (
   id: number,
   extra: TestFormValues = {},
-): Promise<ListingUpdateResult> => {
+): Promise<WriteVerdict<ListingWithCount>> => {
   const form = listingForm({ slug: "kept-slug", ...extra });
   const stored = (await getStoredListingWithCount(id))!;
   return buildUpdateListingResource(stored, listingFormView("owner")).update(
@@ -67,6 +67,8 @@ export const updateListing = async (
   extra: TestFormValues = {},
 ): Promise<Listing> => {
   const result = await saveListingEdit(id, extra);
-  if (!result.ok) throw new Error(`update failed: ${JSON.stringify(result)}`);
+  if (result.kind !== "written") {
+    throw new Error(`update failed: ${JSON.stringify(result)}`);
+  }
   return result.row;
 };

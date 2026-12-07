@@ -8,7 +8,6 @@
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   ReorderColumnOptions,
@@ -17,7 +16,8 @@ import type {
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { SubmitButton } from "#templates/components/actions.tsx";
+import { linkCell } from "#templates/components/link-cell.tsx";
+import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
 
@@ -40,12 +40,25 @@ const itemsOrEmptyReorderTable = <T,>(
     renderTable(defineTable(columns), rows, { reorder: options }),
   );
 
-/** A reorderable detail-page table: a text column then a quantity column, each
- *  row linking through to the item's own edit page, its move controls posting
- *  to the item's move routes, and ending in a count cell. Shows `emptyText` when
- *  there are no items. Shared by the question answers table and the attribute
- *  options table, which differ only in their headers, empty text, edit/move
- *  routes, and count. */
+/** An owner-only add form whose fields are already rendered by a form schema. */
+const AddItemForm = ({
+  action,
+  formHtml,
+  id,
+  label,
+}: {
+  action: string;
+  formHtml: string;
+  id: string;
+  label: string;
+}): JSX.Element => (
+  <WritableOnly>
+    <SaveForm action={action} id={id} submitIcon="plus" submitLabel={label}>
+      <Raw html={formHtml} />
+    </SaveForm>
+  </WritableOnly>
+);
+
 /** The rows of a reorderable table, the note when there are none, and the
  *  reorder column from the rows' ordered list. */
 type ReorderRows<T> = {
@@ -54,31 +67,67 @@ type ReorderRows<T> = {
   reorder: ReorderColumnOptions<T>;
 };
 
-export const reorderCountTable = <T,>(
-  opts: ReorderRows<T> & {
-    labelHeader: string;
-    countHeader: string;
-    editHref: (item: T) => string;
-    label: (item: T) => Child;
-    count: (item: T) => Child;
+/** The two columns every parent collection table opens with: a link to the
+ *  item's detail page and the quantity of its children. */
+export const parentCountColumns = <T extends { id: number }>(opts: {
+  childCount: (item: T) => number;
+  childHeader: string;
+  detailHref: (item: T) => string;
+  label: (item: T) => string;
+  labelHeader: string;
+}): TableColumn<T>[] => [
+  {
+    cell: linkCell(opts.detailHref, opts.label),
+    header: opts.labelHeader,
   },
-): JSX.Element =>
-  itemsOrEmptyReorderTable(opts.items, opts.emptyText, opts.reorder, [
-    {
-      cell: (item: T) =>
-        isReadOnly() ? (
-          opts.label(item)
-        ) : (
-          <a href={opts.editHref(item)}>{opts.label(item)}</a>
-        ),
-      header: opts.labelHeader,
-    },
-    {
-      cell: (item: T) => opts.count(item),
-      class: "quantity" as const,
-      header: opts.countHeader,
-    },
-  ]);
+  {
+    cell: opts.childCount,
+    class: "quantity",
+    header: opts.childHeader,
+  },
+];
+
+/** A detail-page section for ordered text children: a heading, an owner-only
+ *  add form, and a reorderable count table whose rows link to each child's
+ *  edit page. Shared by attribute options and question answers. */
+export const orderedChildSection = <T extends { id: number; text: string }>(
+  opts: ReorderRows<T> & {
+    addAction: string;
+    addFormHtml: string;
+    addFormId: string;
+    addLabel: string;
+    countHeader: string;
+    counts: ReadonlyMap<number, number>;
+    heading: string;
+    labelHeader: string;
+  },
+): JSX.Element => (
+  <>
+    <h2>{opts.heading}</h2>
+    <AddItemForm
+      action={opts.addAction}
+      formHtml={opts.addFormHtml}
+      id={opts.addFormId}
+      label={opts.addLabel}
+    />
+    {itemsOrEmptyReorderTable(opts.items, opts.emptyText, opts.reorder, [
+      {
+        cell: (item: T) =>
+          isReadOnly() ? (
+            item.text
+          ) : (
+            <a href={`${opts.reorder.path(item)}/edit`}>{item.text}</a>
+          ),
+        header: opts.labelHeader,
+      },
+      {
+        cell: (item: T) => opts.counts.get(item.id) ?? 0,
+        class: "quantity" as const,
+        header: opts.countHeader,
+      },
+    ])}
+  </>
+);
 
 /** A reorderable admin collection page: the "add new item" form (owner-only),
  *  then either an empty note or the reorderable table of items, then the guide
@@ -100,12 +149,12 @@ export const reorderableListPage = <T,>(
   renderAdminPageSpec({
     body: (
       <>
-        <WritableOnly>
-          <CsrfForm action={adminPattern(opts.route)} id={opts.newFormId}>
-            <Raw html={opts.addFormHtml} />
-            <SubmitButton icon="plus">{opts.addLabel}</SubmitButton>
-          </CsrfForm>
-        </WritableOnly>
+        <AddItemForm
+          action={adminPattern(opts.route)}
+          formHtml={opts.addFormHtml}
+          id={opts.newFormId}
+          label={opts.addLabel}
+        />
 
         {itemsOrEmptyReorderTable(
           opts.items,

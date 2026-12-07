@@ -8,3 +8,9 @@
  */
 
 export const flatText = (text: string): string => text.replace(/\r?\n/g, " / ");
+
+/** Read one string field from a row and flatten its line breaks. */
+export const flatField =
+  <K extends string>(key: K) =>
+  (row: Record<K, string>): string =>
+    flatText(row[key]);

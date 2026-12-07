@@ -4,7 +4,6 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { getAllModifiers } from "#db/modifiers.ts";
-import { insertScopedOrderedRow } from "#db/ordered-collection.ts";
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import {
   ANSWER_AGGREGATE_FIELDS,
@@ -15,10 +14,8 @@ import {
   setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { deleteAnswer } from "#db/questions/delete.ts";
-import { findAnswerById } from "#db/questions/parsing.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { answersOrder } from "#db/questions/tables.ts";
-import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import {
@@ -27,24 +24,14 @@ import {
   runRecalculatePost,
 } from "#routes/admin/aggregate-recalculation.ts";
 import {
-  createVerifiedFormRoute,
-  verifiedDelete,
-} from "#routes/admin/confirmation.ts";
+  orderedTextChildRoutes,
+  orderedTextChildWrites,
+} from "#routes/admin/ordered-child-routes.ts";
 import { formGuard, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { createEntityHandler, throughParent } from "#routes/entity.ts";
-import {
-  errorRedirect,
-  htmlResponse,
-  notFoundResponse,
-  redirect,
-  redirectToDetail,
-} from "#routes/response.ts";
+import { errorRedirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import {
@@ -52,167 +39,23 @@ import {
   adminAnswerEditPage,
 } from "#templates/admin/questions.tsx";
 import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
-import type { AdminSession, NamedRecord } from "#types";
+import type { NamedRecord } from "#types";
 import { answerTextForm } from "./forms.ts";
 
-export type QuestionIdParams = { id: number };
-
-export const redirectToQuestion = redirectToDetail("question");
-
-/** Insert an answer and place it in its question's order, atomically. */
-const addAnswerRow = insertScopedOrderedRow(tables.answers, answersOrder);
-
-/** Add one answer to a question, in its order, and log it. The one add the
- *  HTML route and the JSON API route share. */
-export const addAnswerWithLog = async (
-  questionId: number,
-  text: string,
-): Promise<void> => {
-  await addAnswerRow(
-    questionId,
-    { questionId, sortOrder: 0, text },
-    (transaction) =>
-      logActivity(
-        `Answer '${text}' added to question ${questionId}`,
-        undefined,
-        undefined,
-        transaction,
-      ),
-  );
-};
-
-/** Update one answer's text, and its active flag where the caller sets it,
- *  then log it. The one update the HTML route and the JSON API route share. */
-export const updateAnswerWithLog = async (
-  question: QuestionWithAnswers,
-  answer: Answer,
-  patch: { active?: boolean; text: string },
-): Promise<void> => {
-  await records.answers.update(answer.id, patch);
-  await logActivity(
-    `Answer '${patch.text}' updated in question ${question.id}`,
-  );
-};
-
-/** Delete one answer and its dependent attendee answers, then log it against
- *  its question. The one delete the HTML route and the JSON API route share. */
-export const deleteAnswerWithLog = async (
-  question: QuestionWithAnswers,
-  answer: Answer,
-): Promise<void> => {
-  await deleteAnswer(answer.id);
-  await logActivity(
-    `Answer '${answer.text}' deleted from question ${question.id}`,
-  );
-};
-
-/** Handle POST /admin/questions/:id/answers (add answer) */
-const handleAddAnswer = createAuthedFormRoute<
-  { text: string },
-  QuestionIdParams
+/** Add, update/rename, and delete one answer with activity logs. Shared by
+ *  the HTML routes and the JSON API routes. */
+export const answerWrites = orderedTextChildWrites<
+  "answers",
+  QuestionWithAnswers,
+  Answer
 >({
-  auth: formPolicyFor(adminDestinationAt("/admin/questions/:id/answers")),
-  form: answerTextForm,
-  onInvalid: redirectToQuestion,
-  onValid: async ({ params, values: { text } }) => {
-    const question = await getQuestionWithAnswers(params.id);
-    if (!question) return notFoundResponse();
-    // Free-text questions collect a typed value, never an answer id, so the
-    // request is refused with an error, and any answer-triggered modifiers
-    // never run.
-    if (question.displayType === "free_text") {
-      return errorRedirect(
-        `/admin/questions/${params.id}`,
-        t("questions.answers.free_text_no_options"),
-      );
-    }
-    // One transaction: an answer must never exist without its place in the
-    // order or its log line. The inserted sortOrder is a placeholder the
-    // append overwrites before anything can read it.
-    await addAnswerWithLog(params.id, text);
-    return redirect(
-      `/admin/questions/${params.id}`,
-      t("questions.answer_added"),
-      true,
-    );
-  },
+  deleteRow: deleteAnswer,
+  noun: "Answer",
+  order: answersOrder,
+  parentRef: (question) => `question ${question.id}`,
+  scopeColumn: "questionId",
+  table: tables.answers,
 });
-
-type AnswerRouteParams = { id: number; answerId: number };
-type AnswerContext = { question: QuestionWithAnswers; answer: Answer };
-
-const loadQuestionAndAnswer = ({ id, answerId }: AnswerRouteParams) =>
-  throughParent(getQuestionWithAnswers(id), (question) => {
-    const answer = findAnswerById(question, answerId);
-    return answer ? { answer, question } : null;
-  });
-
-const answerEntityHandler = createEntityHandler<
-  AnswerRouteParams,
-  AnswerContext
->(loadQuestionAndAnswer);
-const answerHandlers = {
-  get: answerEntityHandler(
-    pageGuardFor(
-      adminDestinationAt("/admin/questions/:id/answers/:answerId/delete"),
-    ),
-  ),
-  post: answerEntityHandler(
-    formGuard(
-      formPolicyFor(
-        adminDestinationAt(
-          "/admin/questions/:id/answers/:answerId/recalculate",
-        ),
-      ),
-    ),
-  ),
-};
-
-/** Owner GET route for an answer-scoped page that shows the current flash. */
-const answerFlashRoute = (
-  render: ResponseHandler<
-    [
-      question: QuestionWithAnswers,
-      answer: Answer,
-      session: AdminSession,
-      flash: ReturnType<typeof getFlash>,
-    ]
-  >,
-): ParamsRoute<AnswerRouteParams> =>
-  answerHandlers.get(({ answer, question }, session) =>
-    render(question, answer, session, getFlash()),
-  );
-
-/** Handle GET /admin/questions/:id/answers/:answerId/delete */
-const handleDeleteAnswerGet = answerFlashRoute(
-  (question, answer, session, flash) =>
-    htmlResponse(
-      adminAnswerDeletePage(
-        { parent: question, row: answer },
-        session,
-        flash.error,
-      ),
-    ),
-);
-
-/** Handle POST /admin/questions/:id/answers/:answerId/delete */
-const handleDeleteAnswerPost: ParamsRoute<AnswerRouteParams> =
-  createVerifiedFormRoute<AnswerRouteParams, AnswerContext>({
-    actionLabel: "deletion",
-    auth: formPolicyFor(
-      adminDestinationAt("/admin/questions/:id/answers/:answerId/delete"),
-    ),
-    identifier: ({ answer }) => answer.text,
-    identifierLabel: t("questions.answer_label"),
-    loadContext: loadQuestionAndAnswer,
-    mismatchRedirect: (_, { id, answerId }) =>
-      `/admin/questions/${id}/answers/${answerId}/delete`,
-    onConfirm: verifiedDelete(
-      ({ answer, question }) => deleteAnswerWithLog(question, answer),
-      ({ question }) => `/admin/questions/${question.id}`,
-      () => t("questions.answer_deleted"),
-    ),
-  });
 
 /** The "answer"-trigger modifiers an answer can be linked to, as the lightweight
  * {id, name} options the edit page's selector renders. Only "answer"-triggered
@@ -222,83 +65,70 @@ const answerTriggerModifiers = async (): Promise<NamedRecord[]> =>
     .filter((m) => m.trigger === "answer")
     .map((m) => ({ id: m.id, name: m.name }));
 
-const editAnswerPath = ({ id, answerId }: AnswerRouteParams): string =>
-  `/admin/questions/${id}/answers/${answerId}/edit`;
-
-/** Handle GET /admin/questions/:id/answers/:answerId/edit */
-const handleEditAnswerGet = answerFlashRoute(
-  async (question, answer, session, flash) => {
+const answerCrud = orderedTextChildRoutes({
+  childrenOf: (question) => question.answers,
+  form: answerTextForm,
+  list: ORDERED_LISTS.answer,
+  loadParent: getQuestionWithAnswers,
+  messagePrefix: "questions.answer",
+  onEdit: async ({ child: answer, editPath, form, parent: question, text }) => {
+    const rawModifierId = form.getString("modifierId");
+    const modifierId = rawModifierId ? parsePositiveInt(rawModifierId) : null;
+    // A blank field clears the link. A value that is not an id, or an id
+    // that cannot trigger this answer, is refused, never cleared.
+    const modifierRefused =
+      (rawModifierId !== "" && modifierId === null) ||
+      (modifierId !== null &&
+        !(await answerTriggerModifiers()).some((m) => m.id === modifierId));
+    if (modifierRefused) {
+      return errorRedirect(editPath, t("questions.invalid_modifier"));
+    }
+    const aggregates = parseEditableAggregateForm<AnswerAggregateValues>(
+      form,
+      getAnswerAggregateFields(),
+    );
+    if (!aggregates.ok) {
+      return errorRedirect(editPath, aggregates.error);
+    }
+    await answerWrites.update(question, answer, {
+      active: form.get("active") === "on",
+      text,
+    });
+    await setAnswerModifier(answer.id, modifierId);
+    if (aggregates.input) {
+      await answerAggregates.update(answer.id, aggregates.input);
+    }
+    return;
+  },
+  order: answersOrder,
+  // Free-text questions collect a typed value, never an answer id, so the
+  // request is refused with an error, and any answer-triggered modifiers
+  // never run.
+  refuseAdd: (question) =>
+    question.displayType === "free_text"
+      ? t("questions.answers.free_text_no_options")
+      : null,
+  renderDelete: adminAnswerDeletePage,
+  renderEdit: async (question, answer, session, error) => {
     const [aggregateRecalculation, modifiers, modifierId] = await Promise.all([
       getAnswerAggregateRecalculation(answer.id),
       answerTriggerModifiers(),
       getAnswerModifierId(answer.id),
     ]);
-    return htmlResponse(
-      adminAnswerEditPage(
-        question,
-        answer,
-        session,
-        flash.error,
-        aggregateRecalculation,
-        modifiers,
-        modifierId,
-      ),
+    return adminAnswerEditPage(
+      question,
+      answer,
+      session,
+      error,
+      aggregateRecalculation,
+      modifiers,
+      modifierId,
     );
   },
-);
+  writes: answerWrites,
+});
 
-/** Handle POST /admin/questions/:id/answers/:answerId/edit (text + modifier) */
-const handleEditAnswerPost: ParamsRoute<AnswerRouteParams> =
-  createAuthedFormRoute<{ text: string }, AnswerRouteParams, AnswerContext>({
-    auth: formPolicyFor(
-      adminDestinationAt("/admin/questions/:id/answers/:answerId/edit"),
-    ),
-    form: answerTextForm,
-    loadContext: loadQuestionAndAnswer,
-    onInvalid: ({ error, params }) =>
-      errorRedirect(editAnswerPath(params), error),
-    onValid: async ({
-      context: { answer, question },
-      form,
-      params,
-      values: { text },
-    }) => {
-      const rawModifierId = form.getString("modifierId");
-      const modifierId = rawModifierId ? parsePositiveInt(rawModifierId) : null;
-      // A blank field clears the link. A value that is not an id, or an id
-      // that cannot trigger this answer, is refused, never cleared.
-      const modifierRefused =
-        (rawModifierId !== "" && modifierId === null) ||
-        (modifierId !== null &&
-          !(await answerTriggerModifiers()).some((m) => m.id === modifierId));
-      if (modifierRefused) {
-        return errorRedirect(
-          editAnswerPath(params),
-          t("questions.invalid_modifier"),
-        );
-      }
-      const aggregates = parseEditableAggregateForm<AnswerAggregateValues>(
-        form,
-        getAnswerAggregateFields(),
-      );
-      if (!aggregates.ok) {
-        return errorRedirect(editAnswerPath(params), aggregates.error);
-      }
-      await updateAnswerWithLog(question, answer, {
-        active: form.get("active") === "on",
-        text,
-      });
-      await setAnswerModifier(answer.id, modifierId);
-      if (aggregates.input) {
-        await answerAggregates.update(answer.id, aggregates.input);
-      }
-      return redirect(
-        `/admin/questions/${question.id}`,
-        t("questions.answer_updated"),
-        true,
-      );
-    },
-  });
+type AnswerContext = { answer: Answer; question: QuestionWithAnswers };
 
 /** Render the answer running-total recalculation page from the current,
  * freshly-snapshotted stored vs attendee-answer values. */
@@ -307,56 +137,51 @@ const renderAnswerRecalculatePage = createRecalculatePageRenderer(
   aggregateRecalculatePage("answer"),
 );
 
-/** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
-const handleAnswerRecalculateGet = answerFlashRoute(
-  (question, answer, session, flash) =>
-    renderAnswerRecalculatePage(
-      { answer, question },
-      session,
-      flash.error,
-      flash.success,
-    ),
+const recalculateDestination = adminDestinationAt(
+  "/admin/questions/:id/answers/:answerId/recalculate",
 );
+
+/** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
+const handleAnswerRecalculateGet = answerCrud.entity(
+  pageGuardFor(recalculateDestination),
+)(({ child: answer, parent: question }, session) => {
+  const flash = getFlash();
+  return renderAnswerRecalculatePage(
+    { answer, question },
+    session,
+    flash.error,
+    flash.success,
+  );
+});
 
 /** Handle POST /admin/questions/:id/answers/:answerId/recalculate */
-const handleAnswerRecalculatePost = answerHandlers.post(
-  ({ answer, question }, session, form, _request, params) =>
-    runRecalculatePost({
-      fields: ANSWER_AGGREGATE_FIELDS,
-      form,
-      log: () =>
-        logActivity(
-          `Answer '${answer.text}' selection total recalculated in question ${question.id}`,
-        ),
-      renderChoose: () =>
-        renderAnswerRecalculatePage(
-          { answer, question },
-          session,
-          t("aggregates.recalculate_choose"),
-        ),
-      reset: (selected) => answerAggregates.reset(answer.id, selected),
-      successMessage: t("questions.recalculate.success"),
-      successPath: editAnswerPath(params),
-    }),
+const handleAnswerRecalculatePost = answerCrud.entity(
+  formGuard(formPolicyFor(recalculateDestination)),
+)(({ child: answer, parent: question }, session, form, _request, params) =>
+  runRecalculatePost({
+    fields: ANSWER_AGGREGATE_FIELDS,
+    form,
+    log: () =>
+      logActivity(
+        `Answer '${answer.text}' selection total recalculated in question ${question.id}`,
+      ),
+    renderChoose: () =>
+      renderAnswerRecalculatePage(
+        { answer, question },
+        session,
+        t("aggregates.recalculate_choose"),
+      ),
+    reset: (selected) => answerAggregates.reset(answer.id, selected),
+    successMessage: t("questions.recalculate.success"),
+    successPath: answerCrud.editPath(params),
+  }),
 );
-
-const answerOrder = orderedListRoutes(ORDERED_LISTS.answer, {
-  order: answersOrder,
-  // A question that is gone has no answers to move.
-  rows: async (questionId) =>
-    (await getQuestionWithAnswers(questionId))?.answers ?? null,
-});
 
 /** The answer routes, ready to spread into the question route table. */
 export const answerRoutes = {
-  "GET /admin/questions/:id/answers/:answerId/delete": handleDeleteAnswerGet,
-  "GET /admin/questions/:id/answers/:answerId/edit": handleEditAnswerGet,
+  ...answerCrud.routes,
   "GET /admin/questions/:id/answers/:answerId/recalculate":
     handleAnswerRecalculateGet,
-  "POST /admin/questions/:id/answers": handleAddAnswer,
-  "POST /admin/questions/:id/answers/:answerId/delete": handleDeleteAnswerPost,
-  "POST /admin/questions/:id/answers/:answerId/edit": handleEditAnswerPost,
-  ...answerOrder,
   "POST /admin/questions/:id/answers/:answerId/recalculate":
     handleAnswerRecalculatePost,
 };

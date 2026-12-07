@@ -305,10 +305,7 @@ describeWithEnv("listings form", { db: true }, () => {
 
       expect(
         await update.update(id, listingForm({ slug: "kept-slug" })),
-      ).toEqual({
-        notFound: true,
-        ok: false,
-      });
+      ).toEqual({ kind: "not-found" });
     });
 
     it("answers not found when the write loses the row", async () => {
@@ -318,8 +315,7 @@ describeWithEnv("listings form", { db: true }, () => {
       );
 
       expect(await saveListingEdit(created.id, {})).toEqual({
-        notFound: true,
-        ok: false,
+        kind: "not-found",
       });
     });
 
@@ -328,8 +324,8 @@ describeWithEnv("listings form", { db: true }, () => {
       const second = await createListing({ name: "Second listing" });
 
       expect(await saveListingEdit(second.id, { name: first.name })).toEqual({
-        error: t("error.name_in_use"),
-        ok: false,
+        kind: "refused",
+        message: t("error.name_in_use"),
       });
     });
 
@@ -343,7 +339,7 @@ describeWithEnv("listings form", { db: true }, () => {
     it("a refused update fails with the refusal it got", async () => {
       const { id } = await createListing();
       const refused = updateListing(id, { name: "" });
-      await expect(refused).rejects.toThrow('update failed: {"error":');
+      await expect(refused).rejects.toThrow('update failed: {"kind":"refused"');
     });
 
     it("an empty-date save of a daily listing keeps its stored date", async () => {
@@ -398,8 +394,9 @@ describeWithEnv("listings form", { db: true }, () => {
       });
 
       expect(result).toEqual({
-        error: "Enter a valid day price for each duration, or leave it blank.",
-        ok: false,
+        kind: "refused",
+        message:
+          "Enter a valid day price for each duration, or leave it blank.",
       });
       expect(await getListingDayPrices(created.id)).toEqual({});
     });
@@ -428,12 +425,12 @@ describeWithEnv("listings form", { db: true }, () => {
       });
 
       expect(result).toEqual({
-        error: t("error.package_member_cap", {
+        kind: "refused",
+        message: t("error.package_member_cap", {
           max_quantity: 2,
           name: "Parsed listing",
           quantity: 3,
         }),
-        ok: false,
       });
       const [row] = await getGroupPackagePrices(group.id);
       expect(row?.quantity).toBe(3);
@@ -466,8 +463,8 @@ describeWithEnv("listings form", { db: true }, () => {
         const { result } = await saveSwitch(false, []);
 
         expect(result).toEqual({
-          error: t("listings_table.switch_daily_undated_guard", { count: 1 }),
-          ok: false,
+          kind: "refused",
+          message: t("listings_table.switch_daily_undated_guard", { count: 1 }),
         });
       });
 
@@ -476,7 +473,7 @@ describeWithEnv("listings form", { db: true }, () => {
         const { date, id, result } = await saveSwitch(true, [String(group.id)]);
 
         expect(result).toMatchObject({
-          ok: true,
+          kind: "written",
           row: { listingType: "daily" },
         });
         const links = await getDb().execute(

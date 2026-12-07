@@ -323,9 +323,7 @@ const buildRecord = <
     );
   };
 
-  type LoadedRow =
-    | { kind: "not-found" }
-    | { kind: "loaded"; row: FullRow; table: RecordTable };
+  type LoadedRow = { kind: "not-found" } | { kind: "loaded"; row: FullRow };
 
   /** Read the row an update or delete works on. A table record reads the
    * primary, so a write sees its own row rather than a stale replica. */
@@ -337,21 +335,17 @@ const buildRecord = <
       spec.table !== undefined || spec.loadAfterWrite !== undefined
         ? await loadAfterWrite(id)
         : await load(id, actor);
-    return row === null
-      ? { kind: "not-found" }
-      : { kind: "loaded", row, table: requireTable() };
+    return row === null ? { kind: "not-found" } : { kind: "loaded", row };
   };
 
   /** Run one update or delete against the row it loaded, or answer not-found. */
   const withWriteRow = async <Answer>(
     id: number,
     actor: RecordActor | undefined,
-    run: (row: FullRow, table: RecordTable) => Promise<Answer>,
+    run: (row: FullRow) => Promise<Answer>,
   ): Promise<Answer | { kind: "not-found" }> => {
     const current = await loadForWrite(id, actor);
-    return current.kind === "not-found"
-      ? current
-      : run(current.row, current.table);
+    return current.kind === "not-found" ? current : run(current.row);
   };
 
   const create: AdminRecord<Shape>["create"] = (input, plan) => {
@@ -367,8 +361,9 @@ const buildRecord = <
   };
 
   const update: AdminRecord<Shape>["update"] = async (id, input, plan, actor) =>
-    withWriteRow(id, actor, (existing, table) =>
-      runWrite(input, existing, {
+    withWriteRow(id, actor, (existing) => {
+      const table = requireTable();
+      return runWrite(input, existing, {
         plan,
         statementFor: (value) =>
           recordsOf(table).updateStatement(
@@ -376,8 +371,8 @@ const buildRecord = <
             rowValuesOf(table, value as object),
           ),
         verb: "updated",
-      }),
-    );
+      });
+    });
 
   /** Delete one loaded row: re-check it, run the refusal, delete, and log. */
   const removeRow = async (
@@ -385,11 +380,10 @@ const buildRecord = <
     input: unknown,
     actor: RecordActor | undefined,
     existing: FullRow,
-    table: RecordTable,
   ): Promise<DeleteVerdict> => {
     // The confirmation page loaded the row earlier. Re-check it here so a
     // row deleted between that page and this request answers not-found.
-    if (!(await recordsOf(table).has(id))) {
+    if (spec.table !== undefined && !(await recordsOf(spec.table).has(id))) {
       return { kind: "not-found" };
     }
     const refusal = spec.deleteRefusal
@@ -399,7 +393,7 @@ const buildRecord = <
     if (spec.onDelete) {
       await spec.onDelete(id, input, actor);
     } else {
-      await recordsOf(table).delete(id);
+      await recordsOf(requireTable()).delete(id);
     }
     await logActivity(
       `${activityName} '${spec.nameOf(existing)}' deleted`,
@@ -409,10 +403,10 @@ const buildRecord = <
   };
 
   const remove: DeleteCommand = async (id, input, actor) =>
-    withWriteRow(id, actor, (existing, table) =>
+    withWriteRow(id, actor, (existing) =>
       spec.deleteRow
         ? spec.deleteRow(existing, input, actor)
-        : removeRow(id, input, actor, existing, table),
+        : removeRow(id, input, actor, existing),
     );
 
   /** Domain writes built from the record's facts read its load, its rule, and
