@@ -14,6 +14,7 @@ import {
   type MaintenanceTaskDeclaration,
 } from "#shared/maintenance/definition.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import {
   SQUARE_LINK_EXPIRY_BATCH,
   SQUARE_LINK_EXPIRY_INTERVAL_MS,
@@ -115,7 +116,11 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
     // A site with no SumUp key has no staged checkouts to ask about, and
     // syncMaintenanceTaskRows removes the task row while that is true.
     () => settingsRead.sumup.hasKey,
-    [CONFIG_KEYS.SUMUP_API_KEY, CONFIG_KEYS.SUMUP_MERCHANT_CODE],
+    [
+      CONFIG_KEYS.SUMUP_API_KEY,
+      CONFIG_KEYS.SUMUP_MERCHANT_CODE,
+      ...EMAIL_SETTINGS,
+    ],
     {
       intervalMs: SUMUP_RECOVERY_INTERVAL_MS,
       // One read for the queue, then per checkout: one SumUp read plus the

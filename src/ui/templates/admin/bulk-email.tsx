@@ -14,6 +14,7 @@ import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -310,6 +311,7 @@ export type BulkEmailPreviewState = {
   disabledReason: string;
   /** Provider display name, e.g. "Resend" (only when canBulkSend). */
   providerLabel: string;
+  showPromotionNotice: boolean;
   mailtoLink: string;
   /** One-line contact-frequency insight for the recipients ("" to omit). */
   contactSummary: string;
@@ -381,6 +383,11 @@ export const bulkEmailPreviewPage = (
 
       <div class="prose">
         <h2>{t("bulk_email.send_provider_heading")}</h2>
+        {state.showPromotionNotice && (
+          <p class="small">
+            {t("bulk_email.promotion_footer_notice", CHOBBLE_TICKETS_COPY)}
+          </p>
+        )}
       </div>
       {state.canBulkSend ? (
         <CsrfForm

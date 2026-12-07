@@ -34,6 +34,7 @@ const previewState = (
   providerLabel: "Resend",
   sendableCount: 2,
   sendableEmails: ["ada@example.com", "grace@example.com"],
+  showPromotionNotice: false,
   skippedCount: 0,
   targetLabel: "Active listing attendees",
   ...overrides,

@@ -32,9 +32,10 @@ export const withPromotionFooter = <Message extends EmailParts>(
 export const postmarkTrackLinks = (promoted: boolean): "None" | undefined =>
   promoted ? "None" : undefined;
 
-const SENDGRID_NO_CLICK_TRACKING = {
+const SENDGRID_NO_LINK_TRACKING = {
   click_tracking: { enable: false, enable_text: false },
+  ganalytics: { enable: false },
 };
 
 export const sendGridTrackingSettings = (promoted: boolean) =>
-  promoted ? SENDGRID_NO_CLICK_TRACKING : undefined;
+  promoted ? SENDGRID_NO_LINK_TRACKING : undefined;

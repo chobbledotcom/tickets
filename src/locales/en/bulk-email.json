@@ -21,6 +21,7 @@
   "bulk_email.transactional_email_explainer": "<strong>Transactional / service email.</strong> Treated as essential information about a listing someone ordered. No unsubscribe link.",
   "bulk_email.message_preview_heading": "Message preview",
   "bulk_email.unsubscribe_footer_notice": "A personalized unsubscribe footer is appended to each marketing email.",
+  "bulk_email.promotion_footer_notice": "This site adds the Powered by {product} link when it sends this email.",
   "bulk_email.send_provider_heading": "Send through your email provider",
   "bulk_email.send_button": "Send to {recipients} via {provider}",
   "bulk_email.sending_disabled": "Sending is disabled",

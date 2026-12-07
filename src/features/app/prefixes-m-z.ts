@@ -6,6 +6,7 @@
 
 import { CONFIG_KEYS } from "#db/settings.ts";
 import { publicMessageGroups } from "#locales/groups.ts";
+import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
   getPostRoute,
@@ -19,7 +20,6 @@ import {
 import {
   APPLE_WALLET_SETTINGS,
   BOOKING_FLOW_SETTINGS,
-  EMAIL_SETTINGS,
   EMBEDDABLE_BOOKING_SETTINGS,
   GOOGLE_WALLET_SETTINGS,
   PAYMENT_SETTINGS,

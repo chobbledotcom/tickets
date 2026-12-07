@@ -1,10 +1,23 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { resetI18nForTest } from "#i18n";
 import type { App } from "#test/blackbox/driver.ts";
 import { addBooking, addListing, openApi } from "#test/blackbox/seed.ts";
 import { boxTicked, loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
+import {
+  expectScheduledResponse,
+  scheduledRequest,
+  TEST_SCHEDULED_KEY,
+} from "#test-utils/scheduled.ts";
+import { storeSettingWithoutRefresh } from "#test-utils/settings-load.ts";
+import {
+  makeSumupCheckoutDue,
+  stageSignedSumupCheckout,
+  withSumupCheckoutStatus,
+} from "#test-utils/sumup.ts";
 
 const PROMOTION_URL = "https://tickets.chobble.com";
 const SETTINGS = "/admin/settings";
@@ -14,6 +27,8 @@ const BUYER_EMAIL = "buyer@example.com";
 const TEST_SEND = "/admin/settings/email/test";
 const BULK_PREVIEW = "/admin/emails/preview";
 const BULK_SEND = "/admin/emails/send";
+const PREVIEW_NOTICE =
+  "This site adds the Powered by Chobble Tickets link when it sends this email.";
 
 const connect = async (owner: App, provider: string): Promise<void> => {
   expect(
@@ -51,6 +66,7 @@ type EmailParts = { html: string; text: string };
 
 const expectPromotion = ({ html, text }: EmailParts): void => {
   expect(html.split(`href="${PROMOTION_URL}"`)).toHaveLength(2);
+  expect(html).toContain("Powered by Chobble Tickets</a>");
   expect(text.split(PROMOTION_URL)).toHaveLength(2);
   expect(text).toContain(`\nPowered by Chobble Tickets: ${PROMOTION_URL}`);
   expect(text.endsWith(PROMOTION_URL)).toBe(true);
@@ -106,7 +122,10 @@ const readSendGrid = (fetch: Capture, index: number, promoted: boolean) => {
   const body = fetch.getFetchJsonBody(index);
   expect(body.tracking_settings).toEqual(
     promoted
-      ? { click_tracking: { enable: false, enable_text: false } }
+      ? {
+          click_tracking: { enable: false, enable_text: false },
+          ganalytics: { enable: false },
+        }
       : undefined,
   );
   expect(body.content[0].type).toBe("text/plain");
@@ -233,9 +252,13 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
         BULK_PREVIEW,
       );
       expect(draft.location).toContain(BULK_PREVIEW);
+      expect((await owner.get(BULK_PREVIEW)).html).not.toContain(
+        PREVIEW_NOTICE,
+      );
       await choosePromotion(owner, true);
       const preview = await owner.get(BULK_PREVIEW);
       expect(preview.html).not.toContain(PROMOTION_URL);
+      expect(preview.html).toContain(PREVIEW_NOTICE);
 
       expect(await owner.submit(BULK_PREVIEW, {}, BULK_SEND)).toMatchObject({
         status: 302,
@@ -248,6 +271,54 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
       checkBulkUnsubscribe(provider, fetch, sent);
     });
   }
+
+  for (const promoted of [true, false]) {
+    it(`scheduled recovery uses the saved promotion choice: ${promoted}`, async () => {
+      using _env = withEnv({ SCHEDULED_TASK_KEY: TEST_SCHEDULED_KEY });
+      const owner = await loggedIn();
+      await connect(owner, "resend");
+      const checkoutId = "co_scheduled_promotion";
+      const { reference } = await stageSignedSumupCheckout(checkoutId);
+      await makeSumupCheckoutDue(checkoutId);
+      using _paid = withSumupCheckoutStatus(reference, "PAID");
+      await choosePromotion(owner, !promoted);
+      await storeSettingWithoutRefresh(
+        "promote_chobble_tickets",
+        String(promoted),
+      );
+
+      await expectScheduledResponse(await scheduledRequest(), 204);
+
+      expect(fetch.allRecipients().flat().toSorted()).toEqual([
+        "alice@example.com",
+        BUSINESS_EMAIL,
+      ]);
+      const message = fetch.findCallBodyByRecipient("alice@example.com");
+      if (promoted) expectPromotion(message);
+      else expectNoPromotion(message);
+    });
+  }
+
+  it("keeps the product name in the public credit and outbound email", async () => {
+    try {
+      using _env = withEnv({ I18N_REPLACEMENTS: "ticket|booking" });
+      resetI18nForTest();
+      const owner = await loggedIn();
+      await connect(owner, "resend");
+      expect(
+        await owner.submit("/admin/features/site", { enabled: "true" }),
+      ).toMatchObject({ status: 302 });
+      await choosePromotion(owner, true);
+      const settings = await owner.get(SETTINGS);
+      expect(settings.html).toContain("Promote Chobble Tickets");
+      const home = await owner.get("/");
+      expect(home.html).toContain("Powered by Chobble Tickets</a>");
+      await sendTestMail(owner);
+      expectPromotion(fetch.findCallBodyByRecipient(BUSINESS_EMAIL));
+    } finally {
+      resetI18nForTest();
+    }
+  });
 
   it("keeps the buyer's custom document, ticket and the owner's email", async () => {
     const owner = await loggedIn();

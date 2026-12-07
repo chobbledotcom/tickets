@@ -13,6 +13,7 @@ import type { ConfigKey } from "#shared/settings/keys.ts";
 export type FormCopyBase = {
   titleKey: string;
   descriptionKey: string;
+  params?: Record<string, unknown>;
   /** `true` renders the trusted-HTML description inside the usual paragraph;
    * `"block"` renders it bare, for catalog values carrying their own block
    * markup (their own `<p>` tags). */

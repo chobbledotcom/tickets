@@ -44,6 +44,7 @@ describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
     expect((await owner.submit(SITE, { enabled: "true" })).status).toBe(302);
     const settings = (await owner.get(PROMOTION.page)).html;
     expect(settings).toContain("Promote Chobble Tickets");
+    expect(settings).toContain("Leave blank to remove custom footer text.");
     expect(boxTicked(settings, PROMOTION.field)).toBe(false);
     const home = await visitor.get("/");
     expect(home.status).toBe(200);

@@ -378,4 +378,11 @@ const keysWithTag = (tag: StringTag): readonly StringSettingKey[] =>
 
 export const PLAINTEXT_KEYS = keysWithStorage("plaintext");
 export const ENCRYPTED_KEYS = keysWithStorage("encrypted");
-export const EMAIL_BODY_KEYS = keysWithTag("emailBody");
+
+/** Keys that registration emails read before delivery. */
+export const EMAIL_SETTINGS: readonly string[] = [
+  CONFIG_KEYS.BUSINESS_EMAIL,
+  CONFIG_KEYS.EMAIL_PROVIDER,
+  CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
+  ...keysWithTag("emailBody"),
+];

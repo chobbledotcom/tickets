@@ -51,7 +51,6 @@ import {
   serializeListingDefaults,
 } from "#shared/listing-defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import { EMAIL_BODY_KEYS } from "#shared/settings/registry.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";
 import type {
@@ -65,7 +64,6 @@ export {
   ALL_SETTINGS_KEYS,
   bumpSettingsVersion,
   CONFIG_KEYS,
-  EMAIL_BODY_KEYS,
   getCurrentSettingsVersion,
   SetupAlreadyCompleteError,
   SNAPSHOT_KEYS,

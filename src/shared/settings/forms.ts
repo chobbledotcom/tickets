@@ -7,6 +7,7 @@ import {
 } from "#shared/address-lookup/types.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
 import { definition } from "#shared/settings/definition.ts";
 import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
@@ -209,6 +210,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
       descriptionHtml: "block",
       descriptionKey: "settings.promote_chobble_tickets_hint",
       labelKey: "settings.promote_chobble_tickets",
+      params: CHOBBLE_TICKETS_COPY,
       titleKey: "settings.promote_chobble_tickets",
     },
     key: CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
