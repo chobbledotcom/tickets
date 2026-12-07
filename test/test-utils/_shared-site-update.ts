@@ -9,8 +9,13 @@ import {
 } from "#shared/update-page-markers.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
-import { MOCK_RELEASE, stubFetch } from "#test-utils/fetch-stub.ts";
+import {
+  MOCK_RELEASE,
+  stubFetch,
+  stubReleaseFetch,
+} from "#test-utils/fetch-stub.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
@@ -134,4 +139,36 @@ export const expectDeployFailure = async (): Promise<void> => {
   );
   expectRedirect(response, "/admin/update");
   expectFlash(response, expect.stringContaining("Update failed"), false);
+};
+
+/** POST /admin/update/check against stubbed releases and expect the "latest version" flash. */
+export const expectUpdateCheckUpToDate = async (): Promise<void> => {
+  await withMocks(stubReleaseFetch, async () => {
+    const { response } = await adminFormPost("/admin/update/check");
+    expectFlash(response, expect.stringContaining("latest version"));
+  });
+};
+
+/** POST /admin/update/check against a 404 GitHub answer and expect the error flash. */
+export const expectUpdateCheckGitHubFailure = async (): Promise<void> => {
+  using _fetch = stubFetch(new Response("Not Found", { status: 404 }));
+  const { response } = await adminFormPost("/admin/update/check");
+  expectRedirect(response, "/admin/update");
+  expectFlash(response, expect.stringContaining("Failed to check"), false);
+};
+
+/** POST /admin/update behind `createStubs` and expect the success redirect and one deploy call. */
+export const expectSuccessfulDeploy = async <
+  T extends Record<string, { restore(): void }> & { deployStub: Stub },
+>(
+  createStubs: () => T,
+): Promise<void> => {
+  await withMocks(createStubs, async ({ deployStub }) => {
+    const { response } = await withVirtualBackoff(() =>
+      adminFormPost("/admin/update"),
+    );
+    expectRedirect(response, "/admin/update");
+    expectFlash(response, expect.stringContaining("Updated to"));
+    expect(deployStub.calls.length).toBe(1);
+  });
 };

@@ -7,7 +7,7 @@ import { getAllListings } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectFlashRedirect,
   expectIncludesAll,
@@ -48,12 +48,6 @@ const importFile = async (file?: {
 /** POST a JSON blob to the import endpoint as `catalog.json`. */
 const importUpload = (blob: unknown): Promise<Response> =>
   importFile({ data: JSON.stringify(blob), name: "catalog.json" });
-
-/** Assert the activity log carries a line naming `text`. */
-const expectLogged = async (text: string): Promise<void> => {
-  const log = await getAllActivityLog();
-  expect(log.some((entry) => entry.message.includes(text))).toBe(true);
-};
 
 describeWithEnv("server (catalog transfer)", { db: true }, () => {
   describe("GET export", () => {
@@ -177,7 +171,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       expect(created.unitPrice).toBe(900);
       expect(await listingGroups.getIds(created.id)).toEqual([group.id]);
       // The import is recorded in the activity log.
-      await expectLogged("Imported One");
+      await expectActivityLogged("Imported One");
     });
 
     it("creates a group from an uploaded blob", async () => {
@@ -191,7 +185,7 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
         "/admin/groups",
         "Imported group Imported Group",
       )(response);
-      await expectLogged("Imported Group");
+      await expectActivityLogged("Imported Group");
     });
 
     it("rejects an invalid JSON file", async () => {
@@ -249,7 +243,9 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
         "2 listings and 1 group imported.",
       )(response);
       // The activity log carries one line for the whole import.
-      await expectLogged("Bundle import: 2 listings and 1 groups created");
+      await expectActivityLogged(
+        "Bundle import: 2 listings and 1 groups created",
+      );
     });
 
     it("surfaces a bundle failure as a flash and creates nothing", async () => {

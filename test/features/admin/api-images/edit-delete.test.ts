@@ -17,6 +17,7 @@ import {
   type ApiImageRow,
   expectImageDeleteError,
   expectImageName,
+  expectStorageFilesDeleted,
   imageApiPath,
   imageOnListing,
   imageOnPage,
@@ -272,12 +273,10 @@ describeWithEnv(
 
         await withStorageMock(async (fetchCalls) => {
           await assertApiDeleteOk(imageApiPath(image.id), "Discard");
-          expect(fetchCalls.some((url) => url.includes("discard.webp"))).toBe(
-            true,
-          );
-          expect(
-            fetchCalls.some((url) => url.includes("discard-thumb.webp")),
-          ).toBe(true);
+          expectStorageFilesDeleted(fetchCalls, [
+            "discard.webp",
+            "discard-thumb.webp",
+          ]);
         });
         expect(await records.images.find(image.id)).toBeNull();
         expect(await getImageUsesForImage(image.id)).toEqual([]);

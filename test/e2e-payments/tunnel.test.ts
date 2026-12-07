@@ -1,8 +1,6 @@
 /** Direct tests for stopChild, tunnel early-exit diagnostics, and shared tunnel lifecycle. */
 
 import { spawn } from "node:child_process";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
@@ -14,27 +12,13 @@ import {
 import { startTunnelProxy } from "#e2e/tunnel-proxy.ts";
 import { stopChild } from "#e2e/util.ts";
 import { withFakeHarnessBin } from "./fake-bin.ts";
+import { type LoopbackServer, startLoopbackServer } from "./loopback.ts";
 
 /** Start a minimal loopback server returning a fixed body on /health. */
-const startHealthServer = (
-  body: string,
-): Promise<{ close: () => Promise<void>; port: number }> =>
-  new Promise((resolve, reject) => {
-    const server: Server = createServer((_req, res) => {
-      res.writeHead(200, { "content-type": "text/plain" });
-      res.end(body);
-    });
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address() as AddressInfo;
-      resolve({
-        close: () =>
-          new Promise<void>((done) => {
-            server.close(() => done());
-          }),
-        port: address.port,
-      });
-    });
+const startHealthServer = (body: string): Promise<LoopbackServer> =>
+  startLoopbackServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end(body);
   });
 
 describe("stopChild", () => {

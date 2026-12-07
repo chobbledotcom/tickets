@@ -169,17 +169,9 @@ describe("form submit protection", () => {
   });
 
   it("falls back to the first enabled submit button when submitter is absent", () => {
-    const html =
-      '<form method="POST"><button id="plain" type="button">Cancel</button><button id="off" type="submit" disabled>Off</button><button id="primary">Save</button></form>';
-    const { flush, window } = page(html);
-    initFormSubmitDisable();
-    const form = requireElement<HTMLFormElement>(document, "form");
-
-    fireEvent(
-      form,
-      new window.Event("submit", { bubbles: true, cancelable: true }),
+    submitFlushedForm(
+      '<form method="POST"><button id="plain" type="button">Cancel</button><button id="off" type="submit" disabled>Off</button><button id="primary">Save</button></form>',
     );
-    flush();
 
     expect(
       requireElement(document, "#plain").getAttribute("aria-busy"),
@@ -192,34 +184,30 @@ describe("form submit protection", () => {
     );
   });
 
-  it("still marks a POST form busy when it holds no submit button", () => {
-    const { flush, window } = page(
-      '<form method="POST"><input name="x"></form>',
-    );
+  const submitFlushedForm = (html: string): HTMLFormElement => {
+    const { flush, window } = page(html);
     initFormSubmitDisable();
     const form = requireElement<HTMLFormElement>(document, "form");
-
     fireEvent(
       form,
       new window.Event("submit", { bubbles: true, cancelable: true }),
     );
     flush();
+    return form;
+  };
+
+  it("still marks a POST form busy when it holds no submit button", () => {
+    const form = submitFlushedForm(
+      '<form method="POST"><input name="x"></form>',
+    );
 
     expect(form.getAttribute("aria-busy")).toBe("true");
   });
 
   it("leaves aria-busy unset when submit is cancelled or on a GET form", () => {
-    const { flush, window } = page(
+    const form = submitFlushedForm(
       '<form method="GET"><button type="submit">Filter</button></form>',
     );
-    initFormSubmitDisable();
-    const form = requireElement<HTMLFormElement>(document, "form");
-
-    fireEvent(
-      form,
-      new window.Event("submit", { bubbles: true, cancelable: true }),
-    );
-    flush();
 
     expect(form.getAttribute("aria-busy")).toBeNull();
     expect(
