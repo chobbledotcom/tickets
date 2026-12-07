@@ -202,7 +202,7 @@ const booleanForm = (
     definition,
     <SettingsCheckbox
       checked={booleanState(state, definition.stateField)}
-      label={t("common.enabled")}
+      label={t(definition.copy.labelKey ?? "common.enabled")}
       labelClass="checkbox"
       name={definition.fieldName}
     />,

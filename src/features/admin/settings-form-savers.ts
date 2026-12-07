@@ -140,6 +140,10 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     log: ({ listingMode }) => `Listing mode set to ${listingMode}`,
     save: ({ listingMode }) => settings.update.listingMode(listingMode),
   },
+  promoteChobbleTickets: {
+    save: settings.update.promoteChobbleTickets,
+    taskName: "promote-chobble-tickets",
+  },
   showPublicApi: { save: settings.update.showPublicApi },
   siteFooter: {
     demoFields: FOOTER_DEMO_FIELDS,

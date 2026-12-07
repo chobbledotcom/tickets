@@ -62,6 +62,7 @@ describe("guide domains sections", () => {
       {
         entries: [
           "available_settings",
+          "promote_chobble_tickets",
           "how_does_the_header_image_work",
           "advanced_settings",
           "turn_reviews_on",

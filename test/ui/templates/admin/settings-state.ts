@@ -16,6 +16,7 @@ export const defaultSettingsState = (): SettingsPageState => ({
   headerImageUrl: "",
   paymentProvider: null,
   paymentProviderRecoveryChoices: [],
+  promoteChobbleTickets: false,
   shownPaymentProvider: null,
   siteFooter: "",
   squareWebhookConfigured: false,
