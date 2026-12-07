@@ -172,6 +172,17 @@ export const moveOrRefuse = <NodeId extends string, EventId extends string>(
   return to;
 };
 
+/** The move of one table of moves. It throws for a cell that the table
+ * leaves out, and the refusal names `what`. The reader comes from a function,
+ * so a module can declare the move above its table. */
+export const refusingMove =
+  <NodeId extends string, EventId extends string>(
+    reader: () => MachineMovesReader<NodeId, EventId>,
+    what: string,
+  ) =>
+  (from: NodeId, event: EventId): NodeId =>
+    moveOrRefuse(reader(), from, event, `A ${from} ${what} refuses ${event}`);
+
 /** The ids of every node a rule holds for, in declaration order — the one
  * reading of the node list every derived list shares, so none of them can
  * drift into reading the nodes differently. */

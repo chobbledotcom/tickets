@@ -262,3 +262,38 @@ export const defineAdminResourcePages = <
     ...(config.renderFields === undefined ? {} : { newPage }),
   } as ResourcePagesOf<Config, TEntity, TRow>;
 };
+
+/** The list and create pages of a record whose create page draws one form,
+ *  built for each request. The list links the guide. `words` holds the
+ *  catalog keys of the Add button, the empty note, and the intro. */
+export const guidedFormPages =
+  <Shape extends RecordShape>(
+    record: AdminRecord<Shape>,
+    getForm: () => { render: () => string },
+    getColumns: () => TableColumn<ListRowOf<Shape>>[],
+    words: { add: string; empty: string; intro?: string },
+  ) =>
+  (): AdminResourcePages<FullRowOf<Shape>, ListRowOf<Shape>> =>
+    defineRecordPages(record, {
+      list: {
+        add: words.add,
+        columns: getColumns(),
+        empty: catalogParagraph(words.empty),
+        guide: true,
+        ...(words.intro === undefined
+          ? {}
+          : { intro: catalogParagraph(words.intro) }),
+      },
+      renderFields: formFields(getForm),
+    });
+
+/** The list and create renders that a record's routes take. The pages are
+ *  built for each request, because their labels read the catalog. */
+export const pageRenders = <TEntity extends { id: number }, TRow>(
+  getPages: () => AdminResourcePages<TEntity, TRow>,
+) => ({
+  renderList: (...args: Parameters<AdminListPage<TRow>>) =>
+    getPages().listPage(...args),
+  renderNew: (session: AdminSession, error?: string) =>
+    getPages().newPage(session, error),
+});

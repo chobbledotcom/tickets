@@ -20,12 +20,7 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
-import {
-  type AdminResourcePages,
-  catalogParagraph,
-  defineRecordPages,
-  formFields,
-} from "#templates/admin/resource-pages.tsx";
+import { guidedFormPages } from "#templates/admin/resource-pages.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { getHolidayForm } from "#templates/fields/admin.ts";
 
@@ -75,16 +70,12 @@ export const HolidayEditPanel = ({
     />,
   );
 
-export const getHolidayPages = (): AdminResourcePages<Holiday> =>
-  defineRecordPages(holidayRecord, {
-    list: {
-      add: "holidays.add_holiday",
-      columns: holidayColumns(),
-      empty: catalogParagraph("holidays.no_holidays"),
-      guide: true,
-    },
-    renderFields: formFields(getHolidayForm),
-  });
+export const getHolidayPages = guidedFormPages(
+  holidayRecord,
+  getHolidayForm,
+  holidayColumns,
+  { add: "holidays.add_holiday", empty: "holidays.no_holidays" },
+);
 
 export const holidayDeletePage = recordDeletePage<Holiday>("holidayDelete", {
   args: (holiday) => ({ end: holiday.endDate, start: holiday.startDate }),

@@ -15,10 +15,10 @@ import {
   type MachineMoves,
   type MachineNode,
   machineRep,
-  moveOrRefuse,
   movesIn,
   nodeIdsWhere,
   parseMachineState,
+  refusingMove,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 /** The word stored in `sumup_checkouts.recovery_state`. It is also the node
@@ -149,16 +149,10 @@ export const recoveryNodeOf = (row: SumupRecoveryRow): SumupRecoveryState => {
 
 /** Where one event moves a row, and the refusal when the table has no cell
  * for it. */
-export const recoveryMoveTo = (
-  from: SumupRecoveryState,
-  event: RecoveryEventId,
-): SumupRecoveryState =>
-  moveOrRefuse(
-    RECOVERY_MOVES_READER,
-    from,
-    event,
-    `A ${from} SumUp checkout refuses ${event}`,
-  );
+export const recoveryMoveTo = refusingMove(
+  () => RECOVERY_MOVES_READER,
+  "SumUp checkout",
+);
 
 /** The row one event leaves behind, rebuilt from the columns its `UPDATE`
  * sets. Going back through {@link recoveryNodeOf} is the point: an

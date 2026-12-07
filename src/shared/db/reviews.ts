@@ -7,10 +7,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import {
-  indexedWrites,
-  unclaimedIndexCondition,
-} from "#db/blind-index-writes.ts";
+import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   executeBatch,
   queryAllPrimary,
@@ -168,10 +165,7 @@ const indexedReviewWrites = indexedWrites({
     of: (input: ReviewInput) =>
       input.url === null ? Promise.resolve(null) : hmacHash(input.url),
     taken: "urlTaken",
-    unclaimed: (urlIndex, id) =>
-      unclaimedIndexCondition("url_index", urlIndex, [
-        { ...(id === undefined ? {} : { excludeId: id }), table: "reviews" },
-      ]),
+    unclaimed: unclaimedInTable("url_index", "reviews"),
   },
   table: tables.reviews,
 });
