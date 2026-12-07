@@ -197,6 +197,9 @@ export type FieldsSettingsFormConfig = SettingsFormIdentity<
 > & {
   kind: "fields";
   fields: readonly FieldSpec[];
+  /** Class for a wrapper around the whole field list. Use `checkboxes` for a
+   *  row of checkbox choices. */
+  fieldsClass?: string;
   /** Adds the fall-back or override sentence to the description. */
   hostOverride?: HostOverride;
 };

@@ -208,6 +208,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
   }),
   definition({
     copy: {
+      descriptionHtml: "block",
       descriptionKey: "settings.promote_chobble_tickets_hint",
       params: CHOBBLE_TICKETS_COPY,
       submitLabelKey: "common.save",
@@ -229,6 +230,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
         stateField: "chobbleCreditInEmails",
       },
     ],
+    fieldsClass: "checkboxes",
     kind: "fields",
     name: "promoteChobbleTickets",
     routeLabel: "Promote Chobble Tickets",
