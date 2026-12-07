@@ -1,0 +1,110 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { checkSeedDraft, type SeedProblem } from "#shared/seeds/blueprint.ts";
+import {
+  applyDraftCommand,
+  draftFormFields,
+  draftRevision,
+  emptyListingDraft,
+  readSeedDraft,
+  type SeedDraft,
+} from "#shared/seeds/draft.ts";
+import { exampleSeedDraft } from "#shared/seeds/example.ts";
+import { previewOf } from "#shared/seeds/preview.ts";
+import { customerQuantities } from "#shared/seeds/quantities.ts";
+import { testFormParams } from "#test-utils/form-values.ts";
+
+const fields = (problems: readonly SeedProblem[]): string[] =>
+  problems.map((problem) => problem.field);
+
+const checked = (draft: SeedDraft) => {
+  const result = checkSeedDraft(draft);
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  return result.blueprint;
+};
+
+const listingAt = (
+  draft: SeedDraft,
+  index: number,
+  patch: Partial<SeedDraft["listings"][number]>,
+): SeedDraft => ({
+  ...draft,
+  listings: draft.listings.map((listing, at) =>
+    at === index ? { ...listing, ...patch } : listing,
+  ),
+});
+
+it("the example draft is valid and previews its totals", () => {
+  const blueprint = checked(exampleSeedDraft());
+  const preview = previewOf(blueprint);
+  expect(preview.totals).toEqual({ customers: 5, listings: 1 });
+  expect(preview.listings[0]).toEqual({
+    customers: 5,
+    maxAttendees: 20,
+    name: exampleSeedDraft().listings[0]!.name,
+  });
+});
+
+it("names the row and field of every problem", () => {
+  const result = checkSeedDraft(listingAt(exampleSeedDraft(), 0, { name: "" }));
+  expect(result.ok).toBe(false);
+  expect(result.ok ? [] : fields(result.problems)).toEqual(["listings.0.name"]);
+});
+
+it("refuses two listings with one name", () => {
+  const draft = exampleSeedDraft();
+  const withSecond = {
+    listings: [
+      ...draft.listings,
+      { ...emptyListingDraft(), name: draft.listings[0]!.name },
+    ],
+  };
+  const result = checkSeedDraft(withSecond);
+  expect(result.ok).toBe(false);
+  expect(result.ok ? [] : fields(result.problems)).toEqual(["listings.1.name"]);
+});
+
+it("refuses more customers than places", () => {
+  const result = checkSeedDraft(
+    listingAt(exampleSeedDraft(), 0, { customers: "21" }),
+  );
+  expect(result.ok).toBe(false);
+  expect(result.ok ? [] : fields(result.problems)).toEqual([
+    "listings.0.customers",
+  ]);
+});
+
+it("splits customers over the places without passing the capacity", () => {
+  expect(customerQuantities(0, 20)).toEqual([]);
+  expect(customerQuantities(1, 1)).toEqual([1]);
+  expect(customerQuantities(5, 20)).toEqual([4, 4, 4, 4, 4]);
+  const quantities = customerQuantities(5, 6);
+  expect(quantities).toEqual([2, 1, 1, 1, 1]);
+  expect(quantities.reduce((total, n) => total + n, 0)).toBe(6);
+});
+
+it("adds and removes rows", () => {
+  const added = applyDraftCommand(exampleSeedDraft(), "addListing", "");
+  expect(added.listings).toHaveLength(2);
+  const removed = applyDraftCommand(added, "removeListing", "0");
+  expect(removed.listings).toHaveLength(1);
+  expect(removed.listings[0]!.name).toBe("");
+});
+
+it("a changed row changes the draft revision", () => {
+  const draft = exampleSeedDraft();
+  expect(draftRevision(draft)).toBe(draftRevision(exampleSeedDraft()));
+  expect(draftRevision(listingAt(draft, 0, { customers: "6" }))).not.toBe(
+    draftRevision(draft),
+  );
+});
+
+it("the form fields read back as the same draft", () => {
+  const draft = {
+    listings: [
+      ...exampleSeedDraft().listings,
+      { ...emptyListingDraft(), name: "Second listing" },
+    ],
+  };
+  expect(readSeedDraft(testFormParams(draftFormFields(draft)))).toEqual(draft);
+});

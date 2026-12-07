@@ -57,6 +57,14 @@ const guideMessageGroups = messageGroupsBySegment({
 });
 
 // Import specifiers stay literal so esbuild can bundle every target.
+/* jscpd:ignore-start -- static message group names, not code */
+const SEEDS_MESSAGE_GROUPS: readonly MessageGroup[] = [
+  "listings-table",
+  "seed-data",
+  "validation",
+];
+/* jscpd:ignore-end */
+
 export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   apiKeys: area(
     () => import("#routes/admin/api-keys.ts"),
@@ -298,10 +306,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/schema-atlas.ts"),
     ["schema-atlas", "settings"],
   ),
-  seeds: area(
-    () => import("#routes/admin/seeds.ts"),
-    ["seed-data", "validation"],
-  ),
+  seeds: area(() => import("#routes/admin/seeds.ts"), SEEDS_MESSAGE_GROUPS),
   servicing: area(
     () => import("#routes/admin/servicing.tsx"),
     ["listings-table", "logistics", "servicing", "validation"],

@@ -1,5 +1,10 @@
 import { assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { checkSeedDraft } from "#shared/seeds/blueprint.ts";
+import { draftRevision } from "#shared/seeds/draft.ts";
+import { exampleSeedDraft } from "#shared/seeds/example.ts";
+import { previewOf } from "#shared/seeds/preview.ts";
 import { adminSeedsPage } from "#templates/admin/seeds.tsx";
 import {
   OWNER_SESSION,
@@ -7,26 +12,50 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
+const draft = exampleSeedDraft();
+
 describe("adminSeedsPage", () => {
   beforeAll(setupAdminPageTest);
 
-  it("renders the intro, both number boxes, and the create button", () => {
-    const html = adminSeedsPage(OWNER_SESSION);
+  it("renders the draft rows, the preview action, and the way back", () => {
+    const html = adminSeedsPage(OWNER_SESSION, { draft, problems: [] });
     expectIncludesAll(html, [
-      "Fill the empty site with example listings",
-      'name="listingCount"',
-      'name="attendeesPerListing"',
-      "Create example data",
-      'action="/admin/seeds"',
+      "Example data",
+      'name="listings.0.name"',
+      'value="addListing"',
+      'value="preview"',
+      'href="/admin"',
     ]);
   });
 
-  it("carries the page title and the create button's icon", () => {
-    const html = adminSeedsPage(OWNER_SESSION);
-    expectIncludesAll(html, ["<title>Example data</title>", "#plus"]);
+  it("offers create only with a preview", () => {
+    const plain = adminSeedsPage(OWNER_SESSION, { draft, problems: [] });
+    expect(plain.includes('value="create"')).toBe(false);
+
+    const checked = checkSeedDraft(draft);
+    if (!checked.ok) throw new Error("The example draft is not valid");
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft,
+      preview: previewOf(checked.blueprint),
+      problems: [],
+      revision: draftRevision(draft),
+    });
+    expectIncludesAll(html, [
+      "Preview",
+      'value="create"',
+      'name="previewed"',
+      "#plus",
+    ]);
   });
 
-  it("offers the way back to the dashboard", () => {
-    assertStringIncludes(adminSeedsPage(OWNER_SESSION), 'href="/admin"');
+  it("shows a row error beside its field", () => {
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft,
+      problems: [
+        { field: "listings.0.name", key: "admin.seeds.error.listing_name" },
+      ],
+    });
+    assertStringIncludes(html, "Enter a name for this listing.");
+    assertStringIncludes(html, "field-error");
   });
 });

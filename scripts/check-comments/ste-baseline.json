@@ -1113,11 +1113,6 @@
     "long-sentence": 2,
     "semicolon": 1
   },
-  "src/shared/seeds.ts": {
-    "wordy": 1,
-    "long-sentence": 1,
-    "banned-modal": 1
-  },
   "src/shared/sentry-breadcrumbs.ts": {
     "banned-modal": 1,
     "wordy": 1,

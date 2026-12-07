@@ -93,20 +93,29 @@ export const SubmitButton = ({
   icon,
   class: className,
   disabled,
+  formNoValidate,
   id,
+  name,
+  value,
   children,
 }: {
   icon: IconName;
   class?: string;
   disabled?: boolean;
+  formNoValidate?: boolean;
   id?: string;
+  name?: string;
+  value?: string;
   children?: Child;
 }): SafeHtml => (
   <button
     class={className}
     disabled={disabled || undefined}
+    formnovalidate={formNoValidate || undefined}
     id={id}
+    name={name}
     type="submit"
+    value={value}
   >
     <Icon name={icon} />
     <span>{children}</span>
