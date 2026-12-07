@@ -37,6 +37,12 @@ describe("the category tree", () => {
       "Late",
     ]);
     expect(categoryChildren(all, 1)).toEqual([]);
+    expect(
+      categoryChildren(
+        [category(8, "Same", null, 1), category(7, "Same", null, 1)],
+        null,
+      ).map((one) => one.id),
+    ).toEqual([7, 8]);
   });
 
   it("walks the tree depth first", () => {
@@ -62,6 +68,6 @@ describe("the category tree", () => {
       category(3, "Three", 1, 1),
     ];
 
-    expect([...categoryDescendantIds(all, 1)].sort()).toEqual([2, 3]);
+    expect([...categoryDescendantIds(all, 1)].toSorted()).toEqual([2, 3]);
   });
 });

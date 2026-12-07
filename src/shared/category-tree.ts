@@ -10,11 +10,11 @@ export const categoryIndent = (depth: number): string => "— ".repeat(depth);
 
 /** The child categories of `parentId`, by their order and name. `null` gives
  *  the top level. */
-export const categoryChildren = (
+export function categoryChildren(
   all: readonly Category[],
   parentId: number | null,
-): Category[] =>
-  all
+): Category[] {
+  return all
     .filter((category) => category.parentCategoryId === parentId)
     .toSorted(
       (a, b) =>
@@ -22,6 +22,7 @@ export const categoryChildren = (
         a.name.localeCompare(b.name) ||
         a.id - b.id,
     );
+}
 
 /** Every category in depth-first order, with its depth. */
 export const categoryTree = (
