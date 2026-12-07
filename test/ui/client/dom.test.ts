@@ -76,9 +76,7 @@ describe("client dom helpers", () => {
   });
 
   it("clickDelegate wires the match and ignores other targets", () => {
-    dom.installDom(
-      '<button data-delegate="yes">Open</button><p>Outside</p>',
-    );
+    dom.installDom('<button data-delegate="yes">Open</button><p>Outside</p>');
     using add = spy(document, "addEventListener");
     const handler = spy(() => {});
     clickDelegate<HTMLElement>("[data-delegate]", handler)();
