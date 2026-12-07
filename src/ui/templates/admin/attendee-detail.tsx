@@ -141,6 +141,13 @@ const bookingColumns: readonly TableColumn<
       }) ?? "—",
   ),
   translatedTableColumn(
+    "attendee_form.col_last_ordered",
+    (booking, context) => {
+      const last = context.lastOrderFor(booking.listingId);
+      return last ? formatDatetimeShort(last.created) : "—";
+    },
+  ),
+  translatedTableColumn(
     "attendee_form.col_last_order_id",
     (booking, context) => {
       const last = context.lastOrderFor(booking.listingId);
@@ -168,6 +175,7 @@ export const AttendeeBookingsTable = ({
 }: {
   bookings: AttendeeBooking[];
   facts?: readonly { label: Child; value: Child }[] | undefined;
+  lastOrderFor?: ((listingId: number) => LastOrder | undefined) | undefined;
 }): JSX.Element | null => {
   if (bookings.length === 0 && facts === undefined) {
     return null;
