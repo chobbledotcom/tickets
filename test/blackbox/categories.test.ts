@@ -97,6 +97,24 @@ const shopWithCategory = async (name: string) => {
 const addTicket = (api: Awaited<ReturnType<typeof openApi>>, name: string) =>
   addListing(api, { max_attendees: 10, name });
 
+/** A shop with the public Listings link set to one mode. */
+const shopInMode = async (mode: string) => {
+  const { app } = await openShop();
+  const saved = await setListingsMode(app, mode);
+  expect(saved.status).toBe(302);
+  return app;
+};
+
+/** Create a category that the form refuses, and read the message it shows. */
+const createRefused = async (
+  app: App,
+  fields: Fields,
+  message: string,
+): Promise<void> => {
+  const made = await app.submit(NEW_CATEGORY, fields, CATEGORIES);
+  expect((await app.get(made.location ?? "")).html).toContain(message);
+};
+
 describeWithEnv("categories", { db: true }, () => {
   it("appears after Listings and creates a category with a parent and order", async () => {
     const { app } = await openShop();
@@ -213,9 +231,7 @@ describeWithEnv("categories", { db: true }, () => {
   });
 
   it("hides the Listings link while the page still serves", async () => {
-    const { app } = await openShop();
-    const saved = await setListingsMode(app, "hidden");
-    expect(saved.status).toBe(302);
+    const app = await shopInMode("hidden");
 
     const [home, listings] = await Promise.all([
       app.get("/"),
@@ -226,11 +242,9 @@ describeWithEnv("categories", { db: true }, () => {
   });
 
   it("replaces the Listings link with top level categories and returns 404 for /listings", async () => {
-    const { app } = await openShop();
+    const app = await shopInMode("categories");
     const second = await topLevel(app, "Second", 2);
     const first = await topLevel(app, "First", 1);
-    const saved = await setListingsMode(app, "categories");
-    expect(saved.status).toBe(302);
 
     const [home, listings, sitemap] = await Promise.all([
       app.get("/"),
@@ -249,45 +263,25 @@ describeWithEnv("categories", { db: true }, () => {
 
   it("refuses parent and order values the create form cannot accept", async () => {
     const { app } = await openShop();
-
-    const badParent = await app.submit(
-      NEW_CATEGORY,
-      {
-        name: "Bad parent",
-        parentCategoryId: "abc",
-        sortOrder: "0",
-      },
-      CATEGORIES,
-    );
-    expect((await app.get(badParent.location ?? "")).html).toContain(
-      "The parent category does not exist.",
-    );
-
-    const missingParent = await app.submit(
-      NEW_CATEGORY,
-      {
-        name: "Missing parent",
-        parentCategoryId: "999999",
-        sortOrder: "0",
-      },
-      CATEGORIES,
-    );
-    expect((await app.get(missingParent.location ?? "")).html).toContain(
-      "The parent category does not exist.",
-    );
-
-    const badOrder = await app.submit(
-      NEW_CATEGORY,
-      {
-        name: "Bad order",
-        parentCategoryId: "",
-        sortOrder: "-1",
-      },
-      CATEGORIES,
-    );
-    expect((await app.get(badOrder.location ?? "")).html).toContain(
-      "Order must be zero or more.",
-    );
+    /* jscpd:ignore-start -- static data, not code */
+    const refused: readonly [Fields, string][] = [
+      [
+        { name: "Bad parent", parentCategoryId: "abc", sortOrder: "0" },
+        "The parent category does not exist.",
+      ],
+      [
+        { name: "Missing parent", parentCategoryId: "999999", sortOrder: "0" },
+        "The parent category does not exist.",
+      ],
+      [
+        { name: "Bad order", parentCategoryId: "", sortOrder: "-1" },
+        "Order must be zero or more.",
+      ],
+    ];
+    /* jscpd:ignore-end */
+    for (const [fields, message] of refused) {
+      await createRefused(app, fields, message);
+    }
   });
 
   it("refuses a slug another category already uses", async () => {
