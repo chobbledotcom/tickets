@@ -19,5 +19,7 @@
   "public.date_filter.search": "Search",
   "public.date_filter.show_all": "Show all",
   "public.date_filter.unavailable_on": "Not available on {date}",
-  "public.date_filter.unavailable_heading": "Unavailable"
+  "public.date_filter.unavailable_heading": "Unavailable",
+  "public.categories": "Categories",
+  "public.category.subcategories": "Categories in this category"
 }

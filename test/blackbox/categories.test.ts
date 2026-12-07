@@ -1,0 +1,241 @@
+/**
+ * Categories: the admin record, the listing assignment, the public category
+ * page, and the settings choice that controls the public Listings link.
+ */
+
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import type { App, Fields, Page } from "#test/blackbox/driver.ts";
+import {
+  addListing,
+  loggedInWithFeatures,
+  openApi,
+} from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+
+const CATEGORIES = "/admin/categories";
+const NEW_CATEGORY = `${CATEGORIES}/new`;
+
+/** The slug a category edit page shows. */
+const slugOf = (html: string): string => {
+  const input = (html.match(/<input\b[^>]*>/gi) ?? []).find((tag) =>
+    tag.includes('name="slug"'),
+  );
+  const slug = input?.match(/\svalue="([^"]*)"/)?.[1];
+  if (slug === undefined) {
+    throw new Error("The category edit page shows no slug box.");
+  }
+  return slug;
+};
+
+/** Create one category through its form. */
+const makeCategory = async (
+  app: App,
+  fields: Fields,
+): Promise<{ id: number; page: Page; slug: string }> => {
+  const made = await app.submit(NEW_CATEGORY, fields, CATEGORIES);
+  if (made.status !== 302 || made.location === null) {
+    throw new Error(`Creating the category answered ${made.status}.`);
+  }
+  const id = Number(
+    made.location.match(/\/admin\/categories\/(\d+)/)?.[1] ?? Number.NaN,
+  );
+  const page = await app.get(`${CATEGORIES}/${id}`);
+  return { id, page, slug: slugOf(page.html) };
+};
+
+const topLevel = (app: App, name: string, sortOrder: number) =>
+  makeCategory(app, {
+    name,
+    parentCategoryId: "",
+    sortOrder: String(sortOrder),
+  });
+
+const childOf = (app: App, parentId: number, name: string, sortOrder: number) =>
+  makeCategory(app, {
+    name,
+    parentCategoryId: String(parentId),
+    sortOrder: String(sortOrder),
+  });
+
+const assignListing = (
+  app: App,
+  listingId: number,
+  categoryId: number,
+  sortOrder: number,
+): Promise<Page> =>
+  app.submit(`/admin/listing/${listingId}/edit`, {
+    [`categoryOrder${categoryId}`]: String(sortOrder),
+    categoryIds: String(categoryId),
+  });
+
+const deleteCategory = (app: App, id: number, name: string): Promise<Page> =>
+  app.submit(`${CATEGORIES}/${id}/delete`, { confirmIdentifier: name });
+
+/** Save the public Listings link choice. */
+const setListingsMode = (app: App, mode: string): Promise<Page> =>
+  app.submit(
+    "/admin/settings",
+    { publicListingsMode: mode },
+    "/admin/settings/public-listings-mode",
+  );
+
+const listingsLink = '<a href="/listings">Listings</a>';
+
+const openShop = async () => {
+  const app = await loggedInWithFeatures();
+  return { api: await openApi(app), app };
+};
+
+/** A shop with one top level category. */
+const shopWithCategory = async (name: string) => {
+  const { api, app } = await openShop();
+  return { api, app, category: await topLevel(app, name, 1) };
+};
+
+const addTicket = (api: Awaited<ReturnType<typeof openApi>>, name: string) =>
+  addListing(api, { max_attendees: 10, name });
+
+describeWithEnv("categories", { db: true }, () => {
+  it("appears after Listings and creates a category with a parent and order", async () => {
+    const { app } = await openShop();
+    const settings = await app.get("/admin/settings");
+    const listingAt = settings.html.indexOf('href="/admin/listings"');
+    const categoriesAt = settings.html.indexOf('href="/admin/categories"');
+
+    expect(listingAt).toBeGreaterThan(-1);
+    expect(categoriesAt).toBeGreaterThan(listingAt);
+
+    const parent = await topLevel(app, "Shows", 1);
+    const child = await childOf(app, parent.id, "Evening shows", 2);
+
+    const list = await app.get(CATEGORIES);
+    expect(list.html).toContain("Shows");
+    expect(list.html).toContain("Evening shows");
+    expect(list.html).toContain(`href="/admin/categories/${parent.id}"`);
+    expect(list.html).toContain(`href="/admin/categories/${child.id}"`);
+  });
+
+  it("edits a category name and order", async () => {
+    const { app } = await openShop();
+    const category = await topLevel(app, "Old name", 0);
+
+    const fields = {
+      description: "New words.",
+      name: "New name",
+      parentCategoryId: "",
+      slug: category.slug,
+      sortOrder: "7",
+    };
+    const saved = await app.submit(`${CATEGORIES}/${category.id}/edit`, fields);
+    expect(saved.status).toBe(302);
+
+    const cycle = await app.submit(`${CATEGORIES}/${category.id}/edit`, {
+      ...fields,
+      parentCategoryId: String(category.id),
+    });
+    expect(cycle.status).toBe(400);
+    expect(cycle.html).toContain("A category cannot sit under itself.");
+
+    const page = await app.get(`${CATEGORIES}/${category.id}`);
+    expect(page.html).toContain("New name");
+    expect(page.html).toContain("New words.");
+    expect(page.html).toMatch(/name="sortOrder"[^>]*value="7"/);
+  });
+
+  it("assigns a listing to a category and shows it on the category page", async () => {
+    const { api, app, category } = await shopWithCategory("Shows");
+    const listing = await addTicket(api, "Blue Ticket");
+    const hidden = await addListing(api, {
+      hidden: true,
+      max_attendees: 10,
+      name: "Hidden Ticket",
+    });
+
+    const saved = await assignListing(app, listing.id, category.id, 3);
+    expect(saved.status).toBe(302);
+    await assignListing(app, hidden.id, category.id, 4);
+
+    const publicPage = await app.get(`/category/${category.slug}`);
+    expect(publicPage.status).toBe(200);
+    expect(publicPage.html).toContain("Blue Ticket");
+    expect(publicPage.html).not.toContain("Hidden Ticket");
+    expect(publicPage.html).toContain("Shows");
+
+    const listingsPage = await app.get("/listings");
+    expect(listingsPage.html).toContain(`href="/category/${category.slug}"`);
+    expect(listingsPage.html).toContain("Shows");
+  });
+
+  it("shows a child category link on its parent page", async () => {
+    const { app, category: parent } = await shopWithCategory("Shows");
+    const child = await childOf(app, parent.id, "Evening shows", 2);
+
+    const page = await app.get(`/category/${parent.slug}`);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain(`href="/category/${child.slug}"`);
+    expect(page.html).toContain("Evening shows");
+  });
+
+  it("refuses to delete a category that has children", async () => {
+    const { app, category: parent } = await shopWithCategory("Shows");
+    await childOf(app, parent.id, "Evening shows", 2);
+
+    const refused = await deleteCategory(app, parent.id, "Shows");
+    expect(refused.status).toBe(302);
+    const page = await app.get(
+      refused.location ?? `${CATEGORIES}/${parent.id}/delete`,
+    );
+    expect(page.html).toContain("Move or delete the child categories first.");
+  });
+
+  it("deletes a category, keeps its listing, and removes the link", async () => {
+    const { api, app, category } = await shopWithCategory("Shows");
+    const listing = await addTicket(api, "Blue Ticket");
+    await assignListing(app, listing.id, category.id, 0);
+
+    const deleted = await deleteCategory(app, category.id, "Shows");
+    expect(deleted.status).toBe(302);
+
+    const list = await app.get(CATEGORIES);
+    expect(list.html).not.toContain("Shows");
+    const edit = await app.get(`/admin/listing/${listing.id}/edit`);
+    expect(edit.html).toContain("Blue Ticket");
+    expect(edit.html).not.toContain('name="categoryIds"');
+  });
+
+  it("hides the Listings link while the page still serves", async () => {
+    const { app } = await openShop();
+    const saved = await setListingsMode(app, "hidden");
+    expect(saved.status).toBe(302);
+
+    const [home, listings] = await Promise.all([
+      app.get("/"),
+      app.get("/listings"),
+    ]);
+    expect(home.html).not.toContain(listingsLink);
+    expect(listings.status).toBe(200);
+  });
+
+  it("replaces the Listings link with top level categories and returns 404 for /listings", async () => {
+    const { app } = await openShop();
+    const second = await topLevel(app, "Second", 2);
+    const first = await topLevel(app, "First", 1);
+    const saved = await setListingsMode(app, "categories");
+    expect(saved.status).toBe(302);
+
+    const [home, listings, sitemap] = await Promise.all([
+      app.get("/"),
+      app.get("/listings"),
+      app.get("/sitemap.xml"),
+    ]);
+    expect(listings.status).toBe(404);
+    expect(home.html).not.toContain(listingsLink);
+    expect(home.html.indexOf(`href="/category/${first.slug}"`)).toBeLessThan(
+      home.html.indexOf(`href="/category/${second.slug}"`),
+    );
+    expect(sitemap.status).toBe(200);
+    expect(sitemap.html).not.toContain("/listings");
+    expect(sitemap.html).toContain(`/category/${first.slug}`);
+  });
+});

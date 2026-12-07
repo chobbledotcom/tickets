@@ -11,6 +11,7 @@ import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import { ListingAttributesPanel } from "#templates/admin/attributes.tsx";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
@@ -36,6 +37,7 @@ export const loadListingEditPanel = async (
   error?: string,
   selectedGroupIds?: number[],
   assignUndatedDay?: AssignPageContext,
+  selectedCategoryAssignments?: readonly ListingCategoryAssignment[],
 ): Promise<JSX.Element> => {
   // The framework resolved (and 404'd) the listing before this tab loads, so
   // the stored re-fetch the edit form needs always finds the row. Assert it
@@ -45,12 +47,15 @@ export const loadListingEditPanel = async (
   return ListingEditPanel({
     aggregateRecalculation: ctxData.aggregateRecalculation,
     assignUndatedDay,
+    categories: ctxData.categories,
     error,
     groups: ctxData.groups,
     listing: ctxData.listing,
     parents,
     // On a rejected save re-render the checkboxes the operator submitted, not
     // the stored set, so their group changes are not silently dropped.
+    selectedCategoryAssignments:
+      selectedCategoryAssignments ?? ctxData.selectedCategoryAssignments,
     selectedGroupIds: selectedGroupIds ?? ctxData.selectedGroupIds,
     session: ctx.session,
   });

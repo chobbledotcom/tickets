@@ -8,6 +8,7 @@ import { CONFIG_KEYS } from "#db/settings.ts";
 import {
   ADMIN_SHELL_MESSAGE_GROUPS,
   JOIN_MESSAGE_GROUPS,
+  PUBLIC_LISTINGS_MESSAGE_GROUPS,
   publicMessageGroups,
 } from "#locales/groups.ts";
 import { defineRoutes } from "#routes/router.ts";
@@ -19,6 +20,7 @@ import {
   getPostRoute,
   legacyEventsRedirectHandler,
   publicPageRoute,
+  publicSiteGetRoute,
   requirePublicSiteGet,
   routeFromModule,
   routerFromModule,
@@ -31,6 +33,7 @@ import {
   EMBEDDABLE_BOOKING_SETTINGS,
   GOOGLE_WALLET_SETTINGS,
   OWNER_AUTH_SETTINGS,
+  PUBLIC_LISTINGS_SETTINGS,
   PUBLIC_NAV_SETTINGS,
 } from "./prefix-setting-keys.ts";
 
@@ -98,6 +101,18 @@ export const PREFIXES_A_L = {
     getOnly: true,
     handler: feedRoutes,
     settings: ALL_SNAPSHOT_SETTINGS,
+  },
+  // One public category page. The page lists the category's child categories
+  // and its visible listings.
+  category: {
+    ...publicSiteGetRoute(
+      routerFromModule(
+        () => import("#routes/public/category.ts"),
+        ({ categoryRoutes }) => categoryRoutes,
+      ),
+    ),
+    messageGroups: PUBLIC_LISTINGS_MESSAGE_GROUPS,
+    settings: PUBLIC_LISTINGS_SETTINGS,
   },
   // Check-in (owner-authenticated admin view).
   checkin: {

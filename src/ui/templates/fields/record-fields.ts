@@ -15,6 +15,7 @@ import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
 import {
+  getSlugField,
   validateDate,
   wholeNumberFieldShape,
 } from "#templates/fields/validators.ts";
@@ -238,3 +239,13 @@ export const fieldsFormFrom = <const Fields extends readonly Field[]>(
 export const fieldsForm = <const Fields extends readonly FormField[]>(
   fields: Fields,
 ) => defineFieldsForm(() => fieldsToBoxes(fields));
+
+/** An edit form's boxes: the create form's first box (the name), then the
+ *  slug box, then the remaining boxes. */
+export const withSlugAfterName = <const Fields extends readonly Field[]>(
+  fields: Fields,
+  missingNameMessage: string,
+): readonly [Fields[number], InputField<"slug">, ...Fields[number][]] => {
+  const [name, ...remaining] = firstOf(fields, missingNameMessage);
+  return [name, getSlugField(), ...remaining];
+};

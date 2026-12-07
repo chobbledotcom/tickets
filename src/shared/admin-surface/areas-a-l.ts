@@ -198,6 +198,12 @@ export const AREAS_A_L = {
       catalogImport: "/admin/catalog/import",
     },
   },
+  categories: recordArea({
+    audience: CONTENT_ADMIN_LEVELS,
+    name: "categories",
+    saveToRecord: true,
+    singular: "category",
+  }),
   dashboard: {
     audience: STAFF_ADMIN_LEVELS,
     // The welcome-dismiss POST renders no page of its own. Its handler gates

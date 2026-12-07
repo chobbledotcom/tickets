@@ -2,7 +2,7 @@
  * Public pages - home, listings, terms, contact
  */
 
-import { getSelectedAttributesForListings } from "#db/attributes.ts";
+import { getEnabledCategories } from "#db/categories.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
@@ -31,17 +31,18 @@ import {
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
+import { CategoryIndex } from "#templates/public/category-index.tsx";
 import {
   childCardState,
   type DailyDateFilter,
   homepagePage,
 } from "#templates/public/homepage.tsx";
 import type { GroupWithMembers, ListingWithCount } from "#types";
-import { applyParentSoldOut, classifyForDiscovery } from "./discovery.ts";
+import { classifyForDiscovery } from "./discovery.ts";
 import { loadDecidedGroups } from "./group-liveness.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
+import { buildPublicListingCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 
 /** Render a public site page with website title and content */
 const renderPublicPage: ResponseHandler<
@@ -107,11 +108,19 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
   request,
 ) =>
   requirePublicSite(async () => {
-    const [publicGroups, { listings, holidays }, nav] = await Promise.all([
-      loadDecidedGroups("bookable"),
-      loadSortedListings(isPublicListing),
-      publicNavProps(null),
-    ]);
+    if (
+      settingsRead.features.categories &&
+      settingsRead.publicListingsMode === "categories"
+    ) {
+      return notFoundResponse();
+    }
+    const [publicGroups, { listings, holidays }, nav, categories] =
+      await Promise.all([
+        loadDecidedGroups("bookable"),
+        loadSortedListings(isPublicListing),
+        publicNavProps(null),
+        getEnabledCategories(settingsRead.features.categories),
+      ]);
     // Parents with no bookable child read as sold out; a (visible) child keeps
     // its card but loses its standalone Book CTA (invariants I3/I6).
     const classification = await classifyForDiscovery(listings);
@@ -132,12 +141,9 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
             holidays,
           );
     const groups = publicGroups.map(({ group }) => group);
-    const [ticketListings, attributesByListing] = await Promise.all([
-      buildTicketListingsWithGroupCapacity(listings),
-      getSelectedAttributesForListings(listings.map((listing) => listing.id)),
-    ]);
+    const { attributesByListing, listings: homeListings } =
+      await buildPublicListingCards(listings, classification);
     const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
-    const homeListings = applyParentSoldOut(ticketListings, classification);
     await addPageImageUrls([
       ...homeListings.map((entry) => entry.listing.description),
       ...groups.map((group) => group.description),
@@ -159,6 +165,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         requestedDate,
         attributesByListing,
         galleryView,
+        { beforeListings: CategoryIndex({ categories }) },
       ),
     );
   });

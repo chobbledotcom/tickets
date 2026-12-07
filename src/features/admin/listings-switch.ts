@@ -32,7 +32,10 @@ import type { ListingFormView } from "#templates/fields/listing.ts";
 import type { ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";
 import { loadListingEditPanel } from "./listing-page-management-panels.ts";
-import { buildUpdateListingResource } from "./listings-form.ts";
+import {
+  buildUpdateListingResource,
+  categoryAssignmentsFromForm,
+} from "./listings-form.ts";
 
 /** What the assign card shows: the warning's count, the dates offered, and
  * the date already chosen on a re-render. It also records whether any date
@@ -250,6 +253,7 @@ export const renderListingSwitchAssignPage = async (
         error,
         form.getNumberArray("groupIds"),
         page,
+        categoryAssignmentsFromForm(form),
       ),
     status,
   });

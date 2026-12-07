@@ -22,6 +22,10 @@ import {
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
+import {
+  getAllCategories,
+  getCategoryAssignmentsForListing,
+} from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
@@ -55,6 +59,7 @@ import { resolveRecipientEmails } from "#shared/bulk-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
+import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   ListingOverviewPanel,
@@ -83,26 +88,33 @@ export const getListingAndGroups = async (
   listingId: number,
 ): Promise<{
   aggregateRecalculation: ListingAggregateRecalculation;
+  categories: Awaited<ReturnType<typeof getAllCategories>>;
   groups: Group[];
   listing: ListingWithCount;
+  selectedCategoryAssignments: ListingCategoryAssignment[];
   selectedGroupIds: number[];
 } | null> => {
-  const [stored, allGroups, selectedGroupIds] = await Promise.all([
-    // The edit form reads the listing's *stored* values, not the resolved
-    // view. An edit to an inheriting listing must not bake the current
-    // defaults into its row. The type-derived date is the one exception: the
-    // form must not pre-fill the stale date a daily listing still stores. The
-    // save keeps the stored value.
-    getStoredListingWithCount(listingId),
-    groups.getAll(),
-    listingGroups.getIds(listingId),
-  ]);
+  const [stored, allGroups, selectedGroupIds, allCategories, assignments] =
+    await Promise.all([
+      // The edit form reads the listing's *stored* values, not the resolved
+      // view. An edit to an inheriting listing must not bake the current
+      // defaults into its row. The type-derived date is the one exception: the
+      // form must not pre-fill the stale date a daily listing still stores. The
+      // save keeps the stored value.
+      getStoredListingWithCount(listingId),
+      groups.getAll(),
+      listingGroups.getIds(listingId),
+      getAllCategories(),
+      getCategoryAssignmentsForListing(listingId),
+    ]);
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing
     ? {
         aggregateRecalculation: await getListingAggregateRecalculation(listing),
+        categories: allCategories,
         groups: allGroups,
         listing,
+        selectedCategoryAssignments: assignments,
         selectedGroupIds,
       }
     : null;

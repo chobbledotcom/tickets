@@ -18,7 +18,6 @@ import { readExists, readOneRow, readRows } from "#db/read.ts";
 import {
   among,
   type Condition,
-  desc,
   equal,
   lessThan,
   named,
@@ -142,17 +141,21 @@ export const namesByIds =
   async (ids: readonly number[]): Promise<Map<number, string>> =>
     fieldById("name")(await readRows(rowsById(table, ids).pick("id", "name")));
 
+/** Every whole row of the table, in id order. */
+export const allRowsById = <Name extends TableWithId>(
+  table: TableHandle<Name>,
+): Promise<DecodedRowOf<Name>[]> =>
+  readRows(
+    wholeRows(
+      from(table).orderBy(() => [named<number>(`${table.singular}.id`)]),
+    ),
+  );
+
 /** Every whole row of the table, newest first. A newer row has a higher id. */
 export const allRowsNewestFirst =
   <Name extends TableWithId>(table: TableHandle<Name>) =>
-  (): Promise<DecodedRowOf<Name>[]> =>
-    readRows(
-      wholeRows(
-        from(table).orderBy(() => [
-          desc(named<number>(`${table.singular}.id`)),
-        ]),
-      ),
-    );
+  async (): Promise<DecodedRowOf<Name>[]> =>
+    (await allRowsById(table)).toReversed();
 
 /** The first whole row that `where` keeps, or null when it keeps none. */
 const findRowWhere = <Name extends TableName>(

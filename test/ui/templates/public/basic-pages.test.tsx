@@ -12,6 +12,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 
 /** The nav a public page test needs: fixed links on, no operator pages. */
 const nav = (): PublicNavProps => ({
+  categoryLinks: [],
   hasContact: true,
   hasNews: false,
   hasOrder: false,
@@ -23,6 +24,7 @@ const nav = (): PublicNavProps => ({
     rootPageNodes: [],
     submenuLevels: [],
   },
+  showListings: true,
 });
 
 describe("the public contact page", () => {

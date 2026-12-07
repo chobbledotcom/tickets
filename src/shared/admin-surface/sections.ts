@@ -103,6 +103,9 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     ],
     { detail: "listing" },
   ),
+  featureSection("categories", "terms.categories", "categories", [
+    navLink("categoryNew", "nav.sub.add", { kind: "create" }),
+  ]),
   section(
     "calendar",
     "nav.calendar",

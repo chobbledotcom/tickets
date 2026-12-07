@@ -5,7 +5,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
@@ -370,6 +370,13 @@ const renderGroupCard = (
  * With `galleryView` on (image listing mode), the cards render as a
  * product-card gallery instead of the classic text cards.
  */
+/** What a caller adds to the listings page. The category page passes its own
+ *  title, hides the generic heading, and puts its intro above the cards. */
+export type HomepageView = {
+  beforeListings?: Child;
+  title?: string;
+};
+
 export const homepagePage = (
   listings: TicketListing[],
   websiteTitle: string,
@@ -381,8 +388,13 @@ export const homepagePage = (
   requestedDate: string | null,
   attributesByListing: ListingAttributesById,
   galleryView = false,
+  view: HomepageView = {},
 ): string => {
-  const title = titleWithSiteName(t("terms.listings"), websiteTitle);
+  const title = titleWithSiteName(
+    view.title ?? t("terms.listings"),
+    websiteTitle,
+  );
+  const listingsHeading = t("public.all_bookable_listings");
 
   if (listings.length === 0 && groups.length === 0) {
     return publicPage(
@@ -390,9 +402,12 @@ export const homepagePage = (
       websiteTitle,
       nav,
     )(
-      <p>
-        <em>{t("public.no_listings_listed")}</em>
-      </p>,
+      <>
+        {view.beforeListings}
+        <p>
+          <em>{t("public.no_listings_listed")}</em>
+        </p>
+      </>,
     );
   }
 
@@ -450,10 +465,11 @@ export const homepagePage = (
   )(
     <>
       {dateFilter !== null && <Raw html={renderDateFilter(dateFilter)} />}
+      {view.beforeListings}
       <PackagesSection groups={availablePackages}>
         <Raw html={renderGroupCards(availablePackages)} />
       </PackagesSection>
-      <h2>{t("public.all_bookable_listings")}</h2>
+      <h2>{listingsHeading}</h2>
       <Raw html={renderGroupCards(regularGroups)} />
       {galleryView ? (
         <div class={CARD_GRID_CLASS}>

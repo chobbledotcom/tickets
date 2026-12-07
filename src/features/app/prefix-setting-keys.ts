@@ -11,14 +11,24 @@ import { CONFIG_KEYS, EMAIL_BODY_KEYS, SNAPSHOT_KEYS } from "#db/settings.ts";
  * Rendered by pages built on `publicPage`/`PublicNav` (home, listings, terms,
  * contact, order, ticket forms). Pages on the bare `Layout` need none.
  */
+/* jscpd:ignore-start -- static data, not code */
 export const PUBLIC_NAV_SETTINGS: readonly string[] = [
   CONFIG_KEYS.WEBSITE_TITLE,
   CONFIG_KEYS.CONTACT_PAGE_TEXT,
   CONFIG_KEYS.CONTACT_FORM_ENABLED,
   CONFIG_KEYS.BUSINESS_EMAIL,
   CONFIG_KEYS.ORDER_ENABLED,
+  CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
   CONFIG_KEYS.REVIEWS_ENABLED,
   CONFIG_KEYS.TERMS_AND_CONDITIONS,
+];
+
+/** The keys a listings discovery page reads: its full public nav, the
+ *  country's dates, and the listing card style. */
+export const PUBLIC_LISTINGS_SETTINGS: readonly string[] = [
+  ...PUBLIC_NAV_SETTINGS,
+  CONFIG_KEYS.COUNTRY,
+  CONFIG_KEYS.LISTING_MODE,
 ];
 
 /** Keys needed to resolve providers for new checkouts and existing payments. */
@@ -104,3 +114,4 @@ export const ADMIN_SETTINGS: readonly string[] = [
   ...SNAPSHOT_KEYS,
   "db_schema_hash",
 ];
+/* jscpd:ignore-end */

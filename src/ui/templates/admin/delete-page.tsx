@@ -74,6 +74,12 @@ const DELETE_PAGES = {
     paragraphs: ["confirm", "prompt"],
     resource: "built_sites",
   },
+  categoryDelete: {
+    danger: false,
+    list: "categories",
+    paragraphs: ["confirm", "note", "prompt"],
+    resource: "categories",
+  },
   emailTemplateDelete: {
     list: "emails",
     paragraphs: ["confirm", "prompt"],

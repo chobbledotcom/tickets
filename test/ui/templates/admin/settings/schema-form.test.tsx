@@ -22,6 +22,7 @@ const state = {
   externalOrderEnabled: true,
   listingColumnOrder: "",
   listingMode: "image",
+  publicListingsMode: "default",
   showPublicApi: true,
   siteFooter: "",
   taxMode: "none",

@@ -54,6 +54,7 @@ export type SettingsPageState = {
   theme: Theme;
   underlineLinks: boolean;
   dashboardType: DashboardType;
+  publicListingsMode: SettingChoice<"public_listings_mode">;
   headerImageUrl: string;
   storageEnabled: boolean;
   superuser: SuperuserState;
@@ -79,6 +80,7 @@ export const adminSettingsPage = (
       {HeaderImageForm(s)}
       {settingsForm(SETTINGS_FORMS.theme, s)}
       {settingsForm(SETTINGS_FORMS.dashboardType, s)}
+      {settingsForm(SETTINGS_FORMS.publicListingsMode, s)}
 
       {PaymentProviderForm(s)}
       {ExistingPaymentProviderForm(s)}

@@ -6,6 +6,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import type { NavItem } from "#shared/nav-item.ts";
 import type { NavModel } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
@@ -20,15 +21,17 @@ import { Layout } from "#templates/layout.tsx";
 import type { Group, Image, ItemImageColumns } from "#types";
 
 /** Everything {@link PublicNav} renders: the settings-driven page flags, the
- * news and reviews flags, plus the site-pages tree (built per request by
- * `publicNavProps`, site-nav.ts). */
+ *  news and reviews flags, the category links, and the site-pages tree (built
+ *  per request by `publicNavProps`, site-nav.ts). */
 export type PublicNavProps = {
+  categoryLinks: readonly NavItem[];
   hasTerms: boolean;
   hasContact: boolean;
   hasNews: boolean;
   hasOrder: boolean;
   hasReviews: boolean;
   pages: NavModel;
+  showListings: boolean;
 };
 
 /** The fixed root links, with the root page nodes spliced between Listings and
@@ -53,21 +56,26 @@ const optionalNavItem = (
 
 const rootItems = (
   {
+    categoryLinks,
     hasTerms,
     hasContact,
     hasNews,
     hasOrder,
     hasReviews,
     pages,
+    showListings,
   }: PublicNavProps,
   nested: (node: LeveledNavNode) => JSX.Element | null,
 ): JSX.Element[] => [
   <li>
     <a href="/">{t("nav.public.home")}</a>
   </li>,
-  <li>
-    <a href="/listings">{t("terms.listings")}</a>
-  </li>,
+  ...optionalNavItem(showListings, "/listings", t("terms.listings")),
+  ...categoryLinks.map((link) => (
+    <li>
+      <a href={link.href}>{link.label}</a>
+    </li>
+  )),
   ...nodeLis(pages.rootPageNodes, nested),
   ...optionalNavItem(hasOrder, "/order", t("nav.public.order")),
   ...optionalNavItem(hasNews, "/news", t("nav.public.news")),

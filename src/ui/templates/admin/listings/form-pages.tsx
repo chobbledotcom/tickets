@@ -17,6 +17,7 @@ import {
   type TemplateId,
   type TemplateRequirement,
 } from "#shared/listing-templates.ts";
+import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   GuideVideoLink,
@@ -26,7 +27,7 @@ import {
 } from "#templates/components/actions.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { AdminSession, Category, Group, ListingWithCount } from "#types";
 import {
   advancedSectionHasValues,
   listingFormState,
@@ -259,28 +260,40 @@ export const adminListingNewPage = (
   groups: Group[],
   session: AdminSession,
   opts?: {
+    categories?: readonly Category[];
     customiseOpen?: boolean;
     error?: string;
     guideVideoUrl?: string;
     images?: readonly ChosenImage[];
     templateId?: string | null;
     values?: FieldValues;
+    selectedCategoryAssignments?: readonly ListingCategoryAssignment[];
     selectedGroupIds?: number[];
   },
 ): string => {
   const {
+    categories = [],
     error,
     guideVideoUrl,
     templateId,
     customiseOpen = false,
     images: submittedImages,
     values: submitted,
+    selectedCategoryAssignments = [],
     selectedGroupIds = [],
   } = opts ?? {};
   const template =
     LISTING_TEMPLATES.find((tmpl) => tmpl.id === templateId) ?? null;
   const seeds = templateId ? (TEMPLATE_SEEDS[templateId] ?? {}) : {};
-  const form = listingFormState(session, groups, selectedGroupIds, template);
+  const form = listingFormState(
+    session,
+    groups,
+    selectedGroupIds,
+    template,
+    {},
+    categories,
+    selectedCategoryAssignments,
+  );
   const useDefaultsChecked = submitted
     ? submitted.useDefaults === "1"
     : form.showUseDefaults && !template;
@@ -327,14 +340,22 @@ export const adminDuplicateListingPage = (
   groups: Group[],
   session: AdminSession,
   selectedGroupIds: number[] = [],
+  selectedCategoryAssignments: readonly ListingCategoryAssignment[] = [],
+  categories: readonly Category[] = [],
 ): string => {
   const values = listingToFieldValues(listing);
   values.name = "";
   const builderEnabled = isBuilderEnabled();
   const template = inferTemplate(listing);
-  const form = listingFormState(session, groups, selectedGroupIds, template, {
-    nameAutofocus: true,
-  });
+  const form = listingFormState(
+    session,
+    groups,
+    selectedGroupIds,
+    template,
+    { nameAutofocus: true },
+    categories,
+    selectedCategoryAssignments,
+  );
   return createListingPageFromForm(
     form,
     session,

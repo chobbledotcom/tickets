@@ -87,6 +87,7 @@ const getSettingsPageState = async () => {
     headerImageUrl: settingsRead.headerImageUrl,
     paymentProvider: settingsRead.paymentProvider,
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,
+    publicListingsMode: settingsRead.publicListingsMode,
     shownPaymentProvider: shownPaymentProvider(
       existingPaymentProvider.provider,
     ),

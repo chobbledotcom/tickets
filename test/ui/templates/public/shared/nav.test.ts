@@ -37,12 +37,14 @@ const props = (live: boolean): PublicNavProps => {
     ],
   ]);
   return {
+    categoryLinks: [],
     hasContact: false,
     hasNews: false,
     hasOrder: false,
     hasReviews: false,
     hasTerms: true,
     pages: buildNavModel(forest, targets, navKey("listing", 7)),
+    showListings: true,
   };
 };
 

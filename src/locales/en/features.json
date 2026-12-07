@@ -43,5 +43,7 @@
   "features.invoices.name": "Invoices",
   "features.invoices.description": "Show the invoices menu and the tools that invoice an order.",
   "features.subscriptions.name": "Subscriptions",
-  "features.subscriptions.description": "Let a subscription charge again every week, month, or year. This needs Stripe."
+  "features.subscriptions.description": "Let a subscription charge again every week, month, or year. This needs Stripe.",
+  "features.categories.name": "Categories",
+  "features.categories.description": "Show tools for grouping listings into ordered public categories."
 }

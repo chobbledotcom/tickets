@@ -44,9 +44,11 @@ import {
 } from "#shared/listings-actions.ts";
 import {
   LISTING_FIELDS,
+  type ListingCategoryAssignment,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   formFieldsInput,
   shownFieldKeys,
@@ -167,6 +169,16 @@ export const checkedDurationDays = (values: {
   throw new Error("The booking duration form box holds no count");
 };
 
+/** The category ticks and their orders, as a rejected form submitted them.
+ *  Used only to re-render the form after a refusal. */
+export const categoryAssignmentsFromForm = (
+  form: FormParams,
+): ListingCategoryAssignment[] =>
+  form.getNumberArray("categoryIds").map((categoryId) => ({
+    categoryId,
+    sortOrder: form.getOptionalInt(`categoryOrder${categoryId}`) ?? 0,
+  }));
+
 /** Read one submitted listing form. A form that sends a field box its page
  *  did not show is refused. Each shown box is read by its field kind. The
  *  "use listing defaults" switch sits outside the form definition. */
@@ -204,6 +216,34 @@ const readListingForm = <Values extends ListingFormValues>(
       t("fields.validation.pick_from_list", { label: t("terms.groups") }),
     );
   }
+  const categoryIds = submitted.getPositiveIdArray("categoryIds");
+  if (!categoryIds.ok) {
+    return errorResult(
+      t("fields.validation.pick_from_list", { label: t("terms.categories") }),
+    );
+  }
+  if (
+    !settingsRead.features.categories &&
+    submitted.getAll("categoryIds").length > 0
+  ) {
+    return errorResult(t("fields.validation.unshown_field"));
+  }
+  const categoryOrders = categoryIds.value.map((categoryId) => ({
+    categoryId,
+    sortOrder: submitted.getOptionalInt(`categoryOrder${categoryId}`),
+  }));
+  if (categoryOrders.some(({ sortOrder }) => sortOrder === null)) {
+    return errorResult(t("error.category_order_invalid"));
+  }
+  const categoryAssignments = settingsRead.features.categories
+    ? categoryOrders.map(({ categoryId, sortOrder }) => ({
+        categoryId,
+        sortOrder: requireValue(
+          sortOrder,
+          "The category order check left no value",
+        ),
+      }))
+    : undefined;
   const fields = formFieldsInput(
     LISTING_FIELDS,
     { ...values, useDefaults: submitted.getString("useDefaults") },
@@ -217,6 +257,7 @@ const readListingForm = <Values extends ListingFormValues>(
         fields.listingType,
         mode,
       ),
+      categoryAssignments,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
       groupIds: groupIds.value,
     },

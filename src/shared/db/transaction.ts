@@ -33,3 +33,14 @@ export const txIdSetInTable =
       (uniqueIds) =>
         sql`SELECT id FROM ${sqlName(table)} WHERE id IN (${sqlList(uniqueIds)})${tail}`,
     );
+
+/** The submitted ids that this table does not hold, read through the open
+ *  transaction that will write the links. */
+export const missingIdsInTableTx = async (
+  tx: TxScope,
+  table: string,
+  submitted: readonly number[],
+): Promise<number[]> => {
+  const found = await txIdSetInTable(table)(tx, submitted);
+  return [...new Set(submitted)].filter((id) => !found.has(id));
+};

@@ -34,6 +34,7 @@ const addressProviderLabel = (provider: AddressLookupSetting): string =>
     ? t("address_lookup.settings.provider_none")
     : ADDRESS_LOOKUP_PROVIDER_META[provider].label;
 
+/* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
     copy: {
@@ -137,6 +138,29 @@ export const SETTINGS_FORM_DEFINITIONS = [
     kind: "fields",
     name: "dashboardType",
     routeLabel: "Dashboard type",
+  }),
+  definition({
+    copy: {
+      descriptionKey: "settings.public_listings_mode_hint",
+      submitLabelKey: "settings.save_public_listings_mode",
+      titleKey: "settings.public_listings_mode",
+    },
+    fields: [
+      {
+        fieldName: "publicListingsMode",
+        invalidKey: "error.invalid_public_listings_mode",
+        kind: "radios",
+        options: choiceSettingOptions(CONFIG_KEYS.PUBLIC_LISTINGS_MODE, {
+          categories: "settings.public_listings_mode_categories",
+          default: "settings.public_listings_mode_default",
+          hidden: "settings.public_listings_mode_hidden",
+        }),
+        stateField: "publicListingsMode",
+      },
+    ],
+    kind: "fields",
+    name: "publicListingsMode",
+    routeLabel: "Listings link",
   }),
   definition({
     copy: {
@@ -372,6 +396,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
   }),
   ...CREDENTIAL_FORM_DEFINITIONS,
 ] as const satisfies readonly SettingsFormConfig[];
+/* jscpd:ignore-end */
 
 type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
 export type SettingsFormName = SettingsFormDefinition["name"];

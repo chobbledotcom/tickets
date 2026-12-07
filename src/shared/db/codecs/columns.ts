@@ -37,6 +37,7 @@ import type {
   ModifierTrigger,
 } from "#shared/price-modifier.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
+import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
@@ -111,6 +112,11 @@ export const CODECS = {
     assessment: json(TaxAssessmentSchema, "Booking tax assessment"),
   },
   built_sites: { site_data: sealed },
+  categories: {
+    ...fieldCodecs("categories", CATEGORY_FIELDS),
+    slug: sealed,
+    slug_index: typed<BlindIndex>(),
+  },
   contact_preferences: { stats_blob: typed<OwnerKeyEncrypted | "">() },
   email_templates: { body: adminSealed, subject: adminSealed },
   external_source_links: {

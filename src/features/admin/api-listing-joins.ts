@@ -8,6 +8,7 @@ import {
   listingAttributeOptions,
   missingAttributeOptionIds,
 } from "#db/attributes.ts";
+import { setListingCategoriesTx } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
@@ -20,14 +21,17 @@ import {
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
 import { writeListingDayCounts } from "#db/listing-prices.ts";
-import { refuseTheWriteOn } from "#db/transaction.ts";
+import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { listingInputToEdge } from "#shared/listing-edge.ts";
 import {
   hasChildEdges,
   packageChildEdgeConflict,
   packageChildEdgeError,
 } from "#shared/package-membership.ts";
-import type { ListingInput } from "#shared/records/listing-fields.ts";
+import type {
+  ListingCategoryAssignment,
+  ListingInput,
+} from "#shared/records/listing-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { DayPrices, ListingWithCount } from "#types";
 import { validateChildEdges } from "./listings-parents.ts";
@@ -47,6 +51,7 @@ type PreparedChildEdges = number[] | null;
  * in the same transaction. */
 export type PreparedListingJoins = {
   attributeOptionIds: number[] | undefined;
+  categoryAssignments?: readonly ListingCategoryAssignment[] | undefined;
   childEdges: PreparedChildEdges;
   dayPrices: DayPrices | undefined;
   groupIds: number[] | undefined;
@@ -60,6 +65,7 @@ export const prepareListingJoins = (
   input: ListingInput,
 ): PreparedListingJoins => ({
   attributeOptionIds: input.attributeOptionIds,
+  categoryAssignments: input.categoryAssignments,
   childEdges: null,
   dayPrices: input.dayPrices,
   groupIds: input.groupIds,
@@ -131,6 +137,19 @@ export const persistListingJoins = async (
       listingId,
       value.attributeOptionIds,
     );
+  }
+  if (value.categoryAssignments !== undefined) {
+    const missing = await missingIdsInTableTx(
+      tx,
+      "categories",
+      value.categoryAssignments.map((assignment) => assignment.categoryId),
+    );
+    refuseTheWriteOn(
+      missing.length === 0
+        ? null
+        : "category_ids must name existing categories",
+    );
+    await setListingCategoriesTx(tx, listingId, value.categoryAssignments);
   }
   // The group set this write makes effective: the submitted set, or the links
   // this transaction already holds when the body omitted group_ids. An

@@ -142,7 +142,7 @@ export const EMBEDDABLE_PATH = new RegExp(`^/ticket/${SLUG}(?:\\+${SLUG})*$`);
  *  visitor-facing page the site feature serves matches. The paths are
  *  normalized to strip trailing slashes. */
 export const PUBLIC_SITE_PATH = new RegExp(
-  `^(?:/|/listings|/terms|/contact|/order|/news(?:/${SLUG})?|/page/${SLUG})$`,
+  `^(?:/|/listings|/category/${SLUG}|/terms|/contact|/order|/news(?:/${SLUG})?|/page/${SLUG})$`,
 );
 
 /**

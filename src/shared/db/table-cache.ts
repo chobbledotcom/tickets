@@ -4,6 +4,7 @@
  * path clears it by hand. The cache stats count its entries.
  */
 
+import { createKeyedCache, type KeyedCache } from "#db/keyed-cache.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
@@ -16,6 +17,27 @@ import {
   registerDependencies,
 } from "#shared/cache-registry.ts";
 import { requestCache } from "#shared/request-cache.ts";
+
+const SLUGGED_CACHE_TTL_MS = 30_000;
+
+/** A row cache keyed by id and by its slug blind index. The two public
+ *  catalog caches (groups and categories) share this shape. */
+export const sluggedRowCache = <
+  Row extends { id: number; slugIndex: string },
+  Name extends TableName,
+>(
+  table: TableHandle<Name>,
+  fetchAll: () => Promise<Row[]>,
+): KeyedCache<Row> =>
+  tableCache(
+    table,
+    createKeyedCache<Row>({
+      fetchAll,
+      idOf: (row) => row.id,
+      keyOf: (row) => row.slugIndex,
+      ttlMs: SLUGGED_CACHE_TTL_MS,
+    }),
+  );
 
 /** What a cache must give for the registry to clear it and count it. */
 type ClearableCache = Pick<CollectionCache<unknown>, "invalidate" | "size">;

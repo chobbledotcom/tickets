@@ -98,10 +98,12 @@ const ListingChildrenSection = ({
 export const ListingEditPanel = ({
   listing,
   groups,
+  categories = [],
   session,
   error,
   aggregateRecalculation,
   parents,
+  selectedCategoryAssignments = [],
   selectedGroupIds = [],
   assignUndatedDay,
 }: ListingEditPanelOptions): JSX.Element => {
@@ -115,9 +117,15 @@ export const ListingEditPanel = ({
   const durationWarning = String(<DurationWarning listing={listing} />);
   const template = inferTemplate(listing);
   const showFinancials = session.adminLevel !== "editor";
-  const form = listingFormState(session, groups, selectedGroupIds, template, {
-    includeSlug: true,
-  });
+  const form = listingFormState(
+    session,
+    groups,
+    selectedGroupIds,
+    template,
+    { includeSlug: true },
+    categories,
+    selectedCategoryAssignments,
+  );
   return (
     <>
       <Flash error={error} />

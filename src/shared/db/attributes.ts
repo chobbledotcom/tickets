@@ -24,7 +24,7 @@ import { equal } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { txIdSetInTable } from "#db/transaction.ts";
+import { missingIdsInTableTx } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import {
   filter,
@@ -215,16 +215,11 @@ export const attributeOptionIdsIn = async (
 };
 
 /** The submitted option ids the site does not have, read through the open
- * transaction that will write the links. The check and the write see the same
- * option set, so a delete between check and write can never store an orphan.
- * The query names only the submitted ids. */
-export const missingAttributeOptionIds = async (
+ *  transaction that will write the links. */
+export const missingAttributeOptionIds = (
   tx: TxScope,
   submitted: readonly number[],
-): Promise<number[]> => {
-  const found = await txIdSetInTable("attribute_options")(tx, submitted);
-  return [...new Set(submitted)].filter((id) => !found.has(id));
-};
+): Promise<number[]> => missingIdsInTableTx(tx, "attribute_options", submitted);
 
 export type AttributeListingUse = {
   /** The ids of the listings that selected each option, keyed by option id.

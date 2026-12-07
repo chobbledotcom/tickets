@@ -144,6 +144,10 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     // so it needs their refusal messages too.
     ["catalog-transfer", "groups", "listings-table", "validation"],
   ),
+  categories: area(
+    () => import("#routes/admin/categories.ts"),
+    ["categories", "entity-pages", "listings-table", "validation"],
+  ),
   contactHistory: area(
     () => import("#routes/admin/contact-history.ts"),
     ["attendees", "detail-rows", "entity-pages", "privacy"],

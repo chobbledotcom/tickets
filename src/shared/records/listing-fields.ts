@@ -115,6 +115,12 @@ export const LISTING_WRITE_KEYS: readonly KeyAccess[] = [
   ...LISTING_LINK_KEYS,
 ];
 
+/** One category a listing sits in, and its order on that category's page. */
+export interface ListingCategoryAssignment {
+  categoryId: number;
+  sortOrder: number;
+}
+
 /** Listing input fields for create/update (camelCase). */
 export interface ListingInput
   extends CatalogInput,
@@ -125,6 +131,9 @@ export interface ListingInput
   /** Transient selected attribute option ids. The listing_attribute_options
    * table stores them. */
   attributeOptionIds?: number[] | undefined;
+  /** Category links the page form submits. An absent set leaves the stored
+   * links untouched. */
+  categoryAssignments?: readonly ListingCategoryAssignment[] | undefined;
   /** Transient group membership that the write submits. The group_listings table
    * stores it. An absent set leaves the stored links untouched. */
   groupIds?: number[] | undefined;

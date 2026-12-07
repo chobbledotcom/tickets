@@ -8,7 +8,9 @@ import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
+import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import { ListingGroupSelect } from "#templates/admin/group-select.tsx";
+import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import {
   type FormSection,
   FormSections,
@@ -19,7 +21,7 @@ import {
   getListingForm,
   listingFormView,
 } from "#templates/fields/listing.ts";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { AdminSession, Category, Group, ListingWithCount } from "#types";
 import { renderDayPricesFieldset } from "./form-values.tsx";
 import { ListingImagesField } from "./listing-images.tsx";
 
@@ -129,6 +131,8 @@ export const ListingFormSections = ({
   renderSection,
   values,
   groups,
+  categories,
+  selectedCategoryAssignments,
   selectedGroupIds,
   dayPricesListing,
   durationWarning,
@@ -144,6 +148,8 @@ export const ListingFormSections = ({
   renderSection: ListingSectionRenderer;
   values: FieldValues;
   groups: Group[];
+  categories: readonly Category[];
+  selectedCategoryAssignments: readonly ListingCategoryAssignment[];
   selectedGroupIds: number[];
   dayPricesListing?: ListingWithCount;
   durationWarning: string;
@@ -181,6 +187,12 @@ export const ListingFormSections = ({
             groups={groups}
             selectedGroupIds={selectedGroupIds}
           />
+          {settingsRead.features.categories && (
+            <ListingCategorySelect
+              categories={categories}
+              selected={selectedCategoryAssignments}
+            />
+          )}
         </>
       ),
       legend: t("listings_table.basics"),
@@ -265,10 +277,12 @@ export const ListingFormSections = ({
 
 type ListingFormPageProps = Omit<
   Parameters<typeof ListingFormSections>[0],
+  | "categories"
   | "groups"
   | "isTemplated"
   | "pricingHeading"
   | "renderSection"
+  | "selectedCategoryAssignments"
   | "selectedGroupIds"
   | "showUseDefaults"
 >;
@@ -281,6 +295,8 @@ export const listingFormState = (
   selectedGroupIds: number[],
   template: { id: string } | null,
   fields: ListingFieldsOptions = {},
+  categories: readonly Category[] = [],
+  selectedCategoryAssignments: readonly ListingCategoryAssignment[] = [],
 ): {
   defaults: typeof settingsRead.listingDefaults;
   formSections: (props: ListingFormPageProps) => JSX.Element;
@@ -301,10 +317,12 @@ export const listingFormState = (
     formSections: (props) => (
       <ListingFormSections
         {...props}
+        categories={categories}
         groups={groups}
         isTemplated={isTemplated}
         pricingHeading={view.copy.pricingHeading}
         renderSection={renderSection}
+        selectedCategoryAssignments={selectedCategoryAssignments}
         selectedGroupIds={selectedGroupIds}
         showUseDefaults={showUseDefaults}
       />

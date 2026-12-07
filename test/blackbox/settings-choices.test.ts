@@ -65,6 +65,18 @@ const DASHBOARD_TYPE: Choice = {
   start: "listings",
 };
 
+const PUBLIC_LISTINGS_MODE: Choice = {
+  action: "/admin/settings/public-listings-mode",
+  control: "radios",
+  field: "publicListingsMode",
+  formId: "settings-public-listings-mode",
+  other: "categories",
+  page: "/admin/settings",
+  questionKey: "settings.public_listings_mode",
+  savedName: "Listings link",
+  start: "default",
+};
+
 const CHOICES: Choice[] = [
   {
     action: "/admin/settings/external-order",
@@ -90,6 +102,7 @@ const CHOICES: Choice[] = [
   },
   DASHBOARD_TYPE,
   LISTING_MODE,
+  PUBLIC_LISTINGS_MODE,
   THEME,
 ];
 /* jscpd:ignore-end */
@@ -163,6 +176,7 @@ for (const choice of CHOICES) {
 const REFUSALS: [choice: Choice, messageKey: string][] = [
   [DASHBOARD_TYPE, "error.invalid_dashboard_type"],
   [LISTING_MODE, "error.invalid_listing_mode"],
+  [PUBLIC_LISTINGS_MODE, "error.invalid_public_listings_mode"],
   [THEME, "error.invalid_theme"],
 ];
 

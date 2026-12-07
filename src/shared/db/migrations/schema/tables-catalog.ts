@@ -1,7 +1,11 @@
 // effects: pure
 /** Catalog tables: groups, modifiers, listing hierarchy, holidays, api keys. */
 
-import { attendeeIdColumn, slugNamedEntityColumns } from "./columns.ts";
+import {
+  attendeeIdColumn,
+  slugNamedEntityColumns,
+  sortOrderColumn,
+} from "./columns.ts";
 import {
   defaulted,
   real,
@@ -40,6 +44,62 @@ export const catalogTables = declaredTables([
       ],
     },
   ],
+
+  /* jscpd:ignore-start -- static data, not code */
+  [
+    // Public catalog categories. The slug and name are sealed, and the slug
+    // has its blind index so a public URL resolves without decrypting every
+    // row. A parent makes a tree. The order places siblings. No FKs (house
+    // style): the category delete path removes the links and refuses while
+    // child categories exist.
+    "categories",
+    {
+      columns: [
+        ...slugNamedEntityColumns,
+        ["description", textStartingBlank],
+        sortOrderColumn,
+        ["parent_category_id", wholeNumberOrNull],
+      ],
+      indexes: [
+        {
+          columns: ["slug_index"],
+          name: "idx_categories_slug_index",
+          unique: true,
+        },
+        plainIndex(
+          "idx_categories_parent_order",
+          "parent_category_id",
+          "sort_order",
+        ),
+      ],
+    },
+  ],
+  /* jscpd:ignore-end */
+
+  /* jscpd:ignore-start -- static data, not code */
+  [
+    // Many-to-many membership between categories and listings: one row means
+    // listing_id sits in category_id at `sort_order`. A listing can sit in
+    // several categories. The category delete path removes its rows.
+    "category_listings",
+    {
+      columns: [
+        ["category_id", wholeNumber],
+        ["listing_id", wholeNumber],
+        sortOrderColumn,
+      ],
+      indexes: [
+        {
+          columns: ["category_id", "listing_id"],
+          name: "idx_category_listings_pair",
+          unique: true,
+        },
+        plainIndex("idx_category_listings_listing", "listing_id"),
+        plainIndex("idx_category_listings_order", "category_id", "sort_order"),
+      ],
+    },
+  ],
+  /* jscpd:ignore-end */
 
   [
     // Many-to-many membership between groups and listings: one row means

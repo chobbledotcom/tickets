@@ -192,5 +192,7 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-05_backfill_answers_at_booking",
     () => import("./2026-12-05_backfill_answers_at_booking.ts"),
   ),
+  // Categories and their ordered listing links.
+  entry("2026-12-07_categories", () => import("./2026-12-07_categories.ts")),
 ];
 /* jscpd:ignore-end */

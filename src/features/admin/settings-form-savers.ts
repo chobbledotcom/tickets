@@ -140,6 +140,12 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     log: ({ listingMode }) => `Listing mode set to ${listingMode}`,
     save: ({ listingMode }) => settings.update.listingMode(listingMode),
   },
+  publicListingsMode: {
+    log: ({ publicListingsMode }) =>
+      `Listings link set to ${publicListingsMode}`,
+    save: ({ publicListingsMode }) =>
+      settings.update.publicListingsMode(publicListingsMode),
+  },
   showPublicApi: { save: settings.update.showPublicApi },
   siteFooter: {
     demoFields: FOOTER_DEMO_FIELDS,

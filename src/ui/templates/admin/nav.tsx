@@ -23,6 +23,7 @@ import {
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
+import type { NavItem } from "#shared/nav-item.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
@@ -50,12 +51,6 @@ const activeRoute = (active: NavActive): string =>
  * link but shows no sub-nav. */
 const isWithinSection = (active: NavActive): boolean =>
   typeof active !== "string";
-
-/** One navigation link (i18n label already resolved). */
-interface NavItem {
-  href: string;
-  label: string;
-}
 
 /** Resolve a schema link's labelKey to a display label. */
 const resolveLink = ({ href, labelKey }: NavLink): NavItem => ({

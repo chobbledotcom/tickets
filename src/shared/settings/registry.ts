@@ -144,6 +144,11 @@ export const SETTING_DEFINITIONS = [
   ),
   choiceSetting(CONFIG_KEYS.DASHBOARD_TYPE, ["listings", "groups"], "listings"),
   choiceSetting(CONFIG_KEYS.LISTING_MODE, ["text", "image"], "text"),
+  choiceSetting(
+    CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
+    ["default", "hidden", "categories"],
+    "default",
+  ),
   choiceSetting(CONFIG_KEYS.THEME, ["light", "dark"], "light"),
   accessorSetting("plaintext", "terms", CONFIG_KEYS.TERMS_AND_CONDITIONS),
   accessorSetting("plaintext", "bulkEmailDraft", CONFIG_KEYS.BULK_EMAIL_DRAFT),
