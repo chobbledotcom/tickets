@@ -195,8 +195,8 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       // The shared summary lists previous bookings and each channel's messages;
       // the last-subject recap still surfaces the outreach send.
       expectIncludesAll(after, [
-        "<dt>Emails sent</dt><dd>0</dd>",
-        "<dt>Emails received</dt><dd>1</dd>",
+        "<dt>Emails from customer</dt><dd>0</dd>",
+        "<dt>Emails to customer</dt><dd>1</dd>",
         "Newsletter",
         // The private notes render as MARKDOWN (bold), never raw asterisks.
         "<strong>Email VIP</strong> customer",

@@ -299,11 +299,11 @@ export const ContactHistory = ({
         <KeyValueList
           items={[
             {
-              label: t("attendee_form.emails_sent"),
+              label: t("attendee_form.emails_from_customer"),
               value: contactRecords.email.record.sentCount,
             },
             {
-              label: t("attendee_form.emails_received"),
+              label: t("attendee_form.emails_to_customer"),
               value: contactRecords.email.record.contactCount,
             },
           ]}
