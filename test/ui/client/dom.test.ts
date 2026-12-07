@@ -1,7 +1,9 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import {
+  clickDelegate,
   cloneContent,
   createButton,
   createHiddenInput,
@@ -18,8 +20,14 @@ import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
 describe("client dom helpers", () => {
-  const dom = createDomInstaller();
+  const dom = createDomInstaller(["Element"]);
   afterEach(() => dom.cleanup());
+
+  const eventWithTarget = (target: EventTarget): Event => {
+    const event = new Event("click", { cancelable: true });
+    Object.defineProperty(event, "target", { value: target });
+    return event;
+  };
 
   it("createButton and createHiddenInput make their elements", () => {
     dom.installDom("");
@@ -65,6 +73,28 @@ describe("client dom helpers", () => {
     const copy = cloneContent(source);
     expect(copy).not.toBe(source);
     expect(requiredChild(copy, "span").textContent).toBe("inner");
+  });
+
+  it("clickDelegate wires the match and ignores other targets", () => {
+    dom.installDom(
+      '<button data-delegate="yes">Open</button><p>Outside</p>',
+    );
+    using add = spy(document, "addEventListener");
+    const handler = spy(() => {});
+    clickDelegate<HTMLElement>("[data-delegate]", handler)();
+    const listener = add.calls[0]!.args[1] as (event: Event) => void;
+
+    const button = requiredChild<HTMLButtonElement>(document, "button");
+    const match = eventWithTarget(button);
+    listener(match);
+    expect(handler.calls.length).toBe(1);
+    expect(match.defaultPrevented).toBe(true);
+
+    listener(eventWithTarget(requiredChild(document, "p")));
+    expect(handler.calls.length).toBe(1);
+
+    listener(eventWithTarget(document));
+    expect(handler.calls.length).toBe(1);
   });
 
   it("postJson posts the body with the CSRF header and reads the JSON answer", async () => {

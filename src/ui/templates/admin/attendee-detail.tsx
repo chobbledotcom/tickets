@@ -11,7 +11,7 @@
  */
 
 import type { BookedAnswer } from "#db/question-types.ts";
-import { compact, sumOf } from "#fp";
+import { compact, groupToMap, sumOf } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
@@ -165,14 +165,10 @@ export const AttendeeBookingsTable = ({
   );
   // The reverse link: each parent's chosen add-on children, so the parent row
   // shows what was folded under it (usability #5).
-  const childNamesByParentId = new Map<number, string[]>();
-  for (const b of bookings) {
-    if (b.parentListingId > 0) {
-      const names = childNamesByParentId.get(b.parentListingId) ?? [];
-      childNamesByParentId.set(b.parentListingId, names);
-      names.push(b.listingName);
-    }
-  }
+  const childNamesByParentId = groupToMap(
+    (booking: AttendeeBooking) => booking.parentListingId,
+    (booking: AttendeeBooking) => booking.listingName,
+  )(bookings.filter((booking) => booking.parentListingId > 0));
   return (
     <Panel flush title={t("terms.bookings")}>
       {renderTable(bookingsTable, bookings, {

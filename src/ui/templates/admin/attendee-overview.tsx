@@ -16,6 +16,7 @@ import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
 import {
@@ -141,7 +142,10 @@ export const AttendeeOverviewRecordSheet = ({
   const detailRows = summaryRows.filter(
     (row) => row.labelKey !== "common.name" && row.labelKey !== "common.email",
   );
-  const ticketRow = summaryRows.find((row) => row.labelKey === "terms.ticket");
+  const ticketRow = requireValue(
+    summaryRows.find((row) => row.labelKey === "terms.ticket"),
+    "The attendee summary has no ticket row",
+  );
   const currentOrder: OrderHistoryRow = {
     checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(bookings),
     checkinsAttendeeId: attendee.id,
@@ -154,11 +158,8 @@ export const AttendeeOverviewRecordSheet = ({
       listingId: booking.listingId,
       name: booking.listingName,
     })),
-    orderHref:
-      ticketRow === undefined
-        ? `/admin/attendees/${attendee.id}`
-        : (ticketRow.href ?? null),
-    orderValue: ticketRow?.value ?? `#${attendee.id}`,
+    orderHref: ticketRow.href ?? null,
+    orderValue: ticketRow.value,
     quantity: sumOf((booking: AttendeeBooking) => booking.quantity)(bookings),
     statusName,
     totalValue: Number.parseInt(attendee.price_paid, 10),
@@ -183,7 +184,7 @@ export const AttendeeOverviewRecordSheet = ({
     statusName: booking.statusName,
     totalValue: booking.totalValue,
   }));
-  const orderRows = [currentOrder, ...previousOrders].sort((left, right) =>
+  const orderRows = [currentOrder, ...previousOrders].toSorted((left, right) =>
     right.created.localeCompare(left.created),
   );
   return (

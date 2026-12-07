@@ -34,8 +34,8 @@ const wireForm = (form: HTMLFormElement, modalKey: string): void => {
       closeAdminModal(modalKey);
       return;
     }
-    direction.value = String(delta > 0);
-    quantity.value = String(Math.abs(delta));
+    direction.setAttribute("value", String(delta > 0));
+    quantity.setAttribute("value", String(Math.abs(delta)));
     allowAdminModalLeave();
   });
 };
