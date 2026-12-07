@@ -14,6 +14,7 @@ import {
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import type { WriteVerdict } from "#shared/rest/record-contract.ts";
+import { createResultOf } from "#shared/rest/write-error.ts";
 import { okResult } from "#shared/result.ts";
 import { prepareAttendee } from "#shared/seeds/attendees.ts";
 import type { SeedBlueprint, SeedListing } from "#shared/seeds/blueprint.ts";
@@ -30,7 +31,7 @@ export type SeedCreate =
   | { error: string; ok: false; result: SeedResult };
 
 type Progress = {
-  listings: { id: number }[];
+  listings: { id: number; listing: SeedListing }[];
 };
 
 type StepAnswer =
@@ -58,24 +59,19 @@ const failed = (answer: StepFailure): SeedCreate => ({
   result: seedResult(answer.progress, 0),
 });
 
-/** Turn one record verdict into a step answer, or name the record that the
- *  write refused. */
+/** Turn one create verdict into a step answer. A refusal keeps the progress
+ *  so far. */
 const writtenStep = <Row>(
   verdict: WriteVerdict<Row>,
   progress: Progress,
   next: (row: Row) => Progress,
-  what: string,
-): StepAnswer =>
-  verdict.kind === "written"
-    ? { ok: true, progress: next(verdict.row) }
-    : {
-        error:
-          verdict.kind === "refused"
-            ? verdict.message
-            : `The ${what} was not written`,
-        ok: false,
-        progress,
-      };
+  missing: string,
+): StepAnswer => {
+  const created = createResultOf(verdict, missing);
+  return created.ok
+    ? { ok: true, progress: next(created.row) }
+    : { error: created.error, ok: false, progress };
+};
 
 const listingInput = (
   listing: SeedListing,
@@ -118,31 +114,28 @@ const createListings = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
     return writtenStep(
       verdict,
       progress,
-      (row) => ({ listings: [...progress.listings, { id: row.id }] }),
-      `listing "${listing.name}"`,
+      (row) => ({
+        listings: [...progress.listings, { id: row.id, listing }],
+      }),
+      "Listing not found",
     );
   });
 
-/** Add the free customer rows for every listing. */
-const seedAttendees = async (
-  blueprint: SeedBlueprint,
-  progress: Progress,
-): Promise<number> => {
-  for (const [index, listing] of blueprint.listings.entries()) {
-    const created = progress.listings[index];
-    if (created === undefined || listing.customers === 0) continue;
+/** Add the free customer rows for every listing, and count them. */
+const seedAttendees = async (progress: Progress): Promise<number> => {
+  for (const { id, listing } of progress.listings) {
     const quantities = customerQuantities(
       listing.customers,
       listing.maxAttendees,
     );
     for (const batch of chunk(50)(quantities)) {
       const pairs = await Promise.all(
-        batch.map((quantity) => prepareAttendee(created.id, quantity)),
+        batch.map((quantity) => prepareAttendee(id, quantity)),
       );
       await executeBatch(pairs.flat());
     }
   }
-  return customerTotal(blueprint.listings);
+  return customerTotal(progress.listings.map(({ listing }) => listing));
 };
 
 /** Create the whole blueprint. A record refusal ends the run and reports what
@@ -152,6 +145,6 @@ export const createSeedBlueprint = async (
 ): Promise<SeedCreate> => {
   const listings = await createListings(blueprint);
   if (!listings.ok) return failed(listings);
-  const attendees = await seedAttendees(blueprint, listings.progress);
+  const attendees = await seedAttendees(listings.progress);
   return { ok: true, result: seedResult(listings.progress, attendees) };
 };

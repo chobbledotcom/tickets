@@ -2,8 +2,9 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { checkSeedDraft } from "#shared/seeds/blueprint.ts";
-import { draftRevision } from "#shared/seeds/draft.ts";
+import { draftRevision, emptyListingDraft } from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
+import { MAX_SEED_LISTINGS } from "#shared/seeds/limits.ts";
 import { previewOf } from "#shared/seeds/preview.ts";
 import { adminSeedsPage } from "#templates/admin/seeds.tsx";
 import {
@@ -57,6 +58,30 @@ describe("adminSeedsPage", () => {
     });
     assertStringIncludes(html, "Enter a name for this listing.");
     assertStringIncludes(html, "field-error");
+  });
+
+  it("says when a section is full and turns its add button off", () => {
+    const full = {
+      listings: Array.from({ length: MAX_SEED_LISTINGS }, emptyListingDraft),
+    };
+    const html = adminSeedsPage(OWNER_SESSION, { draft: full, problems: [] });
+    expectIncludesAll(html, [
+      "You can add up to 30 rows here.",
+      '<button class="secondary" disabled',
+    ]);
+    const open = adminSeedsPage(OWNER_SESSION, { draft, problems: [] });
+    expect(open.includes("You can add up to")).toBe(false);
+  });
+
+  it("says when the draft and its preview hold no listing", () => {
+    const empty = { listings: [] };
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft: empty,
+      preview: previewOf({ listings: [] }),
+      problems: [],
+      revision: draftRevision(empty),
+    });
+    expectIncludesAll(html, ["No listings yet.", "No listings."]);
   });
 
   it("marks each row, so the browser posts a blank row back", () => {

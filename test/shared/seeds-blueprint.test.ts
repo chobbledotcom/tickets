@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { checkSeedDraft, type SeedProblem } from "#shared/seeds/blueprint.ts";
 import {
   applyDraftCommand,
@@ -9,6 +10,7 @@ import {
   type SeedDraft,
 } from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
+import { MAX_SEED_LISTINGS } from "#shared/seeds/limits.ts";
 import { previewOf } from "#shared/seeds/preview.ts";
 import { customerQuantities } from "#shared/seeds/quantities.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
@@ -115,4 +117,61 @@ it("the form fields read back as the same draft", () => {
     ],
   };
   expect(readSeedDraft(testFormParams(draftFormFields(draft)))).toEqual(draft);
+});
+
+it("refuses a name longer than an input holds", () => {
+  const result = checkSeedDraft(
+    listingAt(exampleSeedDraft(), 0, {
+      name: "n".repeat(MAX_INPUT_LENGTH + 1),
+    }),
+  );
+  expect(result.ok ? [] : result.problems).toEqual([
+    {
+      field: "listings.0.name",
+      key: "admin.seeds.error.too_long",
+      params: { max: MAX_INPUT_LENGTH },
+    },
+  ]);
+});
+
+it("refuses places and customers that are not plain whole numbers in range", () => {
+  const problemFields = (patch: Partial<SeedDraft["listings"][number]>) => {
+    const result = checkSeedDraft(listingAt(exampleSeedDraft(), 0, patch));
+    return result.ok ? [] : fields(result.problems);
+  };
+  expect(problemFields({ maxAttendees: "1e3" })).toEqual([
+    "listings.0.maxAttendees",
+  ]);
+  expect(problemFields({ maxAttendees: "0" })).toEqual([
+    "listings.0.maxAttendees",
+  ]);
+  expect(problemFields({ maxAttendees: "100001" })).toEqual([
+    "listings.0.maxAttendees",
+  ]);
+  expect(problemFields({ customers: "-1" })).toEqual(["listings.0.customers"]);
+  expect(problemFields({ customers: "" })).toEqual(["listings.0.customers"]);
+});
+
+it("adds no row at the limit", () => {
+  const full: SeedDraft = {
+    listings: Array.from({ length: MAX_SEED_LISTINGS }, emptyListingDraft),
+  };
+  expect(applyDraftCommand(full, "addListing", "")).toBe(full);
+});
+
+it("leaves the draft alone when a command names no row", () => {
+  const draft = exampleSeedDraft();
+  expect(applyDraftCommand(draft, "removeListing", "x")).toBe(draft);
+  expect(applyDraftCommand(draft, "removeListing", "5")).toBe(draft);
+  expect(applyDraftCommand(draft, "preview", "0")).toBe(draft);
+});
+
+it("reads only the rows that a numbered marker names", () => {
+  const draft = exampleSeedDraft();
+  const form = testFormParams({
+    ...draftFormFields(draft),
+    "listings.note": "1",
+    "listings.x.present": "1",
+  });
+  expect(readSeedDraft(form)).toEqual(draft);
 });

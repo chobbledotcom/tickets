@@ -1,6 +1,6 @@
 // effects: pure
 import { TransactionValidationError } from "#db/transaction-error.ts";
-import type { Refused } from "#shared/rest/record-contract.ts";
+import type { Refused, WriteVerdict } from "#shared/rest/record-contract.ts";
 
 export const transactionValidationMessageOrRethrow = (
   error: unknown,
@@ -24,3 +24,21 @@ export const catchValidationRefusal = async <Answer>(
     };
   }
 };
+
+/** One create's answer: the row, or the text that refused it. */
+export type CreateResult<Row> =
+  | { ok: true; row: Row }
+  | { ok: false; error: string };
+
+/** Turn one create verdict into its answer. `missing` is the text for a row
+ *  that is not there. */
+export const createResultOf = <Row>(
+  verdict: WriteVerdict<Row>,
+  missing: string,
+): CreateResult<Row> =>
+  verdict.kind === "written"
+    ? { ok: true, row: verdict.row }
+    : {
+        error: verdict.kind === "refused" ? verdict.message : missing,
+        ok: false,
+      };

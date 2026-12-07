@@ -53,6 +53,7 @@ import {
   unshownFieldOrNull,
 } from "#shared/rest/field-reads.ts";
 import type { WriteVerdict } from "#shared/rest/record.ts";
+import { type CreateResult, createResultOf } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
@@ -310,11 +311,6 @@ const writeCreateListingJoins: (
   }
 };
 
-/** One listing create's answer: the row, or the text that refused it. */
-export type ListingWriteResult =
-  | { ok: true; row: ListingWithCount }
-  | { ok: false; error: string };
-
 /** Parse the create form into the record's input. Write it through the
  * record with the create door's join plan. `imageIds` are the pictures the
  * physical-product form collected. They link in the same transaction. */
@@ -323,7 +319,9 @@ export const buildCreateListingResource = (
   view: ListingFormView,
   imageIds: readonly number[] = [],
 ) => ({
-  create: async (submitted: FormParams): Promise<ListingWriteResult> => {
+  create: async (
+    submitted: FormParams,
+  ): Promise<CreateResult<ListingWithCount>> => {
     const parsed = await extractListingInput(view, submitted);
     if (!parsed.ok) return parsed;
     const input = parsed.value;
@@ -331,11 +329,7 @@ export const buildCreateListingResource = (
       persist: (tx, id) =>
         writeCreateListingJoins(form, imageIds)(tx, id, input),
     });
-    if (verdict.kind === "written") return { ok: true, row: verdict.row };
-    return {
-      error: verdict.kind === "refused" ? verdict.message : "Listing not found",
-      ok: false,
-    };
+    return createResultOf(verdict, "Listing not found");
   },
 });
 

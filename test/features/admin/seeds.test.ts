@@ -102,4 +102,42 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
     );
     expect(await getAllListings()).toHaveLength(0);
   });
+
+  it("checks the draft again on create and writes nothing for a bad row", async () => {
+    const draft = exampleSeedDraft();
+    const response = await postSeedDraft({
+      listings: [{ ...draft.listings[0]!, name: "" }],
+    });
+    expect(response.status).toBe(200);
+    assertStringIncludes(
+      await response.text(),
+      t("admin.seeds.error.listing_name"),
+    );
+    expect(await getAllListings()).toHaveLength(0);
+  });
+
+  it("stops at a refused row and says what it made before it", async () => {
+    const taken = exampleSeedDraft().listings[0]!;
+    await postSeedDraft({ listings: [taken] });
+    const response = await postSeedDraft({
+      listings: [
+        { ...taken, name: "First new listing" },
+        taken,
+        { ...taken, name: "Second new listing" },
+      ],
+    });
+    expect(response.status).toBe(200);
+    assertStringIncludes(
+      await response.text(),
+      t("admin.seeds.created_partial", {
+        attendees: 0,
+        listings: 1,
+        reason: "Name is already in use by another listing or group",
+      }),
+    );
+    const names = (await getAllListings()).map((listing) => listing.name);
+    expect(names.toSorted()).toEqual(
+      ["First new listing", taken.name].toSorted(),
+    );
+  });
 });
