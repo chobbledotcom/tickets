@@ -148,14 +148,12 @@ const bookingsTable = defineTable(bookingColumns);
  */
 export const AttendeeBookingsTable = ({
   bookings,
-  details,
-  summary,
+  facts,
 }: {
   bookings: AttendeeBooking[];
-  details?: Child;
-  summary?: Child;
+  facts?: readonly { label: Child; value: Child }[] | undefined;
 }): JSX.Element | null => {
-  if (bookings.length === 0 && details === undefined && summary === undefined) {
+  if (bookings.length === 0 && facts === undefined) {
     return null;
   }
   const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
@@ -176,28 +174,33 @@ export const AttendeeBookingsTable = ({
   }
   return (
     <Panel flush title={t("terms.bookings")}>
-      {summary !== undefined && (
-        <div class="attendee-orders-summary">{summary}</div>
-      )}
-      {bookings.length > 0 &&
-        renderTable(bookingsTable, bookings, {
-          context: {
-            childNamesByParentId,
-            nameByListingId,
-          },
-          foot: (
-            <tr>
-              <th colspan="2" scope="row">
-                {t("attendee_detail.total")}
-              </th>
-              <td class={colClass("quantity")}>{totalQuantity}</td>
-              <td />
-            </tr>
-          ),
-        })}
-      {details !== undefined && (
-        <div class="attendee-orders-details">{details}</div>
-      )}
+      {renderTable(bookingsTable, bookings, {
+        context: {
+          childNamesByParentId,
+          nameByListingId,
+        },
+        foot: (
+          <>
+            {bookings.length > 0 && (
+              <tr>
+                <th colspan="2" scope="row">
+                  {t("attendee_detail.total")}
+                </th>
+                <td class={colClass("quantity")}>{totalQuantity}</td>
+                <td />
+              </tr>
+            )}
+            {facts?.map((fact) => (
+              <tr class="attendee-order-fact">
+                <th colspan="2" scope="row">
+                  {fact.label}
+                </th>
+                <td colspan="2">{fact.value}</td>
+              </tr>
+            ))}
+          </>
+        ),
+      })}
     </Panel>
   );
 };

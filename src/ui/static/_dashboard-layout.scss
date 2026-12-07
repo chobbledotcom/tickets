@@ -357,13 +357,11 @@
   padding: 0;
 }
 
-.attendee-orders-summary {
-  padding: 1rem 1rem 0.5rem;
-}
-
-.attendee-orders-details {
+.attendee-order-fact th,
+.attendee-order-fact td {
   border-top: 1px solid var(--color-bg-secondary);
-  padding: 1rem;
+  padding-bottom: 0.45rem;
+  padding-top: 0.45rem;
 }
 
 .attendee-record-document .panel-body--flush table thead tr:first-child th,

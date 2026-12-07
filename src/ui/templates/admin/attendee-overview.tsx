@@ -34,6 +34,7 @@ import {
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import {
   KeyValueList,
+  linkedValue,
   Panel,
   type StatItem,
   StatStrip,
@@ -69,6 +70,16 @@ const summaryItems = (rows: readonly SummaryRow[]) =>
     href: row.href,
     label: t(row.labelKey),
     value: row.value,
+  }));
+
+const orderFactItems = (rows: readonly SummaryRow[]) =>
+  rows.map((row) => ({
+    label: t(row.labelKey),
+    value: linkedValue({
+      external: row.external,
+      href: row.href,
+      value: row.value,
+    }),
   }));
 
 /** The customer-level count and value: this order plus every earlier order the
@@ -155,6 +166,12 @@ export const AttendeeOverviewRecordSheet = ({
           )}
         </div>
         <SendEmailAction attendee={attendee} isOwner={isOwner} />
+        <StatStrip
+          items={[
+            ...checkoutStats(attendee, previousBookings),
+            paymentStat(attendee, isOwner),
+          ]}
+        />
         {contactRows.length > 0 && (
           <Panel title={t("attendee_form.details_heading")}>
             <KeyValueList items={summaryItems(contactRows)} />
@@ -164,18 +181,8 @@ export const AttendeeOverviewRecordSheet = ({
       <div class="attendee-record-document">
         <AttendeeBookingsTable
           bookings={bookings}
-          details={
-            orderFacts.length === 0 ? undefined : (
-              <KeyValueList items={summaryItems(orderFacts)} />
-            )
-          }
-          summary={
-            <StatStrip
-              items={[
-                ...checkoutStats(attendee, previousBookings),
-                paymentStat(attendee, isOwner),
-              ]}
-            />
+          facts={
+            orderFacts.length === 0 ? undefined : orderFactItems(orderFacts)
           }
         />
         {AttendeeAnswersTable(atBooking)}
