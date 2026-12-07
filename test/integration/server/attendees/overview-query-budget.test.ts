@@ -111,7 +111,7 @@ describeWithEnv(
         "<h1>Jordan Due</h1>",
         "£40 due",
         `/admin/attendees/${attendee.id}/ledger`,
-        "Send an email to this customer",
+        "Send email",
       ]);
 
       const managerCookie = await createTestManagerSession();
@@ -123,7 +123,7 @@ describeWithEnv(
       const managerHtml = await managerRes.text();
       expectIncludesAll(managerHtml, ["<h1>Jordan Due</h1>", "£40 due"]);
       assert(!managerHtml.includes(`/admin/attendees/${attendee.id}/ledger`));
-      assert(!managerHtml.includes("Send an email to this customer"));
+      assert(!managerHtml.includes("Send email"));
     });
 
     it("shows Free for zero-price attendees and omits empty previous-bookings and payment panels", async () => {
