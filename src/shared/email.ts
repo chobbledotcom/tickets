@@ -5,11 +5,7 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import {
-  postmarkTrackLinks,
-  sendGridTrackingSettings,
-  withPromotionFooter,
-} from "#shared/email/footer.ts";
+import { withPromotionFooter } from "#shared/email/footer.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { apiErrorMessage, type FetchResult, fetchText } from "#shared/fetch.ts";
@@ -109,7 +105,6 @@ export type EmailRequest = [url: string, headers: Headers, body: unknown];
 type EmailProviderFn<Result> = (
   config: EmailConfig,
   msg: EmailMessage,
-  promoted: boolean,
 ) => Result;
 type ProviderRequest = EmailProviderFn<EmailRequest>;
 
@@ -119,10 +114,10 @@ const provider =
     headers: (apiKey: string) => Headers,
     body: EmailProviderFn<unknown>,
   ): ProviderRequest =>
-  (config, msg, promoted) => [
+  (config, msg) => [
     typeof url === "string" ? url : url(config),
     headers(config.apiKey),
-    body(config, msg, promoted),
+    body(config, msg),
   ];
 
 export const bearerAuth = (apiKey: string): Headers => ({
@@ -168,18 +163,14 @@ const postmarkAttachment = (attachment: EmailAttachment) => ({
   Name: attachment.filename,
 });
 
-export const mailgunForm = (
-  config: EmailConfig,
-  promoted: boolean,
-): FormData => {
+export const mailgunForm = (config: EmailConfig): FormData => {
   const form = new FormData();
   form.append("from", config.fromAddress);
-  if (promoted) form.append("o:tracking-clicks", "no");
   return form;
 };
 
-const mailgunBody: EmailProviderFn<FormData> = (config, msg, promoted) => {
-  const form = mailgunForm(config, promoted);
+const mailgunBody: EmailProviderFn<FormData> = (config, msg) => {
+  const form = mailgunForm(config);
   form.append("to", msg.to);
   form.append("subject", msg.subject);
   form.append("html", msg.html);
@@ -212,7 +203,7 @@ const PROVIDERS = {
       Accept: "application/json",
       "X-Postmark-Server-Token": apiKey,
     }),
-    (config, msg, promoted) => ({
+    (config, msg) => ({
       Attachments: mapAttachments(msg, postmarkAttachment),
       From: config.fromAddress,
       HtmlBody: msg.html,
@@ -220,7 +211,6 @@ const PROVIDERS = {
       Subject: msg.subject,
       TextBody: msg.text,
       To: msg.to,
-      TrackLinks: postmarkTrackLinks(promoted),
     }),
   ),
   resend: bearerProvider("https://api.resend.com/emails", (config, msg) => ({
@@ -234,7 +224,7 @@ const PROVIDERS = {
   })),
   sendgrid: bearerProvider(
     "https://api.sendgrid.com/v3/mail/send",
-    (config, msg, promoted) => ({
+    (config, msg) => ({
       attachments: mapAttachments(msg, sendgridAttachment),
       content: [
         { type: "text/plain", value: msg.text },
@@ -244,7 +234,6 @@ const PROVIDERS = {
       personalizations: [{ to: [{ email: msg.to }] }],
       reply_to: msg.replyTo ? { email: msg.replyTo } : undefined,
       subject: msg.subject,
-      tracking_settings: sendGridTrackingSettings(promoted),
     }),
   ),
 } as const satisfies Record<string, ProviderRequest>;
@@ -353,11 +342,13 @@ const emailDelivery =
   (recover: (error: unknown) => EmailDeliveryResult): EmailDeliveryFn =>
   async (config, msg, signal = null) => {
     const buildRequest = PROVIDERS[config.provider];
-    const promoted = settingsRead.promoteChobbleTickets;
-    const message = withPromotionFooter(msg, promoted);
+    const message = withPromotionFooter(
+      msg,
+      settingsRead.chobbleCreditInEmails,
+    );
     try {
       const { ok, status, text } = await sendEmailRequest(
-        buildRequest(config, message, promoted),
+        buildRequest(config, message),
         signal,
       );
       if (ok) return { delivered: true, status };

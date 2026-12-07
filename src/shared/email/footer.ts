@@ -28,14 +28,3 @@ export const withPromotionFooter = <Message extends EmailParts>(
     text: `${message.text}\n\n${label}: ${href}`,
   };
 };
-
-export const postmarkTrackLinks = (promoted: boolean): "None" | undefined =>
-  promoted ? "None" : undefined;
-
-const SENDGRID_NO_LINK_TRACKING = {
-  click_tracking: { enable: false, enable_text: false },
-  ganalytics: { enable: false },
-};
-
-export const sendGridTrackingSettings = (promoted: boolean) =>
-  promoted ? SENDGRID_NO_LINK_TRACKING : undefined;

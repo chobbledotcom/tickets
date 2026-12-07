@@ -2,59 +2,90 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {
   boxTicked,
+  CHOBBLE_CREDIT_FORM,
+  chobbleCreditFields,
   inputsNamed,
   loggedIn,
   pageAfter,
-  type SettingsForm,
+  redirectOf,
   testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
 
-const PROMOTION: SettingsForm = {
-  action: "/admin/settings/promote-chobble-tickets",
-  field: "promoteChobbleTickets",
-  page: "/admin/settings",
-};
 const LABEL = "Powered by Chobble Tickets";
 const LINK = `<small><a href="https://tickets.chobble.com" rel="noreferrer">${LABEL}</a></small>`;
 const SITE = "/admin/features/site";
 const BOOKING = "/ticket/reserved";
 
-const save = (owner: App, checked: boolean, version?: string | null) =>
-  pageAfter(owner, PROMOTION, {
-    [PROMOTION.field]: checked ? "true" : null,
+const save = (
+  owner: App,
+  site: boolean,
+  emails: boolean,
+  version?: string | null,
+) =>
+  pageAfter(owner, CHOBBLE_CREDIT_FORM, {
+    ...chobbleCreditFields({ emails, site }),
     ...(version === undefined ? {} : { settingsVersion: version }),
   });
 
-const checked = async (owner: App): Promise<boolean> =>
-  boxTicked((await owner.get(PROMOTION.page)).html, PROMOTION.field);
+const choices = (html: string) => ({
+  emails: boxTicked(html, "chobbleCreditInEmails"),
+  site: boxTicked(html, CHOBBLE_CREDIT_FORM.field),
+});
+
+const checked = async (owner: App) =>
+  choices((await owner.get(CHOBBLE_CREDIT_FORM.page)).html);
+
+const bookTicket = async (owner: App, visitor: App): Promise<string> => {
+  const api = await openApi(owner);
+  const { id, slug } = await addListing(api, {
+    max_attendees: 5,
+    name: "Pottery",
+  });
+  const booked = await visitor.submit(`/ticket/${slug}`, {
+    email: "buyer@example.com",
+    name: "Buyer",
+    [`quantity${id}`]: "1",
+  });
+  const reserved = await visitor.get(redirectOf(booked));
+  const link = reserved.html.match(/href="(\/t\/[^"]+)"/)?.[1];
+  if (link === undefined) throw new Error("The booking gave no ticket link.");
+  return link;
+};
 
 const footer = (html: string): string =>
   regionOutOf(html, '<footer class="site-footer">', "</footer>", "site footer");
 
 describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
-  testFormGuards(PROMOTION, "true", checked, false);
+  testFormGuards(CHOBBLE_CREDIT_FORM, "true", checked, {
+    emails: false,
+    site: false,
+  });
 
   it("starts off and adds a direct footer link until the owner unticks it", async () => {
     const owner = await loggedIn();
     const visitor = createApp(inProcess);
     expect((await owner.submit(SITE, { enabled: "true" })).status).toBe(302);
-    const settings = (await owner.get(PROMOTION.page)).html;
-    expect(settings).toContain("Promote Chobble Tickets");
-    expect(settings).toContain("Leave blank to remove custom footer text.");
-    expect(boxTicked(settings, PROMOTION.field)).toBe(false);
+    const settings = (await owner.get(CHOBBLE_CREDIT_FORM.page)).html;
+    expect(settings).toContain("Bottom of site");
+    expect(settings).toContain("Bottom of emails");
+    expect(choices(settings)).toEqual({ emails: false, site: false });
     const home = await visitor.get("/");
     expect(home.status).toBe(200);
     expect(home.html).not.toContain(LABEL);
 
-    expect(boxTicked(await save(owner, true), PROMOTION.field)).toBe(true);
+    expect(choices(await save(owner, true, false))).toEqual({
+      emails: false,
+      site: true,
+    });
     expect(footer((await visitor.get("/")).html)).toContain(LINK);
 
     await owner.submit(
-      PROMOTION.page,
+      CHOBBLE_CREDIT_FORM.page,
       { siteFooter: "**See you soon.**" },
       "/admin/settings/site-footer",
     );
@@ -62,17 +93,24 @@ describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
     expect(withText).toContain("<strong>See you soon.</strong>");
     expect(withText.endsWith(LINK)).toBe(true);
 
-    expect(boxTicked(await save(owner, false), PROMOTION.field)).toBe(false);
+    expect(choices(await save(owner, false, true))).toEqual({
+      emails: true,
+      site: false,
+    });
     const after = footer((await visitor.get("/")).html);
     expect(after).toContain("<strong>See you soon.</strong>");
     expect(after).not.toContain(LABEL);
   });
 
-  it("keeps the link out of admin pages, embeds and pages when the site is off", async () => {
+  it("keeps the link on booking and ticket pages with Site off, but not in admin or embeds", async () => {
     const owner = await loggedIn();
     const visitor = createApp(inProcess);
     await owner.submit(SITE, { enabled: "true" });
-    expect(boxTicked(await save(owner, true), PROMOTION.field)).toBe(true);
+    const ticketPath = await bookTicket(owner, visitor);
+    expect(choices(await save(owner, true, true))).toEqual({
+      emails: true,
+      site: true,
+    });
     expect(footer((await visitor.get(BOOKING)).html)).toContain(LINK);
     const embed = await visitor.get("/listings?iframe=true");
     expect(embed.status).toBe(200);
@@ -82,31 +120,32 @@ describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
     await owner.submit(SITE, { enabled: null });
     const booking = await visitor.get(BOOKING);
     expect(booking.status).toBe(200);
-    expect(booking.html).not.toContain(LABEL);
+    expect(footer(booking.html)).toContain(LINK);
+    const ticket = await visitor.get(ticketPath);
+    expect(ticket.status).toBe(200);
+    expect(footer(ticket.html)).toContain(LINK);
   });
 
-  it("does not let a stale form restore a choice that the owner turned off", async () => {
+  it("does not let a stale form replace either saved choice", async () => {
     const owner = await loggedIn();
     const [input] = inputsNamed(
-      (await owner.get(PROMOTION.page)).html,
+      (await owner.get(CHOBBLE_CREDIT_FORM.page)).html,
       "settingsVersion",
     );
     const version = input?.match(/\bvalue="(\d+)"/)?.[1];
     if (version === undefined)
       throw new Error("The settings version is missing.");
-    expect(boxTicked(await save(owner, true), PROMOTION.field)).toBe(true);
-    expect(boxTicked(await save(owner, false), PROMOTION.field)).toBe(false);
-
-    const stale = await save(owner, true, version);
+    await save(owner, true, false);
+    const stale = await save(owner, false, true, version);
     expect(stale).toContain(t("error.settings_changed"));
-    expect(boxTicked(stale, PROMOTION.field)).toBe(false);
+    expect(choices(stale)).toEqual({ emails: false, site: true });
   });
 
   for (const version of [null, "not-a-version"]) {
     it(`refuses an opt-in with settings revision ${version}`, async () => {
-      const page = await save(await loggedIn(), true, version);
+      const page = await save(await loggedIn(), true, true, version);
       expect(page).toContain(t("error.settings_changed"));
-      expect(boxTicked(page, PROMOTION.field)).toBe(false);
+      expect(choices(page)).toEqual({ emails: false, site: false });
     });
   }
 });

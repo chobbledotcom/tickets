@@ -76,6 +76,8 @@ const getSettingsPageState = async () => {
     businessEmail: settingsRead.businessEmail,
     calendarFeedsEnabled: settingsRead.calendarFeedsEnabled,
     calendarFeedsGroupBy: settingsRead.calendarFeedsGroupBy,
+    chobbleCreditInEmails: settingsRead.chobbleCreditInEmails,
+    chobbleCreditOnSite: settingsRead.chobbleCreditOnSite,
     currency: settingsRead.currency,
     dashboardType: settingsRead.dashboardType,
     embedHosts: settingsRead.embedHosts,
@@ -87,7 +89,6 @@ const getSettingsPageState = async () => {
     headerImageUrl: settingsRead.headerImageUrl,
     paymentProvider: settingsRead.paymentProvider,
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,
-    promoteChobbleTickets: settingsRead.promoteChobbleTickets,
     shownPaymentProvider: shownPaymentProvider(
       existingPaymentProvider.provider,
     ),

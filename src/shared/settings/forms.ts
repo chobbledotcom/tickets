@@ -205,16 +205,31 @@ export const SETTINGS_FORM_DEFINITIONS = [
     markdownPreview: true,
     routeLabel: "Site footer",
   }),
-  singleFieldForm("promoteChobbleTickets", {
+  definition({
     copy: {
-      descriptionHtml: "block",
       descriptionKey: "settings.promote_chobble_tickets_hint",
-      labelKey: "settings.promote_chobble_tickets",
       params: CHOBBLE_TICKETS_COPY,
+      submitLabelKey: "common.save",
       titleKey: "settings.promote_chobble_tickets",
     },
-    key: CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
-    kind: "boolean",
+    fields: [
+      {
+        fieldName: "chobbleCreditOnSite",
+        kind: "checkbox",
+        labelClass: "checkbox",
+        labelKey: "settings.chobble_credit_on_site",
+        stateField: "chobbleCreditOnSite",
+      },
+      {
+        fieldName: "chobbleCreditInEmails",
+        kind: "checkbox",
+        labelClass: "checkbox",
+        labelKey: "settings.chobble_credit_in_emails",
+        stateField: "chobbleCreditInEmails",
+      },
+    ],
+    kind: "fields",
+    name: "promoteChobbleTickets",
     routeLabel: "Promote Chobble Tickets",
   }),
   singleFieldForm("embedHosts", {

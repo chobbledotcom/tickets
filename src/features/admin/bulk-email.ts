@@ -21,7 +21,6 @@ import {
 import { getTemplateSubjects } from "#db/email-templates.ts";
 import { imageUrlsFor, mergePageImageUrls } from "#db/image-urls.ts";
 import { records } from "#db/record-table.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -292,7 +291,6 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
         canBulkSend && config ? EMAIL_PROVIDER_LABELS[config.provider] : "",
       sendableCount: sendable.length,
       sendableEmails: sendable,
-      showPromotionNotice: canBulkSend && settingsRead.promoteChobbleTickets,
       skippedCount: skipped,
       targetLabel,
     }),

@@ -159,6 +159,20 @@ const settingsIo = {
       setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
     },
     orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
+    promoteChobbleTickets: async ({
+      chobbleCreditInEmails,
+      chobbleCreditOnSite,
+    }: {
+      chobbleCreditInEmails: boolean;
+      chobbleCreditOnSite: boolean;
+    }): Promise<void> => {
+      const choices = [
+        [CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS, chobbleCreditInEmails],
+        [CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE, chobbleCreditOnSite],
+      ] as const;
+      await writeRawBatch(choices.map(([key, value]) => [key, String(value)]));
+      for (const [key, value] of choices) setSnapshotField(key, value);
+    },
     superuserChoice: plaintextUpdate(CONFIG_KEYS.SUPERUSER_CHOICE) as (
       v: SuperuserChoice,
     ) => Promise<void>,
