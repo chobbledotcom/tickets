@@ -151,11 +151,13 @@ export const BookingIntentSchema = v.pipe(
   // line's own amount, so an add-on would be charged for and then left out of
   // the money record entirely. The page that starts a balance payment adds
   // none, and this keeps it that way.
+  /* jscpd:ignore-start -- independent balance-payment schema invariant */
   v.check(
     (intent) =>
       intent.balanceAttendeeId === undefined || intent.modifiers.length === 0,
     "Paying off a balance cannot carry anything added on top",
   ),
+  /* jscpd:ignore-end */
 );
 
 /** Processed booking intent extracted from payment session metadata. */

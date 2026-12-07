@@ -1199,8 +1199,7 @@
     "banned-modal": 1
   },
   "src/shared/square/outcomes.ts": {
-    "participle": 2,
-    "long-sentence": 1
+    "participle": 2
   },
   "src/shared/square/wire.ts": {
     "long-sentence": 1,

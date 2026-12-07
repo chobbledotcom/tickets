@@ -66,11 +66,13 @@ const SCENES: Record<ScreenshotName, Scene> = {
       `form[action="/admin/listing/${listingId}/attendee"]`,
     path: ({ listingId }) => `/admin/listing/${listingId}/attendees`,
   },
+  /* jscpd:ignore-start -- static screenshot page route entries, not code */
   "attendees-list": { path: at("/admin/attendees") },
   calendar: { path: at("/admin/calendar") },
   dashboard: { path: at("/admin/") },
   groups: { path: at("/admin/groups") },
   guide: { path: at("/admin/guide") },
+  /* jscpd:ignore-end */
   listing: {
     path: ({ listingId }) => `/admin/listing/${listingId}`,
     verify: async (page) => {

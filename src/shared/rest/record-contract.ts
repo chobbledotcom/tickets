@@ -308,6 +308,7 @@ export interface RecordSpec<
     input: InputOf<Shape>,
     state: StateOf<Shape> | null,
   ) => Promise<void>;
+  /* jscpd:ignore-start -- flat optional record contract property list */
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
   readonly api?: Entry;
@@ -331,6 +332,7 @@ export interface RecordSpec<
   readonly load?: LoadCommand<FullRowOf<Shape>>;
   /** Read a just-committed row back. Pinned to the primary by default. */
   readonly loadAfterWrite?: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  /* jscpd:ignore-end */
   /** Log after the row transaction commits. A failed log must not undo a
    * committed listing. */
   readonly logAfterCommit?: boolean;

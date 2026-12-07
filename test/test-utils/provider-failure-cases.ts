@@ -1,3 +1,4 @@
+/* jscpd:ignore-start -- static HTTP status classification test tables */
 /** Every HTTP answer the shared provider boundary classifies for reads. */
 export const providerReadHttpCases = [
   [400, { reason: "rejected_request", status: "invalid" }],
@@ -24,3 +25,4 @@ export const providerRefundHttpCases = [
   [500, { kind: "uncertain", reason: "provider_error" }],
   [504, { kind: "uncertain", reason: "timeout" }],
 ] as const;
+/* jscpd:ignore-end */

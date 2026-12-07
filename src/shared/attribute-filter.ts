@@ -18,8 +18,10 @@ export type SelectedAttributeFilters = Map<number, number>;
  *  One map holds records of one kind. */
 type AttributesByRecord = ReadonlyMap<number, AttributeWithOptions[]>;
 
+/* jscpd:ignore-start -- one-line template string coincidences across unrelated keys */
 export const attributeFilterParam = (attributeId: number): string =>
   `attribute_${attributeId}`;
+/* jscpd:ignore-end */
 
 type MutableFilterGroup = Omit<AttributeFilterGroup, "options"> & {
   options: Map<number, AttributeFilterOption>;

@@ -20,6 +20,7 @@ const parseOccurredAt = (value: string): string | null => {
   }
 };
 
+/* jscpd:ignore-start -- static form field definitions, not code */
 const LEDGER_ENTRY_FIELDS = [
   {
     invalidMessage: t("admin.ledger.form.amount_invalid"),
@@ -41,6 +42,7 @@ const LEDGER_ENTRY_FIELDS = [
     type: "datetime-local",
   },
 ] as const;
+/* jscpd:ignore-end */
 
 export const ledgerEntryForm = defineForm({
   fields: LEDGER_ENTRY_FIELDS,

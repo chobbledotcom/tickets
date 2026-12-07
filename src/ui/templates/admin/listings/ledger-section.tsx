@@ -31,6 +31,7 @@ const incomeBreakdownRows = (
       amount,
       label: t("listings_table.income_ledger_manual_adjustments"),
     })),
+    /* jscpd:ignore-start -- static ledger breakdown row table, not code */
     {
       amount: breakdown.recognisedIncome,
       label: t("listings_table.income_ledger_recognised_income"),
@@ -51,6 +52,7 @@ const incomeBreakdownRows = (
       amount: -breakdown.refunds,
       label: t("listings_table.income_ledger_refunds"),
     },
+    /* jscpd:ignore-end */
     whenNonZero(breakdown.externalCosts, (amount) => ({
       amount: -amount,
       label: t("listings_table.income_ledger_external_costs"),

@@ -9,7 +9,7 @@ import { pick } from "@std/collections";
 import { tableNode } from "#db/select/query.ts";
 import { withSources } from "#db/select/sources.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
+import { type SqlStatement, sqlAliased } from "#db/sql.ts";
 
 /** The picked columns of a hand-written read. */
 export type PickedColumns = Readonly<{
@@ -27,9 +27,7 @@ export const pickedColumns = (
   const entries = Object.entries(picked);
   return {
     decoded: (statement) => withSources(statement, entries),
-    list: sqlCommas(
-      entries.map(([name, value]) => sql`${value} AS ${sqlName(name)}`),
-    ),
+    list: sqlAliased(entries),
   };
 };
 

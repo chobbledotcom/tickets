@@ -20,6 +20,7 @@ import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import { getHolidayForm } from "#templates/fields/admin.ts";
 import { holidayPage } from "./holiday-page.ts";
 
+/* jscpd:ignore-start -- declarative record-page route config */
 const pages = recordPages(holidayRecord, {
   form: getHolidayForm(),
   preprocessForm: (form) => applyDemoOverrides(form, HOLIDAY_DEMO_FIELDS),
@@ -28,6 +29,7 @@ const pages = recordPages(holidayRecord, {
   ...pageRenders(getHolidayPages),
   toInput: formInput(HOLIDAY_FIELDS),
 });
+/* jscpd:ignore-end */
 
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(holidayRecord, pages, holidayPage),

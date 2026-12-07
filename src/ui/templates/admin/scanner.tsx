@@ -66,6 +66,18 @@ const OverlayButton = (
     {label}
   </button>
 );
+
+const OverlayActions = (
+  primaryId: string,
+  primaryLabel: string,
+  cancelId: string,
+  cancelLabel: string,
+): JSX.Element => (
+  <div class="scanner-confirm-actions">
+    {OverlayButton(primaryId, primaryLabel, "primary")}
+    {OverlayButton(cancelId, cancelLabel)}
+  </div>
+);
 /** The shell both scanner pages wrap: the admin nav over the page's title.
  * The camera page adds its own script through `headExtra`. */
 const scannerShell = (
@@ -149,14 +161,12 @@ export const adminScannerPage = (
                   &times;
                 </button>
                 <p id="scanner-confirm-message"></p>
-                <div class="scanner-confirm-actions">
-                  {OverlayButton(
-                    "scanner-confirm-yes",
-                    t("common.yes"),
-                    "primary",
-                  )}
-                  {OverlayButton("scanner-confirm-no", t("common.no"))}
-                </div>
+                {OverlayActions(
+                  "scanner-confirm-yes",
+                  t("common.yes"),
+                  "scanner-confirm-no",
+                  t("common.no"),
+                )}
               </>
             ),
             name: "confirm",
@@ -169,14 +179,12 @@ export const adminScannerPage = (
                   {t("admin.scanner.quantity_label")}
                 </label>
                 <select id="scanner-quantity-select"></select>
-                <div class="scanner-confirm-actions">
-                  {OverlayButton(
-                    "scanner-quantity-confirm",
-                    t("admin.scanner.check_in"),
-                    "primary",
-                  )}
-                  {OverlayButton("scanner-quantity-cancel", t("common.cancel"))}
-                </div>
+                {OverlayActions(
+                  "scanner-quantity-confirm",
+                  t("admin.scanner.check_in"),
+                  "scanner-quantity-cancel",
+                  t("common.cancel"),
+                )}
               </>
             ),
             name: "quantity",

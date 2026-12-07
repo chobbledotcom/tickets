@@ -36,8 +36,10 @@ export const signedEdgeFor = (
 
 /** The package a signed line was booked through, from its edge tag, or
  * undefined for a standalone/child line. */
+/* jscpd:ignore-start -- one-line tagged-union field extract coincidence */
 export const lineGroupId = (line: BookingItem): number | undefined =>
   line.k === "p" ? line.r : undefined;
+/* jscpd:ignore-end */
 
 /** The distinct package group ids an order's lines were booked through. */
 export const lineGroupIds = (items: readonly BookingItem[]): Set<number> =>

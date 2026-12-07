@@ -1,4 +1,3 @@
-import { afterEach, beforeEach } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import {
   sql,
@@ -9,6 +8,7 @@ import {
   sqlNames,
 } from "#db/sql.ts";
 import { paymentModel } from "#scripts/verify-models/model.ts";
+import { useEachCleanup } from "#test-utils/bdd.ts";
 
 /** Record guard facts at each real write. Later cleanup cannot erase a violation. */
 export const observePaymentSeam = async (): Promise<() => Promise<void>> => {
@@ -93,12 +93,4 @@ export const observePaymentSeam = async (): Promise<() => Promise<void>> => {
 };
 
 /** Register only inside a database suite, after its database setup hook. */
-export const checkPaymentSeam = (): void => {
-  let verify: () => Promise<void>;
-  beforeEach(async () => {
-    verify = await observePaymentSeam();
-  });
-  afterEach(async () => {
-    await verify();
-  });
-};
+export const checkPaymentSeam = (): void => useEachCleanup(observePaymentSeam);

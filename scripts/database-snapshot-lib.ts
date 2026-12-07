@@ -155,8 +155,10 @@ export const readSnapshotRequestFromEnvFile = async (
   return readSnapshotRequest(options, (key) => fileEnv[key] ?? readEnv(key));
 };
 
+/* jscpd:ignore-start -- one-line error constructor coincidence */
 const outputAlreadyExists = (path: string): Error =>
   new Error(`Output already exists: ${path}`);
+/* jscpd:ignore-end */
 
 const requireOutputDirectory = async (path: string): Promise<void> => {
   const info = await statOrNull(path);

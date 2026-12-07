@@ -385,6 +385,7 @@ export const settingsForm = <
   definition: Definition & FitsState<Definition, State>,
   state: State,
 ): JSX.Element => {
+  /* jscpd:ignore-start -- exhaustive union switch dispatch matching renderField */
   switch (definition.kind) {
     case "boolean":
       return booleanForm(definition, state);
@@ -395,4 +396,5 @@ export const settingsForm = <
     case "textarea":
       return textareaForm(definition, state);
   }
+  /* jscpd:ignore-end */
 };

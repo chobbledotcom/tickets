@@ -3,7 +3,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { handleRequest } from "#routes";
 import { requireValue } from "#shared/required-value.ts";
-import { assertJson } from "#test-utils/assertions.ts";
+import { assertApiError, assertJson } from "#test-utils/assertions.ts";
 import {
   apiRequest,
   createTestEditorSession,
@@ -92,11 +92,13 @@ export const editorSession = async (): Promise<SessionProof> => {
 
 /** Assert that the admin API refuses a request with `status`, and that its
  *  error holds `fragment`. */
+/* jscpd:ignore-start -- thin wrapper over assertApiError matching expectApiError */
 export const expectApiErrorIncludes = (
   request: Promise<Response>,
   status: number,
   fragment: string,
 ): Promise<unknown> =>
-  assertJson<{ error: string }>(request, status, (body) =>
-    assertStringIncludes(body.error, fragment),
+  assertApiError(request, status, (error) =>
+    assertStringIncludes(error, fragment),
   );
+/* jscpd:ignore-end */

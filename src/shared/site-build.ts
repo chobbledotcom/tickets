@@ -11,7 +11,26 @@ import {
   type BuildSiteInput,
   type BuildSiteResult,
   builderApi,
+  type RetainPreparedSite,
 } from "#shared/builder.ts";
+
+/** Retain a prepared build site row and return the inserted row. */
+export const retainPreparedSite = (
+  name: string,
+  site: Parameters<RetainPreparedSite>[0],
+): ReturnType<typeof insertBuiltSite> =>
+  insertBuiltSite(
+    name,
+    site.defaultHostname,
+    site.dbUrl,
+    site.dbToken,
+    false,
+    site.hostingId,
+    undefined,
+    site.hostingProvider,
+    site.dbProvider,
+    site.scheduledTaskKey,
+  );
 
 /** A build's outcome, with the id of the row the retain callback stored. */
 type RetainedBuild = { result: BuildSiteResult; retainedId: number };
@@ -29,18 +48,7 @@ export const buildRetainedSite = async (
   await initDb();
   let retainedId = 0;
   const result = await builderApi.buildSite(input, async (site) => {
-    const row = await insertBuiltSite(
-      name,
-      site.defaultHostname,
-      site.dbUrl,
-      site.dbToken,
-      false,
-      site.hostingId,
-      undefined,
-      site.hostingProvider,
-      site.dbProvider,
-      site.scheduledTaskKey,
-    );
+    const row = await retainPreparedSite(name, site);
     retainedId = row.id;
     return row.id;
   });

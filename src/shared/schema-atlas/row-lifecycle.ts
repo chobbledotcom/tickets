@@ -25,6 +25,7 @@ import type { AtlasMachine, AtlasState } from "#shared/schema-atlas/types.ts";
 /** Where each node sits on the map. Free nodes sit on the left. The held
  * column sits up top, the ownerless work below it, and the ended row at the
  * bottom. */
+/* jscpd:ignore-start -- static atlas node coordinates, not code */
 const LAYOUTS: MachineLayouts<RowNodeId> = {
   claim: { x: 370, y: 110 },
   claim_review: { x: 640, y: 110 },
@@ -36,6 +37,7 @@ const LAYOUTS: MachineLayouts<RowNodeId> = {
   settled: { x: 110, y: 540 },
   unrecorded: { x: 640, y: 400 },
 };
+/* jscpd:ignore-end */
 
 /** The lifecycle's words for the worst work this node carries. A node with
  * no live work carries no facts — its detail copy says why. */

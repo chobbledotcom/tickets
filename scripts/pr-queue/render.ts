@@ -14,6 +14,7 @@ import type { Bucket, PrSummary } from "./types.ts";
 // repo label in the shell, so the renderer can interpolate them directly.
 
 /** Display metadata for each bucket: label, colour, and report order. */
+/* jscpd:ignore-start -- static bucket display table, not code */
 const BUCKET_DISPLAY: Record<
   Bucket,
   { color: (s: string) => string; label: string }
@@ -24,6 +25,7 @@ const BUCKET_DISPLAY: Record<
   READY: { color: green, label: "READY TO MERGE" },
   WAITING: { color: yellow, label: "WAITING" },
 };
+/* jscpd:ignore-end */
 
 /** The order buckets appear in the report (most pressing first). */
 const BUCKET_ORDER: readonly Bucket[] = [

@@ -272,12 +272,16 @@ export const printCoverageReport = async (
     for (const failure of failures) await printFailureSummary(failure);
   }
 
-  console.error("\nTest quality rules:");
-  console.error("  - 100% line coverage is required");
-  console.error("  - 100% branch coverage is required");
-  console.error("  - Test outcomes not implementations");
-  console.error("  - Test-only exports are forbidden");
-  console.error("  - Tautological tests are forbidden");
-  console.error("\nRerun: deno task test:coverage");
+  console.error(
+    [
+      "\nTest quality rules:",
+      "  - 100% line coverage is required",
+      "  - 100% branch coverage is required",
+      "  - Test outcomes not implementations",
+      "  - Test-only exports are forbidden",
+      "  - Tautological tests are forbidden",
+      "\nRerun: deno task test:coverage",
+    ].join("\n"),
+  );
   return 1;
 };

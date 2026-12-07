@@ -94,13 +94,16 @@ const describedDayCounts = (counts: readonly number[]): string => {
 /** A parent/child rule as a {@link Reason} over the pairing. */
 type EdgeReason = Reason<[parent: EdgeListing, child: EdgeListing]>;
 
-/** An edge rule whose message names the child. */
-const childReason = (
+/** An edge rule whose message names either the parent or the child. */
+const namedReason = (
+  who: "child" | "parent",
   messageKey: string,
   blocks: (parent: EdgeListing, child: EdgeListing) => boolean,
 ): EdgeReason =>
-  reason(blocks, (_parent, child) =>
-    t(`listings_table.${messageKey}`, { name: child.name }),
+  reason(blocks, (parent, child) =>
+    t(`listings_table.${messageKey}`, {
+      name: (who === "parent" ? parent : child).name,
+    }),
   );
 
 /** The lengths a listing sells, for the operator-facing descriptions: a
@@ -120,25 +123,28 @@ const offeredLengths = (listing: EdgeListing): string =>
  *  new entry in its precedence slot, never another `if` arm. The duration rule
  *  builds its message inline so it can name the exact clash it found. */
 const EDGE_ERROR_RULES: readonly EdgeReason[] = [
-  reason(
+  namedReason(
+    "parent",
+    "children_err_parent_renewal",
     (parent) => parent.monthsPerUnit > 0,
-    (parent) =>
-      t("listings_table.children_err_parent_renewal", { name: parent.name }),
   ),
-  childReason(
+  namedReason(
+    "child",
     "children_err_child_renewal",
     (_parent, child) => child.monthsPerUnit > 0,
   ),
-  reason(
+  namedReason(
+    "parent",
+    "children_err_parent_site_plan",
     (parent) => parent.assignBuiltSite,
-    (parent) =>
-      t("listings_table.children_err_parent_site_plan", { name: parent.name }),
   ),
-  childReason(
+  namedReason(
+    "child",
     "children_err_child_site_plan",
     (_parent, child) => child.assignBuiltSite,
   ),
-  childReason(
+  namedReason(
+    "child",
     "children_err_child_daily",
     (parent, child) =>
       child.listingType === "daily" && parent.listingType !== "daily",
@@ -152,7 +158,8 @@ const EDGE_ERROR_RULES: readonly EdgeReason[] = [
         priced: offeredLengths(child),
       }),
   ),
-  childReason(
+  namedReason(
+    "child",
     "children_err_child_min_quantity",
     (_parent, child) => child.minQuantity > 1,
   ),

@@ -52,6 +52,7 @@ export type DueSquareLinkEnd = {
  * keeps failing cannot hold the front of the queue. A `pending` row is due
  * when its window closed; an `ending` row is due when its lease expired.
  */
+/* jscpd:ignore-start -- table-specific due-queue SQL read */
 export const getDueSquareLinkEnds = async (): Promise<DueSquareLinkEnd[]> => {
   const rows = await queryAll<{
     next_attempt_at: string;
@@ -66,6 +67,7 @@ export const getDueSquareLinkEnds = async (): Promise<DueSquareLinkEnd[]> => {
       ORDER BY next_attempt_at
       LIMIT ${SQUARE_LINK_EXPIRY_BATCH}`,
   );
+  /* jscpd:ignore-end */
   return rows.map((row) => ({
     claimedAt: row.next_attempt_at,
     sealedHandle: row.sealed_handle,

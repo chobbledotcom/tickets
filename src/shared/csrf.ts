@@ -24,8 +24,10 @@ const DEFAULT_MAX_AGE_S = 3600; // 1 hour
 export const csrfInvalidFormMessage = (): string => t("error.csrf_invalid");
 
 /** Build the HMAC message from timestamp and nonce */
+/* jscpd:ignore-start -- one-line signed-token template coincidence */
 const buildMessage = (timestamp: number, nonce: string): string =>
   `${SIGNED_PREFIX}${timestamp}.${nonce}`;
+/* jscpd:ignore-end */
 
 /** Create a signed CSRF token: s1.{timestamp}.{nonce}.{hmac} */
 export const signCsrfToken = async (): Promise<string> => {

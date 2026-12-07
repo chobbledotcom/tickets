@@ -251,24 +251,20 @@ export const sitePageItemsPanel = (model: EditModel): JSX.Element => {
       {anyOptions && (
         <>
           <h3>{t("site.pages.add_item_heading")}</h3>
-          <ItemPicker
-            label={t("site.pages.type.listing")}
-            options={model.listingOptions}
-            pageId={page.id}
-            type="listing"
-          />
-          <ItemPicker
-            label={t("site.pages.type.group")}
-            options={model.groupOptions}
-            pageId={page.id}
-            type="group"
-          />
-          <ItemPicker
-            label={t("site.pages.type.page")}
-            options={model.pageOptions}
-            pageId={page.id}
-            type="page"
-          />
+          {(
+            [
+              ["listing", t("site.pages.type.listing"), model.listingOptions],
+              ["group", t("site.pages.type.group"), model.groupOptions],
+              ["page", t("site.pages.type.page"), model.pageOptions],
+            ] as const
+          ).map(([type, label, options]) => (
+            <ItemPicker
+              label={label}
+              options={options}
+              pageId={page.id}
+              type={type}
+            />
+          ))}
         </>
       )}
     </>

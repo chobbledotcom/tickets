@@ -137,14 +137,14 @@ describe("the machine-spec framework", () => {
   });
 
   it("parseMachineState reads a word the picklist has", () => {
-    expect(parseMachineState(v.picklist(["on", "end"]), "on", "toy")).toBe(
+    expect(parseMachineState(v.picklist(["on", "end"]), "toy")("on")).toBe(
       "on",
     );
   });
 
   it("parseMachineState refuses a word the picklist lacks", () => {
     expect(() =>
-      parseMachineState(v.picklist(["on", "end"]), "off", "toy_rows"),
+      parseMachineState(v.picklist(["on", "end"]), "toy_rows")("off"),
     ).toThrow("A toy_rows row holds unknown state off");
   });
 

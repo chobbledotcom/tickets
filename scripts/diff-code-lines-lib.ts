@@ -52,10 +52,12 @@ export const emptyAreaTally = (): Record<Area, Tally> => ({
 /** Running state for one side of the diff (added lines vs removed lines), so a
  * multi-line import block or block comment keeps its kind across its lines. */
 export type SideState = { inImport: boolean; inBlockComment: boolean };
+/* jscpd:ignore-start -- two-boolean record initializer coincidence */
 export const freshState = (): SideState => ({
   inBlockComment: false,
   inImport: false,
 });
+/* jscpd:ignore-end */
 
 /** The area a repository path belongs to. */
 export const areaOf = (path: string): Area =>
@@ -196,13 +198,13 @@ const applyBoundaryLine = (line: string, state: WalkState): boolean => {
 
 /** Tally one changed content line under its side's current area, by its kind. */
 const tallyContentLine = (line: string, state: WalkState): void => {
-  if (line.startsWith("+")) {
-    const kind = classify(line.slice(1), state.addState);
-    state.counts.added[state.addArea][kind] += 1;
-  } else if (line.startsWith("-")) {
-    const kind = classify(line.slice(1), state.removeState);
-    state.counts.removed[state.removeArea][kind] += 1;
-  }
+  const isAdd = line.startsWith("+");
+  if (!isAdd && !line.startsWith("-")) return;
+  const sideState = isAdd ? state.addState : state.removeState;
+  const bucket = isAdd
+    ? state.counts.added[state.addArea]
+    : state.counts.removed[state.removeArea];
+  bucket[classify(line.slice(1), sideState)] += 1;
 };
 
 /** Fold one diff line into the running walk state: boundary lines update the

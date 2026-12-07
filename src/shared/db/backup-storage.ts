@@ -42,8 +42,10 @@ export const backupDir = (name: string = dbName()): string => `${name}/`;
 
 /** Leaf filename for a backup taken at `timestamp`, e.g.
  *  "backup-2024-01-15T12-30-00-000Z.zip". Lives inside `backupDir()`. */
+/* jscpd:ignore-start -- one-line template string coincidence */
 export const backupLeaf = (timestamp: string): string =>
   `backup-${timestamp}.zip`;
+/* jscpd:ignore-end */
 
 /** Full storage key for a backup: "{name}/backup-{timestamp}.zip". Defaults to
  *  the current DB; pass a name to target another instance. */

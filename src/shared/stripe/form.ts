@@ -8,6 +8,7 @@ export type StripeFormValue =
   | readonly StripeFormValue[]
   | { readonly [key: string]: StripeFormValue };
 
+/* jscpd:ignore-start -- RFC 3986 form encoding character map */
 const encodePart = (value: string): string =>
   encodeURIComponent(value)
     .replaceAll("!", "%21")
@@ -17,6 +18,7 @@ const encodePart = (value: string): string =>
     .replaceAll("*", "%2A")
     .replaceAll("%5B", "[")
     .replaceAll("%5D", "]");
+/* jscpd:ignore-end */
 
 const formEntries = (
   key: string,

@@ -307,11 +307,13 @@ const priceMismatchRefund = (
   refundAndFail(session, PRICE_CHANGED_MESSAGE, listingId, 409, detail);
 
 /** The internal log line for a charge that didn't match our signed total. */
+/* jscpd:ignore-start -- one-line log message template coincidence */
 const chargedVsSigned = (
   session: ValidatedPaymentSession,
   agreed: number,
 ): string =>
   `Provider charged ${session.amountTotal} but signed total was ${agreed}`;
+/* jscpd:ignore-end */
 
 /**
  * Refund a session the provider charged for an amount other than our signed

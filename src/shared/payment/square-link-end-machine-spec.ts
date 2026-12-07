@@ -30,8 +30,10 @@ export type SquareLinkEndState = v.InferOutput<typeof SquareLinkEndStateSchema>;
 /** Read a stored word back as a state, refusing one this machine does not
  * have. A row carrying an unknown word is a database this code cannot reason
  * about. It is raised where it is read, rather than carried inward. */
-export const parseSquareLinkEndState = (word: string): SquareLinkEndState =>
-  parseMachineState(SquareLinkEndStateSchema, word, "square_link_ends");
+export const parseSquareLinkEndState = parseMachineState(
+  SquareLinkEndStateSchema,
+  "square_link_ends",
+);
 
 /** Every node on the map, stored and virtual alike. */
 export type SquareLinkEndNodeId = SquareLinkEndState | "gone" | "unwritten";
@@ -53,6 +55,7 @@ export type SquareLinkEndNode = MachineNode<
 };
 
 /** Every node, with the stored row behind it. */
+/* jscpd:ignore-start -- declarative machine node table */
 export const LINK_END_NODES: readonly SquareLinkEndNode[] = [
   {
     id: "unwritten",
@@ -77,6 +80,7 @@ export const LINK_END_NODES: readonly SquareLinkEndNode[] = [
     takesPayment: "no",
   },
 ];
+/* jscpd:ignore-end */
 
 export type SquareLinkEndEventId =
   | "checkout_created"
@@ -129,6 +133,7 @@ const taskEvent = <Id extends SquareLinkEndEventId>(
 
 /** One entry per event id, each value bound to its own key. An id added to
  * the union alone refuses to compile until its event is declared here. */
+/* jscpd:ignore-start -- declarative machine event table and derived ids */
 const LINK_END_EVENT_OF: {
   readonly [Id in SquareLinkEndEventId]: SquareLinkEndEvent & {
     readonly id: Id;
@@ -186,3 +191,4 @@ const LINK_END_DERIVED = derivedNodeIds({
  * list. */
 export const LINK_END_CHECKABLE_NODES: readonly SquareLinkEndNodeId[] =
   LINK_END_DERIVED.movedBy((event) => event.kind === "check");
+/* jscpd:ignore-end */

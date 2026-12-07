@@ -24,6 +24,7 @@ export type TaxNodeId = TaxState["kind"];
 export const taxNodeOf = (state: TaxMachineState): TaxNodeId =>
   state.booking.kind;
 
+/* jscpd:ignore-start -- static tax policy fixtures */
 export const TAX_POLICIES = [
   { id: "none", policy: NO_TAX },
   { id: "add", policy: { mode: "add_to_total", rateBasisPoints: 2000 } },
@@ -45,6 +46,7 @@ export const TAX_POLICIES = [
     policy: { mode: "calculate_from_total", rateBasisPoints: 1751 },
   },
 ] as const satisfies readonly { id: string; policy: TaxPolicy }[];
+/* jscpd:ignore-end */
 
 /** Half-cent, allocation ties, signed discounts/surcharges, empty totals and a
  * taxed charge. Every basis holds one charge, so the charge event applies to

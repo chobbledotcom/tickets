@@ -113,6 +113,7 @@ const choiceSetting = <
   fallback: Options[number],
 ) => definition({ default: fallback, key, kind: "choice", options });
 
+/* jscpd:ignore-start -- static settings registry data, not code */
 export const SETTING_DEFINITIONS = [
   boolSetting(CONFIG_KEYS.AUTO_PURGE_ORPHANS, true),
   boolSetting(CONFIG_KEYS.CALENDAR_FEEDS_ENABLED, false),
@@ -290,6 +291,7 @@ export const SETTING_DEFINITIONS = [
   // listings, so the shared default is encrypted at rest too.
   stringSetting("encrypted", CONFIG_KEYS.LISTING_DEFAULTS),
 ] as const satisfies readonly SettingConfig[];
+/* jscpd:ignore-end */
 
 export type SettingDefinition = (typeof SETTING_DEFINITIONS)[number];
 

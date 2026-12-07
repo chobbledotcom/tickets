@@ -323,6 +323,7 @@ const listSection =
     ];
   };
 
+/* jscpd:ignore-start -- declarative report section formatters */
 const untestedLines = listSection((report) => report.untested, {
   renderRow: (s) => `  ${String(s.lines).padStart(5)}  ${s.path}`,
   whenEmpty: "  (none — every source has a test)",
@@ -336,6 +337,7 @@ const rankedLines = listSection((report) => report.ranked, {
     )}  ${String(s.testLines).padStart(5)}  ${s.path}`,
   whenEmpty: "  (none)",
 });
+/* jscpd:ignore-end */
 
 const orphanLines = listSection((report) => report.orphanTests, {
   renderRow: (path) => `  ${path}`,

@@ -45,6 +45,7 @@ const eventFields = {
   kind: "Str",
   movesMoney: "Bool",
 } as const;
+/* jscpd:ignore-start -- static TLA record field type tables, not code */
 const replyFields = {
   eventId: "Str",
   expectedEvidence: "Str",
@@ -57,6 +58,7 @@ const ageFields = {
   requiredMarginElapsed: "Bool",
 } as const;
 const ageMoveFields = { sourceAge: "Str", targetAge: "Str" } as const;
+/* jscpd:ignore-end */
 
 type ReplyWitness = readonly [
   sampleTag: string,
@@ -239,6 +241,7 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
   ]);
 };
 
+/* jscpd:ignore-start -- bound fault-mode model data exports */
 const dataWith = bindFirst(squareDataFor);
 
 export const squareModelData = dataWith("none");
@@ -256,3 +259,4 @@ export const earlyTextPruneData = dataWith("lost_text");
 
 /** Cleanup keeps released text after its retries and payments retention. */
 export const lateTextPruneData = dataWith("kept_text");
+/* jscpd:ignore-end */

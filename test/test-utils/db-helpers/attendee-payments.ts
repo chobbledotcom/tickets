@@ -31,6 +31,7 @@ export const bookedAttendee = (result: CreateAttendeeResult): Attendee => {
 };
 
 /** The editable contact fields from a loaded attendee. */
+/* jscpd:ignore-start -- field-by-field PII record copy */
 export const attendeePiiOf = (attendee: Attendee): AttendeePii => ({
   address: attendee.address,
   email: attendee.email,
@@ -42,6 +43,7 @@ export const attendeePiiOf = (attendee: Attendee): AttendeePii => ({
   special_instructions: attendee.special_instructions,
   ticket_token: attendee.ticket_token,
 });
+/* jscpd:ignore-end */
 
 /** Save the same contact details through the real attendee-edit write path. */
 export const resaveAttendee = async (attendee: Attendee): Promise<void> => {
@@ -74,21 +76,10 @@ export const createPaidAttendeeWithoutLedger = async (
 };
 
 export const createPaidTestAttendee = async (
-  listingId: number,
-  name: string,
-  email: string,
-  paymentId: string,
-  pricePaid = 500,
-  quantity = 1,
+  ...args: Parameters<typeof createPaidAttendeeWithoutLedger>
 ): Promise<Attendee> => {
-  const attendee = await createPaidAttendeeWithoutLedger(
-    listingId,
-    name,
-    email,
-    paymentId,
-    pricePaid,
-    quantity,
-  );
+  const [listingId, , , , pricePaid = 500] = args;
+  const attendee = await createPaidAttendeeWithoutLedger(...args);
   // A paid attendee recognises gross revenue: post the sale leg so the
   // ledger-projected listing income reflects it (the price_paid column alone no
   // longer feeds income). A free (pricePaid 0) attendee posts nothing.
@@ -109,11 +100,15 @@ export const bookAttendee = async (
 ): Promise<CreateAttendeeResult> => {
   const booking: ListingBooking = {
     listingId: listing.id,
+    ...Object.fromEntries(
+      Object.entries({
+        date: opts.date,
+        durationDays: opts.durationDays,
+        pricePaid: opts.pricePaid,
+        quantity: opts.quantity,
+      }).filter(([, value]) => value !== undefined),
+    ),
   };
-  if (opts.date !== undefined) booking.date = opts.date;
-  if (opts.quantity !== undefined) booking.quantity = opts.quantity;
-  if (opts.pricePaid !== undefined) booking.pricePaid = opts.pricePaid;
-  if (opts.durationDays !== undefined) booking.durationDays = opts.durationDays;
   const result = await attendeesApi.createAttendeeAtomic({
     bookings: [booking],
     email: opts.email ?? "x@example.com",

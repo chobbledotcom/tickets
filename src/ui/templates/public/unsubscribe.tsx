@@ -96,26 +96,25 @@ export const unsubscribePage = (state: UnsubscribeState): string => {
         </div>
       ) : (
         <>
-          {state.unsubscribed ? (
-            <div class="prose">
-              <RawParagraph html={t("unsubscribe.unsubscribed_message")} />
-              <p>{t("unsubscribe.changed_mind")}</p>
-              <ToggleForm
-                action="resubscribe"
-                hash={state.hash}
-                label={t("unsubscribe.resubscribe_button")}
-              />
-            </div>
-          ) : (
-            <div class="prose">
+          <div class="prose">
+            {state.unsubscribed ? (
+              <>
+                <RawParagraph html={t("unsubscribe.unsubscribed_message")} />
+                <p>{t("unsubscribe.changed_mind")}</p>
+              </>
+            ) : (
               <p>{t("unsubscribe.subscribed_message")}</p>
-              <ToggleForm
-                action="unsubscribe"
-                hash={state.hash}
-                label={t("unsubscribe.unsubscribe_button")}
-              />
-            </div>
-          )}
+            )}
+            <ToggleForm
+              action={state.unsubscribed ? "resubscribe" : "unsubscribe"}
+              hash={state.hash}
+              label={t(
+                state.unsubscribed
+                  ? "unsubscribe.resubscribe_button"
+                  : "unsubscribe.unsubscribe_button",
+              )}
+            />
+          </div>
           <ForgetSection hash={state.hash} />
         </>
       )}

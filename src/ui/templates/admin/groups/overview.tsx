@@ -188,6 +188,7 @@ export const GroupOverviewPanel = ({
           ledgerHref={ledgerHref}
           ledgerLabel={t("groups.money.view_ledger")}
           note={t("groups.money.note")}
+          /* jscpd:ignore-start -- static money breakdown row table, not code */
           rows={[
             {
               amount: money.recognisedIncome,
@@ -212,6 +213,7 @@ export const GroupOverviewPanel = ({
               subtotal: true,
             },
           ]}
+          /* jscpd:ignore-end */
           title={t("groups.money.heading")}
         />
       )}

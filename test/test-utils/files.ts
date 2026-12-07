@@ -32,18 +32,16 @@ export const tempDir = (options?: Deno.MakeTempOptions): TempPath =>
 export const tempFile = (options?: Deno.MakeTempOptions): TempPath =>
   tempPath(Deno.makeTempFileSync(options), false);
 
-export const withTempDir = async <Result>(
-  run: (path: string) => Result | Promise<Result>,
-  options?: Deno.MakeTempOptions,
-): Promise<Result> => {
-  using dir = tempDir(options);
-  return await run(dir.path);
-};
+const withTempPath =
+  (create: (options?: Deno.MakeTempOptions) => TempPath) =>
+  async <Result>(
+    run: (path: string) => Result | Promise<Result>,
+    options?: Deno.MakeTempOptions,
+  ): Promise<Result> => {
+    using temp = create(options);
+    return await run(temp.path);
+  };
 
-export const withTempFile = async <Result>(
-  run: (path: string) => Result | Promise<Result>,
-  options?: Deno.MakeTempOptions,
-): Promise<Result> => {
-  using file = tempFile(options);
-  return await run(file.path);
-};
+export const withTempDir = withTempPath(tempDir);
+
+export const withTempFile = withTempPath(tempFile);

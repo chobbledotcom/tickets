@@ -42,19 +42,31 @@ export type ListingWithAttendees = {
   attendeesRaw: Attendee[];
 };
 
+/** Read one listing and a matching attendee batch in one round-trip. */
+const queryListingAttendeeBatch = (
+  listingId: number,
+  options: Omit<
+    Parameters<typeof attendeeBatchStatement>[0],
+    "fields" | "owedScope"
+  >,
+) =>
+  queryBatch([
+    oneListing(listingId),
+    attendeeBatchStatement({
+      fields: ATTENDEE_FIELDS,
+      owedScope: "booking",
+      ...options,
+    }),
+  ]);
+
 /** Read one listing and all its attendee rows in one round-trip. */
 export const getListingWithAttendeesRaw = async (
   id: number,
 ): Promise<ListingWithAttendees | null> => {
-  const results = await queryBatch([
-    oneListing(id),
-    attendeeBatchStatement({
-      fields: ATTENDEE_FIELDS,
-      order: "created_desc",
-      owedScope: "booking",
-      where: { listingIds: [id] },
-    }),
-  ]);
+  const results = await queryListingAttendeeBatch(id, {
+    order: "created_desc",
+    where: { listingIds: [id] },
+  });
   const attendeesRaw = resultRows<Attendee>(results[1]!);
   return withBatchListing(results[0]!, (listing) => ({
     attendeesRaw,
@@ -248,15 +260,10 @@ export const getListingWithAttendeeRaw = async (
   listingId: number,
   attendeeId: number,
 ): Promise<ListingWithAttendeeRaw | null> => {
-  const results = await queryBatch([
-    oneListing(listingId),
-    attendeeBatchStatement({
-      fields: ATTENDEE_FIELDS,
-      join: "left",
-      owedScope: "booking",
-      where: { attendeeIds: [attendeeId], listingIds: [listingId] },
-    }),
-  ]);
+  const results = await queryListingAttendeeBatch(listingId, {
+    join: "left",
+    where: { attendeeIds: [attendeeId], listingIds: [listingId] },
+  });
   return withBatchListing(results[0]!, (listing) => ({
     attendeeRows: resultRows<Attendee>(results[1]!),
     listing,

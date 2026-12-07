@@ -229,13 +229,14 @@ for (const file of allFiles) {
     }
 
     const info: ImportInfo = { file, names };
-
-    if (file.startsWith("test/")) {
-      if (!importedByTest.has(target)) importedByTest.set(target, []);
-      importedByTest.get(target)!.push(info);
-    } else if (file.startsWith("src/") || file.startsWith("scripts/")) {
-      if (!importedBySrc.has(target)) importedBySrc.set(target, []);
-      importedBySrc.get(target)!.push(info);
+    const bucket = file.startsWith("test/")
+      ? importedByTest
+      : file.startsWith("src/") || file.startsWith("scripts/")
+        ? importedBySrc
+        : null;
+    if (bucket !== null) {
+      if (!bucket.has(target)) bucket.set(target, []);
+      bucket.get(target)!.push(info);
     }
   }
 }

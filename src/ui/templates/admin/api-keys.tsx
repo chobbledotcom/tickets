@@ -135,11 +135,13 @@ export const adminApiKeyDeletePage = resourceDeletePage("apiKeyDelete", {
 
 /** A `<pre><code>…</code></pre>` block — the request/response payload
  * container shared by every endpoint entry. */
+/* jscpd:ignore-start -- distinct two-tag JSX wrapper coincidence */
 const CodeBlock = ({ children }: ChildProps): JSX.Element => (
   <pre>
     <code>{children}</code>
   </pre>
 );
+/* jscpd:ignore-end */
 
 const EndpointEntry = ({ endpoint }: { endpoint: EndpointDoc }): string =>
   String(
@@ -178,6 +180,7 @@ type DocsSectionProps = {
   children?: Child;
 };
 
+/* jscpd:ignore-start -- prose section shell coincidence */
 const DocsSection = (props: DocsSectionProps): JSX.Element => (
   <PageBlock>
     <div class="prose">
@@ -187,6 +190,7 @@ const DocsSection = (props: DocsSectionProps): JSX.Element => (
     {props.children}
   </PageBlock>
 );
+/* jscpd:ignore-end */
 
 /** One endpoint group on the docs page: its heading, intro line, and the
  * endpoints it documents. Modelled as data so the two groups (public, admin)

@@ -7,11 +7,11 @@ import { sql } from "#db/sql.ts";
 import { isTokenRateLimited, recordTokenFailure } from "#db/token-attempts.ts";
 import {
   buildWalletPassData,
-  lookupAttendees,
   lookupSingleTokenPassData,
   resolveEntries,
   type TokenEntry,
   verifyTokensWithRealLine,
+  withResolvedTokenEntries,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
@@ -245,7 +245,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     });
   });
 
-  it("lookupAttendees returns the attendees for known tokens", async () => {
+  it("withResolvedTokenEntries passes resolved entries for known tokens", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -253,15 +253,18 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       "kay@example.com",
     );
 
-    const result = await lookupAttendees([token]);
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.attendees).toHaveLength(1);
+    const response = await withResolvedTokenEntries([token], (entries) => {
+      expect(entries).toHaveLength(1);
+      return Promise.resolve(new Response("ok"));
+    });
+    expect(response.status).toBe(200);
   });
 
-  it("lookupAttendees 404s when no token resolves", async () => {
-    const result = await lookupAttendees(["nope-not-a-token"]);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.response.status).toBe(404);
+  it("withResolvedTokenEntries 404s when no token resolves", async () => {
+    const response = await withResolvedTokenEntries(["nope-not-a-token"], () =>
+      Promise.resolve(new Response("unexpected")),
+    );
+    expect(response.status).toBe(404);
   });
 
   it("lookupSingleTokenPassData builds pass data for a lone valid token", async () => {

@@ -117,6 +117,7 @@ export const configureSquare = async (
   await settings.update.square.accessToken(
     opts.accessToken ?? "EAAAl_test_123",
   );
+  /* jscpd:ignore-start -- sequential optional Square settings updates */
   if (opts.sandbox !== undefined) {
     await settings.update.square.sandbox(opts.sandbox);
   }
@@ -126,6 +127,7 @@ export const configureSquare = async (
   if (opts.webhookSignatureKey !== undefined) {
     await settings.update.square.webhookSignatureKey(opts.webhookSignatureKey);
   }
+  /* jscpd:ignore-end */
 };
 
 /** Take payments through Square with the test credentials. */

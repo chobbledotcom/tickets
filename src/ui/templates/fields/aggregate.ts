@@ -30,6 +30,7 @@ const aggregateFieldsFor =
   (specs: readonly AggregateFieldSpec[]) => (): Field[] =>
     buildAggregateFields(specs);
 
+/* jscpd:ignore-start -- static aggregate counter field specs, not code */
 const LISTING_AGGREGATE_FIELDS = [
   { labelKey: "fields.listing.booked_quantity", name: "bookedQuantity" },
   { labelKey: "fields.listing.tickets_count", name: "ticketsCount" },
@@ -39,6 +40,7 @@ const MODIFIER_AGGREGATE_FIELDS = [
   { labelKey: "fields.modifier.total_uses", name: "totalUses" },
   { labelKey: "fields.modifier.usage_count", name: "usageCount" },
 ] as const satisfies readonly AggregateFieldSpec[];
+/* jscpd:ignore-end */
 
 const ANSWER_AGGREGATE_FIELDS = [
   { labelKey: "fields.answer.times_selected", name: "timesSelected" },

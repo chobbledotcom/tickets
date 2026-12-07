@@ -29,6 +29,7 @@ import {
   PUBLIC_NAV_SETTINGS,
 } from "./prefix-setting-keys.ts";
 
+/* jscpd:ignore-start -- declarative route prefix table */
 export const PREFIXES_M_Z = {
   listings: {
     ...publicPageRoute("listings", (pages) => pages.handlePublicListings),
@@ -242,3 +243,4 @@ export const PREFIXES_M_Z = {
     settings: [...APPLE_WALLET_SETTINGS, CONFIG_KEYS.COUNTRY],
   },
 } satisfies Record<string, PrefixSpec>;
+/* jscpd:ignore-end */

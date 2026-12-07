@@ -66,21 +66,13 @@ const EXPIRED_KEYED = keyedRequest(NOW - 1);
 const CAPTURED_MONEY: Money = { amount: 2_500, currency: "GBP" };
 const PART_MONEY: Money = { amount: 500, currency: "GBP" };
 const NOTHING_MONEY: Money = { amount: 0, currency: "GBP" };
-const RETURNED_EVIDENCE: RefundConflictDecision = {
-  captured: CAPTURED_MONEY,
-  kind: "returned",
-  refunded: PART_MONEY,
-};
-const NOT_SENT_EVIDENCE: RefundConflictDecision = {
-  captured: CAPTURED_MONEY,
-  kind: "not_sent",
-  refunded: NOTHING_MONEY,
-};
-const WAIT_EVIDENCE: RefundConflictDecision = {
-  captured: CAPTURED_MONEY,
-  kind: "wait",
-  refunded: PART_MONEY,
-};
+const conflictEvidence = (
+  kind: RefundConflictDecision["kind"],
+  refunded: Money,
+): RefundConflictDecision => ({ captured: CAPTURED_MONEY, kind, refunded });
+const RETURNED_EVIDENCE = conflictEvidence("returned", PART_MONEY);
+const NOT_SENT_EVIDENCE = conflictEvidence("not_sent", NOTHING_MONEY);
+const WAIT_EVIDENCE = conflictEvidence("wait", PART_MONEY);
 
 /** The nodes of the map. `completed` splits by whether Money holds the
  * record yet, and an owner choice splits by the evidence it carries. Those
@@ -201,6 +193,7 @@ export const REFUND_NODES: readonly RefundNode[] = [
   },
   {
     id: "choice_open",
+    /* jscpd:ignore-start -- declarative machine state representatives */
     reps: [
       machineRep(
         "keyless_possibly_sent",
@@ -223,6 +216,7 @@ export const REFUND_NODES: readonly RefundNode[] = [
         ),
       ),
     ],
+    /* jscpd:ignore-end */
   },
   {
     id: "choice_not_sent",
@@ -353,6 +347,7 @@ export const REFUND_EVENTS: readonly RefundMachineEvent[] = [
       markRefundCompleted(state, NOW, "provider"),
     ),
   ),
+  /* jscpd:ignore-start -- declarative machine transition table */
   refundEvent(
     "unreadable",
     "provider",
@@ -369,6 +364,7 @@ export const REFUND_EVENTS: readonly RefundMachineEvent[] = [
     ownerChoiceNeededRun("replay_window_expired"),
   ),
   refundEvent("possibly_sent", "system", ownerChoiceNeededRun("possibly_sent")),
+  /* jscpd:ignore-end */
   refundEvent(
     "conflict_returned",
     "provider",

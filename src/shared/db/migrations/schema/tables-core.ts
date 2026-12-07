@@ -24,6 +24,7 @@ import {
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "./version.ts";
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const coreTables = declaredTables([
   [
     "settings",
@@ -317,3 +318,4 @@ export const coreTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

@@ -16,14 +16,26 @@ import { postChildren } from "#test-utils/parents.ts";
 import { apiRequest, getTestSession } from "#test-utils/session.ts";
 
 type TestListing = Awaited<ReturnType<typeof createTestListing>>;
+type ListingOverrides = Parameters<typeof createTestListing>[0];
 type ParentChild = { parent: TestListing; child: TestListing };
 
-/** A plain "Base unit" parent and a plain "Add-on" child, with no edge yet. */
-export const parentAndChild = async (): Promise<ParentChild> => {
-  const parent = await createTestListing({ name: "Base unit" });
-  const child = await createTestListing({ name: "Add-on" });
+const createLinkedPair = async (
+  parentOverrides: ListingOverrides = {},
+  childOverrides: ListingOverrides = {},
+): Promise<ParentChild> => {
+  const parent = await createTestListing({
+    name: "Base unit",
+    ...parentOverrides,
+  });
+  const child = await createTestListing({
+    name: "Add-on",
+    ...childOverrides,
+  });
   return { child, parent };
 };
+
+/** A plain "Base unit" parent and a plain "Add-on" child, with no edge yet. */
+export const parentAndChild = (): Promise<ParentChild> => createLinkedPair();
 
 /** A parent listing linked to a single child, both plain standard listings. */
 export const linkedParentChild = async (): Promise<ParentChild> => {
@@ -35,11 +47,10 @@ export const linkedParentChild = async (): Promise<ParentChild> => {
 /** An intentionally invalid stored edge for transaction recheck tests. */
 export const standardParentWithDailyChildEdge =
   async (): Promise<ParentChild> => {
-    const parent = await createTestListing({ name: "Standard parent" });
-    const child = await createTestListing({
-      listingType: "daily",
-      name: "Daily child",
-    });
+    const { parent, child } = await createLinkedPair(
+      { name: "Standard parent" },
+      { listingType: "daily", name: "Daily child" },
+    );
     await listingChildren.setIds(parent.id, [child.id]);
     return { child, parent };
   };
@@ -98,11 +109,7 @@ export const groupScopedAddOn = async (): Promise<
 /** A child-only group add-on plus a stale direct link to the parent. */
 export const groupAddOnWithStaleParentLink = async (): Promise<ParentChild> => {
   const group = await createTestGroup({ name: "Child group" });
-  const parent = await createTestListing({ name: "Base unit" });
-  const child = await createTestListing({
-    groupId: group.id,
-    name: "Add-on",
-  });
+  const { parent, child } = await createLinkedPair({}, { groupId: group.id });
   const modifierId = await linkGroupAddOn(group.id, "Group child extra");
   await linkModifierListing(modifierId, parent.id);
   return { child, parent };
@@ -127,8 +134,7 @@ export const groupRescuedChildAddOn = async (): Promise<
   }
 > => {
   const group = await createTestGroup({ name: "Scope group" });
-  const parent = await createTestListing({ name: "Base unit" });
-  const child = await createTestListing({ groupId: group.id, name: "Add-on" });
+  const { parent, child } = await createLinkedPair({}, { groupId: group.id });
   await postChildren(parent.id, [child.id]);
   const rescuer = await createTestListing({
     groupId: group.id,
@@ -153,11 +159,10 @@ export const rescuingPageSetup = async (): Promise<
 /** A parent whose bookable-alone child is the sole seller of a child-only
  * opt-in add-on scoped just to it. */
 export const soloChildAddOn = async (): Promise<ParentChild> => {
-  const parent = await createTestListing({ name: "Base unit" });
-  const child = await createTestListing({
-    bookableAlone: true,
-    name: "Solo Widget",
-  });
+  const { parent, child } = await createLinkedPair(
+    {},
+    { bookableAlone: true, name: "Solo Widget" },
+  );
   await postChildren(parent.id, [child.id]);
   await optInAddOnForListings("Child-only extra", [child.id]);
   return { child, parent };

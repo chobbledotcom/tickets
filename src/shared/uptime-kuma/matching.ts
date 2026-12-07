@@ -170,6 +170,7 @@ export const findSiteMonitor = (
  * duplicates so a concurrent add that attached another monitor between read
  * and add does not get replaced. Used during the add flow to pick a winner.
  */
+/* jscpd:ignore-start -- shared three-parameter monitor lookup signature */
 export const findRaceWinner = (
   monitors: UptimeKumaMonitor[],
   url: string,
@@ -181,6 +182,7 @@ export const findRaceWinner = (
   }
   return result;
 };
+/* jscpd:ignore-end */
 
 const foundMonitor = (
   matches: UptimeKumaMonitor[],

@@ -12,7 +12,7 @@ import { getModifierNamesByIds } from "#db/modifiers.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { htmlResponse } from "#routes/response.ts";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
@@ -20,9 +20,8 @@ import {
 } from "#routes/tickets/modifier-shares.ts";
 import {
   createTokenRoute,
-  lookupAttendees,
-  resolveEntries,
   type TokenEntry,
+  withResolvedTokenEntries,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
@@ -100,13 +99,8 @@ const taxSharesFor: SharesFor<number> = async (entries) =>
  * entries and tokens to `render`. */
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
-  async (_request: Request, tokens: string[]): Promise<Response> => {
-    const result = await lookupAttendees(tokens);
-    if (!result.ok) return result.response;
-    const entries = await resolveEntries(result.attendees);
-    if (entries.length === 0) return notFoundResponse();
-    return render(entries, tokens);
-  };
+  (_request: Request, tokens: string[]): Promise<Response> =>
+    withResolvedTokenEntries(tokens, (entries) => render(entries, tokens));
 
 /** Handle GET /t/:tokens. One token can map to several cards (multi-listing);
  * they share the first URL token (same attendee). */

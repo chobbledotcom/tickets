@@ -207,6 +207,7 @@ export const adminDuplicateGroupPage: GroupActionPage = (
           <p>
             <small>{t("group_actions.form_date_shift_help")}</small>
           </p>
+          {/* jscpd:ignore-start -- distinct TextFields date-shift field list */}
           <TextFields
             duplicate
             fields={[
@@ -224,6 +225,7 @@ export const adminDuplicateGroupPage: GroupActionPage = (
               },
             ]}
           />
+          {/* jscpd:ignore-end */}
 
           <h2>{t("group_actions.preview_heading")}</h2>
           {listings.length === 0 ? (

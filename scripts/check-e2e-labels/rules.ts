@@ -69,6 +69,7 @@ interface KeyCall extends CallShape {
 type LabelCall = WordCall | KeyCall;
 
 /** The calls the driver makes against an app page by visible words. */
+/* jscpd:ignore-start -- static e2e label call descriptor table, not code */
 const LABEL_CALLS: Record<string, LabelCall> = {
   attendeeCatalogButtons: {
     argument: 2,
@@ -84,6 +85,7 @@ const LABEL_CALLS: Record<string, LabelCall> = {
   requireNoExactLink: { argument: 2, form: "free", match: "exact" },
   requirePageText: { argument: 2, form: "free", match: "contains" },
 };
+/* jscpd:ignore-end */
 
 /** A `t("key", …)` call in either quote style, not a property or longer
  * identifier ending in "t". Group 1 is the quote, group 2 the key. */

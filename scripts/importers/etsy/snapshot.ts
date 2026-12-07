@@ -225,12 +225,7 @@ export const normalizeActorRows = (raw: unknown): EtsySnapshotRow[] => {
     raw,
     () => new Error("The Apify actor did not return a list of items."),
   ).map(rowOf);
-  const byId = new Map<string, EtsySnapshotRow>();
-  for (const row of rows) {
-    // single-assignment-ignore: The snapshot keeps the last row for each id.
-    byId.set(row.id, row);
-  }
-  return [...byId.values()];
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
 };
 
 const parseJsonText = parseJsonWith(() => {

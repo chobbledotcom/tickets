@@ -17,6 +17,7 @@ const TEST_JPEG =
 export const testJpeg = (): Uint8Array => Uint8Array.fromBase64(TEST_JPEG);
 
 const SOI_LENGTH = 2;
+/* jscpd:ignore-start -- static binary EXIF TIFF byte fixture */
 const EXIF_TIFF_PAYLOAD = Uint8Array.from([
   // TIFF header: little-endian byte order, magic 42, IFD0 at offset 8.
   0x49,
@@ -49,6 +50,7 @@ const EXIF_TIFF_PAYLOAD = Uint8Array.from([
   0x00,
   0x00,
 ]);
+/* jscpd:ignore-end */
 
 const EXIF_HEADER_BYTES = Uint8Array.from([
   0x45,

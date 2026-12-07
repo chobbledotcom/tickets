@@ -25,6 +25,7 @@ const unswappedBinaryOperators: OperatorTable = {
   instanceof: [],
 };
 
+/* jscpd:ignore-start -- static mutation operator tables, not code */
 /** Binary operator → replacement (one distant mutation each). */
 export const binaryOperators: OperatorTable = {
   ...unswappedBinaryOperators,
@@ -127,3 +128,4 @@ export const assignmentOperatorsExhaustive: OperatorTable = {
   "|=": ["=", "-=", "*=", "/="],
   "||=": ["=", "-=", "*=", "/="],
 };
+/* jscpd:ignore-end */

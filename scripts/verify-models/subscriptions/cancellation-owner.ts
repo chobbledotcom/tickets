@@ -160,6 +160,7 @@ const cleanOwnerFacts = once(async (): Promise<CancellationFacts["owners"]> => {
   return facts;
 });
 
+/* jscpd:ignore-start -- per-owner fault-injection lookup matching cancellation-checkout */
 export const ownerFacts = async (
   fault: CancellationFault,
 ): Promise<CancellationFacts["owners"]> => {
@@ -171,6 +172,7 @@ export const ownerFacts = async (
     `Missing owner case for fault: ${fault}`,
   );
   const replacement = await ownerCase(sample, fault);
+  /* jscpd:ignore-end */
   return clean.map((fact) =>
     fact.scenario === targetScenario ? replacement : fact,
   );

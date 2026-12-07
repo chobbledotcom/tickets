@@ -16,6 +16,7 @@ import {
 } from "./scalar-columns.ts";
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const catalogTables = declaredTables([
   [
     "groups",
@@ -209,3 +210,4 @@ export const catalogTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

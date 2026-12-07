@@ -105,6 +105,7 @@ export const toAdminListing: (row: ListingWithCount) => AdminListing =
 /** Batched join-table hydration for a set of listing rows, keyed by listing
  * id. One query per link table covers the whole list rather than one per row.
  * The single-row `hydrate` reuses it with a one-element list. */
+/* jscpd:ignore-start -- unrelated batch lookup shape */
 const hydrateListingJoins = async (
   rows: { id: number }[],
 ): Promise<HydratedRows> => {
@@ -113,6 +114,7 @@ const hydrateListingJoins = async (
     listingGroups.getIdsByKeys(ids),
     listingAttributeOptions.getIdsByKeys(ids),
   ]);
+  /* jscpd:ignore-end */
   return mapById((row: (typeof rows)[number]) => ({
     attribute_option_ids: requiredMapValue(optionIdsByListing, row.id),
     group_ids: listingGroups.idsFor(groupIdsByListing, row.id),

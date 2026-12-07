@@ -61,28 +61,27 @@ const firstErrorLine = (message: string | undefined): string => {
   return first ?? "failed without an error message";
 };
 
+const envelopeMap = (
+  messages: readonly Envelope[],
+  pick: (message: Envelope) => readonly [string, string] | undefined,
+): Map<string, string> => new Map(mapNotNullish(pick)(messages));
+
 const scenarioNameByStartId = (
   messages: readonly Envelope[],
 ): Map<string, string> => {
-  const pickles = new Map(
-    mapNotNullish((m: Envelope) =>
-      m.pickle ? ([m.pickle.id, m.pickle.name] as const) : undefined,
-    )(messages),
+  const pickles = envelopeMap(messages, (m) =>
+    m.pickle ? ([m.pickle.id, m.pickle.name] as const) : undefined,
   );
-  const testCases = new Map(
-    mapNotNullish((m: Envelope) =>
-      m.testCase ? ([m.testCase.id, m.testCase.pickleId] as const) : undefined,
-    )(messages),
+  const testCases = envelopeMap(messages, (m) =>
+    m.testCase ? ([m.testCase.id, m.testCase.pickleId] as const) : undefined,
   );
-  return new Map(
-    mapNotNullish((m: Envelope) => {
-      const started = m.testCaseStarted;
-      if (!started) return;
-      const pickleId = testCases.get(started.testCaseId);
-      const name = pickleId ? pickles.get(pickleId) : undefined;
-      return name ? ([started.id, name] as const) : undefined;
-    })(messages),
-  );
+  return envelopeMap(messages, (m) => {
+    const started = m.testCaseStarted;
+    if (!started) return;
+    const pickleId = testCases.get(started.testCaseId);
+    const name = pickleId ? pickles.get(pickleId) : undefined;
+    return name ? ([started.id, name] as const) : undefined;
+  });
 };
 
 /** One concise failure line per failed step or run hook in a Cucumber run. */

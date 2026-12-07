@@ -98,6 +98,7 @@ const ModifierFieldsForm = saveFormComponent<
   submitLabel: t("common.save_changes"),
 }));
 
+/* jscpd:ignore-start -- declarative modifier table columns, not code */
 const modifierColumns: readonly TableColumn<Modifier>[] = [
   // Every role that reaches the list can open the edit page.
   editNameColumn("modifierEdit"),
@@ -121,6 +122,7 @@ const modifierColumns: readonly TableColumn<Modifier>[] = [
     header: () => t("modifiers.revenue_column"),
   },
 ];
+/* jscpd:ignore-end */
 
 /** The modifiers list and create pages. The section sub-nav holds the Add
  *  link, so the list has no Add button. */

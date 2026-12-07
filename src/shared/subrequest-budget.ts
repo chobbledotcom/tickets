@@ -116,19 +116,15 @@ export const withSubrequestAllowance = <T>(
     );
   }
   const usage = usageOf(parent.counts);
+  const cap = (key: keyof SubrequestCounts): number =>
+    Math.min(parent.limits[key], usage[key] + allowance[key]);
   return budgetScope.run(
     {
       counts: parent.counts,
       limits: {
-        database: Math.min(
-          parent.limits.database,
-          usage.database + allowance.database,
-        ),
-        external: Math.min(
-          parent.limits.external,
-          usage.external + allowance.external,
-        ),
-        total: Math.min(parent.limits.total, usage.total + allowance.total),
+        database: cap("database"),
+        external: cap("external"),
+        total: cap("total"),
       },
     },
     fn,

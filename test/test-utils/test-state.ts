@@ -65,6 +65,7 @@ const EncryptedSchema = v.custom<EnvKeyEncrypted>(
 );
 const SettingsRowSchema = v.object({ key: v.string(), value: v.string() });
 
+/* jscpd:ignore-start -- static Valibot row schema for state assertions */
 const UserRowSchema = v.object({
   adminLevel: EncryptedSchema,
   id: v.number(),
@@ -77,6 +78,7 @@ const UserRowSchema = v.object({
   usernameIndex: v.string(),
   wrappedDataKey: v.nullable(v.string()),
 });
+/* jscpd:ignore-end */
 
 const AdminSessionRowSchema = v.object({
   csrfToken: v.string(),

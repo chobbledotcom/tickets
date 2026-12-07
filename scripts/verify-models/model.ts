@@ -24,6 +24,7 @@ import {
 } from "#scripts/verify-models/data.ts";
 import { attemptTransition } from "#shared/schema-atlas/types.ts";
 
+/* jscpd:ignore-start -- static TLA record field type table, not code */
 const authorityMoveFields = {
   ...moveFields,
   armed: "Bool",
@@ -35,6 +36,7 @@ const authorityMoveFields = {
 } as const;
 type Move = TlaFact<typeof moveFields>;
 type AuthorityMove = TlaFact<typeof authorityMoveFields>;
+/* jscpd:ignore-end */
 
 export interface PaymentModel {
   readonly authorityMoves: readonly AuthorityMove[];

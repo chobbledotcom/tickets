@@ -15,6 +15,7 @@ import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /** The kinds of field a record can declare. */
+/* jscpd:ignore-start -- declarative field kind union */
 export type FieldKind =
   | "contactFields"
   | "count"
@@ -37,6 +38,7 @@ export type FieldKind =
   | "switch"
   | "text"
   | "weekdays";
+/* jscpd:ignore-end */
 
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */

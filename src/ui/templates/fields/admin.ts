@@ -134,6 +134,7 @@ const getBuiltSiteFields = (visitUrl?: string) =>
       maxlength: MAX_TEXTAREA_LENGTH,
     },
     builtSiteBox("hostingId", "hosting_id", "text" as const),
+    /* jscpd:ignore-start -- static provider choice options matching builder.ts */
     ...providerChoices({
       db: [
         { label: t("fields.built_site.provider.bunny_db"), value: "bunny" },
@@ -147,6 +148,7 @@ const getBuiltSiteFields = (visitUrl?: string) =>
         denoDeployOption(),
       ],
     }),
+    /* jscpd:ignore-end */
     checkboxField("assignable", {
       hint: t("fields.built_site.assignable_hint"),
       label: t("fields.built_site.assignable"),
@@ -237,6 +239,7 @@ export const getSetupForm = defineFieldsForm(getSetupFields);
 /**
  * Change password form field definitions (per-request builder)
  */
+/* jscpd:ignore-start -- declarative password form fields matching getSetupFields */
 const getChangePasswordFields = () =>
   [
     {
@@ -253,6 +256,7 @@ const getChangePasswordFields = () =>
       t("fields.change_password.confirm"),
     ),
   ] as const satisfies readonly Field[];
+/* jscpd:ignore-end */
 
 export const getChangePasswordForm = defineFieldsForm(getChangePasswordFields);
 

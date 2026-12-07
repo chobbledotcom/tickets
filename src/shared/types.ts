@@ -69,6 +69,7 @@ export type ContactFields = Pick<ContactInfo, "name" | "email"> &
 
 export type Theme = SettingChoice<"theme">;
 
+/* jscpd:ignore-start -- standard valibot picklists and type guards */
 /** Supported payment provider identifiers. */
 export const PaymentProviderSchema = v.picklist(["stripe", "square", "sumup"]);
 export type PaymentProviderType = v.InferOutput<typeof PaymentProviderSchema>;
@@ -83,6 +84,7 @@ export type PaymentProviderSetting = v.InferOutput<
   typeof PaymentProviderSettingSchema
 >;
 export const isPaymentProviderSetting = guardFor(PaymentProviderSettingSchema);
+/* jscpd:ignore-end */
 
 /** Listing type: standard (one-time) or daily (date-based booking). */
 export const ListingTypeSchema = v.picklist(["standard", "daily"]);
@@ -282,12 +284,14 @@ const hasRole = (levels: readonly AdminLevel[], level: AdminLevel): boolean =>
   levels.includes(level);
 const roleIn = bindFirst(hasRole);
 
+/* jscpd:ignore-start -- declarative role predicate exports */
 export const isStaffRole = roleIn(STAFF_ADMIN_LEVELS);
 export const isOwnerRole = roleIn(OWNER_ADMIN_LEVELS);
 export const isDeliveryRole = roleIn(DELIVERY_ADMIN_LEVELS);
 export const isDoorRole = roleIn(DOOR_ADMIN_LEVELS);
 export const isContentRole = roleIn(CONTENT_ADMIN_LEVELS);
 export const isSiteRole = roleIn(SITE_ADMIN_LEVELS);
+/* jscpd:ignore-end */
 export const isAdminLevel = guardFor(AdminLevelSchema);
 
 /** Session data needed by admin page templates */

@@ -423,6 +423,7 @@ export const ADMIN_API_RESOURCES = {
   },
   listings: {
     createBodySchema: CreateListingBodySchema,
+    /* jscpd:ignore-start -- declarative custom API subpath table */
     custom: {
       attendees: {
         method: "GET",
@@ -437,6 +438,7 @@ export const ADMIN_API_RESOURCES = {
         subpath: ":listingId/reactivate",
       },
     },
+    /* jscpd:ignore-end */
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
     /** The list answer carries the site currency beside the rows. */
     listSchema: v.looseObject({

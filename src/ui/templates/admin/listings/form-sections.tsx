@@ -217,36 +217,44 @@ export const ListingFormSections = ({
       legend: t("listings_table.options_visibility"),
     },
   ]);
+  const toggleCheckbox = (props: {
+    checked: boolean;
+    hint: string;
+    id: string;
+    label: string;
+    name: string;
+  }): JSX.Element => (
+    <label>
+      <input
+        checked={props.checked}
+        id={props.id}
+        name={props.name}
+        type="checkbox"
+        value="1"
+      />
+      {props.label} <small>{props.hint}</small>
+    </label>
+  );
   return (
     <>
       {(isTemplated || showUseDefaults) && (
         <fieldset class="checkboxes">
-          {isTemplated && (
-            <label>
-              <input
-                checked={customiseOpen}
-                id="customise-listing"
-                name="customise"
-                type="checkbox"
-                value="1"
-              />
-              {t("listings_table.customise")}{" "}
-              <small>{t("listings_table.customise_hint")}</small>
-            </label>
-          )}
-          {showUseDefaults && (
-            <label>
-              <input
-                checked={useDefaultsChecked}
-                id="use-defaults"
-                name="useDefaults"
-                type="checkbox"
-                value="1"
-              />
-              {t("listing_defaults.use_defaults_toggle")}{" "}
-              <small>{t("listing_defaults.use_defaults_hint")}</small>
-            </label>
-          )}
+          {isTemplated &&
+            toggleCheckbox({
+              checked: customiseOpen,
+              hint: t("listings_table.customise_hint"),
+              id: "customise-listing",
+              label: t("listings_table.customise"),
+              name: "customise",
+            })}
+          {showUseDefaults &&
+            toggleCheckbox({
+              checked: useDefaultsChecked,
+              hint: t("listing_defaults.use_defaults_hint"),
+              id: "use-defaults",
+              label: t("listing_defaults.use_defaults_toggle"),
+              name: "useDefaults",
+            })}
         </fieldset>
       )}
 

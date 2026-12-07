@@ -51,6 +51,7 @@ const sitePageText = <const Action extends string, const Name extends string>(
  * public page on and off. The routes and the editor templates read this one
  * table. Each field name is also the name of the setting that it saves. The
  * routes keep the activity-log words. */
+/* jscpd:ignore-start -- static site-page form specs, not code */
 export const SITE_PAGE_FORMS = {
   contact: {
     page: adminPattern("siteContact"),
@@ -92,5 +93,6 @@ export const SITE_PAGE_FORMS = {
     },
   },
 } as const;
+/* jscpd:ignore-end */
 
 export type SitePageName = keyof typeof SITE_PAGE_FORMS;

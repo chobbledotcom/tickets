@@ -179,6 +179,7 @@ export interface CardDetails {
  * so those are tried first; the rest are common name/id/placeholder/aria
  * fallbacks. fillFirst also searches child frames, covering SDK iframes.
  */
+/* jscpd:ignore-start -- static hosted-checkout card input CSS selectors, not code */
 const CARD_SELECTORS = {
   cvc: [
     'input[autocomplete="cc-csc"]',
@@ -248,6 +249,7 @@ const CARD_SELECTORS = {
     "#billingPostalCode",
   ],
 } satisfies Record<keyof CardDetails, string[]>;
+/* jscpd:ignore-end */
 
 /**
  * Fill a hosted checkout's card form using the standard selectors. Pass

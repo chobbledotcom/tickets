@@ -17,6 +17,7 @@ import {
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 
+/* jscpd:ignore-start -- static admin guide section data, not code */
 export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
   compact<GuideSection>([
     {
@@ -38,6 +39,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
       ],
       ...sectionHeading("custom-domain"),
     },
+    /* jscpd:ignore-end */
     {
       entries: [
         "available_settings",

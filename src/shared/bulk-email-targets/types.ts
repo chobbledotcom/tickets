@@ -18,10 +18,12 @@ import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 // ── Audiences ───────────────────────────────────────────────────────
 
 /** Named recipient groups selectable from the Emails page. */
+/* jscpd:ignore-start -- standard valibot picklist and type guard */
 const AUDIENCE_IDS = ["active", "upcoming", "all"] as const;
 export const AudienceIdSchema = v.picklist(AUDIENCE_IDS);
 export type AudienceId = v.InferOutput<typeof AudienceIdSchema>;
 export const isAudienceId = guardFor(AudienceIdSchema);
+/* jscpd:ignore-end */
 
 export type Audience = {
   readonly id: AudienceId;
@@ -88,10 +90,12 @@ const attendeeTargetSchema = v.object({
   token: NonEmptyTextSchema,
 });
 
+/* jscpd:ignore-start -- valibot inferred type exports */
 export type AudienceTarget = v.InferOutput<typeof audienceTargetSchema>;
 export type ListingTarget = v.InferOutput<typeof listingTargetSchema>;
 export type ListingDayTarget = v.InferOutput<typeof listingDayTargetSchema>;
 export type AttendeeTarget = v.InferOutput<typeof attendeeTargetSchema>;
+/* jscpd:ignore-end */
 
 /** What a bulk email is aimed at. */
 export type BulkEmailTarget =

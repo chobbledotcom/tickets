@@ -12,24 +12,16 @@ import { keyModeOf } from "#db/settings/constants.ts";
 import {
   isSet,
   known,
+  parsed,
   snapGetters,
   withProperties,
 } from "#db/settings/namespace.ts";
 import { type SettingsData, snap } from "#db/settings/snapshot.ts";
 import { parseTaxPolicy } from "#db/settings/tax-codec.ts";
-import {
-  type AddressLookupSetting,
-  isAddressLookupSetting,
-} from "#shared/address-lookup/types.ts";
-import {
-  type EnabledFeatures,
-  parseEnabledFeatures,
-} from "#shared/admin-features.ts";
+import { isAddressLookupSetting } from "#shared/address-lookup/types.ts";
+import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { type CamelWord, fieldName } from "#shared/column-names.ts";
-import {
-  type ListingDefaults,
-  parseListingDefaults,
-} from "#shared/listing-defaults.ts";
+import { parseListingDefaults } from "#shared/listing-defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   type AccessorSpec,
@@ -41,13 +33,7 @@ import {
   VALUE_SETTING_DEFINITIONS,
   type ValueSettingDefinition,
 } from "#shared/settings/values.ts";
-import {
-  type AttendeeColumnKey,
-  configurableTableLayouts,
-  type ListingColumnKey,
-} from "#shared/tables/configurable.ts";
-import type { TableLayout } from "#shared/tables/layout.ts";
-import type { TaxPolicy } from "#shared/tax/types.ts";
+import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
@@ -57,7 +43,6 @@ import {
   isPaymentProvider,
   isSuperuserChoice,
   type PaymentProviderType,
-  type SuperuserChoice,
 } from "#types";
 
 /** Template type:format -> config key. */
@@ -103,12 +88,6 @@ const generatedGetters = snapGetters(
   ]),
 ) as StringGetters & ValueGetters;
 
-const stripeKeyMode = {
-  get keyMode(): "test" | "live" | null {
-    return keyModeOf(snap("stripe_secret_key"));
-  },
-};
-
 export const paymentProviderGetters = withProperties(
   snapGetters({
     paymentProvider: "payment_provider",
@@ -128,15 +107,13 @@ export const paymentProviderGetters = withProperties(
       sandbox: "square_sandbox",
       webhookSignatureKey: "square_webhook_signature_key",
     }),
-    stripe: withProperties(
-      snapGetters({
-        hasKey: isSet("stripe_secret_key"),
-        secretKey: "stripe_secret_key",
-        webhookEndpointId: "stripe_webhook_endpoint_id",
-        webhookSecret: "stripe_webhook_secret",
-      }),
-      stripeKeyMode,
-    ),
+    stripe: snapGetters({
+      hasKey: isSet("stripe_secret_key"),
+      keyMode: parsed("stripe_secret_key", keyModeOf),
+      secretKey: "stripe_secret_key",
+      webhookEndpointId: "stripe_webhook_endpoint_id",
+      webhookSecret: "stripe_webhook_secret",
+    }),
     sumup: snapGetters({
       apiKey: "sumup_api_key",
       hasKey: isSet("sumup_api_key"),
@@ -146,9 +123,19 @@ export const paymentProviderGetters = withProperties(
 );
 
 const storedSettingGetters = snapGetters({
+  attendeeColumnLayout: parsed(
+    "attendee_column_order",
+    configurableTableLayouts.attendee.parse,
+  ),
   bookingFee: "booking_fee",
   country: "country",
   currency: "currency",
+  features: parsed(CONFIG_KEYS.ENABLED_FEATURES, parseEnabledFeatures),
+  listingColumnLayout: parsed(
+    "listing_column_order",
+    configurableTableLayouts.listing.parse,
+  ),
+  listingDefaults: parsed(CONFIG_KEYS.LISTING_DEFAULTS, parseListingDefaults),
   orphanPurgeRetention: "orphan_purge_retention",
   phonePrefix: "phone_prefix",
   superuserChoice: known({
@@ -156,6 +143,7 @@ const storedSettingGetters = snapGetters({
     isKnown: isSuperuserChoice,
     key: "superuser_choice",
   }),
+  tax: parsed(CONFIG_KEYS.TAX, parseTaxPolicy),
   timezone: "timezone",
 });
 
@@ -170,11 +158,6 @@ const settingsReadBase = {
     }),
   }),
   appleWallet: appleWallet.createReadSettings(snap as (k: string) => string),
-  get attendeeColumnLayout(): TableLayout<AttendeeColumnKey> {
-    return configurableTableLayouts.attendee.parse(
-      snap("attendee_column_order"),
-    );
-  },
   email: withProperties(
     snapGetters({
       apiKey: "email_api_key",
@@ -195,26 +178,14 @@ const settingsReadBase = {
       },
     },
   ),
-  get features(): EnabledFeatures {
-    return parseEnabledFeatures(snap(CONFIG_KEYS.ENABLED_FEATURES));
-  },
   /** Read a raw value from the settings cache, or null when missing. */
   getCachedRaw: getRawCached,
   googleWallet: googleWallet.createReadSettings(snap as (k: string) => string),
-  get listingColumnLayout(): TableLayout<ListingColumnKey> {
-    return configurableTableLayouts.listing.parse(snap("listing_column_order"));
-  },
-  get listingDefaults(): ListingDefaults {
-    return parseListingDefaults(snap(CONFIG_KEYS.LISTING_DEFAULTS));
-  },
   smsGateway: snapGetters({
     hasPassphrase: isSet("sms_gateway_passphrase"),
     hasPassword: isSet("sms_gateway_password"),
     hasWebhookSecret: isSet("sms_gateway_webhook_secret"),
   }),
-  get tax(): TaxPolicy {
-    return parseTaxPolicy(snap(CONFIG_KEYS.TAX));
-  },
   get version(): number {
     return getCacheState().version;
   },
@@ -228,4 +199,5 @@ export const settingsRead = withProperties(
   generatedGetters,
 );
 
-export type { AddressLookupSetting, SuperuserChoice };
+export type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
+export type { SuperuserChoice } from "#types";

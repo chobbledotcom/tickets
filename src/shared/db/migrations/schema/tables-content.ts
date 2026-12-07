@@ -24,7 +24,7 @@ import {
 } from "./scalar-columns.ts";
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
-/* jscpd:ignore-start -- static table data, not code */
+/* jscpd:ignore-start -- static table schema data, not code */
 const reviewsTable = [
   // Customer reviews shown on the public /reviews page. The reviewer name,
   // review text, and URL are env-key ciphertext. `url_index` is the HMAC
@@ -49,9 +49,7 @@ const reviewsTable = [
     indexes: [uniqueIndex("idx_reviews_url_index", "url_index")],
   },
 ] as const;
-/* jscpd:ignore-end */
 
-/* jscpd:ignore-start -- static table data, not code */
 /** The records a review talks about. A review can appear on a product,
  *  category, news post, or page. No sort order: the public page shows the
  *  linked reviews newest first. */
@@ -73,7 +71,6 @@ const reviewUsesTable = [
     ],
   },
 ] as const;
-/* jscpd:ignore-end */
 
 export const contentTables = declaredTables([
   [
@@ -121,7 +118,6 @@ export const contentTables = declaredTables([
     // attendee. Message content and recipient numbers live only in the
     // (encrypted) activity log — never here. Rows are deleted on a terminal
     // status event and pruned by age as a backstop.
-    /* jscpd:ignore-start -- static table data, not code */
     "sms_messages",
     {
       columns: [
@@ -136,7 +132,6 @@ export const contentTables = declaredTables([
         plainIndex("idx_sms_messages_created", "created"),
       ],
     },
-    /* jscpd:ignore-end */
   ],
 
   [
@@ -318,4 +313,5 @@ export const contentTables = declaredTables([
       ],
     },
   ],
+  /* jscpd:ignore-end */
 ]);

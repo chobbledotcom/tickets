@@ -58,6 +58,7 @@ const browserBundle = (
   },
 });
 
+/* jscpd:ignore-start -- static browser bundle inventory, not code */
 export const STATIC_JS_BUNDLES: StaticBundle[] = [
   // ESM (not IIFE): the scanner is loaded as `<script type="module">`, and it
   // exports the pieces its direct mirror test drives through the built
@@ -122,6 +123,7 @@ export const STATIC_JS_BUNDLES: StaticBundle[] = [
     { banner: { js: "window.iframeResizer={license:'GPLv3'};" } },
   ),
 ];
+/* jscpd:ignore-end */
 
 const outfileOf = (bundle: StaticBundle): string =>
   resolve(Deno.cwd(), bundle.options.outfile);

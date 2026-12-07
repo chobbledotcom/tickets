@@ -26,6 +26,7 @@ export const getPrefix = (path: string): string => {
  * PII decryption, and the listing-default resolution that runs at the cache
  * layer on any route that loads a listing.
  */
+/* jscpd:ignore-start -- declarative infra settings key list */
 const INFRA_SETTINGS: readonly string[] = [
   CONFIG_KEYS.LISTING_DEFAULTS,
   CONFIG_KEYS.ENABLED_FEATURES,
@@ -52,6 +53,7 @@ const INFRA_SETTINGS: readonly string[] = [
   CONFIG_KEYS.PUBLIC_KEY,
   CONFIG_KEYS.WRAPPED_PRIVATE_KEY,
 ];
+/* jscpd:ignore-end */
 
 /** Settings to pre-load for a path: infra ∪ the prefix's bundle. An
  * unlisted prefix falls back to the full snapshot. */

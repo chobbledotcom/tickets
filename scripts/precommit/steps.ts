@@ -19,6 +19,7 @@ export interface Step {
   summary?: StepSummary;
 }
 
+/* jscpd:ignore-start -- static precommit step table, not code */
 const STEPS = [
   // Always run read-only `lint:ci` (Biome) so local precommit is exactly as
   // strict as CI without changing the checkout. Run `deno task lint`
@@ -177,6 +178,7 @@ const STEPS = [
     },
   },
 ] as const;
+/* jscpd:ignore-end */
 
 export const PRECOMMIT_STEP_NAMES = STEPS.map((step) => step.name);
 

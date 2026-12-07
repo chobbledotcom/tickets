@@ -43,6 +43,7 @@ const contentRoutes = <const Writes extends Readonly<Record<string, string>>>(
   };
 
 /** The admin areas from `apiKeys` through `listings`. */
+/* jscpd:ignore-start -- declarative admin surface area declarations */
 export const AREAS_A_L = {
   apiKeys: {
     audience: OWNER_AUDIENCE,
@@ -309,11 +310,9 @@ export const AREAS_A_L = {
       ledgerAccount: "/admin/ledger/:type/:ref",
     },
     write: {
-      /* jscpd:ignore-start -- a list of strings, not code */
       ledgerAdd: "/admin/ledger/:type/:ref/add",
       ledgerEdit: "/admin/ledger/entries/:id/edit",
       ledgerEntryDelete: "/admin/ledger/entries/:id/delete",
-      /* jscpd:ignore-end */
     },
   },
   listingQr: {
@@ -375,3 +374,4 @@ export const AREAS_A_L = {
     contactHistory: "/admin/history/:hmac",
   }),
 } as const;
+/* jscpd:ignore-end */

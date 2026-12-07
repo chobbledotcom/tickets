@@ -54,8 +54,10 @@ export const isSupportFormActive = (): boolean =>
   isSupportEnabled() && settings.businessEmail !== "";
 
 /** Subject line for support messages — identifies the originating site. */
+/* jscpd:ignore-start -- one-line template string coincidence */
 export const supportSubject = (domain: string): string =>
   `Support message from Chobble Tickets site ${domain}`;
+/* jscpd:ignore-end */
 
 /**
  * Deliver a support message to ADMIN_EMAIL_ADDRESS. The site operator is the

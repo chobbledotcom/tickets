@@ -22,12 +22,14 @@ import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 
 /** Where each node sits on the map. The row's life runs from left to right,
  * with the lease in the middle. Both ways a row leaves on the right. */
+/* jscpd:ignore-start -- static atlas node coordinates, not code */
 const LAYOUTS: MachineLayouts<string> = {
   ending: { x: 620, y: 240 },
   gone: { x: 900, y: 240 },
   pending: { x: 380, y: 240 },
   unwritten: { x: 140, y: 240 },
 };
+/* jscpd:ignore-end */
 
 /** The whole link-end machine, with each node's operator-facing fact. Drawn
  * once when this module loads. */

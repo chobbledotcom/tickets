@@ -3,6 +3,7 @@
 
 import type { ExternalLinkKind } from "#db/external-sources/types.ts";
 
+/* jscpd:ignore-start -- discriminated dependent-rule union */
 export type AttendeeDataRule =
   | {
       action: "delete";
@@ -22,6 +23,7 @@ export type AttendeeDataRule =
       kind: "direct";
       table: string;
     }
+  /* jscpd:ignore-end */
   | {
       action: "delete";
       attendeeField: string;
@@ -85,6 +87,7 @@ export const ATTENDEE_DATA_RULES: readonly AttendeeDataRule[] = [
     table: "refund_confirmation_references",
     tableField: "confirmation_identity",
   },
+  /* jscpd:ignore-start -- declarative dependent table list */
   direct("delete")("refund_confirmations"),
   direct("delete")("processed_payments"),
   direct("delete")("attendee_answers"),
@@ -100,6 +103,7 @@ export const ATTENDEE_DATA_RULES: readonly AttendeeDataRule[] = [
   direct("retain")("activity_log"),
   direct("retain")("modifier_usages"),
   direct("retain")("sms_messages"),
+  /* jscpd:ignore-end */
 
   // A built site's assignment follows the person through a merge. A deletion
   // clears only that live link. The provisioned site keeps its own lifecycle.
