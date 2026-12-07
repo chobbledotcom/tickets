@@ -90,9 +90,8 @@ src/features/admin/settings-page.ts::shownPaymentProvider.provider~15an4ge  ?? �
 src/features/api/folded-booking.ts::foldedIntent~0frnutw  1 → 0 audited:0vjbmfh # the thankYouUrl guard checks fold.listings.length > 1 only when parentThankYouUrl is truthy (parent flow), which always folds parent + >= 1 child (length >= 2); package callers pass no parentThankYouUrl, so the && short-circuits and the check never runs
 src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:0vjbmfh # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents at line 335 before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
 
-# question answers (features/admin/questions/answers.ts) — the ordered-insert
-# placeholder and a throw-only label that can never throw.
-src/features/admin/questions/answers.ts::addAnswerWithLog.sortOrder~1g336tf  0 → 1 audited:1hox5zn # the inserted sortOrder is a placeholder: insertScopedOrderedRow runs order.append in the same transaction, and append sets sort_order from MAX over siblings that explicitly exclude the row itself, then overwrites it unconditionally before commit — the placeholder value is never read by anything
+# question answers (features/admin/questions/forms.ts) — a throw-only label
+# that can never throw.
 src/features/admin/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
@@ -128,11 +127,8 @@ src/features/public/order.ts::loadOrderPools.widestSpanDays~1j2oze7  1 → 0 aud
 src/features/public/order.ts::bookingUrlFor.chosen.kind~17n3p4g   → "mutated" audited:1jdhljg # a selection key is always built as kind:id by listingOptionKey/packageOptionKey, so the kind is never missing
 src/features/public/order.ts::bookingUrlFor.chosen.rawId~1xqr8m1   → "mutated" audited:1jdhljg # the same key always carries its id, so the id half is never missing
 
-# Listing form (listings-form.ts) — a redundant day-price row the parser drops,
-# and a result that is null or an object, so both fallbacks agree.
+# Listing form (listings-form.ts) — a redundant day-price row the parser drops.
 src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:0dn9b7z # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
-src/features/admin/listings-form.ts::buildCreateListingResource.create~1t2nxlh  ?? → || audited:0dn9b7z # writtenResult returns null or a result object, and every object is truthy
-src/features/admin/listings-form.ts::buildUpdateListingResource.update~17jwr6r  ?? → || audited:0dn9b7z # writtenResult returns null or a result object, and every object is truthy
 src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
 src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
 src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string
@@ -166,7 +162,6 @@ src/features/public/ticket-submit.ts::renderTicketFlow.prefill~160lbzo  ?? → |
 src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:0y04i0d   # externalId is null or non-empty: parseLinkWrite reads a supplied id through requireTextField, which refuses a blank one, so "" never reaches a stored link
 src/features/admin/api-site-pages-input.ts::toPageWrite.named~0n7sg45  ?? → || audited:11gr6jg # the two differ only on a stored empty name, and there writeEntityName trims both "" and null to "" and refuses the same way
 src/features/admin/api-site-pages-input.ts::toPageWrite.slug~16rc0kc   → "mutated" audited:11gr6jg # the fallback is read only when the body has no slug, and only on a create (an update always has a stored slug); the create schema requires slug ("Slug is required"), so a create with no slug never reaches it
-src/features/admin/attributes.ts::addAttributeOptionWithLog.sortOrder~1g336tf  0 → 1 audited:1ps1lwj # the input's sort_order is a placeholder: insertScopedOrderedRow overwrites it with the collection append (MAX+1) inside the same transaction before any read can see it
 src/features/public/ticket-routes.ts::getFromEmailIfConfigured.config~15giq6g  ?? → || audited:0e3zqxa # getEmailConfig answers a populated config object or null (email.ts returns null when apiKey or fromAddress is missing), so the || fallback is unreachable
 src/features/public/ticket-routes.ts::handleReservedGet.normalizedTokens~10w3ne2  → "mutated" audited:0e3zqxa # the fallback feeds only token splitting; "mutated" resolves to no verified token exactly like the empty string, and the page renders the same
 src/features/admin/booking-warnings.ts::listingBookingFor.durationDays~1vg0u7m  1 → 0 audited:0wzoevf # a standard line carries date null, and addDemandToBucket reads duration only inside the dated branch (expandDailyRange), so the standard branch never reads it

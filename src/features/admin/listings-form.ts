@@ -351,29 +351,10 @@ const writeCreateListingJoins: (
   }
 };
 
-/** One listing write's answer: the row, or the text that refused it. */
+/** One listing create's answer: the row, or the text that refused it. */
 export type ListingWriteResult =
   | { ok: true; row: ListingWithCount }
   | { ok: false; error: string };
-
-export type ListingUpdateResult =
-  | ListingWriteResult
-  | { ok: false; notFound: true };
-
-/** One write's success answer, or null for its failure. */
-const writtenResult = <Row>(verdict: WriteVerdict<Row>) =>
-  verdict.kind === "written" ? { ok: true as const, row: verdict.row } : null;
-
-/** One write's refusal answer, or the door's own missing-row answer. */
-const failedResult = <Row, Missing>(
-  verdict: WriteVerdict<Row>,
-  missing: Missing,
-): { error: string; ok: false } | Missing => {
-  if (verdict.kind === "refused") {
-    return { error: verdict.message, ok: false };
-  }
-  return missing;
-};
 
 /** Parse the create form into the record's input. Write it through the
  * record with the create door's join plan. `imageIds` are the pictures the
@@ -391,10 +372,11 @@ export const buildCreateListingResource = (
       persist: (tx, id) =>
         writeCreateListingJoins(form, imageIds)(tx, id, input),
     });
-    return (
-      writtenResult(verdict) ??
-      failedResult(verdict, { error: "Listing not found", ok: false })
-    );
+    if (verdict.kind === "written") return { ok: true, row: verdict.row };
+    return {
+      error: verdict.kind === "refused" ? verdict.message : "Listing not found",
+      ok: false,
+    };
   },
 });
 
@@ -432,14 +414,12 @@ export const buildUpdateListingResource = (
     update: async (
       id: number,
       submitted: FormParams,
-    ): Promise<ListingUpdateResult> => {
-      if (!(await records.listings.has(id))) {
-        return { notFound: true, ok: false };
-      }
+    ): Promise<WriteVerdict<ListingWithCount>> => {
+      if (!(await records.listings.has(id))) return { kind: "not-found" };
       const parsed = await parseInput(submitted);
-      if (!parsed.ok) return parsed;
+      if (!parsed.ok) return { kind: "refused", message: parsed.error };
       const dated = parsed.value;
-      const verdict = await listingRecord.update(id, dated, {
+      return listingRecord.update(id, dated, {
         // The add-on reachability half of the save refuses inside the row
         // write's transaction, so two concurrent page-removing saves cannot
         // both commit. Without a confirmed move, a type switch that leaves
@@ -453,10 +433,6 @@ export const buildUpdateListingResource = (
             ? writeListingJoins(tx, rowId, dated)
             : moveAssignedListing(tx, rowId, dated, stored, assign),
       });
-      return (
-        writtenResult(verdict) ??
-        failedResult(verdict, { notFound: true, ok: false })
-      );
     },
   };
 };

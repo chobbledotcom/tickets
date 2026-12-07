@@ -117,6 +117,7 @@ const PATHS = {
   settingsLogisticsRunSheet: "/admin/settings/logistics-run-sheet",
   settingsPaymentProvider: "/admin/settings/payment-provider",
   settingsPaymentProviderRecovery: "/admin/settings/payment-provider-recovery",
+  settingsPromoteChobbleTickets: "/admin/settings/promote-chobble-tickets",
   settingsPublicListingsMode: "/admin/settings/public-listings-mode",
   settingsResetDatabase: "/admin/settings/reset-database",
   settingsShowPublicApi: "/admin/settings/show-public-api",

@@ -263,12 +263,6 @@ export const errorRedirect = (
   formId?: string,
 ): Response => redirect(url, message, false, formId ? { formId } : undefined);
 
-/** The `onInvalid` handler that returns to one row's own detail page. */
-export const redirectToDetail =
-  <Id extends AdminDestinationId>(endpoint: Id) =>
-  (args: { error: string; params: AdminPathParams<Id> }): Response =>
-    adminRedirect(endpoint, args.params, args.error, false);
-
 /**
  * Redirect with a neutral informational message (PRG pattern), e.g. confirming
  * an opt-out. Rendered in the info style rather than success or error.
@@ -281,13 +275,6 @@ const jsonBody = encodedResponse("application/json");
 /** Create JSON response */
 export const jsonResponse = (data: unknown, status = 200): Response =>
   jsonBody(JSON.stringify(data), status);
-
-/** One JSON response whose body is a record re-read from the primary, so a
- * lagging replica cannot 404 the row the write just made. */
-export const reReadResponse =
-  (key: string, read: (id: number) => Promise<unknown>) =>
-  async (id: number, status?: number): Promise<Response> =>
-    jsonResponse({ [key]: await read(id) }, status);
 
 /** Create plain text response */
 export const plainResponse: EncodedResponse = encodedResponse("text/plain");

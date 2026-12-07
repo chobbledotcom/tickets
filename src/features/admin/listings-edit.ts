@@ -30,7 +30,7 @@ import {
   withAuth,
 } from "#routes/auth.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
@@ -47,7 +47,6 @@ import {
   type ListingTemplate,
   submissionRequiresDate,
 } from "#shared/listing-templates.ts";
-import { operationResponse } from "#shared/rest/operation-response.ts";
 import {
   adminDuplicateListingPage,
   adminListingNewPage,
@@ -70,7 +69,6 @@ import {
   buildCreateListingResource,
   buildUpdateListingResource,
   categoryAssignmentsFromForm,
-  type ListingUpdateResult,
   parseListingForm,
 } from "./listings-form.ts";
 import { copyDuplicatedChildEdges } from "./listings-parents.ts";
@@ -404,36 +402,34 @@ const saveListingEdit = async (
 
   // Build a resource that includes the slug field. Uniqueness is enforced
   // by the record's rule when the row exists.
-  const result = await buildUpdateListingResource(
+  const verdict = await buildUpdateListingResource(
     existing,
     view,
     confirmed?.plan,
   ).update(id, form);
-  return operationResponse(
-    result,
-    (saved: ListingUpdateResult & { ok: true }) =>
-      handleListingEditSuccess(
-        saved.row,
+  if (verdict.kind === "written") {
+    return handleListingEditSuccess(
+      verdict.row,
+      existing,
+      aggregates.input,
+      formData,
+      id,
+      confirmed?.plan,
+    );
+  }
+  if (verdict.kind === "not-found") return notFoundResponse();
+  // The organiser is mid-switch, not mid-edit: a refused move (or any save
+  // the move cannot fix) is the assign page's business.
+  return confirmed
+    ? renderListingSwitchAssignPage(
         existing,
-        aggregates.input,
-        formData,
-        id,
-        confirmed?.plan,
-      ),
-    // The organiser is mid-switch, not mid-edit: a refused move (or any save
-    // the move cannot fix) is the assign page's business.
-    (error) =>
-      confirmed
-        ? renderListingSwitchAssignPage(
-            existing,
-            session,
-            form,
-            confirmed.page,
-            error,
-            400,
-          )
-        : renderListingEditError(id, session, form, error),
-  );
+        session,
+        form,
+        confirmed.page,
+        verdict.message,
+        400,
+      )
+    : renderListingEditError(id, session, form, verdict.message);
 };
 
 /**

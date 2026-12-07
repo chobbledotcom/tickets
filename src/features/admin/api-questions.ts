@@ -1,14 +1,10 @@
-import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
+import type { QuestionWithAnswers } from "#db/question-types.ts";
 import {
   getAnswerSelectionTotals,
   getAnswerSelectionTotalsOnPrimary,
 } from "#db/questions/aggregates.ts";
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
-import {
-  getQuestionWithAnswers,
-  getQuestionWithAnswersOnPrimary,
-  requireQuestionWithAnswersOnPrimary,
-} from "#db/questions/queries.ts";
+import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -19,10 +15,7 @@ import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";
-import {
-  childTextConfig,
-  recordChildSurface,
-} from "#shared/rest/child-surface.ts";
+import { recordTextChild } from "#shared/rest/child-surface.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
   type RequiredTextReader,
@@ -32,31 +25,13 @@ import {
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  addAnswerWithLog,
-  deleteAnswerWithLog,
-  updateAnswerWithLog,
-} from "./questions/answers.ts";
+import { answerWrites } from "./questions/answers.ts";
 
 // A question write reads the question field list. An answer write accepts
 // the table's OptionBodySchema.
 // DELETE /api/admin/questions/:questionId and
 // DELETE /api/admin/questions/:questionId/answers/:answerId take the shared
 // DeleteBody the crud-parsers module exports.
-
-/** The answer write routes' parent-and-child gate. The importer creates a
- *  question and immediately posts its first answer, so the parent read pins
- *  to the primary. A lagging replica must not 404 the row the create just
- *  made. */
-const answerSurface = recordChildSurface<QuestionWithAnswers, Answer>(
-  questionRecord,
-  "questionId",
-  "Question",
-  "answerId",
-  "Answer",
-  getQuestionWithAnswersOnPrimary,
-  (question) => question.answers,
-);
 
 /** The answer write's text read: the shared required-text rule, then the
  *  form's input cap with the form's own words. */
@@ -104,44 +79,6 @@ const hydrateAnswerStatsAfterWrite = hydrateAnswerStatsWith(
   getAnswerSelectionTotalsOnPrimary,
 );
 
-/** The write response: the written question re-read from the primary, carrying
- *  each answer's selection total exactly as the standard read routes do. */
-const questionResponse = async (
-  id: number,
-  status?: number,
-): Promise<Response> => {
-  const question = await requireQuestionWithAnswersOnPrimary(id);
-  return jsonResponse(
-    {
-      question: {
-        ...snakeCaseKeys(question),
-        ...(await hydrateAnswerStatsAfterWrite([question])).get(question.id),
-      },
-    },
-    status,
-  );
-};
-
-const answerHandlers = childTextConfig(
-  answerSurface,
-  "Answer text",
-  withAnswerText,
-  (answer) => answer.text,
-  {
-    add: (question, text) => addAnswerWithLog(question.id, text),
-    // Free-text questions collect a typed value, never an answer id, so the
-    // request is refused with the same message the HTML form answers.
-    refuseAdd: (question) =>
-      question.displayType === "free_text"
-        ? apiErrorResponse(t("questions.answers.free_text_no_options"))
-        : null,
-    remove: deleteAnswerWithLog,
-    rename: (question, answer, text) =>
-      updateAnswerWithLog(question, answer, { text }),
-    respond: questionResponse,
-  },
-);
-
 /** GET /api/admin/questions/:questionId/bookings — the bookings that answered
  *  the question, newest first. Owner-only, like the question pages. Free text
  *  is decrypted with the owner's key, so the answer holds the buyer's words. */
@@ -162,7 +99,20 @@ const handleQuestionBookings: RouteHandlerFn = (request, params) =>
   );
 
 export const questionApiRoutes = recordApi(questionRecord, {
-  childHandlers: { answers: answerHandlers },
+  childHandlers: {
+    answers: recordTextChild(questionRecord, "answers", {
+      childLabel: "Answer",
+      confirmLabel: "Answer text",
+      reader: withAnswerText,
+      // Free-text questions collect a typed value, never an answer id, so
+      // the request is refused with the same message the HTML form answers.
+      refuseAdd: (question) =>
+        question.displayType === "free_text"
+          ? apiErrorResponse(t("questions.answers.free_text_no_options"))
+          : null,
+      writes: answerWrites,
+    }),
+  },
   customHandlers: { bookings: handleQuestionBookings },
   hydrate: hydrateAnswerStats,
   hydrateAfterWrite: hydrateAnswerStatsAfterWrite,

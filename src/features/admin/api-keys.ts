@@ -1,20 +1,5 @@
-import {
-  defineAdminRoutes,
-  entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
-/**
- * Admin API key management routes
- */
-
 import { settingsRead } from "#db/settings/read.ts";
-import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
-import {
-  confirmedDeleteRoutes,
-  createConfirmedHandlers,
-} from "#routes/admin/confirmation.ts";
 import {
   defineEntityPage,
   deleteActionTab,
@@ -22,45 +7,26 @@ import {
   overviewTab,
   summarySection,
 } from "#routes/admin/entity-pages.ts";
+import {
+  defineAdminRoutes,
+  entityTabRoutes,
+} from "#routes/admin/route-tables.ts";
 import { pageGuardFor } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse } from "#routes/response.ts";
+import type { TypedRouteHandler } from "#routes/router.ts";
 import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import { adminApiEndpoints } from "#shared/admin-api-example.ts";
+import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { getFlash } from "#shared/flash-context.ts";
 import { type ApiKeyDisplay, apiKeyRecord } from "#shared/records/api-keys.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { asRequestRoute } from "#shared/rest/route-adapters.ts";
 import {
   adminApiDocsPage,
   adminApiKeyDeletePage,
   adminApiKeysPage,
   apiKeySummaryRows,
 } from "#templates/admin/api-keys.tsx";
-
-/**
- * Handle GET /admin/api-keys
- */
-const handleApiKeysGet: TypedRouteHandler<"GET /admin/api-keys"> = (request) =>
-  pageGuardFor(adminDestinationAt("/admin/api-keys"))(
-    request,
-    async (session) => {
-      const flash = applyFlash(request);
-      // The API key is embedded in the flash success message after a newline
-      const newLineIdx = flash.success?.indexOf("\n") ?? -1;
-      const success =
-        newLineIdx >= 0 ? flash.success!.slice(0, newLineIdx) : flash.success;
-      const newKey =
-        newLineIdx >= 0 ? flash.success!.slice(newLineIdx + 1) : undefined;
-      return htmlResponse(
-        adminApiKeysPage(await apiKeyRecord.getAll({ session }), session, {
-          error: flash.error,
-          newKey,
-          success,
-        }),
-      );
-    },
-  );
 
 /**
  * Handle POST /admin/api-keys (create new API key)
@@ -86,20 +52,6 @@ const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
       (session as Record<string, unknown>).createdApiKey as string | undefined,
     successRedirect: "/admin/api-keys",
   });
-
-/** Confirmed-delete handlers for API keys */
-const apiKeyDelete = createConfirmedHandlers<ApiKeyDisplay>({
-  identifier: apiKeyRecord.nameOf,
-  identifierLabel: t("api_keys.name_label"),
-  load: (id, session) => apiKeyRecord.load(id, { session }),
-  onConfirm: async (_key, id, session) => {
-    await apiKeyRecord.remove(id, undefined, { session });
-  },
-  path: "/admin/api-keys/:apiKeyId/delete",
-  render: adminApiKeyDeletePage,
-  successMessage: "API key deleted",
-  successRedirect: "/admin/api-keys",
-});
 
 /** The owner-only API key summary and actions page. */
 const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
@@ -139,16 +91,25 @@ const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
 
 /** The API key page routes, bound from the API key record's declaration. */
 const pages = recordPages(apiKeyRecord, {
-  overrides: {
-    createPost: asRequestRoute(handleApiKeysPost),
-    ...confirmedDeleteRoutes(apiKeyDelete),
-    listGet: asRequestRoute(handleApiKeysGet),
-  },
   renderDelete: adminApiKeyDeletePage,
+  renderList: (keys, session, flashSuccess) => {
+    // The API key is embedded in the flash success message after a newline.
+    const newLineIdx = flashSuccess?.indexOf("\n") ?? -1;
+    const success =
+      newLineIdx >= 0 ? flashSuccess!.slice(0, newLineIdx) : flashSuccess;
+    const newKey =
+      newLineIdx >= 0 ? flashSuccess!.slice(newLineIdx + 1) : undefined;
+    return adminApiKeysPage(keys, session, {
+      error: getFlash().error,
+      newKey,
+      success,
+    });
+  },
 });
 
 export const adminHandlers = defineAdminRoutes({
   ...entityTabRoutes(adminPattern("apiKey"), apiKeyPage),
   ...pages,
   "GET /admin/api-keys/docs": handleApiDocsGet,
+  "POST /admin/api-keys": handleApiKeysPost,
 });

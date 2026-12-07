@@ -60,6 +60,7 @@ export type SettingsPageState = {
   superuser: SuperuserState;
   calendarFeedsEnabled: boolean;
   calendarFeedsGroupBy: SettingChoice<"calendar_feeds_group_by">;
+  promoteChobbleTickets: boolean;
   siteFooter: string;
 };
 
@@ -91,6 +92,7 @@ export const adminSettingsPage = (
 
       {settingsForm(SETTINGS_FORMS.terms, s)}
       {settingsForm(SETTINGS_FORMS.siteFooter, s)}
+      {settingsForm(SETTINGS_FORMS.promoteChobbleTickets, s)}
       {settingsForm(SETTINGS_FORMS.embedHosts, s)}
       <SuperuserForm superuser={s.superuser} />
       <ChangePasswordForm />

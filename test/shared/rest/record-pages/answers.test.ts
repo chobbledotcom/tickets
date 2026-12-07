@@ -186,11 +186,42 @@ describeWithEnv("the record page answers", { db: true }, () => {
     expect(created).toEqual([{ name: "Created name" }]);
   });
 
-  it("an override replaces the generated route", () => {
-    const listGet = () => Promise.resolve(new Response("mine"));
-
-    expect(pagesFor({ overrides: { listGet } })["GET /admin/holidays"]).toBe(
-      listGet,
+  it("renderListRequest hands the list renderer the incoming request", async () => {
+    const pages = pagesFor({
+      renderListRequest: (rows, _session, _success, request) =>
+        `${rows.length}:${new URL(request.url).searchParams.get("sort")}`,
+    });
+    const response = await callRoute(
+      pages,
+      "GET /admin/holidays",
+      await pageGet("/admin/holidays?sort=name"),
     );
+
+    expect([response.status, await response.text()]).toEqual([200, "1:name"]);
+  });
+
+  it("deletePreValidate and deleteOnNotFound answer before and after loading", async () => {
+    const pages = pagesForRecord(
+      { load: () => Promise.resolve(null) },
+      {
+        deleteOnNotFound: () => new Response("custom missing", { status: 404 }),
+        deletePreValidate: (id) =>
+          id === 1 ? new Response("blocked", { status: 400 }) : null,
+      },
+    );
+    const getDelete = async (id: number) => {
+      const res = await callRoute(
+        pages,
+        "GET /admin/holidays/:id/delete",
+        await pageGet(`/admin/holidays/${id}/delete`),
+        { id },
+      );
+      return [res.status, await res.text()];
+    };
+
+    expect([await getDelete(1), await getDelete(2)]).toEqual([
+      [400, "blocked"],
+      [404, "custom missing"],
+    ]);
   });
 });

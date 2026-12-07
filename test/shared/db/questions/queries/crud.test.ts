@@ -12,7 +12,6 @@ import {
   getQuestionsForListing,
   getQuestionWithAnswers,
   listingQuestions,
-  requireQuestionWithAnswersOnPrimary,
 } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -42,19 +41,6 @@ describeWithEnv(
         const found = await records.questions.find(q.id);
         expect(found).not.toBeNull();
         expect(found!.text).toBe("Favourite colour?");
-      });
-
-      it("reads a written question back from the primary with its answers", async () => {
-        const q = await createQuestionWithAnswers("Just written?", ["One"]);
-
-        const read = await requireQuestionWithAnswersOnPrimary(q.id);
-        expect(read.answers.map((answer) => answer.text)).toEqual(["One"]);
-      });
-
-      it("refuses the write read-back when the question is missing", async () => {
-        await expect(
-          requireQuestionWithAnswersOnPrimary(99999),
-        ).rejects.toThrow("Question 99999 is missing after its write");
       });
 
       it("updates a question", async () => {

@@ -140,6 +140,10 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     log: ({ listingMode }) => `Listing mode set to ${listingMode}`,
     save: ({ listingMode }) => settings.update.listingMode(listingMode),
   },
+  promoteChobbleTickets: {
+    save: settings.update.promoteChobbleTickets,
+    taskName: "promote-chobble-tickets",
+  },
   publicListingsMode: {
     log: ({ publicListingsMode }) =>
       `Listings link set to ${publicListingsMode}`,

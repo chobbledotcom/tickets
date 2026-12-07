@@ -81,6 +81,5 @@
   "modifiers.answers.save": "Save answers",
   "modifiers.recalculate_description": "Compare the stored modifier totals with totals counted from customer records. Select only the stored values you want to replace.",
   "fields.modifier.total_uses": "Total Uses",
-  "fields.modifier.usage_count": "Total Orders",
-  "modifiers.updated": "Modifier updated"
+  "fields.modifier.usage_count": "Total Orders"
 }

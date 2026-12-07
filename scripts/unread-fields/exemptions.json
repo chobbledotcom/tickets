@@ -221,13 +221,6 @@
       "evidence": "storeSlot reads and writes the slot field by key"
     }
   ],
-  "src/features/admin/listings-form.ts": [
-    {
-      "path": [{ "name": "ListingUpdateResult" }],
-      "kind": "dynamic-read",
-      "evidence": "operationResponse in listings-edit narrows the union and reads row, error, and notFound"
-    }
-  ],
   "src/shared/forms/definition.ts": [
     {
       "path": [{ "name": "FormSchema" }],

@@ -1,4 +1,3 @@
-import { logActivity } from "#db/activity-log.ts";
 import {
   type AttributeOption,
   type AttributeWithOptions,
@@ -11,29 +10,12 @@ import {
   getAttributeWithOptions,
   listingAttributeOptions,
 } from "#db/attributes.ts";
-import type { TxScope } from "#db/client.ts";
-import { insertScopedOrderedRow } from "#db/ordered-collection.ts";
-import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { t } from "#i18n";
-import {
-  createVerifiedFormRoute,
-  verifiedDelete,
-} from "#routes/admin/confirmation.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { formGuard, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import {
-  createEntityHandler,
-  entityPageById,
-  orNotFound,
-  throughParent,
-} from "#routes/entity.ts";
-import { adminRedirect, htmlResponse } from "#routes/response.ts";
-import type { AdminPathParams } from "#shared/admin-surface/ids.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { entityPageById, orNotFound } from "#routes/entity.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import { flatText } from "#shared/flat-text.ts";
+import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -56,11 +38,15 @@ import {
   optionListingCounts,
 } from "./attribute-page-data.ts";
 import { createListingChoicePost } from "./listing-choice-post.ts";
+import {
+  orderedTextChildRoutes,
+  orderedTextChildWrites,
+} from "./ordered-child-routes.ts";
 
 const pages = recordPages(attributeRecord, {
   createErrorPath: "/admin/attributes",
   form: attributeNameForm,
-  identifier: (attribute) => flatText(attribute.name),
+  identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
   renderEditError: (id, session, form, error) =>
     orNotFound(getAttributeWithOptions(id), async (attribute) =>
@@ -116,194 +102,40 @@ const handleAttributeGet = entityPageById(
     htmlResponse(await renderAttributePage(attribute, session)),
 );
 
-type AttributeOptionParams = { id: number; optionId: number };
-type AttributeOptionContext = {
-  attribute: AttributeWithOptions;
-  option: AttributeOption;
-};
-
-const logAttributeOptionActivity = (
-  optionText: string,
-  action: string,
-  attribute: AttributeWithOptions,
-  transaction?: TxScope,
-) =>
-  logActivity(
-    `Attribute option '${optionText}' ${action} ${flatText(attribute.name)}`,
-    undefined,
-    undefined,
-    transaction,
-  );
-
-/** Delete one option and log it against its attribute. The one delete the
- * HTML route and the JSON API route share. */
-export const deleteAttributeOptionWithLog = async (
-  attribute: AttributeWithOptions,
-  option: AttributeOption,
-): Promise<void> => {
-  await deleteAttributeOption(option.id);
-  await logAttributeOptionActivity(option.text, "deleted from", attribute);
-};
-
-/** Insert an option and place it in its attribute's order, atomically. */
-const addOptionRow = insertScopedOrderedRow(
-  tables.attribute_options,
-  attributeOptionsOrder,
-);
-
-/** Add an option to an attribute, in its order, and log it. The one add the
- * HTML route and the JSON API route share. */
-export const addAttributeOptionWithLog = async (
-  attribute: AttributeWithOptions,
-  text: string,
-): Promise<void> => {
-  await addOptionRow(
-    attribute.id,
-    { attributeId: attribute.id, sortOrder: 0, text },
-    (transaction) =>
-      logAttributeOptionActivity(text, "added to", attribute, transaction),
-  );
-};
-
-/** Rename an option and log it. The one rename the HTML route and the JSON
- * API route share. */
-export const renameAttributeOptionWithLog = async (
-  attribute: AttributeWithOptions,
-  option: AttributeOption,
-  text: string,
-): Promise<void> => {
-  await records.attribute_options.update(option.id, { text });
-  await logAttributeOptionActivity(text, "updated in", attribute);
-};
-
-/** One option form's refusal, back on the page that submitted it. */
-const optionFormRefusal =
-  <Id extends "attribute" | "attributeOptionEdit">(destination: Id) =>
-  ({ error, params }: { error: string; params: AdminPathParams<Id> }) =>
-    adminRedirect(destination, params, error, false);
-
-const handleAddOption = createAuthedFormRoute<{ text: string }, { id: number }>(
-  {
-    auth: formPolicyFor(adminDestinationAt("/admin/attributes/:id/options")),
-    form: attributeOptionForm,
-    onInvalid: optionFormRefusal("attribute"),
-    onValid: ({ params, values: { text } }) =>
-      orNotFound(getAttributeWithOptions(params.id), async (attribute) => {
-        await addAttributeOptionWithLog(attribute, text);
-        return adminRedirect(
-          "attribute",
-          { id: params.id },
-          t("attributes.option_added"),
-          true,
-        );
-      }),
-  },
-);
-
-const loadAttributeOption = ({ id, optionId }: AttributeOptionParams) =>
-  throughParent(getAttributeWithOptions(id), (attribute) => {
-    const option = attribute.options.find((item) => item.id === optionId);
-    return option ? { attribute, option } : null;
-  });
-
-const attributeOptionHandler = createEntityHandler<
-  AttributeOptionParams,
-  AttributeOptionContext
->(loadAttributeOption);
-const attributeOptionHandlers = {
-  get: attributeOptionHandler(
-    pageGuardFor(
-      adminDestinationAt("/admin/attributes/:id/options/:optionId/delete"),
-    ),
-  ),
-  post: attributeOptionHandler(
-    formGuard(
-      formPolicyFor(
-        adminDestinationAt("/admin/attributes/:id/options/:optionId/delete"),
-      ),
-    ),
-  ),
-};
-
-const handleDeleteOptionGet = attributeOptionHandlers.get(
-  ({ attribute, option }, session) =>
-    htmlResponse(
-      adminAttributeOptionDeletePage(
-        { parent: attribute, row: option },
-        session,
-        getFlash().error,
-      ),
-    ),
-);
-
-const handleEditOptionGet = attributeOptionHandlers.get(
-  async ({ attribute, option }, session) => {
-    const { rowsFor } = await loadAttributeListingUse(attribute.id);
-    return htmlResponse(
-      adminAttributeOptionEditPage(
-        attribute,
-        option,
-        session,
-        getFlash().error,
-        rowsFor([option]),
-      ),
-    );
-  },
-);
-
-const optionPath =
-  (action: string) =>
-  ({ id, optionId }: AttributeOptionParams): string =>
-    `/admin/attributes/${id}/options/${optionId}/${action}`;
-
-const optionDeletePath = optionPath("delete");
-
-const handleDeleteOptionPost = createVerifiedFormRoute<
-  AttributeOptionParams,
-  AttributeOptionContext
+/** Add, rename, and delete one attribute option with activity logs. Shared by
+ *  the HTML routes and the JSON API routes. */
+export const attributeOptionWrites = orderedTextChildWrites<
+  "attribute_options",
+  AttributeWithOptions,
+  AttributeOption
 >({
-  actionLabel: "deletion",
-  auth: formPolicyFor(
-    adminDestinationAt("/admin/attributes/:id/options/:optionId/delete"),
-  ),
-  identifier: ({ option }) => option.text,
-  identifierLabel: () => t("attributes.option_label"),
-  loadContext: loadAttributeOption,
-  mismatchRedirect: (_context, params) => optionDeletePath(params),
-  onConfirm: verifiedDelete(
-    ({ attribute, option }) => deleteAttributeOptionWithLog(attribute, option),
-    ({ attribute }) => `/admin/attributes/${attribute.id}`,
-    () => t("attributes.option_deleted"),
-  ),
-});
-
-const handleEditOptionPost = createAuthedFormRoute<
-  { text: string },
-  AttributeOptionParams,
-  AttributeOptionContext
->({
-  auth: formPolicyFor(
-    adminDestinationAt("/admin/attributes/:id/options/:optionId/edit"),
-  ),
-  form: attributeOptionForm,
-  loadContext: loadAttributeOption,
-  onInvalid: optionFormRefusal("attributeOptionEdit"),
-  onValid: async ({ context: { attribute, option }, values: { text } }) => {
-    await renameAttributeOptionWithLog(attribute, option, text);
-    return adminRedirect(
-      "attribute",
-      { id: attribute.id },
-      t("attributes.option_updated"),
-      true,
-    );
-  },
-});
-
-const optionOrder = orderedListRoutes(ORDERED_LISTS.attributeOption, {
+  deleteRow: deleteAttributeOption,
+  noun: "Attribute option",
   order: attributeOptionsOrder,
-  // An attribute that is gone has no options to move.
-  rows: async (attributeId) =>
-    (await getAttributeWithOptions(attributeId))?.options ?? null,
+  parentRef: (attribute) => flatText(attribute.name),
+  scopeColumn: "attributeId",
+  table: tables.attribute_options,
+});
+
+const optionCrud = orderedTextChildRoutes({
+  childrenOf: (attribute) => attribute.options,
+  form: attributeOptionForm,
+  list: ORDERED_LISTS.attributeOption,
+  loadParent: getAttributeWithOptions,
+  messagePrefix: "attributes.option",
+  order: attributeOptionsOrder,
+  renderDelete: adminAttributeOptionDeletePage,
+  renderEdit: async (attribute, option, session, error) => {
+    const { rowsFor } = await loadAttributeListingUse(attribute.id);
+    return adminAttributeOptionEditPage(
+      attribute,
+      option,
+      session,
+      error,
+      rowsFor([option]),
+    );
+  },
+  writes: attributeOptionWrites,
 });
 
 const attributeOrder = orderedListRoutes(ORDERED_LISTS.attribute, {
@@ -326,12 +158,7 @@ const handleListingAttributesPost = createListingChoicePost({
 export const adminHandlers = defineAdminRoutes({
   ...pages,
   "GET /admin/attributes/:id": handleAttributeGet,
-  "GET /admin/attributes/:id/options/:optionId/delete": handleDeleteOptionGet,
-  "GET /admin/attributes/:id/options/:optionId/edit": handleEditOptionGet,
   ...attributeOrder,
-  "POST /admin/attributes/:id/options": handleAddOption,
-  "POST /admin/attributes/:id/options/:optionId/delete": handleDeleteOptionPost,
-  "POST /admin/attributes/:id/options/:optionId/edit": handleEditOptionPost,
-  ...optionOrder,
+  ...optionCrud.routes,
   "POST /admin/listing/:id/attributes": handleListingAttributesPost,
 });

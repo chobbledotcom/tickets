@@ -95,6 +95,8 @@
   "settings.site_footer": "Site footer",
   "settings.site_footer_hint": "This text shows at the bottom of your site's pages. Leave blank to hide this footer.",
   "settings.save_site_footer": "Save site footer",
+  "settings.promote_chobble_tickets": "Promote Chobble Tickets",
+  "settings.promote_chobble_tickets_hint": "<p>Tick this box to add a small “Powered by Chobble Tickets” link to your emails and, if your public site is on, to its footer.</p><p>Chobble Tickets is free and open source software from Chobble, a Community Interest Company in the UK. Chobble owns no assets, has no investors, and does not track you or make money from your data. Word of mouth is our only advertising. Your link helps more people find a decentralised, affordable alternative to big tech platforms.</p>",
   "settings.change_password": "Change Password",
   "settings.change_password_hint": "Changing your password will log you out of all sessions.",
   "settings.theme": "Site Theme",

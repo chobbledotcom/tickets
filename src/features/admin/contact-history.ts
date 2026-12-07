@@ -1,4 +1,7 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import {
+  defineAdminRoutes,
+  entityTabHandler,
+} from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
@@ -140,7 +143,10 @@ const handleContactHistoryPost: TypedRouteHandler<
   );
 
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/history/:hmac": (request, { hmac }) =>
-    contactHistoryEntityPage.renderTab(request, hmac, ""),
+  "GET /admin/history/:hmac": entityTabHandler(
+    contactHistoryEntityPage,
+    "hmac",
+    "",
+  ),
   "POST /admin/history/:hmac": handleContactHistoryPost,
 });

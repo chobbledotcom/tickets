@@ -26,13 +26,9 @@ import {
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { adminRedirect, notFoundResponse } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { checkedValues } from "#shared/forms/validation.ts";
 import { matchKey } from "#shared/keys.ts";
 import {
   type CalcKind,
@@ -203,34 +199,6 @@ const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
   navRoute: "modifier",
 });
 
-// The list and edit pages load the ledger-projected Modifier. The delete
-// confirmation and every write use the stored ModifierRow.
-const pages = recordPages(modifierRecord, {
-  form: getModifierForm(),
-  renderDelete: adminModifierDeletePage,
-  renderEditError: modifierPage.renderEditError,
-  renderList: modifierPages.listPage,
-  renderNew: modifierPages.newPage,
-  toInput: extractModifierInput,
-  validateValues: modifierValuesError,
-});
-
-const withModifier = withEntityLoader(getModifier);
-
-/** Parse the edit form the way the standard page door does: the schema, then
- * the cross-field value rule, then the record's input. */
-const modifierEditInput = async (
-  form: FormParams,
-): Promise<Result<ModifierInput>> => {
-  const parsed = checkedValues(
-    getModifierForm().validate(form),
-    modifierValuesError,
-  );
-  return parsed.ok
-    ? okResult(await extractModifierInput(parsed.value))
-    : parsed;
-};
-
 /** The running totals the edit form carries, if any, or the error to render. */
 const modifierEditAggregates = (
   form: FormParams,
@@ -244,59 +212,30 @@ const modifierEditAggregates = (
     : errorResult(aggregates.error);
 };
 
-/** Write the edited row through the record, then save the running totals that
- * ride outside its input. */
-const applyModifierEdit = async (
-  id: number,
-  session: AuthSession,
-  form: FormParams,
-  input: ModifierInput,
-  aggregates: ModifierAggregateValues | null,
-): Promise<Response> => {
-  const result = await modifierRecord.update(id, input);
-  if (result.kind === "written") {
-    if (aggregates) await modifierAggregates.update(id, aggregates);
-    return adminRedirect("modifiers", {}, t("modifiers.updated"), true);
-  }
-  return result.kind === "not-found"
-    ? notFoundResponse()
-    : modifierPage.renderEditError(id, session, form, result.message);
-};
+// The list and edit pages load the ledger-projected Modifier. The delete
+// confirmation and every write use the stored ModifierRow.
+const pages = recordPages(modifierRecord, {
+  editPlan: (form) => {
+    const aggregates = modifierEditAggregates(form);
+    if (!aggregates.ok) return { prepare: () => aggregates };
+    return {
+      persist: async (tx, id) => {
+        if (aggregates.value) {
+          await modifierAggregates.update(id, aggregates.value, tx);
+        }
+      },
+    };
+  },
+  form: getModifierForm(),
+  renderDelete: adminModifierDeletePage,
+  renderEditError: modifierPage.renderEditError,
+  renderList: modifierPages.listPage,
+  renderNew: modifierPages.newPage,
+  toInput: extractModifierInput,
+  validateValues: modifierValuesError,
+});
 
-/** The edit POST also saves the running totals, which are not part of the
- * record's input. The record's one write still owns the row and its log. */
-const handleEditPost: TypedRouteHandler<"POST /admin/modifiers/:id/edit"> = (
-  request,
-  { id },
-) =>
-  withAuth(
-    request,
-    formPolicyAt("/admin/modifiers/:id/edit"),
-    async (session, form) => {
-      const modifier = await getModifier(id);
-      if (!modifier) return notFoundResponse();
-      const aggregates = modifierEditAggregates(form);
-      if (!aggregates.ok) {
-        return modifierPage.renderEditError(
-          id,
-          session,
-          form,
-          aggregates.error,
-        );
-      }
-      const parsed = await modifierEditInput(form);
-      if (!parsed.ok) {
-        return modifierPage.renderEditError(id, session, form, parsed.error);
-      }
-      return applyModifierEdit(
-        id,
-        session,
-        form,
-        parsed.value,
-        aggregates.value,
-      );
-    },
-  );
+const withModifier = withEntityLoader(getModifier);
 
 /**
  * Post a manual `writeoff` adjustment so the modifier's projected revenue
@@ -344,13 +283,11 @@ const handleModifierRecalculateGet: TypedRouteHandler<"GET /admin/modifiers/reca
 const handleModifierRecalculatePost: TypedRouteHandler<"POST /admin/modifiers/recalculate/:modifierId"> =
   recalculateRoute(modifierRecalculateHandlers.post)("modifierId");
 
-/** Modifier routes. The edit POST restates the standard key with its own
- * handler. */
+/** Modifier routes. */
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(modifierRecord, pages, modifierPage),
   "GET /admin/modifiers/recalculate/:modifierId": handleModifierRecalculateGet,
   "POST /admin/modifiers/:id/answers": handleAnswerLinks,
-  "POST /admin/modifiers/:id/edit": handleEditPost,
   "POST /admin/modifiers/:id/links": handleScopeLinks,
   "POST /admin/modifiers/:id/revenue": handleRevenueAdjust,
   "POST /admin/modifiers/recalculate/:modifierId":
