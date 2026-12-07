@@ -249,7 +249,7 @@
 
 .attendee-record-rail {
   background: var(--color-bg);
-  border: 1px solid var(--color-bg-secondary);
+  border: 1px solid var(--color-text-secondary);
   border-radius: 8px;
   padding: 1rem;
 }
@@ -284,6 +284,7 @@
 .attendee-record-rail .panel,
 .attendee-record-document .panel {
   background: transparent;
+  border-color: var(--color-text-secondary);
   border-radius: 8px;
 }
 
@@ -293,7 +294,7 @@
 
 .attendee-record-rail .panel-header {
   background: transparent;
-  border-bottom: 1px solid var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-text-secondary);
   padding: 0 0 1rem;
 }
 
@@ -335,7 +336,7 @@
 
 .attendee-record-document .panel-header {
   background: transparent;
-  border-bottom: 1px solid var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-text-secondary);
   padding: 1rem;
 }
 

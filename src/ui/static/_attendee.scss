@@ -178,7 +178,7 @@ body.iframe form {
 }
 
 .contact-summary-stats .kv-row {
-  border: 1px solid var(--color-bg-secondary);
+  border: 1px solid var(--color-text-secondary);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -200,7 +200,7 @@ body.iframe form {
 
 /* Subsections within a panel (e.g. per-channel contact notes) */
 .panel-subsection {
-  border: 1px solid var(--color-bg-secondary);
+  border: 1px solid var(--color-text-secondary);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -243,7 +243,7 @@ body.iframe form {
 }
 
 .contact-notes-block {
-  border: 1px solid var(--color-bg-secondary);
+  border: 1px solid var(--color-text-secondary);
   border-radius: 4px;
   display: flex;
   flex-direction: column;
