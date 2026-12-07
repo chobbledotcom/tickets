@@ -117,6 +117,7 @@ const PATHS = {
   settingsLogisticsRunSheet: "/admin/settings/logistics-run-sheet",
   settingsPaymentProvider: "/admin/settings/payment-provider",
   settingsPaymentProviderRecovery: "/admin/settings/payment-provider-recovery",
+  settingsPublicListingsMode: "/admin/settings/public-listings-mode",
   settingsResetDatabase: "/admin/settings/reset-database",
   settingsShowPublicApi: "/admin/settings/show-public-api",
   settingsSiteFooter: "/admin/settings/site-footer",

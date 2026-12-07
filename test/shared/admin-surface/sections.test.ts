@@ -22,6 +22,7 @@ const SECTION_ORDER = [
   "home",
   "doors",
   "listings",
+  "categories",
   "calendar",
   "servicing",
   "attendees",

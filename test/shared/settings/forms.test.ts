@@ -102,6 +102,14 @@ const EXPECTED_FORM_ROWS = [
     "Dashboard type",
   ),
   multi(
+    "publicListingsMode",
+    "main",
+    "/admin/settings/public-listings-mode",
+    "settings-public-listings-mode",
+    ["publicListingsMode"],
+    "Listings link",
+  ),
+  multi(
     "calendarFeeds",
     "main",
     "/admin/settings/calendar-feeds",

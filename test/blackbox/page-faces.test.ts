@@ -84,6 +84,9 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   // The import page marks its own Import link. It marked only Listings before.
   "/admin/catalog/import":
     "/admin/listings > /admin/catalog/import | sub-nav | import-export",
+  "/admin/categories": "/admin/categories | sub-nav | -",
+  "/admin/categories/new":
+    "/admin/categories > /admin/categories/new | sub-nav | -",
   "/admin/debug": "/admin/settings > /admin/debug | sub-nav | settings",
   "/admin/deliveries":
     "/admin/calendar > /admin/deliveries | sub-nav | logistics",

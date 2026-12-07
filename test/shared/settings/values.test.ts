@@ -39,6 +39,13 @@ const EXPECTED_VALUE_ROWS = [
   ],
   ["dashboard_type", "choice", "listings", ["listings", "groups"], null],
   ["listing_mode", "choice", "text", ["text", "image"], null],
+  [
+    "public_listings_mode",
+    "choice",
+    "default",
+    ["default", "hidden", "categories"],
+    null,
+  ],
   ["theme", "choice", "light", ["light", "dark"], null],
 ];
 /* jscpd:ignore-end */

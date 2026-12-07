@@ -115,6 +115,13 @@
       "evidence": "table.insert and table.update read the input by each column's key at run time"
     }
   ],
+  "src/shared/records/category-fields.ts": [
+    {
+      "path": [{ "name": "CategoryInput" }],
+      "kind": "schema-driven",
+      "evidence": "rowValuesOf in #db/record-table.ts reads each input field by its camelCase column key at run time"
+    }
+  ],
   "src/shared/records/group-body.ts": [
     {
       "path": [{ "name": "UpdateGroupBody" }],
