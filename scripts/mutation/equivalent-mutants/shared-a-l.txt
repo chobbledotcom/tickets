@@ -8,6 +8,8 @@ src/shared/builder-dry-run.ts::CANNED_BODIES.primary_regions.id~10dvhh2  eu-west
 src/shared/builder-dry-run.ts::CANNED_BODIES.replica_regions.id~10dvhh2  eu-west-1→"" audited:0sa17d1 # the region id reaches only the unsent create-request body, and the valibot RegionConfigSchema accepts any string
 
 src/shared/forms/submitted-value.ts::readSubmittedFieldValue~012mra6  ??→|| audited:1g9kpu4 # parseDateString answers null or a valid calendar date, and a valid date is never the empty string
+src/shared/free-reservation.ts::createFreeReservation.dayCount.dayCount~0fy6gm8  1 → 0 audited:11r5csl # bookingsForOrder normalizes either default day count to one, so the stored booking duration is identical
+src/shared/free-reservation.ts::createFreeReservation.result.pricedOrder~1mtrtps  ?? → || audited:11r5csl # ledgerOrder: PricedOrder|null — an object is always truthy, null→fallback either way
 src/features/admin/dashboard.ts::handleAdminLog.entries~1bmdvzm  1 → 2 audited:18dzm9u # The query needs any number above the 200-row display limit only to detect overflow; both limits produce the same truncated flag and the same first 200 displayed rows
 src/shared/bearer.ts::bearerTokenOrNull~0zm5hxk  ?? → || audited:110btoy # the optional regex capture is non-empty because the capture uses +, so only undefined reaches the null fallback
 src/shared/uptime-kuma/socket.ts::KumaSocket.%23changeListeners~0x9mfb4  0 → -1 audited:0r62zcl # the private map's missing set and retained empty set behave identically: once adds to either, while off and emit are no-ops for both

@@ -40,22 +40,19 @@ export interface Forest {
   rootIds: readonly number[];
 }
 
-/** A node in the rendered nav tree — nothing DB-shaped. */
+/** One rendered nav entry shared by the public site-pages nav and admin nav. */
 export interface NavNode {
-  /** on the current node's ancestor chain (incl. the current node). */
+  /** Highlighted. On desktop the next submenu level nests beneath it. */
   active: boolean;
-  children: readonly NavNode[];
   href: string;
-  key: TargetKey;
   label: string;
-  /** false ⇒ render as text, not a link. */
+  /** false ⇒ render as text, not a link (never a dead link). */
   live: boolean;
 }
 
-/** One stacked submenu level: the items of one active-chain page. */
+/** One stacked submenu level: one mobile bar and one desktop nesting step. */
 export interface NavLevel {
-  /** The name of the page whose items this level lists — the mobile bar's
-   * accessible label. */
+  /** The level's accessible name (the mobile bar's aria-label). */
   label: string;
   /** The level's nodes, in edge order. Never empty — an item-less level is
    * omitted from the model entirely (nothing to render). */
@@ -64,8 +61,6 @@ export interface NavLevel {
 
 /** The full view model the templates render. */
 export interface NavModel {
-  /** Which root page to highlight, or null when off-tree. */
-  activeRootId: number | null;
   /** The current PAGE target's own items — what `/page/:slug` lists below its
    * content. Empty for a leaf/off-tree/absent current. */
   currentChildren: readonly NavNode[];

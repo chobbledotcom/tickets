@@ -6,19 +6,16 @@
  * on one side and break the schedule-only run on the other.
  */
 import { t } from "#i18n";
-import type { CredentialCheck } from "#shared/credential-check.ts";
+import type {
+  ConnectionAnswer,
+  CredentialCheck,
+} from "#shared/credential-check.ts";
 import type { SquareConnectionTestResult } from "#shared/square/connection.ts";
 import type {
   StripeConnectionTestResult,
   WebhookEndpointStatus,
 } from "#shared/stripe/endpoints.ts";
 import type { SumupConnectionTestResult } from "#shared/sumup.ts";
-
-/** What the connection-test button shows for one provider. */
-export interface ConnectionAnswer {
-  readonly lines: readonly string[];
-  readonly ok: boolean;
-}
 
 /** The line naming what a configured item carries. */
 const valueLine = (labelKey: string, value: string): string =>

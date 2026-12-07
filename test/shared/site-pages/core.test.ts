@@ -208,16 +208,19 @@ describe("site-pages core", () => {
   });
 
   describe("buildNavModel", () => {
+    const activeRootLabel = (model: ReturnType<typeof buildNavModel>) =>
+      model.rootPageNodes.find((n) => n.active)?.label ?? null;
+
     it("root nodes are the roots in order; off-tree ⇒ no submenus", () => {
       const forest = buildForest([page(2, 1), page(1, 0)], []);
       const model = buildNavModel(forest, new Map(), null);
-      expect(model.rootPageNodes.map((n) => n.key)).toEqual([
-        "page:1",
-        "page:2",
+      expect(model.rootPageNodes.map((n) => n.label)).toEqual([
+        "page-1",
+        "page-2",
       ]);
       expect(model.rootPageNodes.every((n) => !n.active)).toBe(true);
       expect(model.submenuLevels).toEqual([]);
-      expect(model.activeRootId).toBeNull();
+      expect(activeRootLabel(model)).toBeNull();
     });
 
     it("a leaf item resolves from the TargetMap; unresolved leaves drop out", () => {
@@ -228,7 +231,7 @@ describe("site-pages core", () => {
       const targets: TargetMap = new Map([leafTarget("listing", 10)]); // no group:20
       const model = buildNavModel(forest, targets, "page:1");
       const level = model.submenuLevels[0]!.nodes;
-      expect(level.map((n) => n.key)).toEqual(["listing:10"]); // group dropped
+      expect(level.map((n) => n.label)).toEqual(["listing-10"]); // group dropped
       expect(level[0]!.href).toBe("/ticket/listing-10");
       // The level is labelled by the page whose items it lists, and a page
       // current's own items surface as currentChildren (the /page item list).
@@ -250,17 +253,17 @@ describe("site-pages core", () => {
       const targets: TargetMap = new Map([leafTarget("listing", 10)]);
       const model = buildNavModel(forest, targets, "listing:10");
 
-      expect(model.activeRootId).toBe(1);
+      expect(activeRootLabel(model)).toBe("page-1");
       expect(model.submenuLevels).toHaveLength(2);
 
       const level0 = model.submenuLevels[0]!.nodes;
-      const pNode = level0.find((n) => n.key === "page:2");
-      const leafUnderR = level0.find((n) => n.key === "listing:10");
+      const pNode = level0.find((n) => n.label === "page-2");
+      const leafUnderR = level0.find((n) => n.label === "listing-10");
       expect(pNode?.active).toBe(true); // chain continues through P
       expect(leafUnderR?.active).toBe(false); // NOT the chosen occurrence
 
       const level1 = model.submenuLevels[1]!.nodes;
-      const leafUnderP = level1.find((n) => n.key === "listing:10");
+      const leafUnderP = level1.find((n) => n.label === "listing-10");
       expect(leafUnderP?.active).toBe(true); // the chosen occurrence
       // Each level is labelled by its page, root-first.
       expect(model.submenuLevels.map((l) => l.label)).toEqual([
@@ -284,7 +287,7 @@ describe("site-pages core", () => {
         new Map([leafTarget("listing", 7)]),
         "listing:7",
       );
-      expect(model.activeRootId).toBe(2);
+      expect(activeRootLabel(model)).toBe("page-2");
     });
 
     it("equal edge orders tie-break by page id (lower wins)", () => {
@@ -297,33 +300,33 @@ describe("site-pages core", () => {
         new Map([leafTarget("listing", 7)]),
         "listing:7",
       );
-      expect(model.activeRootId).toBe(1); // lower page id breaks the tie
+      expect(activeRootLabel(model)).toBe("page-1"); // lower page id breaks the tie
     });
 
     it("a leaf under a nonexistent page id is off-tree", () => {
       // An edge whose page_id has no page row (defensive) is skipped.
       const forest = buildForest([page(1)], [edge(2, "listing", 5, 0)]);
       const model = buildNavModel(forest, new Map(), "listing:5");
-      expect(model.activeRootId).toBeNull();
+      expect(activeRootLabel(model)).toBeNull();
     });
 
     it("visiting a root page shows its own children (N7), none active", () => {
       const forest = buildForest([page(1), page(2)], [edge(1, "page", 2, 0)]);
       const model = buildNavModel(forest, new Map(), "page:1");
-      expect(model.activeRootId).toBe(1);
-      expect(model.rootPageNodes.find((n) => n.key === "page:1")?.active).toBe(
-        true,
-      );
+      expect(activeRootLabel(model)).toBe("page-1");
+      expect(
+        model.rootPageNodes.find((n) => n.label === "page-1")?.active,
+      ).toBe(true);
       // One level (page 1's own items): the child page 2, not active.
       expect(model.submenuLevels).toHaveLength(1);
       const level = model.submenuLevels[0]!.nodes;
-      expect(level[0]!.key).toBe("page:2");
+      expect(level[0]!.label).toBe("page-2");
       expect(level[0]!.active).toBe(false);
       // Page nodes are always live (both the root row and the nested node).
       expect(model.rootPageNodes[0]!.live).toBe(true);
       expect(level[0]!.live).toBe(true);
       // The current page's items double as its rendered children list.
-      expect(model.currentChildren.map((n) => n.key)).toEqual(["page:2"]);
+      expect(model.currentChildren.map((n) => n.label)).toEqual(["page-2"]);
     });
 
     it("a page item pointing at a missing page is dropped", () => {
@@ -339,7 +342,7 @@ describe("site-pages core", () => {
       // an item-less level — the templates render exactly what they receive.
       const forest = buildForest([page(1)], []);
       const model = buildNavModel(forest, new Map(), "page:1");
-      expect(model.activeRootId).toBe(1);
+      expect(activeRootLabel(model)).toBe("page-1");
       expect(model.submenuLevels).toEqual([]);
       expect(model.currentChildren).toEqual([]);
     });
@@ -347,7 +350,7 @@ describe("site-pages core", () => {
     it("a current page id that doesn't exist is off-tree", () => {
       const forest = buildForest([page(1)], []);
       const model = buildNavModel(forest, new Map(), "page:999");
-      expect(model.activeRootId).toBeNull();
+      expect(activeRootLabel(model)).toBeNull();
       expect(model.submenuLevels).toEqual([]);
     });
 
@@ -356,14 +359,14 @@ describe("site-pages core", () => {
       // type) — so no page is its parent and there's no contextual chain.
       const forest = buildForest([page(1)], [edge(1, "group", 5, 0)]);
       const model = buildNavModel(forest, new Map(), "listing:5");
-      expect(model.activeRootId).toBeNull();
+      expect(activeRootLabel(model)).toBeNull();
       expect(model.submenuLevels).toEqual([]);
     });
 
     it("a root page with id 0 is a valid active root (not coerced to null)", () => {
       const forest = buildForest([page(0)], []);
       const model = buildNavModel(forest, new Map(), "page:0");
-      expect(model.activeRootId).toBe(0);
+      expect(activeRootLabel(model)).toBe("page-0");
     });
 
     it("a leaf whose parent page has id 0 anchors to it (not null)", () => {
@@ -373,7 +376,7 @@ describe("site-pages core", () => {
         new Map([leafTarget("listing", 5)]),
         "listing:5",
       );
-      expect(model.activeRootId).toBe(0);
+      expect(activeRootLabel(model)).toBe("page-0");
     });
 
     it("active flags equal chain membership exactly, across every node", () => {
@@ -392,17 +395,17 @@ describe("site-pages core", () => {
       );
       const model = buildNavModel(forest, new Map(), "page:3");
       for (const root of model.rootPageNodes) {
-        expect(root.active, root.key).toBe(root.key === "page:1");
+        expect(root.active, root.label).toBe(root.label === "page-1");
       }
-      const chainKeyByLevel = ["page:2", "page:3"];
+      const chainLabelByLevel = ["page-2", "page-3"];
       expect(model.submenuLevels.map((l) => l.label)).toEqual([
         "page-1",
         "page-2",
       ]);
       model.submenuLevels.forEach((level, i) => {
         for (const node of level.nodes) {
-          expect(node.active, `${node.key} at level ${i}`).toBe(
-            node.key === chainKeyByLevel[i],
+          expect(node.active, `${node.label} at level ${i}`).toBe(
+            node.label === chainLabelByLevel[i],
           );
         }
       });
@@ -417,7 +420,7 @@ describe("site-pages core", () => {
         new Map([leafTarget("listing", 7)]),
         "listing:7",
       );
-      expect(model.activeRootId).toBeNull();
+      expect(activeRootLabel(model)).toBeNull();
       expect(model.submenuLevels).toEqual([]);
     });
   });

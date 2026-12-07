@@ -6,7 +6,11 @@ import { bookingError } from "#booking/form.ts";
 import type { TicketListing } from "#booking/model.ts";
 import { quantityFieldName } from "#booking/tree.ts";
 import type { AddOnOption } from "#db/modifier-resolve.ts";
-import type { LineTextAnswer, TextAnswer } from "#db/question-types.ts";
+import type {
+  LineTextAnswer,
+  ListingAnswerMaps,
+  TextAnswer,
+} from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { filter, map } from "#fp";
 import { errorRedirect, htmlResponse } from "#routes/response.ts";
@@ -71,14 +75,6 @@ const answeredQuestionPairs = (
         question.answers.some((a) => a.active),
     )
     .map((question, index) => [question.id, info.answerIds[index]!] as const);
-
-/** Both per-listing maps a submission's answers reduce to, each keyed by
- * `String(listingId)`, and the answers for each line, each with its slot. */
-export type ListingAnswerMaps = {
-  answerIds: Record<string, number[]>;
-  lineTextAnswers: LineTextAnswer[];
-  textAnswers: Record<string, TextAnswer[]>;
-};
 
 /** Files a submission's chosen answer ids and free-text answers under every
  * selected listing their question applies to — the one place both per-listing

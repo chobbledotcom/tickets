@@ -26,7 +26,7 @@ import { redirect } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { createdBookingEntries } from "#shared/booking.ts";
+import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   applyDemoOverrides,
