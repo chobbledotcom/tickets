@@ -14,7 +14,7 @@ import {
   setButtonBusy,
   UnreadableAnswerError,
 } from "#src/ui/client/dom.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { stubFetch, stubJsonPostFetch } from "#test-utils/fetch-stub.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
 describe("client dom helpers", () => {
@@ -68,16 +68,12 @@ describe("client dom helpers", () => {
   });
 
   it("postJson posts the body with the CSRF header and reads the JSON answer", async () => {
-    using _fetch = stubFetch((url, init) => {
-      expect(url).toBe("/admin/scan");
-      expect(init?.method).toBe("POST");
-      expect(init?.headers).toEqual({
-        "content-type": "application/json",
-        "x-csrf-token": "csrf-token",
-      });
-      expect(JSON.parse(String(init?.body))).toEqual({ token: "abc" });
-      return Response.json({ status: "checked_in" });
-    });
+    using _fetch = stubJsonPostFetch(
+      "/admin/scan",
+      "csrf-token",
+      { token: "abc" },
+      { status: "checked_in" },
+    );
 
     expect(
       await postJson("/admin/scan", "csrf-token", { token: "abc" }),

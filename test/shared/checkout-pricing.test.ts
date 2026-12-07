@@ -4,23 +4,9 @@ import {
   priceCheckout,
   ticketPaymentBreakdown,
 } from "#shared/checkout-pricing.ts";
-import type {
-  CheckoutIntent,
-  CheckoutItem,
-  ModifierSpec,
-} from "#shared/payments.ts";
+import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
-
-const modifier = (overrides: Partial<ModifierSpec> = {}): ModifierSpec => ({
-  id: 1,
-  kind: "fixed",
-  listingIds: null,
-  name: "Add-on",
-  quantity: 1,
-  trigger: "automatic",
-  value: 500,
-  ...overrides,
-});
+import { item, modifier } from "./checkout-pricing/fixtures.ts";
 
 /** Build a CheckoutIntent around the given items (and optional overrides). */
 const intentWith = (
@@ -34,15 +20,6 @@ const intentWith = (
   name: "Buyer",
   phone: "",
   special_instructions: "",
-  ...overrides,
-});
-
-const item = (overrides: Partial<CheckoutItem> = {}): CheckoutItem => ({
-  listingId: 1,
-  name: "General",
-  quantity: 1,
-  slug: "general",
-  unitPrice: 1000,
   ...overrides,
 });
 

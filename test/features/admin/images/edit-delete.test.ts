@@ -12,6 +12,7 @@ import {
   adminGet,
   expectImageName,
   expectImageSaved,
+  expectStorageFilesDeleted,
   formRequest,
   imageBesideListingAndGroup,
   imageNamesForItem,
@@ -365,12 +366,10 @@ describeWithEnv(
             "Image deleted",
             true,
           )(deleted);
-          expect(fetchCalls.some((url) => url.includes("discard.webp"))).toBe(
-            true,
-          );
-          expect(
-            fetchCalls.some((url) => url.includes("discard-thumb.webp")),
-          ).toBe(true);
+          expectStorageFilesDeleted(fetchCalls, [
+            "discard.webp",
+            "discard-thumb.webp",
+          ]);
         });
         expect(await records.images.find(image.id)).toBeNull();
         assertArrayIncludes(await activityMessages(), [

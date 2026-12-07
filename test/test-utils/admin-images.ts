@@ -251,6 +251,16 @@ export type ApiImageRow = {
   url: string;
 };
 
+/** Assert every named file received a storage delete request. */
+export const expectStorageFilesDeleted = (
+  fetchCalls: readonly string[],
+  filenames: readonly string[],
+): void => {
+  for (const filename of filenames) {
+    expect(fetchCalls.some((url) => url.includes(filename))).toBe(true);
+  }
+};
+
 /** The create body that uploads a real PNG under `name`. */
 export const imageUploadBody = async (
   name: string,

@@ -10,7 +10,10 @@ import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
 import { listingDeleteError } from "#shared/listings-actions.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
-import { mergePair, submitMerge } from "#test-utils/attendees/merge.ts";
+import {
+  mergePair,
+  submitTakeSourceMerge,
+} from "#test-utils/attendees/merge.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookingIdOf,
@@ -127,11 +130,13 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
       sameListing: true,
     });
     await givePlan(target.id, "sub_target", MONTHLY);
-    const { response } = await submitMerge(target.id, sourceToken, {
-      [`booking${listing1.id}:null:0:0`]: "take_source",
-    });
-    expect(response.status).toBe(302);
-    expectFlash(response, expect.stringContaining(LIVE_REFUSAL), false);
+    await submitTakeSourceMerge(
+      target.id,
+      sourceToken,
+      listing1.id,
+      LIVE_REFUSAL,
+      false,
+    );
     expect(
       await statusOf({ attendeeId: target.id, listingId: listing1.id }),
     ).toBe("trialing");
