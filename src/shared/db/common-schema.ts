@@ -1,4 +1,4 @@
-import { execute } from "#db/client.ts";
+import { execute, type TxScope } from "#db/client.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { type Changes, type ColumnName, rowsWith, update } from "#db/write.ts";
@@ -24,7 +24,11 @@ export type AggregateRecalculation<F extends string> = Record<
  * the rows they count. */
 export type AggregateRepairs<F extends string> = {
   reset: (entityId: number, fields: readonly F[]) => Promise<void>;
-  update: (entityId: number, values: AggregateValues<F>) => Promise<void>;
+  update: (
+    entityId: number,
+    values: AggregateValues<F>,
+    tx?: TxScope,
+  ) => Promise<void>;
 };
 
 /**
@@ -45,12 +49,12 @@ export const aggregateRepairs = <
   const write = async (
     entityId: number,
     changes: Readonly<Record<string, number | SqlStatement>>,
+    tx?: TxScope,
   ): Promise<void> => {
-    await execute(
-      update(table, changes as Changes<Name>).where(
-        rowsWith(table, "id" as ColumnName<Name>, entityId),
-      ),
+    const stmt = update(table, changes as Changes<Name>).where(
+      rowsWith(table, "id" as ColumnName<Name>, entityId),
     );
+    await (tx ? tx.execute(stmt) : execute(stmt));
   };
   return {
     reset: async (entityId, fields) => {
@@ -60,6 +64,6 @@ export const aggregateRepairs = <
         Object.fromEntries(fields.map((field) => [field, recount[field]])),
       );
     },
-    update: (entityId, values) => write(entityId, values),
+    update: (entityId, values, tx) => write(entityId, values, tx),
   };
 };

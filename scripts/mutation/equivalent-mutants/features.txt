@@ -128,11 +128,8 @@ src/features/public/order.ts::loadOrderPools.widestSpanDays~1j2oze7  1 → 0 aud
 src/features/public/order.ts::bookingUrlFor.chosen.kind~17n3p4g   → "mutated" audited:1jdhljg # a selection key is always built as kind:id by listingOptionKey/packageOptionKey, so the kind is never missing
 src/features/public/order.ts::bookingUrlFor.chosen.rawId~1xqr8m1   → "mutated" audited:1jdhljg # the same key always carries its id, so the id half is never missing
 
-# Listing form (listings-form.ts) — a redundant day-price row the parser drops,
-# and a result that is null or an object, so both fallbacks agree.
+# Listing form (listings-form.ts) — a redundant day-price row the parser drops.
 src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:0dn9b7z # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
-src/features/admin/listings-form.ts::buildCreateListingResource.create~1t2nxlh  ?? → || audited:0dn9b7z # writtenResult returns null or a result object, and every object is truthy
-src/features/admin/listings-form.ts::buildUpdateListingResource.update~17jwr6r  ?? → || audited:0dn9b7z # writtenResult returns null or a result object, and every object is truthy
 src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
 src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
 src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string

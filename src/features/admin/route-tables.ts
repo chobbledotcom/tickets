@@ -70,8 +70,7 @@ export const entityTabRoutes = <Pattern extends string>(
   } as EntityTabRoutes<Pattern>;
 };
 
-/** The handler bundle a record's pages build. A record page config names
- * the ones it replaces by these keys. */
+/** The handler bundle a record's pages build. */
 export interface CrudHandlers {
   createPost: RequestRoute;
   deleteGet: IdRouteHandler;
