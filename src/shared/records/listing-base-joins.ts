@@ -20,7 +20,7 @@ export type PreparedListingBaseJoins = {
 };
 
 /** Extra checks that a caller with child edges adds to the same write. */
-export type ListingJoinOptions = {
+type ListingJoinOptions = {
   /** Whether the write's child edges exist, so the group judge can see them. */
   childEdgesPresent?: boolean | undefined;
   /** A package check that runs after the day-count prices land. */
@@ -29,12 +29,11 @@ export type ListingJoinOptions = {
 
 export const prepareListingBaseJoins = (
   input: ListingInput,
-): PreparedListingBaseJoins => {
-  const groupIds = input.groupIds;
-  const dayPrices = input.dayPrices;
-  const attributeOptionIds = input.attributeOptionIds;
-  return { attributeOptionIds, dayPrices, groupIds };
-};
+): PreparedListingBaseJoins => ({
+  attributeOptionIds: input.attributeOptionIds,
+  dayPrices: input.dayPrices,
+  groupIds: input.groupIds,
+});
 
 export const persistListingBaseJoins = async (
   tx: TxScope,

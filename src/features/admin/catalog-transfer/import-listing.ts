@@ -6,7 +6,6 @@ import type {
   ListingData,
 } from "#shared/catalog-transfer/schema.ts";
 import type { GroupInput } from "#shared/records/group-fields.ts";
-import { completeGroupInput } from "#shared/records/group-input.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -168,17 +167,16 @@ export const groupDataToInput = (
   data: GroupData,
   slug: string,
   slugIndex: BlindIndex,
-): GroupInput =>
-  completeGroupInput({
-    description: data.description,
-    hidden: data.hidden,
-    hidePackageListings: data.hidePackageListings,
-    isPackage: data.isPackage,
-    maxAttendees: data.maxAttendees,
-    name: data.name,
-    scanChecksInAllListings: data.scanChecksInAllListings,
-    showHiddenListings: data.showHiddenListings,
-    slug,
-    slugIndex,
-    termsAndConditions: data.termsAndConditions,
-  });
+): GroupInput => ({
+  description: data.description,
+  hidden: data.hidden,
+  hidePackageListings: data.hidePackageListings,
+  isPackage: data.isPackage,
+  maxAttendees: data.maxAttendees,
+  name: data.name,
+  scanChecksInAllListings: data.scanChecksInAllListings,
+  showHiddenListings: data.showHiddenListings,
+  slug,
+  slugIndex,
+  termsAndConditions: data.termsAndConditions,
+});
