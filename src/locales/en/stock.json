@@ -39,6 +39,5 @@
   "stock.location.error.child_rank": "A location inside this one is the same kind or bigger. Change that location first.",
   "stock.location.error.path_taken": "Another location already has this code in the same place. Choose a different code.",
   "stock.location.error.stale": "This location changed after you opened it. Open it again, then make your changes.",
-  "stock.location.error.notFound": "This location no longer exists.",
   "stock.location.error.not_empty": "This location still has locations inside it. Move or delete them first."
 }
