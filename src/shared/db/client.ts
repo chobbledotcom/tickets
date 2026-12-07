@@ -312,7 +312,10 @@ const runWriteTransactionOnce = async <T>(
 const writeQueue: { tail: Promise<unknown> } = { tail: Promise.resolve() };
 
 const queueWrite = <T>(work: () => Promise<T>): Promise<T> => {
-  const run = writeQueue.tail.then(work, work);
+  const run = (async () => {
+    await writeQueue.tail.catch(() => undefined);
+    return await work();
+  })();
   writeQueue.tail = run;
   return run;
 };
