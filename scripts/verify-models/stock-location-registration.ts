@@ -12,6 +12,10 @@ const model = {
   controls: [
     ["a stale command that clears quarantine", "step", "staleReopenData"],
     ["a second delete that fails", "step", "failedSecondDeleteData"],
+    ["a location that retires with a child", "step", "retiredWithChildData"],
+    ["a retired location that takes a child", "step", "childOfRetiredData"],
+    ["a retired location that opens again", "step", "reopenedRetiredData"],
+    ["a delete of a location in use", "step", "deletedInUseData"],
   ],
   data: "stockLocationCommandData",
   module: "StockLocationCommands",

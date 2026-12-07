@@ -1,105 +1,169 @@
 -------------------------- MODULE StockLocationCommands --------------------------
-\* Two operators send commands for one stock location, such as a bin.
-\* An operator reads Full to open the bin again. The other operator puts it
-\* in quarantine first. The old command must not clear the quarantine.
-\* Two delete requests can also read a retired bin before the first deletes it.
-\* The second must get not found, not a server error.
+\* A stock location is one place that holds stock, such as a site or a bin.
+\* A location can hold other locations. The model calls each of them a child.
+\* A location has a status: In use (active), Full, In quarantine, Under
+\* maintenance, or Retired. It also has a revision. The revision is a number
+\* that each change of the row increases by one. An operator sends a command
+\* with the revision that the page showed. A command is a status event, a
+\* save of the form, or a delete.
+\*
+\* The bad outcomes are these:
+\* - An old page changes a location that another operator changed first. For
+\*   example, an operator reads a Full bin to open it again. Another operator
+\*   puts the bin in quarantine. The old command must not clear the quarantine.
+\* - A status moves in a way that the table of moves does not permit.
+\* - A retired location holds a child, or leaves Retired.
+\* - A delete removes a location that is not retired.
+\* - A command for a deleted location writes, or gives a server error.
+\*
+\* == defines a named rule, not an assignment. A prime names the value after a
+\* step. The checker explores every permitted order of steps, not one workflow.
 EXTENDS Apalache, Integers, StockLocationCommandsData
 
-\* scripts/verify-models/stock-location-commands.ts runs the production
-\* commands against the production schema. Each fact records a verdict and
-\* two stored reads. Zero is a missing revision, not a value in the database.
-\* A step selects an observed command for the current row. It does not check
-\* that a command is safe before it applies the fact.
-\* The domain is one empty bin and the example revisions 2 through 4.
-\* The steps assume that the write transaction serializes its work. They do
-\* not prove the database lock, the HTTP response, or the state of the page.
+\* scripts/verify-models/stock-location-commands.ts supplies CommandFacts. It
+\* runs the production commands on the production schema:
+\* transitionStockLocation and deleteStockLocation for a status event and a
+\* delete, and stockLocationWrites for a save and for a child that arrives.
+\* All live in src/shared/db/stock/locations.ts.
+\* Observed: each fact holds the verdict of one command, and the status, the
+\* revision, and the presence of a child that the database held before and
+\* after it. Absent and revision zero denote a row that does not exist. A
+\* request revision of zero denotes a command that carries no revision.
+\* Expected: the rules below. They read no production table or guard.
+\* Assumed: one write transaction completes before the next one starts.
+\* The facts cover each status with and without a child, each command with
+\* the current revision and with an old one, and each command after a delete.
+\* A save in the facts changes no field. The model does not prove the
+\* database lock, the HTTP response, the page, or the paths of the tree.
 VARIABLES
-  \* The stored status, or absent after the row is deleted.
+  \* The stored status of the location, or absent after a delete.
   \* @type: Str;
   status,
-  \* The stored revision, which increases for each status change.
-  \* @type: Int;
-  revision,
-  \* The revision the operator read for Open again, or zero before the read.
-  \* @type: Int;
-  seenRevision,
-  \* The number of delete requests that read the row but did not yet write.
-  \* @type: Int;
-  pendingDeletes,
-  \* The model keeps FALSE after the first unsafe observed result.
+  \* TRUE while the location holds one child or more.
+  \* @type: Bool;
+  hasChild,
+  \* Model evidence, not stored data. It stays FALSE after one unsafe fact.
   \* @type: Bool;
   safeSoFar
 
+Statuses == {"active", "full", "quarantine", "maintenance", "retired"}
+Events == {"mark_full", "reopen", "quarantine", "start_maintenance", "retire"}
+\* The commands that carry the revision of the page.
+RevisionActions == Events \union {"save"}
+
 \* \in checks membership. /\ connects conditions that must all hold.
 TypeOK ==
-  /\ status \in {"full", "quarantine", "active", "retired", "absent"}
-  /\ revision \in {0, 2, 3, 4}
-  /\ (status = "full" => revision = 2)
-  /\ (status = "absent") = (revision = 0)
-  /\ seenRevision \in {0, 2}
-  /\ pendingDeletes \in 0..2
+  /\ status \in Statuses \union {"absent"}
+  /\ hasChild \in BOOLEAN
   /\ safeSoFar \in BOOLEAN
 
-\* These rules do not read the production guards as their expected result.
+\* Each permitted move as source status, event, and target status. This table
+\* is the expectation of the model. It is not read from the production table.
+\* Retired is the source of no move.
+\* @type: Set(<<Str, Str, Str>>);
+Moves == {
+  <<"active", "mark_full", "full">>,
+  <<"active", "quarantine", "quarantine">>,
+  <<"active", "start_maintenance", "maintenance">>,
+  <<"active", "retire", "retired">>,
+  <<"full", "reopen", "active">>,
+  <<"full", "quarantine", "quarantine">>,
+  <<"full", "start_maintenance", "maintenance">>,
+  <<"quarantine", "reopen", "active">>,
+  <<"quarantine", "start_maintenance", "maintenance">>,
+  <<"quarantine", "retire", "retired">>,
+  <<"maintenance", "reopen", "active">>,
+  <<"maintenance", "quarantine", "quarantine">>,
+  <<"maintenance", "retire", "retired">>
+}
+
+\* \E means that one value or more satisfies the condition.
+\* @type: (Str, Str) => Bool;
+Permitted(from, event) == \E to \in Statuses: <<from, event, to>> \in Moves
+
+\* The verdict that each command must get. The order is the order of the
+\* refusals: a missing row first, then an old revision, then the rule of the
+\* command. A save of a missing row is stale, because its page is old.
+\* @type: ($commandFactsFact) => Str;
+ExpectedOutcome(fact) ==
+  IF fact.beforeStatus = "absent"
+  THEN (IF fact.action = "save" THEN "stale" ELSE "not-found")
+  ELSE IF fact.action \in RevisionActions /\
+          fact.requestRevision /= fact.beforeRevision
+  THEN "stale"
+  ELSE IF fact.action \in Events /\ ~Permitted(fact.beforeStatus, fact.action)
+  THEN "refused"
+  ELSE IF fact.action = "retire" /\ fact.beforeChild
+  THEN "not_empty"
+  ELSE IF fact.action = "delete" /\ fact.beforeStatus /= "retired"
+  THEN "not_retired"
+  ELSE IF fact.action \in {"add_child", "move_in"} /\
+          fact.beforeStatus = "retired"
+  THEN "parent_closed"
+  ELSE "written"
+
+\* What a written command must leave in the database.
 \* => means that the left condition requires the right condition.
 \* @type: ($commandFactsFact) => Bool;
+WrittenEffect(fact) ==
+  /\ (fact.action \in RevisionActions =>
+      /\ fact.afterRevision = fact.beforeRevision + 1
+      /\ fact.afterChild = fact.beforeChild)
+  /\ (fact.action \in Events =>
+      <<fact.beforeStatus, fact.action, fact.afterStatus>> \in Moves)
+  /\ (fact.action = "delete" =>
+      /\ fact.afterStatus = "absent"
+      /\ fact.afterRevision = 0
+      /\ ~fact.afterChild)
+  /\ (fact.action \notin Events \union {"delete"} =>
+      fact.afterStatus = fact.beforeStatus)
+  /\ (fact.action \in {"add_child", "move_in", "remove_child"} =>
+      /\ fact.afterRevision = fact.beforeRevision
+      /\ fact.afterChild = (fact.action /= "remove_child"))
+
+\* A fact is safe when its verdict is the expected one, and a refused command
+\* leaves the three stored values as they were.
+\* @type: ($commandFactsFact) => Bool;
 SafeCommand(fact) ==
-  /\ (fact.beforeStatus = "absent" => fact.outcome = "not-found")
-  /\ (fact.action /= "delete" /\ fact.beforeStatus /= "absent" /\
-      fact.requestRevision /= fact.beforeRevision => fact.outcome = "stale")
+  /\ fact.outcome = ExpectedOutcome(fact)
+  /\ (fact.outcome = "written" => WrittenEffect(fact))
   /\ (fact.outcome /= "written" =>
       /\ fact.afterStatus = fact.beforeStatus
-      /\ fact.afterRevision = fact.beforeRevision)
-  /\ (fact.outcome = "written" =>
-      IF fact.action = "delete"
-      THEN fact.beforeStatus = "retired" /\ fact.afterStatus = "absent"
-      ELSE fact.afterRevision = fact.beforeRevision + 1)
+      /\ fact.afterRevision = fact.beforeRevision
+      /\ fact.afterChild = fact.beforeChild)
 
-\* Start when the first operation marks a new bin Full, before either read.
+\* Start at a new location: In use, with no child.
 Init ==
-  /\ status := "full"
-  /\ revision := 2
-  /\ seenRevision := 0
-  /\ pendingDeletes := 0
+  /\ status := "active"
+  /\ hasChild := FALSE
   /\ safeSoFar := TRUE
 
-\* A prime names the value after a step. UNCHANGED keeps the listed values.
-ReadForReopen ==
-  /\ status = "full"
-  /\ seenRevision = 0
-  /\ seenRevision' := revision
-  /\ UNCHANGED <<status, revision, pendingDeletes, safeSoFar>>
-
-\* Both requests can read the retired bin before either delete writes.
-ReadForDelete ==
-  /\ status = "retired"
-  /\ pendingDeletes < 2
-  /\ pendingDeletes' := pendingDeletes + 1
-  /\ UNCHANGED <<status, revision, seenRevision, safeSoFar>>
-
-\* \E selects any matching observation, not just the first. The request
-\* revision for Open again comes from the earlier read, not the live row.
+\* Any operator sends any command. The step selects one observed fact for the
+\* current status and child state, not only the first. It selects the fact
+\* by its place in the list, which keeps the work of the checker small.
+\* Facts with an old
+\* request revision are in the choice, so an old page can send at any time.
+\* The step applies the fact without a check that the fact is safe.
 ApplyCommand ==
-  \E fact \in CommandFacts:
+  \E index \in CommandFactsIndices:
+    LET fact == CommandFactsAt(index) IN
     /\ fact.beforeStatus = status
-    /\ fact.beforeRevision = revision
-    /\ (fact.action = "reopen" => fact.requestRevision = seenRevision)
-    /\ (fact.action = "delete" => pendingDeletes > 0)
+    /\ fact.beforeChild = hasChild
     /\ status' := fact.afterStatus
-    /\ revision' := fact.afterRevision
-    /\ seenRevision' := (IF fact.action = "reopen" THEN 0 ELSE seenRevision)
-    /\ pendingDeletes' := (IF fact.action = "delete" THEN pendingDeletes - 1 ELSE pendingDeletes)
+    /\ hasChild' := fact.afterChild
     /\ safeSoFar' := (safeSoFar /\ SafeCommand(fact))
 
-\* The checker first checks Init, then one step from any state in Safety.
-\* This proves the law for finite sequences of these example observations.
-Safety == TypeOK /\ safeSoFar
+\* The law of the tree, over the current state: a retired or deleted location
+\* holds no child. No fact states it. The moves must keep it.
+NoChildWhenClosed == status \in {"retired", "absent"} => ~hasChild
+
+\* The checker first checks Init. Then it takes one step from each state that
+\* satisfies Safety, not only from the states that Init reaches. Together the
+\* two checks cover every finite order of the observed commands.
+Safety == TypeOK /\ safeSoFar /\ NoChildWhenClosed
 
 \* The last choice permits a step with no change. The model makes no claim
 \* about how soon an operator sends a command or a request completes.
-Next ==
-  ReadForReopen \/ ReadForDelete \/ ApplyCommand \/
-  UNCHANGED <<status, revision, seenRevision, pendingDeletes, safeSoFar>>
+Next == ApplyCommand \/ UNCHANGED <<status, hasChild, safeSoFar>>
 
 =================================================================================
