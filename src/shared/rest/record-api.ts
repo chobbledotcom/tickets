@@ -19,17 +19,18 @@ import {
   adminApiIdParam,
   adminApiServes,
 } from "#shared/admin-api-resources.ts";
-import { snakeCaseKeys } from "#shared/column-names.ts";
+import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import type {
   CrudApiHandlers,
   CrudChildHandlers,
   CrudSideEffect,
   HydratedRows,
+  SideEffectCall,
   WriteBody,
   WriteMapper,
 } from "#shared/rest/crud-api-types.ts";
 import {
-  parseAndValidate,
+  answerParsed,
   parseApiBody,
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
@@ -51,18 +52,18 @@ import {
   type WriteVerdict,
 } from "#shared/rest/record.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import type { AsyncResult, Result } from "#shared/result.ts";
+import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
 import type { AdminLevel, AdminSession } from "#types";
 
-/** The five standard routes a record's JSON surface serves. An override
- * replaces the generated handler for that verb. */
-export type RecordApiOverrides = {
-  create?: RouteHandlerFn;
-  delete?: RouteHandlerFn;
-  get?: RouteHandlerFn;
-  list?: RouteHandlerFn;
-  update?: RouteHandlerFn;
-};
+type RecordSideEffectCall<
+  Entry extends AdminApiResource,
+  Shape extends RecordShape,
+> = SideEffectCall<
+  InputOf<Shape>,
+  FullRowOf<Shape>,
+  WriteBody<Entry["createBodySchema"]>,
+  WriteBody<Entry["updateBodySchema"]>
+>;
 
 export type RecordApiConfig<
   Entry extends AdminApiResource,
@@ -83,20 +84,18 @@ export type RecordApiConfig<
   /** A side effect run around the row write: its `validate` runs before the
    * write, its `persist` inside it. */
   sideEffect?: CrudSideEffect<
-    InputOf<Shape>,
-    FullRowOf<Shape>,
     Prepared,
-    StateOf<Shape>
+    StateOf<Shape>,
+    RecordSideEffectCall<Entry, Shape>
   >;
   hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
   hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
   listExtras?: (session: AdminSession) => Record<string, unknown>;
-  stripKeys?: string[];
+  stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
   projectResponse?: (
-    row: Record<string, unknown>,
+    row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
     session: AdminSession,
   ) => Record<string, unknown>;
-  overrides?: RecordApiOverrides;
 };
 
 /** A JSON policy from one surface audience: an API key or a cookie session,
@@ -120,10 +119,13 @@ export const recordJsonDeletePolicy = (
 
 /** The row as the JSON API sends it: under its column names, without the
  *  keys that the resource keeps private. */
-const stripRow = (row: object, keys: string[]): Record<string, unknown> => {
+const stripRow = <Row extends object>(
+  row: Row,
+  keys: readonly string[],
+): SnakeCased<Row> & Record<string, unknown> => {
   const stripped: Record<string, unknown> = snakeCaseKeys(row);
   for (const key of keys) delete stripped[key];
-  return stripped;
+  return stripped as SnakeCased<Row> & Record<string, unknown>;
 };
 
 /** The records a resource declares for one kind of route, keyed the way the
@@ -149,24 +151,6 @@ const addChildRoutes = (
   routes[`PUT ${base}/:${child.idParam}`] = childApi.update;
   routes[`DELETE ${base}/:${child.idParam}`] = childApi.delete;
 };
-
-/** The five standard JSON handlers, keyed the way the route table expects. */
-type ApiHandlerSet = {
-  create: RouteHandlerFn;
-  delete: RouteHandlerFn;
-  get: RouteHandlerFn;
-  list: RouteHandlerFn;
-  update: RouteHandlerFn;
-};
-
-/** Build one API handler set from its five handlers. */
-export const apiHandlerSet = (
-  create: RouteHandlerFn,
-  remove: RouteHandlerFn,
-  get: RouteHandlerFn,
-  list: RouteHandlerFn,
-  update: RouteHandlerFn,
-): ApiHandlerSet => ({ create, delete: remove, get, list, update });
 
 /** The API lists full rows: a record whose page list reads a narrower summary
  *  gives the API its full read. The record also names its display-name
@@ -262,52 +246,42 @@ export const recordApi = <
       status,
     );
 
-  /** One submitted JSON body and the row it updates, or null on create. */
-  type SubmittedRow = {
-    body: Record<string, unknown>;
-    existing: FullRowOf<Shape> | null;
-  };
-
   /** The per-call plan a record write runs: the side effect's validation
    * before the row statement and its write inside the transaction. */
-  const writePlan = ({
-    body,
-    existing,
-  }: SubmittedRow): WritePlan<Prepared, StateOf<Shape>> | undefined =>
+  const writePlan = (
+    makeCall: (input: InputOf<Shape>) => RecordSideEffectCall<Entry, Shape>,
+  ):
+    | WritePlan<Prepared, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
+    | undefined =>
     config.sideEffect
       ? {
           persist: (tx, id, value, state) =>
             config.sideEffect!.persist(tx, id, value, state),
-          prepare: (input) =>
-            config.sideEffect!.validate(
-              input as InputOf<Shape>,
-              body,
-              existing,
-            ) as Promise<{ error: string } | { value: Prepared }>,
+          prepare: (input) => config.sideEffect!.validate(makeCall(input)),
         }
       : undefined;
 
-  /** The write input of one body: the schema validates the raw body, then the
-   *  record's mapper produces the input. An entry with no schema keeps the
-   *  body as sent. */
-  const inputOf = (
-    schema: AdminApiResource["createBodySchema"],
+  /** Parse one write body with its schema, then map it to the record's input.
+   *  An entry with no schema keeps the body as sent. */
+  const parseWrite = async <
+    Key extends "createBodySchema" | "updateBodySchema",
+  >(
+    key: Key,
     body: Record<string, unknown>,
-    toInput: (parsed: unknown) => AsyncResult<InputOf<Shape>>,
-  ): AsyncResult<InputOf<Shape>> => {
-    const parsed: Result<unknown> =
+    toInput: (parsed: WriteBody<Entry[Key]>) => AsyncResult<InputOf<Shape>>,
+  ): Promise<
+    Result<{ body: WriteBody<Entry[Key]>; input: InputOf<Shape> }>
+  > => {
+    const schema = entry[key];
+    const parsed =
       schema === undefined
-        ? { ok: true, value: body }
-        : parseApiBody(schema, body);
-    return parsed.ok ? toInput(parsed.value) : parsed;
-  };
-
-  const validatedInput = async (
-    raw: AsyncResult<InputOf<Shape>>,
-  ): Promise<{ response: Response } | { input: InputOf<Shape> }> => {
-    const result = await parseAndValidate(raw);
-    if (!result.ok) return { response: result.response };
-    return { input: result.input };
+        ? okResult(body as WriteBody<Entry[Key]>)
+        : (parseApiBody(schema, body) as Result<WriteBody<Entry[Key]>>);
+    if (!parsed.ok) return parsed;
+    const input = await toInput(parsed.value);
+    return input.ok
+      ? okResult({ body: parsed.value, input: input.value })
+      : input;
   };
 
   /** The answer a refused or vanished write gives. */
@@ -317,34 +291,34 @@ export const recordApi = <
       : apiErrorResponse(`${singular} not found`, 404);
 
   /** Validate one write input, run the write, and answer its verdict. */
-  const runValidatedWrite = async (
-    raw: AsyncResult<InputOf<Shape>>,
-    write: (input: InputOf<Shape>) => Promise<WriteVerdict<FullRowOf<Shape>>>,
+  const runValidatedWrite = <Body>(
+    raw: AsyncResult<{ body: Body; input: InputOf<Shape> }>,
+    write: (
+      input: InputOf<Shape>,
+      body: Body,
+    ) => Promise<WriteVerdict<FullRowOf<Shape>>>,
     status: number,
     session: AuthSession,
-  ): Promise<Response> => {
-    const validated = await validatedInput(raw);
-    if ("response" in validated) return validated.response;
-    const verdict = await write(validated.input);
-    return verdict.kind === "written"
-      ? respondWithRow(verdict.row, status, session)
-      : failureResponse(verdict);
-  };
+  ): Promise<Response> =>
+    answerParsed(raw, async ({ body, input }) => {
+      const verdict = await write(input, body);
+      return verdict.kind === "written"
+        ? respondWithRow(verdict.row, status, session)
+        : failureResponse(verdict);
+    });
 
   const handleCreate: RouteHandlerFn = (request) =>
-    withAuth(request, readPolicy, (session, body) =>
+    withAuth(request, readPolicy, (session, rawBody) =>
       runValidatedWrite(
-        inputOf(entry.createBodySchema, body, (parsed) =>
-          config.toCreateInput(
-            parsed as WriteBody<Entry["createBodySchema"]>,
-            null,
-            session,
-          ),
+        parseWrite("createBodySchema", rawBody, (parsed) =>
+          config.toCreateInput(parsed, null, session),
         ),
-        (input) =>
-          record.create(input, writePlan({ body, existing: null }), {
-            session,
-          }),
+        (input, body) =>
+          record.create(
+            input,
+            writePlan((ruled) => ({ body, existing: null, input: ruled })),
+            { session },
+          ),
         201,
         session,
       ),
@@ -382,17 +356,18 @@ export const recordApi = <
   const handleUpdate = (
     toUpdateInput: NonNullable<typeof config.toUpdateInput>,
   ) =>
-    entityRoute((existing, session, body, id) =>
+    entityRoute((existing, session, rawBody, id) =>
       runValidatedWrite(
-        inputOf(entry.updateBodySchema, body, (parsed) =>
-          toUpdateInput(
-            parsed as WriteBody<Entry["updateBodySchema"]>,
-            existing,
-            session,
-          ),
+        parseWrite("updateBodySchema", rawBody, (parsed) =>
+          toUpdateInput(parsed, existing, session),
         ),
-        (input) =>
-          record.update(id, input, writePlan({ body, existing }), { session }),
+        (input, body) =>
+          record.update(
+            id,
+            input,
+            writePlan((ruled) => ({ body, existing, input: ruled })),
+            { session },
+          ),
         200,
         session,
       ),
@@ -434,24 +409,18 @@ export const recordApi = <
     return routes;
   };
 
-  const routes = config.overrides ?? {};
   // A record that no body edits gives no update mapper, so it has no handler.
   const updateHandler =
-    routes.update ??
-    (config.toUpdateInput === undefined
+    config.toUpdateInput === undefined
       ? undefined
-      : handleUpdate(config.toUpdateInput));
+      : handleUpdate(config.toUpdateInput);
   const standard: [keyof AdminApiServes, string, RouteHandlerFn | undefined][] =
     [
-      ["list", `GET /api/admin/${name}`, routes.list ?? handleList],
-      ["get", `GET /api/admin/${name}/:${paramName}`, routes.get ?? handleGet],
-      ["create", `POST /api/admin/${name}`, routes.create ?? handleCreate],
+      ["list", `GET /api/admin/${name}`, handleList],
+      ["get", `GET /api/admin/${name}/:${paramName}`, handleGet],
+      ["create", `POST /api/admin/${name}`, handleCreate],
       ["update", `PUT /api/admin/${name}/:${paramName}`, updateHandler],
-      [
-        "delete",
-        `DELETE /api/admin/${name}/:${paramName}`,
-        routes.delete ?? handleDelete,
-      ],
+      ["delete", `DELETE /api/admin/${name}/:${paramName}`, handleDelete],
     ];
 
   return gatedByFeature(entry, {

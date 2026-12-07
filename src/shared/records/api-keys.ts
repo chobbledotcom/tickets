@@ -63,6 +63,7 @@ const apiKeyRule = (input: ApiKeyInput): Result<ApiKeyInput> => {
 
 const createApiKeyCommand = async (
   input: ApiKeyInput,
+  _plan?: unknown,
   actor?: RecordActor,
 ): Promise<Written<ApiKeyDisplay & { secret: string }> | Refused> =>
   ruledCommand({
@@ -111,7 +112,7 @@ export const apiKeyRecord = defineRecord<
         ? { kind: "deleted" }
         : { kind: "not-found" };
     },
-    update: async (id, _input, actor) =>
+    update: async (id, _input, _plan, actor) =>
       (await apiKeyForActor(id, actor)) === null
         ? { kind: "not-found" }
         : { kind: "refused", message: "An API key cannot be renamed" },

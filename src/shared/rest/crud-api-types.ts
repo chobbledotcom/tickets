@@ -9,21 +9,30 @@ import type {
   AdminApiCustomRoute,
   AdminApiResource,
 } from "#shared/admin-api-resources.ts";
-import type { Result } from "#shared/result.ts";
+import type { AsyncResult, Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
 /** Extra response fields a record's batched hydration adds, keyed by row id. */
 export type HydratedRows = ReadonlyMap<number, Record<string, unknown>>;
 
-/** One side-effect's write-time validation: the post-save `input` (the row
- *  fields after the write), the raw `body`, and the `existing` full row on
- *  update (null on create). Returns `{ error }` to reject the whole write, or
- *  `{ value }` with the prepared data to persist once the row exists. */
-export type CrudSideEffectValidate<Input, FullRow, Prepared> = (
-  input: Input,
-  body: Record<string, unknown>,
-  existing: FullRow | null,
-) => Promise<PreparedResult<Prepared>>;
+/** One side-effect call: the parsed wire body, the post-save `input`, and the
+ *  stored `existing` full row on update (null on create). */
+export type SideEffectCall<
+  Input,
+  FullRow,
+  CreateBody = Record<string, unknown>,
+  UpdateBody = Record<string, unknown>,
+> =
+  | {
+      readonly body: CreateBody;
+      readonly existing: null;
+      readonly input: Input;
+    }
+  | {
+      readonly body: UpdateBody;
+      readonly existing: FullRow;
+      readonly input: Input;
+    };
 
 /** One write step that runs inside the row's transaction. */
 export type PersistStep<Prepared, State> = (
@@ -33,15 +42,16 @@ export type PersistStep<Prepared, State> = (
   state: State | null,
 ) => Promise<void>;
 
-/** One validation step's answer: the prepared value, or the refusal text. */
-export type PreparedResult<Prepared> = { error: string } | { value: Prepared };
-
 /** An atomic body-only side effect (for example relationship edges) for a
  *  create or update: `validate` runs before the write and either rejects or
  *  yields a prepared value, and `persist` runs in the row's transaction. */
-export interface CrudSideEffect<Input, FullRow, Prepared, State = never> {
+export interface CrudSideEffect<
+  Prepared,
+  State = never,
+  Call = SideEffectCall<unknown, unknown>,
+> {
   persist: PersistStep<NoInfer<Prepared>, State>;
-  validate: CrudSideEffectValidate<Input, FullRow, Prepared>;
+  validate: (call: Call) => AsyncResult<Prepared>;
 }
 
 /** A post-commit hook keyed on the written row's id, for reconciling a derived
@@ -98,3 +108,35 @@ export type CrudApiHandlers<Entry extends AdminApiResource> =
           };
         }
       : { customHandlers?: never });
+
+/** The id param a resource's standard single-row verbs address. */
+type ResourceIdParam<Entry extends AdminApiResource> = Entry extends {
+  readonly idParam: infer Param extends string;
+}
+  ? Param
+  : `${Lowercase<Entry["label"]>}Id`;
+
+/** The `METHOD subpath` keys of a resource's standard single-row verbs. */
+type StandardIdRoutes<Entry extends AdminApiResource> =
+  | `DELETE :${ResourceIdParam<Entry>}`
+  | `GET :${ResourceIdParam<Entry>}`
+  | `PUT :${ResourceIdParam<Entry>}`;
+
+/** Every `METHOD subpath` key declared under a resource's `custom` routes. */
+type CustomRouteKeys<Entry extends AdminApiResource> = Entry extends {
+  readonly custom: Record<string, AdminApiCustomRoute>;
+}
+  ? {
+      [K in keyof Entry["custom"]]: `${Entry["custom"][K]["method"]} ${Entry["custom"][K]["subpath"]}`;
+    }[keyof Entry["custom"]]
+  : never;
+
+/** Any custom route that collides with a resource's standard verb (never). */
+export type ShadowedCustomRoutes<
+  Table extends Record<string, AdminApiResource>,
+> = {
+  [K in keyof Table]: Extract<
+    CustomRouteKeys<Table[K]>,
+    StandardIdRoutes<Table[K]>
+  >;
+}[keyof Table];

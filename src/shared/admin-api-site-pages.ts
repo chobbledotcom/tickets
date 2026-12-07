@@ -80,9 +80,15 @@ const sitePageFields = {
   name: textField("name"),
   slug: textField("slug", "Slug is required"),
 };
+const parentFieldSchema = v.nullable(
+  v.pipe(
+    v.number("parent must be a page id or null"),
+    v.integer("parent must be a page id or null"),
+  ),
+);
 const sitePageBodies = apiBodyPair(sitePageFields, {
   updateOnly: {
-    parent: v.nullable(v.number("parent must be a page id or null")),
+    parent: parentFieldSchema,
   },
 });
 /* jscpd:ignore-end */

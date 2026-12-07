@@ -24,7 +24,6 @@ import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
 import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
-import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -32,10 +31,11 @@ import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
-import {
-  performListingDelete,
-  toggleListingActive,
-} from "#shared/listings-actions.ts";
+import { toggleListingActive } from "#shared/listings-actions.ts";
+import type {
+  CreateListingBody,
+  UpdateListingBody,
+} from "#shared/records/listing-body.ts";
 import {
   LISTING_WRITE_KEYS,
   type ListingInput,
@@ -46,11 +46,12 @@ import {
   withoutHiddenKeys,
 } from "#shared/records/write-access.ts";
 import type {
-  CrudSideEffectValidate,
   HydratedRows,
+  SideEffectCall,
 } from "#shared/rest/crud-api-types.ts";
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonDeletePolicy } from "#shared/rest/record-api.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
 import { handleCreateAttendee, toApiAttendee } from "./api-attendees.ts";
@@ -68,32 +69,17 @@ import { ADMIN_API_MOUNT } from "./api-mount.ts";
 // crud-parsers module exports.
 
 // =============================================================================
-// Custom routes (delete with cleanup, activate/deactivate)
+// Custom routes (activate/deactivate, attendees)
 // =============================================================================
 
-// The listing delete, deactivate, and reactivate routes are staff-only, the
-// same audience the dashboard's lifecycle controls declare
+// The listing deactivate and reactivate routes are staff-only, the same
+// audience the dashboard's lifecycle controls declare
 // (areas-a-l.ts "listings": listingDelete, deactivate, reactivate).
 const listingGate = apiEntityGate(
   getListingWithCount,
   "Listing",
   recordJsonDeletePolicy(listingRecord),
 );
-
-/** Custom DELETE handler: performListingDelete runs the orphaned-add-on guard
- * and the DB deletes in one transaction, then cleans up storage and logs */
-const handleDeleteListing: RouteHandlerFn = (request, { listingId }) =>
-  listingGate(request, listingId as number, async (listing, body) => {
-    const error = verifyIdentifierOrJsonError(
-      listing.name,
-      body.confirm_identifier,
-      "Listing name",
-    );
-    if (error) return apiErrorResponse(error);
-    const orphanError = await performListingDelete(listing);
-    if (orphanError) return apiErrorResponse(orphanError);
-    return jsonResponse({ status: "ok" });
-  });
 
 /** Toggle listing active/inactive state */
 const handleToggleActive = (
@@ -176,23 +162,32 @@ const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
 /** The JSON write's join validation: the base joins come from the input. The
  *  child edges come from the body, validated against the parent before the row
  *  is written. */
-const prepareApiListingJoins: CrudSideEffectValidate<
+const prepareApiListingJoins = async ({
+  body,
+  existing,
+  input,
+}: SideEffectCall<
   ListingInput,
   ListingWithCount,
-  PreparedListingJoins
-> = async (input, body, existing) => {
-  const childEdges = await prepareChildEdges(body, input, existing);
-  if ("error" in childEdges) return childEdges;
-  return {
-    value: { ...prepareListingJoins(input), childEdges: childEdges.childIds },
-  };
+  CreateListingBody,
+  UpdateListingBody
+>): Promise<Result<PreparedListingJoins>> => {
+  const childEdges = await prepareChildEdges(
+    body.child_listing_ids,
+    input,
+    existing,
+  );
+  if (!childEdges.ok) return childEdges;
+  return okResult({
+    ...prepareListingJoins(input),
+    childEdges: childEdges.value,
+  });
 };
 
 const listingApiRoutes = recordApi(listingRecord, {
   customHandlers: {
     attendees: handleListingAttendees,
     deactivate: toggleActiveRoute(false),
-    delete: handleDeleteListing,
     reactivate: toggleActiveRoute(true),
   },
   hydrate: hydrateListingJoins,

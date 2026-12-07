@@ -326,11 +326,7 @@ describe("CLI table-vs-server", () => {
     const entries: readonly [string, AdminApiResource][] =
       Object.entries(ADMIN_API_RESOURCES);
     const declared = entries.flatMap(([, entry]) => resourceRoutes(entry));
-    // A custom route may occupy the standard delete's key, and the server's
-    // route map holds each key once.
-    expect([...new Set(declared)].sort()).toEqual(
-      Object.keys(adminApiRoutes).sort(),
-    );
+    expect(declared.sort()).toEqual(Object.keys(adminApiRoutes).sort());
   });
 });
 

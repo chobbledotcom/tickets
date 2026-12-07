@@ -13,6 +13,7 @@ import type {
 import type { groupRecord } from "#shared/records/groups.ts";
 import type { holidayRecord } from "#shared/records/holidays.ts";
 import type { imageRecord } from "#shared/records/images.ts";
+import type { listingRecord } from "#shared/records/listings.ts";
 import type {
   Deleted,
   DeleteVerdict,
@@ -35,12 +36,13 @@ describe("the answers a record declares", () => {
       Same<AnswerOf<typeof holidayRecord.remove>, Deleted | Missing>,
       Same<AnswerOf<typeof imageRecord.remove>, DeleteVerdict>,
       Same<AnswerOf<typeof groupRecord.remove>, DeleteVerdict>,
+      Same<AnswerOf<typeof listingRecord.remove>, DeleteVerdict>,
       Same<AnswerOf<typeof holidayRecord.create>, WriteVerdict<Holiday>>,
       Same<
         AnswerOf<typeof emailTemplateRecord.create>,
         Written<EmailTemplateRow> | Missing
       >,
-    ] = [true, true, true, true, true];
-    expect(answers).toEqual([true, true, true, true, true]);
+    ] = [true, true, true, true, true, true];
+    expect(answers).toEqual([true, true, true, true, true, true]);
   });
 });

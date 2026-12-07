@@ -369,15 +369,6 @@ src/shared/rest/record-pages.ts::recordPages.paths~12ka3fc  ??→|| audited:1xsm
 src/shared/rest/record-pages.ts::recordPages.editVerdict~199e4ug  ??→|| audited:0ikjm5v # config.updateSavePath is a function or undefined; a function is never falsy, so ?? and || pick the same value
 src/shared/rest/record-pages.ts::recordPages.confirmedDelete.onConfirm~17rcqfd  ??→|| audited:0ikjm5v # failure is a Response or null; a Response object is never falsy, and null gives undefined under both
 
-# record-api.ts: a resource declares its children and custom routes as an object
-# or leaves them out. Every config default it reads is an array, an object, or a
-# function, so no operand is falsy-but-present.
-src/shared/rest/record-api.ts::recordApi.standard~0hy3dor  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
-src/shared/rest/record-api.ts::recordApi.standard~0839963  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
-src/shared/rest/record-api.ts::recordApi.standard~02l3dij  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
-src/shared/rest/record-api.ts::recordApi.standard~1k5knz3  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
-src/shared/rest/record-api.ts::recordApi.updateHandler~11m99n3  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
-
 # svg-ticket.ts: an empty match group and a missing one both become "".
 
 # svg-ticket.ts: the QR section starts empty two lines above and nothing else

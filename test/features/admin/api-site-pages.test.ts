@@ -6,11 +6,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { execute } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { addPageItem, getAllPageItems } from "#db/site-page-items.ts";
+import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { writeUpdate } from "#routes/admin/api-site-pages.ts";
 import { publicNavModel } from "#routes/public/site-nav.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
@@ -390,29 +391,32 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
         content: "Old text",
         name: "Visit",
       });
+      const target = await createTestSitePage("target", { name: "Target" });
 
-      const outcome = await writeUpdate(
-        page,
-        {
-          content: "New text",
-          hidden: false,
-          metaDescription: "",
-          metaTitle: "",
-          name: "Renamed",
-          slug: "renamed",
-        },
-        // The boolean addPageItem returns when the single-parent re-check
-        // inside the transaction loses to a concurrent move.
-        async () => false,
+      // Simulate a concurrent move nesting `page` under another page right
+      // after the row update so the in-transaction single-parent guard returns
+      // false and rolls the whole transaction back.
+      await execute(
+        sql`CREATE TRIGGER race_site_page_parent
+          AFTER UPDATE ON site_pages
+          BEGIN
+            INSERT INTO site_page_items (page_id, item_type, item_id, sort_order)
+            SELECT id, 'page', NEW.id, 0
+            FROM site_pages
+            WHERE id != NEW.id
+            LIMIT 1;
+          END`,
       );
-
-      if (!("refusal" in outcome)) {
-        throw new Error("the refused parent move did not refuse the update");
+      try {
+        await expectUpdateRefused(
+          page.id,
+          { content: "New text", name: "Renamed", parent: target.id },
+          t("site.pages.error.ineligible"),
+        );
+      } finally {
+        await execute(sql`DROP TRIGGER IF EXISTS race_site_page_parent`);
       }
-      expect(outcome.refusal.status).toBe(400);
-      expect(await outcome.refusal.json()).toEqual({
-        error: t("site.pages.error.ineligible"),
-      });
+
       // The refused transaction rolled the row write back with the edge.
       await expectStoredPage(page.id, { content: "Old text", name: "Visit" });
     });

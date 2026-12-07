@@ -49,16 +49,6 @@ const toPackageMemberInput = (
   };
 };
 
-/**
- * Persist package overrides in the group write's transaction, with
- * partial-update semantics. Clearing the group's package flag clears all
- * overrides. Absent `package_members` leaves existing rows untouched.
- * Otherwise the rows are set. Rechecks the sold-hidden invariant when
- * un-packaging. A checkout that committed between the request-level check and
- * this write then rolls the change back, rather than revealing concealed
- * member names.
- */
-
 /** Map a stored membership row (plus any per-day overrides) to the JSON
  * `package_members` entry shape clients PUT. List and single-row hydration
  * then serialize members identically, and the configuration round-trips

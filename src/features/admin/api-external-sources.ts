@@ -51,10 +51,7 @@ import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
-import {
-  apiEntityGate,
-  requireEntityField,
-} from "#shared/rest/crud-parsers.ts";
+import { apiEntityGate, requireTextField } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -81,7 +78,7 @@ const parseLinkKind = (value: unknown): Result<ExternalLinkKind> => {
 export const requiredExternalId = (
   body: Record<string, unknown>,
 ): Result<string> => {
-  const externalId = requireEntityField(body, "external_id", null);
+  const externalId = requireTextField(body, "external_id");
   if (!externalId.ok) return externalId;
   return withinCaps(
     [{ label: "external_id", max: MAX_INPUT_LENGTH, text: externalId.value }],

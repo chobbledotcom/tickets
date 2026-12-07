@@ -15,7 +15,8 @@ import { getDb } from "#db/client.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { TransactionValidationError } from "#db/transaction.ts";
+import { sql } from "#db/sql.ts";
+import { TransactionValidationError } from "#db/transaction-error.ts";
 import {
   defineRecord,
   type RecordShapeOf,
@@ -140,6 +141,35 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await storedWidgets()).toEqual([]);
     expect(await wasActivityLogged("Widget 'Bye' deleted")).toBe(true);
     expect(await record.remove(created.id)).toEqual({ kind: "not-found" });
+  });
+
+  it("a declared deleteRow owns its refusal and delete path", async () => {
+    const created = await createWidget("Custom");
+    const record = widgetRecord({
+      deleteRow: async (row) => {
+        if (row.name === "Blocked") {
+          return { kind: "refused", message: "Blocked row" };
+        }
+        await getDb().execute(
+          sql`DELETE FROM logistics_agents WHERE id = ${row.id}`,
+        );
+        return { kind: "deleted" };
+      },
+    });
+
+    expect(await record.remove(created.id)).toEqual({ kind: "deleted" });
+    expect(await storedWidgets()).toEqual([]);
+    expect(await wasActivityLogged("Widget 'Custom' deleted")).toBe(false);
+    expect(await record.remove(999)).toEqual({ kind: "not-found" });
+
+    const blocked = await createWidget("Blocked");
+    expect(await record.remove(blocked.id)).toEqual({
+      kind: "refused",
+      message: "Blocked row",
+    });
+    expect(await storedWidgets()).toEqual([
+      { id: blocked.id, name: "Blocked" },
+    ]);
   });
 
   it("a write with no join steps stores the row", async () => {
@@ -269,10 +299,14 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     expect(await getAllActivityLog()).toEqual([]);
   });
 
-  const refusedPlans: [string, WritePlan<undefined>, string][] = [
+  const refusedPlans: [
+    string,
+    WritePlan<undefined, unknown, IdNameInput, IdNameRow>,
+    string,
+  ][] = [
     [
       "a plan refusal writes nothing",
-      { prepare: () => Promise.resolve({ error: "No side data" }) },
+      { prepare: () => Promise.resolve(errorResult("No side data")) },
       "No side data",
     ],
     [

@@ -1,4 +1,6 @@
-import { TransactionValidationError } from "#db/transaction.ts";
+// effects: pure
+import { TransactionValidationError } from "#db/transaction-error.ts";
+import type { Refused } from "#shared/rest/record-contract.ts";
 
 export const transactionValidationMessageOrRethrow = (
   error: unknown,
@@ -7,4 +9,18 @@ export const transactionValidationMessageOrRethrow = (
     return error.message;
   }
   throw error;
+};
+
+/** Run one write step and turn a TransactionValidationError into a refusal. */
+export const catchValidationRefusal = async <Answer>(
+  step: () => Promise<Answer>,
+): Promise<Refused | Answer> => {
+  try {
+    return await step();
+  } catch (error) {
+    return {
+      kind: "refused",
+      message: transactionValidationMessageOrRethrow(error),
+    };
+  }
 };

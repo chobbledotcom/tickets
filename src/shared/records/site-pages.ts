@@ -1,7 +1,7 @@
 /**
  * The site-page record: its table, its one write rule, and its custom write
- * commands. The JSON API keeps its own parent-change route, so its create,
- * update, read, and delete are overrides on this same declaration.
+ * commands. Both the HTML form routes and the JSON API write through this one
+ * declaration.
  */
 
 import { records } from "#db/record-table.ts";

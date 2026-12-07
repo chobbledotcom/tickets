@@ -6,6 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { TxScope } from "#db/client.ts";
+import { okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   answerOf,
@@ -27,13 +28,17 @@ const recordingSideEffect = (seen: unknown[]) => ({
     seen.push(["persist", id, value, state]);
     return Promise.resolve();
   },
-  validate: (
-    input: { name: string },
-    body: Record<string, unknown>,
-    existing: unknown,
-  ) => {
+  validate: ({
+    body,
+    existing,
+    input,
+  }: {
+    body: Record<string, unknown>;
+    existing: unknown;
+    input: { name: string };
+  }) => {
     seen.push(["validate", input, body, existing]);
-    return Promise.resolve({ value: "prepared" });
+    return Promise.resolve(okResult("prepared"));
   },
 });
 
@@ -74,9 +79,9 @@ describeWithEnv("the record API writes", { db: true }, () => {
     );
     const plan = calls.create[0]![1]!;
 
-    expect(await plan.prepare!({ name: "Ruled" }, null)).toEqual({
-      value: "prepared",
-    });
+    expect(await plan.prepare!({ name: "Ruled" }, null)).toEqual(
+      okResult("prepared"),
+    );
     await plan.persist!(tx, 9, "prepared", null);
     expect(seen).toEqual([
       ["validate", { name: "Ruled" }, { name: "Made" }, null],

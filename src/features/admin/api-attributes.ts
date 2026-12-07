@@ -94,6 +94,6 @@ export const attributeApiRoutes = recordApi(attributeRecord, {
   // AttributeWithOptions, so its options are attribute option rows.
   projectResponse: (row) => ({
     ...row,
-    options: wireOptions(row.options as AttributeOption[]),
+    options: wireOptions(row.options),
   }),
 });

@@ -16,7 +16,7 @@ import type { SitePageWriteInput } from "#db/site-pages.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
-  CreateSitePageBodySchema,
+  type CreateSitePageBodySchema,
   FixedPageBodySchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
@@ -31,7 +31,7 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
-import { isReservedSlug, wouldCreateCycle } from "#shared/site-pages/core.ts";
+import { wouldCreateCycle } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
 import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import type { SitePage, SitePageItem } from "#types";
@@ -77,20 +77,14 @@ const cleanedText = (value: string, key: TextField): Result<string> => {
 };
 
 /** The slug: absent keeps the stored one. A supplied value normalises and
- *  validates through the same rule the form's slug field runs. The length
- *  rule comes next, then the reserved-word check that the form's handler
- *  runs. The write itself refuses a slug a listing, group, or page already
- *  owns. */
+ *  validates through the same rule the form's slug field runs, then its length
+ *  cap. `sitePageRecord`'s rule enforces reserved slugs, and the write itself
+ *  refuses a slug a listing, group, or page already owns. */
 const optionalSlug = (body: UpdateSitePageBody, stored: string) => {
   const slug = normalizeSlug(body.slug ?? stored);
   const invalid = validateSlug(slug);
   if (invalid) return errorResult(invalid);
-  const capped = withinCap("slug", slug);
-  if (!capped.ok) return capped;
-  if (isReservedSlug(slug)) {
-    return errorResult(t("site.pages.error.reserved"));
-  }
-  return okResult(slug);
+  return withinCap("slug", slug);
 };
 
 /** Each text field of one write, cleaned. A field that the body leaves out
@@ -113,19 +107,13 @@ const pageText = (
  *  the same rules and the same messages on both surfaces. `existing` is null
  *  on a create, where every absent field takes the form's own default. */
 export const toPageWrite = (
-  body: Record<string, unknown>,
+  write: CreateSitePageBody | UpdateSitePageBody,
   existing: SitePage | null,
 ): Result<SitePageWriteInput> => {
-  const parsed =
-    existing === null
-      ? parseApiBody(CreateSitePageBodySchema, body)
-      : parseApiBody(UpdateSitePageBodySchema, body);
-  if (!parsed.ok) return parsed;
-  const write: UpdateSitePageBody = parsed.value;
   const named = writeRequiredText("name", write.name, existing?.name ?? null);
   if (!named.ok) return named;
-  // These routes write through the page module rather than the record, so
-  // they run the page's own name length rule here.
+  // The site-page record declares no FieldSpecs list, so the page's own form
+  // box cap runs here.
   const name = withinCap("name", named.value);
   if (!name.ok) return name;
   const slug = optionalSlug(write, existing?.slug ?? "");
@@ -194,7 +182,7 @@ const dropCurrentEdgeThen =
  *  cannot slip past. */
 export const planParentChange = async (
   page: SitePage,
-  raw: unknown,
+  raw: number | null,
 ): Promise<Result<(tx: TxScope) => Promise<boolean>>> => {
   const currentEdge = (await getAllPageItems()).find(
     (item) => item.itemType === "page" && item.itemId === page.id,
@@ -203,9 +191,6 @@ export const planParentChange = async (
     return okResult(
       dropCurrentEdgeThen(page.id, currentEdge, async () => true),
     );
-  }
-  if (typeof raw !== "number" || !Number.isInteger(raw)) {
-    return errorResult("parent must be a page id or null");
   }
   const { forest } = await loadPageForest();
   if (forest.parentByChild.get(page.id) === raw) {
