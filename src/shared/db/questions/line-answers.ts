@@ -12,16 +12,17 @@ import {
   bookingSlotKey,
 } from "#db/attendees/booking-slot.ts";
 import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
-import type {
-  AnswerRowDate,
-  AnswerRowIdentity,
-  LineSlot,
-  LineTextAnswer,
-  LineTicket,
-  Question,
-  QuestionAnswerLevel,
-  QuestionWithAnswers,
-  ScopedQuestion,
+import {
+  ANSWER_LEVEL_RULES,
+  type AnswerRowDate,
+  type AnswerRowIdentity,
+  type LineSlot,
+  type LineTextAnswer,
+  type LineTicket,
+  type Question,
+  type QuestionAnswerLevel,
+  type QuestionWithAnswers,
+  type ScopedQuestion,
 } from "#db/question-types.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -33,17 +34,6 @@ import {
   type Result,
 } from "#shared/result.ts";
 
-/** How each answer level behaves: whether it attaches to booking lines, and
- * whether it asks once for each ticket of a line. */
-export const ANSWER_LEVEL_SPECS: Record<
-  QuestionAnswerLevel,
-  { readonly perTicket: boolean; readonly scoped: boolean }
-> = {
-  booking: { perTicket: false, scoped: false },
-  listing: { perTicket: false, scoped: true },
-  quantity: { perTicket: true, scoped: true },
-};
-
 /** Whether the question keeps its answers on booking lines: one for each line,
  * or one for each ticket of a line. */
 export const asksEachLine = <
@@ -52,7 +42,11 @@ export const asksEachLine = <
   question: Q,
 ): question is ScopedQuestion<Q> =>
   question.displayType === "free_text" &&
-  ANSWER_LEVEL_SPECS[question.answerLevel].scoped;
+  ANSWER_LEVEL_RULES[question.answerLevel].perLine;
+
+/** Whether the level asks once for each ticket of a booking line. */
+export const asksEachTicket = (level: QuestionAnswerLevel): boolean =>
+  ANSWER_LEVEL_RULES[level].perTicket;
 
 /** The slot of a booking row. A row under a parent is named by its listing and
  * parent, because one parent gives one row of a child. The package of such a
@@ -215,7 +209,7 @@ export const unitsAsked = (
   level: QuestionAnswerLevel,
   quantity: number,
 ): number[] =>
-  ANSWER_LEVEL_SPECS[level].perTicket
+  asksEachTicket(level)
     ? Array.from({ length: quantity }, (_, unit) => unit)
     : [0];
 
@@ -334,7 +328,7 @@ export const lineAnswerName = (
   unit: number,
 ): string =>
   t("questions.line_answer.name", {
-    line: ANSWER_LEVEL_SPECS[question.answerLevel].perTicket
+    line: asksEachTicket(question.answerLevel)
       ? t("questions.line_answer.ticket", {
           line: lineWords,
           number: unit + 1,

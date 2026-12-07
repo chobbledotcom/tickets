@@ -8,7 +8,11 @@
 import { isServicing } from "#db/attendees/kind.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import { answersOnLine, asksEachLine } from "#db/questions/line-answers.ts";
+import {
+  answersOnLine,
+  asksEachLine,
+  asksEachTicket,
+} from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -156,7 +160,7 @@ const lineQuestionColumns = (
   questionListingMap: ReadonlyMap<number, number[]> | undefined,
 ): Column<Attendee>[] => {
   const rows = texts.get(q.id);
-  const perTicket = q.answerLevel === "quantity";
+  const perTicket = asksEachTicket(q.answerLevel);
   const count = perTicket
     ? maxTicketsForQuestion(q, attendees, questionListingMap)
     : 1;

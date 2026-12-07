@@ -18,6 +18,7 @@ import {
 } from "#booking/tree.ts";
 import type { LineSlot, QuestionWithAnswers } from "#db/question-types.ts";
 import {
+  asksEachTicket,
   buyerSeesLine,
   lineFieldName,
   lineKey,
@@ -220,7 +221,7 @@ const ticketField = (
       data-unit={String(unit)}
     >
       <span data-ticket-label="">
-        {question.answerLevel === "quantity"
+        {asksEachTicket(question.answerLevel)
           ? t(TICKET_LABEL, { line: line.label, number: unit + 1 })
           : line.label}
       </span>
@@ -273,7 +274,7 @@ export const renderLineQuestion = (
           q: question,
         },
         lines.map((line) =>
-          question.answerLevel === "quantity"
+          asksEachTicket(question.answerLevel)
             ? lineTickets(question, line)
             : ticketField(question, line, 0),
         ),

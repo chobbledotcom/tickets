@@ -4,6 +4,8 @@
  */
 
 import {
+  ANSWER_LEVEL_RULES,
+  DEFAULT_ANSWER_LEVEL,
   type Question,
   type QuestionWithAnswers,
   requireQuestionDisplayType,
@@ -40,8 +42,11 @@ export const questionRule = (
 ): Result<QuestionInput> => {
   if (stored === null) {
     // Only a free-text question can ask more than once for a booking.
-    const answerLevel = input.answerLevel ?? "booking";
-    if (answerLevel !== "booking" && input.displayType !== "free_text") {
+    const answerLevel = input.answerLevel ?? DEFAULT_ANSWER_LEVEL;
+    if (
+      ANSWER_LEVEL_RULES[answerLevel].freeTextOnly &&
+      input.displayType !== "free_text"
+    ) {
       return errorResult(t("questions.answer_level.free_text_only"));
     }
     return okResult({ ...input, answerLevel });
