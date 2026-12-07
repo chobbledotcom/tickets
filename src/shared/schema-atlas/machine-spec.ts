@@ -46,10 +46,8 @@ export const parseMachineState =
     }
     return v.parse(schema, word);
   };
-/** One map node: its stored shapes, and — when no owner or system event can
- * move it toward the terminal — the declared reason it is allowed to wait. */
+/** One map node: its stored shapes. */
 export type MachineNode<State, NodeId extends string> = {
-  readonly awaits?: "provider";
   readonly id: NodeId;
   readonly reps: readonly MachineRepresentative<State>[];
 };
@@ -101,8 +99,6 @@ export type MachineMovesReader<
     tag: string,
   ) => NodeId | "refused";
   readonly plain: (node: NodeId, event: EventId) => NodeId;
-  /** The shape tags a split cell names; empty for plain or absent cells. */
-  readonly splitTags: (node: NodeId, event: EventId) => readonly string[];
   /** Every node one cell can land on; empty when the cell is absent. */
   readonly targets: (node: NodeId, event: EventId) => readonly NodeId[];
 };
@@ -142,12 +138,6 @@ export const movesIn = <NodeId extends string, EventId extends string>(
         absent: () => refusePlain(node, event),
         plain: (move) => move,
         split: () => refusePlain(node, event),
-      }),
-    splitTags: (node, event) =>
-      readCell<readonly string[]>(node, event, {
-        absent: none,
-        plain: none,
-        split: (move) => Object.keys(move.perRep),
       }),
     targets: (node, event) =>
       readCell<readonly NodeId[]>(node, event, {
@@ -200,10 +190,6 @@ export type DerivedNodeIds<NodeId extends string, Event> = {
    * the node and the event. Any shape's cell counts — a split cell moves
    * the node for the shapes it names. */
   readonly movedBy: (holds: (event: Event) => boolean) => readonly NodeId[];
-  /** The nodes a row can never leave: no declared cell moves them.
-   * Derived, so a cell added to a closed node's line changes this rather
-   * than quietly contradicting it. */
-  readonly terminal: () => readonly NodeId[];
 };
 
 /** The derived node lists of one declared table — the nodes, the events,
@@ -225,13 +211,7 @@ export const derivedNodeIds = <
         (event) => holds(event) && reader.targets(node.id, event.id).length > 0,
       ),
     );
-  return {
-    movedBy,
-    terminal: () => {
-      const movable = new Set(movedBy(() => true));
-      return nodeIdsWhere(machine.nodes, (node) => !movable.has(node.id));
-    },
-  };
+  return { movedBy };
 };
 
 type AtlasStateExtras = Parameters<typeof atlasState>[4];

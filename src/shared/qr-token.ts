@@ -10,7 +10,10 @@
  */
 
 import * as v from "valibot";
-import { defineSignedToken } from "#crypto/define-signed-token.ts";
+import {
+  defineSignedToken,
+  type ExpiringPayload,
+} from "#crypto/define-signed-token.ts";
 import { expiresIn } from "#shared/now.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 
@@ -18,7 +21,7 @@ import { parseOrNull } from "#shared/validation/parse.ts";
 export const QR_TOKEN_MAX_AGE_S = 300;
 
 /** Payload carried inside a signed QR booking token */
-export type QrBookPayload = {
+export type QrBookPayload = ExpiringPayload & {
   /** Customer name to pre-fill (empty string = not provided) */
   n: string;
   /** Price in minor units. -1 = not provided */
@@ -27,8 +30,6 @@ export type QrBookPayload = {
   q: number;
   /** Date for daily listings (YYYY-MM-DD). Empty string = not provided */
   d: string;
-  /** Expiry as unix seconds */
-  e: number;
 };
 
 const QrBookPayloadSchema = v.strictObject({

@@ -14,12 +14,13 @@ import {
   REFUND_MOVES,
   REFUND_NODES,
   type RefundEventId,
-  type RefundMachineEvent,
-  type RefundNode,
   type RefundNodeId,
   refundNodeOf,
 } from "#payment/refund-machine-spec.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
+
+type RefundMachineEvent = (typeof REFUND_EVENTS)[number];
+type RefundNode = (typeof REFUND_NODES)[number];
 
 const graph = machineGraph({
   events: REFUND_EVENTS,
@@ -134,17 +135,11 @@ describe("the refund machine graph", () => {
     }
   });
 
-  it("only the declared provider-wait cannot end without the provider", () => {
+  it("only the provider-wait node cannot end without the provider", () => {
     const stuckWithoutProvider = REFUND_NODES.filter(
       ({ id }) => !graph.reachableFrom(id, withoutProvider).has("recorded"),
     ).map(({ id }) => id);
-    const declaredWaits = REFUND_NODES.filter(
-      ({ awaits }) => awaits === "provider",
-    ).map(({ id }) => id);
-    // The two lists must match exactly: a node that needs the provider to
-    // finish must say so, and a node that says so must really need it.
-    expect(stuckWithoutProvider).toEqual(declaredWaits);
-    expect(declaredWaits).toEqual(["check"]);
+    expect(stuckWithoutProvider).toEqual(["check"]);
   });
 
   it("the entering-events map matches the table in both directions", () => {

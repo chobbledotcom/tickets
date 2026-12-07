@@ -25,7 +25,6 @@ src/shared/site-assignment.ts::sendSiteAssignmentEmail.replyTo~0thivdi  ?? → |
 src/shared/accounting/mappers.ts::refundKind~1mw4vn3  ?? → || audited:0gtxsck # REFUND_KIND[kind]: every value is non-empty and a miss is undefined — never "", so ?? and || coincide
 src/shared/accounting/store.ts::newLegConflict~1dordwu  ?? → || audited:1n9la3z # newLegConflict originalsById.get(id): Transfer|undefined — a Transfer object is always truthy
 src/shared/accounting/store.ts::eventGroupOf~004j2p7  Ledger event cannot be empty → "" audited:1n9la3z # every caller drops empty groups first (postTransfersTx returns early, assertUniqueGroups and loadBatchSnapshot take nonEmpty, planTransferBatch skips them), so requireValue never throws and no test can read its message
-src/shared/accounting/store.ts::postTransfers~0by69o5  Ledger post omitted its event → "" audited:1n9la3z # postTransferGroups returns one PostResult per group, so a one-group post always has a [0] and this message is unreachable
 src/shared/accounting/rows.ts::selectById~1wflyox  ?? → || audited:0ppimzx # selectById (await …)[0]: Transfer|undefined — a Transfer object is always truthy
 src/features/settings-bundles.ts::settingsForPath~1at4rp9  ?? → || audited:08l3lg9 # bundle is a readonly string[] or undefined; every present array, including [], is truthy
 src/shared/maintenance/runner.ts::runMaintenance.combinedAllowance~1tymqvs  0 → 1 audited:1jrqyev # every non-empty run needs at least two startup calls, so both allowances skip it; an empty run makes no calls

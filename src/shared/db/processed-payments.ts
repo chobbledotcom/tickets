@@ -12,7 +12,7 @@
  */
 
 import { decrypt, encrypt } from "#crypto/encryption.ts";
-import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
   execute,
   executeBatchWithResults,
@@ -76,9 +76,7 @@ export const unresolvedSessionRow =
 
 /** Processed payment record */
 export type ProcessedPayment = {
-  paymentSessionId: string;
   attendeeId: number | null;
-  processedAt: string;
   /** Encrypted "+"-joined ticket tokens; "" while none are stored. */
   ticketTokens: EnvKeyEncrypted | "";
   /** Encrypted payment-row state carrying an outcome once a session reaches a
@@ -86,8 +84,6 @@ export type ProcessedPayment = {
    * while a row is in-progress or finalized. The message can embed an
    * encrypted-at-rest listing name, so the whole state is encrypted too. */
   failureData: EnvKeyEncrypted | "";
-  /** Provider-specific refundable payment reference (e.g. Stripe pi_...). */
-  paymentReference: OwnerKeyEncrypted | "";
 };
 
 const FAILURE_DATA_CONTEXT = "processed_payments.failure_data";
@@ -139,14 +135,7 @@ export const deleteAllStaleReservations = async (): Promise<number> => {
 const paymentSessionRead = (sessionId: string) =>
   from(tables.processed_payments)
     .where({ paymentSessionId: sessionId })
-    .pick(
-      "paymentSessionId",
-      "attendeeId",
-      "processedAt",
-      "ticketTokens",
-      "failureData",
-      "paymentReference",
-    );
+    .pick("attendeeId", "ticketTokens", "failureData");
 
 /** A receipt can read the payment row but cannot reserve it. */
 export const readSessionPaymentOrNull = (

@@ -2,7 +2,6 @@
 import type { Result } from "#shared/result.ts";
 
 export interface DatabaseCredentials {
-  dbId: string;
   dbToken: string;
   dbUrl: string;
 }

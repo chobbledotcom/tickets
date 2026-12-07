@@ -330,15 +330,11 @@ export type RefundFacts = {
  * booking time suffice. For paths that map a reversal in the same breath as the
  * booking: the historical backfill, and test seeding that mirrors it.
  */
-export const asOrderLegs = (
-  inputs: TransferInput[],
-  recordedAt: string,
-): Transfer[] =>
+export const asOrderLegs = (inputs: TransferInput[]): Transfer[] =>
   inputs.map((leg) => ({
     ...leg,
     amount: minorUnits(leg.amount),
     id: 0,
-    recordedAt,
   }));
 
 /**

@@ -24,7 +24,6 @@ const emptyRefs = (): ActivityLogRefs => ({
 const logEntry = (overrides: Partial<ActivityLogEntry>): ActivityLogEntry => ({
   attendeeId: null,
   created: "2024-01-15T10:30:00Z",
-  id: 1,
   listingId: null,
   message: "System started",
   ...overrides,

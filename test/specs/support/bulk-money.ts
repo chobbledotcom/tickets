@@ -229,12 +229,6 @@ export const contradictFirstPayment = reportingFirstChargeAs((charge) => {
     refunds: [
       refundObservation({
         amount: returned,
-        refund: {
-          id: "re_bulk_contradiction",
-          kind: "stripe_refund",
-          parentId: FIRST_PAYMENT,
-          provider: "stripe",
-        },
       }),
     ],
   };

@@ -44,12 +44,8 @@ const runTask = (
   overrides: Partial<MaintenanceTaskContext> = {},
 ): void | Promise<void> =>
   task.run({
-    budget: {
-      remaining: () => ({ database: 2, external: 0, total: 2 }),
-    },
     checkpoint: null,
     completeTask: () => {},
-    deadline: Date.now() + 10_000,
     requestFollowUp: () => {},
     setCheckpoint: () => {},
     ...overrides,

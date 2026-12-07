@@ -1,6 +1,5 @@
-/** The checked-in registries of the gate. Each one is a JSON manifest: every
- *  production source file, with the entries it holds for its owner paths. The
- *  gate reads both registries through this one reader. */
+/** The checked-in registry of the gate. It is a JSON manifest: every
+ *  production source file, with the entries it holds for its owner paths. */
 
 import * as v from "valibot";
 import { parseOrThrow } from "#shared/validation/parse.ts";

@@ -8,6 +8,11 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withSetting } from "#test-utils/settings.ts";
 
+const PAYMENT_PROVIDER_HREF = "/admin/settings#settings-payment-provider";
+const BUSINESS_EMAIL_HREF = "/admin/settings#settings-business-email";
+const DOMAIN_HREF = "/admin/settings-advanced#settings-custom-domain";
+const SUPERUSER_HREF = "/admin/settings#settings-superuser";
+
 // ---------------------------------------------------------------------------
 // Backward-compatible sync base nags
 // ---------------------------------------------------------------------------
@@ -26,10 +31,12 @@ describeWithEnv(
         },
         () => {
           const items = getSettingsNagItems();
-          expect(items.some((i) => i.id === "payment-provider")).toBe(true);
-          expect(items.some((i) => i.id === "business-email")).toBe(true);
-          expect(items.some((i) => i.id === "domain")).toBe(true);
-          expect(items.some((i) => i.id === "superuser")).toBe(false);
+          expect(items.some((i) => i.href === PAYMENT_PROVIDER_HREF)).toBe(
+            true,
+          );
+          expect(items.some((i) => i.href === BUSINESS_EMAIL_HREF)).toBe(true);
+          expect(items.some((i) => i.href === DOMAIN_HREF)).toBe(true);
+          expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
         },
       );
     });
@@ -59,7 +66,7 @@ describeWithEnv(
         () => {
           const items = getSettingsNagItems();
           expect(items).toHaveLength(1);
-          expect(items[0]!.id).toBe("payment-provider");
+          expect(items[0]!.href).toBe(PAYMENT_PROVIDER_HREF);
         },
       );
     });
@@ -75,7 +82,7 @@ describeWithEnv(
         () => {
           const items = getSettingsNagItems();
           expect(items).toHaveLength(1);
-          expect(items[0]!.id).toBe("business-email");
+          expect(items[0]!.href).toBe(BUSINESS_EMAIL_HREF);
         },
       );
     });
@@ -91,7 +98,7 @@ describeWithEnv(
         () => {
           const items = getSettingsNagItems();
           expect(items).toHaveLength(1);
-          expect(items[0]!.id).toBe("domain");
+          expect(items[0]!.href).toBe(DOMAIN_HREF);
         },
       );
     });
@@ -107,9 +114,9 @@ describeWithEnv(
         () => {
           const items = getSettingsNagItems();
           expect(items).toHaveLength(3);
-          expect(items[0]!.id).toBe("payment-provider");
-          expect(items[1]!.id).toBe("business-email");
-          expect(items[2]!.id).toBe("domain");
+          expect(items[0]!.href).toBe(PAYMENT_PROVIDER_HREF);
+          expect(items[1]!.href).toBe(BUSINESS_EMAIL_HREF);
+          expect(items[2]!.href).toBe(DOMAIN_HREF);
         },
       );
     });
@@ -125,48 +132,47 @@ describeWithEnv("getSettingsNagItemsForOwner", { db: true }, () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "" });
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(true);
-    const superuserItem = items.find((i) => i.id === "superuser");
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(true);
+    const superuserItem = items.find((i) => i.href === SUPERUSER_HREF);
     expect(superuserItem).toEqual({
-      href: "/admin/settings#settings-superuser",
-      id: "superuser",
+      href: SUPERUSER_HREF,
       label: "Choose whether to enable a superuser recovery account.",
     });
-    expect(items[items.length - 1]!.id).toBe("superuser");
+    expect(items[items.length - 1]!.href).toBe(SUPERUSER_HREF);
     // Base nags may or may not appear depending on DB setup state
-    expect(items.some((i) => i.id === "payment-provider")).toBe(true);
+    expect(items.some((i) => i.href === PAYMENT_PROVIDER_HREF)).toBe(true);
   });
 
   it("does NOT show superuser nag when ADMIN_EMAIL_ADDRESS is unset", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: undefined });
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(false);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
   });
 
   it("does NOT show superuser nag when ADMIN_EMAIL_ADDRESS is invalid email", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "not-an-email" });
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(false);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
   });
 
   it("does NOT show superuser nag when derived username is invalid (dots)", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "john.doe@example.com" });
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(false);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
   });
 
   it("does NOT show superuser nag when superuser_choice is 'self-managed'", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "self-managed" });
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(false);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
   });
 
   it("does NOT show superuser nag when superuser_choice is 'enabled'", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "enabled" });
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(false);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
   });
 
   it("does NOT show superuser nag when derived username exists AND is activated (has wrapped_data_key)", async () => {
@@ -178,7 +184,7 @@ describeWithEnv("getSettingsNagItemsForOwner", { db: true }, () => {
     // Hand-crafted stored wrap — test fixture cast.
     await createUser("admin", pw, "some-wrapped-key" as WrappedKey, "owner");
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(false);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(false);
   });
 
   it("shows superuser nag when derived username exists but is NOT activated (null wrapped_data_key)", async () => {
@@ -187,6 +193,6 @@ describeWithEnv("getSettingsNagItemsForOwner", { db: true }, () => {
     const { createUser } = await import("#db/users.ts");
     await createUser("admin", "", null, "owner");
     const items = await getSettingsNagItemsForOwner();
-    expect(items.some((i) => i.id === "superuser")).toBe(true);
+    expect(items.some((i) => i.href === SUPERUSER_HREF)).toBe(true);
   });
 });

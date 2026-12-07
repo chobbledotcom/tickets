@@ -64,11 +64,9 @@ export const bookingSlot = (item: BookingItem) => ({
  *  settle, processed-payments replay, and ledger replay — cannot drift
  *  apart. */
 export const sessionSuccess = (
-  attendeeId: number,
   listingId: number,
   ticketTokens: string[] = [],
 ): PaymentResult => ({
-  attendee: { id: attendeeId },
   listingId,
   success: true,
   ticketTokens,
@@ -84,11 +82,7 @@ export const alreadyProcessedResult = async (
   existing: ProcessedPayment & { attendeeId: number },
 ): Promise<PaymentResult> => {
   const decrypted = await decryptSessionTokens(existing.ticketTokens);
-  return sessionSuccess(
-    existing.attendeeId,
-    listingId,
-    decrypted ? decrypted.split("+") : [],
-  );
+  return sessionSuccess(listingId, decrypted ? decrypted.split("+") : []);
 };
 
 /**

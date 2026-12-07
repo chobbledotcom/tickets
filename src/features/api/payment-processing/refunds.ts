@@ -28,6 +28,7 @@ import {
   type SessionRejection,
 } from "#payment/validated-session.ts";
 import type {
+  ListingValidation,
   PaymentFailureResult,
   PaymentResult,
 } from "#routes/api/webhook-types.ts";
@@ -281,7 +282,10 @@ export const refundAndFail = async (
  */
 export const validationFailure = (
   session: ValidatedPaymentSession,
-  validation: { error: string; status?: number },
+  validation: Pick<
+    Extract<ListingValidation, { ok: false }>,
+    "error" | "status"
+  >,
   listingId: number,
 ): Promise<PaymentFailureResult> | PaymentFailureResult => {
   if (validation.status === 404 || session.subscription !== undefined) {

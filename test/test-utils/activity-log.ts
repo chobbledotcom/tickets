@@ -18,7 +18,6 @@
 
 import { expect } from "@std/expect";
 import { encrypt } from "#crypto/encryption.ts";
-import type { ListingWithActivityLog } from "#db/activity-log.ts";
 import * as activityLogDb from "#db/activity-log.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -61,14 +60,6 @@ export const getListingActivityLog = withSession(
 export const getAttendeeActivityLog = withSession(
   activityLogDb.getAttendeeActivityLog,
 );
-
-export const getListingWithActivityLogOrNull = (
-  listingId: number,
-  limit?: number,
-): Promise<ListingWithActivityLog | null> =>
-  withTestSession(() =>
-    activityLogDb.getListingWithActivityLogOrNull(listingId, limit),
-  );
 
 /** True when the activity log holds an entry whose message equals `message`. */
 export const wasActivityLogged = async (message: string): Promise<boolean> =>

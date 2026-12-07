@@ -2,19 +2,11 @@
 import type { Money } from "#payment/money.ts";
 import {
   type ChargeMoney,
-  type ProviderRefundResource,
   type RefundObservation,
   type RefundResolution,
   refundMoneyMatchesCapture,
   refundMoneyReturned,
 } from "#payment/resources.ts";
-
-/** The provider's own refund, when it names one. Left out entirely when it
- *  does not, rather than carried as nothing. */
-const named = (
-  refund: ProviderRefundResource | undefined,
-): { refund: ProviderRefundResource } | Record<never, never> =>
-  refund === undefined ? {} : { refund };
 
 const observedRefund = (
   refunds: RefundObservation[],
@@ -31,11 +23,9 @@ const moneyReturned = (charge: ChargeMoney, returned: number): Money => ({
 const confirmedRefund = (
   status: "completed" | "partial",
   charge: ChargeMoney,
-  observation: RefundObservation | undefined,
   returned: number,
 ): RefundResolution => ({
   amount: moneyReturned(charge, returned),
-  ...named(observation?.refund),
   status,
 });
 
@@ -61,14 +51,12 @@ export const resolveRefund = (charge: ChargeMoney): RefundResolution => {
   if (pendingRefund !== undefined) {
     return {
       amount: pendingRefund.amount,
-      ...named(pendingRefund.refund),
       status: "pending",
     };
   }
-  const completed = observedRefund(charge.refunds, "completed");
   const returned = refundMoneyReturned(charge);
   if (returned === charge.captured.amount) {
-    return confirmedRefund("completed", charge, completed, returned);
+    return confirmedRefund("completed", charge, returned);
   }
   // A refund the provider tried and did not finish is answered before money
   // already back is called a partial refund. The two need different handling,
@@ -77,13 +65,12 @@ export const resolveRefund = (charge: ChargeMoney): RefundResolution => {
   if (failed !== undefined) {
     return {
       amount: moneyReturned(charge, returned),
-      ...named(failed.refund),
       reason: "provider_failed",
       status: "failed",
     };
   }
   if (returned > 0) {
-    return confirmedRefund("partial", charge, completed, returned);
+    return confirmedRefund("partial", charge, returned);
   }
   return {
     amount: charge.confirmedRefunded,

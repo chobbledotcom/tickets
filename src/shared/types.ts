@@ -20,16 +20,8 @@ import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Settings nag ids prompting required or recommended setup. */
-export type NagId =
-  | "payment-provider"
-  | "business-email"
-  | "domain"
-  | "superuser";
-
-/** One settings nag item shown to the admin. */
-export type NagItem = {
-  id: NagId;
+/** One labeled link shown in admin navigation or setup banners. */
+export type LabeledLink = {
   label: string;
   href: string;
 };
@@ -297,7 +289,7 @@ export const isAdminLevel = guardFor(AdminLevelSchema);
 /** Session data needed by admin page templates */
 export type AdminSession = {
   readonly adminLevel: AdminLevel;
-  readonly settingsNagItems?: readonly NagItem[];
+  readonly settingsNagItems?: readonly LabeledLink[];
 };
 
 /** A stored user. `adminLevel` holds an encrypted "owner", "manager",

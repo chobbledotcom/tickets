@@ -180,7 +180,7 @@ const createDatabaseImpl: CreateDatabaseFn = async (name) => {
   const token = await generateToken(dbId);
   if (!token.ok) return token;
 
-  return okResult({ dbId, dbToken: token.value, dbUrl });
+  return okResult({ dbToken: token.value, dbUrl });
 };
 
 /** The database a site reaches, as Bunny lists it. */

@@ -5,7 +5,6 @@ import {
   UNREAD_FIELD_EXEMPTION_RULES,
 } from "#scripts/unread-fields/exemptions.ts";
 import { ownerKey } from "#scripts/unread-fields/identity.ts";
-import { testRefusedEntries } from "#test-utils/unread-field-policy.ts";
 
 const rule = {
   evidence: "the route reads each field by key",
@@ -14,6 +13,18 @@ const rule = {
 };
 
 const manifest = { "src/shared/api.ts": [rule] };
+
+const testRefusedEntries = (
+  cases: readonly [name: string, changed: object, message: string][],
+): void => {
+  for (const [name, changed, message] of cases) {
+    it(`refuses ${name}`, () => {
+      expect(() =>
+        parseExemptionRules({ "src/shared/api.ts": [{ ...rule, ...changed }] }),
+      ).toThrow(`src/shared/api.ts / 0 / ${message}`);
+    });
+  }
+};
 
 describe("unread-field rule manifest", () => {
   it("reads one rule into its file, owner path, and reason", () => {
@@ -40,7 +51,7 @@ describe("unread-field rule manifest", () => {
   });
 
   // A rule the gate cannot read back is an error at its own place.
-  testRefusedEntries(parseExemptionRules, rule, [
+  testRefusedEntries([
     [
       "a rule with no owner path step",
       { path: [] },

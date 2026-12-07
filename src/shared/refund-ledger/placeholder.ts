@@ -51,7 +51,7 @@ export const recordPlaceholderRefund = (
           await mapRefund({
             memo,
             occurredAt: facts.occurredAt,
-            orderLegs: asOrderLegs(payment, facts.occurredAt),
+            orderLegs: asOrderLegs(payment),
           }),
         ]
       : [payment];

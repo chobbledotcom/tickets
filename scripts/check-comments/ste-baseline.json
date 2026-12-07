@@ -726,9 +726,9 @@
     "long-sentence": 7,
     "contraction": 1,
     "semicolon": 6,
-    "wordy": 2,
     "banned-modal": 2,
-    "present-perfect": 4
+    "present-perfect": 4,
+    "wordy": 1
   },
   "src/shared/db/prune.ts": {
     "banned-modal": 2,
@@ -1101,8 +1101,8 @@
     "wordy": 3
   },
   "src/shared/schema-atlas/machine-spec.ts": {
-    "long-sentence": 9,
-    "semicolon": 4
+    "long-sentence": 8,
+    "semicolon": 3
   },
   "src/shared/schema-atlas/sumup-recovery.ts": {
     "long-sentence": 2,

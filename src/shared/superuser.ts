@@ -11,7 +11,6 @@ import { readAdminEmailEnv } from "#shared/admin-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import type { EmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
-import { getEnv } from "#shared/env.ts";
 import { MAX_ADMIN_EMAIL_LOCAL_PART } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowMs } from "#shared/now.ts";
@@ -23,7 +22,6 @@ import type { SuperuserChoice } from "#types";
 export type SuperuserState =
   | {
       available: false;
-      reason: "missing-env" | "invalid-env" | "invalid-username";
     }
   | {
       available: true;
@@ -112,14 +110,13 @@ const getSuperuserAccount = async (
 };
 
 export const getSuperuserState = async (): Promise<SuperuserState> => {
-  const raw = getEnv("ADMIN_EMAIL_ADDRESS");
   const email = getAdminEmailAddress();
   if (!email) {
-    return { available: false, reason: raw ? "invalid-env" : "missing-env" };
+    return { available: false };
   }
 
   const username = getSuperuserUsername(email);
-  if (!username) return { available: false, reason: "invalid-username" };
+  if (!username) return { available: false };
 
   const { userExists, activated } = await getSuperuserAccount(username);
 

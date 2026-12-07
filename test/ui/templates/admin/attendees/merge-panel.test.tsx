@@ -27,8 +27,6 @@ describe("AttendeeMergePanel", () => {
     answerItems: [],
     bookingItems: [],
     piiFields: [],
-    sourceId: 77,
-    targetId: 42,
     version: "merge-version-9",
   };
 

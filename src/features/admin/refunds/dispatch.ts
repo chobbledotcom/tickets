@@ -62,14 +62,7 @@ const sendReferencesOf = (
   attempts: readonly PreparedRefundAttempt[],
 ): RefundSendBudgetReference[] =>
   attempts.flatMap((attempt) =>
-    attempt.maySend
-      ? [
-          {
-            index: attempt.reference.index,
-            provider: attempt.reference.provider,
-          },
-        ]
-      : [],
+    attempt.maySend ? [{ provider: attempt.reference.provider }] : [],
   );
 
 const preparedBudgetOf = (

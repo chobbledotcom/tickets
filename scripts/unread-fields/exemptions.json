@@ -6,6 +6,13 @@
       "evidence": "parseContact in api-attendees-parse.ts reads each contact field by its CONTACT_INFO_KEYS key off the raw JSON body record"
     }
   ],
+  "src/features/api/payment-processing/create.ts": [
+    {
+      "path": [{ "name": "AttendeeBaseFields" }],
+      "kind": "dynamic-read",
+      "evidence": "create.ts and store-refund.ts spread AttendeeBaseFields into AttendeeInput, where createAttendeeAtomic reads paymentId and statusId"
+    }
+  ],
   "src/features/api/public-listing.ts": [
     {
       "path": [{ "name": "PublicListing" }],
@@ -52,6 +59,21 @@
       "path": [{ "name": "AdminApiAttendeeStatus" }],
       "kind": "external-output",
       "evidence": "jsonResponse serialises the complete attendee-status row"
+    },
+    {
+      "path": [{ "name": "AdminApiDeleteAnswer" }],
+      "kind": "external-output",
+      "evidence": "jsonResponse serialises the delete response body for admin API callers"
+    },
+    {
+      "path": [{ "name": "AdminApiDeleteBody" }],
+      "kind": "dynamic-read",
+      "evidence": "admin API delete routes read confirm_identifier by key off the raw JSON body record"
+    },
+    {
+      "path": [{ "name": "AdminApiHoliday" }],
+      "kind": "external-output",
+      "evidence": "jsonResponse serialises the complete holiday row"
     }
   ],
   "src/shared/admin-api-site-pages.ts": [
@@ -59,6 +81,27 @@
       "path": [{ "name": "AdminApiSitePage" }],
       "kind": "external-output",
       "evidence": "jsonResponse serialises the complete site-page row"
+    }
+  ],
+  "src/shared/attribute-filter.ts": [
+    {
+      "path": [{ "name": "AttributeFilterGroup" }],
+      "kind": "dynamic-read",
+      "evidence": "bySortOrderThenId in src/shared/sort.ts reads sortOrder through its generic SortableItem constraint"
+    }
+  ],
+  "src/shared/booking-intent.ts": [
+    {
+      "path": [{ "name": "BookingIntent" }, { "name": "allocations" }, { "way": "[]" }],
+      "kind": "persisted-format",
+      "evidence": "BookingIntentSchema validates signed checkout metadata, and child-parents.ts and child-allocations.ts read qty through ChildAllocation"
+    }
+  ],
+  "src/shared/catalog-transfer/schema.ts": [
+    {
+      "path": [{ "name": "CatalogBundle" }],
+      "kind": "persisted-format",
+      "evidence": "CatalogBundleSchema validates and serialises the versioned export bundle format"
     }
   ],
   "src/shared/bulk-email-targets/types.ts": [
@@ -89,6 +132,13 @@
       "evidence": "the conditional type preserves each selected money column"
     }
   ],
+  "src/shared/db/backup.ts": [
+    {
+      "path": [{ "name": "BackupManifest" }],
+      "kind": "persisted-format",
+      "evidence": "parseManifest reads and createBackupZip writes the versioned manifest JSON inside backup archives"
+    }
+  ],
   "src/shared/db/built-sites/blob.ts": [
     {
       "path": [{ "name": "SiteDataBlob" }],
@@ -96,11 +146,56 @@
       "evidence": "SiteDataBlobSchema reads the stored versioned object"
     }
   ],
+  "src/shared/db/built-sites/types.ts": [
+    {
+      "path": [{ "name": "BuiltSite" }],
+      "kind": "dynamic-read",
+      "evidence": "built-site table and field definitions read assignedListingId through schema-driven column keys"
+    },
+    {
+      "path": [{ "name": "BuiltSiteBlobInput" }],
+      "kind": "dynamic-read",
+      "evidence": "encodeSiteDataBlob in blob.ts serialises renewalToken into the encrypted site-data blob"
+    },
+    {
+      "path": [{ "name": "BuiltSiteFormInput" }],
+      "kind": "dynamic-read",
+      "evidence": "createBuiltSite and updateBuiltSite read dbProvider, hostingProvider, and updates through BUILT_SITE_FIELDS keys"
+    }
+  ],
+  "src/shared/db/groups/candidates.ts": [
+    {
+      "path": [{ "name": "GroupListingCandidate" }],
+      "kind": "dynamic-read",
+      "evidence": "toLinkedItemOptions in linked-items.tsx reads active through its structural LinkableItem parameter"
+    }
+  ],
   "src/shared/db/modifiers.ts": [
     {
       "path": [{ "name": "ModifierInput" }],
       "kind": "schema-driven",
       "evidence": "table.insert and table.update read the input by each column's key at run time"
+    }
+  ],
+  "src/shared/db/questions/tables.ts": [
+    {
+      "path": [{ "name": "QuestionInput" }],
+      "kind": "schema-driven",
+      "evidence": "questionsTable in src/shared/db/questions/tables.ts writes assignAll through its column schema"
+    }
+  ],
+  "src/shared/db/refund-all-candidates.ts": [
+    {
+      "path": [{ "name": "RefundAllCandidateAttendee" }],
+      "kind": "dynamic-read",
+      "evidence": "bulk refund routes spread RefundAllCandidateAttendee into Attendee rows where refund candidates read id, quantity, and refunded"
+    }
+  ],
+  "src/shared/db/settings/snapshot.ts": [
+    {
+      "path": [{ "name": "SettingsData" }],
+      "kind": "dynamic-read",
+      "evidence": "settingsRead reads each snapshot key dynamically through snap in src/shared/db/settings/read.ts"
     }
   ],
   "src/shared/records/group-body.ts": [
@@ -195,6 +290,104 @@
       "evidence": "renderInvoiceBody renders each invoice body field by its Liquid template name"
     }
   ],
+  "src/shared/jsx/jsx-runtime.ts": [
+    {
+      "path": [{ "name": "SafeHtml" }],
+      "kind": "dynamic-read",
+      "evidence": "template string interpolation invokes SafeHtml.toString implicitly when rendering JSX"
+    }
+  ],
+  "src/shared/ledger/types.ts": [
+    {
+      "path": [{ "name": "LedgerError" }],
+      "kind": "dynamic-read",
+      "evidence": "assertValidTransfer passes LedgerError[] to requireSuccess, where objectErrorMessage reads error.code dynamically"
+    }
+  ],
+  "src/shared/listing-defaults.ts": [
+    {
+      "path": [{ "name": "ListingDefaults" }],
+      "kind": "dynamic-read",
+      "evidence": "resolveListingDefaults reads each inheritable default by key from INHERITABLE_LISTING_DEFAULTS"
+    }
+  ],
+  "src/shared/listings-actions.ts": [
+    {
+      "path": [{ "name": "ToggleActiveResult" }],
+      "kind": "dynamic-read",
+      "evidence": "listing action handlers inspect 'noChange' in result to detect a no-op toggle"
+    }
+  ],
+  "src/shared/payment-providers.ts": [
+    {
+      "path": [{ "name": "PaymentProviderMeta" }],
+      "kind": "schema-driven",
+      "evidence": "PAYMENT_PROVIDERS uses as const satisfies Record<PaymentProviderType, PaymentProviderMeta>, so callers read each field off the narrowed constant"
+    },
+    {
+      "path": [{ "name": "PaymentProviderMeta" }, { "name": "webhook" }],
+      "kind": "schema-driven",
+      "evidence": "PAYMENT_PROVIDERS uses as const satisfies Record<PaymentProviderType, PaymentProviderMeta>, so webhook handlers read signatureHeader off the narrowed constant"
+    }
+  ],
+  "src/shared/payment/refund-authority-state.ts": [
+    {
+      "path": [{ "name": "CompletedRefundState" }],
+      "kind": "persisted-format",
+      "evidence": "readRefundAuthorityState validates persisted payment_charges.refund_state JSON strictly through CompletedRefundStateSchema"
+    },
+    {
+      "path": [{ "name": "CompletedRefundState" }, { "name": "local" }],
+      "kind": "persisted-format",
+      "evidence": "readRefundAuthorityState validates persisted payment_charges.refund_state JSON strictly through RecordedSchema"
+    },
+    {
+      "path": [{ "name": "ObservingRefundState" }],
+      "kind": "persisted-format",
+      "evidence": "readRefundAuthorityState validates persisted payment_charges.refund_state JSON strictly through ObservingRefundStateSchema"
+    },
+    {
+      "path": [{ "name": "RefundAuthorityState" }],
+      "kind": "persisted-format",
+      "evidence": "readRefundAuthorityState validates persisted payment_charges.refund_state JSON strictly through RefundAuthorityStateSchema"
+    },
+    {
+      "path": [{ "name": "RefundAuthorityState" }, { "name": "local" }],
+      "kind": "persisted-format",
+      "evidence": "readRefundAuthorityState validates persisted payment_charges.refund_state JSON strictly through RefundLocalStateSchema"
+    }
+  ],
+  "src/shared/payment/row-state.ts": [
+    {
+      "path": [{ "name": "PaymentRowState" }, { "name": "claim" }],
+      "kind": "persisted-format",
+      "evidence": "readRowState validates persisted processed_payments.failure_data JSON strictly through RefundClaimSchema"
+    },
+    {
+      "path": [{ "name": "RefundClaim" }],
+      "kind": "persisted-format",
+      "evidence": "readRowState validates persisted processed_payments.failure_data JSON strictly through RefundClaimSchema"
+    }
+  ],
+  "src/shared/payments.ts": [
+    {
+      "path": [{ "name": "CheckoutIntent" }],
+      "kind": "dynamic-read",
+      "evidence": "orderRecord in src/shared/payment-helpers.ts spreads CheckoutIntent via ...intentRest into buildMetadata"
+    },
+    {
+      "path": [{ "name": "SessionMetadata" }],
+      "kind": "schema-driven",
+      "evidence": "SESSION_FIELDS in src/shared/session-metadata.ts derives METADATA_FIELDS and RECEIPT_FIELDS from keyof SessionMetadata"
+    }
+  ],
+  "src/shared/records/group-fields.ts": [
+    {
+      "path": [{ "name": "PackageMemberInput" }],
+      "kind": "dynamic-read",
+      "evidence": "applyPackageMembers in src/shared/db/groups.ts passes PackageMemberInput[] structurally to groupFlatPriceStatements and groupDayPriceStatements"
+    }
+  ],
   "src/shared/request-context.ts": [
     {
       "path": [{ "name": "RequestStore" }],
@@ -214,6 +407,13 @@
       "path": [{ "name": "ImageMetadata" }],
       "kind": "schema-driven",
       "evidence": "imageRule and the API mapper read both fields through the Result value"
+    }
+  ],
+  "src/shared/rest/crud-parsers.ts": [
+    {
+      "path": [{ "name": "DeleteBody" }],
+      "kind": "dynamic-read",
+      "evidence": "record-api.ts, child-surface.ts, and api-external-sources.ts read confirm_identifier by key off the raw JSON body record"
     }
   ],
   "src/shared/rest/field-specs.ts": [
@@ -262,6 +462,13 @@
       "path": [{ "name": "RecordShapeOf" }],
       "kind": "schema-driven",
       "evidence": "defineRecord reads the built shape through RowOf, InputOf, FullRowOf, ListRowOf, and StateOf"
+    }
+  ],
+  "src/shared/schema-atlas/types.ts": [
+    {
+      "path": [{ "name": "AtlasState" }, { "name": "layout" }],
+      "kind": "external-output",
+      "evidence": "adminSchemaAtlasPage serialises each state layout into #schema-atlas-data JSON for the client SVG renderer"
     }
   ],
   "src/shared/sms/gateway.ts": [
@@ -340,6 +547,13 @@
       "path": [{ "name": "Attendee" }],
       "kind": "dynamic-read",
       "evidence": "the same per-line fact is read off the structurally identical ListingAttendeeRow in the tickets page, token views, and the merge tables; an attendee row carries it through the shared conditional row type"
+    }
+  ],
+  "src/shared/uptime-kuma/socket.ts": [
+    {
+      "path": [{ "name": "UptimeKumaWebSocket" }],
+      "kind": "provider-input",
+      "evidence": "KumaSocket.connect assigns onclose, onerror, and onmessage on the runtime WebSocket, which invokes them on socket events"
     }
   ],
   "src/shared/webhook.ts": [

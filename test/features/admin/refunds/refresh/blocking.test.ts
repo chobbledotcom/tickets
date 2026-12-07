@@ -10,10 +10,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
       observed: pendingRefundMoney(),
     });
 
-    expect(await refresh(run)).toEqual({
-      kind: "blocked",
-      reason: "refund_in_progress",
-    });
+    expect(await refresh(run)).toEqual({ kind: "blocked" });
     expect(run.provider.refunds).toEqual([]);
     expect(run.observed).toEqual([
       expect.objectContaining({ mode: "observe_only" }),
@@ -33,7 +30,6 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
               reference: "pi_refresh",
               status: "missing",
             },
-            index: "old_pi_refresh",
           },
         ],
         reason: "provider_evidence",
@@ -120,7 +116,6 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
   it("does not prepare after another live refund owns the claim", async () => {
     const run = runHarness();
     const claim = refusingClaim({
-      blockedBy: { kind: "held" },
       kind: "blocked",
     });
 
@@ -129,7 +124,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
         ...run.dependencies,
         claim,
       }),
-    ).toEqual({ kind: "blocked", reason: "refund_in_progress" });
+    ).toEqual({ kind: "blocked" });
     expect(run.calls.prepare).toBe(0);
   });
 

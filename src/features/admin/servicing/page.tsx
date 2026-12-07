@@ -1,5 +1,6 @@
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import type {
+  ServicingBookingSummary,
   ServicingEvent,
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
@@ -215,7 +216,7 @@ const servicingEventsTable = defineTable<
   ),
   translatedTableColumn("servicing.column.listings", (event, listingNames) =>
     map(
-      (booking: { listingId: number }) =>
+      (booking: ServicingBookingSummary) =>
         listingNames.get(booking.listingId) ?? t("servicing.deleted_listing"),
     )(event.bookings).join(", "),
   ),

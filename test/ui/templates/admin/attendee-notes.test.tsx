@@ -19,7 +19,6 @@ import { withEnv } from "#test-utils/env.ts";
 const note = (overrides: Partial<SystemNote> = {}): SystemNote => ({
   created: "2026-06-23T10:00:00.000Z",
   entityId: 5,
-  entityType: "attendee",
   id: 1,
   note: "Refunded — see the [ledger](/admin/ledger?attendee=5).",
   type: "system",

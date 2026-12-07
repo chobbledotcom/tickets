@@ -102,12 +102,10 @@ describeWithEnv(
       expect(settlements).toHaveLength(1);
       expect(settlements[0]!.rows.get(recordedSession)).toEqual({
         books: "recorded",
-        claim: "release",
         phase: "checking",
       });
       expect(settlements[0]!.rows.get(reviewSession)).toEqual({
         books: "unrecorded",
-        claim: "release",
         phase: "checking",
         review: {
           kind: "review",

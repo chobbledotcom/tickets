@@ -109,7 +109,11 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
         waiting.authority.id,
         await getTestPrivateKey(),
       ),
-    ).toMatchObject({ decision: { kind: "wait" } });
+    ).toMatchObject({
+      choices: null,
+      reason: "provider_conflict",
+      state: "needs_provider_check",
+    });
 
     observed = chargeMoney(100);
     const rechecked = await requestProviderRefund(
@@ -133,11 +137,10 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
         await getTestPrivateKey(),
       ),
     ).toMatchObject({
-      decision: {
-        captured: { amount: 100, currency: "GBP" },
-        kind: "not_sent",
-        refunded: { amount: 0, currency: "GBP" },
-      },
+      captured: { amount: 100, currency: "GBP" },
+      choices: ["provider_confirmed_not_sent"],
+      refunded: { amount: 0, currency: "GBP" },
+      state: "needs_owner_choice",
     });
 
     observed = chargeMoney(100, 100);
@@ -214,7 +217,8 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
         await getTestPrivateKey(),
       ),
     ).toMatchObject({
-      decision: { kind: "returned", refunded: gbp(400) },
+      choices: ["provider_confirmed_returned"],
+      refunded: gbp(400),
       state: "needs_owner_choice",
     });
     // A partial return admits only "returned" — a stale zero read cannot

@@ -192,7 +192,7 @@ export const withCompletedSquarePayment = (
     id: `order-${stem}`,
     metadata,
     state: "COMPLETED",
-    tenders: [{ id: `tender-${stem}`, paymentId: `pay-${stem}` }],
+    tenders: [{ paymentId: `pay-${stem}` }],
     totalMoney: squareMoney(1000),
   });
   const payment = squarePaymentRead({

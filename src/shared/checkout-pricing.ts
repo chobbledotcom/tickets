@@ -9,6 +9,7 @@
  * providers in lock-step and gives later pricing features one place to plug in.
  */
 
+import type { ModifierUsage } from "#db/modifier-usage.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
@@ -60,11 +61,8 @@ export type ExtraLine = {
 /** One modifier's exact contribution to a priced checkout. `amountApplied` is
  * the positive absolute impact for reporting/ledger compatibility; `delta` is
  * the signed net checkout change. */
-export type ModifierApplication = {
-  modifierId: number;
+export type ModifierApplication = ModifierUsage & {
   name: string;
-  quantity: number;
-  amountApplied: number;
   delta: number;
   scopedSubtotal: number;
 };

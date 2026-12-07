@@ -91,8 +91,6 @@ export type AttendeeMergeDiffBookingItem = {
 
 /** Full diff result from analyze step */
 export type AttendeeMergeDiff = {
-  targetId: number;
-  sourceId: number;
   piiFields: AttendeeMergeDiffPiiField[];
   answerItems: AttendeeMergeDiffAnswerItem[];
   bookingItems: AttendeeMergeDiffBookingItem[];
@@ -141,8 +139,6 @@ export type AttendeeMergeValidationResult =
 
 /** Summary of what the merge did */
 export type AttendeeMergeApplySummary = {
-  piiFieldsFromSource: ContactInfoKey[];
-  answersKept: number;
   answersTakenFromSource: number;
   answersCleared: number;
   bookingsMoved: number;
@@ -156,7 +152,6 @@ export type AttendeeMergeApplySummary = {
 
 /** Result of applying a merge */
 export type AttendeeMergeApplyResult = {
-  success: true;
   summary: AttendeeMergeApplySummary;
 };
 

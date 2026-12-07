@@ -225,7 +225,6 @@ const BULK_PROVIDERS = {
 
 export interface BulkBatchResponse {
   body: string;
-  ok: boolean;
   /** What this batch's reply said about its own messages. */
   outcome: BatchMessageOutcome;
   status: number;
@@ -233,15 +232,12 @@ export interface BulkBatchResponse {
 
 export interface BulkSendResult {
   attempted: number;
-  batches: number;
   /** Recipients the provider refused. */
   failed: number;
   responses: BulkBatchResponse[];
   /** Recipients whose message the reply confirmed, for the contact history
    * and the sent count. A message left unconfirmed is not here. */
   taken: ValidEmail[];
-  /** Messages an accepted reply did not account for. */
-  unconfirmed: number;
 }
 
 export const sendBulkEmails = async (
@@ -259,7 +255,6 @@ export const sendBulkEmails = async (
   const responses: BulkBatchResponse[] = [];
   const taken: ValidEmail[] = [];
   let failed = 0;
-  let unconfirmed = 0;
   for (const batch of batches) {
     const { ok, status, text } = await sendEmailRequest(
       spec.build(config, message, batch),
@@ -283,9 +278,8 @@ export const sendBulkEmails = async (
       unconfirmed:
         batch.length - accepted.confirmed.length - accepted.refused.length,
     };
-    responses.push({ body: text, ok, outcome, status });
+    responses.push({ body: text, outcome, status });
     failed += outcome.refused;
-    unconfirmed += outcome.unconfirmed;
     if (outcome.refused > 0) {
       logError({
         code: ErrorCode.EMAIL_SEND,
@@ -295,10 +289,8 @@ export const sendBulkEmails = async (
   }
   return {
     attempted: recipients.length,
-    batches: batches.length,
     failed,
     responses,
     taken,
-    unconfirmed,
   };
 };

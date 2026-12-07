@@ -4,6 +4,7 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import {
   type ExistingLine,
   loadExistingLines,
+  type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
@@ -41,7 +42,6 @@ import {
 } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
 import { sumOf } from "#fp";
-import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
 import type { Attendee } from "#types";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
@@ -58,7 +58,6 @@ export type ServicingEventInput = {
 
 export type ServicingEvent = {
   id: number;
-  kind: typeof SERVICING_KIND;
   name: string;
   ticketToken: string;
   bookings: ListingBooking[];
@@ -90,10 +89,12 @@ const joinedListingNames = async (ids: number[]): Promise<string> => {
     .join(", ");
 };
 
-const servicingRefusalError = async (failure: {
-  listingIds: number[];
-  reason: AttendeeUpdateFailureReason;
-}): Promise<Error> =>
+const servicingRefusalError = async (
+  failure: Pick<
+    Extract<UpdateAttendeeAtomicResult, { success: false }>,
+    "listingIds" | "reason"
+  >,
+): Promise<Error> =>
   new Error(
     formatServicingCapacityError(
       failure.reason,
@@ -134,7 +135,6 @@ const rowsToServicingEvent = async (
         }),
       ),
     id: attendee.id,
-    kind: SERVICING_KIND,
     name: attendee.name,
     ticketToken: attendee.ticket_token,
   };

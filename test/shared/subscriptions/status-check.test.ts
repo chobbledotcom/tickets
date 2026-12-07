@@ -45,10 +45,8 @@ type RunRecord = { checkpoint: string | null; followUp: boolean };
 const runCheck = async (checkpoint: string | null = null) => {
   const record: RunRecord = { checkpoint, followUp: false };
   const context: MaintenanceTaskContext = {
-    budget: { remaining: () => ({ database: 99, external: 99, total: 99 }) },
     checkpoint,
     completeTask: () => {},
-    deadline: Number.MAX_SAFE_INTEGER,
     requestFollowUp: () => {
       record.followUp = true;
     },
@@ -209,7 +207,6 @@ describeWithEnv("subscription status check", { db: true }, () => {
           if (!merged) {
             const { result } = await runMerge({ source, target });
             expect(result).toMatchObject({
-              success: true,
               summary: { bookingsMoved: 1 },
             });
             merged = true;

@@ -75,12 +75,7 @@ const enabledTasks = async (
 const runClaimedTask = async (
   task: MaintenanceTaskDeclaration,
   claim: MaintenanceClaim,
-  requestDeadline: number,
 ): Promise<unknown | null> => {
-  const deadline = Math.min(
-    Date.now() + task.deadlineMs,
-    requestDeadline - MAINTENANCE_RELEASE_HEADROOM_MS,
-  );
   let failure: unknown | null = null;
   let completed = false;
   let needsFollowUp = false;
@@ -97,12 +92,10 @@ const runClaimedTask = async (
         },
         () =>
           task.run({
-            budget: { remaining: getSubrequestRemaining },
             checkpoint: claim.checkpoint,
             completeTask: () => {
               completed = true;
             },
-            deadline,
             requestFollowUp: () => {
               needsFollowUp = true;
             },
@@ -160,7 +153,7 @@ const runWithinAllowance = async (
     if (!claim) break;
     const task = maintenanceTaskByName(enabled, claim.name);
     try {
-      const failure = await runClaimedTask(task, claim, requestDeadline);
+      const failure = await runClaimedTask(task, claim);
       if (failure !== null) failures.push({ error: failure, name: task.name });
     } catch (error) {
       failures.push({ error, name: task.name });

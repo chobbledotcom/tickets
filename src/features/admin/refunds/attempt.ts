@@ -1,7 +1,4 @@
-import type {
-  ObservedRefundAdmission,
-  WithheldRefund,
-} from "#payment/admit-refund.ts";
+import type { RefundAdmission, WithheldRefund } from "#payment/admit-refund.ts";
 import {
   reportProviderWithheldRefund,
   reportWithheldRefund,
@@ -85,7 +82,7 @@ const withheldResult = (
 };
 
 const standDownResult = (
-  admission: ObservedRefundAdmission,
+  admission: RefundAdmission,
   report: RefundReportFacts,
 ): ReferenceStandDown =>
   admission.kind === "send"

@@ -11,7 +11,6 @@ import type { AuthorizedRefundRequest } from "#payment/refund-provider-authoriza
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { SquareClient } from "#shared/square/client.ts";
 import {
-  namedSquareRefund,
   readSquareById,
   squareRefundFailure,
 } from "#shared/square/outcomes.ts";
@@ -68,7 +67,6 @@ const refundResult = (
         return {
           amount,
           kind: refund.status === "COMPLETED" ? "completed" : "accepted",
-          proof: namedSquareRefund(refund),
         };
       }
       return {

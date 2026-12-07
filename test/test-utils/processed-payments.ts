@@ -1,5 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
+import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { executeBatch, queryOne } from "#db/client.ts";
 import { batchFinalizeStatements } from "#db/payment-finalize.ts";
 import {
@@ -31,10 +32,16 @@ import { requireCompleteRefundReferences } from "#test-utils/payment-references.
 import { refundReference } from "#test-utils/payment-state.ts";
 import type { PaymentProviderType } from "#types";
 
+type StoredProcessedPayment = ProcessedPayment & {
+  paymentSessionId: string;
+  processedAt: string;
+  paymentReference: OwnerKeyEncrypted | "";
+};
+
 export const getProcessedPayment = (
   sessionId: string,
-): Promise<ProcessedPayment | null> =>
-  queryOne<ProcessedPayment>(
+): Promise<StoredProcessedPayment | null> =>
+  queryOne<StoredProcessedPayment>(
     sql`SELECT payment_session_id AS paymentSessionId, attendee_id AS attendeeId,
             processed_at AS processedAt, ticket_tokens AS ticketTokens,
             failure_data AS failureData, payment_reference AS paymentReference

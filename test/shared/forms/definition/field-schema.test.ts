@@ -220,7 +220,6 @@ describe("form field schema", () => {
       form.section("missing");
     };
 
-    expect(form.sections).toEqual(["main", "advanced"]);
     assertStringIncludes(form.section("main"), 'name="name"');
     assert(!form.section("main").includes('name="summary"'));
     assert(!form.section("advanced").includes('name="private"'));

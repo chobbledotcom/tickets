@@ -4,7 +4,6 @@ import {
   type ClaimDecision,
   type ClaimRequest,
   claimLeaseMs,
-  claimRefusal,
   decideClaim,
   holdsTheRow,
   isClaimStale,
@@ -99,29 +98,6 @@ describe("holdsTheRow", () => {
   for (const [decision, expected] of HOLDS) {
     test(`${decision.kind} ${expected ? "holds" : "does not hold"} the row`, () => {
       expect(holdsTheRow(decision)).toBe(expected);
-    });
-  }
-});
-
-describe("saying why a run was turned away", () => {
-  for (const [kind, words] of [
-    ["foreign", "another kind of run holds this payment"],
-    ["held", "a refund for this payment is already in progress"],
-  ] as const satisfies readonly (readonly [ClaimDecision["kind"], string])[]) {
-    test(`${kind} says so in words`, () => {
-      expect(claimRefusal({ kind })).toBe(words);
-    });
-  }
-
-  // Both of these mean the run HOLDS the row. Asking why it was refused is
-  // the caller having lost track of its own answer, so it fails rather than
-  // handing back words that would read as a refusal in a log.
-  const GRANTED: ClaimDecision[] = [{ kind: "grant" }, { kind: "resume" }];
-  for (const decision of GRANTED) {
-    test(`${decision.kind} has no refusal to give`, () => {
-      expect(() => claimRefusal(decision)).toThrow(
-        `A granted claim has no refusal: ${decision.kind}`,
-      );
     });
   }
 });

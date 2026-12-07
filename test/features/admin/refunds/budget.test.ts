@@ -224,7 +224,7 @@ describe("admin refund subrequest budget", () => {
         activeAuthorityCount: 1,
         mayRecordReturns: false,
         returnedAuthorityCount: 0,
-        sendReferences: [{ index: "index_live", provider: "stripe" }],
+        sendReferences: [{ provider: "stripe" }],
       }),
     ).toEqual({ database: 12, external: 2, total: 14 });
   });

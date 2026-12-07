@@ -29,7 +29,7 @@ describeStripe("Stripe refund outcomes", () => {
     ["pending", "accepted"],
     ["requires_action", "accepted"],
   ] as const) {
-    it(`maps ${status} to ${expected} with named proof`, async () => {
+    it(`maps ${status} to ${expected}`, async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -48,15 +48,6 @@ describeStripe("Stripe refund outcomes", () => {
           ).toEqual({
             amount: gbp(1000),
             kind: expected,
-            proof: {
-              kind: "named_refund",
-              refund: {
-                id: `re_${status}`,
-                kind: "stripe_refund",
-                parentId: "pi_refund",
-                provider: "stripe",
-              },
-            },
           });
         },
       );

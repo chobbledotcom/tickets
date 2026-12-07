@@ -36,8 +36,6 @@ const diffWith = (
   answerItems: [],
   bookingItems: [],
   piiFields: [],
-  sourceId: 2,
-  targetId: 1,
   version: "merge-v1",
   ...overrides,
 });

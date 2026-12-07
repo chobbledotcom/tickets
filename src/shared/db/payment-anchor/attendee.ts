@@ -66,7 +66,7 @@ export const prepareClaimedAttendeePaymentAnchor = async (
       settlement: {
         commandId,
         heldSince,
-        rows: new Map([[sessionId, { claim: "release", phase: "checking" }]]),
+        rows: new Map([[sessionId, { phase: "checking" }]]),
       },
       statement: insertInto(
         tables.processed_payments,

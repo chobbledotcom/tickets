@@ -77,8 +77,6 @@ export type TransferInput = {
 export type Transfer = Omit<TransferInput, "amount"> & {
   readonly amount: MinorUnits;
   readonly id: number;
-  /** ISO timestamp the row was written (vs `occurredAt`, the business time). */
-  readonly recordedAt: string;
 };
 
 /** Why a {@link TransferInput} was rejected by `validateTransfer`. */

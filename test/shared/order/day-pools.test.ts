@@ -53,7 +53,6 @@ describe("evaluateOrder — day pools", () => {
       true,
     );
     expect(states.get("listing:3")).toEqual({
-      byKey: "listing:2",
       byName: "Two Day Trip",
       kind: "blocked",
     });
@@ -98,7 +97,6 @@ describe("evaluateOrder — day pools", () => {
       true,
     );
     expect(states.get("listing:8")).toEqual({
-      byKey: "listing:9",
       byName: "Wide Rival",
       kind: "blocked",
     });
@@ -174,7 +172,6 @@ describe("evaluateOrder — day pools", () => {
       );
       expect(states.get("listing:1")).toEqual({ kind: "selected" });
       expect(states.get("listing:2")).toEqual({
-        byKey: "listing:1",
         byName: "One Day Trip",
         kind: "blocked",
       });

@@ -85,7 +85,6 @@ const expectRefusedBeforeClaim = async (
   expect(result).toMatchObject({
     kind: "not_ready",
     message: REFUND_BUDGET_MESSAGES.bulk,
-    reason: "subrequest_budget",
   });
   expect(claims).toBe(0);
   expect(source.reads).toEqual([]);
@@ -95,7 +94,7 @@ const expectRefusedBeforeClaim = async (
 const expectBudgetRefusal = (result: unknown): void => {
   expect(result).toMatchObject({
     kind: "not_ready",
-    reason: "subrequest_budget",
+    message: REFUND_BUDGET_MESSAGES.bulk,
   });
 };
 
@@ -163,7 +162,6 @@ describeWithEnv(
       expect(result).toMatchObject({
         kind: "not_ready",
         message: REFUND_BUDGET_MESSAGES.single,
-        reason: "subrequest_budget",
       });
       expect(source.reads).toEqual([]);
       expect(source.refunds).toEqual([]);

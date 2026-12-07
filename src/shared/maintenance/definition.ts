@@ -35,15 +35,9 @@ export const dueBatchRunner =
     return rows.length === batchSize;
   };
 
-export type MaintenanceTaskBudget = {
-  remaining: () => { database: number; external: number; total: number };
-};
-
 export type MaintenanceTaskContext = {
-  budget: MaintenanceTaskBudget;
   checkpoint: string | null;
   completeTask: () => void;
-  deadline: number;
   requestFollowUp: () => void;
   setCheckpoint: (checkpoint: string | null) => void;
 };

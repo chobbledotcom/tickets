@@ -272,26 +272,11 @@ const readPaidInvoices = (
   );
 
 type StripeRefundStatus = Exclude<StripeRefund["status"], null>;
-type StripeRefundAnswer = (
-  amount: Money,
-  refund: StripeRefund,
-) => RefundAttemptResult;
+type StripeRefundAnswer = (amount: Money) => RefundAttemptResult;
 
 const movedStripeRefund =
   (kind: "accepted" | "completed"): StripeRefundAnswer =>
-  (amount, refund) => ({
-    amount,
-    kind,
-    proof: {
-      kind: "named_refund",
-      refund: {
-        id: refund.id,
-        kind: "stripe_refund",
-        parentId: refund.payment_intent,
-        provider: "stripe",
-      },
-    },
-  });
+  (amount) => ({ amount, kind });
 
 const rejectedStripeRefund =
   (reason: "canceled" | "failed"): StripeRefundAnswer =>
@@ -321,7 +306,7 @@ const stripeRefundResult = (
       if (refund.status === null) {
         return uncertainRefund("unsupported_status");
       }
-      return STRIPE_REFUND_ANSWERS[refund.status](amount, refund);
+      return STRIPE_REFUND_ANSWERS[refund.status](amount);
     },
   );
 

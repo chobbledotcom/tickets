@@ -106,14 +106,12 @@ describe("admin refunds > attendee claim settlement", () => {
             "sess-unrecorded",
             {
               books: "unrecorded",
-              claim: "release",
               phase: "checking",
             },
           ],
           [
             "sess-review",
             {
-              claim: "release",
               phase: "checking",
               review: {
                 kind: "review",
@@ -121,7 +119,7 @@ describe("admin refunds > attendee claim settlement", () => {
               },
             },
           ],
-          ["sess-uncertain", { claim: "release", phase: "checking" }],
+          ["sess-uncertain", { phase: "checking" }],
         ]),
       },
     ]);

@@ -36,8 +36,7 @@ type CorruptibleCaseColumn =
   | "refund_local_state"
   | "refund_revision"
   | "refund_state_name"
-  | "refunded_amount"
-  | "updated_at";
+  | "refunded_amount";
 
 const createdIds = new Set<number>();
 
@@ -148,16 +147,16 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  it("rejects fractional or negative whole-number columns", async () => {
+  it("rejects fractional or below-minimum whole-number columns", async () => {
     await expectQueueFailure(
       "refund_revision",
       1.5,
       "payment_charges.refund_revision is not a safe whole number",
     );
     await expectQueueFailure(
-      "updated_at",
-      -1,
-      "payment_charges.updated_at is not a safe whole number",
+      "refund_revision",
+      0,
+      "payment_charges.refund_revision is not a safe whole number",
     );
   });
 

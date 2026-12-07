@@ -79,7 +79,6 @@ export type FormDefinition<
     id: FormSectionId<TFields>,
     values?: FormRenderValuesFor<TFields>,
   ) => string;
-  sections: readonly FormSectionId<TFields>[];
   validate: (
     form: FormParams,
     context?: TContext,
@@ -152,7 +151,6 @@ export const defineForm = <
     render,
     renderField: (name, value = "") => renderField(fieldByName(name), value),
     section,
-    sections: sectionIds,
     validate,
   };
 };

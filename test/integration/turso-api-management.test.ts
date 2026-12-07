@@ -48,7 +48,6 @@ describe("Turso management API", () => {
         expect(result).toEqual({
           ok: true,
           value: {
-            dbId: "database-id",
             dbToken: "database-token",
             dbUrl: "libsql://new-database.turso.io",
             name: "new-database",

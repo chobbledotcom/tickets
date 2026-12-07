@@ -31,12 +31,20 @@ const output = (): {
   };
 };
 
+const rule = {
+  exportedFrom: "src/sum.ts",
+  path: [{ name: "Sum" }],
+  reason: {
+    evidence: "sendSum serialises the complete value",
+    kind: "external-output" as const,
+  },
+};
+
 describe("unread-field check", () => {
   it("reports success when every finding has exact policy", async () => {
     const seen = output();
     const code = await runUnreadFieldsCheck("/repo", seen.value, {
-      baseline: [finding],
-      rules: [],
+      rules: [rule],
       scan: () => Promise.resolve([finding]),
     });
 
@@ -44,7 +52,7 @@ describe("unread-field check", () => {
       code: 0,
       errors: [],
       lines: [
-        "Every reported unread field is accepted debt or sits under a current exemption rule.",
+        "Every reported unread field sits under a current exemption rule.",
       ],
     });
   });
@@ -52,7 +60,6 @@ describe("unread-field check", () => {
   it("reports every reconciliation problem and returns failure", async () => {
     const seen = output();
     const code = await runUnreadFieldsCheck("/repo", seen.value, {
-      baseline: [],
       rules: [],
       scan: () => Promise.resolve([finding]),
     });
@@ -69,7 +76,6 @@ describe("unread-field check", () => {
 
     await expect(
       runUnreadFieldsCheck("/repo", output().value, {
-        baseline: [],
         rules: [],
         scan: () => Promise.reject(failure),
       }),

@@ -27,11 +27,7 @@ describe("admin refunds > attendee claim", () => {
       },
     });
 
-    expect(result).toEqual({
-      kind: "payment_set_changed",
-      reason:
-        "the attendee or payment set changed while this refund was starting",
-    });
+    expect(result).toEqual({ kind: "payment_set_changed" });
     expect(worked).toBe(false);
     expect(claim.requests).toEqual([LOADED]);
     expect(claim.settlements).toEqual([]);
@@ -39,7 +35,6 @@ describe("admin refunds > attendee claim", () => {
 
   it("reports the reason another live claim refused the run", async () => {
     const claim = claimResult({
-      blockedBy: { kind: "held" },
       kind: "blocked",
     });
 
@@ -48,10 +43,7 @@ describe("admin refunds > attendee claim", () => {
       work: () => Promise.reject(new Error("work must not start")),
     });
 
-    expect(result).toEqual({
-      kind: "claim_held",
-      reason: "a refund for this payment is already in progress",
-    });
+    expect(result).toEqual({ kind: "claim_held" });
     expect(claim.requests).toEqual([LOADED]);
     expect(claim.settlements).toEqual([]);
   });
@@ -80,7 +72,7 @@ describe("admin refunds > attendee claim", () => {
       {
         commandId: "test-command",
         heldSince: "2026-08-11T12:00:00.000Z",
-        rows: new Map([["sess-five", { claim: "release", phase: "checking" }]]),
+        rows: new Map([["sess-five", { phase: "checking" }]]),
       },
     ]);
   });
@@ -145,7 +137,6 @@ describe("admin refunds > attendee claim", () => {
             "sess-one",
             {
               books: "unrecorded",
-              claim: "release",
               phase: "checking",
               review: {
                 kind: "review",
@@ -157,7 +148,6 @@ describe("admin refunds > attendee claim", () => {
             "sess-two",
             {
               books: "unrecorded",
-              claim: "release",
               phase: "checking",
               review: {
                 kind: "resolved",
@@ -169,7 +159,6 @@ describe("admin refunds > attendee claim", () => {
             "sess-three",
             {
               books: "unrecorded",
-              claim: "release",
               phase: "checking",
               review: {
                 kind: "review",
@@ -181,7 +170,6 @@ describe("admin refunds > attendee claim", () => {
             "sess-four",
             {
               books: "unrecorded",
-              claim: "release",
               phase: "checking",
               review: { kind: "resolved", reason: "shared_reference" },
             },

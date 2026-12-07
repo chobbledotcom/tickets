@@ -49,12 +49,7 @@ import {
   type WebhookPayload,
 } from "#shared/webhook.ts";
 
-export type WebhookDelivery =
-  | { delivered: true }
-  | {
-      delivered: false;
-      reason: "oversized_response" | "rejected" | "transport" | "unsafe_url";
-    };
+type WebhookDelivery = { delivered: boolean };
 
 const MAX_REGISTRATION_WEBHOOK_URLS = 16;
 const MAX_REGISTRATION_WEBHOOK_RESPONSE_BYTES = 64 * 1024;
@@ -66,7 +61,7 @@ export const sendWebhook = async (
   payload: WebhookPayload,
 ): Promise<WebhookDelivery> => {
   if (!isSafeServerFetchUrl(webhookUrl)) {
-    return { delivered: false, reason: "unsafe_url" };
+    return { delivered: false };
   }
   try {
     const { ok } = await fetchText(
@@ -80,18 +75,16 @@ export const sendWebhook = async (
       },
       MAX_REGISTRATION_WEBHOOK_RESPONSE_BYTES,
     );
-    return ok ? { delivered: true } : { delivered: false, reason: "rejected" };
+    return { delivered: ok };
   } catch (error) {
-    if (error instanceof ResponseBodyTooLargeError) {
-      return { delivered: false, reason: "oversized_response" };
-    }
     if (
+      !(error instanceof ResponseBodyTooLargeError) &&
       !(error instanceof TypeError) &&
       !(error instanceof DOMException && error.name === "TimeoutError")
     ) {
       throw error;
     }
-    return { delivered: false, reason: "transport" };
+    return { delivered: false };
   }
 };
 

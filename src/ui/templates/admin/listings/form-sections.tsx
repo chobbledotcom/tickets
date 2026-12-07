@@ -82,7 +82,9 @@ export const TEMPLATE_SEEDS: Record<string, ListingRenderValues> = {
 };
 /* jscpd:ignore-end */
 
-type ListingSectionId = ReturnType<typeof getListingForm>["sections"][number];
+type ListingSectionId = Parameters<
+  ReturnType<typeof getListingForm>["section"]
+>[0];
 type ListingSectionRenderer = (
   id: ListingSectionId,
   values: FieldValues,

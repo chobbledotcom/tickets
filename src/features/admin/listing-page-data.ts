@@ -17,7 +17,6 @@ import { linePair } from "#booking/ticket-moves.ts";
 import {
   type ActivityLogEntry,
   getListingActivityLog,
-  getListingWithActivityLogOrNull,
 } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
@@ -297,18 +296,15 @@ export const loadListingRosterPanel = async (
  *  "View all activity" links into the full Activity tab. */
 const ACTIVITY_PREVIEW_LIMIT = 5;
 
-/** The Overview tab's short activity preview. */
-export const loadListingActivityPreview = ({
-  listing,
-}: LoadedListing): Promise<ActivityLogEntry[]> =>
-  getListingActivityLog(listing.id, ACTIVITY_PREVIEW_LIMIT);
+const listingActivityLoader =
+  (limit?: number) =>
+  ({ listing }: LoadedListing): Promise<ActivityLogEntry[]> =>
+    getListingActivityLog(listing.id, limit);
 
-/** The full activity log for the Activity tab. Uses the batched listing+log
- *  fetch. The framework has already resolved (and 404'd) the listing before
- *  this tab loads, so the row is present. Assert it rather than carry a null
- *  branch this tab can never reach. */
-export const loadListingActivity = async ({
-  listing,
-}: LoadedListing): Promise<ActivityLogEntry[]> =>
-  // LoadedListing is created only after the same listing row is found.
-  (await getListingWithActivityLogOrNull(listing.id))!.entries;
+/** The Overview tab's short activity preview. */
+export const loadListingActivityPreview = listingActivityLoader(
+  ACTIVITY_PREVIEW_LIMIT,
+);
+
+/** The full activity log for the Activity tab. */
+export const loadListingActivity = listingActivityLoader();

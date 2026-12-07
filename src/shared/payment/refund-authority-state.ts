@@ -50,7 +50,7 @@ const RefundLocalStateSchema = v.variant("kind", [
   DueSchema,
   RecordedSchema,
 ]);
-export type RefundLocalState = v.InferOutput<typeof RefundLocalStateSchema>;
+type RefundLocalState = v.InferOutput<typeof RefundLocalStateSchema>;
 
 const activeFields = {
   evidenceRevision: integerAtLeast(1),

@@ -70,7 +70,6 @@ export const missingAtProvider = (
         reference: reference.reference,
         status: "missing",
       },
-      index: reference.index,
     },
   ],
   reason: "provider_evidence",
@@ -125,12 +124,7 @@ export const rowClaimHarness = (
 
 export const releasedRows = (
   settlements: readonly RowSettlement[],
-): string[][] =>
-  settlements.map(({ rows }) =>
-    [...rows]
-      .filter(([, change]) => change.claim === "release")
-      .map(([sessionId]) => sessionId),
-  );
+): string[][] => settlements.map(({ rows }) => [...rows.keys()]);
 
 interface RecordingWrites {
   dependencies: Pick<

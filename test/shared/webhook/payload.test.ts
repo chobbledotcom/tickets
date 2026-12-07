@@ -89,6 +89,6 @@ describeWithEnv("webhook sending safety", { db: true }, () => {
     );
 
     expect(testFetch.calls.length).toBe(0);
-    expect(result).toEqual({ delivered: false, reason: "unsafe_url" });
+    expect(result).toEqual({ delivered: false });
   });
 });

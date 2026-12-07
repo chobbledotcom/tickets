@@ -227,7 +227,6 @@ describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
       eventGroup: "g",
       id: 1,
       occurredAt: REFUND_AT,
-      recordedAt: REFUND_AT,
       reference: "base",
       source: attendeeAccount(3),
     };

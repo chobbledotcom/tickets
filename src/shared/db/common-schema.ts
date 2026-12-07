@@ -3,12 +3,6 @@ import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { type Changes, type ColumnName, rowsWith, update } from "#db/write.ts";
 
-/** Input shared by ordered tables whose only required value is a name. */
-export interface NamedSortOrderInput {
-  name: string;
-  sortOrder?: number;
-}
-
 /** Stored values of the trigger-maintained aggregate columns `F`, keyed by column. */
 export type AggregateValues<F extends string> = Record<F, number>;
 

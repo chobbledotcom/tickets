@@ -37,7 +37,6 @@ export const makeTransfer = (
     }),
     id: 1,
     postedBy: "system",
-    recordedAt: "2026-01-01T00:00:00.000Z",
     ...rest,
     amount: minorUnits(amount),
   };

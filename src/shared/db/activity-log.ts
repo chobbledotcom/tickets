@@ -19,9 +19,7 @@ import {
 
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-import { queryBatch, resultRows, type TxScope } from "#db/client.ts";
-import { decryptListingWithCount } from "#db/listings/records.ts";
-import { type ListingRecordRow, listingReader } from "#db/listings/select.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
 import { readRows } from "#db/read.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
 import { desc, valued } from "#db/select/expression.ts";
@@ -35,7 +33,6 @@ import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { ListingWithCount } from "#types";
 
 /** A stored log message: owner-key ciphertext for rows written since the
  * keypair existed, env-key ciphertext for legacy rows the backfill hasn't
@@ -46,7 +43,6 @@ export type StoredLogMessage = OwnerKeyEncrypted | EnvKeyEncrypted;
 export interface ActivityLogEntry {
   attendeeId: number | null;
   created: string;
-  id: number;
   listingId: number | null;
   message: string;
 }
@@ -231,7 +227,9 @@ export const decryptLogRows = async (
   const privateKey = needsKey ? await requireRequestPrivateKey() : null;
   return Promise.all(
     rows.map(async (row) => ({
-      ...row,
+      attendeeId: row.attendeeId,
+      created: row.created,
+      listingId: row.listingId,
       message: await decryptLogMessage(row.message, privateKey),
     })),
   );
@@ -281,32 +279,3 @@ export const getAttendeeActivityLog = async (
   limit = 100,
 ): Promise<ActivityLogEntry[]> =>
   decryptLogRows(await readRows(newestEntries({ attendeeId }, limit)));
-
-/** Result type for listing + activity log batch query */
-export type ListingWithActivityLog = {
-  listing: ListingWithCount;
-  entries: ActivityLogEntry[];
-};
-
-/**
- * Get listing and its activity log in a single database round-trip.
- * Uses batch API to reduce latency for remote databases.
- */
-export const getListingWithActivityLogOrNull = async (
-  listingId: number,
-  limit = 100,
-): Promise<ListingWithActivityLog | null> => {
-  const results = await queryBatch([
-    listingReader.statement({ where: { ids: [listingId] } }),
-    newestEntries({ listingId }, limit),
-  ]);
-
-  const listingRow = resultRows<ListingRecordRow>(results[0]!)[0];
-  if (!listingRow) return null;
-
-  const listing = await decryptListingWithCount(listingRow);
-
-  const entries = await decryptLogRows(resultRows(results[1]!));
-
-  return { entries, listing };
-};

@@ -104,7 +104,6 @@ describeWithEnv(
           filenameThumb: "products/thumb.webp",
           id: pictured.id,
           name: "Poster listing",
-          sortOrder: 0,
         },
       ]);
       expect(await getImagesForItem("listing", bare.id)).toEqual([]);

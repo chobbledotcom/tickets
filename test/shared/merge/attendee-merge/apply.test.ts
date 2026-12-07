@@ -33,8 +33,7 @@ const expectMergedTextAnswer = async (
   questionId: number,
   expected: string,
 ) => {
-  const { result } = await runMerge({ source, target });
-  expect(result.success).toBe(true);
+  await runMerge({ source, target });
   const textAnswers = await getAttendeeTextAnswers(
     target.id,
     await getTestPrivateKey(),
@@ -44,9 +43,7 @@ const expectMergedTextAnswer = async (
 
 const expectKeptTargetAnswer = async (
   result: {
-    success: boolean;
     summary: {
-      answersKept: number;
       answersCleared: number;
       answersTakenFromSource: number;
     };
@@ -55,8 +52,6 @@ const expectKeptTargetAnswer = async (
   questionId: number,
   expectedAnswerId: number,
 ) => {
-  expect(result.success).toBe(true);
-  expect(result.summary.answersKept).toBe(1);
   expect(result.summary.answersCleared).toBe(0);
   expect(result.summary.answersTakenFromSource).toBe(0);
   const finalAnswers = await getAttendeeAnswersByQuestion(targetId);
@@ -129,17 +124,14 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
 
       expect(result).toEqual({
-        success: true,
         summary: {
           answersCleared: 0,
-          answersKept: 0,
           answersTakenFromSource: 1,
           bookingsCredited: 0,
           bookingsMoved: 1,
           bookingsReplacedTarget: 0,
           bookingsSkipped: 0,
           bookingsWrittenOff: 0,
-          piiFieldsFromSource: ["name"],
         },
       });
       const finalAnswers = await getAttendeeAnswersByQuestion(target.id);
@@ -229,7 +221,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
 
       expect(result.summary.answersCleared).toBe(1);
-      expect(result.summary.answersKept).toBe(0);
       expect(result.summary.answersTakenFromSource).toBe(0);
       const finalAnswers = await getAttendeeAnswersByQuestion(target.id);
       expect(finalAnswers.has(question.id)).toBe(false);
@@ -252,7 +243,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
 
       expect(result.summary.answersTakenFromSource).toBe(1);
       expect(result.summary.answersCleared).toBe(0);
-      expect(result.summary.answersKept).toBe(0);
       const finalAnswers = await getAttendeeAnswersByQuestion(target.id);
       expect(finalAnswers.get(question.id)?.answerId).toBe(answers[1]!.id);
     });
@@ -278,17 +268,14 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         diff.bookingItems.map(({ conflictClass }) => conflictClass),
       ).toEqual(["moveable"]);
       expect(result).toEqual({
-        success: true,
         summary: {
           answersCleared: 0,
-          answersKept: 0,
           answersTakenFromSource: 0,
           bookingsCredited: 0,
           bookingsMoved: 1,
           bookingsReplacedTarget: 0,
           bookingsSkipped: 0,
           bookingsWrittenOff: 0,
-          piiFieldsFromSource: ["name"],
         },
       });
     });

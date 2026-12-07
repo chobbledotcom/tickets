@@ -39,7 +39,6 @@ export type FailedPaymentReferenceEvidence = {
 
 export type RefundReadinessRead = {
   evidence: FailedPaymentReferenceEvidence;
-  index: string;
 };
 
 /** A successful provider read that must survive a sibling readiness failure. */
@@ -145,7 +144,6 @@ const readReference = async (
             provider: reference.provider,
             reference: reference.reference,
           },
-          index: reference.index,
         },
       };
 };
