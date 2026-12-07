@@ -21,7 +21,6 @@ import {
   publicPageResponse,
   redirect,
   redirectResponse,
-  redirectToDetail,
   rssResponse,
   temporaryErrorResponse,
   withCookie,
@@ -258,21 +257,6 @@ describeWithEnv("route responses", { db: true }, () => {
         expect(parseFlashCookie(response)).toEqual({
           info: "No change needed",
         });
-      }));
-  });
-
-  describe("redirectToDetail", () => {
-    it("returns to the row's detail page with an error flash", () =>
-      withRequestContext(() => {
-        const response = redirectToDetail("status")({
-          error: "Bad name",
-          params: { id: 7 },
-        });
-        expectRedirectWithFlash(
-          "/admin/settings/statuses/7",
-          "Bad name",
-          false,
-        )(response);
       }));
   });
 

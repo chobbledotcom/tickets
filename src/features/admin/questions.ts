@@ -26,7 +26,7 @@ import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import { entityFormById } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import { flatText } from "#shared/flat-text.ts";
+import { flatField } from "#shared/flat-text.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { questionRecord } from "#shared/records/questions.ts";
@@ -72,7 +72,7 @@ const renderList = async (
 const pages = recordPages(questionRecord, {
   createErrorPath: "/admin/questions",
   form: getQuestionTextForm(),
-  identifier: (question) => flatText(question.text),
+  identifier: flatField("text"),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
   renderList,

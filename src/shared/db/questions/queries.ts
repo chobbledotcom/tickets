@@ -247,16 +247,3 @@ export const {
     ),
   (rows): QuestionWithAnswers | null => groupJoinedRows(rows)[0] ?? null,
 );
-
-/** The question a write just made, read from the primary. A write that
- *  committed leaves the row, so a missing row is a broken invariant and throws
- *  instead of answering null. */
-export const requireQuestionWithAnswersOnPrimary = async (
-  id: number,
-): Promise<QuestionWithAnswers> => {
-  const question = await getQuestionWithAnswersOnPrimary(id);
-  if (question === null) {
-    throw new Error(`Question ${id} is missing after its write`);
-  }
-  return question;
-};
