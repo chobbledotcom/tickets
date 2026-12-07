@@ -3,6 +3,7 @@
  * are silent, so the player autoplays muted. Without this script, the link still
  * opens the MP4 in a new tab. */
 
+import { clickDelegate } from "#src/ui/client/dom.ts";
 import { openAdminModal } from "./modal.ts";
 
 const GUIDE_VIDEO_SELECTOR = "a[data-guide-video]";
@@ -29,13 +30,7 @@ const openGuideVideo = (link: HTMLAnchorElement): void => {
   );
 };
 
-export const initGuideVideoLinks = (): void => {
-  document.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const link = target.closest<HTMLAnchorElement>(GUIDE_VIDEO_SELECTOR);
-    if (link === null) return;
-    event.preventDefault();
-    openGuideVideo(link);
-  });
-};
+export const initGuideVideoLinks = clickDelegate<HTMLAnchorElement>(
+  GUIDE_VIDEO_SELECTOR,
+  openGuideVideo,
+);

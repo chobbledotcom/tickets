@@ -6,6 +6,7 @@ import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import {
   AttendeeBookingsTable,
   AttendeeOrderHistoryTable,
+  type OrderHistoryRow,
 } from "#templates/admin/attendee-detail.tsx";
 import {
   expectIncludesAll,
@@ -30,6 +31,51 @@ const booking = (
 
 const renderBookings = (bookings: AttendeeBooking[]): string =>
   String(AttendeeBookingsTable({ bookings }));
+
+const orderRow = (
+  overrides: Partial<OrderHistoryRow> = {},
+): OrderHistoryRow => ({
+  checkedIn: 0,
+  checkinsAttendeeId: null,
+  created: "2026-07-01T10:00:00Z",
+  invoiceHref: null,
+  invoiceLabel: null,
+  items: [],
+  orderHref: "/admin/attendees/1",
+  orderValue: "#1",
+  quantity: 1,
+  statusName: null,
+  totalValue: 0,
+  ...overrides,
+});
+
+/* jscpd:ignore-start -- static test data, not code */
+const ORDER_HISTORY_HTML = [
+  "Order",
+  "Ordered",
+  "Items ordered",
+  "Quantity",
+  "Checked in",
+  "Status",
+  "Invoice",
+  "Total value",
+  'href="/t/token-42"',
+  "TOKEN-42",
+  "Camp",
+  'href="/admin/listing/7"',
+  "1/2",
+  'data-attendee-checkins="1"',
+  'data-attendee-checkins-title="Manage check-ins"',
+  "0/5",
+  "Confirmed",
+  'href="/admin/invoices/9"',
+  "£15",
+  'href="/admin/attendees/43"',
+  "#43",
+  "Canoe",
+  'href="/admin/listing/8"',
+];
+/* jscpd:ignore-end */
 
 describe("AttendeeBookingsTable", () => {
   it("returns null when the attendee has no bookings", () => {
@@ -64,7 +110,7 @@ describe("AttendeeBookingsTable", () => {
     const html = String(
       AttendeeOrderHistoryTable({
         rows: [
-          {
+          orderRow({
             checkedIn: 1,
             checkinsAttendeeId: 1,
             created: "2026-07-01T10:00:00Z",
@@ -76,75 +122,30 @@ describe("AttendeeBookingsTable", () => {
             quantity: 2,
             statusName: "Confirmed",
             totalValue: 1500,
-          },
-          {
-            checkedIn: 0,
-            checkinsAttendeeId: null,
+          }),
+          orderRow({
             created: "2026-06-01T10:00:00Z",
-            invoiceHref: null,
-            invoiceLabel: null,
             items: [{ listingId: 8, name: "Canoe" }],
             orderHref: "/admin/attendees/43",
             orderValue: "#43",
             quantity: 5,
-            statusName: null,
             totalValue: 500,
-          },
+          }),
         ],
       }),
     );
-    expectIncludesAll(html, [
-      "Order",
-      "Ordered",
-      "Items ordered",
-      "Quantity",
-      "Checked in",
-      "Status",
-      "Invoice",
-      "Total value",
-      'href="/t/token-42"',
-      "TOKEN-42",
-      "Camp",
-      'href="/admin/listing/7"',
-      "1/2",
-      'data-attendee-checkins="1"',
-      'data-attendee-checkins-title="Manage check-ins"',
-      "0/5",
-      "Confirmed",
-      'href="/admin/invoices/9"',
-      "£15",
-      'href="/admin/attendees/43"',
-      "#43",
-      "Canoe",
-      'href="/admin/listing/8"',
-    ]);
+    expectIncludesAll(html, ORDER_HISTORY_HTML);
     assert(!html.includes("2× Camp"));
     assert(!html.includes("1× Canoe"));
     assert(!html.includes('data-attendee-checkins="43"'));
-  });
 
-  it("leaves the checked-in count as text when the order has no places", () => {
-    const html = String(
+    const empty = String(
       AttendeeOrderHistoryTable({
-        rows: [
-          {
-            checkedIn: 0,
-            checkinsAttendeeId: 1,
-            created: "2026-07-01T10:00:00Z",
-            invoiceHref: null,
-            invoiceLabel: null,
-            items: [],
-            orderHref: "/admin/attendees/1",
-            orderValue: "#1",
-            quantity: 0,
-            statusName: null,
-            totalValue: 0,
-          },
-        ],
+        rows: [orderRow({ checkinsAttendeeId: 1, quantity: 0 })],
       }),
     );
-    assertStringIncludes(html, "0/0");
-    assert(!html.includes("data-attendee-checkins"));
+    assertStringIncludes(empty, "0/0");
+    assert(!empty.includes("data-attendee-checkins"));
   });
 
   it("formats the date range for a dated (daily) booking", () => {

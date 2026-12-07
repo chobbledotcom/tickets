@@ -7,7 +7,10 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { adminListingLink } from "#templates/admin/admin-page.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  formattedColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 import type { ListingWithCount } from "#types";
 
 const renewalTierColumns: readonly TableColumn<ListingWithCount>[] = [
@@ -17,7 +20,7 @@ const renewalTierColumns: readonly TableColumn<ListingWithCount>[] = [
     (tier) => tier.monthsPerUnit,
     { class: "quantity" },
   ),
-  translatedTableColumn(
+  formattedColumn(
     "built_sites.tier_table_price",
     (tier) => formatCurrency(tier.unitPrice),
     { class: "amount" },

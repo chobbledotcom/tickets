@@ -3,6 +3,7 @@
  * counts into the delta the existing check-in route takes.
  */
 
+import { clickDelegate } from "#src/ui/client/dom.ts";
 import {
   allowAdminModalLeave,
   closeAdminModal,
@@ -14,16 +15,16 @@ const TRIGGER_SELECTOR = "[data-attendee-checkins]";
 
 const wireForm = (form: HTMLFormElement, modalKey: string): void => {
   form.addEventListener("submit", (event) => {
-    const select = form.querySelector<HTMLSelectElement>(
-      'select[name="checkedIn"]',
-    );
-    const direction = form.querySelector<HTMLInputElement>(
-      'input[name="checkIn"]',
-    );
-    const quantity = form.querySelector<HTMLInputElement>(
-      'input[name="quantity"]',
-    );
-    if (select === null || direction === null || quantity === null) return;
+    const select = form.elements.namedItem("checkedIn");
+    const direction = form.elements.namedItem("checkIn");
+    const quantity = form.elements.namedItem("quantity");
+    if (
+      !(select instanceof HTMLSelectElement) ||
+      !(direction instanceof HTMLInputElement) ||
+      !(quantity instanceof HTMLInputElement)
+    ) {
+      return;
+    }
     const current = Number(form.dataset.checkedIn);
     const next = Number(select.value);
     if (!Number.isFinite(current) || !Number.isFinite(next)) return;
@@ -54,13 +55,7 @@ const openCheckins = (trigger: HTMLElement): void => {
   for (const form of Array.from(forms)) wireForm(form, key);
 };
 
-export const initAttendeeCheckins = (): void => {
-  document.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const trigger = target.closest<HTMLElement>(TRIGGER_SELECTOR);
-    if (trigger === null) return;
-    event.preventDefault();
-    openCheckins(trigger);
-  });
-};
+export const initAttendeeCheckins = clickDelegate<HTMLElement>(
+  TRIGGER_SELECTOR,
+  openCheckins,
+);

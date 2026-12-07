@@ -22,7 +22,7 @@ import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import {
-  dateLabelColumn,
+  formattedColumn,
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
@@ -35,12 +35,15 @@ type InvoiceListRow = {
   status: InvoiceStatus;
 };
 
+const invoiceCreated = (row: InvoiceListRow): string =>
+  formatDateLabel(row.created.slice(0, 10));
+
 const invoiceListTable = defineTable<InvoiceListRow>([
   translatedTableColumn("invoices.column.number", (row) => (
     <a href={adminPath("invoice", { id: row.id })}>{row.id}</a>
   )),
   translatedTableColumn("invoices.column.attendee", (row) => row.attendeeName),
-  dateLabelColumn("invoices.column.created", (row) => row.created),
+  formattedColumn("invoices.column.created", invoiceCreated),
   labelColumn(
     "invoices.column.status",
     INVOICE_STATUS_LABEL_KEYS,

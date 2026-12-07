@@ -91,8 +91,10 @@ export const standaloneListingIds = (tree: BookingTree): Set<number> =>
 // ---------------------------------------------------------------------------
 
 /** A standalone / group-member / package-member listing addressed by its own id. */
+const nodeKeyOf = (kind: string, id: number): string => `${kind}:${id}`;
+
 export const listingNodeKey = (listingId: number): string =>
-  `listing:${listingId}`;
+  nodeKeyOf("listing", listingId);
 
 /** A regular (non-package) group member: the same listing under a different group
  * is a different node. */

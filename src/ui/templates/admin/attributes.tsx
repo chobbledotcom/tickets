@@ -40,10 +40,6 @@ import {
 } from "./listing-panel-frame.tsx";
 import { WritableDangerLink, WritableOnly } from "./writable-only.tsx";
 
-/** An attribute's name on one line: the name its pages show. */
-const attributeName = (attribute: AttributeWithOptions): string =>
-  flatText(attribute.name);
-
 /** A listing an attribute belongs to. A listing nobody can book is dimmed. */
 const attributeListingLink = linkCell(
   (listing: AttributeListingRow) => adminPath("listing", { id: listing.id }),
@@ -85,7 +81,7 @@ export const adminAttributesPage = (
         cell: linkCell(
           (attribute: AttributeWithOptions) =>
             adminPath("attribute", { id: attribute.id }),
-          attributeName,
+          (attribute: AttributeWithOptions) => flatText(attribute.name),
         ),
         header: t("attributes.attribute_column"),
       },
@@ -263,12 +259,12 @@ export const adminAttributeOptionEditPage = (
   );
 
 export const adminAttributeDeletePage = recordDeletePage("attributeDelete", {
-  name: attributeName,
+  name: (attribute: AttributeWithOptions) => flatText(attribute.name),
 });
 
 export const adminAttributeOptionDeletePage = rowDeletePage(
   "attributeOptionDelete",
-  attributeName,
+  (attribute: AttributeWithOptions) => flatText(attribute.name),
 );
 
 type ListingAttributesPanelProps = ListingPanelProps & {

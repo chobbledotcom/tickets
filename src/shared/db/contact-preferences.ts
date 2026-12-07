@@ -18,6 +18,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
+import { mapFields } from "#fp";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { guardFor } from "#shared/validation/guard.ts";
@@ -286,13 +287,14 @@ export const getContactCounts = async (
   );
 };
 
-const statsToBlob = (stats: ContactStats): StatsBlob => ({
-  c: stats.contactCount,
-  n: stats.adminNotes,
-  s: stats.lastSubject,
-  sc: stats.sentCount,
-  t: stats.lastContact,
-});
+const statsToBlob = (stats: ContactStats): StatsBlob =>
+  mapFields(stats, {
+    c: "contactCount",
+    n: "adminNotes",
+    s: "lastSubject",
+    sc: "sentCount",
+    t: "lastContact",
+  });
 
 const saveStats = async (
   hash: string,

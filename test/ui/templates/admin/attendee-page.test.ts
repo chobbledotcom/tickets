@@ -48,62 +48,59 @@ const renderBanner = (
     warnings: { hiddenAnswers: [], warnings: [] },
   });
 
+type ContactRecordOverrides = Partial<{
+  adminBookingCount: number;
+  adminNotes: string;
+  contactCount: number;
+  publicBookingCount: number;
+  sentCount: number;
+  visits: number;
+}>;
+
+const renderContactHistory = (overrides: ContactRecordOverrides = {}): string =>
+  String(
+    ContactHistory({
+      attendee: testAttendee({ email: "jane@example.com" }),
+      contactRecords: {
+        email: {
+          hashParam: "email-hash",
+          record: {
+            adminBookingCount: 0,
+            adminNotes: "",
+            contactCount: 0,
+            lastContact: "",
+            lastSubject: "",
+            publicBookingCount: 0,
+            sentCount: 0,
+            visits: 0,
+            ...overrides,
+          },
+        },
+        phone: null,
+      },
+    }),
+  );
+
 beforeAll(setupTestEncryptionKey);
 
 describe("attendee page blocks", () => {
   it("keeps each contact record as a semantic section", () => {
-    const html = String(
-      ContactHistory({
-        attendee: testAttendee({ email: "jane@example.com" }),
-        contactRecords: {
-          email: {
-            hashParam: "email-hash",
-            record: {
-              adminBookingCount: 1,
-              adminNotes: "Private note",
-              contactCount: 2,
-              lastContact: "",
-              lastSubject: "",
-              publicBookingCount: 3,
-              sentCount: 0,
-              visits: 4,
-            },
-          },
-          phone: null,
-        },
-      }),
-    );
+    const html = renderContactHistory({
+      adminBookingCount: 1,
+      adminNotes: "Private note",
+      contactCount: 2,
+      publicBookingCount: 3,
+      visits: 4,
+    });
 
     expect(html).toMatch(
       /^<section class="panel contact-history"><header class="panel-header"><h3>Contact History<\/h3><\/header>[\s\S]*<div class="contact-summary-stats">[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<div class="contact-notes-block"><span class="contact-notes-label">Note<\/span>[\s\S]*<\/section><\/div><\/section>$/,
     );
-  });
 
-  it("says there is no previous email contact when both counts are zero", () => {
-    const html = String(
-      ContactHistory({
-        attendee: testAttendee({ email: "jane@example.com" }),
-        contactRecords: {
-          email: {
-            hashParam: "email-hash",
-            record: {
-              adminBookingCount: 0,
-              adminNotes: "",
-              contactCount: 0,
-              lastContact: "",
-              lastSubject: "",
-              publicBookingCount: 0,
-              sentCount: 0,
-              visits: 0,
-            },
-          },
-          phone: null,
-        },
-      }),
-    );
-    expectIncludesAll(html, ["No previous email contact."]);
-    assert(!html.includes("Emails from customer"));
-    assert(!html.includes("Emails to customer"));
+    const noContact = renderContactHistory();
+    expectIncludesAll(noContact, ["No previous email contact."]);
+    assert(!noContact.includes("Emails from customer"));
+    assert(!noContact.includes("Emails to customer"));
   });
 
   it("omits the banner when the attendee has one status and no notes", () => {

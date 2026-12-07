@@ -20,10 +20,12 @@ import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
 import {
   AttendeeAnswersTable,
+  AttendeeBookingsTable,
   AttendeeLineAnswersTable,
   AttendeeOrderHistoryTable,
   type OrderHistoryRow,
 } from "#templates/admin/attendee-detail.tsx";
+import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import {
   ContactHistory,
   type ContactRecordsByChannel,
@@ -58,16 +60,6 @@ export interface AttendeeOverviewProps {
   readonly statusName: string | null;
   readonly summaryRows: readonly SummaryRow[];
 }
-
-/** Summary rows that describe the order rather than the customer. */
-const ORDER_FACT_KEYS: readonly string[] = [
-  "terms.ticket",
-  "common.registered",
-  "entity.invoice",
-];
-
-const orderFact = (row: SummaryRow): boolean =>
-  ORDER_FACT_KEYS.includes(row.labelKey);
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
   rows.map((row) => ({
@@ -146,11 +138,8 @@ export const AttendeeOverviewRecordSheet = ({
   statusName,
   summaryRows,
 }: AttendeeOverviewProps): JSX.Element => {
-  const contactRows = summaryRows.filter(
-    (row) =>
-      row.labelKey !== "common.name" &&
-      row.labelKey !== "common.email" &&
-      !orderFact(row),
+  const detailRows = summaryRows.filter(
+    (row) => row.labelKey !== "common.name" && row.labelKey !== "common.email",
   );
   const ticketRow = summaryRows.find((row) => row.labelKey === "terms.ticket");
   const currentOrder: OrderHistoryRow = {
@@ -175,9 +164,9 @@ export const AttendeeOverviewRecordSheet = ({
     totalValue: Number.parseInt(attendee.price_paid, 10),
   };
   const previousOrders: OrderHistoryRow[] = previousBookings.map((booking) => ({
-    checkedIn: sumOf((item: { checkedIn: number }) => item.checkedIn)(
-      booking.items,
-    ),
+    checkedIn: sumOf<PreviousBooking["items"][number]>(
+      (item) => item.checkedIn,
+    )(booking.items),
     checkinsAttendeeId: null,
     created: booking.created,
     invoiceHref: null,
@@ -188,7 +177,7 @@ export const AttendeeOverviewRecordSheet = ({
     })),
     orderHref: `/admin/attendees/${booking.attendeeId}`,
     orderValue: `#${booking.attendeeId}`,
-    quantity: sumOf((item: { quantity: number }) => item.quantity)(
+    quantity: sumOf<PreviousBooking["items"][number]>((item) => item.quantity)(
       booking.items,
     ),
     statusName: booking.statusName,
@@ -201,7 +190,10 @@ export const AttendeeOverviewRecordSheet = ({
     <div class="attendee-record">
       <aside class="attendee-record-rail">
         <div class="attendee-record-identity">
-          <h2>{attendee.name}</h2>
+          <h2>
+            {attendee.name}
+            {pendingNotificationBadges(attendee)}
+          </h2>
           {attendee.email && (
             <a href={`mailto:${attendee.email}`}>{attendee.email}</a>
           )}
@@ -214,9 +206,9 @@ export const AttendeeOverviewRecordSheet = ({
             paymentStat(attendee, isOwner),
           ]}
         />
-        {contactRows.length > 0 && (
+        {detailRows.length > 0 && (
           <Panel title={t("attendee_form.details_heading")}>
-            <KeyValueList items={summaryItems(contactRows)} />
+            <KeyValueList items={summaryItems(detailRows)} />
           </Panel>
         )}
       </aside>
@@ -227,6 +219,13 @@ export const AttendeeOverviewRecordSheet = ({
           title={t("attendee_detail.recent_activity")}
         >
           <ActivityLogTable entries={activity} />
+          {activity.length > 0 && (
+            <p class="muted small">
+              <a href={`/admin/attendees/${attendee.id}/activity`}>
+                {t("entity.view_all_activity")}
+              </a>
+            </p>
+          )}
         </Panel>
         <ContactHistory attendee={attendee} contactRecords={contactRecords} />
         <PaymentDetails
@@ -236,6 +235,7 @@ export const AttendeeOverviewRecordSheet = ({
         />
         {AttendeeLineAnswersTable(lineAnswers)}
         {AttendeeAnswersTable(atBooking)}
+        <AttendeeBookingsTable bookings={bookings} />
         <AttendeeOrderHistoryTable rows={orderRows} />
       </div>
     </div>

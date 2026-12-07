@@ -18,7 +18,6 @@ import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
@@ -26,7 +25,11 @@ import { Badge } from "#templates/components/badge.tsx";
 import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  datetimeColumn,
+  formattedColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 
 /**
  * "Checked in" / "Refunded" status badges for a booking, or null when neither
@@ -214,9 +217,7 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
       <a href={order.orderHref}>{order.orderValue}</a>
     ),
   ),
-  translatedTableColumn("common.registered", (order) =>
-    formatDatetimeShort(order.created),
-  ),
+  datetimeColumn("common.registered", (order) => order.created),
   translatedTableColumn("attendee_form.col_items", (order) =>
     order.items.length === 0
       ? "—"
@@ -255,7 +256,7 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
       "—"
     ),
   ),
-  translatedTableColumn(
+  formattedColumn(
     "attendee_form.col_value",
     (order) => formatCurrency(order.totalValue),
     { class: "amount" },
@@ -265,11 +266,11 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
 const orderHistoryTable = defineTable(orderHistoryColumns);
 
 /** The customer's orders, one row for each. */
+type OrderHistoryTableProps = { rows: OrderHistoryRow[] };
+
 export const AttendeeOrderHistoryTable = ({
   rows,
-}: {
-  rows: OrderHistoryRow[];
-}): JSX.Element => (
+}: OrderHistoryTableProps): JSX.Element => (
   <Panel flush title={t("terms.bookings")}>
     {renderTable(orderHistoryTable, rows)}
   </Panel>

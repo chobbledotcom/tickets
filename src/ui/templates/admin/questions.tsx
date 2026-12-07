@@ -36,10 +36,6 @@ import {
   listingChoicePanel,
 } from "./listing-panel-frame.tsx";
 
-/** A question's text on one line: the name its pages show. */
-const questionName = (question: QuestionWithAnswers): string =>
-  flatText(question.text);
-
 /** Listings cell for a question row: a count whose title attribute spells out
  * the assigned listing names (comma + space separated), or "All" when the
  * question is assigned to every listing. */
@@ -85,7 +81,7 @@ export const adminQuestionsPage = (
         cell: linkCell(
           (question: QuestionWithAnswers) =>
             adminPath("question", { id: question.id }),
-          questionName,
+          (question: QuestionWithAnswers) => flatText(question.text),
         ),
         header: t("questions.question_column"),
       },
@@ -189,13 +185,13 @@ export const adminAnswerEditPage = (
 
 /** Question delete confirmation page */
 export const adminQuestionDeletePage = recordDeletePage("questionDelete", {
-  name: questionName,
+  name: (question: QuestionWithAnswers) => flatText(question.text),
 });
 
 /** Answer delete confirmation page */
 export const adminAnswerDeletePage = rowDeletePage(
   "answerDelete",
-  questionName,
+  (question: QuestionWithAnswers) => flatText(question.text),
 );
 
 /**

@@ -2,8 +2,8 @@
 /**
  * Curried functional utilities for array operations and composition.
  *
- * Several utilities here are thin curried adapters over `@std/collections`,
- * keeping the project's pipe-friendly calling convention while delegating the
+ * Several utilities here are thin curried adapters over `@std/collections`.
+ * They keep the project's pipe-friendly calling convention and delegate the
  * actual work to the standard library.
  */
 
@@ -326,6 +326,16 @@ export const sumByKey =
     }
     return totals;
   };
+
+/** Build an object from chosen fields of a source, giving each field a new
+ *  key. The value keeps the source field's type. */
+export const mapFields = <Source, Fields extends Record<string, keyof Source>>(
+  source: Source,
+  fields: Fields,
+): { [Key in keyof Fields]: Source[Fields[Key]] } =>
+  Object.fromEntries(
+    Object.entries(fields).map(([key, field]) => [key, source[field]]),
+  ) as { [Key in keyof Fields]: Source[Fields[Key]] };
 
 /** Return a value unchanged. */
 export const identity = <T>(value: T): T => value;

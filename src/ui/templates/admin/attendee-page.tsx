@@ -214,13 +214,12 @@ const ContactRecordSection = ({
 };
 
 /** The owner action that opens the bulk-email composer for this attendee. */
+type SendEmailActionProps = { attendee: Attendee; isOwner: boolean };
+
 export const SendEmailAction = ({
   attendee,
   isOwner,
-}: {
-  attendee: Attendee;
-  isOwner: boolean;
-}): JSX.Element | null => {
+}: SendEmailActionProps): JSX.Element | null => {
   if (!isOwner) return null;
   const hasEmail = Boolean(attendee.email);
   return (
@@ -241,13 +240,15 @@ export const SendEmailAction = ({
 };
 
 /** Render contact history: summary counts and per-channel outreach detail. */
+type ContactHistoryProps = {
+  attendee: Attendee;
+  contactRecords: ContactRecordsByChannel;
+};
+
 export const ContactHistory = ({
   attendee,
   contactRecords,
-}: {
-  attendee: Attendee;
-  contactRecords: ContactRecordsByChannel;
-}): JSX.Element => (
+}: ContactHistoryProps): JSX.Element => (
   <Panel className="contact-history" title={t("attendee_form.contact_history")}>
     {contactRecords.email &&
       (contactRecords.email.record.sentCount === 0 &&
