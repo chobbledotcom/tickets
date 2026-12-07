@@ -332,7 +332,7 @@
 .attendee-record-document .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-bg-secondary);
-  padding: 0.75rem 1rem;
+  padding: 1rem;
 }
 
 .attendee-record-document .panel-header h3,
@@ -350,6 +350,16 @@
 
 .attendee-record-document .panel-body--flush {
   padding: 0;
+}
+
+.attendee-record-document .panel-body--flush table th:first-child,
+.attendee-record-document .panel-body--flush table td:first-child {
+  padding-left: 1rem;
+}
+
+.attendee-record-document .panel-body--flush table th:last-child,
+.attendee-record-document .panel-body--flush table td:last-child {
+  padding-right: 1rem;
 }
 
 .attendee-record-document table thead {
