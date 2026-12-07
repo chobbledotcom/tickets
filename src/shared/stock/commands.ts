@@ -42,15 +42,18 @@ export const readStockLocationTransitionForm = (form: FormParams) =>
 
 const refusals = {
   not_empty: { key: "stock.location.error.not_empty", status: 400 },
-  "not-found": { status: 404 },
   refused: { key: "stock.location.error.refused", status: 400 },
   stale: { key: "stock.location.error.stale", status: 409 },
 } as const;
 
-export type StockLocationTransitionFailure = keyof typeof refusals;
+/** Why a status command writes nothing. A parallel delete can remove the
+ *  row first, and that failure has no message of its own. */
+export type StockLocationTransitionFailure =
+  | keyof typeof refusals
+  | "not-found";
 
 export const stockLocationTransitionRefusal = (
-  failure: StockLocationTransitionFailure,
+  failure: keyof typeof refusals,
 ) => refusals[failure];
 
 type StoredState = StockLocationState & { readonly revision: number };

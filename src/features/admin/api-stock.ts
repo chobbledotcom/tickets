@@ -60,11 +60,11 @@ const handleTransition: RouteHandlerFn = (request, { locationId }) =>
           location: recordWireRow(moved.value, PRIVATE_FIELDS),
         });
       }
+      if (moved.error === "not-found") {
+        return apiErrorResponse(`${LOCATION_LABEL} not found`, 404);
+      }
       const refusal = stockLocationTransitionRefusal(moved.error);
-      return apiErrorResponse(
-        refusal.status === 404 ? `${LOCATION_LABEL} not found` : t(refusal.key),
-        refusal.status,
-      );
+      return apiErrorResponse(t(refusal.key), refusal.status);
     },
     recordJsonPolicy(stockLocationRecord),
   );

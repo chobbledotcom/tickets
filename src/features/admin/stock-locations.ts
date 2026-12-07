@@ -86,13 +86,11 @@ const handleStatusPost: TypedRouteHandler<"POST /admin/stock/locations/:id/statu
         true,
       );
     }
-    const refusal = stockLocationTransitionRefusal(moved.error);
-    return refusal.status === 404
-      ? notFoundResponse()
-      : errorRedirect(
-          adminPath("stockLocation", { id: location.id }),
-          t(refusal.key),
-        );
+    if (moved.error === "not-found") return notFoundResponse();
+    return errorRedirect(
+      adminPath("stockLocation", { id: location.id }),
+      t(stockLocationTransitionRefusal(moved.error).key),
+    );
   });
 
 export const adminHandlers = defineAdminRoutes({
