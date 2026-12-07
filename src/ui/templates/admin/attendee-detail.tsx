@@ -229,8 +229,10 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
   translatedTableColumn("common.quantity", (order) => order.quantity, {
     class: "quantity",
   }),
-  translatedTableColumn("attendee_form.checked_in", (order) =>
-    `${order.checkedIn}/${order.quantity}`,
+  translatedTableColumn(
+    "attendee_form.checked_in",
+    (order) => `${order.checkedIn}/${order.quantity}`,
+    { class: "checkin" },
   ),
   translatedTableColumn("common.status", (order) => order.statusName ?? "—"),
   translatedTableColumn("entity.invoice", (order) =>

@@ -34,6 +34,8 @@
   "attendee_detail.addon_under": "Add-on chosen under {parent}",
   "attendee_detail.includes_addon": "Includes add-on: {children}",
   "attendee_detail.recent_activity": "Recent activity",
+  "attendee_checkins.intro": "Choose how many places are checked in for each ticket.",
+  "attendee_checkins.title": "Manage check-ins",
   "attendee_detail.payment_stat_label": "Payment",
   "attendee_detail.checkouts": "Checkouts",
   "attendee_detail.total_spend": "Total spend",

@@ -17,6 +17,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
+import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
 import {
   AttendeeAnswersTable,
   AttendeeLineAnswersTable,
@@ -203,6 +204,7 @@ export const AttendeeOverviewRecordSheet = ({
             <a href={`mailto:${attendee.email}`}>{attendee.email}</a>
           )}
         </div>
+        <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
         <SendEmailAction attendee={attendee} isOwner={isOwner} />
         <StatStrip
           items={[

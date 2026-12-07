@@ -269,3 +269,40 @@ body.iframe form {
   }
 }
 
+.attendee-checkins {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.attendee-checkin-form {
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attendee-checkin-row {
+  align-items: center;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+}
+
+.attendee-checkin-row:last-child {
+  border-bottom: 0;
+}
+
+.attendee-checkin-row label {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.attendee-checkin-row select {
+  width: auto;
+}
+

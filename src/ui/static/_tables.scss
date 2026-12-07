@@ -82,6 +82,7 @@ table input {
    matching TS union) rather than hand-setting a width on a one-off column. */
 $column-kinds: (
   "reorder": ("align": center),
+  "checkin": ("align": center),
   "amount": ("align": right),
   "quantity": ("align": right),
   "actions": ("align": right),
