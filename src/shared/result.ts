@@ -26,13 +26,6 @@ export const errorResult = <E = string>(error: E): { error: E; ok: false } => ({
   ok: false,
 });
 
-/** Parse a value when present, or return a successful undefined value. */
-export const parseOptionalResult = <T>(
-  value: unknown,
-  parse: (value: unknown) => Result<T>,
-): Result<T | undefined> =>
-  value === undefined ? okResult(undefined) : parse(value);
-
 /** Parse every item with one shared first-error traversal. The parser sees the
  * item's index, so a refusal can name its place. */
 export const parseEach =
