@@ -73,17 +73,14 @@ describe("validateParsedForm", () => {
   it("fails when name is blank", () => {
     const result = validateParsedForm(parsedBase({ name: "" }));
     expect(result.valid).toBe(false);
-    if (!result.valid) expect(result.attendeeError?.field).toBe("name");
+    if (!result.valid) expect(result.attendeeError).toBe("Name is required");
   });
 
   it("fails when the name is too long for checkout metadata", () => {
     const result = validateParsedForm(parsedBase({ name: "n".repeat(251) }));
     expect(result.valid).toBe(false);
     if (!result.valid) {
-      expect(result.attendeeError?.field).toBe("name");
-      expect(result.attendeeError?.message).toBe(
-        "Name must be 250 characters or fewer",
-      );
+      expect(result.attendeeError).toBe("Name must be 250 characters or fewer");
     }
   });
 

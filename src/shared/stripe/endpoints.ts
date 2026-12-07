@@ -33,15 +33,15 @@ const nextPageCursor = (page: StripeWebhookEndpointList): string => {
 // Follows Stripe's list cursor so endpoints beyond the first page are seen.
 const fetchWebhookEndpoints = async (
   client: StripeClient,
+  cursor?: string,
 ): Promise<StripeWebhookEndpoint[]> => {
-  const endpoints: StripeWebhookEndpoint[] = [];
-  let page = await client.webhookEndpoints.list();
-  endpoints.push(...page.data);
-  while (page.has_more) {
-    page = await client.webhookEndpoints.list(nextPageCursor(page));
-    endpoints.push(...page.data);
-  }
-  return endpoints;
+  const page = await client.webhookEndpoints.list(cursor);
+  return page.has_more
+    ? [
+        ...page.data,
+        ...(await fetchWebhookEndpoints(client, nextPageCursor(page))),
+      ]
+    : [...page.data];
 };
 
 const listStaleEndpointIds = async (
@@ -87,6 +87,27 @@ const isEndpointLimitError = (error: unknown): boolean => {
   );
 };
 
+/** Create a webhook endpoint, removing stale endpoints for this URL on limit errors. */
+const createOrRetryPaymentWebhook = async (
+  client: StripeClient,
+  webhookUrl: string,
+  existingEndpointId: string | null | undefined,
+): Promise<StripeCreatedWebhookEndpoint> => {
+  try {
+    return await createPaymentWebhook(client, webhookUrl);
+  } catch (error) {
+    if (!isEndpointLimitError(error)) throw error;
+    const staleIds = await listStaleEndpointIds(
+      client,
+      webhookUrl,
+      existingEndpointId,
+    );
+    if (staleIds.length === 0) throw error;
+    await deleteWebhookEndpoints(client, staleIds);
+    return await createPaymentWebhook(client, webhookUrl);
+  }
+};
+
 export const setupWebhookEndpoint: SetupWebhookEndpoint = async (
   secretKey,
   webhookUrl,
@@ -94,20 +115,11 @@ export const setupWebhookEndpoint: SetupWebhookEndpoint = async (
 ) => {
   try {
     const client = stripeClientRuntime.create(secretKey);
-    let endpoint: StripeCreatedWebhookEndpoint;
-    try {
-      endpoint = await createPaymentWebhook(client, webhookUrl);
-    } catch (error) {
-      if (!isEndpointLimitError(error)) throw error;
-      const staleIds = await listStaleEndpointIds(
-        client,
-        webhookUrl,
-        existingEndpointId,
-      );
-      if (staleIds.length === 0) throw error;
-      await deleteWebhookEndpoints(client, staleIds);
-      endpoint = await createPaymentWebhook(client, webhookUrl);
-    }
+    const endpoint = await createOrRetryPaymentWebhook(
+      client,
+      webhookUrl,
+      existingEndpointId,
+    );
     return {
       endpointId: endpoint.id,
       secret: endpoint.secret,
@@ -166,42 +178,64 @@ const isHealthyOwnEndpoint = (
   endpoint.url === webhookUrl &&
   ENABLED_EVENTS.every((event) => endpoint.enabled_events.includes(event));
 
-export const testStripeConnection =
-  async (): Promise<StripeConnectionTestResult> => {
-    const result: StripeConnectionTestResult = {
-      apiKey: { valid: false },
-      ok: false,
-      webhooks: [],
-    };
-    const client = await stripeClientRuntime.get();
-    if (!client) {
-      result.apiKey.error = "No Stripe secret key configured";
-      return result;
-    }
-    try {
-      const balance = await client.balance.retrieve();
-      result.apiKey = { mode: balance.livemode ? "live" : "test", valid: true };
-    } catch (error) {
-      result.apiKey = refusedCredential(error);
-      return result;
-    }
-    result.ownEndpointId = settingsRead.stripe.webhookEndpointId;
-    try {
-      const endpoints = await fetchWebhookEndpoints(client);
-      result.webhooks = endpoints.map((endpoint) => ({
+/** Failed Stripe connection result before webhook checks run. */
+const failedStripeConnection = (
+  apiKey: CredentialCheck,
+): StripeConnectionTestResult => ({
+  apiKey,
+  ok: false,
+  webhooks: [],
+});
+
+/** Verify a configured Stripe client's key and inspect its webhook endpoints. */
+const verifyStripeWebhooks = async (
+  client: StripeClient,
+  apiKey: CredentialCheck,
+): Promise<StripeConnectionTestResult> => {
+  const ownEndpointId = settingsRead.stripe.webhookEndpointId;
+  try {
+    const endpoints = await fetchWebhookEndpoints(client);
+    const webhookUrl = getPaymentWebhookUrl();
+    return {
+      apiKey,
+      ok: endpoints.some((endpoint) =>
+        isHealthyOwnEndpoint(endpoint, ownEndpointId, webhookUrl),
+      ),
+      ownEndpointId,
+      webhooks: endpoints.map((endpoint) => ({
         enabledEvents: endpoint.enabled_events,
         endpointId: endpoint.id,
         status: endpoint.status,
         url: endpoint.url,
-      }));
-      const ownEndpointId = settingsRead.stripe.webhookEndpointId;
-      const webhookUrl = getPaymentWebhookUrl();
-      result.ok = endpoints.some((endpoint) =>
-        isHealthyOwnEndpoint(endpoint, ownEndpointId, webhookUrl),
-      );
-    } catch (error) {
-      result.webhookError = errorMessage(error);
-      return result;
+      })),
+    };
+  } catch (error) {
+    return {
+      apiKey,
+      ok: false,
+      ownEndpointId,
+      webhookError: errorMessage(error),
+      webhooks: [],
+    };
+  }
+};
+
+export const testStripeConnection =
+  async (): Promise<StripeConnectionTestResult> => {
+    const client = await stripeClientRuntime.get();
+    if (!client) {
+      return failedStripeConnection({
+        error: "No Stripe secret key configured",
+        valid: false,
+      });
     }
-    return result;
+    try {
+      const balance = await client.balance.retrieve();
+      return await verifyStripeWebhooks(client, {
+        mode: balance.livemode ? "live" : "test",
+        valid: true,
+      });
+    } catch (error) {
+      return failedStripeConnection(refusedCredential(error));
+    }
   };

@@ -259,7 +259,9 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       );
 
       const before = await publicNavModel(key);
-      expect(before.activeRootId).toBe(page.id);
+      expect(before.rootPageNodes.find((node) => node.active)?.href).toBe(
+        `/page/${page.slug}`,
+      );
 
       await assertJson(
         apiRequest(`/api/admin/site-pages/${page.id}`, {
@@ -275,7 +277,7 @@ describeWithSitePages("Admin API - Site pages", { db: true }, () => {
       // The hidden page leaves the menus: reading the nav as the page itself
       // highlights nothing.
       const after = await withRequestContext(() => publicNavModel(key));
-      expect(after.activeRootId).toBeNull();
+      expect(after.rootPageNodes.some((node) => node.active)).toBe(false);
     });
 
     it("nests the page under another page and back", async () => {

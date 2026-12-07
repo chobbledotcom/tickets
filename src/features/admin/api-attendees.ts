@@ -31,7 +31,7 @@ import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import { createdBookingEntries } from "#shared/booking.ts";
+import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
   apiCreateLedgerPoster,
   type CreateAdjustment,
