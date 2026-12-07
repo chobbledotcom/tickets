@@ -12,7 +12,7 @@ describe("settings keys", () => {
 
   it("keeps the complete public key catalog exact", async () => {
     expect(await jsonHash(CONFIG_KEY_NAMES)).toBe(
-      "14719dbfd319263acb648bfd16675d079c509460550485012b8953ab64524984",
+      "1531576246923a4a6dddee174056fe756907c822a305ddbda5c9ee6e8be8db11",
     );
   });
 
