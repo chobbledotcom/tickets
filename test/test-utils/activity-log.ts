@@ -16,6 +16,7 @@
  * path, should import the real readers from `#shared/db/activity-log.ts`.
  */
 
+import { expect } from "@std/expect";
 import { encrypt } from "#crypto/encryption.ts";
 import type {
   ActivityLogEntry,
@@ -90,4 +91,10 @@ export const activityMessages = async (): Promise<string[]> =>
 export const loggedMessages = async (): Promise<string[]> => {
   await settings.loadKeys(ALL_SETTINGS_KEYS);
   return activityMessages();
+};
+
+/** Assert that the activity log contains an entry whose message includes `text`. */
+export const expectActivityLogged = async (text: string): Promise<void> => {
+  const log = await getAllActivityLog();
+  expect(log.some((entry) => entry.message.includes(text))).toBe(true);
 };

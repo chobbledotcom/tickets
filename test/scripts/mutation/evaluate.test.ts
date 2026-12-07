@@ -255,38 +255,39 @@ describe("mutant evaluation", () => {
       stages.push(testFiles);
       return Promise.resolve({
         durationMs: 90_000,
-        frozen: {
-          batch: ["test/shared/example.test.ts"],
-          durationMs: 90_000,
-          limitMs: 60_000,
-        },
+        frozen: frozenCause("test/shared/example.test.ts"),
         outcome: "cancelled",
       });
     };
 
-    const result = await evaluateMutantTests(
-      plan({ rebuildTestState: false }),
-      mutant,
-      runConfig,
-      ["test/integration/example.test.ts"],
-      new AbortController().signal,
-      [],
-      state.deps,
-    );
+    const result = await evaluateNoRebuild(state.deps);
 
     expect(result).toEqual({
       detectedBy: null,
-      frozen: {
-        batch: ["test/shared/example.test.ts"],
-        durationMs: 90_000,
-        limitMs: 60_000,
-      },
+      frozen: frozenCause("test/shared/example.test.ts"),
       status: "cancelled",
       timings: [{ durationMs: 90_000, phase: "direct-tests" }],
     });
     // A frozen direct stage gives no verdict, so integration tests never run.
     expect(stages).toEqual([["test/shared/example.test.ts"]]);
   });
+
+  const frozenCause = (file: string) => ({
+    batch: [file],
+    durationMs: 90_000,
+    limitMs: 60_000,
+  });
+
+  const evaluateNoRebuild = (deps: ReturnType<typeof setup>["deps"]) =>
+    evaluateMutantTests(
+      plan({ rebuildTestState: false }),
+      mutant,
+      runConfig,
+      ["test/integration/example.test.ts"],
+      new AbortController().signal,
+      [],
+      deps,
+    );
 
   it("keeps a frozen integration batch as a cause, not a verdict", async () => {
     // The integration stage builds its result from the batch result, so a
@@ -300,32 +301,16 @@ describe("mutant evaluation", () => {
           ? { durationMs: 1, outcome: "passed" }
           : {
               durationMs: 90_000,
-              frozen: {
-                batch: ["test/integration/example.test.ts"],
-                durationMs: 90_000,
-                limitMs: 60_000,
-              },
+              frozen: frozenCause("test/integration/example.test.ts"),
               outcome: "cancelled",
             },
       );
 
-    const result = await evaluateMutantTests(
-      plan({ rebuildTestState: false }),
-      mutant,
-      runConfig,
-      ["test/integration/example.test.ts"],
-      new AbortController().signal,
-      [],
-      state.deps,
-    );
+    const result = await evaluateNoRebuild(state.deps);
 
     expect(result).toEqual({
       detectedBy: null,
-      frozen: {
-        batch: ["test/integration/example.test.ts"],
-        durationMs: 90_000,
-        limitMs: 60_000,
-      },
+      frozen: frozenCause("test/integration/example.test.ts"),
       status: "cancelled",
       timings: [
         { durationMs: 1, phase: "direct-tests" },

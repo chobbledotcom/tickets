@@ -77,11 +77,17 @@ describe("invoice flow checker data", () => {
 
     expect(open.every((fact) => fact.accepted === true)).toBe(true);
     expect(open.every((fact) => fact.statusAfter === "cancelled")).toBe(true);
+    expectClosedRejected(closed);
+  });
+
+  const expectClosedRejected = (
+    closed: Awaited<ReturnType<typeof cleanFacts>>,
+  ) => {
     expect(closed.every((fact) => fact.accepted === false)).toBe(true);
     expect(closed.every((fact) => fact.statusAfter === fact.statusBefore)).toBe(
       true,
     );
-  });
+  };
 
   it("a settle pays the open invoice only when its balance guard held", async () => {
     const facts = attempts(
@@ -106,58 +112,55 @@ describe("invoice flow checker data", () => {
     );
 
     expect(closed.length).toBeGreaterThan(0);
-    expect(closed.every((fact) => fact.accepted === false)).toBe(true);
-    expect(closed.every((fact) => fact.statusAfter === fact.statusBefore)).toBe(
-      true,
-    );
+    expectClosedRejected(closed);
   });
 
-  it("the second-open control corrupts every create that met an open one", async () => {
+  const expectCorruptedControl = async (
+    dataFn: Parameters<typeof factsOf>[0],
+    isVictim: (fact: Awaited<ReturnType<typeof cleanFacts>>[number]) => boolean,
+    expectedUnsafe: Record<string, unknown>,
+  ) => {
     const clean = await cleanFacts();
-    const victims = clean.filter(
-      (fact) =>
-        fact.kind === "create" &&
-        fact.otherNew === true &&
-        fact.accepted === false,
-    );
-    const corrupted = await factsOf(secondOpenInvoiceData);
+    const victims = clean.filter(isVictim);
+    const corrupted = await factsOf(dataFn);
     const unsafe = corrupted.filter((fact) => fact.safe !== true);
 
     expect(victims.length).toBeGreaterThan(0);
     expect(corrupted).toHaveLength(clean.length);
     expect(unsafe).toHaveLength(victims.length);
-    for (const fact of unsafe)
-      expect(fact).toMatchObject({
+    for (const fact of unsafe) expect(fact).toMatchObject(expectedUnsafe);
+  };
+
+  it("the second-open control corrupts every create that met an open one", () =>
+    expectCorruptedControl(
+      secondOpenInvoiceData,
+      (fact) =>
+        fact.kind === "create" &&
+        fact.otherNew === true &&
+        fact.accepted === false,
+      {
         accepted: true,
         acceptedCorrect: false,
         kind: "create",
         otherNew: true,
         statusAfter: "new",
         statusAfterCorrect: false,
-      });
-  });
+      },
+    ));
 
-  it("the reopened control corrupts every cancel on a cancelled invoice", async () => {
-    const clean = await cleanFacts();
-    const victims = clean.filter(
+  it("the reopened control corrupts every cancel on a cancelled invoice", () =>
+    expectCorruptedControl(
+      reopenedInvoiceData,
       (fact) => fact.kind === "cancel" && fact.statusBefore === "cancelled",
-    );
-    const corrupted = await factsOf(reopenedInvoiceData);
-    const unsafe = corrupted.filter((fact) => fact.safe !== true);
-
-    expect(victims.length).toBeGreaterThan(0);
-    expect(corrupted).toHaveLength(clean.length);
-    expect(unsafe).toHaveLength(victims.length);
-    for (const fact of unsafe)
-      expect(fact).toMatchObject({
+      {
         accepted: true,
         acceptedCorrect: false,
         kind: "cancel",
         statusAfter: "new",
         statusAfterCorrect: false,
         statusBefore: "cancelled",
-      });
-  });
+      },
+    ));
 
   it("an unexpected insert failure escapes instead of refusing", async () => {
     await expect(

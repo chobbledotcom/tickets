@@ -76,10 +76,15 @@ describeWithEnv(
       expect(page).not.toContain("Pupil name (Disco A) Ben");
     });
 
-    it("a changed listing answer shows the answer given at booking beside the current answer", async () => {
+    const bookDiscosWithPupils = async () => {
       const shop = await withPupilName(await openDiscos());
       await book(shop, [1, 1], pupilNames(shop, "Ava", "Ben"));
       const [id] = await attendeeIds(shop.api, shop.discoA);
+      return { id, shop };
+    };
+
+    it("a changed listing answer shows the answer given at booking beside the current answer", async () => {
+      const { id, shop } = await bookDiscosWithPupils();
 
       const saved = await shop.owner.submit(
         `/admin/attendees/${id}/edit`,
@@ -213,9 +218,7 @@ describeWithEnv(
     });
 
     it("a removed listing still shows the answer given at booking", async () => {
-      const shop = await withPupilName(await openDiscos());
-      await book(shop, [1, 1], pupilNames(shop, "Ava", "Ben"));
-      const [id] = await attendeeIds(shop.api, shop.discoA);
+      const { id, shop } = await bookDiscosWithPupils();
       await shop.owner.submit(
         `/admin/attendees/${id}/edit`,
         { [`${fieldFor(shop.question, shop.discoB)}_at`]: "Bo" },

@@ -41,19 +41,23 @@ describeWithEnv(
   "Admin API - POST /api/admin/attendees answers",
   { db: true, triggers: true },
   () => {
-    it("a choice answer and a free-text answer land and show on the attendee page", async () => {
-      const { allergies, listing, meal, veggie } =
-        await seedAnsweringListing("Answer Fair");
+    const seedBookedAnswers = async (listingName: string) => {
+      const seeded = await seedAnsweringListing(listingName);
       const created = await assertJson(
-        createBooking(listing.id, {
+        createBooking(seeded.listing.id, {
           answers: [
-            { answerId: veggie.id, questionId: meal.id },
-            { freeText: "Peanuts", questionId: allergies.id },
+            { answerId: seeded.veggie.id, questionId: seeded.meal.id },
+            { freeText: "Peanuts", questionId: seeded.allergies.id },
           ],
         }),
         201,
       );
-      const attendeeId = created.attendee.id as number;
+      return { ...seeded, attendeeId: created.attendee.id as number };
+    };
+
+    it("a choice answer and a free-text answer land and show on the attendee page", async () => {
+      const { allergies, attendeeId, listing, veggie } =
+        await seedBookedAnswers("Answer Fair");
 
       const privateKey = await getTestPrivateKey();
       const answers = await getAttendeeAnswersBatch([attendeeId], {
@@ -83,18 +87,8 @@ describeWithEnv(
     });
 
     it("the answers_at_booking snapshot matches the written answers", async () => {
-      const { allergies, listing, meal, veggie } =
-        await seedAnsweringListing("Snapshot Fair");
-      const created = await assertJson(
-        createBooking(listing.id, {
-          answers: [
-            { answerId: veggie.id, questionId: meal.id },
-            { freeText: "Peanuts", questionId: allergies.id },
-          ],
-        }),
-        201,
-      );
-      const attendeeId = created.attendee.id as number;
+      const { allergies, attendeeId, meal, veggie } =
+        await seedBookedAnswers("Snapshot Fair");
 
       // One snapshot row per answered question, with the choice and the text
       // in their own columns.

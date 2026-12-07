@@ -59,20 +59,23 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
         ),
         thankYouUrl: `https://example.com/${"thanks/".repeat(200)}`,
       });
-      const { metadata } = await withProof(intent, provider);
+      const order = await readSealedOrder(intent);
+      expect(order.intent.items).toHaveLength(80);
+      expect(order.intent.thankYouUrl).toBe(intent.thankYouUrl);
+      expect(Object.keys(order.intent.listingAnswerIds!)).toHaveLength(80);
+    });
 
+    const readSealedOrder = async (intent: Parameters<typeof withProof>[0]) => {
+      const { metadata } = await withProof(intent, provider);
       const order = await readSessionOrder({
         id: "cs_read",
         metadata,
         provider,
       });
-
       expect(order.status).toBe("read");
-      if (order.status !== "read") return;
-      expect(order.intent.items).toHaveLength(80);
-      expect(order.intent.thankYouUrl).toBe(intent.thankYouUrl);
-      expect(Object.keys(order.intent.listingAnswerIds!)).toHaveLength(80);
-    });
+      if (order.status !== "read") throw new Error("expected read order");
+      return order;
+    };
 
     it(`${provider} keeps each package line's edge tag`, async () => {
       const intent = checkoutIntent({
@@ -87,16 +90,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
           checkoutItem({ listingId: 91, quantity: 2, unitPrice: 0 }),
         ],
       });
-      const { metadata } = await withProof(intent, provider);
-
-      const order = await readSessionOrder({
-        id: "cs_read",
-        metadata,
-        provider,
-      });
-
-      expect(order.status).toBe("read");
-      if (order.status !== "read") return;
+      const order = await readSealedOrder(intent);
       const lines: BookingItem[] = order.intent.items;
       expect(lines.find((line) => line.e === 11)).toEqual({
         e: 11,

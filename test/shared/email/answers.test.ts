@@ -132,7 +132,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  it("names a item answer in a package by its package", async () => {
+  const seedPackagedPupilQuestion = async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });
     const { question } = await seedListingLevelQuestion(
@@ -140,6 +140,12 @@ describeWithEnv("order answer lines", { db: true }, () => {
       "Pupil name",
       "quantity",
     );
+    return { attendee, listing, pack, question };
+  };
+
+  it("names a item answer in a package by its package", async () => {
+    const { attendee, listing, pack, question } =
+      await seedPackagedPupilQuestion();
     const field: FreeTextKey = `question${question.id}_line${listing.id}_0_${pack.id}_ticket0`;
 
     const [lines] = await shownLines(
@@ -196,13 +202,8 @@ describeWithEnv("order answer lines", { db: true }, () => {
   });
 
   it("names the package of a row that rests under a parent", async () => {
-    const { attendee, listing } = await bookedBuyer("Hall");
-    const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });
-    const { question } = await seedListingLevelQuestion(
-      [listing.id],
-      "Pupil name",
-      "quantity",
-    );
+    const { attendee, listing, pack, question } =
+      await seedPackagedPupilQuestion();
     const field: FreeTextKey = `question${question.id}_line${listing.id}_900_0_ticket0`;
 
     const [lines] = await shownLines(

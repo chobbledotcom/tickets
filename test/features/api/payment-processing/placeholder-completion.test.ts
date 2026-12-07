@@ -315,6 +315,17 @@ describeWithEnv("placeholder money completion", { db: true }, () => {
     return rejection;
   };
 
+  const expectAuthorityRecorded = async (rejection: {
+    paymentReference: string;
+    provider: Parameters<typeof taggedPaymentReference>[0];
+  }): Promise<void> => {
+    const referenceIndex = await paymentReferenceIndex(
+      taggedPaymentReference(rejection.provider, rejection.paymentReference),
+    );
+    const after = await loadRefundAuthorityByReference(referenceIndex);
+    expect(after?.state.local.kind).toBe("recorded");
+  };
+
   it("finishes the tail when the first delivery died at authority retirement", async () => {
     // The refund returns and the ledger posts, then the retirement write
     // refuses — the redelivery finishes retirement, words, and release
@@ -324,11 +335,7 @@ describeWithEnv("placeholder money completion", { db: true }, () => {
       withAuthorityRetirementFault,
       "authority retirement unavailable",
     );
-    const referenceIndex = await paymentReferenceIndex(
-      taggedPaymentReference(rejection.provider, rejection.paymentReference),
-    );
-    const after = await loadRefundAuthorityByReference(referenceIndex);
-    expect(after?.state.local.kind).toBe("recorded");
+    await expectAuthorityRecorded(rejection);
   });
 
   it("finishes the tail when the first delivery died at the confirmation", async () => {
@@ -340,10 +347,6 @@ describeWithEnv("placeholder money completion", { db: true }, () => {
       withRefundConfirmationFault,
       "refund confirmation unavailable",
     );
-    const referenceIndex = await paymentReferenceIndex(
-      taggedPaymentReference(rejection.provider, rejection.paymentReference),
-    );
-    const after = await loadRefundAuthorityByReference(referenceIndex);
-    expect(after?.state.local.kind).toBe("recorded");
+    await expectAuthorityRecorded(rejection);
   });
 });

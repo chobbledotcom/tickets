@@ -18,11 +18,8 @@
   ],
   "absolute": true,
   "gitignore": true,
-  "ignoreIdentifiers": true,
-  "ignoreLiterals": true,
-  "ignoreAnnotations": true,
-  "minLines": 1,
-  "minTokens": 48,
+  "minLines": 0,
+  "minTokens": 50,
   "path": [
     "../test"
   ],

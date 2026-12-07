@@ -75,40 +75,32 @@ describe("reportCrash", () => {
     expect(sdk.flush.calls).toHaveLength(0);
   });
 
-  it("initializes the SDK and captures the exception itself", async () => {
-    using _url = withSentryUrl(DSN);
-    using _env = withEnv({
-      GITHUB_REPOSITORY: "chobbledotcom/tickets",
-      GITHUB_RUN_ID: "47266316110",
-      GITHUB_SERVER_URL: "https://github.com",
-    });
-    using sdk = withStubbedSdk();
-    using logs = stub(console, "log");
+  it("initializes the SDK and captures the exception itself", () =>
+    withGitHubSentry(async (sdk, logs) => {
+      const crash = new Error("the tunnel never came up");
+      await reportCrash("payment sandbox e2e", "stripe", crash);
 
-    const crash = new Error("the tunnel never came up");
-    await reportCrash("payment sandbox e2e", "stripe", crash);
-
-    expect(sdk.init.calls).toHaveLength(1);
-    expect(sdk.init.calls[0]?.args[0]).toEqual({
-      dsn: DSN,
-      release: undefined,
-    });
-    expect(sdk.flush.calls).toHaveLength(1);
-    const report = sdk.capture.calls[0]?.args[0];
-    // The exception itself, so its stack groups the issue in the bug catcher.
-    expect(report?.error).toBe(crash);
-    expect(report?.fingerprint).toEqual([]);
-    expect(report?.extra).toEqual({
-      runUrl:
-        "https://github.com/chobbledotcom/tickets/actions/runs/47266316110",
-    });
-    expect(report?.tags).toEqual({
-      harness: "payment sandbox e2e",
-      target: "stripe",
-    });
-    const lines = logs.calls.map((call) => String(call.args[0])).join("\n");
-    assertStringIncludes(lines, "reported the crash to the bug catcher");
-  });
+      expect(sdk.init.calls).toHaveLength(1);
+      expect(sdk.init.calls[0]?.args[0]).toEqual({
+        dsn: DSN,
+        release: undefined,
+      });
+      expect(sdk.flush.calls).toHaveLength(1);
+      const report = sdk.capture.calls[0]?.args[0];
+      // The exception itself, so its stack groups the issue in the bug catcher.
+      expect(report?.error).toBe(crash);
+      expect(report?.fingerprint).toEqual([]);
+      expect(report?.extra).toEqual({
+        runUrl:
+          "https://github.com/chobbledotcom/tickets/actions/runs/47266316110",
+      });
+      expect(report?.tags).toEqual({
+        harness: "payment sandbox e2e",
+        target: "stripe",
+      });
+      const lines = logs.calls.map((call) => String(call.args[0])).join("\n");
+      assertStringIncludes(lines, "reported the crash to the bug catcher");
+    }));
 
   it("does not re-initialize when the SDK is already up", async () => {
     using _url = withSentryUrl(DSN);
@@ -152,6 +144,23 @@ describe("reportCrash", () => {
   });
 });
 
+const withGitHubSentry = async (
+  body: (
+    sdk: ReturnType<typeof withStubbedSdk>,
+    logs: ReturnType<typeof stub<typeof console, "log">>,
+  ) => Promise<void>,
+): Promise<void> => {
+  using _url = withSentryUrl(DSN);
+  using _env = withEnv({
+    GITHUB_REPOSITORY: "chobbledotcom/tickets",
+    GITHUB_RUN_ID: "47266316110",
+    GITHUB_SERVER_URL: "https://github.com",
+  });
+  using sdk = withStubbedSdk();
+  using logs = stub(console, "log");
+  await body(sdk, logs);
+};
+
 describe("reportFailure", () => {
   it("sends nothing without a configured DSN", async () => {
     using _url = withSentryUrl(undefined);
@@ -169,48 +178,40 @@ describe("reportFailure", () => {
     expect(sdk.flush.calls).toHaveLength(0);
   });
 
-  it("captures a grouped failure message with scenario details and run URL", async () => {
-    using _url = withSentryUrl(DSN);
-    using _env = withEnv({
-      GITHUB_REPOSITORY: "chobbledotcom/tickets",
-      GITHUB_RUN_ID: "47266316110",
-      GITHUB_SERVER_URL: "https://github.com",
-    });
-    using sdk = withStubbedSdk();
-    using logs = stub(console, "log");
+  it("captures a grouped failure message with scenario details and run URL", () =>
+    withGitHubSentry(async (sdk, logs) => {
+      await reportFailure(
+        "payment sandbox e2e",
+        "stripe",
+        "FAIL — stripe: the Cucumber run reported failures",
+        [
+          'complex-stripe: Error: could not locate field "card number"',
+          "stripe-plan-pooled: Error: cloudflared tunnel failed",
+        ],
+      );
 
-    await reportFailure(
-      "payment sandbox e2e",
-      "stripe",
-      "FAIL — stripe: the Cucumber run reported failures",
-      [
-        'complex-stripe: Error: could not locate field "card number"',
-        "stripe-plan-pooled: Error: cloudflared tunnel failed",
-      ],
-    );
-
-    expect(sdk.init.calls).toHaveLength(1);
-    expect(sdk.flush.calls).toHaveLength(1);
-    const report = sdk.capture.calls[0]?.args[0];
-    expect(report).toEqual({
-      error: undefined,
-      extra: {
-        failures:
-          'complex-stripe: Error: could not locate field "card number"\nstripe-plan-pooled: Error: cloudflared tunnel failed',
-        runUrl:
-          "https://github.com/chobbledotcom/tickets/actions/runs/47266316110",
-      },
-      fingerprint: ["sandbox-e2e-failure", "payment sandbox e2e", "stripe"],
-      message: "FAIL — stripe: the Cucumber run reported failures",
-      tags: {
-        harness: "payment sandbox e2e",
-        target: "stripe",
-      },
-      transactionName: undefined,
-    });
-    const lines = logs.calls.map((call) => String(call.args[0])).join("\n");
-    assertStringIncludes(lines, "reported the failure to the bug catcher");
-  });
+      expect(sdk.init.calls).toHaveLength(1);
+      expect(sdk.flush.calls).toHaveLength(1);
+      const report = sdk.capture.calls[0]?.args[0];
+      expect(report).toEqual({
+        error: undefined,
+        extra: {
+          failures:
+            'complex-stripe: Error: could not locate field "card number"\nstripe-plan-pooled: Error: cloudflared tunnel failed',
+          runUrl:
+            "https://github.com/chobbledotcom/tickets/actions/runs/47266316110",
+        },
+        fingerprint: ["sandbox-e2e-failure", "payment sandbox e2e", "stripe"],
+        message: "FAIL — stripe: the Cucumber run reported failures",
+        tags: {
+          harness: "payment sandbox e2e",
+          target: "stripe",
+        },
+        transactionName: undefined,
+      });
+      const lines = logs.calls.map((call) => String(call.args[0])).join("\n");
+      assertStringIncludes(lines, "reported the failure to the bug catcher");
+    }));
 
   it("omits empty details and runUrl outside GitHub Actions", async () => {
     using _url = withSentryUrl(DSN);

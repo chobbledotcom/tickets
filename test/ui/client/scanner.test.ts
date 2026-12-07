@@ -15,7 +15,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { stubFetch, stubJsonPostFetch } from "#test-utils/fetch-stub.ts";
 import {
   el,
   SCANNER_PAGE,
@@ -63,16 +63,12 @@ describe("scanner bundle", {
 
   it("posts a scan to the door the page carries, with the page's token", async () => {
     const h = fresh();
-    using _fetch = stubFetch((url, init) => {
-      expect(url).toBe("/admin/groups/5/scan");
-      expect(init?.method).toBe("POST");
-      expect(init?.headers).toEqual({
-        "content-type": "application/json",
-        "x-csrf-token": "csrf-token",
-      });
-      expect(JSON.parse(String(init?.body))).toEqual({ token: "abc123def" });
-      return Response.json({ status: "not_found" });
-    });
+    using _fetch = stubJsonPostFetch(
+      "/admin/groups/5/scan",
+      "csrf-token",
+      { token: "abc123def" },
+      { status: "not_found" },
+    );
 
     const settled = await h.module.admitScan(
       "/admin/groups/5/scan",
