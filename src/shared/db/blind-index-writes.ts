@@ -76,6 +76,15 @@ export type UnclaimedIndex = (
   id: number | undefined,
 ) => SqlStatement;
 
+/** The condition that no other row of one table holds the index in `column`.
+ *  An update leaves its own row out. */
+export const unclaimedInTable =
+  (column: string, table: IndexHolder["table"]) =>
+  (index: BlindIndex, id?: number): SqlStatement =>
+    unclaimedIndexCondition(column, index, [
+      { ...(id === undefined ? {} : { excludeId: id }), table },
+    ]);
+
 /** The values of an indexed write: never the blind index, which the write
  *  computes. */
 type WithoutIndex<Name extends TableWithId, Field extends string> = Omit<

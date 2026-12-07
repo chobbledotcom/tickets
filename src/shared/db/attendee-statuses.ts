@@ -29,7 +29,7 @@ import {
   sql,
   typedSql,
 } from "#db/sql.ts";
-import { requestCachedRows } from "#db/table-cache.ts";
+import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -140,9 +140,10 @@ export const attendeeStatusesStatement = (): RowsStatement<AttendeeStatus> =>
 
 /** Every status in its list order, cached for the request. Only `name` is
  * encrypted, and its codec decrypts it. */
-export const attendeeStatuses = requestCachedRows(
+export const attendeeStatuses = requestCachedTable(
   tables.attendee_statuses,
-  (rows) => rows.sortedBy("sortOrder", "id").everyColumn(),
+  "sortOrder",
+  "id",
 );
 
 export const attendeeStatusOrder = defineOrderedCollection({

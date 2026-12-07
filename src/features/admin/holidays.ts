@@ -16,6 +16,7 @@ import {
   getHolidayPages,
   holidayDeletePage,
 } from "#templates/admin/holidays.tsx";
+import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import { getHolidayForm } from "#templates/fields/admin.ts";
 import { holidayPage } from "./holiday-page.ts";
 
@@ -24,8 +25,7 @@ const pages = recordPages(holidayRecord, {
   preprocessForm: (form) => applyDemoOverrides(form, HOLIDAY_DEMO_FIELDS),
   renderDelete: holidayDeletePage,
   renderEditError: holidayPage.renderEditError,
-  renderList: (...args) => getHolidayPages().listPage(...args),
-  renderNew: (...args) => getHolidayPages().newPage(...args),
+  ...pageRenders(getHolidayPages),
   toInput: formInput(HOLIDAY_FIELDS),
 });
 

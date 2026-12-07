@@ -18,9 +18,9 @@ import {
   type MachineMoves,
   type MachineNode,
   machineRep,
-  moveOrRefuse,
   movesIn,
   parseMachineState,
+  refusingMove,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 /** The words a `square_link_ends.state` column can hold. */
@@ -102,16 +102,10 @@ export type SquareLinkEndEvent = MachineEvent<
 
 /** Where one event moves a row, and the refusal when the table has no cell
  * for it. */
-export const squareLinkEndMoveTo = (
-  from: SquareLinkEndNodeId,
-  event: SquareLinkEndEventId,
-): SquareLinkEndNodeId =>
-  moveOrRefuse(
-    LINK_END_MOVES_READER,
-    from,
-    event,
-    `A ${from} Square link end refuses ${event}`,
-  );
+export const squareLinkEndMoveTo = refusingMove(
+  () => LINK_END_MOVES_READER,
+  "Square link end",
+);
 
 /** Runs one event the way the sweep needs it: the real move, over the real
  * row shape. It lands on a row the real reader has to accept. */

@@ -6,7 +6,7 @@
 
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
-import type { Node, Query } from "#db/select/shape.ts";
+import type { ColumnOf, Node, Query } from "#db/select/shape.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import type { Read } from "#db/sql.ts";
 import type { CollectionCache } from "#fp";
@@ -42,3 +42,11 @@ export const requestCachedRows = <Name extends TableName, Row>(
     table,
     requestCache(() => readRows(read(from(table)))),
   );
+
+/** Every column of every row of the table, in the order of `columns`, cached
+ *  for the request. */
+export const requestCachedTable = <Name extends TableName>(
+  table: TableHandle<Name>,
+  ...columns: readonly ColumnOf<Node<Name>>[]
+) =>
+  requestCachedRows(table, (rows) => rows.sortedBy(...columns).everyColumn());
