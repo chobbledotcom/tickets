@@ -4,6 +4,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   MoneySummary,
+  type MoneySummaryProps,
   type MoneySummaryRow,
 } from "#templates/admin/money-summary.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
@@ -70,7 +71,7 @@ const incomeBreakdownRows = (
 export const MoneySummaryBlock = ({
   id,
   ...summary
-}: Parameters<typeof MoneySummary>[0] & {
+}: MoneySummaryProps & {
   id?: string | undefined;
 }): JSX.Element => (
   <PageBlock as="article" id={id}>

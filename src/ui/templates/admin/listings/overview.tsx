@@ -4,7 +4,6 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import {
   AggregateMismatchRow,
@@ -169,28 +168,20 @@ const listingRevenueStat = (
   };
 };
 
-/** Pinned rail identity and gated staff actions for a listing. Each action
- * enforces the same visibility gate as its matching tab. */
+/** Pinned rail identity and door-scanner CTA for a listing. The scanner button
+ * enforces the same check-in gate as its tab. */
 const listingRailTop = (listing: ListingWithCount): JSX.Element => (
   <>
     <div class="record-sheet-identity">
       <h2>{listing.name}</h2>
     </div>
-    <div class="record-sheet-actions">
-      {!listing.purchaseOnly && (
+    {!listing.purchaseOnly && (
+      <div class="record-sheet-actions">
         <a class="btn" href={`/admin/listing/${listing.id}/scanner`}>
           {t("listings_table.open_scanner")}
         </a>
-      )}
-      <a class="btn" href={`/admin/listing/${listing.id}/attendees`}>
-        {t("listings_table.view_customers")}
-      </a>
-      {!isReadOnly() && (
-        <a class="btn" href={`/admin/listing/${listing.id}/edit`}>
-          {t("entity.tab.edit")}
-        </a>
-      )}
-    </div>
+      </div>
+    )}
   </>
 );
 

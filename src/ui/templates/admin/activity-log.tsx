@@ -193,11 +193,10 @@ export const RecordActivityPanel = ({
   title: string;
 }): JSX.Element => (
   <Panel
-    action={
-      entries.length > 0 ? (
-        <a href={allHref}>{t("entity.view_all_activity")}</a>
-      ) : undefined
-    }
+    action={{
+      href: entries.length > 0 ? allHref : undefined,
+      label: t("entity.view_all_activity"),
+    }}
     className="record-sheet-activity"
     flush={entries.length > 0}
     title={title}

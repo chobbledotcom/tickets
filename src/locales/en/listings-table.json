@@ -1,9 +1,7 @@
 {
-  "listings_table.detail_title": "Listing: {name}",
   "listings_table.details_heading": "Listing details",
   "listings_table.sharing_heading": "Sharing and links",
   "listings_table.open_scanner": "Open scanner",
-  "listings_table.view_customers": "View customers",
   "listings_table.day_price_row_label": "{n, plural, one {# day price} other {# days price}}",
   "listings_table.day_price_placeholder": "e.g. 10.00",
   "listings_table.day_price_input_title": "A non-negative number (e.g. 10.00)",

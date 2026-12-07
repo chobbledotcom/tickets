@@ -6,7 +6,6 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { t } from "#i18n";
 import {
   type ActionDef,
   defineEntityPage,
@@ -250,6 +249,5 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
       visible: (_entity, session) => isContentRole(session.adminLevel),
     },
   ],
-  titleOf: ({ listing }) =>
-    t("listings_table.detail_title", { name: listing.name }),
+  titleOf: ({ listing }) => listing.name,
 });

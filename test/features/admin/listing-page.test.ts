@@ -13,7 +13,6 @@ import { tables } from "#db/select/tables.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { withEnv } from "#test-utils/env.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
@@ -39,17 +38,17 @@ describeWithEnv("the listing page", { db: true }, () => {
 
     expect(response.status).toBe(200);
     expectIncludesAll(html, [
-      "<h1>Listing: Castle Hire</h1>",
+      "<h1>Castle Hire</h1>",
       'class="record-sheet listing-record"',
       'class="record-sheet-rail"',
       'class="record-sheet-document"',
       "Open scanner",
-      "View customers",
       "Listing details",
       "Sharing and links",
       "Recent activity",
       `/admin/ledger?listing=${listing.id}`,
     ]);
+    assert(!html.includes("Listing: Castle Hire"));
     expect(html.indexOf('id="income-ledger"')).toBeLessThan(
       html.indexOf("<h3>Sharing and links</h3>"),
     );
@@ -59,18 +58,16 @@ describeWithEnv("the listing page", { db: true }, () => {
     assertArrayIncludes(tabsOf(html, listing.id), ["attendees"]);
   });
 
-  it("gates rail actions on purchase-only and read-only mode", async () => {
+  it("hides the rail scanner button on a purchase-only listing", async () => {
     const listing = await createTestListing({
       name: "Digital Pack",
       purchaseOnly: true,
     });
-    using _env = withEnv({ READ_ONLY_FROM: "2000-01-01" });
 
     const html = await (await adminGet(`/admin/listing/${listing.id}`)).text();
 
     assert(!html.includes("Open scanner"));
-    assertStringIncludes(html, "View customers");
-    assert(!html.includes(`href="/admin/listing/${listing.id}/edit"`));
+    assert(!html.includes('class="record-sheet-actions"'));
   });
 
   it("shows the notes banner above every tab and the add-note link", async () => {

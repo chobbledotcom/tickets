@@ -84,6 +84,12 @@ export const StatStrip = ({
     </>
   ));
 
+/** Optional header link shown in a {@link Panel} when `href` is present. */
+export type PanelAction = {
+  href?: string | undefined;
+  label: string;
+};
+
 /** One bordered card section with an optional header action and footer. */
 export const Panel = ({
   action,
@@ -93,7 +99,7 @@ export const Panel = ({
   footer,
   title,
 }: {
-  action?: Child;
+  action?: PanelAction | undefined;
   children: Child;
   className?: string | undefined;
   /** Remove inner body padding so a table sits flush against the card edges. */
@@ -104,8 +110,10 @@ export const Panel = ({
   <section class={className ? `panel ${className}` : "panel"}>
     <header class="panel-header">
       <h3>{title}</h3>
-      {action !== undefined && action !== null && (
-        <div class="panel-action">{action}</div>
+      {action?.href && (
+        <div class="panel-action">
+          <a href={action.href}>{action.label}</a>
+        </div>
       )}
     </header>
     <div class={flush ? "panel-body panel-body--flush" : "panel-body"}>
