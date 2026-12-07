@@ -31,16 +31,7 @@ describe("db > listing_attendees migration from legacy schema (questions)", () =
         text: "Encrypted answer" as EnvKeyEncrypted,
       }),
     );
-    await client.execute(
-      insertInto(tables.listing_questions, {
-        id: 1,
-        listingId: 1,
-        questionId: 1,
-      }),
-    );
-
-    using _pragmaStub = stubPragmaForeignKeysOff(client);
-    await initDb();
+    await linkAndMigrateLegacyQuestion(client);
 
     const questions = await client.execute(
       sql`SELECT id, text, sort_order, display_type FROM questions`,
@@ -59,6 +50,20 @@ describe("db > listing_attendees migration from legacy schema (questions)", () =
     ]);
   });
 
+  const linkAndMigrateLegacyQuestion = async (
+    client: Awaited<ReturnType<typeof h.createLegacyDbWithListing>>,
+  ): Promise<void> => {
+    await client.execute(
+      insertInto(tables.listing_questions, {
+        id: 1,
+        listingId: 1,
+        questionId: 1,
+      }),
+    );
+    using _pragmaStub = stubPragmaForeignKeysOff(client);
+    await initDb();
+  };
+
   it("deletes a migrated listing and its question links under FK enforcement", async () => {
     const client = await h.createLegacyDbWithListing();
     await client.execute(
@@ -67,16 +72,7 @@ describe("db > listing_attendees migration from legacy schema (questions)", () =
         text: "Encrypted" as EnvKeyEncrypted,
       }),
     );
-    await client.execute(
-      insertInto(tables.listing_questions, {
-        id: 1,
-        listingId: 1,
-        questionId: 1,
-      }),
-    );
-
-    using _pragmaStub = stubPragmaForeignKeysOff(client);
-    await initDb();
+    await linkAndMigrateLegacyQuestion(client);
 
     // The free-text migration rebuilds listing_questions FK-free (so the
     // questions table it references can itself be rebuilt to relax the

@@ -27,6 +27,12 @@ const D2 = "2026-06-17";
 const D3 = "2026-06-18";
 const D4 = "2026-06-19";
 
+const expectStartDoneOnly = async (agentId: number): Promise<void> => {
+  const legs = await getAgentRunSheet([agentId], [D1, D2]);
+  expect(legs.find((l) => l.kind === "start")?.done).toBe(true);
+  expect(legs.find((l) => l.kind === "end")?.done).toBe(false);
+};
+
 /** Create an attendee with one booking line, then stamp its logistics agents,
  * dates and done flags directly so the run-sheet query has known input.
  * `endDate` is stored verbatim as the exclusive `end_at`, so the collection
@@ -258,9 +264,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
 
     it("reflects the done flags", async () => {
       await makeBooking(van, D1, van, D2, { endDone: false, startDone: true });
-      const legs = await getAgentRunSheet([van], [D1, D2]);
-      expect(legs.find((l) => l.kind === "start")?.done).toBe(true);
-      expect(legs.find((l) => l.kind === "end")?.done).toBe(false);
+      await expectStartDoneOnly(van);
     });
 
     it("a dual-path booking is ONE drop-off and ONE collection, not one per row", async () => {
@@ -425,9 +429,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect(
         await setLegDone(attendeeId, listingId, "end", D1, true, [van]),
       ).toBe(false);
-      const legs = await getAgentRunSheet([van], [D1, D2]);
-      expect(legs.find((l) => l.kind === "start")?.done).toBe(true);
-      expect(legs.find((l) => l.kind === "end")?.done).toBe(false);
+      await expectStartDoneOnly(van);
       expect(
         await setLegDone(attendeeId, listingId, "end", D2, true, [van]),
       ).toBe(true);

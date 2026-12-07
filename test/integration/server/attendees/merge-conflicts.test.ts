@@ -19,6 +19,7 @@ import {
   mergePairWithQuestion,
   submitBookingDecision,
   submitMerge,
+  submitTakeSourceMerge,
 } from "#test-utils/attendees/merge.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -146,11 +147,13 @@ describeWithEnv(
           source: { quantity: 3 },
         });
 
-        const { response } = await submitMerge(target.id, sourceToken, {
-          [`booking${listing1.id}:null:0:0`]: "take_source",
-        });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("Merged"), true);
+        await submitTakeSourceMerge(
+          target.id,
+          sourceToken,
+          listing1.id,
+          "Merged",
+          true,
+        );
 
         const rows = await queryAll<{ quantity: number }>(
           sql`SELECT quantity FROM listing_attendees WHERE attendee_id = ${target.id}`,

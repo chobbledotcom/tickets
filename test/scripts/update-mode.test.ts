@@ -243,16 +243,18 @@ describe("runUpdateMode", () => {
     expect(logged.join("\n")).toContain("The site is not activated");
   });
 
+  const runEndMode = (fetchText: ReturnType<typeof stubFetch>["fetchText"]) =>
+    runUpdateMode(
+      ["end", "42", "https://site.example", END_BUILD_TAG],
+      io(fetchText),
+    );
+
   it("end skips a not-activated site and removes no flag", async () => {
     const { calls, fetchText } = stubFetch(
       [response(true, 200, '{"Secrets":null}')],
       [response(false, 503, notActivatedPageMeta())],
     );
-    const code = await runUpdateMode(
-      ["end", "42", "https://site.example", END_BUILD_TAG],
-      io(fetchText),
-    );
-    expect(code).toBe(0);
+    expect(await runEndMode(fetchText)).toBe(0);
     // One page check, then the list that finds no flag. No wait.
     expect(calls.map((call) => call.url)).toEqual([
       READ_ONLY_URL,
@@ -408,11 +410,7 @@ describe("runUpdateMode", () => {
         activePage,
       ],
     );
-    const code = await runUpdateMode(
-      ["end", "42", "https://site.example", END_BUILD_TAG],
-      io(fetchText),
-    );
-    expect(code).toBe(0);
+    expect(await runEndMode(fetchText)).toBe(0);
     expect(calls.map((call) => call.url)).toEqual([
       READ_ONLY_URL,
       READ_ONLY_URL,
