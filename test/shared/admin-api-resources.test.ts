@@ -129,6 +129,7 @@ describe("admin api resource table", () => {
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),
+      "stock-locations": declared("Location", "stock-locations"),
     });
   });
 });

@@ -132,4 +132,5 @@ export const operationsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("column-order"),
   },
+  faqSection("warehouse", ["what_is_the_warehouse", "warehouse_add_location"]),
 ];

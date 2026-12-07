@@ -12,6 +12,7 @@ import type {
 } from "#shared/forms/field.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
+import { largestCount } from "#shared/rest/field-kinds.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
 import {
@@ -27,6 +28,7 @@ const BOX_TYPES = {
   count: "number",
   date: "date",
   name: "text",
+  optionalCount: "number",
   optionalUrl: "url",
   price: "text",
   privateText: "text",
@@ -44,6 +46,7 @@ const BOX_RULES: Record<
   count: {},
   date: { validate: validateDate },
   name: {},
+  optionalCount: { min: 0, required: false },
   optionalUrl: { required: false },
   price: {},
   privateText: {},
@@ -62,7 +65,7 @@ type FieldBox<
   ? ChoiceField<"checkbox-group", "1", Key>
   : Kind extends "select"
     ? ChoiceField<"select", string, Key>
-    : Kind extends "count" | "price"
+    : Kind extends "count" | "optionalCount" | "price"
       ? TextBox<Key>
       : TextBox<Key> | TextareaField<Key>;
 
@@ -183,14 +186,30 @@ const textFacts = (field: FormField & { kind: TextKind }) => ({
   ...BOX_RULES[field.kind],
 });
 
+/** The facts of a box that takes a whole number. */
+const wholeNumberFacts = (
+  field: FormField & { kind: "count" | "optionalCount" },
+) => ({
+  ...textFacts(field),
+  ...wholeNumberFieldShape(t(field.label)),
+});
+
 /** A whole-number box. Its kind's own rule applies unless the field declares
  *  a parse or a check. */
 const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
-  ...textFacts(field),
-  ...wholeNumberFieldShape(t(field.label)),
+  ...wholeNumberFacts(field),
   min: field.min ?? 0,
   ...whenDefined("parse", field.parse),
   ...whenDefined("validate", field.validate),
+});
+
+/** A whole-number box that can stay blank. The field gives the largest
+ *  number that it accepts. */
+const optionalCountBox = (
+  field: FormField & { kind: "optionalCount" },
+): TextBox<string> => ({
+  ...wholeNumberFacts(field),
+  max: largestCount(field),
 });
 
 /** A money box. The field supplies its parse and its check. */
@@ -214,6 +233,8 @@ const OTHER_BOXES: Partial<
   Record<FormFieldKind, (field: FormField) => FieldBox<string>>
 > = {
   count: (field) => countBox(field as FormField & { kind: "count" }),
+  optionalCount: (field) =>
+    optionalCountBox(field as FormField & { kind: "optionalCount" }),
   price: (field) => priceBox(field as FormField & { kind: "price" }),
   select: (field) => selectBox(field as FormField & { kind: "select" }),
   switch: switchBox,

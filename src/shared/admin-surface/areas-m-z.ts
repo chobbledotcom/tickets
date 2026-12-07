@@ -191,6 +191,15 @@ export const AREAS_M_Z = {
     prefix: "review",
     singular: "review",
   }),
+  // Staff manage the places that hold stock. Only an owner deletes one.
+  stockLocations: recordArea({
+    audience: STAFF_ADMIN_LEVELS,
+    basePath: "/admin/stock/locations",
+    deleteAudience: OWNER_AUDIENCE,
+    name: "stockLocations",
+    saveToRecord: true,
+    singular: "stockLocation",
+  }),
   support: {
     audience: OWNER_AUDIENCE,
     view: {

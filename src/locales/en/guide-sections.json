@@ -52,5 +52,6 @@
   "guide.sections.images": "Image library",
   "guide.sections.attendee_statuses": "Customer statuses",
   "guide.sections.attendees": "Customers",
-  "guide.sections.text_formatting": "Text formatting"
+  "guide.sections.text_formatting": "Text formatting",
+  "guide.sections.warehouse": "Warehouse"
 }

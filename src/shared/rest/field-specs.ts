@@ -15,6 +15,7 @@ import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /** The kinds of field a record can declare. */
+/* jscpd:ignore-start -- a list of strings, not code */
 export type FieldKind =
   | "contactFields"
   | "count"
@@ -24,6 +25,7 @@ export type FieldKind =
   | "durationDays"
   | "listingType"
   | "name"
+  | "optionalCount"
   | "optionalDatetime"
   | "optionalUrl"
   | "price"
@@ -37,6 +39,7 @@ export type FieldKind =
   | "switch"
   | "text"
   | "weekdays";
+/* jscpd:ignore-end */
 
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */
@@ -106,7 +109,8 @@ export type FieldSpec = {
    *  indentation of the text, because four spaces start a code block. Its
    *  form box is a text area. */
   readonly markdown?: true;
-  /** The length cap of a text field, in place of the cap of its kind. */
+  /** The length cap of a text field, in place of the cap of its kind. For an
+   *  optional count, the largest number that the field accepts. */
   readonly max?: number;
   readonly min?: 0 | 1;
   /** The catalog key of the option a switch's box offers. */
@@ -135,6 +139,7 @@ export type FormFieldKind =
   | "count"
   | "date"
   | "name"
+  | "optionalCount"
   | "optionalUrl"
   | "price"
   | "privateText"

@@ -51,7 +51,9 @@ import { EXTERNAL_SOURCE_ENDPOINTS } from "./admin-api-example/external-sources.
 import { extraFieldDocs } from "./admin-api-example/field-docs.ts";
 import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
+import { REDIRECT_DOCS } from "./admin-api-example/redirects.ts";
 import { SITE_PAGE_ENDPOINTS } from "./admin-api-example/site-pages.ts";
+import { stockLocationDocs } from "./admin-api-example/stock.ts";
 
 /** The running totals a listing carries. Only a booking can move them, so a
  * listing that was just created has none of each. */
@@ -207,29 +209,6 @@ const HOLIDAY_DOCS = {
   deleteBody: ADMIN_API_HOLIDAY_DELETE_BODY,
   example: ADMIN_API_EXAMPLE_HOLIDAY,
   updateBody: ADMIN_API_HOLIDAY_UPDATE_BODY,
-};
-
-// =============================================================================
-// Redirect examples (owner only)
-// =============================================================================
-
-const ADMIN_API_EXAMPLE_REDIRECT = {
-  from_path: "/old-page",
-  id: 3,
-  to_url: "/new-page",
-} satisfies { id: number } & ApiBody<
-  typeof ADMIN_API_RESOURCES.redirects.createBodySchema
->;
-
-const REDIRECT_DOCS = {
-  createBody: {
-    from_path: "/old-page",
-    to_url: "/new-page",
-  } satisfies ApiBody<typeof ADMIN_API_RESOURCES.redirects.createBodySchema>,
-  deleteBody: { confirm_identifier: "/old-page" } satisfies DeleteBody,
-  example: ADMIN_API_EXAMPLE_REDIRECT,
-  // A redirect is never edited, so no update route is documented.
-  updateBody: {},
 };
 
 // =============================================================================
@@ -474,6 +453,7 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       ADMIN_API_RESOURCES["external-sources"],
       EXTERNAL_SOURCE_ENDPOINTS,
     ),
+    ...stockLocationDocs(view),
     ...IMAGE_ENDPOINTS,
     ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>
       doc.method === "POST"

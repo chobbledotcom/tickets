@@ -88,6 +88,13 @@ export const ADMIN_FEATURES = [
     labelKey: "features.subscriptions.name",
     slug: "subscriptions",
   },
+  {
+    descriptionKey: "features.warehouse.description",
+    inUseSql: sql`EXISTS (SELECT 1 FROM stock_locations AS stockLocation)`,
+    key: "warehouse",
+    labelKey: "features.warehouse.name",
+    slug: "warehouse",
+  },
 ] as const;
 /* jscpd:ignore-end */
 

@@ -61,6 +61,7 @@ describe("operations guide schema", () => {
       { id: "software-updates", titleKey: "software_updates" },
       { id: undefined, titleKey: "customising_your_site" },
       { id: "column-order", titleKey: "column_order" },
+      { id: "warehouse", titleKey: "warehouse" },
     ]);
   });
 

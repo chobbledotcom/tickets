@@ -142,6 +142,9 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     navLink("modifierNew", "nav.sub.add", { kind: "create" }),
   ]),
   featureSection("ledger", "nav.ledger", "money"),
+  featureSection("stockLocations", "nav.warehouse", "warehouse", [
+    navLink("stockLocationNew", "nav.sub.add", { kind: "create" }),
+  ]),
   section(
     "site",
     "nav.site",

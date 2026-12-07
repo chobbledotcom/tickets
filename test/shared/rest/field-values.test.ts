@@ -39,6 +39,7 @@ const FIELD_KINDS: Record<FieldKind, true> = {
   durationDays: true,
   listingType: true,
   name: true,
+  optionalCount: true,
   optionalDatetime: true,
   optionalUrl: true,
   price: true,

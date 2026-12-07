@@ -41,6 +41,10 @@ import {
   SitePageRowSchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
+import {
+  StockLocationRowSchema,
+  stockLocationApi,
+} from "#shared/admin-api-stock.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
@@ -481,6 +485,10 @@ export const ADMIN_API_RESOURCES = {
     feature: "site",
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
+  },
+  "stock-locations": {
+    ...stockLocationApi,
+    ...resourceTableRow("Location", "stock-locations", StockLocationRowSchema),
   },
 } as const satisfies Record<string, AdminApiResource>;
 
