@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import {
   addLocation,
   answersOf,
@@ -24,6 +25,8 @@ import {
   warehouseWith,
 } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
+import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** A site, a zone in it, a rack in the zone, and a second site with a zone
@@ -261,6 +264,25 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       );
       expect(answers).toEqual([[200, null], refusal("stale")]);
       expect(await listedPaths(api)).toEqual([["B1", 2]]);
+    });
+
+    it("does not save the change if its activity write stays busy", async () => {
+      const { api, rows } = await warehouseWith([["bin", "B1"]]);
+      const bin = rows[0]!;
+      const body = { name: "Loose parts", revision: bin.revision };
+      const status = await withDbFault(
+        sql`CREATE TRIGGER fail_stock_activity BEFORE INSERT ON activity_log
+            BEGIN SELECT RAISE(ABORT, 'SQLITE_BUSY on stock activity'); END`,
+        "fail_stock_activity",
+        () =>
+          withVirtualBackoff(() =>
+            api.statusOf("PUT", `${PATH}/${bin.id}`, body),
+          ),
+      );
+      expect(status).toBe(503);
+      expect(await listed(api)).toEqual([bin]);
+      const saved = savedRow(await changeLocation(api, bin.id, body));
+      expect(saved).toEqual({ ...bin, name: body.name, revision: 2 });
     });
 
     for (const [what, body, paths] of ZONE_MOVES) {

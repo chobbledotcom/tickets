@@ -45,7 +45,7 @@ export const stockLocationRecord = defineNamedRowRecord<
       message: (error) => t(`stock.location.error.${error}`),
       notFound: "not-found",
     }),
-    transaction: "own",
+    transaction: "shared",
     update: stockLocationWrites.update,
   }),
 });

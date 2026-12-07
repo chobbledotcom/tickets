@@ -13,7 +13,12 @@ import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import {
+  resultRows,
+  type TxScope,
+  useTransaction,
+  withTransaction,
+} from "#db/client.ts";
 import { existsOn, type RecordChanges, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -153,8 +158,9 @@ const placedWrite = (
 const saveStockLocation = (
   id: number | null,
   input: StockLocationInput,
+  transaction?: TxScope,
 ): Promise<Result<StockLocation, StockLocationSaveError | "notFound">> =>
-  withTransaction(async (tx) => {
+  useTransaction(transaction, async (tx) => {
     const rows = await treeRows(tx);
     const storedRevision = rows.find((row) => row.id === id)?.revision;
     // A row that a parallel delete removed holds no revision, so it is stale.
@@ -185,7 +191,8 @@ const saveStockLocation = (
   });
 
 export const stockLocationWrites = {
-  create: (input: StockLocationInput) => saveStockLocation(null, input),
+  create: (input: StockLocationInput, transaction?: TxScope) =>
+    saveStockLocation(null, input, transaction),
   update: saveStockLocation,
 };
 

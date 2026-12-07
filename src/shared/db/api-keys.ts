@@ -11,7 +11,7 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { wrapKeyWithToken } from "#crypto/keys.ts";
-import { execute } from "#db/client.ts";
+import { executeQueuedWrite } from "#db/client.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -105,12 +105,11 @@ export const deleteApiKey = async (
 ): Promise<boolean> =>
   executeChangedRow(deleteFrom(tables.api_keys).where({ id, userId }));
 
-/**
- * Update last_used timestamp for an API key.
- * Uses fire-and-forget pattern to avoid slowing down requests.
- */
+/** Stamp last use after any active write, without a second transaction. */
 export const touchApiKeyLastUsed = async (id: number): Promise<void> => {
   const override = getTouchOverride();
   if (override) throw override;
-  await execute(update(tables.api_keys, { lastUsed: nowIso() }).where({ id }));
+  await executeQueuedWrite(
+    update(tables.api_keys, { lastUsed: nowIso() }).where({ id }),
+  );
 };
