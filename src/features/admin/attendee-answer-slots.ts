@@ -4,6 +4,7 @@ import { listingNamesByIds } from "#db/listings/records.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
+  asksEachTicket,
   type LineNames,
   lineAnswerName,
   lineLabel,
@@ -95,7 +96,7 @@ export const slotAsksUnit = (
   Number.isSafeInteger(unit) &&
   unit >= 0 &&
   unit < slot.quantity &&
-  (question.answerLevel === "quantity" || unit === 0);
+  (asksEachTicket(question.answerLevel) || unit === 0);
 
 /** The words for one ticket answer on a dated row: the question, then the
  * line and its date, then the ticket. The caller reads the date, and gives

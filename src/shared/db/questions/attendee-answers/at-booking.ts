@@ -14,11 +14,14 @@ import {
 } from "#db/attendees/create-batch.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import type {
-  AnswerBookingColumns,
-  BookedAnswer,
-  LineTicket,
-  QuestionAnswerLevel,
+import {
+  type AnswerBookingColumns,
+  BOOKING_ANSWER_LEVELS,
+  type BookedAnswer,
+  LINE_ANSWER_LEVELS,
+  type LineTicket,
+  type QuestionAnswerLevel,
+  TICKET_ANSWER_LEVELS,
 } from "#db/question-types.ts";
 import {
   type OwnerKeyReader,
@@ -66,7 +69,7 @@ const recordAnswersStatement = (
       SELECT DISTINCT assigned.attendee_id, assigned.question_id
       FROM assigned
       INNER JOIN questions AS question ON question.id = assigned.question_id
-      WHERE question.answer_level = 'booking' AND (question.display_type = 'free_text'
+      WHERE question.answer_level IN (${sqlList(BOOKING_ANSWER_LEVELS)}) AND (question.display_type = 'free_text'
         OR EXISTS (SELECT 1 FROM answers AS offered
           WHERE offered.question_id = question.id AND offered.active = 1)
         OR EXISTS (SELECT 1 FROM attendee_answers AS given
@@ -74,14 +77,14 @@ const recordAnswersStatement = (
             AND given.booking_row_id IS NULL))
     ), asked_units(booking_row_id, question_id, unit_index, unit_count) AS (
       SELECT line.id, assigned.question_id, 0,
-        CASE WHEN question.answer_level = 'quantity' THEN line.quantity ELSE 1 END
+        CASE WHEN question.answer_level IN (${sqlList(TICKET_ANSWER_LEVELS)}) THEN line.quantity ELSE 1 END
       FROM listing_attendees AS line
       INNER JOIN assigned ON assigned.attendee_id = line.attendee_id
         AND assigned.listing_id = line.listing_id
       INNER JOIN questions AS question ON question.id = assigned.question_id
       WHERE ${Number(recordBlankLines)} = 1 AND line.quantity > 0
         AND question.display_type = 'free_text'
-        AND question.answer_level IN ('listing', 'quantity')
+        AND question.answer_level IN (${sqlList(LINE_ANSWER_LEVELS)})
       UNION ALL
       SELECT booking_row_id, question_id, unit_index + 1, unit_count
       FROM asked_units

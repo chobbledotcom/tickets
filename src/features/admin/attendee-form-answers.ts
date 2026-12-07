@@ -15,6 +15,7 @@ import {
   lineAnswerWriteKey,
 } from "#db/questions/attendee-answers/save.ts";
 import {
+  asksEachTicket,
   bookingRowSlotKey,
   type HeldFieldName,
   heldFieldName,
@@ -129,7 +130,7 @@ const resolveEditedAnswer = (
     line.startAt === undefined ||
     !slot ||
     !asksOnSlot(question, slot, questionListingMap) ||
-    (question.answerLevel !== "quantity" &&
+    (!asksEachTicket(question.answerLevel) &&
       !slotAsksUnit(slot, question, line.unit))
   ) {
     return {

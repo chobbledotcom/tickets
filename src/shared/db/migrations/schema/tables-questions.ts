@@ -5,6 +5,7 @@ import { UPDATE_TIERS } from "#db/built-sites/types.ts";
 import { NOTE_ENTITIES } from "#db/notes/target.ts";
 import { SYSTEM_NOTE_TYPES } from "#db/notes/types.ts";
 import {
+  DEFAULT_ANSWER_LEVEL,
   QUESTION_ANSWER_LEVELS,
   QUESTION_DISPLAY_TYPES,
 } from "#db/question-types.ts";
@@ -34,7 +35,10 @@ import {
 
 const answerLevelColumn = [
   "answer_level",
-  oneOf("answer_level", QUESTION_ANSWER_LEVELS)(defaulted(text, "booking")),
+  oneOf(
+    "answer_level",
+    QUESTION_ANSWER_LEVELS,
+  )(defaulted(text, DEFAULT_ANSWER_LEVEL)),
 ] as const satisfies Column;
 
 // The booking line an answer belongs to. NULL for an answer to the whole

@@ -4,6 +4,7 @@
  * resource table, so the docs cannot disagree with the server about them.
  */
 
+import { DEFAULT_ANSWER_LEVEL } from "#db/question-types.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiCreateQuestionBody,
@@ -20,7 +21,7 @@ import {
 /** Example question response: the question and its answers in display order,
  *  each answer with its stored selection total. */
 const ADMIN_API_EXAMPLE_QUESTION = {
-  answer_level: "booking",
+  answer_level: DEFAULT_ANSWER_LEVEL,
   answers: [
     {
       active: true,
@@ -46,7 +47,7 @@ const ADMIN_API_EXAMPLE_QUESTION = {
 };
 
 const ADMIN_API_QUESTION_CREATE_BODY = {
-  answer_level: "booking",
+  answer_level: DEFAULT_ANSWER_LEVEL,
   assign_all: false,
   display_type: "radio",
   text: "What is your T-shirt size?",

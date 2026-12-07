@@ -35,6 +35,42 @@ export type QuestionAnswerLevel = v.InferOutput<
   typeof QuestionAnswerLevelSchema
 >;
 
+/** The behaviour of one answer level. */
+type AnswerLevelRule = {
+  readonly freeTextOnly: boolean;
+  readonly perLine: boolean;
+  readonly perTicket: boolean;
+};
+
+/** What each answer level asks and which display types it allows. A level
+ *  that is free-text only cannot hold a choice question, and a level that
+ *  asks each line attaches its answer to a booking line. A level that asks
+ *  each ticket asks once for each ticket of the line. */
+export const ANSWER_LEVEL_RULES: Record<QuestionAnswerLevel, AnswerLevelRule> =
+  {
+    booking: { freeTextOnly: false, perLine: false, perTicket: false },
+    listing: { freeTextOnly: true, perLine: true, perTicket: false },
+    quantity: { freeTextOnly: true, perLine: true, perTicket: true },
+  };
+
+/** The level a new question asks at when the form names none. */
+export const DEFAULT_ANSWER_LEVEL: QuestionAnswerLevel = "booking";
+
+/** The levels whose rule matches. */
+const levelsWhere = (
+  matches: (rule: AnswerLevelRule) => boolean,
+): readonly QuestionAnswerLevel[] =>
+  QUESTION_ANSWER_LEVELS.filter((level) => matches(ANSWER_LEVEL_RULES[level]));
+
+/** The levels whose answers attach to booking lines. */
+export const LINE_ANSWER_LEVELS = levelsWhere((rule) => rule.perLine);
+
+/** The levels whose answers attach to the whole booking. */
+export const BOOKING_ANSWER_LEVELS = levelsWhere((rule) => !rule.perLine);
+
+/** The levels that ask once for each ticket of a booking line. */
+export const TICKET_ANSWER_LEVELS = levelsWhere((rule) => rule.perTicket);
+
 /** Answer levels that attach free text to booking lines rather than the whole booking. */
 export type ScopedAnswerLevel = Exclude<QuestionAnswerLevel, "booking">;
 
