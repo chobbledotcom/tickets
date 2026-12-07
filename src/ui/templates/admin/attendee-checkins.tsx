@@ -4,15 +4,28 @@
  * by translating it to the existing check-in route's delta.
  */
 
-import { sumOf } from "#fp";
+import { compact, sumOf, unique } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { CheckinTriggerButton } from "#templates/admin/attendee-detail.tsx";
+
+/** Format one booking line's date or range, or null when the listing has none. */
+const bookingDateLabel = (booking: AttendeeBooking): string | null =>
+  booking.startAt
+    ? formatDateRangeLabel(booking.startAt, booking.endAt)
+    : booking.date
+      ? formatDatetimeShort(booking.date)
+      : null;
+
+/** Collect every unique date label across folded sibling lines for one listing. */
+const datesForListing = (rows: readonly AttendeeBooking[]): string =>
+  unique(compact(rows.map(bookingDateLabel))).join(", ");
 
 /** One check-in row per listing, with sibling lines for the same listing
- * folded into one count. */
+ * folded into one count and all booked dates kept visible. */
 const checkinLines = (bookings: readonly AttendeeBooking[]) =>
   bookings
     .filter(
@@ -27,11 +40,7 @@ const checkinLines = (bookings: readonly AttendeeBooking[]) =>
       );
       return {
         checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(rows),
-        dateLabel: first.startAt
-          ? formatDateRangeLabel(first.startAt, first.endAt)
-          : first.date
-            ? formatDatetimeShort(first.date)
-            : "",
+        dateLabel: datesForListing(rows),
         listingId: first.listingId,
         listingName: first.listingName,
         quantity: sumOf((booking: AttendeeBooking) => booking.quantity)(rows),
@@ -50,14 +59,9 @@ export const AttendeeCheckins = ({
   if (lines.length === 0) return null;
   return (
     <>
-      <button
-        class="btn"
-        data-attendee-checkins={attendeeId}
-        data-attendee-checkins-title={t("attendee_checkins.title")}
-        type="button"
-      >
+      <CheckinTriggerButton attendeeId={attendeeId} className="btn">
         {t("attendee_checkins.title")}
-      </button>
+      </CheckinTriggerButton>
       <template id="attendee-checkins-template">
         <div class="attendee-checkins">
           <p class="muted">{t("attendee_checkins.intro")}</p>
@@ -90,7 +94,7 @@ export const AttendeeCheckins = ({
                     ))}
                   </select>
                 </label>
-                <button class="btn" type="submit">
+                <button class="btn" disabled type="submit">
                   {t("common.save")}
                 </button>
               </div>

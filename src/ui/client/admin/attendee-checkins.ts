@@ -13,21 +13,35 @@ import {
 const TEMPLATE_ID = "attendee-checkins-template";
 const TRIGGER_SELECTOR = "[data-attendee-checkins]";
 
+const syncSaveDisabled = (
+  select: HTMLSelectElement,
+  submit: HTMLButtonElement | null,
+  current: number,
+): void => {
+  if (submit === null) return;
+  submit.toggleAttribute("disabled", Number(select.value) === current);
+};
+
 const wireForm = (form: HTMLFormElement, modalKey: string): void => {
+  const select = form.elements.namedItem("checkedIn");
+  const direction = form.elements.namedItem("checkIn");
+  const quantity = form.elements.namedItem("quantity");
+  if (
+    !(select instanceof HTMLSelectElement) ||
+    !(direction instanceof HTMLInputElement) ||
+    !(quantity instanceof HTMLInputElement)
+  ) {
+    return;
+  }
+  const current = Number(form.dataset.checkedIn);
+  if (!Number.isFinite(current)) return;
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const sync = () => syncSaveDisabled(select, submit, current);
+  sync();
+  select.addEventListener("change", sync);
   form.addEventListener("submit", (event) => {
-    const select = form.elements.namedItem("checkedIn");
-    const direction = form.elements.namedItem("checkIn");
-    const quantity = form.elements.namedItem("quantity");
-    if (
-      !(select instanceof HTMLSelectElement) ||
-      !(direction instanceof HTMLInputElement) ||
-      !(quantity instanceof HTMLInputElement)
-    ) {
-      return;
-    }
-    const current = Number(form.dataset.checkedIn);
     const next = Number(select.value);
-    if (!Number.isFinite(current) || !Number.isFinite(next)) return;
+    if (!Number.isFinite(next)) return;
     const delta = next - current;
     if (delta === 0) {
       event.preventDefault();

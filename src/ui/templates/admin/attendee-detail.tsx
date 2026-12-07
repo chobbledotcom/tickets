@@ -170,7 +170,7 @@ export const AttendeeBookingsTable = ({
     (booking: AttendeeBooking) => booking.listingName,
   )(bookings.filter((booking) => booking.parentListingId > 0));
   return (
-    <Panel flush title={t("terms.bookings")}>
+    <Panel flush title={t("attendee_detail.this_order")}>
       {renderTable(bookingsTable, bookings, {
         context: {
           childNamesByParentId,
@@ -189,6 +189,26 @@ export const AttendeeBookingsTable = ({
     </Panel>
   );
 };
+
+/** Shared button that opens the Manage check-ins modal for an attendee. */
+export const CheckinTriggerButton = ({
+  attendeeId,
+  children,
+  className,
+}: {
+  attendeeId: number;
+  children: Child;
+  className: string;
+}): JSX.Element => (
+  <button
+    class={className}
+    data-attendee-checkins={attendeeId}
+    data-attendee-checkins-title={t("attendee_checkins.title")}
+    type="button"
+  >
+    {children}
+  </button>
+);
 
 /** One row per order in the customer's order history. */
 export type OrderHistoryRow = {
@@ -233,14 +253,12 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
       order.checkinsAttendeeId === null || order.quantity === 0 ? (
         `${order.checkedIn}/${order.quantity}`
       ) : (
-        <button
-          class="link-button"
-          data-attendee-checkins={order.checkinsAttendeeId}
-          data-attendee-checkins-title={t("attendee_checkins.title")}
-          type="button"
+        <CheckinTriggerButton
+          attendeeId={order.checkinsAttendeeId}
+          className="link-button"
         >
           {`${order.checkedIn}/${order.quantity}`}
-        </button>
+        </CheckinTriggerButton>
       ),
     { class: "checkin" },
   ),

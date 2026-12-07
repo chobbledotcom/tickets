@@ -60,19 +60,25 @@ describeWithEnv(
       const html = await overviewHtmlFor(current.id).finally(restore);
 
       // Rendered record sheet carries the bare attendee name, the pinned
-      // detail rail, the reading column, bookings, previous bookings, and
-      // recent activity.
+      // detail rail, the reading column (this order first, activity last),
+      // bookings, previous bookings, and recent activity.
       expectIncludesAll(html, [
         "<h1>Alex Current</h1>",
-        'class="attendee-record"',
-        'class="attendee-record-rail"',
-        'class="attendee-record-document"',
+        'class="record-sheet attendee-record"',
+        'class="record-sheet-rail"',
+        'class="record-sheet-document"',
+        "This order",
         "Autumn Retreat",
         "Total value",
+        `#${current.id} `,
+        "Current",
         `/admin/attendees/${previous.id}`,
         "Recent activity",
-        "Contact History",
+        "Contact history",
       ]);
+      expect(html.indexOf("<h3>This order</h3>")).toBeLessThan(
+        html.indexOf("<h3>Recent activity</h3>"),
+      );
       assert(!html.includes("Attendee: Alex Current"));
 
       const allSql = seen.join("\n");

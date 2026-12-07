@@ -65,6 +65,7 @@ describeWithEnv("server bulk email > links", { db: true }, () => {
       ).text();
       expectIncludesAll(html, [
         "No email address on file.",
+        "This customer has no email address on file",
         // Rendered as an inert span, not a clickable link to the email page.
         "btn--disabled",
       ]);

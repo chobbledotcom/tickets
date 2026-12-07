@@ -158,7 +158,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       // each linking to its own /admin/history editor.
       const before = await attendeePage();
       expectIncludesAll(before, [
-        "Contact History",
+        "Contact history",
         "Stats / notes for alice@example.com",
         "Stats / notes for 07700 900333",
         `/admin/history/${base64ToBase64Url(emailHash)}`,

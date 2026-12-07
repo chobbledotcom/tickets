@@ -89,7 +89,7 @@ describe("AttendeeBookingsTable", () => {
       booking({ listingId: 8, listingName: "Canoe", quantity: 3 }),
     ]);
     expectIncludesAll(html, [
-      "Orders",
+      "This order",
       'href="/admin/listing/7"',
       "Kayak",
       'href="/admin/listing/8"',

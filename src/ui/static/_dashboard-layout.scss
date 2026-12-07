@@ -1,4 +1,4 @@
-/** Standardised dashboard layout primitives: StatStrip, Panel, DashboardGrid,
+/** Standardised dashboard layout primitives: StatStrip, Panel, RecordSheet,
  * and KeyValueList. Reused across entity overview pages and admin dashboards. */
 
 @use "mixins" as *;
@@ -48,31 +48,6 @@
   font-size: 0.8rem;
   line-height: 1.35;
   margin-top: 0.15rem;
-}
-
-/* Responsive two-column dashboard grid */
-.dashboard-grid {
-  align-items: start;
-  display: grid;
-  gap: var(--space-m);
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 960px) {
-  .dashboard-grid--asymmetric {
-    grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr);
-  }
-
-  .dashboard-grid--even {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.dashboard-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-  min-width: 0;
 }
 
 /* Card panel shell */
@@ -221,7 +196,7 @@
   }
 }
 
-.entity-page .attendee-record {
+.entity-page .record-sheet {
   align-items: start;
   display: grid;
   gap: 1rem;
@@ -229,47 +204,60 @@
 }
 
 @media (min-width: 960px) {
-  .entity-page .attendee-record {
+  .entity-page .record-sheet {
     grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
   }
 
-  .attendee-record-rail {
+  .record-sheet-rail {
     position: sticky;
     top: 1rem;
   }
 }
 
-.attendee-record-rail,
-.attendee-record-document {
+.record-sheet-rail,
+.record-sheet-document {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
 }
 
-.attendee-record-rail {
+.record-sheet-rail {
   background: var(--color-bg);
   border: 1px solid var(--color-text-secondary);
   border-radius: 8px;
   padding: 1rem;
 }
 
-.attendee-record-identity {
+.record-sheet-identity {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
 }
 
-.attendee-record-identity h2 {
+.record-sheet-identity h2 {
   font-size: 1.2rem;
   margin: 0;
 }
 
-.attendee-record-rail .stat-strip {
+.record-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.record-sheet-actions .btn,
+.record-sheet-actions .action-btn {
+  display: block;
+  text-align: center;
+  width: 100%;
+}
+
+.record-sheet-rail .stat-strip {
   gap: 0;
 }
 
-.attendee-record-rail .stat-item {
+.record-sheet-rail .stat-item {
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--color-bg-secondary);
@@ -277,71 +265,80 @@
   padding: 0.5rem 0;
 }
 
-.attendee-record-rail .stat-item:last-child {
+.record-sheet-rail .stat-item:last-child {
   border-bottom: 0;
 }
 
-.attendee-record-rail .panel,
-.attendee-record-document .panel {
+.record-sheet-rail .stat-value .link-button {
+  color: var(--color-link);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.record-sheet-rail .panel,
+.record-sheet-document .panel {
   background: transparent;
   border-color: var(--color-text-secondary);
   border-radius: 8px;
 }
 
-.attendee-record-rail .panel {
+.record-sheet-rail .panel {
   border: 0;
 }
 
-.attendee-record-rail .panel-header {
+.record-sheet-rail .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-text-secondary);
   padding: 0 0 1rem;
 }
 
-.attendee-record-rail .panel-body {
+.record-sheet-rail .panel-body {
   padding: 1rem 0 0;
 }
 
-.attendee-record-email {
-  display: block;
-  text-align: center;
-}
-
-.attendee-activity table {
+.record-sheet-activity table {
   border: 0;
 }
 
-.attendee-activity table thead {
-  display: none;
+.record-sheet-activity table thead {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
-.attendee-activity table tbody tr {
+.record-sheet-activity table tbody tr {
   background: transparent;
 }
 
-.attendee-activity table tbody td {
+.record-sheet-activity table tbody td {
   border-bottom: 1px solid var(--color-bg-secondary);
   padding: 0.45rem 1rem;
 }
 
-.attendee-activity table tbody tr:last-child td {
+.record-sheet-activity table tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.attendee-activity table tbody td:first-child {
+.record-sheet-activity table tbody td:first-child {
   color: var(--color-text-secondary);
   white-space: nowrap;
   width: 1%;
 }
 
-.attendee-record-document .panel-header {
+.record-sheet-document .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-text-secondary);
   padding: 1rem;
 }
 
-.attendee-record-document .panel-header h3,
-.attendee-record-rail .panel-header h3 {
+.record-sheet-document .panel-header h3,
+.record-sheet-rail .panel-header h3 {
   color: var(--color-text);
   font-size: 0.72rem;
   font-weight: 700;
@@ -349,47 +346,40 @@
   text-transform: uppercase;
 }
 
-.attendee-record-document .panel-body {
+.record-sheet-document .panel-body {
   padding: 1rem;
 }
 
-.attendee-record-document .panel-body--flush {
+.record-sheet-document .panel-body--flush {
   padding: 0;
 }
 
-.attendee-order-fact th,
-.attendee-order-fact td {
-  border-top: 1px solid var(--color-bg-secondary);
-  padding-bottom: 0.45rem;
-  padding-top: 0.45rem;
-}
-
-.attendee-record-document .panel-body--flush table thead tr:first-child th,
-.attendee-record-document .panel-body--flush table tbody tr:first-child td,
-.attendee-record-document .panel-body--flush table tbody tr:first-child th {
+.record-sheet-document .panel-body--flush table thead tr:first-child th,
+.record-sheet-document .panel-body--flush table tbody tr:first-child td,
+.record-sheet-document .panel-body--flush table tbody tr:first-child th {
   padding-top: 1rem;
 }
 
-.attendee-record-document .panel-body--flush table tbody tr:last-child td,
-.attendee-record-document .panel-body--flush table tbody tr:last-child th {
+.record-sheet-document .panel-body--flush table tbody tr:last-child td,
+.record-sheet-document .panel-body--flush table tbody tr:last-child th {
   padding-bottom: 1rem;
 }
 
-.attendee-record-document .panel-body--flush table th:first-child,
-.attendee-record-document .panel-body--flush table td:first-child {
+.record-sheet-document .panel-body--flush table th:first-child,
+.record-sheet-document .panel-body--flush table td:first-child {
   padding-left: 1rem;
 }
 
-.attendee-record-document .panel-body--flush table th:last-child,
-.attendee-record-document .panel-body--flush table td:last-child {
+.record-sheet-document .panel-body--flush table th:last-child,
+.record-sheet-document .panel-body--flush table td:last-child {
   padding-right: 1rem;
 }
 
-.attendee-record-document table thead {
+.record-sheet-document table thead {
   background: transparent;
 }
 
-.attendee-record-document table thead th {
+.record-sheet-document table thead th {
   color: var(--color-text-secondary);
   font-size: 0.7rem;
   letter-spacing: 0.05em;
@@ -403,8 +393,8 @@
     background: rgba(33, 34, 44, 0.6);
   }
 
-  .attendee-record-rail .panel,
-  .attendee-record-rail .stat-item {
+  .record-sheet-rail .panel,
+  .record-sheet-rail .stat-item {
     background: transparent;
   }
 
@@ -412,12 +402,12 @@
     background: rgba(255, 255, 255, 0.04);
   }
 
-  .attendee-record-rail .panel-header,
-  .attendee-record-document .panel-header {
+  .record-sheet-rail .panel-header,
+  .record-sheet-document .panel-header {
     background: transparent;
   }
 
-  .attendee-activity table tbody tr {
+  .record-sheet-activity table tbody tr {
     background: transparent;
   }
 

@@ -223,19 +223,24 @@ export const SendEmailAction = ({
   if (!isOwner) return null;
   const hasEmail = Boolean(attendee.email);
   return (
-    <MaybeButtonLink
-      class="btn attendee-record-email"
-      disabled={!hasEmail}
-      href={`/admin/emails${targetQuery({
-        kind: "attendee",
-        token: attendee.ticket_token,
-      })}`}
-      {...(hasEmail
-        ? {}
-        : { title: t("attendee_form.no_email_disabled_title") })}
-    >
-      {t("attendee_form.send_email_to_attendee")}
-    </MaybeButtonLink>
+    <>
+      <MaybeButtonLink
+        class="btn"
+        disabled={!hasEmail}
+        href={`/admin/emails${targetQuery({
+          kind: "attendee",
+          token: attendee.ticket_token,
+        })}`}
+        {...(hasEmail
+          ? {}
+          : { title: t("attendee_form.no_email_disabled_title") })}
+      >
+        {t("attendee_form.send_email_to_attendee")}
+      </MaybeButtonLink>
+      {!hasEmail && (
+        <p class="muted small">{t("attendee_form.no_email_disabled_title")}</p>
+      )}
+    </>
   );
 };
 
@@ -245,53 +250,77 @@ type ContactHistoryProps = {
   contactRecords: ContactRecordsByChannel;
 };
 
+const contactSummaryItems = (contactRecords: ContactRecordsByChannel) => {
+  const email = contactRecords.email?.record;
+  const hasEmailContact =
+    email !== undefined && (email.sentCount > 0 || email.contactCount > 0);
+  const phoneCount = contactRecords.phone?.record.contactCount ?? 0;
+  return compact([
+    ...(hasEmailContact
+      ? [
+          {
+            label: t("attendee_form.emails_from_customer"),
+            value: email.sentCount,
+          },
+          {
+            label: t("attendee_form.emails_to_customer"),
+            value: email.contactCount,
+          },
+        ]
+      : []),
+    phoneCount > 0
+      ? {
+          label: t("attendee_form.phone_messages"),
+          value: phoneCount,
+        }
+      : null,
+  ]);
+};
+
 export const ContactHistory = ({
   attendee,
   contactRecords,
-}: ContactHistoryProps): JSX.Element => (
-  <Panel className="contact-history" title={t("attendee_form.contact_history")}>
-    {contactRecords.email &&
-      (contactRecords.email.record.sentCount === 0 &&
-      contactRecords.email.record.contactCount === 0 ? (
+}: ContactHistoryProps): JSX.Element => {
+  const email = contactRecords.email?.record;
+  const showNoEmailContact =
+    email !== undefined && email.sentCount === 0 && email.contactCount === 0;
+  const summaryStats = contactSummaryItems(contactRecords);
+  return (
+    <Panel
+      className="contact-history"
+      title={t("attendee_form.contact_history")}
+    >
+      {summaryStats.length > 0 && (
+        <div class="contact-summary-stats">
+          <KeyValueList items={summaryStats} />
+        </div>
+      )}
+      {showNoEmailContact && (
         <p class="muted small">
           {t("attendee_form.no_previous_email_contact")}
         </p>
-      ) : (
-        <div class="contact-summary-stats">
-          <KeyValueList
-            items={[
-              {
-                label: t("attendee_form.emails_from_customer"),
-                value: contactRecords.email.record.sentCount,
-              },
-              {
-                label: t("attendee_form.emails_to_customer"),
-                value: contactRecords.email.record.contactCount,
-              },
-            ]}
-          />
-        </div>
-      ))}
-    {!contactRecords.email && (
-      <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
-    )}
-    {!contactRecords.phone && (
-      <p class="muted small">{t("attendee_form.no_phone_on_file")}</p>
-    )}
-    {contactRecords.email && (
-      <ContactRecordSection
-        channel={contactRecords.email}
-        label={t("attendee_form.stats_for", { value: attendee.email })}
-      />
-    )}
-    {contactRecords.phone && (
-      <ContactRecordSection
-        channel={contactRecords.phone}
-        label={t("attendee_form.stats_for", { value: attendee.phone })}
-      />
-    )}
-  </Panel>
-);
+      )}
+      {!contactRecords.email && (
+        <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
+      )}
+      {!contactRecords.phone && (
+        <p class="muted small">{t("attendee_form.no_phone_on_file")}</p>
+      )}
+      {contactRecords.email && (
+        <ContactRecordSection
+          channel={contactRecords.email}
+          label={t("attendee_form.stats_for", { value: attendee.email })}
+        />
+      )}
+      {contactRecords.phone && (
+        <ContactRecordSection
+          channel={contactRecords.phone}
+          label={t("attendee_form.stats_for", { value: attendee.phone })}
+        />
+      )}
+    </Panel>
+  );
+};
 
 /**
  * The always-visible banner above the tab strip: the attendee's status (only
