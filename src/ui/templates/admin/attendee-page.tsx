@@ -207,7 +207,12 @@ const ContactRecordSection = ({
             : null,
         ]}
       />
-      {record.adminNotes && <ContactNotes notes={record.adminNotes} />}
+      {record.adminNotes && (
+        <div class="contact-notes-block">
+          <span class="contact-notes-label">{t("notes.note_label")}</span>
+          <ContactNotes notes={record.adminNotes} />
+        </div>
+      )}
     </section>
   );
 };
@@ -290,27 +295,29 @@ export const ContactHistory = ({
   contactRecords: ContactRecordsByChannel;
   previousBookings: PreviousBooking[];
 }): JSX.Element => (
-  <Panel title={t("attendee_form.contact_history")}>
-    <KeyValueList
-      items={[
-        {
-          label: t("attendee_form.previous_bookings_shown"),
-          value: previousBookings.length,
-        },
-        contactRecords.email
-          ? {
-              label: t("attendee_form.total_email_messages"),
-              value: contactRecords.email.record.contactCount,
-            }
-          : null,
-        contactRecords.phone
-          ? {
-              label: t("attendee_form.total_phone_messages"),
-              value: contactRecords.phone.record.contactCount,
-            }
-          : null,
-      ]}
-    />
+  <Panel className="contact-history" title={t("attendee_form.contact_history")}>
+    <div class="contact-summary-stats">
+      <KeyValueList
+        items={[
+          {
+            label: t("attendee_form.previous_bookings_shown"),
+            value: previousBookings.length,
+          },
+          contactRecords.email
+            ? {
+                label: t("attendee_form.total_email_messages"),
+                value: contactRecords.email.record.contactCount,
+              }
+            : null,
+          contactRecords.phone
+            ? {
+                label: t("attendee_form.total_phone_messages"),
+                value: contactRecords.phone.record.contactCount,
+              }
+            : null,
+        ]}
+      />
+    </div>
     {!contactRecords.email && (
       <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
     )}

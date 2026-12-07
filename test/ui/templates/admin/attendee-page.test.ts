@@ -76,7 +76,7 @@ describe("attendee page blocks", () => {
     );
 
     expect(html).toMatch(
-      /^<section class="panel"><header class="panel-header"><h3>Contact History<\/h3><\/header>[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<\/section><\/div><\/section>$/,
+      /^<section class="panel contact-history"><header class="panel-header"><h3>Contact History<\/h3><\/header>[\s\S]*<div class="contact-summary-stats">[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<div class="contact-notes-block"><span class="contact-notes-label">Note<\/span>[\s\S]*<\/section><\/div><\/section>$/,
     );
   });
 
