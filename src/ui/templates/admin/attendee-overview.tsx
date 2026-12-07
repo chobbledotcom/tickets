@@ -53,30 +53,25 @@ export interface AttendeeOverviewProps {
   readonly summaryRows: readonly SummaryRow[];
 }
 
-/** The ticket count and checked-in progress the shipped Overview shows. */
-const ticketsStat = (bookings: readonly AttendeeBooking[]): StatItem => {
-  const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
-  if (totalQuantity === 0) {
-    return {
-      label: t("attendee_detail.items"),
-      value: <span class="muted">{t("admin.attendee_table.no_quantity")}</span>,
-    };
-  }
-  const checkedIn = sumOf((b: AttendeeBooking) => b.checkedIn)(bookings);
-  const detail =
-    checkedIn === 0
-      ? undefined
-      : checkedIn < totalQuantity
-        ? t("attendee_form.checked_in_count", {
-            count: checkedIn,
-            total: totalQuantity,
-          })
-        : t("attendee_form.checked_in");
-  return {
-    detail,
-    label: t("attendee_detail.items"),
-    value: String(totalQuantity),
-  };
+/** The customer-level count and value: this order plus every earlier order the
+ * same contact placed. The value sums each order's ticket value. */
+const checkoutStats = (
+  attendee: Attendee,
+  previousBookings: readonly PreviousBooking[],
+): StatItem[] => {
+  const totalSpend =
+    Number.parseInt(attendee.price_paid, 10) +
+    sumOf((booking: PreviousBooking) => booking.totalValue)(previousBookings);
+  return [
+    {
+      label: t("attendee_detail.checkouts"),
+      value: String(previousBookings.length + 1),
+    },
+    {
+      label: t("attendee_detail.total_spend"),
+      value: formatCurrency(totalSpend),
+    },
+  ];
 };
 
 /** Wrap a balance-due note in a Ledger link for owners only (never render a
@@ -137,7 +132,10 @@ export const AttendeeOverviewRecordSheet = ({
       </div>
       <SendEmailAction attendee={attendee} isOwner={isOwner} />
       <StatStrip
-        items={[ticketsStat(bookings), paymentStat(attendee, isOwner)]}
+        items={[
+          ...checkoutStats(attendee, previousBookings),
+          paymentStat(attendee, isOwner),
+        ]}
       />
       <Panel title={t("attendee_form.details_heading")}>
         <KeyValueList
