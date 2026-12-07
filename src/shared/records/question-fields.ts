@@ -1,8 +1,8 @@
 // effects: pure
-/** The question fields: the stored row, the API bodies, and the JSON body
- *  read derive from this one list. The question text holds Markdown. The
- *  record adds the length cap of the text, because the environment sets it. */
+/** The question fields: the stored row, the API bodies, the JSON body read,
+ *  and the length cap all derive from this one list. */
 
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -15,6 +15,7 @@ export const QUESTION_FIELDS = [
     kind: "sealedText",
     label: "questions.name_label",
     markdown: true,
+    max: MAX_TEXTAREA_LENGTH,
     required: true,
   },
 ] as const satisfies FieldSpecs;

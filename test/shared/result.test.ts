@@ -1,33 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  errorResult,
-  okResult,
-  parseOptionalResult,
-  requireSuccess,
-} from "#shared/result.ts";
+import { errorResult, okResult, requireSuccess } from "#shared/result.ts";
 
 describe("result helpers", () => {
   it("creates success and error result shapes", () => {
     expect(okResult(42)).toEqual({ ok: true, value: 42 });
     expect(errorResult("Nope")).toEqual({ error: "Nope", ok: false });
-  });
-
-  it("returns undefined without parsing an absent optional value", () => {
-    let parsed = false;
-    expect(
-      parseOptionalResult(undefined, () => {
-        parsed = true;
-        return okResult(1);
-      }),
-    ).toEqual(okResult(undefined));
-    expect(parsed).toBe(false);
-  });
-
-  it("parses a present optional value", () => {
-    expect(
-      parseOptionalResult("12", (value) => okResult(Number(value))),
-    ).toEqual(okResult(12));
   });
 
   it("accepts a successful result", () => {

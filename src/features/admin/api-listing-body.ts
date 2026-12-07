@@ -8,15 +8,16 @@ import {
   keepDailyListingDate,
   parseUpdatedListingSlug,
 } from "#shared/listings-actions.ts";
+import { ListingJoinIdsSchema } from "#shared/records/listing-body.ts";
 import {
   LISTING_FIELDS,
   LISTING_WRITE_KEYS,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
-import { parseOptionalArray } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import {
   type AdminSession,
   type ListingWithCount,
@@ -25,22 +26,6 @@ import {
 
 /** The listing fields as one JSON write reads them. */
 type ApiFields = Partial<ListingInput>;
-
-/** Parse an optional array of positive integer ids (group membership or
- * selected attribute options). An absent field yields `undefined` and leaves
- * the stored links unchanged. An explicit array (including `[]`) replaces
- * them. Fails closed: any non-positive-integer entry rejects the whole
- * request rather than a silent drop, so a typo like `["5"]` cannot quietly
- * clear a listing's links. */
-const parseOptionalIdArray = (
-  raw: unknown,
-  label: string,
-): Result<number[] | undefined> =>
-  parseOptionalArray<number>(raw, label, (entry) =>
-    typeof entry === "number" && Number.isInteger(entry) && entry > 0
-      ? okResult(entry)
-      : errorResult(`${label} must contain only positive integer ids`),
-  );
 
 /** Read the listing fields and the join-table id arrays before building the
  * listing input. Each field's kind carries its value rule, so a hand-built
@@ -65,20 +50,15 @@ const withParsedJoinIds = <Read extends ApiFields>(
     closedFieldsFor(LISTING_WRITE_KEYS, session?.adminLevel),
   );
   if (!fields.ok) return Promise.resolve(fields);
-  const groupIds = parseOptionalIdArray(body.group_ids, "group_ids");
-  if (!groupIds.ok) return Promise.resolve(groupIds);
-  const attributeOptionIds = parseOptionalIdArray(
-    body.attribute_option_ids,
-    "attribute_option_ids",
-  );
-  if (!attributeOptionIds.ok) return Promise.resolve(attributeOptionIds);
+  const joinIds = parseApiBody(ListingJoinIdsSchema, body);
+  if (!joinIds.ok) return Promise.resolve(joinIds);
   // The read keys each checked value by its input name.
   const read = fields.value as Read;
   return build({
     ...read,
-    attributeOptionIds: attributeOptionIds.value,
+    attributeOptionIds: joinIds.value.attribute_option_ids,
     dayPrices: parseDayPrices(read.dayPrices),
-    groupIds: groupIds.value,
+    groupIds: joinIds.value.group_ids,
   });
 };
 

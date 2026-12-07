@@ -12,7 +12,6 @@ import {
   type WireItem,
   wireItemTargets,
 } from "#shared/admin-api-item-links.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type CreateReviewBody,
   createReviewInput,
@@ -22,7 +21,6 @@ import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -64,21 +62,17 @@ const inputForCreate = (
   session?: AdminSession,
 ): Result<ReviewInput> => {
   const input = createReviewInput(body, targetsOf(body.items));
-  if (!input.ok) return input;
   const link = externalLinkReference({
     external_id: body.external_id,
     external_source_id: body.external_source_id,
   });
   if (!link.ok) return link;
   return link.value === undefined
-    ? input
-    : withExternalLink(input.value, link.value, session);
+    ? okResult(input)
+    : withExternalLink(input, link.value, session);
 };
 
-export const reviewApiRoutes = recordApi<
-  typeof ADMIN_API_RESOURCES.reviews,
-  RecordShapeOf<Review, ReviewInput>
->(reviewRecord, {
+export const reviewApiRoutes = recordApi(reviewRecord, {
   hydrate: reviewExtras,
   hydrateAfterWrite: (rows) =>
     reviewExtras(rows, getItemTargetsForReviewsOnPrimary),
@@ -89,9 +83,11 @@ export const reviewApiRoutes = recordApi<
   stripKeys: ["url_index"],
   toCreateInput: inputForCreate,
   toUpdateInput: (body, existing) =>
-    updateReviewInput(
-      body,
-      existing,
-      body.items === undefined ? null : targetsOf(body.items),
+    okResult(
+      updateReviewInput(
+        body,
+        existing,
+        body.items === undefined ? null : targetsOf(body.items),
+      ),
     ),
 });
