@@ -187,6 +187,19 @@ describe("settingsForm multi-field forms", () => {
     );
   });
 
+  it("renders the promotion choices in one checkboxes row with the reason", () => {
+    const html = String(
+      settingsForm(SETTINGS_FORMS.promoteChobbleTickets, state),
+    );
+
+    expectIncludesAll(html, [
+      '<fieldset class="checkboxes">',
+      '<input name="chobbleCreditOnSite" type="checkbox" value="true">',
+      '<input name="chobbleCreditInEmails" type="checkbox" value="true">',
+      "Word of mouth is our only advertising.",
+    ]);
+  });
+
   it("labels a labelFor select separately and selects the saved value", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.calendarFeeds, {

@@ -360,6 +360,19 @@ const hostOverrideNote = (
     : ` Currently using: ${hostLabel}. Override below or leave empty to keep using host config.`;
 };
 
+/** The form's fields, in a wrapper when the schema gives the list a class. */
+const fieldList = (
+  definition: FieldsSettingsFormConfig,
+  state: object,
+): Child => {
+  const fields = definition.fields.map((spec) => renderField(spec, state));
+  return definition.fieldsClass === undefined ? (
+    fields
+  ) : (
+    <fieldset class={definition.fieldsClass}>{fields}</fieldset>
+  );
+};
+
 const fieldsForm = (
   definition: FieldsSettingsFormConfig,
   state: object,
@@ -367,7 +380,7 @@ const fieldsForm = (
   formSection(
     definition,
     [
-      definition.fields.map((spec) => renderField(spec, state)),
+      fieldList(definition, state),
       definition.copy.footerHtmlKey !== undefined ? (
         <Raw html={t(definition.copy.footerHtmlKey)} />
       ) : undefined,

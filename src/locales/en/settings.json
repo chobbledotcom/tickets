@@ -96,7 +96,7 @@
   "settings.site_footer_hint": "This text shows at the bottom of your site's pages. Leave blank to remove custom footer text.",
   "settings.save_site_footer": "Save site footer",
   "settings.promote_chobble_tickets": "Promote {product}",
-  "settings.promote_chobble_tickets_hint": "Add a “Powered by {product}” link.",
+  "settings.promote_chobble_tickets_hint": "<p>Add a small “Powered by {product}” link to your public pages or the emails this site sends. Tick one box or both.</p><p>{product} is free and open source software from Chobble, a Community Interest Company in the UK. Chobble owns no assets, has no investors, and does not track you or make money from your data. Word of mouth is our only advertising. Your link helps more people find a decentralised, affordable alternative to big tech platforms.</p>",
   "settings.chobble_credit_on_site": "Bottom of site",
   "settings.chobble_credit_in_emails": "Bottom of emails",
   "settings.change_password": "Change Password",
