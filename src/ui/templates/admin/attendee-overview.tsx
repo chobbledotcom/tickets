@@ -58,7 +58,7 @@ const ticketsStat = (bookings: readonly AttendeeBooking[]): StatItem => {
   const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
   if (totalQuantity === 0) {
     return {
-      label: t("attendee_detail.places"),
+      label: t("attendee_detail.items"),
       value: <span class="muted">{t("admin.attendee_table.no_quantity")}</span>,
     };
   }
@@ -74,7 +74,7 @@ const ticketsStat = (bookings: readonly AttendeeBooking[]): StatItem => {
         : t("attendee_form.checked_in");
   return {
     detail,
-    label: t("attendee_detail.places"),
+    label: t("attendee_detail.items"),
     value: String(totalQuantity),
   };
 };
