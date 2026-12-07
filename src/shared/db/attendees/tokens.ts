@@ -48,7 +48,7 @@ export type AttendeeBookingRows = {
 /** The only booking-line fields the Previous bookings panel needs. */
 type PreviousBookingLine = Pick<
   ListingAttendeeRow,
-  "listing_id" | "quantity"
+  "checked_in" | "listing_id" | "quantity"
 > & {
   listing_name: string;
 };
@@ -135,6 +135,7 @@ const attendeeTotalValueSql = sql`COALESCE((
 const previousBookingLineWithoutAttendee = (
   row: RowWithAttendee<PreviousBookingLine>,
 ): PreviousBookingLine => ({
+  checked_in: row.checked_in,
   listing_id: row.listing_id,
   listing_name: row.listing_name,
   quantity: row.quantity,
@@ -320,7 +321,8 @@ export const getAttendeeBookingRowsByTokens = (
         typedSql<RowsStatement<RowWithAttendee<PreviousBookingLine>>>(
           BOOKED_LISTING_NAME.decoded(
             sql`SELECT listingAttendee.attendee_id, listingAttendee.listing_id,
-                       listingAttendee.quantity, ${BOOKED_LISTING_NAME.list}
+                       listingAttendee.quantity, listingAttendee.checked_in,
+                       ${BOOKED_LISTING_NAME.list}
                  FROM listing_attendees AS listingAttendee
                  INNER JOIN attendees AS attendee
                    ON attendee.id = listingAttendee.attendee_id

@@ -173,7 +173,9 @@ export const AttendeeOverviewRecordSheet = ({
     totalValue: Number.parseInt(attendee.price_paid, 10),
   };
   const previousOrders: OrderHistoryRow[] = previousBookings.map((booking) => ({
-    checkedIn: 0,
+    checkedIn: sumOf((item: { checkedIn: number }) => item.checkedIn)(
+      booking.items,
+    ),
     created: booking.created,
     invoiceHref: null,
     invoiceLabel: null,
