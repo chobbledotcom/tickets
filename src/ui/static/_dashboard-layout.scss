@@ -296,6 +296,27 @@
   padding: 1rem 0 0;
 }
 
+.record-sheet-rail .kv-row {
+  display: block;
+  padding: 0.4rem 0;
+
+  dt {
+    color: var(--color-text);
+    display: inline;
+    font-size: 0.9rem;
+    font-weight: 700;
+
+    &::after {
+      content: ": ";
+    }
+  }
+
+  dd {
+    display: inline;
+    font-size: 0.9rem;
+  }
+}
+
 .record-sheet-activity table {
   border: 0;
 }
@@ -415,5 +436,9 @@
   .stat-detail,
   .kv-row dt {
     color: #a6b0cf;
+  }
+
+  .record-sheet-rail .kv-row dt {
+    color: var(--color-text);
   }
 }

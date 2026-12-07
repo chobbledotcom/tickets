@@ -140,6 +140,7 @@ const bookingColumns: readonly TableColumn<
         quantity: booking.quantity,
         refunded: booking.refunded,
       }) ?? "—",
+    { class: "status" },
   ),
 ];
 
@@ -262,13 +263,18 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
       ),
     { class: "checkin" },
   ),
-  translatedTableColumn("common.status", (order) => order.statusName ?? "—"),
-  translatedTableColumn("entity.invoice", (order) =>
-    order.invoiceHref !== null && order.invoiceLabel !== null ? (
-      <a href={order.invoiceHref}>{order.invoiceLabel}</a>
-    ) : (
-      "—"
-    ),
+  translatedTableColumn("common.status", (order) => order.statusName ?? "—", {
+    class: "status",
+  }),
+  translatedTableColumn(
+    "entity.invoice",
+    (order) =>
+      order.invoiceHref !== null && order.invoiceLabel !== null ? (
+        <a href={order.invoiceHref}>{order.invoiceLabel}</a>
+      ) : (
+        "—"
+      ),
+    { class: "invoice" },
   ),
   formattedColumn(
     "attendee_form.col_value",

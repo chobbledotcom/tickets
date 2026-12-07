@@ -15,6 +15,8 @@ export type ColumnKind =
   | "amount"
   | "quantity"
   | "checkin"
+  | "status"
+  | "invoice"
   | "actions";
 
 /** The CSS class for a column {@link ColumnKind} (for example, `colClass("amount")`

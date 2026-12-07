@@ -83,8 +83,10 @@ table input {
 $column-kinds: (
   "reorder": ("align": center),
   "checkin": ("align": center),
-  "amount": ("align": right),
-  "quantity": ("align": right),
+  "status": ("align": center),
+  "invoice": ("align": center),
+  "amount": ("align": center),
+  "quantity": ("align": center),
   "actions": ("align": right),
 );
 
@@ -120,6 +122,7 @@ td.cell-description {
    right-aligned and whose two subtotal rows (recognised income, net balance)
    carry a top border so they read as running totals. */
 .listing-breakdown-table .col-amount {
+  text-align: right;
   width: 1px;
 }
 
