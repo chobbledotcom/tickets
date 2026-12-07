@@ -18,6 +18,7 @@ import {
   installPublicKey,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
+import { requireSuccess } from "#shared/result.ts";
 import type { StockLocationEvent } from "#shared/stock/machines.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -60,28 +61,26 @@ const observe = async (id: number, command: Command): Promise<Fact> => {
 
 /** Start each order from a location that the production commands mark Full. */
 const fullLocation = async (code: string): Promise<StockLocation> => {
-  const made = await stockLocationWrites.create({
-    code,
-    expectedRevision: null,
-    innerHeightMm: null,
-    innerLengthMm: null,
-    innerWidthMm: null,
-    kind: "bin",
-    maxVolumeCm3: null,
-    maxWeightG: null,
-    name: code,
-    notes: "",
-    parentPath: "",
-  });
-  if (!made.ok) throw new Error(`The model cannot add ${code}: ${made.error}`);
-  const full = await transitionStockLocation(
-    made.value.id,
-    "mark_full",
-    made.value.revision,
+  const made = requireSuccess(
+    await stockLocationWrites.create({
+      code,
+      expectedRevision: null,
+      innerHeightMm: null,
+      innerLengthMm: null,
+      innerWidthMm: null,
+      kind: "bin",
+      maxVolumeCm3: null,
+      maxWeightG: null,
+      name: code,
+      notes: "",
+      parentPath: "",
+    }),
+    `The model cannot add ${code}`,
   );
-  if (!full.ok)
-    throw new Error(`The model cannot mark ${code} as full: ${full.error}`);
-  return full.value;
+  return requireSuccess(
+    await transitionStockLocation(made.id, "mark_full", made.revision),
+    `The model cannot mark ${code} as full`,
+  );
 };
 
 const ownerKeyPair = once(generateKeyPair);

@@ -9,7 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { App } from "#test/blackbox/driver.ts";
-import { activityLog, followed } from "#test/blackbox/settings.ts";
+import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import {
   addLocation,
   answersOf,
@@ -119,6 +119,9 @@ const quarantinedAfterFull = async () => {
   return { ...shop, full, held };
 };
 
+const removeBeforeWrite = (id: number) =>
+  writeBeforeTransaction(sql`DELETE FROM stock_locations WHERE id = ${id}`);
+
 describeWithEnv("the status of a stock location", { db: true }, () => {
   describe("over the admin API", () => {
     it("each event answers the location at its new status, one revision later", async () => {
@@ -216,9 +219,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
           await moveLocation(api, bin.id, "retire", bin.revision),
         );
         const before = await activityMessages();
-        using _removed = writeBeforeTransaction(
-          sql`DELETE FROM stock_locations WHERE id = ${retired.id}`,
-        );
+        using _removed = removeBeforeWrite(retired.id);
         const answer =
           command === "delete"
             ? await removeLocation(api, retired.id, retired.name)
@@ -270,6 +271,33 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
         t("stock.location.error.stale"),
       );
       expect(await listed(api)).toEqual([held]);
+    });
+
+    it("shows not found when another request deletes the location before a status change", async () => {
+      const { api, app, rows } = await warehouseWith(BIN);
+      const { id, revision } = rows[0]!;
+      const path = `${LIST}/${id}`;
+      const { html } = await app.get(path);
+      const csrfToken = boxText(html, "csrfToken");
+      expect((await moveLocation(api, id, "retire", revision)).status).toBe(
+        200,
+      );
+
+      using _removed = removeBeforeWrite(id);
+      const sent = await app.target(
+        new Request(`http://localhost${path}/status`, {
+          body: new URLSearchParams({
+            csrfToken,
+            event: "quarantine",
+            revision: String(revision),
+          }),
+          headers: { cookie: app.cookieHeader(), host: "localhost" },
+          method: "POST",
+        }),
+      );
+      expect(sent.status).toBe(404);
+      expect(await sent.text()).toContain(t("public.not_found.heading"));
+      expect(await listed(api)).toEqual([]);
     });
 
     it("a press that the location refuses says why", async () => {
