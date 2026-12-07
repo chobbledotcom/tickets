@@ -9,7 +9,6 @@ src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:1ajtx8a # ma
 src/features/admin/settings-general.ts::handlePaymentProviderPost.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
 src/features/admin/settings-logistics-run-sheet.ts::refusal~1upmjlm   → "mutated" audited:0lxjw96 # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
 src/features/admin/api-listing-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
-src/features/admin/api-listing-joins.ts::persistListingJoins.groupIds~0ey19t2  ?? → || audited:1q4nq0k # value.groupIds is an array or undefined, and arrays are always truthy
 src/ui/templates/admin/holidays.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:1srabrn # values is a render-values object when present, so it is always truthy
 
 # Paid snapshot collection fallbacks: every present value is an object or array,
