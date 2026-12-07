@@ -5,7 +5,14 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { getAllCategories, isCategorySlugTaken } from "#db/categories.ts";
+import {
+  getAllCategories,
+  getCategoryById,
+  getCategoryListingRows,
+  isCategorySlugTaken,
+  setCategoryListings,
+} from "#db/categories.ts";
+import { getAllListings } from "#db/listings/records.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import { t } from "#i18n";
 import {
@@ -13,6 +20,8 @@ import {
   type RejectedEdit,
 } from "#routes/admin/entity-write-tab.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+import { entityFormById } from "#routes/entity.ts";
+import { adminRedirect, notFoundResponse } from "#routes/response.ts";
 import { categoryDescendantIds, categoryTree } from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
@@ -116,21 +125,57 @@ const toEditInput = async (
   return categoryInput(values, form, slug, await hmacHash(slug));
 };
 
-/** The Edit tab's panel, with the parents the loaded categories allow. */
+/** The Edit tab's panel, with the parents the loaded categories allow and the
+ *  listings the category can link. */
 const loadEditPanel = async (
   category: Category,
   rejected?: RejectedEdit,
 ): Promise<JSX.Element> => {
-  const all = await getAllCategories();
+  const [all, allListings, listingLinks] = await Promise.all([
+    getAllCategories(),
+    getAllListings(),
+    getCategoryListingRows(category.id),
+  ]);
   return CategoryEditPanel({
     category,
     ...(rejected === undefined ? {} : { error: rejected.error }),
+    listings: allListings,
     parentOptions: parentOptionsFor(all, category.id),
+    selectedListingIds: new Set(listingLinks.map((link) => link.listingId)),
     ...(rejected === undefined
       ? {}
       : { values: rejected.form.toRenderValues() }),
   });
 };
+
+/** The listing links save: replace the category's whole linked set. */
+const handleCategoryListings = entityFormById(
+  "/admin/categories/:id/set-listings",
+  async (id, _session, form) => {
+    if ((await getCategoryById(id)) === null) return notFoundResponse();
+    const listingIds = form.getPositiveIdArray("listingIds");
+    const allListings = await getAllListings();
+    const known = new Set(allListings.map((listing) => listing.id));
+    if (
+      !listingIds.ok ||
+      listingIds.value.some((listingId) => !known.has(listingId))
+    ) {
+      return adminRedirect(
+        "category",
+        { id },
+        t("categories.listings_bad_choice"),
+        false,
+      );
+    }
+    await setCategoryListings(id, listingIds.value);
+    return adminRedirect(
+      "category",
+      { id },
+      t("categories.listings_updated"),
+      true,
+    );
+  },
+);
 
 export const categoryPage = recordEditPage(categoryRecord, {
   edit: (category, _ctx, rejected) => loadEditPanel(category, rejected),
@@ -162,4 +207,5 @@ const pages = recordPages(categoryRecord, {
 
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(categoryRecord, pages, categoryPage),
+  "POST /admin/categories/:id/set-listings": handleCategoryListings,
 });

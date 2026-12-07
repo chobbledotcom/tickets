@@ -200,6 +200,9 @@ export const AREAS_A_L = {
   },
   categories: recordArea({
     audience: CONTENT_ADMIN_LEVELS,
+    extraWrites: {
+      categorySetListings: "/admin/categories/:id/set-listings",
+    },
     name: "categories",
     saveToRecord: true,
     singular: "category",

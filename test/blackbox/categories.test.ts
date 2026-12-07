@@ -50,6 +50,23 @@ const makeCategory = async (
   return { id, page, slug: slugOf(page.html) };
 };
 
+/** The CSRF token a rendered form carries. */
+const csrfTokenOf = (html: string): string => {
+  const token = html.match(/name="csrfToken"[^>]*value="([^"]*)"/)?.[1];
+  if (token === undefined) throw new Error("The page carries no CSRF token.");
+  return token;
+};
+
+/** The listing link form on one category edit page. */
+const listingLinkForm = async (
+  app: App,
+  categoryId: number,
+): Promise<{ action: string; page: Page; pagePath: string }> => {
+  const pagePath = `${CATEGORIES}/${categoryId}`;
+  const action = `${pagePath}/set-listings`;
+  return { action, page: await app.get(pagePath), pagePath };
+};
+
 const topLevel = (app: App, name: string, sortOrder: number) =>
   makeCategory(app, {
     name,
@@ -101,6 +118,14 @@ const shopWithCategory = async (name: string) => {
 
 const addTicket = (api: Awaited<ReturnType<typeof openApi>>, name: string) =>
   addListing(api, { max_attendees: 10, name });
+
+/** A shop with one category and two tickets in it. */
+const shopWithTwoTickets = async (firstName: string, secondName: string) => {
+  const { api, app, category } = await shopWithCategory("Shows");
+  const first = await addTicket(api, firstName);
+  const second = await addTicket(api, secondName);
+  return { app, category, first, second };
+};
 
 /** A shop with the public Listings link set to one mode. */
 const shopInMode = async (mode: string) => {
@@ -194,6 +219,88 @@ describeWithEnv("categories", { db: true }, () => {
     const listingsPage = await app.get("/listings");
     expect(listingsPage.html).toContain(`href="/category/${category.slug}"`);
     expect(listingsPage.html).toContain("Shows");
+  });
+
+  it("links listings from the category edit page", async () => {
+    const { app, category, first } = await shopWithTwoTickets(
+      "Blue Ticket",
+      "Red Ticket",
+    );
+    const { action, page, pagePath } = await listingLinkForm(app, category.id);
+
+    expect(page.html).toContain(`action="${action}"`);
+    expect(page.html).toContain("Blue Ticket");
+    expect(page.html).toContain("Red Ticket");
+
+    const linked = await app.submit(
+      pagePath,
+      { listingIds: String(first.id) },
+      action,
+    );
+    expect(linked.status).toBe(302);
+    const publicPage = await app.get(`/category/${category.slug}`);
+    expect(publicPage.html).toContain("Blue Ticket");
+    expect(publicPage.html).not.toContain("Red Ticket");
+
+    const kept = await app.submit(pagePath, {}, action);
+    expect(kept.status).toBe(302);
+    expect((await app.get(`/category/${category.slug}`)).html).toContain(
+      "Blue Ticket",
+    );
+
+    const unlinked = await app.submit(pagePath, { listingIds: null }, action);
+    expect(unlinked.status).toBe(302);
+    expect((await app.get(`/category/${category.slug}`)).html).not.toContain(
+      "Blue Ticket",
+    );
+  });
+
+  it("answers 404 when linking listings to a missing category", async () => {
+    const { app, category } = await shopWithCategory("Shows");
+    const page = await app.get(`${CATEGORIES}/${category.id}`);
+    const answer = await app.target(
+      new Request(`http://localhost${CATEGORIES}/999999/set-listings`, {
+        body: new URLSearchParams({
+          csrfToken: csrfTokenOf(page.html),
+        }).toString(),
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          cookie: app.cookieHeader(),
+          host: "localhost",
+        },
+        method: "POST",
+      }),
+    );
+    expect(answer.status).toBe(404);
+  });
+
+  it("shows no listing links while the shop has no listings", async () => {
+    const { app, category } = await shopWithCategory("Shows");
+    const page = await app.get(`${CATEGORIES}/${category.id}`);
+    expect(page.html).toContain("No listings yet.");
+    expect(page.html).not.toContain(
+      `/admin/categories/${category.id}/set-listings`,
+    );
+  });
+
+  it("refuses a listing choice the category page cannot accept", async () => {
+    const { app, category } = await shopWithTwoTickets(
+      "Blue Ticket",
+      "Red Ticket",
+    );
+    const { action, pagePath } = await listingLinkForm(app, category.id);
+
+    /* jscpd:ignore-start -- static data, not code */
+    const refused: readonly string[] = ["oops", "999999"];
+    /* jscpd:ignore-end */
+    expect(refused).toHaveLength(2);
+    for (const listingIds of refused) {
+      const refusedSave = await app.submit(pagePath, { listingIds }, action);
+      expect(refusedSave.status).toBe(302);
+      expect((await app.get(refusedSave.location ?? pagePath)).html).toContain(
+        "A chosen listing is not available.",
+      );
+    }
   });
 
   it("shows a child category link on its parent page", async () => {

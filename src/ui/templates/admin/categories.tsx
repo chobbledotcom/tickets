@@ -7,7 +7,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import { recordEditPanel } from "#templates/admin/admin-page.tsx";
+import { errorFlash } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
@@ -16,13 +16,19 @@ import {
   deleteLinkColumn,
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
+import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
+import {
+  ListingCheckboxes,
+  toLinkedItemOptions,
+} from "#templates/components/linked-items.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
   getCategoryCreateForm,
   getCategoryForm,
 } from "#templates/fields/category.ts";
-import type { AdminSession, Category } from "#types";
+import type { AdminSession, Category, ListingWithCount } from "#types";
 
 /** One parent option the page offers, already filtered to legal parents. */
 export type CategoryParentOption = {
@@ -90,22 +96,28 @@ export const CategoryCreateFields = ({
   </>
 );
 
-/** The entity page's Edit tab. */
+/** The entity page's Edit tab: the category fields and the listing links. */
 export const CategoryEditPanel = ({
   category,
   error,
+  listings,
   parentOptions,
+  selectedListingIds,
   values,
 }: {
   category: Category;
   error?: string;
+  listings: readonly ListingWithCount[];
   parentOptions: readonly CategoryParentOption[];
+  selectedListingIds: ReadonlySet<number>;
   values?: FormRenderValuesFor<ReturnType<typeof getCategoryForm>["fields"]>;
-}): JSX.Element =>
-  recordEditPanel("categoryEdit", t("common.save_changes"))(
-    category.id,
-    error,
-    <>
+}): JSX.Element => (
+  <>
+    {errorFlash(error)}
+    <SaveForm
+      action={adminPath("categoryEdit", { id: category.id })}
+      submitLabel={t("common.save_changes")}
+    >
       <Raw
         html={getCategoryForm().render(
           values ?? {
@@ -120,7 +132,49 @@ export const CategoryEditPanel = ({
         selectedParentId={category.parentCategoryId}
         sortOrder={category.sortOrder}
       />
-    </>,
+    </SaveForm>
+    <CategoryListingsSection
+      categoryId={category.id}
+      listings={listings}
+      selectedListingIds={selectedListingIds}
+    />
+  </>
+);
+
+/** The listing links the category edit page sets. A save replaces the whole
+ *  set: unchecked listings leave the category and their rows stay. */
+export const CategoryListingsSection = ({
+  categoryId,
+  listings,
+  selectedListingIds,
+}: {
+  categoryId: number;
+  listings: readonly ListingWithCount[];
+  selectedListingIds: ReadonlySet<number>;
+}): JSX.Element =>
+  listings.length === 0 ? (
+    <>
+      <h2>{t("categories.listings.heading")}</h2>
+      <p>
+        <em>{t("categories.listings.empty")}</em>
+      </p>
+    </>
+  ) : (
+    <WritableOnly>
+      <SaveForm
+        action={adminPath("categorySetListings", { id: categoryId })}
+        submitLabel={t("common.save")}
+      >
+        <ListingCheckboxes
+          labels={itemLinkGridLabels(
+            "categories.listings.heading",
+            "categories.listings.count",
+          )}
+          options={toLinkedItemOptions(listings, selectedListingIds)}
+        />
+        <p class="muted">{t("categories.listings.save_note")}</p>
+      </SaveForm>
+    </WritableOnly>
   );
 
 /** The list columns. */

@@ -13,7 +13,7 @@ import { allRowsById } from "#db/record-table.ts";
 import { equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlName, sqlRows } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlName, sqlRows } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { mapById } from "#fp";
@@ -113,6 +113,46 @@ export const getCategoryListingRows = async (
     sortOrder: row.sortOrder,
   }));
 
+/** The INSERT that stores one batch of category listing links. */
+const categoryListingInsert = (
+  rows: readonly {
+    categoryId: number;
+    listingId: number;
+    sortOrder: number;
+  }[],
+): SqlStatement =>
+  sql`INSERT INTO ${sqlName("category_listings")} (${sqlName("category_id")}, ${sqlName("listing_id")}, ${sqlName("sort_order")}) VALUES ${sqlRows(
+    rows.map((row) => [row.categoryId, row.listingId, row.sortOrder]),
+  )}`;
+
+/** Replace one category's listing links with this set. A link that stays keeps
+ *  its order. A new link joins after the current links, in submitted order. */
+export const setCategoryListings = async (
+  categoryId: number,
+  listingIds: readonly number[],
+): Promise<void> => {
+  const current = await getCategoryListingRows(categoryId);
+  const currentIds = new Set(current.map((link) => link.listingId));
+  const selected = new Set(listingIds);
+  const nextOrder =
+    current.reduce((highest, link) => Math.max(highest, link.sortOrder), -1) +
+    1;
+  const links = [
+    ...current.filter((link) => selected.has(link.listingId)),
+    ...[...selected]
+      .filter((listingId) => !currentIds.has(listingId))
+      .map((listingId, index) => ({
+        categoryId,
+        listingId,
+        sortOrder: nextOrder + index,
+      })),
+  ];
+  await executeBatch([
+    deleteFrom(tables.category_listings).where({ categoryId }),
+    ...(links.length === 0 ? [] : [categoryListingInsert(links)]),
+  ]);
+};
+
 /** Replace one listing's category links with this ordered set. Runs inside the
  *  listing write's transaction. */
 export const setListingCategoriesTx = async (
@@ -129,13 +169,13 @@ export const setListingCategoriesTx = async (
     ...(values.length === 0
       ? []
       : [
-          sql`INSERT INTO ${sqlName("category_listings")} (${sqlName("category_id")}, ${sqlName("listing_id")}, ${sqlName("sort_order")}) VALUES ${sqlRows(
-            values.map((assignment) => [
-              assignment.categoryId,
+          categoryListingInsert(
+            values.map((assignment) => ({
+              categoryId: assignment.categoryId,
               listingId,
-              assignment.sortOrder,
-            ]),
-          )}`,
+              sortOrder: assignment.sortOrder,
+            })),
+          ),
         ]),
   ]);
 };
