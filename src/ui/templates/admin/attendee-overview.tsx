@@ -7,6 +7,7 @@
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
+import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
@@ -51,6 +52,32 @@ export interface AttendeeOverviewProps {
   readonly previousBookings: PreviousBooking[];
   readonly summaryRows: readonly SummaryRow[];
 }
+
+/** The ticket count and checked-in progress the shipped Overview shows. */
+const ticketsStat = (bookings: readonly AttendeeBooking[]): StatItem => {
+  const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
+  if (totalQuantity === 0) {
+    return {
+      label: t("common.quantity"),
+      value: <span class="muted">{t("admin.attendee_table.no_quantity")}</span>,
+    };
+  }
+  const checkedIn = sumOf((b: AttendeeBooking) => b.checkedIn)(bookings);
+  const detail =
+    checkedIn === 0
+      ? undefined
+      : checkedIn < totalQuantity
+        ? t("attendee_form.checked_in_count", {
+            count: checkedIn,
+            total: totalQuantity,
+          })
+        : t("attendee_form.checked_in");
+  return {
+    detail,
+    label: t("common.quantity"),
+    value: String(totalQuantity),
+  };
+};
 
 /** Wrap a balance-due note in a Ledger link for owners only (never render a
  * forbidden link). */
@@ -104,7 +131,9 @@ export const AttendeeOverviewRecordSheet = ({
       <div class="attendee-record-identity">
         <h2>{attendee.name}</h2>
       </div>
-      <StatStrip items={[paymentStat(attendee, isOwner)]} />
+      <StatStrip
+        items={[ticketsStat(bookings), paymentStat(attendee, isOwner)]}
+      />
       <Panel title={t("attendee_form.details_heading")}>
         <KeyValueList
           items={summaryRows
