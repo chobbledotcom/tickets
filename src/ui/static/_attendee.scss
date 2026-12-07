@@ -200,8 +200,6 @@ body.iframe form {
 
 /* Subsections within a panel (e.g. per-channel contact notes) */
 .panel-subsection {
-  border: 1px solid var(--color-bg-secondary);
-  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
