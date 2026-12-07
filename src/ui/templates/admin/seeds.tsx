@@ -51,69 +51,41 @@ const limitHint = (count: number, max: number): JSX.Element | null =>
     <p class="small">{t("admin.seeds.limit_reached", { max })}</p>
   ) : null;
 
-/** One model section: its rows, its empty note, and its add button. */
-const DraftSection = ({
-  addCommand,
-  addLabel,
-  children,
-  count,
-  empty,
-  intro,
-  max,
-  title,
-}: {
-  addCommand: string;
-  addLabel: string;
-  children?: Child;
-  count: number;
-  empty: string;
-  intro: string;
-  max: number;
-  title: string;
-}): JSX.Element => (
-  <fieldset>
-    <legend>{title}</legend>
-    <p>{intro}</p>
-    {children}
-    {count === 0 && <p>{empty}</p>}
-    {limitHint(count, max)}
-    {addButton(addCommand, count >= max, addLabel)}
-  </fieldset>
-);
-
-/** One model section from its catalog keys and its current row count. */
-const sectionOf = (
-  titleKey: string,
-  introKey: string,
-  emptyKey: string,
-  addCommand: string,
-  addLabelKey: string,
-  count: number,
-  max: number,
-  children: Child,
-): JSX.Element => (
-  <DraftSection
-    addCommand={addCommand}
-    addLabel={t(addLabelKey)}
-    count={count}
-    empty={t(emptyKey)}
-    intro={t(introKey)}
-    max={max}
-    title={t(titleKey)}
-  >
-    {children}
-  </DraftSection>
-);
-
-/* jscpd:ignore-start -- static section data, not code */
-const DRAFT_SECTIONS: readonly {
+type SectionSpec = {
   addCommand: string;
   addLabelKey: string;
   emptyKey: string;
   introKey: string;
   max: number;
   titleKey: string;
-}[] = [
+};
+
+/** One model section: its rows, its empty note, and its add button. */
+const DraftSection = ({
+  children,
+  count,
+  section,
+}: {
+  children?: Child;
+  count: number;
+  section: SectionSpec;
+}): JSX.Element => (
+  <fieldset>
+    <legend>{t(section.titleKey)}</legend>
+    <p>{t(section.introKey)}</p>
+    {children}
+    {count === 0 && <p>{t(section.emptyKey)}</p>}
+    {limitHint(count, section.max)}
+    {addButton(
+      section.addCommand,
+      count >= section.max,
+      t(section.addLabelKey),
+    )}
+  </fieldset>
+);
+
+/* jscpd:ignore-start -- static section data, not code */
+const DRAFT_SECTIONS: readonly SectionSpec[] = [
   {
     addCommand: "addListing",
     addLabelKey: "admin.seeds.listings.add",
@@ -133,18 +105,11 @@ const DraftSections = ({
   problems: ProblemMap;
 }): JSX.Element => (
   <>
-    {DRAFT_SECTIONS.map((section) =>
-      sectionOf(
-        section.titleKey,
-        section.introKey,
-        section.emptyKey,
-        section.addCommand,
-        section.addLabelKey,
-        draft.listings.length,
-        section.max,
-        <DraftRows all={draft} problems={problems} />,
-      ),
-    )}
+    {DRAFT_SECTIONS.map((section) => (
+      <DraftSection count={draft.listings.length} section={section}>
+        <DraftRows all={draft} problems={problems} />
+      </DraftSection>
+    ))}
   </>
 );
 

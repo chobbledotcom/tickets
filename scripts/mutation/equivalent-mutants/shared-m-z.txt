@@ -262,8 +262,6 @@ src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim a
 src/shared/types.ts::DayPriceKeySchema~0yvxbbw 1 → 0 audited:0vghtr7 # the regex already admits only keys >= 1, so >= 1 and >= 0 agree on every string that reaches the check
 
 # seeds.ts — two thresholds no seeded value can fall between.
-src/shared/seeds.ts::prepareAttendee.paymentId~01ncynu  0 → 1 audited:0oov4uv # a seeded listing's unit price is 0 or one of the demo prices (500 and up), so no listing sits between the two thresholds
-src/shared/seeds.ts::createSeeds~0ghuowu  0 → 1 audited:0oov4uv # the customisable listing always yields a delete plus one multi-row insert, so the list holds 0 or 2 statements, never 1
 
 # superuser.ts — the cache generation's starting number. Only a CHANGE in the
 # generation matters: a lookup snapshots it before its await and compares that

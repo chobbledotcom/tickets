@@ -58,4 +58,12 @@ describe("adminSeedsPage", () => {
     assertStringIncludes(html, "Enter a name for this listing.");
     assertStringIncludes(html, "field-error");
   });
+
+  it("marks each row, so the browser posts a blank row back", () => {
+    const html = adminSeedsPage(OWNER_SESSION, { draft, problems: [] });
+    assertStringIncludes(
+      html,
+      '<input name="listings.0.present" type="hidden" value="1">',
+    );
+  });
 });

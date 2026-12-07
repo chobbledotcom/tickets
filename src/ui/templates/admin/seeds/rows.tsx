@@ -1,48 +1,38 @@
 /** One row for each listing in the example-data draft. The field list is
- *  static data. One renderer turns it into the labelled controls. */
+ *  static data. The shared form renderer draws each labelled control. */
 
 import { t } from "#i18n";
-import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { draftField, type SeedDraft } from "#shared/seeds/draft.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import {
+  draftField,
+  type ListingDraft,
+  rowMarkerField,
+  type SeedDraft,
+} from "#shared/seeds/draft.ts";
 import { SEED_MAX_ATTENDEES } from "#shared/seeds/limits.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { type ProblemMap, SeedControlField } from "./fields.tsx";
-
-type FieldKind = "number" | "text" | "textarea";
+import { type ProblemMap, SeedField } from "./fields.tsx";
 
 type RowSpec = {
-  field: string;
+  field: keyof ListingDraft;
   hintKey?: string;
-  kind: FieldKind;
+  kind: "number" | "text" | "textarea";
   labelKey: string;
-  max?: number | string;
-  maxlength?: number;
-  min?: number | string;
+  max?: number;
+  min?: number;
 };
 
-const renderField = (
-  spec: RowSpec,
-  row: object,
-  field: string,
-  problems: ProblemMap,
-): JSX.Element => {
-  const value = Reflect.get(row, spec.field);
-  return (
-    <SeedControlField
-      control="input"
-      error={problems.get(field)}
-      hint={spec.hintKey === undefined ? undefined : t(spec.hintKey)}
-      label={t(spec.labelKey)}
-      max={spec.max}
-      maxlength={spec.maxlength}
-      min={spec.min}
-      multiline={spec.kind === "textarea"}
-      name={field}
-      type={spec.kind === "textarea" ? "text" : spec.kind}
-      value={String(value)}
-    />
-  );
-};
+/** The form field of one row spec, under the posted name of its row. */
+const rowField = (spec: RowSpec, name: string): Field => ({
+  ...(spec.hintKey === undefined ? {} : { hint: t(spec.hintKey) }),
+  ...(spec.max === undefined ? {} : { max: spec.max }),
+  ...(spec.min === undefined ? {} : { min: spec.min }),
+  hintFirst: true,
+  label: t(spec.labelKey),
+  name,
+  type: spec.kind,
+});
 
 const removeButton = (command: string, index: number): JSX.Element => (
   <p class="form-actions">
@@ -64,7 +54,6 @@ const LISTING_ROW_FIELDS: readonly RowSpec[] = [
     field: "name",
     kind: "text",
     labelKey: "admin.seeds.field.name",
-    maxlength: MAX_INPUT_LENGTH,
   },
   {
     field: "maxAttendees",
@@ -85,13 +74,11 @@ const LISTING_ROW_FIELDS: readonly RowSpec[] = [
     field: "description",
     kind: "textarea",
     labelKey: "admin.seeds.field.description",
-    maxlength: MAX_TEXTAREA_LENGTH,
   },
   {
     field: "location",
     kind: "text",
     labelKey: "admin.seeds.field.location",
-    maxlength: MAX_INPUT_LENGTH,
   },
 ];
 /* jscpd:ignore-end */
@@ -110,14 +97,14 @@ export const DraftRows = ({
     {all.listings.map((row, index) => (
       <fieldset>
         <legend>{t("admin.seeds.listings.row", { number: index + 1 })}</legend>
-        {LISTING_ROW_FIELDS.map((spec) =>
-          renderField(
-            spec,
-            row,
-            draftField("listings", index, spec.field),
-            problems,
-          ),
-        )}
+        {hiddenInputs([[rowMarkerField("listings", index), "1"]])}
+        {LISTING_ROW_FIELDS.map((spec) => (
+          <SeedField
+            field={rowField(spec, draftField("listings", index, spec.field))}
+            problems={problems}
+            value={row[spec.field]}
+          />
+        ))}
         {removeButton(REMOVE_COMMAND, index)}
       </fieldset>
     ))}

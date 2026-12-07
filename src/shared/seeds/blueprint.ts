@@ -2,8 +2,13 @@
 /** The validated example-data blueprint: what the page will create. */
 
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { ListingDraft, SeedDraft } from "#shared/seeds/draft.ts";
+import {
+  draftField,
+  type ListingDraft,
+  type SeedDraft,
+} from "#shared/seeds/draft.ts";
 import { SEED_MAX_ATTENDEES } from "#shared/seeds/limits.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
 
 export type SeedListing = Omit<ListingDraft, "customers" | "maxAttendees"> & {
   customers: number;
@@ -69,26 +74,17 @@ const wholeNumber = (
   max: number,
   key: string,
 ): Checked<number> => {
-  const value = Number(raw);
-  return raw.trim() !== "" &&
-    Number.isInteger(value) &&
-    value >= min &&
-    value <= max
+  const value = parseSignedInt(raw);
+  return value !== null && value >= min && value <= max
     ? pass(value)
     : fail(field, key, { max, min });
 };
-
-/** Name one row field, so a problem lands beside its control. */
-const fieldOf =
-  (kind: string, index: number) =>
-  (name: string): string =>
-    `${kind}.${index}.${name}`;
 
 const listingFrom = (
   draft: SeedDraft["listings"][number],
   index: number,
 ): ListingCheck => {
-  const field = fieldOf("listings", index);
+  const field = (name: string): string => draftField("listings", index, name);
   const name = text(
     draft.name,
     field("name"),
@@ -157,25 +153,18 @@ const listingFrom = (
 };
 
 /** Names are unique, because the catalogue uses one name space. */
-const checkNames = (listings: SeedListing[]): SeedProblem[] => {
-  const named = listings
-    .map((listing, index) => ({
-      field: `listings.${index}.name`,
-      name: listing.name,
-    }))
-    .filter((entry) => entry.name !== "");
-  return named.flatMap((entry, index) =>
-    named.slice(0, index).some((earlier) => earlier.name === entry.name)
+const checkNames = (listings: SeedListing[]): SeedProblem[] =>
+  listings.flatMap((listing, index) =>
+    listings.slice(0, index).some((earlier) => earlier.name === listing.name)
       ? [
           {
-            field: entry.field,
+            field: draftField("listings", index, "name"),
             key: "admin.seeds.error.name_taken",
-            params: { name: entry.name },
+            params: { name: listing.name },
           },
         ]
       : [],
   );
-};
 
 /** Validate one draft, and keep the rows that passed. */
 export const checkSeedDraft = (draft: SeedDraft): SeedCheck => {

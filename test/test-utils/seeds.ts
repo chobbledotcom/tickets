@@ -1,13 +1,28 @@
 import { handleRequest } from "#routes";
 import {
   type DraftCommand,
-  draftFormFields,
+  draftField,
   draftRevision,
+  LISTING_DRAFT_KEYS,
+  rowMarkerField,
   type SeedDraft,
 } from "#shared/seeds/draft.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { mockFormRequest } from "#test-utils/mocks.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+
+/** The names and values that the page posts for this draft: the hidden
+ *  marker of each row, and each row field. */
+export const draftFormFields = (draft: SeedDraft): TestFormValues =>
+  Object.fromEntries(
+    draft.listings.flatMap((row, index) => [
+      [rowMarkerField("listings", index), "1"],
+      ...LISTING_DRAFT_KEYS.map((key) => [
+        draftField("listings", index, key),
+        row[key],
+      ]),
+    ]),
+  );
 
 /** Send the example-data form as the seeded admin. The values are the same
  *  repeated row fields that the page posts. */

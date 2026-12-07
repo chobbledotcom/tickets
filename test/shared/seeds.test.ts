@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { settings } from "#db/settings.ts";
 import { checkSeedDraft, type SeedBlueprint } from "#shared/seeds/blueprint.ts";
 import { createSeedBlueprint } from "#shared/seeds/create.ts";
 import type { SeedDraft } from "#shared/seeds/draft.ts";
@@ -49,13 +48,5 @@ describeWithEnv("seeds", { db: true }, () => {
     await createSeedBlueprint(blueprintOf(first));
     await createSeedBlueprint(blueprintOf(renamed(first, "Two")));
     expect(await getAllListings()).toHaveLength(2);
-  });
-
-  it("throws when the public key is not configured", async () => {
-    settings.setForTest({ public_key: "" });
-    await expect(
-      createSeedBlueprint(blueprintOf(exampleSeedDraft())),
-    ).rejects.toThrow("Public key not configured");
-    settings.clearTestOverrides();
   });
 });

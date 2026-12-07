@@ -4,10 +4,10 @@
 @edition:managed @edition:self-hosted
 @surface:admin
 Feature: An organiser fills the site with example data
-  A new site is easier to learn with something in it. The organiser can ask
-  for example listings, each with example attendees. Everything made this way
-  is stored the same way as a real booking, so every page reads it back like
-  real data.
+  A new site is easier to learn with something in it. The organiser can
+  preview example listings, each with example attendees, and then create
+  them. Everything made this way is stored the same way as a real booking, so
+  every page reads it back like real data.
 
   @rule:records.example-data-reads-like-real-data
   Rule: Example data reads like real data everywhere the organiser looks
@@ -17,8 +17,8 @@ Feature: An organiser fills the site with example data
 
     @case:seeds.what-was-made-can-be-read-everywhere
     Scenario: The organiser looks around after asking for example data
-      When the organiser asks for 2 example listings with 1 attendee each
-      Then they are told 2 listings and 2 attendees were created
+      When the organiser previews the example data and creates it
+      Then they are told 1 listing and 5 customers were created
       And an example listing is on the dashboard
       When the organiser opens an example attendee's record from that listing
       Then the record offers the attendee's example name to edit

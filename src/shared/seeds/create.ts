@@ -4,10 +4,7 @@
 
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { executeBatch } from "#db/client.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { chunk } from "#fp";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
 import { generateUniqueListingSlug } from "#shared/listings-actions.ts";
 import {
   type PreparedListingBaseJoins,
@@ -21,6 +18,7 @@ import { okResult } from "#shared/result.ts";
 import { prepareAttendee } from "#shared/seeds/attendees.ts";
 import type { SeedBlueprint, SeedListing } from "#shared/seeds/blueprint.ts";
 import { customerQuantities, customerTotal } from "#shared/seeds/quantities.ts";
+import type { SlugWithIndex } from "#shared/slug.ts";
 
 export type SeedResult = {
   attendeesCreated: number;
@@ -45,15 +43,19 @@ type StepAnswer =
 
 type StepFailure = Extract<StepAnswer, { ok: false }>;
 
+const seedResult = (
+  progress: Progress,
+  attendeesCreated: number,
+): SeedResult => ({
+  attendeesCreated,
+  listingsCreated: progress.listings.length,
+});
+
+/** A refused step ends the run before any customer row is written. */
 const failed = (answer: StepFailure): SeedCreate => ({
   error: answer.error,
   ok: false,
-  result: seedResult(answer.progress),
-});
-
-const seedResult = (progress: Progress): SeedResult => ({
-  attendeesCreated: 0,
-  listingsCreated: progress.listings.length,
+  result: seedResult(answer.progress, 0),
 });
 
 /** Turn one record verdict into a step answer, or name the record that the
@@ -77,63 +79,37 @@ const writtenStep = <Row>(
 
 const listingInput = (
   listing: SeedListing,
-  slug: string,
-  slugIndex: BlindIndex,
+  slug: SlugWithIndex<BlindIndex>,
 ): ListingInput => ({
-  active: true,
-  assignBuiltSite: false,
-  bookableAlone: false,
-  bookableDays: [...VALID_DAY_NAMES],
-  canPayMore: false,
-  closesAt: null,
-  customisableDays: false,
-  date: "",
-  dayPrices: {},
+  ...slug,
   description: listing.description,
-  durationDays: 1,
-  fields: storedListingFields("email"),
-  hidden: false,
-  initialSiteMonths: 0,
-  listingType: "standard",
   location: listing.location,
   maxAttendees: listing.maxAttendees,
-  maximumDaysAfter: 90,
   maxPrice: 0,
   maxQuantity: 4,
-  minimumDaysBefore: 1,
-  minQuantity: 1,
-  monthsPerUnit: 0,
   name: listing.name,
-  nonTransferable: false,
-  purchaseOnly: false,
-  recurringInterval: "",
-  recurringPrice: 0,
-  slug,
-  slugIndex,
-  thankYouUrl: "",
-  unitPrice: 0,
-  useDefaults: false,
-  usesLogistics: false,
-  webhookUrl: "",
 });
 
-/** Create every listing, in draft order. */
-const runSteps = async <Item>(
+/** Run one step for each item, in draft order. The first refusal ends the
+ *  run. */
+const runSteps = <Item>(
   items: readonly Item[],
   progress: Progress,
   step: (progress: Progress, item: Item) => Promise<StepAnswer>,
-  index = 0,
-): Promise<StepAnswer> => {
-  if (index >= items.length) return { ok: true, progress };
-  const answer = await step(progress, items[index]!);
-  return answer.ok ? runSteps(items, answer.progress, step, index + 1) : answer;
-};
+): Promise<StepAnswer> =>
+  items.reduce<Promise<StepAnswer>>(
+    async (earlier, item) => {
+      const answer = await earlier;
+      return answer.ok ? step(answer.progress, item) : answer;
+    },
+    Promise.resolve({ ok: true, progress }),
+  );
 
 const createListings = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
   runSteps(blueprint.listings, { listings: [] }, async (progress, listing) => {
     const slug = await generateUniqueListingSlug();
     const verdict = await listingRecord.create<PreparedListingBaseJoins>(
-      listingInput(listing, slug.slug, slug.slugIndex),
+      listingInput(listing, slug),
       {
         persist: (tx, id, value) => persistListingBaseJoins(tx, id, value),
         prepare: async (value) => okResult(prepareListingBaseJoins(value)),
@@ -174,15 +150,8 @@ const seedAttendees = async (
 export const createSeedBlueprint = async (
   blueprint: SeedBlueprint,
 ): Promise<SeedCreate> => {
-  if (!settingsRead.publicKey) throw new Error("Public key not configured");
   const listings = await createListings(blueprint);
   if (!listings.ok) return failed(listings);
   const attendees = await seedAttendees(blueprint, listings.progress);
-  return {
-    ok: true,
-    result: {
-      attendeesCreated: attendees,
-      listingsCreated: listings.progress.listings.length,
-    },
-  };
+  return { ok: true, result: seedResult(listings.progress, attendees) };
 };

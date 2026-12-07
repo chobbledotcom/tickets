@@ -87,8 +87,10 @@ body:not(.iframe) {
       line-height: 1.4;
     }
 
-    label > small.field-error {
+    /* The error line of one field sits under its label. */
+    label + small.field-error {
       color: #cc0000;
+      display: block;
       font-weight: 600;
     }
 

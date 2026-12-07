@@ -5,10 +5,13 @@ import type { SeedPreview } from "#shared/seeds/preview.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 
+/** One preview table. With no row, it shows the empty note. */
 const PreviewTable = ({
+  empty,
   headers,
   rows,
 }: {
+  empty: string;
   headers: readonly string[];
   rows: readonly (readonly string[])[];
 }): JSX.Element =>
@@ -21,6 +24,7 @@ const PreviewTable = ({
       })),
     },
     rows,
+    { empty },
   );
 
 export const SeedsPreview = ({
@@ -40,18 +44,15 @@ export const SeedsPreview = ({
       <h2>{t("admin.seeds.preview.heading")}</h2>
       <p>{t("admin.seeds.preview.intro")}</p>
       <h3>{t("admin.seeds.preview.listings_heading")}</h3>
-      {listingRows.length === 0 ? (
-        <p>{t("admin.seeds.preview.empty_listings")}</p>
-      ) : (
-        <PreviewTable
-          headers={[
-            "admin.seeds.field.name",
-            "admin.seeds.field.places",
-            "admin.seeds.field.customers",
-          ]}
-          rows={listingRows}
-        />
-      )}
+      <PreviewTable
+        empty={t("admin.seeds.preview.empty_listings")}
+        headers={[
+          "admin.seeds.field.name",
+          "admin.seeds.field.places",
+          "admin.seeds.field.customers",
+        ]}
+        rows={listingRows}
+      />
       <p>
         {t("admin.seeds.preview.totals", {
           customers: preview.totals.customers,

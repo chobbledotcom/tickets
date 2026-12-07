@@ -13,9 +13,9 @@ export const customerQuantities = (
   maxAttendees: number,
 ): number[] => {
   if (customers === 0) return [];
-  const extra = Math.max(0, maxAttendees - customers);
-  const perCustomer = Math.min(3, Math.floor(extra / customers));
-  const remainder = Math.min(customers, extra - perCustomer * customers);
+  const extra = Math.min(3 * customers, Math.max(0, maxAttendees - customers));
+  const perCustomer = Math.floor(extra / customers);
+  const remainder = extra % customers;
   return Array.from(
     { length: customers },
     (_, index) => 1 + perCustomer + (index < remainder ? 1 : 0),

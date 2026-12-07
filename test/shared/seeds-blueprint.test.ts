@@ -3,7 +3,6 @@ import { it } from "@std/testing/bdd";
 import { checkSeedDraft, type SeedProblem } from "#shared/seeds/blueprint.ts";
 import {
   applyDraftCommand,
-  draftFormFields,
   draftRevision,
   emptyListingDraft,
   readSeedDraft,
@@ -13,6 +12,7 @@ import { exampleSeedDraft } from "#shared/seeds/example.ts";
 import { previewOf } from "#shared/seeds/preview.ts";
 import { customerQuantities } from "#shared/seeds/quantities.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
+import { draftFormFields } from "#test-utils/seeds.ts";
 
 const fields = (problems: readonly SeedProblem[]): string[] =>
   problems.map((problem) => problem.field);
@@ -81,6 +81,14 @@ it("splits customers over the places without passing the capacity", () => {
   const quantities = customerQuantities(5, 6);
   expect(quantities).toEqual([2, 1, 1, 1, 1]);
   expect(quantities.reduce((total, n) => total + n, 0)).toBe(6);
+});
+
+it("gives no customer more than four places when places are plentiful", () => {
+  expect(customerQuantities(1, 20)).toEqual([4]);
+  expect(customerQuantities(5, 100)).toEqual([4, 4, 4, 4, 4]);
+  expect(customerQuantities(2, 9)).toEqual([4, 4]);
+  expect(customerQuantities(2, 8)).toEqual([4, 4]);
+  expect(customerQuantities(2, 7)).toEqual([4, 3]);
 });
 
 it("adds and removes rows", () => {

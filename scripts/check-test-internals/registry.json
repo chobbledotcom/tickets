@@ -1370,7 +1370,7 @@
   "test/shared/rest/write-entity.test.ts": 3,
   "test/shared/retry.test.ts": 1,
   "test/shared/safe-fetch.test.ts": 1,
-  "test/shared/seeds.test.ts": 4,
+  "test/shared/seeds.test.ts": 3,
   "test/shared/sentry-sdk.test.ts": 3,
   "test/shared/sentry-sdk/breadcrumbs.test.ts": 2,
   "test/shared/sentry.test.ts": 2,
