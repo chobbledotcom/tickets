@@ -1,5 +1,7 @@
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { withMessageGroups } from "#i18n";
+import { PAYMENT_CALLBACK_MESSAGE_GROUPS } from "#locales/groups.ts";
 import {
   ACTIVITY_LOG_BACKFILL_BATCH,
   ACTIVITY_LOG_BACKFILL_INTERVAL_MS,
@@ -133,7 +135,8 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
         const { runSumupRecovery } = await import(
           "#shared/sumup/recovery-run.ts"
         );
-        return runSumupRecovery;
+        return () =>
+          withMessageGroups(PAYMENT_CALLBACK_MESSAGE_GROUPS, runSumupRecovery);
       }),
       wakePolicy: "organic_safe",
     },

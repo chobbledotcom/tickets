@@ -69,3 +69,8 @@ export const PUBLIC_API_MESSAGE_GROUPS = [
   "tickets",
   "validation",
 ] as const satisfies readonly MessageGroup[];
+
+export const PAYMENT_CALLBACK_MESSAGE_GROUPS = [
+  "payment",
+  "validation",
+] as const satisfies readonly MessageGroup[];

@@ -7,6 +7,7 @@ import { boxTicked, loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
+import { withColdMessages } from "#test-utils/i18n.ts";
 import {
   expectScheduledResponse,
   scheduledRequest,
@@ -287,7 +288,9 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
         String(promoted),
       );
 
-      await expectScheduledResponse(await scheduledRequest(), 204);
+      await withColdMessages(async () => {
+        await expectScheduledResponse(await scheduledRequest(), 204);
+      });
 
       expect(fetch.allRecipients().flat().toSorted()).toEqual([
         "alice@example.com",
