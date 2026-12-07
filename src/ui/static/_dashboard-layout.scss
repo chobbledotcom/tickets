@@ -322,11 +322,11 @@
 .attendee-record-rail .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-bg-secondary);
-  padding: 0 0 0.5rem;
+  padding: 0 0 1rem;
 }
 
 .attendee-record-rail .panel-body {
-  padding: 0.75rem 0 0;
+  padding: 1rem 0 0;
 }
 
 .attendee-record-email {
@@ -348,7 +348,7 @@
 
 .attendee-activity table tbody td {
   border-bottom: 1px solid var(--color-bg-secondary);
-  padding: 0.6rem 1rem;
+  padding: 0.45rem 1rem;
 }
 
 .attendee-activity table tbody tr:last-child td {
@@ -382,6 +382,17 @@
 
 .attendee-record-document .panel-body--flush {
   padding: 0;
+}
+
+.attendee-record-document .panel-body--flush table thead tr:first-child th,
+.attendee-record-document .panel-body--flush table tbody tr:first-child td,
+.attendee-record-document .panel-body--flush table tbody tr:first-child th {
+  padding-top: 1rem;
+}
+
+.attendee-record-document .panel-body--flush table tbody tr:last-child td,
+.attendee-record-document .panel-body--flush table tbody tr:last-child th {
+  padding-bottom: 1rem;
 }
 
 .attendee-record-document .panel-body--flush table th:first-child,
