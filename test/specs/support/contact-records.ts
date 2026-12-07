@@ -65,10 +65,10 @@ export const contactWithHistory = async (
     adminBookingCount: history.bookedByHand,
     adminNotes: history.note,
     contactCount: history.messages,
-    sentCount: 0,
     lastContact: history.lastContacted,
     lastSubject: "Hello",
     publicBookingCount: history.bookedThroughTheSite,
+    sentCount: 0,
     visits: history.visits,
   });
 };

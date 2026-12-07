@@ -22,10 +22,10 @@ const seededRecord = (overrides: Record<string, unknown> = {}) => ({
   adminBookingCount: 0,
   adminNotes: "",
   contactCount: 0,
-  sentCount: 0,
   lastContact: "",
   lastSubject: "",
   publicBookingCount: 0,
+  sentCount: 0,
   visits: 0,
   ...overrides,
 });

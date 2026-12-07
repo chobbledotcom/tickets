@@ -163,10 +163,7 @@ export const AttendeeOverviewRecordSheet = ({
         refresh={paymentRefresh}
         showBalanceLink={isOwner}
       />
-      <ContactHistory
-        attendee={attendee}
-        contactRecords={contactRecords}
-      />
+      <ContactHistory attendee={attendee} contactRecords={contactRecords} />
       <PreviousBookingsPanel bookings={previousBookings} />
       <Panel
         className="attendee-activity"

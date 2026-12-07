@@ -89,10 +89,10 @@ describeWithEnv(
           adminBookingCount: 0,
           adminNotes: `Call first. ![RecordPoster](img#${image.id})`,
           contactCount: 0,
-          sentCount: 0,
           lastContact: "",
           lastSubject: "",
           publicBookingCount: 0,
+          sentCount: 0,
           visits: 0,
         });
 
@@ -200,10 +200,10 @@ describeWithEnv(
           adminBookingCount: 0,
           adminNotes: "",
           contactCount: 1,
-          sentCount: 0,
           lastContact: "2026-07-20T12:00:00Z",
           lastSubject: "SMS reminder",
           publicBookingCount: 1,
+          sentCount: 0,
           visits: 1,
         });
         invalidateListingsCache();

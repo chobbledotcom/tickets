@@ -211,10 +211,10 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       adminBookingCount: 0,
       adminNotes: "",
       contactCount: 0,
-      sentCount: 0,
       lastContact: "",
       lastSubject: "",
       publicBookingCount: 0,
+      sentCount: 0,
       visits: 0,
     });
   });
@@ -241,10 +241,10 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       adminBookingCount: 0,
       adminNotes: "",
       contactCount: 0,
-      sentCount: 0,
       lastContact: "",
       lastSubject: "",
       publicBookingCount: 0,
+      sentCount: 0,
       visits: 0,
     });
   });
@@ -310,10 +310,10 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       adminBookingCount: 3,
       adminNotes: "**VIP** customer",
       contactCount: 5,
-      sentCount: 0,
       lastContact: "",
       lastSubject: "Welcome",
       publicBookingCount: 7,
+      sentCount: 0,
       visits: 9,
     });
 
