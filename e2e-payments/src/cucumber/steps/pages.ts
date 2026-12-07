@@ -323,7 +323,7 @@ export const attendeeOverviewFacts = async (
 ): Promise<{ overview: string; paymentDetails: string }> => {
   const overview = await attendeeTabOf(world, "");
   const paymentDetails = await ownerOf(world)
-    .page.locator(".prose", {
+    .page.locator("section.panel", {
       hasText: await catalogWords(
         "attendees",
         "admin.attendees.payment_details",
