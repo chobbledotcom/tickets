@@ -43,17 +43,25 @@ const listingNameViews = textField(
   "name cannot be empty",
 );
 
+const joinIdFields = {
+  attribute_option_ids: idList("attribute_option_ids"),
+  group_ids: idList("group_ids"),
+};
+
+/** The two listing join-id arrays checked on both create and update. */
+export const ListingJoinIdsSchema = apiBodyPair(joinIdFields).create;
+
 const listingBodies = apiBodyPair(
   {
     ...apiFieldsOf(LISTING_FIELDS),
-    attribute_option_ids: idList("attribute_option_ids"),
+    attribute_option_ids: joinIdFields.attribute_option_ids,
     child_listing_ids: idList(
       "child_listing_ids",
       "child_listing_ids must be an array of listing ids",
       "child_listing_ids must contain only positive integer listing ids",
     ),
     date: listingDateViews,
-    group_ids: idList("group_ids"),
+    group_ids: joinIdFields.group_ids,
     name: listingNameViews,
   },
   { updateOnly: { slug: v.string("slug must be a string") } },

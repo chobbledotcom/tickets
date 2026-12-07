@@ -5,17 +5,14 @@
 import * as v from "valibot";
 import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
-import {
-  apiBodyPair,
-  dateField,
-  sameViews,
-  textField,
-} from "#shared/rest/api-body-fields.ts";
-import { reviewRule } from "#shared/reviews/rule.ts";
+import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
+import { apiBodyPair, sameViews } from "#shared/rest/api-body-fields.ts";
+import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   NullableStringSchema,
-  OptionalNullableStringSchema,
   stringFields,
 } from "#shared/validation/string.ts";
 
@@ -28,22 +25,14 @@ export const ReviewRowSchema = v.looseObject({
   url: NullableStringSchema,
 });
 
-const ratingField = sameViews(
-  v.optional(v.nullable(v.number("rating must be a number"))),
-);
-
 const itemsField = sameViews(
   v.optional(v.array(ItemRefSchema, "items must be an array")),
 );
 
 const reviewBodies = apiBodyPair(
   {
-    date: dateField("date"),
+    ...apiFieldsOf(REVIEW_FIELDS),
     items: itemsField,
-    name: textField("name", "Reviewer name is required"),
-    rating: ratingField,
-    text: textField("text", "Review text is required"),
-    url: sameViews(OptionalNullableStringSchema),
   },
   {
     createOnly: {
@@ -61,32 +50,30 @@ export const UpdateReviewBodySchema = reviewBodies.update;
 export type CreateReviewBody = v.InferOutput<typeof CreateReviewBodySchema>;
 export type UpdateReviewBody = v.InferOutput<typeof UpdateReviewBodySchema>;
 
-/** Build the create input from one wire body and its link targets. */
+/** Build the create input from one validated wire body and its link targets. */
 export const createReviewInput = (
   body: CreateReviewBody,
   items: readonly ItemLinkTarget[],
-) =>
-  reviewRule({
-    date: body.date,
-    items,
-    name: body.name,
-    rating: body.rating ?? null,
-    text: body.text,
-    url: body.url ?? null,
-  });
+): ReviewInput => ({
+  date: parseDateStringOrThrow(body.date, "date"),
+  items,
+  name: body.name,
+  rating: body.rating ?? null,
+  text: body.text,
+  url: body.url ?? null,
+});
 
-/** Build the update input from one wire body and its stored row. An absent
- *  field keeps the stored value, including links when items is null. */
+/** Build the update input from one validated wire body and its stored row. An
+ *  absent field keeps the stored value, including links when items is null. */
 export const updateReviewInput = (
   body: UpdateReviewBody,
   existing: Review,
   items: readonly ItemLinkTarget[] | null,
-) =>
-  reviewRule({
-    date: body.date ?? existing.date,
-    items,
-    name: body.name ?? existing.name,
-    rating: body.rating === undefined ? existing.rating : body.rating,
-    text: body.text ?? existing.text,
-    url: body.url === undefined ? existing.url : body.url,
-  });
+): ReviewInput => ({
+  date: parseDateStringOrThrow(body.date ?? existing.date, "date"),
+  items,
+  name: body.name ?? existing.name,
+  rating: body.rating === undefined ? existing.rating : body.rating,
+  text: body.text ?? existing.text,
+  url: body.url === undefined ? existing.url : body.url,
+});
