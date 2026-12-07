@@ -1,6 +1,7 @@
 // effects: pure
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { PairBookings } from "#booking/ticket-moves.ts";
+import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
@@ -57,6 +58,7 @@ export type OverviewStats = {
 };
 
 export type ListingOverviewPanelOptions = ListingPanelSharedOptions & {
+  activity?: ActivityLogEntry[] | undefined;
   listing: ListingWithCount;
   allowedDomain: string;
   stats: OverviewStats;

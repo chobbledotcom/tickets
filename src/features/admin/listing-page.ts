@@ -34,7 +34,6 @@ import {
   type LoadedListing,
   listingHasEmailableAttendees,
   loadListingActivity,
-  loadListingActivityPreview,
   loadListingForPage,
   loadListingOverviewPanel,
   loadListingRosterPanel,
@@ -117,19 +116,14 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
   },
 ];
 
-/** The Overview tab: the details panel plus a short activity preview.
- *  Info + money: staff only (the old detail page was staff-only). */
+/** The Overview tab: the listing record sheet (rail + details + money +
+ * activity preview). Info + money: staff only. */
 const overview = {
   ...overviewTab<LoadedListing>([
     {
       kind: "custom",
       load: (entity, ctx) =>
         loadListingOverviewPanel(entity, isOwnerRole(ctx.session.adminLevel)),
-    },
-    {
-      kind: "activity",
-      load: (entity) => loadListingActivityPreview(entity),
-      viewAllTab: "activity",
     },
   ]),
   visible: staffOnly,

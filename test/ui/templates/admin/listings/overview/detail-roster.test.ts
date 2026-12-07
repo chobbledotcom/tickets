@@ -350,7 +350,7 @@ describe("adminListingPage listing date and location", () => {
       attendees: [],
       listing,
     });
-    expectIncludesAll(html, ["<th>Location</th>", "Village Hall"]);
+    expectIncludesAll(html, ["<dt>Location</dt>", "Village Hall"]);
   });
 
   it("does not show Location row when location is empty", () => {
@@ -360,7 +360,7 @@ describe("adminListingPage listing date and location", () => {
       attendees: [],
       listing,
     });
-    assert(!html.includes("<th>Location</th>"));
+    assert(!html.includes("<dt>Location</dt>"));
   });
 
   it("shows both Listing Date and Location when both are set", () => {

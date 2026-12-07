@@ -87,7 +87,7 @@ const progressRow = (
 });
 
 /** Build the checked-in detail row(s) — splits into two when multi-quantity */
-const buildCheckedInRows = (
+export const buildCheckedInRows = (
   stats: CheckedInStats,
   suffix: string,
 ): DetailRow[] =>
@@ -144,7 +144,7 @@ const formatAnswerSummary = (
   ).join(", ");
 
 /** Build answer count summary as DetailRows */
-const buildAnswerSummaryRows = (
+export const buildAnswerSummaryRows = (
   questionData: AttendeeQuestionData | undefined,
 ): DetailRow[] => {
   if (!questionData || questionData.questions.length === 0) return [];
