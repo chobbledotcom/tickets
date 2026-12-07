@@ -13,7 +13,7 @@
 import type { BookedAnswer } from "#db/question-types.ts";
 import { compact, sumOf } from "#fp";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { formatCurrency } from "#shared/currency.ts";

@@ -151,6 +151,7 @@ export const AttendeeOverviewRecordSheet = ({
       row.labelKey !== "common.email" &&
       !orderFact(row),
   );
+  const ticketRow = summaryRows.find((row) => row.labelKey === "terms.ticket");
   const currentOrder: OrderHistoryRow = {
     checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(bookings),
     created: attendee.created,
