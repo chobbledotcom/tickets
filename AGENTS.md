@@ -596,6 +596,9 @@ forwards and backwards, pure and functional, modularised, well-named, built on
 valibot and the standard libraries, curried, built for cold starts, efficient
 SQL, decrypted-late PII.
 
+For interface, form, and workflow design, follow
+[Interface design principles](docs/design-principles.md).
+
 ## FP Imports
 
 ```typescript
