@@ -9,6 +9,7 @@
  * every admin page. */
 
 import { setupPanel } from "./admin/address-lookup.ts";
+import { initAttendeeCheckins } from "./admin/attendee-checkins.ts";
 import { initAttendeeDates } from "./admin/attendee-dates.ts";
 import { initAttendeeTotal } from "./admin/attendee-total.ts";
 import { initAvailabilityChecker } from "./admin/availability-checker.ts";
@@ -68,6 +69,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initRunningTotal,
   initCharCounters,
   initAdminModalShell,
+  initAttendeeCheckins,
   initGuideVideoLinks,
   initMarkdownPreview,
   // After the preview module so the injected editor's toggle can join the

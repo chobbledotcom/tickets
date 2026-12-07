@@ -3,7 +3,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { AttendeeBookingsTable } from "#templates/admin/attendee-detail.tsx";
+import {
+  AttendeeBookingsTable,
+  AttendeeOrderHistoryTable,
+  type OrderHistoryRow,
+} from "#templates/admin/attendee-detail.tsx";
 import {
   expectIncludesAll,
   expectListingRowQuantity,
@@ -13,6 +17,7 @@ const booking = (
   overrides: Partial<AttendeeBooking> = {},
 ): AttendeeBooking => ({
   checkedIn: 0,
+  date: "",
   endAt: null,
   listingActive: true,
   listingId: 1,
@@ -27,6 +32,51 @@ const booking = (
 const renderBookings = (bookings: AttendeeBooking[]): string =>
   String(AttendeeBookingsTable({ bookings }));
 
+const orderRow = (
+  overrides: Partial<OrderHistoryRow> = {},
+): OrderHistoryRow => ({
+  checkedIn: 0,
+  checkinsAttendeeId: null,
+  created: "2026-07-01T10:00:00Z",
+  invoiceHref: null,
+  invoiceLabel: null,
+  items: [],
+  orderHref: "/admin/attendees/1",
+  orderValue: "#1",
+  quantity: 1,
+  statusName: null,
+  totalValue: 0,
+  ...overrides,
+});
+
+/* jscpd:ignore-start -- static test data, not code */
+const ORDER_HISTORY_HTML = [
+  "Order",
+  "Ordered",
+  "Items ordered",
+  "Quantity",
+  "Checked in",
+  "Status",
+  "Invoice",
+  "Total value",
+  'href="/t/token-42"',
+  "TOKEN-42",
+  "Camp",
+  'href="/admin/listing/7"',
+  "1/2",
+  'data-attendee-checkins="1"',
+  'data-attendee-checkins-title="Manage check-ins"',
+  "0/5",
+  '<td class="col-status">Confirmed</td>',
+  '<td class="col-invoice"><a href="/admin/invoices/9">9 — New</a></td>',
+  '<td class="col-amount">£15</td>',
+  'href="/admin/attendees/43"',
+  "#43",
+  "Canoe",
+  'href="/admin/listing/8"',
+];
+/* jscpd:ignore-end */
+
 describe("AttendeeBookingsTable", () => {
   it("returns null when the attendee has no bookings", () => {
     // Null lets the caller drop the whole section.
@@ -39,7 +89,7 @@ describe("AttendeeBookingsTable", () => {
       booking({ listingId: 8, listingName: "Canoe", quantity: 3 }),
     ]);
     expectIncludesAll(html, [
-      "Orders",
+      "This order",
       'href="/admin/listing/7"',
       "Kayak",
       'href="/admin/listing/8"',
@@ -54,6 +104,48 @@ describe("AttendeeBookingsTable", () => {
       '<th colspan="2" scope="row">Total</th>',
       '<td class="col-quantity">5</td>',
     ]);
+  });
+
+  it("shows one row per order with its items, status, invoice, and value", () => {
+    const html = String(
+      AttendeeOrderHistoryTable({
+        rows: [
+          orderRow({
+            checkedIn: 1,
+            checkinsAttendeeId: 1,
+            created: "2026-07-01T10:00:00Z",
+            invoiceHref: "/admin/invoices/9",
+            invoiceLabel: "9 — New",
+            items: [{ listingId: 7, name: "Camp" }],
+            orderHref: "/t/token-42",
+            orderValue: "TOKEN-42",
+            quantity: 2,
+            statusName: "Confirmed",
+            totalValue: 1500,
+          }),
+          orderRow({
+            created: "2026-06-01T10:00:00Z",
+            items: [{ listingId: 8, name: "Canoe" }],
+            orderHref: "/admin/attendees/43",
+            orderValue: "#43",
+            quantity: 5,
+            totalValue: 500,
+          }),
+        ],
+      }),
+    );
+    expectIncludesAll(html, ORDER_HISTORY_HTML);
+    assert(!html.includes("2× Camp"));
+    assert(!html.includes("1× Canoe"));
+    assert(!html.includes('data-attendee-checkins="43"'));
+
+    const empty = String(
+      AttendeeOrderHistoryTable({
+        rows: [orderRow({ checkinsAttendeeId: 1, quantity: 0 })],
+      }),
+    );
+    assertStringIncludes(empty, "0/0");
+    assert(!empty.includes("data-attendee-checkins"));
   });
 
   it("formats the date range for a dated (daily) booking", () => {

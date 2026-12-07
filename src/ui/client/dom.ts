@@ -39,6 +39,25 @@ export const createThumbnail = (
   return image;
 };
 
+/** Build an initializer that runs a handler when a click lands on or inside an
+ *  element that matches `selector`. The handler stops the click's own action
+ *  first. */
+export const clickDelegate =
+  <TElement extends Element>(
+    selector: string,
+    handler: (element: TElement) => void,
+  ) =>
+  (): void => {
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const element = target.closest<TElement>(selector);
+      if (element === null) return;
+      event.preventDefault();
+      handler(element);
+    });
+  };
+
 /** Find the CSRF token for the form an element belongs to. */
 export const csrfTokenFor = (element: Element): string =>
   element

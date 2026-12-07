@@ -10,7 +10,14 @@
  */
 
 /** A recurring kind of table column with a codified width + alignment. */
-export type ColumnKind = "reorder" | "amount" | "quantity" | "actions";
+export type ColumnKind =
+  | "reorder"
+  | "amount"
+  | "quantity"
+  | "checkin"
+  | "status"
+  | "invoice"
+  | "actions";
 
 /** The CSS class for a column {@link ColumnKind} (for example, `colClass("amount")`
  * → `"col-amount"`), for use on the column's <th> and every matching <td>. */

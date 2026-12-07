@@ -158,7 +158,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       // each linking to its own /admin/history editor.
       const before = await attendeePage();
       expectIncludesAll(before, [
-        "Contact History",
+        "Contact history",
         "Stats / notes for alice@example.com",
         "Stats / notes for 07700 900333",
         `/admin/history/${base64ToBase64Url(emailHash)}`,
@@ -195,9 +195,8 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       // The shared summary lists previous bookings and each channel's messages;
       // the last-subject recap still surfaces the outreach send.
       expectIncludesAll(after, [
-        "<dt>Previous orders shown</dt><dd>0</dd>",
-        "<dt>Total email messages</dt><dd>1</dd>",
-        "<dt>Total phone messages</dt><dd>0</dd>",
+        "<dt>Emails from customer</dt><dd>0</dd>",
+        "<dt>Emails to customer</dt><dd>1</dd>",
         "Newsletter",
         // The private notes render as MARKDOWN (bold), never raw asterisks.
         "<strong>Email VIP</strong> customer",
@@ -206,7 +205,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       assert(!after.includes("**Email VIP** customer"));
     });
 
-    it("the Previous bookings table lists other bookings by the same contact", async () => {
+    it("the Orders table lists other bookings by the same contact", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Repeat",
@@ -242,18 +241,15 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       const html = await (
         await adminGet(`/admin/attendees/${second.id}`)
       ).text();
-      // Two previous bookings on file, each date-cell linking to its attendee,
+      // Two previous bookings on file, each linking to its attendee record,
       // the first's status name and the booked listing named in the items
       // column.
       expectIncludesAll(html, [
-        "<dt>Previous orders shown</dt><dd>2</dd>",
         `/admin/attendees/${first.id}`,
         `/admin/attendees/${third.id}`,
         "Confirmed",
         "Repeat",
       ]);
-      // The current attendee never links to itself in its own table.
-      assert(!html.includes(`<a href="/admin/attendees/${second.id}">`));
     });
 
     it("a previous booking edited down to no real lines is not shown", async () => {
@@ -294,7 +290,6 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
 
       // Viewing the still-real booking, the emptied one neither counts nor links.
       const html = await (await adminGet(`/admin/attendees/${real.id}`)).text();
-      assertStringIncludes(html, "<dt>Previous orders shown</dt><dd>0</dd>");
       assert(!html.includes(`/admin/attendees/${emptied.id}`));
     });
 

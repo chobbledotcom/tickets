@@ -11,9 +11,9 @@
  */
 
 import type { BookedAnswer } from "#db/question-types.ts";
-import { compact, sumOf } from "#fp";
+import { compact, groupToMap, sumOf } from "#fp";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -24,7 +24,14 @@ import { Badge } from "#templates/components/badge.tsx";
 import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  currencyColumn,
+  datetimeColumn,
+  invoiceColumn,
+  quantityColumn,
+  statusColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 
 /**
  * "Checked in" / "Refunded" status badges for a booking, or null when neither
@@ -124,10 +131,8 @@ const bookingColumns: readonly TableColumn<
       ? formatDateRangeLabel(booking.startAt, booking.endAt)
       : "—",
   ),
-  translatedTableColumn("common.quantity", (booking) => booking.quantity, {
-    class: "quantity",
-  }),
-  translatedTableColumn(
+  quantityColumn("common.quantity", (booking) => booking.quantity),
+  statusColumn(
     "common.status",
     (booking) =>
       BookingStatusBadges({
@@ -160,16 +165,12 @@ export const AttendeeBookingsTable = ({
   );
   // The reverse link: each parent's chosen add-on children, so the parent row
   // shows what was folded under it (usability #5).
-  const childNamesByParentId = new Map<number, string[]>();
-  for (const b of bookings) {
-    if (b.parentListingId > 0) {
-      const names = childNamesByParentId.get(b.parentListingId) ?? [];
-      childNamesByParentId.set(b.parentListingId, names);
-      names.push(b.listingName);
-    }
-  }
+  const childNamesByParentId = groupToMap(
+    (booking: AttendeeBooking) => booking.parentListingId,
+    (booking: AttendeeBooking) => booking.listingName,
+  )(bookings.filter((booking) => booking.parentListingId > 0));
   return (
-    <Panel flush title={t("terms.bookings")}>
+    <Panel flush title={t("attendee_detail.this_order")}>
       {renderTable(bookingsTable, bookings, {
         context: {
           childNamesByParentId,
@@ -188,6 +189,100 @@ export const AttendeeBookingsTable = ({
     </Panel>
   );
 };
+
+/** Shared button that opens the Manage check-ins modal for an attendee. */
+export const CheckinTriggerButton = ({
+  attendeeId,
+  children,
+  className,
+}: {
+  attendeeId: number;
+  children: Child;
+  className: string;
+}): JSX.Element => (
+  <button
+    class={className}
+    data-attendee-checkins={attendeeId}
+    data-attendee-checkins-title={t("attendee_checkins.title")}
+    type="button"
+  >
+    {children}
+  </button>
+);
+
+/** One row per order in the customer's order history. */
+export type OrderHistoryRow = {
+  checkedIn: number;
+  checkinsAttendeeId: number | null;
+  created: string;
+  invoiceHref: string | null;
+  invoiceLabel: string | null;
+  items: readonly { listingId: number; name: string }[];
+  orderHref: string | null;
+  orderValue: Child;
+  quantity: number;
+  statusName: string | null;
+  totalValue: number;
+};
+
+const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
+  translatedTableColumn("terms.ticket", (order) =>
+    order.orderHref === null ? (
+      order.orderValue
+    ) : (
+      <a href={order.orderHref}>{order.orderValue}</a>
+    ),
+  ),
+  datetimeColumn("common.registered", (order) => order.created),
+  translatedTableColumn("attendee_form.col_items", (order) =>
+    order.items.length === 0
+      ? "—"
+      : order.items.map((item, index) => (
+          <span key={item.listingId}>
+            {index > 0 ? ", " : ""}
+            <a href={`/admin/listing/${item.listingId}`}>{item.name}</a>
+          </span>
+        )),
+  ),
+  quantityColumn("common.quantity", (order) => order.quantity),
+  translatedTableColumn(
+    "attendee_form.checked_in",
+    (order) =>
+      order.checkinsAttendeeId === null || order.quantity === 0 ? (
+        `${order.checkedIn}/${order.quantity}`
+      ) : (
+        <CheckinTriggerButton
+          attendeeId={order.checkinsAttendeeId}
+          className="link-button"
+        >
+          {`${order.checkedIn}/${order.quantity}`}
+        </CheckinTriggerButton>
+      ),
+    { class: "checkin" },
+  ),
+  statusColumn("common.status", (order) => order.statusName ?? "—"),
+  invoiceColumn("entity.invoice", (order) =>
+    order.invoiceHref !== null && order.invoiceLabel !== null ? (
+      <a href={order.invoiceHref}>{order.invoiceLabel}</a>
+    ) : (
+      "—"
+    ),
+  ),
+  currencyColumn("attendee_form.col_value", (order) => order.totalValue),
+];
+
+const orderHistoryTable = defineTable(orderHistoryColumns);
+
+/** The customer's orders, one row for each. */
+type OrderHistoryTableProps = { rows: OrderHistoryRow[] };
+
+export const AttendeeOrderHistoryTable = ({
+  rows,
+}: OrderHistoryTableProps): JSX.Element => (
+  <Panel flush title={t("terms.bookings")}>
+    {renderTable(orderHistoryTable, rows)}
+  </Panel>
+);
 
 /** A headed card of answers, one row for each, with its notes under it. */
 const answersBlock = (

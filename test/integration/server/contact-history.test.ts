@@ -25,6 +25,7 @@ const seededRecord = (overrides: Record<string, unknown> = {}) => ({
   lastContact: "",
   lastSubject: "",
   publicBookingCount: 0,
+  sentCount: 0,
   visits: 0,
   ...overrides,
 });
@@ -132,6 +133,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       expect(record.publicBookingCount).toBe(11);
       expect(record.adminBookingCount).toBe(3);
       expect(record.contactCount).toBe(7);
+      expect(record.sentCount).toBe(0);
       expect(record.visits).toBe(13);
       expect(record.adminNotes).toBe("Updated **note**");
       expect(record.lastSubject).toBe("Subject");

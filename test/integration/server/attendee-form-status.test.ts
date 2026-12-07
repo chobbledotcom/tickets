@@ -248,6 +248,7 @@ describeWithEnv(
         lastContact: "",
         lastSubject: "",
         publicBookingCount: 0,
+        sentCount: 0,
         visits: 0,
       });
 

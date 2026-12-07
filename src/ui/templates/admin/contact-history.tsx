@@ -39,6 +39,29 @@ const CountField = ({
   />
 );
 
+/* jscpd:ignore-start -- static field data, not code */
+/** Each counter: its form name, its label, and the record field it shows. */
+const COUNT_FIELDS = [
+  ["visits", "contact_history.visits_label", "visits"],
+  [
+    "publicBookingCount",
+    "contact_history.public_bookings_label",
+    "publicBookingCount",
+  ],
+  [
+    "adminBookingCount",
+    "contact_history.admin_bookings_label",
+    "adminBookingCount",
+  ],
+  ["sentMessages", "contact_history.sent_messages_label", "sentCount"],
+  ["messages", "contact_history.messages_label", "contactCount"],
+] as const satisfies readonly (readonly [
+  string,
+  string,
+  keyof ContactRecord,
+])[];
+/* jscpd:ignore-end */
+
 /** The prose beside the heading: what the editor is for, and which contact. */
 export const ContactHistoryProse = ({
   hmac,
@@ -69,23 +92,8 @@ export const ContactHistoryForm = ({
   <CsrfForm action={`/admin/history/${hmac}`} id="contact-history-form">
     {formError && <ErrorAlert>{formError}</ErrorAlert>}
 
-    {(
-      [
-        ["visits", t("contact_history.visits_label"), record.visits],
-        [
-          "publicBookingCount",
-          t("contact_history.public_bookings_label"),
-          record.publicBookingCount,
-        ],
-        [
-          "adminBookingCount",
-          t("contact_history.admin_bookings_label"),
-          record.adminBookingCount,
-        ],
-        ["messages", t("contact_history.messages_label"), record.contactCount],
-      ] as const
-    ).map(([name, label, value]) => (
-      <CountField label={label} name={name} value={value} />
+    {COUNT_FIELDS.map(([name, labelKey, column]) => (
+      <CountField label={t(labelKey)} name={name} value={record[column]} />
     ))}
 
     <label>

@@ -214,6 +214,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       lastContact: "",
       lastSubject: "",
       publicBookingCount: 0,
+      sentCount: 0,
       visits: 0,
     });
   });
@@ -243,6 +244,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       lastContact: "",
       lastSubject: "",
       publicBookingCount: 0,
+      sentCount: 0,
       visits: 0,
     });
   });
@@ -311,6 +313,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       lastContact: "",
       lastSubject: "Welcome",
       publicBookingCount: 7,
+      sentCount: 0,
       visits: 9,
     });
 

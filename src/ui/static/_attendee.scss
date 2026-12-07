@@ -165,3 +165,144 @@ body.iframe form {
   padding: 0;
 }
 
+/* Contact history: compact summary cards, coloured channel blocks, and a
+   separate note block. The spacing is tighter than the surrounding panels. */
+.contact-history .panel-body {
+  gap: 0.5rem;
+}
+
+.contact-summary-stats .kv-list {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+
+.contact-summary-stats .kv-row {
+  border: 1px solid var(--color-bg-secondary);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.45rem 0.6rem;
+}
+
+.contact-summary-stats .kv-row dt {
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.contact-summary-stats .kv-row dd {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Subsections within a panel (e.g. per-channel contact notes) */
+.panel-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  > * {
+    margin-block: 0;
+  }
+
+  .kv-row {
+    gap: 0.15rem 0.6rem;
+    grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr);
+    padding: 0.25rem 0;
+  }
+
+  .kv-row dt {
+    font-size: 0.72rem;
+  }
+
+  .kv-row dd {
+    font-size: 0.85rem;
+  }
+}
+
+.panel-subsection-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-s);
+  justify-content: space-between;
+
+  h4 {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.contact-notes-block {
+  border: 1px solid var(--color-bg-secondary);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.4rem 0.55rem;
+}
+
+.contact-notes-label {
+  color: var(--color-text-secondary);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.contact-notes {
+  font-size: 0.85rem;
+  line-height: 1.45;
+
+  p {
+    margin: 0.2rem 0;
+  }
+
+  > :first-child {
+    margin-top: 0;
+  }
+}
+
+.attendee-checkins {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.attendee-checkin-form {
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attendee-checkin-row {
+  align-items: center;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 0.5rem 0;
+}
+
+.attendee-checkin-row:last-child {
+  border-bottom: 0;
+}
+
+.attendee-checkin-row label {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.attendee-checkin-row select {
+  width: 4rem;
+}
+

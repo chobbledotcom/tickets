@@ -2,9 +2,9 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  DashboardGrid,
   KeyValueList,
   Panel,
+  RecordSheet,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -82,28 +82,25 @@ describe("dashboard layout primitives", () => {
     });
   });
 
-  describe("DashboardGrid", () => {
-    it("supports asymmetric (default) and even layouts with optional class", () => {
-      const asymmetric = String(
-        DashboardGrid({ main: <p>Main</p>, side: <p>Side</p> }),
+  describe("RecordSheet", () => {
+    it("renders the sticky rail beside the reading document with optional class", () => {
+      const plain = String(
+        RecordSheet({ document: <p>Doc</p>, rail: <p>Rail</p> }),
       );
-      expectIncludesAll(asymmetric, [
-        '<div class="dashboard-grid dashboard-grid--asymmetric">',
-        '<div class="dashboard-col dashboard-col--main"><p>Main</p></div>',
-        '<div class="dashboard-col dashboard-col--side"><p>Side</p></div>',
+      expectIncludesAll(plain, [
+        '<div class="record-sheet">',
+        '<aside class="record-sheet-rail"><p>Rail</p></aside>',
+        '<div class="record-sheet-document"><p>Doc</p></div>',
       ]);
 
-      const even = String(
-        DashboardGrid({
-          className: "wide",
-          layout: "even",
-          main: <p>Left</p>,
-          side: <p>Right</p>,
+      const scoped = String(
+        RecordSheet({
+          className: "listing-record",
+          document: <p>Main</p>,
+          rail: <p>Side</p>,
         }),
       );
-      expectIncludesAll(even, [
-        '<div class="dashboard-grid dashboard-grid--even wide">',
-      ]);
+      expectIncludesAll(scoped, ['<div class="record-sheet listing-record">']);
     });
   });
 

@@ -6,9 +6,8 @@
  * - {@link StatStrip}: compact horizontal bar of key at-a-glance facts.
  * - {@link Panel}: clean bordered card with header, optional action, body,
  *   and optional footer.
- * - {@link DashboardGrid}: responsive two-column layout (asymmetric main +
- *   sidebar, or even split) that collapses cleanly to one column on narrow
- *   screens.
+ * - {@link RecordSheet}: sticky detail rail beside one reading column that
+ *   collapses to one column on narrow screens.
  * - {@link KeyValueList}: dense label/value definition list for metadata.
  */
 
@@ -118,27 +117,19 @@ export const Panel = ({
   </section>
 );
 
-/** Responsive two-column grid that stacks to one column below 960px. */
-export const DashboardGrid = ({
+/** Sticky detail rail beside one reading column. Stacks below 960px. */
+export const RecordSheet = ({
   className,
-  layout = "asymmetric",
-  main,
-  side,
+  document,
+  rail,
 }: {
   className?: string | undefined;
-  layout?: "asymmetric" | "even";
-  main: Child;
-  side: Child;
+  document: Child;
+  rail: Child;
 }): JSX.Element => (
-  <div
-    class={
-      className
-        ? `dashboard-grid dashboard-grid--${layout} ${className}`
-        : `dashboard-grid dashboard-grid--${layout}`
-    }
-  >
-    <div class="dashboard-col dashboard-col--main">{main}</div>
-    <div class="dashboard-col dashboard-col--side">{side}</div>
+  <div class={className ? `record-sheet ${className}` : "record-sheet"}>
+    <aside class="record-sheet-rail">{rail}</aside>
+    <div class="record-sheet-document">{document}</div>
   </div>
 );
 

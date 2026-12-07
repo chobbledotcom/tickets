@@ -6,7 +6,6 @@ import type { SystemNote } from "#db/notes/types.ts";
 import {
   attendeeBanner,
   ContactHistory,
-  PreviousBookingsPanel,
 } from "#templates/admin/attendee-page.tsx";
 import { PaymentDetails } from "#templates/admin/attendees.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -49,60 +48,84 @@ const renderBanner = (
     warnings: { hiddenAnswers: [], warnings: [] },
   });
 
+type ContactRecordOverrides = Partial<{
+  adminBookingCount: number;
+  adminNotes: string;
+  contactCount: number;
+  publicBookingCount: number;
+  sentCount: number;
+  visits: number;
+}>;
+
+const renderContactHistory = (
+  overrides: ContactRecordOverrides = {},
+  phoneCount?: number,
+): string =>
+  String(
+    ContactHistory({
+      attendee: testAttendee({
+        email: "jane@example.com",
+        phone: phoneCount === undefined ? "" : "07700 900111",
+      }),
+      contactRecords: {
+        email: {
+          hashParam: "email-hash",
+          record: {
+            adminBookingCount: 0,
+            adminNotes: "",
+            contactCount: 0,
+            lastContact: "",
+            lastSubject: "",
+            publicBookingCount: 0,
+            sentCount: 0,
+            visits: 0,
+            ...overrides,
+          },
+        },
+        phone:
+          phoneCount === undefined
+            ? null
+            : {
+                hashParam: "phone-hash",
+                record: {
+                  adminBookingCount: 0,
+                  adminNotes: "",
+                  contactCount: phoneCount,
+                  lastContact: "",
+                  lastSubject: "",
+                  publicBookingCount: 0,
+                  sentCount: 0,
+                  visits: 0,
+                },
+              },
+      },
+    }),
+  );
+
 beforeAll(setupTestEncryptionKey);
 
 describe("attendee page blocks", () => {
   it("keeps each contact record as a semantic section", () => {
-    const html = String(
-      ContactHistory({
-        attendee: testAttendee({ email: "jane@example.com" }),
-        contactRecords: {
-          email: {
-            hashParam: "email-hash",
-            record: {
-              adminBookingCount: 1,
-              adminNotes: "Private note",
-              contactCount: 2,
-              lastContact: "",
-              lastSubject: "",
-              publicBookingCount: 3,
-              visits: 4,
-            },
-          },
-          phone: null,
-        },
-        isOwner: false,
-        previousBookings: [],
-      }),
+    const html = renderContactHistory(
+      {
+        adminBookingCount: 1,
+        adminNotes: "Private note",
+        contactCount: 2,
+        publicBookingCount: 3,
+        visits: 4,
+      },
+      3,
     );
 
     expect(html).toMatch(
-      /^<section class="panel"><header class="panel-header"><h3>Contact History<\/h3><\/header>[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<\/section><\/div><\/section>$/,
+      /^<section class="panel contact-history"><header class="panel-header"><h3>Contact history<\/h3><\/header>[\s\S]*<div class="contact-summary-stats">[\s\S]*<dt>Text messages sent<\/dt><dd>3<\/dd>[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<div class="contact-notes-block"><span class="contact-notes-label">Note<\/span>[\s\S]*<\/section><\/div><\/section>$/,
     );
-  });
 
-  it("omits PreviousBookingsPanel when empty and renders rows when present", () => {
-    expect(PreviousBookingsPanel({ bookings: [] })).toBeNull();
-    const html = String(
-      PreviousBookingsPanel({
-        bookings: [
-          {
-            attendeeId: 42,
-            created: "2026-07-01T10:00:00.000Z",
-            items: [{ name: "Camp", quantity: 2 }],
-            statusName: "Confirmed",
-            totalValue: 1500,
-          },
-        ],
-      }),
-    );
-    expectIncludesAll(html, [
-      "Previous bookings",
-      'href="/admin/attendees/42"',
-      "Confirmed",
-      "2× Camp",
-      "£15",
-    ]);
+    const noContact = renderContactHistory();
+    expectIncludesAll(noContact, ["No previous email contact."]);
+    assert(!noContact.includes("Emails from customer"));
+    assert(!noContact.includes("Emails to customer"));
+    assert(!noContact.includes("Text messages sent"));
   });
 
   it("omits the banner when the attendee has one status and no notes", () => {

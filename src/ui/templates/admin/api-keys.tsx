@@ -8,7 +8,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { apiKeyForm } from "#routes/admin/api-keys-form.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { ApiKeyDisplay } from "#shared/records/api-keys.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -28,22 +28,19 @@ import { linkCell } from "#templates/components/link-cell.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  dateLabelColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
 /** Render a last-used date, or "never" when the key has not been used. */
 const lastUsedCell = (apiKey: ApiKeyDisplay): string =>
-  apiKey.lastUsed
-    ? formatDateLabel(apiKey.lastUsed.slice(0, 10))
-    : t("api_keys.never");
-
-/** Render a created date in the shared display format. */
-const createdCell = (apiKey: ApiKeyDisplay): string =>
-  formatDateLabel(apiKey.created.slice(0, 10));
+  apiKey.lastUsed ? datetimeDayLabel(apiKey.lastUsed) : t("api_keys.never");
 
 /** The read-only fields shown on one API key's Overview tab. */
 export const apiKeySummaryRows = (apiKey: ApiKeyDisplay): SummaryRow[] => [
-  { labelKey: "common.created", value: createdCell(apiKey) },
+  { labelKey: "common.created", value: datetimeDayLabel(apiKey.created) },
   { labelKey: "api_keys.col.last_used", value: lastUsedCell(apiKey) },
 ];
 
@@ -62,7 +59,7 @@ const apiKeyColumns: readonly TableColumn<ApiKeyDisplay>[] = [
       (apiKey) => apiKey.name,
     ),
   ),
-  translatedTableColumn("common.created", createdCell),
+  dateLabelColumn("common.created", (apiKey) => apiKey.created),
   translatedTableColumn("api_keys.col.last_used", lastUsedCell),
 ];
 
