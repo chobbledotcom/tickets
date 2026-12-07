@@ -74,7 +74,7 @@ export const getHolidayPages = guidedFormPages(
   holidayRecord,
   getHolidayForm,
   holidayColumns,
-  { add: "holidays.add_holiday", empty: "holidays.no_holidays" },
+  { add: "holidays.add_holiday", none: "holidays.no_holidays" },
 );
 
 export const holidayDeletePage = recordDeletePage<Holiday>("holidayDelete", {

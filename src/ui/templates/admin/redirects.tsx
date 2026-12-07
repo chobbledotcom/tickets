@@ -30,8 +30,8 @@ export const getRedirectPages = guidedFormPages(
   redirectColumns,
   {
     add: "redirects.add_redirect",
-    empty: "redirects.none",
     intro: "redirects.intro",
+    none: "redirects.none",
   },
 );
 
