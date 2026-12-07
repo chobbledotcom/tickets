@@ -115,7 +115,6 @@ describe("admin api resource table", () => {
         custom: {
           attendees: route("GET", ":listingId/attendees"),
           deactivate: route("POST", ":listingId/deactivate"),
-          delete: route("DELETE", ":listingId"),
           reactivate: route("POST", ":listingId/reactivate"),
         },
       }),
