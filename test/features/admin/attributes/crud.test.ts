@@ -7,8 +7,8 @@ import {
   getAttributeWithOptions,
 } from "#db/attributes.ts";
 import {
-  attributeNameForm,
   attributeOptionForm,
+  getAttributeForm,
 } from "#templates/fields/attribute.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
@@ -36,7 +36,7 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
     // The expected label and hint are written out here so a changed form
     // definition fails this test instead of moving the expectation with it.
     it("serves the name box with its label and hint", () => {
-      const html = attributeNameForm.render();
+      const html = getAttributeForm().render();
       assertStringIncludes(html, "Attribute name");
       assertStringIncludes(
         inputNamed(html, "name"),

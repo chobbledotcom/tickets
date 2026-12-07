@@ -3,7 +3,7 @@ import { sql } from "#db/sql.ts";
 import { TAX_STATE_KINDS } from "#shared/tax/transitions.ts";
 import { attendeeIdColumn } from "./columns.ts";
 import { checked, oneOf, text, wholeNumber } from "./scalar-columns.ts";
-import { declaredTables, plainIndex } from "./types.ts";
+import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
 export const taxTables = declaredTables([
   [
@@ -19,16 +19,12 @@ export const taxTables = declaredTables([
         ["occurred_at", text],
       ],
       indexes: [
-        {
-          columns: ["booking_group", "revision"],
-          name: "idx_booking_tax_assessments_revision",
-          unique: true,
-        },
-        {
-          columns: ["event_group"],
-          name: "idx_booking_tax_assessments_event",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_booking_tax_assessments_revision",
+          "booking_group",
+          "revision",
+        ),
+        uniqueIndex("idx_booking_tax_assessments_event", "event_group"),
         plainIndex(
           "idx_booking_tax_assessments_attendee",
           "attendee_id",

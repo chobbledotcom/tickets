@@ -41,10 +41,11 @@ export const JOIN_MESSAGE_GROUPS = [
 
 /** The admin API imports its resource definitions as one router. A resource
  *  that reuses its form's own refusal messages adds that catalog to the
- *  scope: site-pages and attendee-statuses both do. */
+ *  scope: site-pages, attendee-statuses and attributes do. */
 export const ADMIN_API_MESSAGE_GROUPS = [
   "activity-log",
   "attendees",
+  "attributes",
   "common",
   "entity-pages",
   "features",

@@ -167,6 +167,18 @@ const sumupKeyError = (err: unknown): string =>
     ? SUMUP_KEY_REJECTED
     : errorMessage(err);
 
+/** Failed SumUp connection result with the site currency check attached. */
+const failedSumupConnection = (
+  currency: SumupConnectionTestResult["currency"],
+  error: string,
+  merchant: SumupConnectionTestResult["merchant"] = { configured: false },
+): SumupConnectionTestResult => ({
+  apiKey: { error, valid: false },
+  currency,
+  merchant,
+  ok: false,
+});
+
 /**
  * Stubbable API for testing — mirrors stripeApi/squareApi so the provider
  * adapter and tests can mock these methods directly.
@@ -289,25 +301,21 @@ export const sumupApi: {
   /** Test connection: verify API key + merchant code + currency support. */
   testSumupConnection: async (): Promise<SumupConnectionTestResult> => {
     const currencyCode = settingsRead.currency.toUpperCase();
-    const result: SumupConnectionTestResult = {
-      apiKey: { valid: false },
-      currency: {
-        code: currencyCode,
-        supported: providerCurrencyBlock("sumup", currencyCode) === null,
-      },
-      merchant: { configured: false },
-      ok: false,
+    const currency = {
+      code: currencyCode,
+      supported: providerCurrencyBlock("sumup", currencyCode) === null,
     };
 
     if (!settingsRead.sumup.apiKey) {
-      result.apiKey.error = "No SumUp API key configured";
-      return result;
+      return failedSumupConnection(currency, "No SumUp API key configured");
     }
     const merchantCode = settingsRead.sumup.merchantCode;
     if (!merchantCode) {
-      result.apiKey.error = "Merchant code is required to verify the key";
-      result.merchant.error = "No merchant code configured";
-      return result;
+      return failedSumupConnection(
+        currency,
+        "Merchant code is required to verify the key",
+        { configured: false, error: "No merchant code configured" },
+      );
     }
 
     const client = sumupApi.getSumupClient();
@@ -318,12 +326,14 @@ export const sumupApi: {
       await client.readMerchant(merchantCode);
       // A SumUp key does not name its mode, so the key check reports validity
       // alone; no mode line follows it.
-      result.apiKey = { valid: true };
-      result.merchant = { configured: true, merchantCode };
-      result.ok = result.currency.supported;
+      return {
+        apiKey: { valid: true },
+        currency,
+        merchant: { configured: true, merchantCode },
+        ok: currency.supported,
+      };
     } catch (err) {
-      result.apiKey = { error: sumupKeyError(err), valid: false };
+      return failedSumupConnection(currency, sumupKeyError(err));
     }
-    return result;
   },
 };

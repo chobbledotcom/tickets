@@ -34,9 +34,29 @@ export const isWholeNumberField = (field: {
 export const apiRefusal = (field: FieldSpec): string =>
   FIELD_KINDS[field.kind].refusal(columnName(field.key));
 
-/** The create and update wire views each kind gives. */
+/** The create and update wire views each kind gives. Kinds that share the
+ *  generic `optionalViews` builder erase their schema output to `unknown`, so
+ *  recover the exact output type of that kind's own `value` schema here. */
+type KindView<Kind extends FieldKind> = ReturnType<
+  (typeof FIELD_KINDS)[Kind]["view"]
+>;
+
+type KindValueSchema<Kind extends FieldKind> = ReturnType<
+  (typeof FIELD_KINDS)[Kind]["value"]
+>;
+
+type OptionalKindSchema<Kind extends FieldKind> = v.OptionalSchema<
+  v.GenericSchema<unknown, v.InferOutput<KindValueSchema<Kind>>>,
+  undefined
+>;
+
 type ApiViews = {
-  [Kind in FieldKind]: ReturnType<(typeof FIELD_KINDS)[Kind]["view"]>;
+  [Kind in FieldKind]: unknown extends v.InferOutput<KindView<Kind>["create"]>
+    ? {
+        readonly create: OptionalKindSchema<Kind>;
+        readonly update: OptionalKindSchema<Kind>;
+      }
+    : KindView<Kind>;
 };
 
 /** The wire views of every field, keyed by API key. */
@@ -54,9 +74,11 @@ export const apiFieldsOf = <const Fields extends FieldSpecs>(
     }),
   ) as ApiFieldViews<Fields>;
 
-/** The value each kind carries in a catalogue transfer. JSON keys are text. */
-type TransferValue = Omit<StoredValue, "dayPrices"> & {
+/** The value each kind carries in a catalogue transfer. JSON keys are text,
+ *  and weekdays carry the picklist's own day names. */
+type TransferValue = Omit<StoredValue, "dayPrices" | "weekdays"> & {
   dayPrices: Record<string, number>;
+  weekdays: v.InferOutput<KindValueSchema<"weekdays">>;
 };
 
 /** One transfer of the fields: a required field is always present. */

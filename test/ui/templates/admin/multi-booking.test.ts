@@ -189,6 +189,7 @@ describe("adminListingsPage multi-booking link", () => {
       id: 10,
       name: "Venue",
       options: [{ attributeId: 10, id: optionId, sortOrder: 0, text: "Hall" }],
+      scope: "listing" as const,
       sortOrder: 0,
     });
     const html = adminListingsPage(

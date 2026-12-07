@@ -125,7 +125,7 @@ const handleListingQuestionsPost = createListingChoicePost({
   label: "Questions",
   noun: "question",
   pattern: "/admin/listing/:id/questions",
-  saveIds: listingQuestions.setIds,
+  saveIds: listingQuestions.setIdsTx,
   tab: "questions",
 });
 

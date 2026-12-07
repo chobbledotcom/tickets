@@ -10,9 +10,9 @@ import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
+import { filterByAttributes } from "#shared/attribute-filter.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { filterListingsByAttributes } from "#shared/listing-attribute-filter.ts";
 import {
   filterListingsByType,
   type ListingFilter,
@@ -290,7 +290,7 @@ export const adminDashboardPage = (
   const categories = unique(listings.map(listingCategory));
   const { activeAttributeFilters, attributeFilters, attributesByListing } =
     attributeFilterView;
-  const shownListings = filterListingsByAttributes(
+  const shownListings = filterByAttributes(
     activeAttributeFilters,
     attributesByListing,
   )(filterListingsByType(activeType)(activeListings));
@@ -388,7 +388,7 @@ export const adminListingsPage = (
   const { activeAttributeFilters, attributeFilters, attributesByListing } =
     attributeFilterView;
   const activeGroupId = groupFilter.activeGroupId;
-  const filterByAttribute = filterListingsByAttributes(
+  const filterByAttribute = filterByAttributes(
     activeAttributeFilters,
     attributesByListing,
   );

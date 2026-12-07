@@ -80,7 +80,10 @@ describe("CLI describe", () => {
     expect(attributes.label).toBe("Attribute");
     expect(attributes.verbs.create).toEqual({
       body: {
-        fields: [{ name: "name", required: true, type: "string" }],
+        fields: [
+          { name: "name", required: true, type: "string" },
+          { name: "scope", required: false, type: "unknown" },
+        ],
         kind: "fields",
       },
     });

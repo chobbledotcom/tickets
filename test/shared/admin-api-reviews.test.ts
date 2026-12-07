@@ -28,45 +28,36 @@ describe("review API input", () => {
       [listing],
     );
     expect(input).toEqual({
-      ok: true,
-      value: {
-        date: "2026-11-02",
-        items: [listing],
-        name: "Grace",
-        rating: null,
-        text: "Very good",
-        url: null,
-      },
+      date: "2026-11-02",
+      items: [listing],
+      name: "Grace",
+      rating: null,
+      text: "Very good",
+      url: null,
     });
   });
 
   it("keeps stored fields and links when omitted", () => {
     const input = updateReviewInput({ name: "Grace" }, existing, null);
     expect(input).toEqual({
-      ok: true,
-      value: {
-        date: "2026-11-01",
-        items: null,
-        name: "Grace",
-        rating: 5,
-        text: "Lovely",
-        url: null,
-      },
+      date: "2026-11-01",
+      items: null,
+      name: "Grace",
+      rating: 5,
+      text: "Lovely",
+      url: null,
     });
   });
 
   it("clears links without changing omitted fields for empty items", () => {
     const input = updateReviewInput({ items: [] }, existing, []);
     expect(input).toEqual({
-      ok: true,
-      value: {
-        date: "2026-11-01",
-        items: [],
-        name: "Ada",
-        rating: 5,
-        text: "Lovely",
-        url: null,
-      },
+      date: "2026-11-01",
+      items: [],
+      name: "Ada",
+      rating: 5,
+      text: "Lovely",
+      url: null,
     });
   });
 
@@ -84,15 +75,12 @@ describe("review API input", () => {
       [listing],
     );
     expect(input).toEqual({
-      ok: true,
-      value: {
-        date: "2026-11-03",
-        items: [listing],
-        name: "Grace",
-        rating: 4,
-        text: "Better",
-        url: "https://example.com/grace",
-      },
+      date: "2026-11-03",
+      items: [listing],
+      name: "Grace",
+      rating: 4,
+      text: "Better",
+      url: "https://example.com/grace",
     });
   });
 });

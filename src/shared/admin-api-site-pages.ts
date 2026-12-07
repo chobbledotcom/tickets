@@ -9,10 +9,10 @@ import * as v from "valibot";
 import {
   apiBodyPair,
   fieldViews,
-  optionalTextField,
-  switchField,
   textField,
 } from "#shared/rest/api-body-fields.ts";
+import type { FieldSpecs } from "#shared/rest/field-specs.ts";
+import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
 
 /** The fixed pages: not site_pages rows, but the public pages whose text a
@@ -68,16 +68,19 @@ export const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
   subpath: page.name,
 }));
 
-/** The writable fields one site-page body carries. The field list repeats the
- *  shape uptime-kuma's own schemas spell. The two domains share nothing, so
- *  the matcher's finding is marked. */
-/* jscpd:ignore-start */
+/* jscpd:ignore-start -- a list of strings, not code */
+const SITE_PAGE_FIELDS = [
+  { key: "content", kind: "text" },
+  { key: "hidden", kind: "switch" },
+  { key: "metaDescription", kind: "text" },
+  { key: "metaTitle", kind: "text" },
+  { key: "name", kind: "name", required: true },
+  { key: "slug", kind: "name", required: true },
+] as const satisfies FieldSpecs;
+/* jscpd:ignore-end */
+
 const sitePageFields = {
-  content: optionalTextField("content"),
-  hidden: switchField("hidden"),
-  meta_description: optionalTextField("meta_description"),
-  meta_title: optionalTextField("meta_title"),
-  name: textField("name"),
+  ...apiFieldsOf(SITE_PAGE_FIELDS),
   slug: textField("slug", "Slug is required"),
 };
 const parentFieldSchema = v.nullable(
@@ -91,7 +94,6 @@ const sitePageBodies = apiBodyPair(sitePageFields, {
     parent: parentFieldSchema,
   },
 });
-/* jscpd:ignore-end */
 
 /** The body a site-page update accepts: every writable field optional. */
 export const UpdateSitePageBodySchema = sitePageBodies.update;

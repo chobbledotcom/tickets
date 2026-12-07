@@ -39,7 +39,11 @@ type NamedRecordCase = {
 };
 
 const CASES: readonly NamedRecordCase[] = [
-  { create: (name) => attributeRecord.create({ name }), name: "Attribute" },
+  {
+    create: (name) => attributeRecord.create({ name }),
+    label: "Attribute name",
+    name: "Attribute",
+  },
   {
     create: (name) => builtSiteRecord.create(builtSiteFormInput({ name })),
     name: "Built site",
@@ -143,18 +147,19 @@ describe("the name limit every named record applies", () => {
 });
 
 describe("the name limit on an update", () => {
-  const refusal = {
+  const refusalNaming = (label: string) => ({
     kind: "refused",
     message: t("fields.validation.max_length", {
-      label: "Name",
+      label,
       max: MAX_INPUT_LENGTH,
     }),
-  };
+  });
+  const refusal = refusalNaming("Name");
   const longName = "x".repeat(MAX_INPUT_LENGTH + 1);
 
   it("a table record refuses it before reading the row", async () => {
     expect(await attributeRecord.update(1, { name: longName })).toEqual(
-      refusal,
+      refusalNaming("Attribute name"),
     );
   });
 

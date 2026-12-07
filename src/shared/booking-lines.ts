@@ -16,7 +16,23 @@ import {
   type BookingDateSource,
   bookingDateFields,
 } from "#shared/booking-date-fields.ts";
+import type { EmailEntry } from "#shared/email.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
+import type { Attendee, ListingWithCount } from "#types";
+
+/** The notification entries for the booking rows a create just wrote: one per
+ * real booking line, each paired with its listing. A quantity-0 ghost line
+ * books nothing, so it never notifies. */
+export const createdBookingEntries = (
+  attendees: Attendee[],
+  listingById: Map<number, ListingWithCount>,
+): EmailEntry[] =>
+  attendees
+    .filter((attendee) => attendee.quantity > 0)
+    .map((attendee) => ({
+      attendee,
+      listing: requiredMapValue(listingById, attendee.listing_id),
+    }));
 
 type BookingLine = {
   listingId: number;

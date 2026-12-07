@@ -5,7 +5,7 @@ import { sql } from "#db/sql.ts";
 import { INVOICE_STATUSES } from "#shared/invoices/status.ts";
 import { attendeeIdColumn } from "./columns.ts";
 import { checked, defaulted, oneOf, rowId, text } from "./scalar-columns.ts";
-import { declaredTables, plainIndex } from "./types.ts";
+import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
 export const invoiceTables = declaredTables([
   [
@@ -32,11 +32,7 @@ export const invoiceTables = declaredTables([
       ],
       indexes: [
         plainIndex("idx_invoices_attendee_status", "attendee_id", "status"),
-        {
-          columns: ["share_token_index"],
-          name: "idx_invoices_share_token",
-          unique: true,
-        },
+        uniqueIndex("idx_invoices_share_token", "share_token_index"),
         // At most one new invoice per attendee. A new invoice must wait for
         // the open one to be cancelled, and the database holds that rule even
         // when two requests race.

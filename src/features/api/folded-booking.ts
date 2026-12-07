@@ -18,7 +18,6 @@ import type {
   ApiChildSelection,
   ListingBookingBody,
 } from "#routes/api/request-schemas.ts";
-import { createFreeReservation } from "#routes/public/free-reservation.ts";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import {
   checkAvailability,
@@ -28,14 +27,11 @@ import {
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { getBaseUrl } from "#routes/url.ts";
-import type { ApiReservation } from "#shared/booking.ts";
-import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
-import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
-import { isPaymentsEnabled } from "#shared/config.ts";
+import { reserveApiOrder } from "#shared/booking.ts";
+import { priceCheckout } from "#shared/checkout-pricing.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
-import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import {
   extractContact,
   type TicketFormValues,
@@ -216,34 +212,6 @@ export const finishFoldedBooking = async (
   });
 };
 
-/** Store a free or provider-less folded order, then send its notices. An owed
- * order must record its gross sale legs in the ledger at creation, because the
- * outstanding balance projects from them. So it posts the zeroed-total owed
- * order. A free order with payments on owes nothing and posts no legs. */
-const reserveFoldedOrder = async (
-  { contact, date, fold, items }: FoldedBookingInput,
-  order: PricedOrder,
-): Promise<ApiReservation> => {
-  const remainingBalance = isPaymentsEnabled() ? 0 : order.tax.total;
-  const reservation = await createFreeReservation({
-    allocations: fold.allocations,
-    contact,
-    date,
-    dayCount: fold.dayCount,
-    items,
-    ledgerOrder: isPaymentsEnabled() ? order : owedOrderForLedger(order),
-    listings: fold.listings,
-    modifierUsages: [],
-    remainingBalance,
-  });
-  if (!reservation.success) return { kind: "sold_out" };
-  // Notify only after stock is committed. The registration activity lines
-  // rode the batch itself, so this is a send-only queue: no second
-  // registration log write happens here.
-  await queueRegistrationSends(reservation.entries, { source: "public" });
-  return { attendee: reservation.entries[0]!.attendee, kind: "reserved" };
-};
-
 /** `parentThankYouUrl` exists because a folded child makes the order
  * multi-listing, so the success handler's single-listing-id derivation drops
  * the parent's configured redirect. The paid intent carries it instead.
@@ -254,7 +222,7 @@ const completeFoldedBooking = async (
   request: Request,
   input: FoldedBookingInput,
 ): Promise<Response> => {
-  const { date, fold } = input;
+  const { contact, date, fold, items } = input;
   const intent = foldedIntent(input);
   const order = priceCheckout(intent);
   const placed = await placeOrder({
@@ -263,7 +231,18 @@ const completeFoldedBooking = async (
     hasSpots: () =>
       checkAvailability(fold.listings, fold.quantities, date, fold.dayCount),
     intent,
-    reserve: () => reserveFoldedOrder(input, order),
+    reserve: () =>
+      reserveApiOrder(
+        {
+          allocations: fold.allocations,
+          contact,
+          date,
+          dayCount: fold.dayCount,
+          items,
+          listings: fold.listings,
+        },
+        order,
+      ),
     startCheckout: () => startActiveCheckout(intent, getBaseUrl(request)),
     total: order.total,
   });

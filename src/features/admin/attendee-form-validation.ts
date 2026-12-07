@@ -21,25 +21,18 @@ import { formatCurrency } from "#shared/currency.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { contactValueError } from "#templates/fields/validators.ts";
-import type { ContactInfo } from "#types";
 
 /** Why a paid line cannot be marked no-quantity. The message shows at the top
  * of the page on a (hand-crafted) submission and on the disabled box's tooltip. */
 export const PAID_NO_QUANTITY_MESSAGE = (): string =>
   t("attendee_form.paid_no_quantity_line");
 
-/** Attendee-level validation error. */
-export type AttendeeFieldError = {
-  field: keyof ContactInfo;
-  message: string;
-};
-
 /** Result of validating a parsed form. */
 export type ValidationResult =
   | { valid: true; values: ParsedAttendeeForm }
   | {
       valid: false;
-      attendeeError: AttendeeFieldError | null;
+      attendeeError: string | null;
       dateError: string | null;
       /** Form-wide error surfaced at the top of the page, for example a paid
        * line marked no-quantity. A per-line error instead shows in the table. */
@@ -47,16 +40,16 @@ export type ValidationResult =
       values: ParsedAttendeeForm;
     };
 
-/** The attendee block's refusal, or the validated contact fields. */
+/** The attendee block's refusal message, or null when contact fields pass. */
 export const validateAttendeeBlock = (
   parsed: ParsedAttendeeForm,
-): AttendeeFieldError | null => {
+): string | null => {
   if (!parsed.name.trim()) {
-    return { field: "name", message: t("error.name_required") };
+    return t("error.name_required");
   }
   for (const field of CONTACT_INFO_KEYS) {
     const message = contactValueError(field, parsed[field]);
-    if (message) return { field, message };
+    if (message) return message;
   }
   return null;
 };

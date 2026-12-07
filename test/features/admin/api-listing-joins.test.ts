@@ -156,7 +156,9 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
           dayPrices: undefined,
           groupIds: undefined,
         }),
-      ).rejects.toThrow("attribute_option_ids must name existing options");
+      ).rejects.toThrow(
+        "attribute_option_ids must name options that a listing can select",
+      );
     });
     expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
   });
