@@ -174,7 +174,9 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     const secret = sitePageItemTargets.key(
       sitePageItemTargets.of("page")(hidden.id),
     );
-    expect((await publicNavModel(secret)).activeRootId).toBeNull();
+    expect(
+      (await publicNavModel(secret)).rootPageNodes.some((node) => node.active),
+    ).toBe(false);
   });
 
   it("promotes a visible child of a hidden page to the top level", async () => {
@@ -196,7 +198,10 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     const current = sitePageItemTargets.key(
       sitePageItemTargets.of("page")(child.id),
     );
-    expect((await publicNavModel(current)).activeRootId).toBe(child.id);
+    expect(
+      (await publicNavModel(current)).rootPageNodes.find((node) => node.active)
+        ?.href,
+    ).toBe(`/page/${child.slug}`);
   });
 
   it("resolves the chain's leaves and pays nothing for the leaves off it", async () => {
@@ -238,8 +243,8 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     );
     assert(
       !nodesOf(model)
-        .map((node) => node.key)
-        .includes(targetKey("group", group.id)),
+        .map((node) => node.href)
+        .includes(`/ticket/${group.slug}`),
     );
   });
 
@@ -255,7 +260,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     );
 
     const weekend = nodesOf(model).find(
-      (node) => node.key === targetKey("group", group.id),
+      (node) => node.href === `/ticket/${group.slug}`,
     );
     expect(weekend?.href).toBe(`/ticket/${group.slug}`);
     expect(weekend?.live).toBe(true);

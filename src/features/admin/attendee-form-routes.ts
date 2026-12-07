@@ -278,7 +278,7 @@ const handleSubmitInner = async (
     );
   if (!result.valid) {
     return showErrors({
-      attendeeError: result.attendeeError?.message ?? null,
+      attendeeError: result.attendeeError,
       dateError: result.dateError,
       formError: result.formError,
     });

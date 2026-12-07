@@ -1,15 +1,8 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
+import type { ConnectionAnswer } from "#shared/credential-check.ts";
 import { postForJson, setButtonBusy } from "#src/ui/client/dom.ts";
-
-/** The answer a connection-test endpoint returns: whether the connection
- * passed, and the lines to show. These are words the server rendered from
- * the message catalog. This script holds no copy of its own. */
-interface ConnectionAnswer {
-  lines: string[];
-  ok: boolean;
-}
 
 /** Show the result box with the given text, coloured green for a pass and red
  * for a failure. */
