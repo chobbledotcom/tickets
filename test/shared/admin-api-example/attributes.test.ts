@@ -17,6 +17,7 @@ const ATTRIBUTE = {
   id: 6,
   name: "Difficulty",
   options: [EASY, HARD],
+  scope: "listing",
   sort_order: 2,
 };
 

@@ -36,6 +36,12 @@ export const plainIndex = (name: string, ...columns: string[]): Index => ({
   name,
 });
 
+/** An index that holds each set of values of the given columns once. */
+export const uniqueIndex = (name: string, ...columns: string[]): Index => ({
+  ...plainIndex(name, ...columns),
+  unique: true,
+});
+
 export type Table = {
   readonly columns: readonly Column[];
   readonly indexes?: readonly Index[];

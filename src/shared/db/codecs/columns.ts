@@ -15,6 +15,7 @@ import type {
   OwnerKeyEncrypted,
   WrappedKey,
 } from "#crypto/sealed.ts";
+import type { AttributeScope } from "#db/attributes/target.ts";
 import { fieldCodecs, sealed } from "#db/codecs/fields.ts";
 import {
   blankAsItself,
@@ -106,7 +107,10 @@ export const CODECS = {
   attendee_statuses: fieldCodecs("attendee_statuses", STATUS_FIELDS),
   attendees: { pii_blob: typed<OwnerKeyEncrypted | "">() },
   attribute_options: { text: sealed },
-  attributes: fieldCodecs("attributes", ATTRIBUTE_FIELDS),
+  attributes: {
+    ...fieldCodecs("attributes", ATTRIBUTE_FIELDS),
+    scope: typed<AttributeScope>(),
+  },
   booking_tax_assessments: {
     assessment: json(TaxAssessmentSchema, "Booking tax assessment"),
   },

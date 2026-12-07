@@ -2,7 +2,6 @@ import { logActivity } from "#db/activity-log.ts";
 import {
   type AttributeOption,
   type AttributeWithOptions,
-  attributeOptionIdsIn,
   attributeOptionsOrder,
   attributesOrder,
   deleteAttributeOption,
@@ -10,6 +9,7 @@ import {
   getAttributeListingUse,
   getAttributeWithOptions,
   listingAttributeOptions,
+  splitOptionIds,
 } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
 import { insertScopedOrderedRow } from "#db/ordered-collection.ts";
@@ -37,7 +37,9 @@ import { flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { attributeRecord } from "#shared/records/attributes.ts";
+import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminAttributeDeletePage,
@@ -47,8 +49,8 @@ import {
   adminAttributesPage,
 } from "#templates/admin/attributes.tsx";
 import {
-  attributeNameForm,
   attributeOptionForm,
+  getAttributeForm,
 } from "#templates/fields/attribute.ts";
 import type { AdminSession } from "#types";
 import {
@@ -59,7 +61,7 @@ import { createListingChoicePost } from "./listing-choice-post.ts";
 
 const pages = recordPages(attributeRecord, {
   createErrorPath: "/admin/attributes",
-  form: attributeNameForm,
+  form: getAttributeForm(),
   identifier: (attribute) => flatText(attribute.name),
   renderDelete: adminAttributeDeletePage,
   renderEditError: (id, session, form, error) =>
@@ -74,7 +76,13 @@ const pages = recordPages(attributeRecord, {
     ),
   renderList: (rows, session) =>
     adminAttributesPage(rows, session, getFlash().error),
-  toInput: ({ name }) => ({ name }),
+  // Both attribute forms show a box for every field.
+  toInput: (values) =>
+    formFieldsInput(
+      ATTRIBUTE_FIELDS,
+      values,
+      new Set(ATTRIBUTE_FIELDS.map((field) => field.key)),
+    ),
 });
 
 /** The listing usage both detail pages show: which listings selected each of
@@ -318,7 +326,8 @@ const handleListingAttributesPost = createListingChoicePost({
   noun: "option",
   pattern: "/admin/listing/:id/attributes",
   readIds: async (form, fieldName) =>
-    attributeOptionIdsIn(await form.getNumberArray(fieldName)),
+    (await splitOptionIds("listing", await form.getNumberArray(fieldName)))
+      .selectable,
   saveIds: listingAttributeOptions.setIds,
   tab: "attributes",
 });

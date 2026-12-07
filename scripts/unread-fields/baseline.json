@@ -764,7 +764,7 @@
       ]
     }
   ],
-  "src/shared/listing-attribute-filter.ts": [
+  "src/shared/attribute-filter.ts": [
     {
       "path": [
         {

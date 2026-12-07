@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  attributeOptionIdsIn,
   attributeOptionsOrder,
   attributesOrder,
   deleteAttribute,
@@ -11,7 +10,7 @@ import {
   getAttributeWithOptions,
   getSelectedAttributesForListings,
   listingAttributeOptions,
-  missingAttributeOptionIds,
+  splitOptionIds,
 } from "#db/attributes.ts";
 import { withTransaction } from "#db/client.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -177,55 +176,34 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
   });
 
-  it("keeps only option ids that exist, in submitted order", async () => {
-    const attribute = await createTestAttributeWithOptions("Food", [
-      "Vegan",
-      "Gluten-free",
-    ]);
-    const other = await createTestAttribute("Other");
-    const otherOption = await createTestAttributeOption(other.id, "Other");
-
-    expect(
-      await attributeOptionIdsIn([
-        attribute.options[1]!.id,
-        123_456,
-        otherOption.id,
-        attribute.options[0]!.id,
-        attribute.options[0]!.id,
-      ]),
-    ).toEqual([
-      attribute.options[1]!.id,
-      otherOption.id,
-      attribute.options[0]!.id,
-      attribute.options[0]!.id,
-    ]);
-    expect(await attributeOptionIdsIn([123_456])).toEqual([]);
-    expect(await attributeOptionIdsIn([])).toEqual([]);
-  });
-
-  it("lists the submitted option ids the site does not have", async () => {
-    const attribute = await createTestAttributeWithOptions("Diet", [
+  it("splits the submitted option ids by whether a listing can select them, with and without a transaction", async () => {
+    const food = await createTestAttributeWithOptions("Food", [
       "Vegan",
       "Halal",
     ]);
-    const [vegan, halal] = attribute.options;
+    const [vegan, halal] = food.options.map((option) => option.id);
+    const voltage = await createTestAttribute("Voltage", "stock");
+    const volts = (await createTestAttributeOption(voltage.id, "12 V")).id;
+    const colour = await createTestAttribute("Colour", "all");
+    const red = (await createTestAttributeOption(colour.id, "Red")).id;
+    const submitted = [halal!, 123_456, volts, red, vegan!, vegan!, 123_456];
+    const split = {
+      selectable: [halal, red, vegan, vegan],
+      unselectable: [123_456, volts],
+    };
 
+    expect(await splitOptionIds("listing", submitted)).toEqual(split);
     expect(
-      await withTransaction((tx) =>
-        missingAttributeOptionIds(tx, [
-          vegan!.id,
-          123_456,
-          halal!.id,
-          123_456,
-          654_321,
-        ]),
-      ),
-    ).toEqual([123_456, 654_321]);
-    expect(
-      await withTransaction((tx) =>
-        missingAttributeOptionIds(tx, [vegan!.id, halal!.id]),
-      ),
-    ).toEqual([]);
+      await withTransaction((tx) => splitOptionIds("listing", submitted, tx)),
+    ).toEqual(split);
+    expect(await splitOptionIds("stock_item", [volts, red, vegan!])).toEqual({
+      selectable: [volts, red],
+      unselectable: [vegan],
+    });
+    expect(await splitOptionIds("listing", [])).toEqual({
+      selectable: [],
+      unselectable: [],
+    });
   });
 
   it("reports which listings use each option, in listing id order", async () => {

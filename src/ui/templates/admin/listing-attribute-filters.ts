@@ -2,12 +2,12 @@
 import type { ListingAttributesById } from "#db/attributes.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { renderFilterBar } from "#shared/filter-bar.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterParam,
   type SelectedAttributeFilters,
-} from "#shared/listing-attribute-filter.ts";
+} from "#shared/attribute-filter.ts";
+import { renderFilterBar } from "#shared/filter-bar.ts";
 import type { ListingFilter } from "#shared/listing-filter.ts";
 
 export type ListingAttributeFilterView = {
