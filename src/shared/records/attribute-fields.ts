@@ -39,4 +39,4 @@ export type AttributeInput = Pick<
   FieldsInput<typeof ATTRIBUTE_FIELDS>,
   "name"
 > &
-  Partial<FieldsInput<typeof ATTRIBUTE_FIELDS>> & { sortOrder?: number };
+  Partial<FieldsInput<typeof ATTRIBUTE_FIELDS>>;

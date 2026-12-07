@@ -122,11 +122,9 @@ export const boxOf = async (
   { optionId }: SeededAttribute,
 ): Promise<"absent" | "empty" | "ticked"> => {
   const { html } = await app.get(`/admin/listing/${listing.id}/attributes`);
-  const box = (html.match(/<input\b[^>]*name="optionIds"[^>]*>/g) ?? []).find(
-    (input) => input.includes(`value="${optionId}"`),
-  );
-  if (box === undefined) return "absent";
-  return box.includes(" checked") ? "ticked" : "empty";
+  const box = `name="optionIds" type="checkbox" value="${optionId}">`;
+  if (html.includes(`<input checked ${box}`)) return "ticked";
+  return html.includes(`<input ${box}`) ? "empty" : "absent";
 };
 
 /** A shop with two attributes for listings and three listings: Walk selected
