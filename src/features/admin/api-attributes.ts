@@ -25,6 +25,8 @@ export type UpdateAttributeBody = ApiBody<
   typeof ADMIN_API_RESOURCES.attributes.updateBodySchema
 >;
 
+const attributeInputs = bodyMappers(ATTRIBUTE_FIELDS);
+
 export const attributeApiRoutes = recordApi(attributeRecord, {
   childHandlers: {
     options: recordTextChild(attributeRecord, "options", {
@@ -33,7 +35,6 @@ export const attributeApiRoutes = recordApi(attributeRecord, {
       writes: attributeOptionWrites,
     }),
   },
-  ...bodyMappers(ATTRIBUTE_FIELDS),
   // The record API renames only the top-level keys. The row came from an
   // AttributeWithOptions, so its options are attribute option rows.
   projectResponse: (row) => ({

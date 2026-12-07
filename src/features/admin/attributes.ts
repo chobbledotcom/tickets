@@ -47,7 +47,7 @@ import {
 
 const pages = recordPages(attributeRecord, {
   createErrorPath: "/admin/attributes",
-  form: attributeNameForm,
+  form: getAttributeForm(),
   identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
   renderEditError: (id, session, form, error) =>
