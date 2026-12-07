@@ -25,11 +25,16 @@ When(
 );
 
 Then(
-  "they are told {int} listing(s) and {int} customer(s) were created",
-  function (this: TicketsWorld, listings: number, attendees: number): void {
+  "they are told {int} listing(s), {int} group(s), and {int} customer(s) were created",
+  function (
+    this: TicketsWorld,
+    listings: number,
+    groups: number,
+    attendees: number,
+  ): void {
     assertStringIncludes(
       scenarioBrowser(this).pageText,
-      t("admin.seeds.created", { attendees, listings }),
+      t("admin.seeds.created", { attendees, groups, listings }),
     );
   },
 );

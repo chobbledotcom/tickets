@@ -4,11 +4,16 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { checkSeedDraft, type SeedBlueprint } from "#shared/seeds/blueprint.ts";
 import { createSeedBlueprint } from "#shared/seeds/create.ts";
-import { emptyListingDraft, type SeedDraft } from "#shared/seeds/draft.ts";
+import {
+  emptyGroupDraft,
+  emptyListingDraft,
+  type SeedDraft,
+} from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import { listingGroupIdsOf } from "#test-utils/db-helpers/groups.ts";
 
 const blueprintOf = (draft: SeedDraft): SeedBlueprint => {
   const result = checkSeedDraft(draft);
@@ -17,6 +22,10 @@ const blueprintOf = (draft: SeedDraft): SeedBlueprint => {
 };
 
 const renamed = (draft: SeedDraft, suffix: string): SeedDraft => ({
+  groups: draft.groups.map((group) => ({
+    ...group,
+    name: `${group.name} ${suffix}`,
+  })),
   listings: draft.listings.map((listing) => ({
     ...listing,
     name: `${listing.name} ${suffix}`,
@@ -28,7 +37,7 @@ describeWithEnv("seeds", { db: true }, () => {
     const created = await createSeedBlueprint(blueprintOf(exampleSeedDraft()));
     expect(created).toEqual({
       ok: true,
-      result: { attendeesCreated: 5, listingsCreated: 1 },
+      result: { attendeesCreated: 5, groupsCreated: 1, listingsCreated: 1 },
     });
     const [listing] = await getAllListings();
     expect(listing!.active).toBe(true);
@@ -46,6 +55,7 @@ describeWithEnv("seeds", { db: true }, () => {
   it("creates a daily listing's bookings on its date", async () => {
     await createSeedBlueprint(
       blueprintOf({
+        groups: [],
         listings: [
           {
             ...emptyListingDraft(),
@@ -70,6 +80,7 @@ describeWithEnv("seeds", { db: true }, () => {
   it("creates a listing that lets customers choose the number of days", async () => {
     const created = await createSeedBlueprint(
       blueprintOf({
+        groups: [],
         listings: [
           {
             ...emptyListingDraft(),
@@ -83,11 +94,62 @@ describeWithEnv("seeds", { db: true }, () => {
     );
     expect(created).toEqual({
       ok: true,
-      result: { attendeesCreated: 0, listingsCreated: 1 },
+      result: { attendeesCreated: 0, groupsCreated: 0, listingsCreated: 1 },
     });
     const [listing] = await getAllListings();
     expect(listing!.customisableDays).toBe(true);
     expect(listing!.dayPrices).toEqual({ 1: 0, 2: 0, 3: 0 });
+  });
+
+  it("puts each listing in its groups, and a package holds its listings", async () => {
+    const created = await createSeedBlueprint(
+      blueprintOf({
+        groups: [
+          { ...emptyGroupDraft(), members: [0], name: "First group" },
+          {
+            ...emptyGroupDraft(),
+            isPackage: true,
+            members: [0, 1],
+            name: "Weekend package",
+          },
+        ],
+        listings: [
+          { ...emptyListingDraft(), name: "First member" },
+          { ...emptyListingDraft(), name: "Second member" },
+          { ...emptyListingDraft(), name: "No group" },
+        ],
+      }),
+    );
+    expect(created).toEqual({
+      ok: true,
+      result: { attendeesCreated: 0, groupsCreated: 2, listingsCreated: 3 },
+    });
+    const listings = await getAllListings();
+    const idsOf = (name: string) =>
+      listingGroupIdsOf(listings.find((listing) => listing.name === name)!.id);
+    const [first, second, none] = await Promise.all(
+      ["First member", "Second member", "No group"].map(idsOf),
+    );
+    expect(first).toHaveLength(2);
+    expect(second).toEqual([first![1]!]);
+    expect(none).toEqual([]);
+  });
+
+  it("stops at a refused group and creates no listing", async () => {
+    const draft = exampleSeedDraft();
+    await createSeedBlueprint(blueprintOf(draft));
+    const again = await createSeedBlueprint(
+      blueprintOf({
+        ...draft,
+        listings: [{ ...draft.listings[0]!, name: "New listing" }],
+      }),
+    );
+    expect(again).toEqual({
+      error: "Name is already in use by another listing or group",
+      ok: false,
+      result: { attendeesCreated: 0, groupsCreated: 0, listingsCreated: 0 },
+    });
+    expect(await getAllListings()).toHaveLength(1);
   });
 
   it("adds another shop on a second run with new names", async () => {

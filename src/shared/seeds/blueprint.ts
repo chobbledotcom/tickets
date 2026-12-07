@@ -1,14 +1,16 @@
 // effects: pure
 /** The validated example-data blueprint: what the page will create. */
 
-import { compact } from "#fp";
+import { compact, unique } from "#fp";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   draftField,
+  type GroupDraft,
   type ListingDraft,
   type SeedDraft,
 } from "#shared/seeds/draft.ts";
 import { SEED_MAX_ATTENDEES } from "#shared/seeds/limits.ts";
+import { rowsAt } from "#shared/seeds/rows.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { isListingType, type ListingType, MAX_DURATION_DAYS } from "#types";
@@ -24,6 +26,7 @@ export type SeedListing = Omit<
 };
 
 export type SeedBlueprint = {
+  groups: GroupDraft[];
   listings: SeedListing[];
 };
 
@@ -43,7 +46,8 @@ type Checked<Value> =
   | { ok: true; value: Value }
   | { ok: false; problem: SeedProblem };
 
-type ListingCheck = { listing: SeedListing | null; problems: SeedProblem[] };
+/** One checked row: the row when it passed, and its problems when it did not. */
+type RowCheck<Row> = { problems: SeedProblem[]; row: Row | null };
 
 const fail = (
   field: string,
@@ -125,12 +129,28 @@ const listingType = (raw: string, field: string): Checked<ListingType> =>
     ? pass(raw)
     : fail(field, "fields.validation.listing_type");
 
+/** The name and description checks that every kind of row shares. */
+const namedChecks = (
+  draft: { description: string; name: string },
+  field: (name: string) => string,
+  nameKey: string,
+) => ({
+  description: text(
+    draft.description,
+    field("description"),
+    MAX_TEXTAREA_LENGTH,
+    null,
+  ),
+  name: text(draft.name, field("name"), MAX_INPUT_LENGTH, nameKey),
+});
+
 const listingFrom = (
   draft: SeedDraft["listings"][number],
   index: number,
-): ListingCheck => {
+): RowCheck<SeedListing> => {
   const field = (name: string): string => draftField("listings", index, name);
   const checked = valuesOf({
+    ...namedChecks(draft, field, "admin.seeds.error.listing_name"),
     customers: wholeNumber(
       draft.customers,
       field("customers"),
@@ -139,12 +159,6 @@ const listingFrom = (
       "admin.seeds.error.customers",
     ),
     date: optionalDate(draft.date, field("date")),
-    description: text(
-      draft.description,
-      field("description"),
-      MAX_TEXTAREA_LENGTH,
-      null,
-    ),
     durationDays: wholeNumber(
       draft.durationDays,
       field("durationDays"),
@@ -161,14 +175,8 @@ const listingFrom = (
       SEED_MAX_ATTENDEES,
       "admin.seeds.error.places",
     ),
-    name: text(
-      draft.name,
-      field("name"),
-      MAX_INPUT_LENGTH,
-      "admin.seeds.error.listing_name",
-    ),
   });
-  if (!checked.ok) return { listing: null, problems: checked.problems };
+  if (!checked.ok) return { problems: checked.problems, row: null };
   const values = checked.values;
   // The rules that read more than one field of the row.
   const problems = compact([
@@ -183,36 +191,90 @@ const listingFrom = (
       : null,
   ]);
   return problems.length > 0
-    ? { listing: null, problems }
+    ? { problems, row: null }
     : {
-        listing: { ...values, customisableDays: draft.customisableDays },
         problems: [],
+        row: { ...values, customisableDays: draft.customisableDays },
       };
 };
 
-/** Names are unique, because the catalogue uses one name space. */
-const checkNames = (listings: SeedListing[]): SeedProblem[] =>
-  listings.flatMap((listing, index) =>
-    listings.slice(0, index).some((earlier) => earlier.name === listing.name)
-      ? [
-          {
-            field: draftField("listings", index, "name"),
-            key: "admin.seeds.error.name_taken",
-            params: { name: listing.name },
-          },
-        ]
+const groupFrom = (draft: GroupDraft, index: number): RowCheck<GroupDraft> => {
+  const checked = valuesOf(
+    namedChecks(
+      draft,
+      (name) => draftField("groups", index, name),
+      "admin.seeds.error.group_name",
+    ),
+  );
+  return checked.ok
+    ? { problems: [], row: { ...draft, ...checked.values } }
+    : { problems: checked.problems, row: null };
+};
+
+/** Whether the rows hold more than one value of a setting. */
+const differ = <Row>(rows: readonly Row[], setting: keyof Row): boolean =>
+  unique(rows.map((row) => row[setting])).length > 1;
+
+/** The rules that a group and its listings must meet together. They are the
+ *  rules that the listing write enforces, so a refusal shows here first. */
+const linkProblems =
+  (listings: SeedListing[]) =>
+  (group: GroupDraft, index: number): SeedProblem[] => {
+    const field = draftField("groups", index, "members");
+    const members = rowsAt(group.members, listings);
+    const params = { group: group.name };
+    // The page shows one message for each field, so the first problem wins.
+    return compact([
+      members.length < group.members.length
+        ? { field, key: "admin.seeds.error.member_missing" }
+        : null,
+      differ(members, "listingType")
+        ? { field, key: "admin.seeds.error.group_type", params }
+        : null,
+      differ(members, "customisableDays")
+        ? { field, key: "admin.seeds.error.group_days", params }
+        : null,
+    ]).slice(0, 1);
+  };
+
+/** Names are unique across listings and groups, because the catalogue uses
+ *  one name space. */
+const checkNames = ({ groups, listings }: SeedBlueprint): SeedProblem[] => {
+  const named = [
+    ...listings.map((listing, index) => ({
+      field: draftField("listings", index, "name"),
+      name: listing.name,
+    })),
+    ...groups.map((group, index) => ({
+      field: draftField("groups", index, "name"),
+      name: group.name,
+    })),
+  ];
+  return named.flatMap(({ field, name }, index) =>
+    named.slice(0, index).some((earlier) => earlier.name === name)
+      ? [{ field, key: "admin.seeds.error.name_taken", params: { name } }]
       : [],
   );
+};
 
-/** Validate one draft, and keep the rows that passed. */
+/** Validate one draft. A link names a row by its index, so every row must
+ *  pass before the links are checked. */
 export const checkSeedDraft = (draft: SeedDraft): SeedCheck => {
   const listingResults = draft.listings.map(listingFrom);
-  const listings = listingResults.flatMap((result) =>
-    result.listing === null ? [] : [result.listing],
+  const groupResults = draft.groups.map(groupFrom);
+  const rowProblems = [...listingResults, ...groupResults].flatMap(
+    (result) => result.problems,
   );
-  const rowProblems = listingResults.flatMap((result) => result.problems);
   if (rowProblems.length > 0) return { ok: false, problems: rowProblems };
-  const problems = checkNames(listings);
-  if (problems.length > 0) return { ok: false, problems };
-  return { blueprint: { listings }, ok: true };
+  const blueprint = {
+    groups: compact(groupResults.map((result) => result.row)),
+    listings: compact(listingResults.map((result) => result.row)),
+  };
+  const problems = [
+    ...blueprint.groups.flatMap(linkProblems(blueprint.listings)),
+    ...checkNames(blueprint),
+  ];
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { blueprint, ok: true };
 };

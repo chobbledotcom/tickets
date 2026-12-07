@@ -13,6 +13,10 @@ import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { postSeedDraft } from "#test-utils/seeds.ts";
 
 const renamed = (draft: SeedDraft): SeedDraft => ({
+  groups: draft.groups.map((group) => ({
+    ...group,
+    name: `${group.name} Two`,
+  })),
   listings: draft.listings.map((listing) => ({
     ...listing,
     name: `${listing.name} Two`,
@@ -46,7 +50,7 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
       const response = await postSeedDraft(exampleSeedDraft());
       await expectFlashRedirect(
         "/admin/seeds",
-        t("admin.seeds.created", { attendees: 5, listings: 1 }),
+        t("admin.seeds.created", { attendees: 5, groups: 1, listings: 1 }),
         true,
       )(response);
 

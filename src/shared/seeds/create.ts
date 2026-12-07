@@ -5,8 +5,11 @@
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { executeBatch } from "#db/client.ts";
+import { generateUniqueGroupSlug } from "#db/groups.ts";
 import { chunk, range } from "#fp";
 import { generateUniqueListingSlug } from "#shared/listings-actions.ts";
+import type { GroupInput } from "#shared/records/group-fields.ts";
+import { groupRecord } from "#shared/records/groups.ts";
 import {
   type PreparedListingBaseJoins,
   persistListingBaseJoins,
@@ -19,12 +22,14 @@ import { createResultOf } from "#shared/rest/write-error.ts";
 import { okResult } from "#shared/result.ts";
 import { prepareAttendee } from "#shared/seeds/attendees.ts";
 import type { SeedBlueprint, SeedListing } from "#shared/seeds/blueprint.ts";
+import type { GroupDraft } from "#shared/seeds/draft.ts";
 import { customerQuantities, customerTotal } from "#shared/seeds/quantities.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
 import type { DayPrices } from "#types";
 
 export type SeedResult = {
   attendeesCreated: number;
+  groupsCreated: number;
   listingsCreated: number;
 };
 
@@ -33,6 +38,7 @@ export type SeedCreate =
   | { error: string; ok: false; result: SeedResult };
 
 type Progress = {
+  groups: { group: GroupDraft; id: number }[];
   listings: { id: number; listing: SeedListing }[];
 };
 
@@ -51,6 +57,7 @@ const seedResult = (
   attendeesCreated: number,
 ): SeedResult => ({
   attendeesCreated,
+  groupsCreated: progress.groups.length,
   listingsCreated: progress.listings.length,
 });
 
@@ -84,15 +91,28 @@ const freeDayPrices = (listing: SeedListing): DayPrices =>
       )
     : {};
 
+const groupInput = (
+  group: GroupDraft,
+  slug: SlugWithIndex<BlindIndex>,
+): GroupInput => ({
+  ...slug,
+  description: group.description,
+  hidden: group.hidden,
+  isPackage: group.isPackage,
+  name: group.name,
+});
+
 const listingInput = (
   listing: SeedListing,
   slug: SlugWithIndex<BlindIndex>,
+  groupIds: number[],
 ): ListingInput => ({
   ...slug,
   customisableDays: listing.customisableDays,
   dayPrices: freeDayPrices(listing),
   description: listing.description,
   durationDays: listing.durationDays,
+  groupIds,
   listingType: listing.listingType,
   location: listing.location,
   maxAttendees: listing.maxAttendees,
@@ -100,6 +120,15 @@ const listingInput = (
   maxQuantity: 4,
   name: listing.name,
 });
+
+/** Run the next stage only when every earlier stage passed. */
+const andThen = async (
+  earlier: Promise<StepAnswer>,
+  next: (progress: Progress) => Promise<StepAnswer>,
+): Promise<StepAnswer> => {
+  const answer = await earlier;
+  return answer.ok ? next(answer.progress) : answer;
+};
 
 /** Run one step for each item, in draft order. The first refusal ends the
  *  run. */
@@ -109,18 +138,49 @@ const runSteps = <Item>(
   step: (progress: Progress, item: Item) => Promise<StepAnswer>,
 ): Promise<StepAnswer> =>
   items.reduce<Promise<StepAnswer>>(
-    async (earlier, item) => {
-      const answer = await earlier;
-      return answer.ok ? step(answer.progress, item) : answer;
-    },
+    (earlier, item) => andThen(earlier, (reached) => step(reached, item)),
     Promise.resolve({ ok: true, progress }),
   );
 
-const createListings = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
-  runSteps(blueprint.listings, { listings: [] }, async (progress, listing) => {
+const createGroups = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
+  runSteps(
+    blueprint.groups,
+    { groups: [], listings: [] },
+    async (progress, group) => {
+      const slug = await generateUniqueGroupSlug();
+      const verdict = await groupRecord.create(groupInput(group, slug));
+      return writtenStep(
+        verdict,
+        progress,
+        (row) => ({
+          ...progress,
+          groups: [...progress.groups, { group, id: row.id }],
+        }),
+        "Group not found",
+      );
+    },
+  );
+
+/** The ids of the created groups that hold the listing at this draft index. A
+ *  listing in a package group is a member of the package: one unit, at the
+ *  price of the listing. */
+const groupIdsOf = (progress: Progress, listingIndex: number): number[] =>
+  progress.groups
+    .filter(({ group }) => group.members.includes(listingIndex))
+    .map(({ id }) => id);
+
+const createListings = (
+  blueprint: SeedBlueprint,
+  groups: Progress,
+): Promise<StepAnswer> =>
+  runSteps(blueprint.listings, groups, async (progress, listing) => {
     const slug = await generateUniqueListingSlug();
     const verdict = await listingRecord.create<PreparedListingBaseJoins>(
-      listingInput(listing, slug),
+      listingInput(
+        listing,
+        slug,
+        groupIdsOf(progress, progress.listings.length),
+      ),
       {
         persist: (tx, id, value) => persistListingBaseJoins(tx, id, value),
         prepare: async (value) => okResult(prepareListingBaseJoins(value)),
@@ -130,6 +190,7 @@ const createListings = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
       verdict,
       progress,
       (row) => ({
+        ...progress,
         listings: [...progress.listings, { id: row.id, listing }],
       }),
       "Listing not found",
@@ -163,8 +224,10 @@ const seedAttendees = async (progress: Progress): Promise<number> => {
 export const createSeedBlueprint = async (
   blueprint: SeedBlueprint,
 ): Promise<SeedCreate> => {
-  const listings = await createListings(blueprint);
-  if (!listings.ok) return failed(listings);
-  const attendees = await seedAttendees(listings.progress);
-  return { ok: true, result: seedResult(listings.progress, attendees) };
+  const written = await andThen(createGroups(blueprint), (groups) =>
+    createListings(blueprint, groups),
+  );
+  if (!written.ok) return failed(written);
+  const attendees = await seedAttendees(written.progress);
+  return { ok: true, result: seedResult(written.progress, attendees) };
 };

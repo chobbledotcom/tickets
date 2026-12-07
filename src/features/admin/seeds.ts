@@ -2,7 +2,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
- * Admin seed data routes. The page builds example listings.
+ * Admin seed data routes. The page builds example listings and groups.
  */
 
 import { t } from "#i18n";
@@ -17,9 +17,11 @@ import {
 } from "#shared/seeds/blueprint.ts";
 import { createSeedBlueprint, type SeedResult } from "#shared/seeds/create.ts";
 import {
+  ADD_COMMANDS,
   applyDraftCommand,
   type DraftCommand,
   draftRevision,
+  REMOVE_COMMANDS,
   readSeedDraft,
   type SeedDraft,
 } from "#shared/seeds/draft.ts";
@@ -30,16 +32,24 @@ import type { AdminSession } from "#types";
 
 /** The command a remove button carried, if any. */
 const removeCommandOf = (form: FormParams) =>
-  form.has("removeListing") ? "removeListing" : undefined;
+  Object.values(REMOVE_COMMANDS).find((command) => form.has(command));
 
-const commandOf = (form: FormParams): DraftCommand => {
-  if (removeCommandOf(form) !== undefined) return "removeListing";
-  const command = form.getString("command");
-  return command === "addListing" || command === "create" ? command : "preview";
+/** The commands that a button posts under the name "command". An unknown
+ *  value previews, because a preview writes nothing. */
+const NAMED_COMMANDS: readonly DraftCommand[] = [
+  ...Object.values(ADD_COMMANDS),
+  "create",
+];
+
+const commandOf = (form: FormParams): DraftCommand =>
+  removeCommandOf(form) ??
+  NAMED_COMMANDS.find((command) => command === form.getString("command")) ??
+  "preview";
+
+const commandValue = (form: FormParams): string => {
+  const remove = removeCommandOf(form);
+  return remove === undefined ? "" : form.getString(remove);
 };
-
-const commandValue = (form: FormParams): string =>
-  removeCommandOf(form) === undefined ? "" : form.getString("removeListing");
 
 const problemsPage = (
   session: AdminSession,
@@ -65,6 +75,7 @@ const previewPage = (session: AdminSession, draft: SeedDraft) => {
 
 const resultCounts = (result: SeedResult) => ({
   attendees: result.attendeesCreated,
+  groups: result.groupsCreated,
   listings: result.listingsCreated,
 });
 
@@ -86,7 +97,7 @@ const handleSeedsPost: TypedRouteHandler<"POST /admin/seeds"> = gatedPost(
   const draft = readSeedDraft(form);
   const command = commandOf(form);
 
-  if (command === "addListing" || command === "removeListing") {
+  if (command !== "create" && command !== "preview") {
     return htmlResponse(
       adminSeedsPage(session, {
         draft: applyDraftCommand(draft, command, commandValue(form)),

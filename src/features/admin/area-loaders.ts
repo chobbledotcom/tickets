@@ -59,6 +59,7 @@ const guideMessageGroups = messageGroupsBySegment({
 // Import specifiers stay literal so esbuild can bundle every target.
 /* jscpd:ignore-start -- static message group names, not code */
 const SEEDS_MESSAGE_GROUPS: readonly MessageGroup[] = [
+  "groups",
   "listings-table",
   "seed-data",
   "validation",

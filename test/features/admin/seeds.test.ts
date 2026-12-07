@@ -23,6 +23,7 @@ const page = async (): Promise<string> => {
 };
 
 const draftWithTwoListings = (): SeedDraft => ({
+  groups: [],
   listings: [
     ...exampleSeedDraft().listings,
     { ...emptyListingDraft(), name: "Second listing" },
@@ -53,11 +54,23 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
     expect(await getAllListings()).toHaveLength(0);
   });
 
+  it("adds and removes group rows", async () => {
+    const added = await postSeedDraft(exampleSeedDraft(), "addGroup");
+    assertStringIncludes(await added.text(), 'name="groups.1.name"');
+
+    const removed = await postSeedDraft(exampleSeedDraft(), "preview", {
+      removeGroup: "0",
+    });
+    const html = await removed.text();
+    assertStringIncludes(html, "No groups yet.");
+    expect(html.includes('name="groups.0.name"')).toBe(false);
+  });
+
   it("creates the previewed draft and says exactly what was made", async () => {
     const response = await postSeedDraft(exampleSeedDraft());
     await expectFlashRedirect(
       "/admin/seeds",
-      t("admin.seeds.created", { attendees: 5, listings: 1 }),
+      t("admin.seeds.created", { attendees: 5, groups: 1, listings: 1 }),
       true,
     )(response);
     expect(await getAllListings()).toHaveLength(1);
@@ -92,7 +105,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
   it("shows a row error and writes nothing", async () => {
     const draft = exampleSeedDraft();
     const response = await postSeedDraft(
-      { listings: [{ ...draft.listings[0]!, name: "" }] },
+      { groups: draft.groups, listings: [{ ...draft.listings[0]!, name: "" }] },
       "preview",
     );
     expect(response.status).toBe(200);
@@ -106,6 +119,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
   it("checks the draft again on create and writes nothing for a bad row", async () => {
     const draft = exampleSeedDraft();
     const response = await postSeedDraft({
+      groups: [],
       listings: [{ ...draft.listings[0]!, name: "" }],
     });
     expect(response.status).toBe(200);
@@ -118,8 +132,9 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
 
   it("stops at a refused row and says what it made before it", async () => {
     const taken = exampleSeedDraft().listings[0]!;
-    await postSeedDraft({ listings: [taken] });
+    await postSeedDraft({ groups: [], listings: [taken] });
     const response = await postSeedDraft({
+      groups: [],
       listings: [
         { ...taken, name: "First new listing" },
         taken,
@@ -131,6 +146,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
       await response.text(),
       t("admin.seeds.created_partial", {
         attendees: 0,
+        groups: 0,
         listings: 1,
         reason: "Name is already in use by another listing or group",
       }),

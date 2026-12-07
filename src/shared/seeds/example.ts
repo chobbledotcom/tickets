@@ -1,7 +1,10 @@
 // effects: pure
-/** The draft that opens the example-data page. */
+/** The draft that opens the example-data page. It shows one listing and one
+ *  group that holds it. */
 
 import {
+  DEMO_GROUP_DESCRIPTIONS,
+  DEMO_GROUP_NAMES,
   DEMO_LISTING_DESCRIPTIONS,
   DEMO_LISTING_LOCATIONS,
   DEMO_LISTING_NAMES,
@@ -11,6 +14,18 @@ import type { SeedDraft } from "#shared/seeds/draft.ts";
 
 /** Build the example draft. */
 export const exampleSeedDraft = (): SeedDraft => ({
+  groups: [
+    {
+      description: requireValue(
+        DEMO_GROUP_DESCRIPTIONS[0],
+        "The demo groups have no description",
+      ),
+      hidden: false,
+      isPackage: false,
+      members: [0],
+      name: requireValue(DEMO_GROUP_NAMES[0], "The demo groups have no name"),
+    },
+  ],
   listings: [
     {
       customers: "5",

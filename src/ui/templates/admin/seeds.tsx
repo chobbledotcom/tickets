@@ -1,14 +1,18 @@
 /**
- * Example-data page. The owner edits listing rows, previews them, then creates
- * them. The page uses plain form posts and no client JavaScript.
+ * Example-data page. The owner edits listing rows and group rows, previews them, then
+ * creates them. The page uses plain form posts and no client JavaScript.
  */
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { SeedProblem } from "#shared/seeds/blueprint.ts";
-import type { SeedDraft } from "#shared/seeds/draft.ts";
-import { MAX_SEED_LISTINGS } from "#shared/seeds/limits.ts";
+import {
+  ADD_COMMANDS,
+  type DraftKind,
+  MAX_ROWS,
+  type SeedDraft,
+} from "#shared/seeds/draft.ts";
 import type { SeedPreview } from "#shared/seeds/preview.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { BackButton, SubmitButton } from "#templates/components/actions.tsx";
@@ -52,15 +56,14 @@ const limitHint = (count: number, max: number): JSX.Element | null =>
   ) : null;
 
 type SectionSpec = {
-  addCommand: string;
   addLabelKey: string;
   emptyKey: string;
   introKey: string;
-  max: number;
+  kind: DraftKind;
   titleKey: string;
 };
 
-/** One model section: its rows, its empty note, and its add button. */
+/** One section: its rows, its empty note, and its add button. */
 const DraftSection = ({
   children,
   count,
@@ -75,10 +78,10 @@ const DraftSection = ({
     <p>{t(section.introKey)}</p>
     {children}
     {count === 0 && <p>{t(section.emptyKey)}</p>}
-    {limitHint(count, section.max)}
+    {limitHint(count, MAX_ROWS[section.kind])}
     {addButton(
-      section.addCommand,
-      count >= section.max,
+      ADD_COMMANDS[section.kind],
+      count >= MAX_ROWS[section.kind],
       t(section.addLabelKey),
     )}
   </fieldset>
@@ -87,12 +90,18 @@ const DraftSection = ({
 /* jscpd:ignore-start -- static section data, not code */
 const DRAFT_SECTIONS: readonly SectionSpec[] = [
   {
-    addCommand: "addListing",
     addLabelKey: "admin.seeds.listings.add",
     emptyKey: "admin.seeds.listings.empty",
     introKey: "admin.seeds.listings.intro",
-    max: MAX_SEED_LISTINGS,
+    kind: "listings",
     titleKey: "admin.seeds.listings.heading",
+  },
+  {
+    addLabelKey: "admin.seeds.groups.add",
+    emptyKey: "admin.seeds.groups.empty",
+    introKey: "admin.seeds.groups.intro",
+    kind: "groups",
+    titleKey: "admin.seeds.groups.heading",
   },
 ];
 /* jscpd:ignore-end */
@@ -106,8 +115,8 @@ const DraftSections = ({
 }): JSX.Element => (
   <>
     {DRAFT_SECTIONS.map((section) => (
-      <DraftSection count={draft.listings.length} section={section}>
-        <DraftRows all={draft} problems={problems} />
+      <DraftSection count={draft[section.kind].length} section={section}>
+        <DraftRows all={draft} kind={section.kind} problems={problems} />
       </DraftSection>
     ))}
   </>
