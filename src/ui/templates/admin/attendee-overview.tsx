@@ -41,7 +41,6 @@ import {
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
-import { quantityLabel } from "#templates/public/order-summary.tsx";
 import type { Attendee } from "#types";
 
 export interface AttendeeOverviewProps {
@@ -153,27 +152,36 @@ export const AttendeeOverviewRecordSheet = ({
       !orderFact(row),
   );
   const currentOrder: OrderHistoryRow = {
-    attendeeId: attendee.id,
     checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(bookings),
     created: attendee.created,
     invoiceHref: invoice ? adminPath("invoice", { id: invoice.id }) : null,
     invoiceLabel: invoice
       ? `${invoice.id} — ${t(INVOICE_STATUS_LABEL_KEYS[invoice.status])}`
       : null,
-    items: bookings.map((booking) =>
-      quantityLabel(booking.quantity, booking.listingName),
-    ),
+    items: bookings.map((booking) => ({
+      listingId: booking.listingId,
+      name: booking.listingName,
+    })),
+    orderHref:
+      ticketRow === undefined
+        ? `/admin/attendees/${attendee.id}`
+        : (ticketRow.href ?? null),
+    orderValue: ticketRow?.value ?? `#${attendee.id}`,
     quantity: sumOf((booking: AttendeeBooking) => booking.quantity)(bookings),
     statusName,
     totalValue: Number.parseInt(attendee.price_paid, 10),
   };
   const previousOrders: OrderHistoryRow[] = previousBookings.map((booking) => ({
-    attendeeId: booking.attendeeId,
     checkedIn: 0,
     created: booking.created,
     invoiceHref: null,
     invoiceLabel: null,
-    items: booking.items.map((item) => quantityLabel(item.quantity, item.name)),
+    items: booking.items.map((item) => ({
+      listingId: item.listingId,
+      name: item.name,
+    })),
+    orderHref: `/admin/attendees/${booking.attendeeId}`,
+    orderValue: `#${booking.attendeeId}`,
     quantity: sumOf((item: { quantity: number }) => item.quantity)(
       booking.items,
     ),

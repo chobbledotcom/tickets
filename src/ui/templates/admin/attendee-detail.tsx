@@ -193,26 +193,38 @@ export const AttendeeBookingsTable = ({
 
 /** One row per order in the customer's order history. */
 export type OrderHistoryRow = {
-  attendeeId: number;
   checkedIn: number;
   created: string;
   invoiceHref: string | null;
   invoiceLabel: string | null;
-  items: string[];
+  items: readonly { listingId: number; name: string }[];
+  orderHref: string | null;
+  orderValue: Child;
   quantity: number;
   statusName: string | null;
   totalValue: number;
 };
 
 const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
-  translatedTableColumn("terms.ticket", (order) => (
-    <a href={`/admin/attendees/${order.attendeeId}`}>#{order.attendeeId}</a>
-  )),
+  translatedTableColumn("terms.ticket", (order) =>
+    order.orderHref === null ? (
+      order.orderValue
+    ) : (
+      <a href={order.orderHref}>{order.orderValue}</a>
+    ),
+  ),
   translatedTableColumn("common.registered", (order) =>
     formatDatetimeShort(order.created),
   ),
   translatedTableColumn("attendee_form.col_items", (order) =>
-    order.items.length === 0 ? "—" : order.items.join(", "),
+    order.items.length === 0
+      ? "—"
+      : order.items.map((item, index) => (
+          <span key={item.listingId}>
+            {index > 0 ? ", " : ""}
+            <a href={`/admin/listing/${item.listingId}`}>{item.name}</a>
+          </span>
+        )),
   ),
   translatedTableColumn("common.quantity", (order) => order.quantity, {
     class: "quantity",

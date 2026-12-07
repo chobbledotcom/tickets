@@ -241,12 +241,11 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       const html = await (
         await adminGet(`/admin/attendees/${second.id}`)
       ).text();
-      // Two previous bookings on file, each date-cell linking to its attendee,
+      // Two previous bookings on file, each linking to its attendee record,
       // the first's status name and the booked listing named in the items
-      // column. The current order is a row too, linking to this page.
+      // column.
       expectIncludesAll(html, [
         `/admin/attendees/${first.id}`,
-        `/admin/attendees/${second.id}`,
         `/admin/attendees/${third.id}`,
         "Confirmed",
         "Repeat",

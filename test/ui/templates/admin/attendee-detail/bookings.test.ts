@@ -64,23 +64,25 @@ describe("AttendeeBookingsTable", () => {
       AttendeeOrderHistoryTable({
         rows: [
           {
-            attendeeId: 42,
             checkedIn: 1,
             created: "2026-07-01T10:00:00Z",
             invoiceHref: "/admin/invoices/9",
             invoiceLabel: "9 — New",
-            items: ["2× Camp"],
+            items: [{ listingId: 7, name: "Camp" }],
+            orderHref: "/t/token-42",
+            orderValue: "TOKEN-42",
             quantity: 2,
             statusName: "Confirmed",
             totalValue: 1500,
           },
           {
-            attendeeId: 43,
             checkedIn: 0,
             created: "2026-06-01T10:00:00Z",
             invoiceHref: null,
             invoiceLabel: null,
-            items: ["1× Canoe"],
+            items: [{ listingId: 8, name: "Canoe" }],
+            orderHref: "/admin/attendees/43",
+            orderValue: "#43",
             quantity: 1,
             statusName: null,
             totalValue: 500,
@@ -97,15 +99,21 @@ describe("AttendeeBookingsTable", () => {
       "Status",
       "Invoice",
       "Total value",
-      'href="/admin/attendees/42"',
-      "2× Camp",
+      'href="/t/token-42"',
+      "TOKEN-42",
+      "Camp",
+      'href="/admin/listing/7"',
       "1 of 2",
       "Confirmed",
       'href="/admin/invoices/9"',
       "£15",
       'href="/admin/attendees/43"',
-      "1× Canoe",
+      "#43",
+      "Canoe",
+      'href="/admin/listing/8"',
     ]);
+    assert(!html.includes("2× Camp"));
+    assert(!html.includes("1× Canoe"));
   });
 
   it("formats the date range for a dated (daily) booking", () => {
