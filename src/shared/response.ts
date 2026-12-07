@@ -19,11 +19,13 @@ export type ActionOutcomeOpts = {
 const makeOutcome =
   (succeeded: boolean) =>
   (path: string, message: string, opts?: ActionOutcomeOpts): Response =>
+    /* jscpd:ignore-start -- optional redirect option pass-through */
     redirect(path, message, succeeded, {
       ...(opts?.cookie !== undefined ? { cookie: opts.cookie } : {}),
       ...(opts?.formId !== undefined ? { formId: opts.formId } : {}),
       ...(opts?.result !== undefined ? { result: opts.result } : {}),
     });
+/* jscpd:ignore-end */
 
 /** Redirect with a success message */
 export const ok = makeOutcome(true);

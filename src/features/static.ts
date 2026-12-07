@@ -24,6 +24,7 @@ import { createRouter, defineRoutes } from "#routes/router.ts";
 import { handleSitemapXml } from "#routes/sitemap.ts";
 
 /** Static routes definition */
+/* jscpd:ignore-start -- declarative static route table */
 const staticRoutes = defineRoutes({
   "GET /admin.js": handleAdminJs,
   "GET /admin/scanner-sw.js": handleScannerSwJs,
@@ -43,6 +44,7 @@ const staticRoutes = defineRoutes({
   "GET /sitemap.xml": handleSitemapXml,
   "GET /style.css": handleStyleCss,
 });
+/* jscpd:ignore-end */
 
 /** Route static asset requests */
 export const routeStatic = createRouter(staticRoutes);

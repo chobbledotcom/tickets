@@ -7,37 +7,20 @@
  */
 
 import { type PlacedOrder, placeOrder } from "#booking/place-order.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
+import type { ChildAllocation } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { requiredMapValue } from "#fp";
 import {
   type CheckoutOutcome,
   startActiveCheckout,
 } from "#payment/checkout-outcome.ts";
-import {
-  apiCreateLedgerPoster,
-  NO_RECEIPTS,
-} from "#shared/checkout-complete.ts";
-import { listPriceOrder } from "#shared/checkout-pricing.ts";
-import type { EmailEntry } from "#shared/email.ts";
-import { checkoutItem } from "#shared/payments.ts";
-import { logAndNotifyRegistration } from "#shared/webhook/delivery.ts";
+import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
+import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+import { isPaymentsEnabled } from "#shared/config.ts";
+import { createFreeReservation } from "#shared/free-reservation.ts";
+import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
+import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import type { WebhookAttendee } from "#shared/webhook.ts";
-import type { Attendee, ContactInfo, ListingWithCount } from "#types";
-
-/** The notification entries for the booking rows a create just wrote: one per
- * real booking line, each paired with its listing. A quantity-0 ghost line
- * books nothing, so it never notifies. */
-export const createdBookingEntries = (
-  attendees: Attendee[],
-  listingById: Map<number, ListingWithCount>,
-): EmailEntry[] =>
-  attendees
-    .filter((attendee) => attendee.quantity > 0)
-    .map((attendee) => ({
-      attendee,
-      listing: requiredMapValue(listingById, attendee.listing_id),
-    }));
+import type { ContactInfo, ListingWithCount } from "#types";
 
 /** True when the listing still has spots for this quantity on this date (no
  * date for a date-less listing, whose capacity is one running total). */
@@ -62,55 +45,36 @@ export type ApiReservation =
 /** How an API booking ended. Callers map each kind to their response. */
 export type BookingResult = PlacedOrder<CheckoutOutcome, ApiReservation>;
 
-/** The single-listing facts that a reservation stores. */
-type ListingBooking = {
-  quantity: number;
+/** Inputs shared by standalone and folded free or provider-less API bookings. */
+type ApiOrderReservationInput = {
+  allocations?: ChildAllocation[] | undefined;
+  contact: ContactInfo;
   date: string | null;
-  unitPrice: number;
+  dayCount?: number;
+  items: CheckoutItem[];
+  listings: readonly { listing: ListingWithCount }[];
 };
 
 /**
- * Store a free or provider-less single-listing booking. When the listing costs
- * money but no payment provider is configured, the booking is still accepted.
- * The full value is the amount owed, like a zero-deposit reservation. The
- * attendee starts in the public-default status, like the web free path, so a
- * booking with a balance always has a status.
+ * Store a free or provider-less API order, then queue its registration sends.
+ * An owed order posts the zeroed-total owed order so gross sale legs land in
+ * the ledger at creation. A free order with payments on owes nothing.
  */
-const reserveListing = async (
-  listing: ListingWithCount,
-  contact: ContactInfo,
-  { quantity, date, unitPrice }: ListingBooking,
+export const reserveApiOrder = async (
+  input: ApiOrderReservationInput,
+  order: PricedOrder,
 ): Promise<ApiReservation> => {
-  const order = listPriceOrder([{ listing, quantity, unitPrice }]);
-  const remainingBalance = order.tax.total;
-  const result = await attendeesApi.createAttendeeAtomic(
-    {
-      ...contact,
-      bookings: [
-        {
-          date,
-          durationDays: listing.durationDays,
-          listingId: listing.id,
-          quantity,
-        },
-      ],
-      remainingBalance,
-      statusId: await requirePublicStatusId(),
-    },
-    apiCreateLedgerPoster(order, NO_RECEIPTS),
-  );
-
-  if (!result.success) {
-    return { kind: "sold_out" };
-  }
-
-  await logAndNotifyRegistration(
-    [{ attendee: result.attendees[0]!, listing }],
-    {
-      source: "public",
-    },
-  );
-  return { attendee: result.attendees[0]!, kind: "reserved" };
+  const paymentsEnabled = isPaymentsEnabled();
+  const reservation = await createFreeReservation({
+    ...input,
+    ledgerOrder: paymentsEnabled ? order : owedOrderForLedger(order),
+    modifierUsages: [],
+    remainingBalance: paymentsEnabled ? 0 : order.tax.total,
+  });
+  if (!reservation.success) return { kind: "sold_out" };
+  // Registration activity lines rode the atomic batch, so queue sends only.
+  await queueRegistrationSends(reservation.entries, { source: "public" });
+  return { attendee: reservation.entries[0]!.attendee, kind: "reserved" };
 };
 
 /**
@@ -126,16 +90,20 @@ export const processBooking = (
   customUnitPrice?: number,
 ): Promise<BookingResult> => {
   const unitPrice = customUnitPrice ?? listing.unitPrice;
+  const items = [checkoutItem(listing, quantity, unitPrice)];
   const intent = {
     ...contact,
     date,
-    items: [checkoutItem(listing, quantity, unitPrice)],
+    items,
   };
   return placeOrder({
     hasSpots: () => listingHasSpots(listing, quantity, date),
     intent,
     reserve: () =>
-      reserveListing(listing, contact, { date, quantity, unitPrice }),
+      reserveApiOrder(
+        { contact, date, items, listings: [{ listing }] },
+        listPriceOrder([{ listing, quantity, unitPrice }]),
+      ),
     startCheckout: () => startActiveCheckout(intent, baseUrl),
     total: unitPrice * quantity,
   });

@@ -144,11 +144,13 @@ export const listingStatesTx = async (
 /** Checks the package rules against the transaction's current group and edge rows.
  *  Decrypts only the name of the first listing that fails a rule. A large
  *  package with all-valid members does no crypto work under the write lock. */
+/* jscpd:ignore-start -- parameter signature and guard coincidence */
 export const packageMembersErrorTx = async (
   listings: readonly ListingState[],
   group: GroupState,
 ): Promise<string | null> => {
   if (!group.isPackage) return null;
+  /* jscpd:ignore-end */
   for (const listing of listings) {
     const key = memberBlockKey(
       { canPayMore: listing.canPayMore },

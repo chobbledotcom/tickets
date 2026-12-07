@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { CONFIG_KEY_NAMES } from "#shared/settings/keys.ts";
 import {
   CONFIG_KEYS,
-  EMAIL_BODY_KEYS,
+  EMAIL_SETTINGS,
   ENCRYPTED_KEYS,
   PLAINTEXT_KEYS,
   STRING_ACCESSORS,
@@ -40,6 +40,8 @@ const EXPECTED_CONFIG_KEY_NAMES = lines(`
   BUSINESS_EMAIL
   CALENDAR_FEEDS_ENABLED
   CALENDAR_FEEDS_GROUP_BY
+  CHOBBLE_CREDIT_IN_EMAILS
+  CHOBBLE_CREDIT_ON_SITE
   CONTACT_FORM_ENABLED
   CONTACT_PAGE_TEXT
   COUNTRY
@@ -284,8 +286,13 @@ describe("settings registry", () => {
     expect(PLAINTEXT_KEYS.filter((key) => encrypted.has(key))).toEqual([]);
   });
 
-  it("derives tagged bundles from the same setting entries", () => {
-    expect(EMAIL_BODY_KEYS).toEqual(taggedKeys("emailBody"));
+  it("includes the saved email settings and tagged body keys in the delivery bundle", () => {
+    expect(EMAIL_SETTINGS).toEqual([
+      CONFIG_KEYS.BUSINESS_EMAIL,
+      CONFIG_KEYS.EMAIL_PROVIDER,
+      CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS,
+      ...taggedKeys("emailBody"),
+    ]);
   });
 
   it("derives generated accessors from setting entries", () => {

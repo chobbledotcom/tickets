@@ -61,3 +61,34 @@ export const doAuthenticatedFormRequest: AuthenticatedFormRequest =
 
 export const doAuthenticatedMultipartFormRequest: AuthenticatedFormRequest =
   doAuthenticatedRequestWith(mockMultipartRequest);
+
+/** Build checkbox form fields ("1") for each truthy boolean flag. */
+export const checkboxFlags = (
+  flags: Record<string, boolean | undefined>,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(flags).flatMap(([key, enabled]) =>
+      enabled ? [[key, "1"]] : [],
+    ),
+  );
+
+/** Read the last record returned by a `getAll` loader (after a form create). */
+export const lastRecordOf =
+  <T>(readAll: () => Promise<T[]>): (() => Promise<T>) =>
+  async () => {
+    const all = await readAll();
+    return all[all.length - 1]!;
+  };
+
+/** Confirm-delete a named admin record through its `/delete` form route. */
+export const deleteNamedRecord = (
+  path: string,
+  name: string,
+  errorContext: string,
+): Promise<void> =>
+  doAuthenticatedFormRequest(
+    path,
+    { confirmIdentifier: name },
+    async () => {},
+    errorContext,
+  );

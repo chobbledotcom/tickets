@@ -1,6 +1,6 @@
 import {
-  getAllAttributesWithOptions,
   listingAttributeOptions,
+  selectableAttributes,
 } from "#db/attributes.ts";
 import { getImagesForItem } from "#db/images.ts";
 import {
@@ -110,7 +110,7 @@ export const loadListingQuestionsPanel: ListingPanelLoader =
  *  listing. */
 export const loadListingAttributesPanel: ListingPanelLoader =
   listingChoicePanelLoader(
-    getAllAttributesWithOptions,
+    selectableAttributes("listing"),
     listingAttributeOptions.getIds,
     (listing, attributes, selectedOptionIds) =>
       ListingAttributesPanel({ attributes, listing, selectedOptionIds }),

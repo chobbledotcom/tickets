@@ -8,7 +8,7 @@
  */
 
 import { tables } from "#db/select/tables.ts";
-import { requestCachedRows } from "#db/table-cache.ts";
+import { requestCachedTable } from "#db/table-cache.ts";
 import type { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 
@@ -17,7 +17,7 @@ export type LogisticsAgentInput = FieldsInput<typeof LOGISTICS_AGENT_FIELDS>;
 
 /** Every logistics agent in id order, cached for the request. The name is
  * decrypted by its codec. */
-export const logisticsAgents = requestCachedRows(
+export const logisticsAgents = requestCachedTable(
   tables.logistics_agents,
-  (rows) => rows.sortedBy("id").everyColumn(),
+  "id",
 );

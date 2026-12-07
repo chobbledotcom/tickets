@@ -159,6 +159,7 @@ export const dependencyName = (source: string): string | null => {
   return scope && name ? `${scope}/${name}` : null;
 };
 
+/* jscpd:ignore-start -- static bundle area path prefix table, not code */
 const APPLICATION_AREAS: ReadonlyArray<readonly [string, string]> = [
   ["/shared/db/migrations", "Database migrations"],
   ["/locales/", "Locales"],
@@ -172,6 +173,7 @@ const APPLICATION_AREAS: ReadonlyArray<readonly [string, string]> = [
   ["/shared/", "Shared domain and runtime"],
   ["/features/", "Other features and routing"],
 ];
+/* jscpd:ignore-end */
 
 export const applicationArea = (source: string): string | null => {
   if (!source.startsWith("../src/")) return null;

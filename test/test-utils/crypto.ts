@@ -34,6 +34,7 @@ export const getMismatchedAppleWalletKey = (): string => MISMATCHED_SIGNING_KEY;
 export const configureAppleWallet = async (): Promise<void> => {
   const { settings } = await import("#db/settings.ts");
   const testCerts = generateTestCerts();
+  /* jscpd:ignore-start -- lazy test-helper imports and wallet settings seed */
   await Promise.all([
     settings.update.appleWallet.passTypeId("pass.com.test.tickets"),
     settings.update.appleWallet.teamId("TESTTEAM01"),
@@ -55,6 +56,7 @@ export const getTestDataKey = async (): Promise<CryptoKey> => {
   const { getSessionCookieName } = await import("#shared/cookies.ts");
   const { unwrapKeyWithToken } = await import("#crypto/keys.ts");
   const { getSession } = await import("#db/sessions.ts");
+  /* jscpd:ignore-end */
   const cookie = await testCookie();
   const sessionMatch = cookie.match(
     new RegExp(`${getSessionCookieName()}=([^;]+)`),
@@ -64,6 +66,7 @@ export const getTestDataKey = async (): Promise<CryptoKey> => {
   return unwrapKeyWithToken(session!.wrappedDataKey!, token);
 };
 
+/* jscpd:ignore-start -- lazy test-helper imports matching role-sessions preamble */
 export const getTestPrivateKey = async (): Promise<CryptoKey> => {
   const { decryptWithKey } = await import("#crypto/encryption.ts");
   const { importPrivateKey } = await import("#crypto/hybrid.ts");
@@ -71,6 +74,7 @@ export const getTestPrivateKey = async (): Promise<CryptoKey> => {
   const { getOwnerDataKey } = await import("#test-utils/owner-key.ts");
 
   const dataKey = await getOwnerDataKey();
+  /* jscpd:ignore-end */
   const wrappedPrivateKey = settings.wrappedPrivateKey;
   if (!wrappedPrivateKey) {
     throw new Error("Test setup failed: no wrapped private key");

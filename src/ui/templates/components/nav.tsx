@@ -10,27 +10,11 @@
  * level follows the top-level row as its own bar.
  */
 
-/** One nav entry. The public site-pages `NavNode` is structurally one of
- * these; the admin nav lifts its link schema into them. */
-export interface LeveledNavNode {
-  /** Highlighted; on desktop the next submenu level nests beneath it. */
-  active: boolean;
-  href: string;
-  label: string;
-  /** false ⇒ render as text, not a link (never a dead link). */
-  live: boolean;
-}
-
-/** One stacked submenu level: one mobile bar / one desktop nesting step. */
-export interface LeveledNavLevel {
-  /** The level's accessible name (the mobile bar's aria-label). */
-  label: string;
-  nodes: readonly LeveledNavNode[];
-}
+import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 
 /** A node as a link — or plain text when its target isn't reachable by the
  * viewer (never render a dead or forbidden link). */
-export const NodeLink = ({ node }: { node: LeveledNavNode }): JSX.Element =>
+export const NodeLink = ({ node }: { node: NavNode }): JSX.Element =>
   node.live ? (
     <a class={node.active ? "active" : undefined} href={node.href}>
       {node.label}
@@ -42,8 +26,8 @@ export const NodeLink = ({ node }: { node: LeveledNavNode }): JSX.Element =>
 /** Flat `<li>` list of nodes. `nested` supplies a node's extra children (the
  * desktop level nesting beneath the active node); omit it for a plain list. */
 export const nodeLis = (
-  nodes: readonly LeveledNavNode[],
-  nested: (node: LeveledNavNode) => JSX.Element | null = () => null,
+  nodes: readonly NavNode[],
+  nested: (node: NavNode) => JSX.Element | null = () => null,
 ): JSX.Element[] =>
   nodes.map((node) => (
     <li>
@@ -60,7 +44,7 @@ const DesktopLevels = ({
   levels,
   depth,
 }: {
-  levels: readonly LeveledNavLevel[];
+  levels: readonly NavLevel[];
   depth: number;
 }): JSX.Element | null =>
   depth >= levels.length ? null : (
@@ -100,10 +84,8 @@ const desktopNavShell = navBar("desktop");
  * left-hand column. */
 export const leveledNav = (opts: {
   label: string;
-  rootLis: (
-    nested: (node: LeveledNavNode) => JSX.Element | null,
-  ) => JSX.Element[];
-  levels: readonly LeveledNavLevel[];
+  rootLis: (nested: (node: NavNode) => JSX.Element | null) => JSX.Element[];
+  levels: readonly NavLevel[];
   id?: string;
 }): JSX.Element => (
   <div class="admin-nav-group">

@@ -207,6 +207,7 @@ const ELEMENT = "[]";
  * `run = (input) => x` and `run(input) { return x }` name the input the same
  * way. An array written as a value takes the element step, the same way the
  * `Array` type does: `config = [{ id: 1 }]` reads `config[0].id`. */
+/* jscpd:ignore-start -- static TypeScript syntax-kind step table, not code */
 const REACHED_THROUGH: ReadonlyMap<ts.SyntaxKind, string> = new Map([
   [ts.SyntaxKind.CallSignature, "()"],
   [ts.SyntaxKind.ConstructSignature, "new ()"],
@@ -218,6 +219,7 @@ const REACHED_THROUGH: ReadonlyMap<ts.SyntaxKind, string> = new Map([
   [ts.SyntaxKind.MappedType, ELEMENT],
   [ts.SyntaxKind.ArrayLiteralExpression, ELEMENT],
 ]);
+/* jscpd:ignore-end */
 
 /** What a constructor's caller supplies an input through. */
 const ENTERS_THROUGH = "new ()";

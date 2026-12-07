@@ -15,7 +15,7 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
 import type { LineItem } from "#shared/line-item.ts";
@@ -81,7 +81,7 @@ const invoiceSummaryRow = (
   return {
     href: adminPath("invoice", { id: invoice.id }),
     labelKey: "entity.invoice",
-    value: `${invoice.id} — ${t(INVOICE_STATUS_LABEL_KEYS[invoice.status])} — ${formatDateLabel(invoice.created.slice(0, 10))}`,
+    value: `${invoice.id} — ${t(INVOICE_STATUS_LABEL_KEYS[invoice.status])} — ${datetimeDayLabel(invoice.created)}`,
   };
 };
 

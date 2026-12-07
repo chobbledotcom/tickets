@@ -19,6 +19,7 @@ export type LineFact = v.InferOutput<typeof lineFieldsSchema>;
 
 /** One batch's fact for the checker: its slot totals and line count after
  *  the batch, whether it commits, and whether it holds only preserves. */
+/* jscpd:ignore-start -- static TLA fact Valibot schemas, not code */
 export const batchFieldsSchema = v.object({
   batch: v.string(),
   commits: v.boolean(),
@@ -28,6 +29,7 @@ export const batchFieldsSchema = v.object({
   slot2AfterTotal: v.number(),
 });
 export type BatchFact = v.InferOutput<typeof batchFieldsSchema>;
+/* jscpd:ignore-end */
 
 export const lineTlaSchema = tlaSchemaOf(lineFieldsSchema);
 export const batchTlaSchema = tlaSchemaOf(batchFieldsSchema);

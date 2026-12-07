@@ -1,21 +1,15 @@
-import { expect } from "@std/expect";
 import { afterEach } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 
+export { expectActivityLogged } from "#test-utils/activity-log.ts";
 export { requirePaymentProviderRecovery } from "#test-utils/settings.ts";
 
 export const advancedPageHtml = async (): Promise<string> =>
   (await adminGet("/admin/settings-advanced")).text();
-
-export const expectActivityLogged = async (text: string): Promise<void> => {
-  const log = await getAllActivityLog();
-  expect(log.some((entry) => entry.message.includes(text))).toBe(true);
-};
 
 export const enableBunnyCdn = (): (() => void) => {
   Deno.env.set("BUNNY_API_KEY", "test-bunny-key");

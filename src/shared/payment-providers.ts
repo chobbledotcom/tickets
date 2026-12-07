@@ -86,6 +86,7 @@ export const PAYMENT_PROVIDERS = {
       live: squareCheckoutOrigins("squareup.com"),
       sandbox: squareCheckoutOrigins("squareupsandbox.com"),
     },
+    /* jscpd:ignore-start -- static payment provider config table */
     credentialKey: CONFIG_KEYS.SQUARE_ACCESS_TOKEN,
     currencies: null,
     label: "Square",
@@ -110,6 +111,7 @@ export const PAYMENT_PROVIDERS = {
       domainChangeFixKey: "settings.domain_warning.stripe",
       signatureHeader: "stripe-signature",
     },
+    /* jscpd:ignore-end */
   },
   sumup: {
     checkoutCompletedEventTypes: ["CHECKOUT_STATUS_CHANGED"],

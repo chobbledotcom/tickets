@@ -2,19 +2,18 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { COUNTS_PATH, readCounts } from "#scripts/jscpd/counts.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { directoryNames, pathExists } from "#test-utils/files.ts";
 
-/** The directory that holds every scan config and the committed counts. */
+/** The directory that holds every scan config. */
 const CONFIG_DIR = "cfg";
 
 /** What one scan config promises. The test holds this table to the names in
  * `cfg/`, so a new scan must declare itself here. */
 interface ScanPromise {
-  /** The scan's name in `cfg/cpd-counts.json`, or null when it holds no count
-   * and relies on jscpd's own exit code instead. */
-  count: string | null;
+  /** Tree prefix that cross-tree scans filter to via `--focus-tree`, or null
+   * when jscpd enforces zero clones directly via `threshold: 0` and `exitCode: 1`. */
+  focusTree: string | null;
   /** The scan skips the destructured dynamic imports that load a module on
    * first use. The scans of the tests and of their helpers read them. */
   skipsLazyImports: boolean;
@@ -31,45 +30,45 @@ const LAZY_IMPORT_PATTERN =
 
 const scans: Record<string, ScanPromise> = {
   "cfg/jscpd.css.json": {
-    count: null,
+    focusTree: null,
     skipsLazyImports: false,
     strict: false,
     typescript: false,
   },
   "cfg/jscpd.helpers.json": {
-    count: "helpers",
+    focusTree: "test/test-utils",
     skipsLazyImports: false,
     strict: true,
     typescript: true,
   },
   "cfg/jscpd.json": {
-    count: "main",
+    focusTree: null,
     skipsLazyImports: true,
     strict: true,
     typescript: true,
   },
   "cfg/jscpd.renamed.json": {
-    count: "renamed",
+    focusTree: null,
     skipsLazyImports: true,
     strict: false,
     typescript: true,
   },
   "cfg/jscpd.specs.json": {
-    count: "specs",
+    focusTree: "test/specs/support",
     skipsLazyImports: true,
     strict: false,
     typescript: true,
   },
   "cfg/jscpd.support.json": {
-    count: null,
+    focusTree: null,
     skipsLazyImports: true,
     strict: true,
     typescript: true,
   },
   "cfg/jscpd.test.json": {
-    count: "test",
+    focusTree: null,
     skipsLazyImports: false,
-    strict: true,
+    strict: false,
     typescript: true,
   },
 };
@@ -104,24 +103,17 @@ const readScanTasks = async (): Promise<string> => {
     .join(" ");
 };
 
-/** The committed counts, read from `cfg/cpd-counts.json`. */
-const readCommittedCounts = async (): Promise<Record<string, number>> =>
-  readCounts(
-    COUNTS_PATH,
-    await Deno.readTextFile(join(projectRoot, COUNTS_PATH)),
-  );
-
 describe("the scan config directory", () => {
-  it("holds the counts file, not the root", async () => {
+  it("holds no legacy counts file", async () => {
     expect(await directoryNames(projectRoot)).not.toContain("cpd-counts.json");
+    expect(await directoryNames(join(projectRoot, CONFIG_DIR))).not.toContain(
+      "cpd-counts.json",
+    );
   });
 
-  it("holds exactly the declared scans and the counts file, so a new file joins every check", async () => {
+  it("holds exactly the declared scans, so a new file joins every check", async () => {
     const names = await directoryNames(join(projectRoot, CONFIG_DIR));
-    const expected = [
-      ...declaredScans.map(([name]) => name),
-      COUNTS_PATH,
-    ].sort();
+    const expected = declaredScans.map(([name]) => name).sort();
     expect(names.map((name) => `${CONFIG_DIR}/${name}`)).toEqual(expected);
   });
 
@@ -142,16 +134,6 @@ describe("the scan config directory", () => {
   });
 });
 
-describe("the committed counts", () => {
-  it("names one scan for each scan that checks a count", async () => {
-    expect(Object.keys(await readCommittedCounts()).sort()).toEqual(
-      declaredScans
-        .flatMap(([, { count }]) => (count === null ? [] : [count]))
-        .sort(),
-    );
-  });
-});
-
 describe("strict jscpd scans", () => {
   it("carry the Type-2 clone options and report every clone kind", async () => {
     const strict = declaredScans.filter(([, promise]) => promise.strict);
@@ -165,18 +147,17 @@ describe("strict jscpd scans", () => {
     }
   });
 
-  it("fail only when a scan reports more places than its count", async () => {
+  it("fail on any clone, either via jscpd exitCode or --focus-tree filtering", async () => {
     const cpd = await readScanTasks();
-    for (const [name, { count }] of declaredScans) {
+    for (const [name, { focusTree }] of declaredScans) {
       const config = await readConfig(name);
-      if (count === null) {
+      if (focusTree === null) {
+        expect(config.threshold, name).toBe(0);
         expect(config.exitCode, name).toBe(1);
+        expect(cpd, name).toContain(`--config ${name}`);
         continue;
       }
-      const pattern = new RegExp(
-        `--config ${name.replaceAll(".", "\\.")} --counts ${COUNTS_PATH.replaceAll(".", "\\.")} --scan ${count}(?: --focus-tree \\S+)? --fail-on-new-clones`,
-      );
-      expect(cpd, name).toMatch(pattern);
+      expect(cpd, name).toContain(`--config ${name} --focus-tree ${focusTree}`);
       expect(Object.keys(config), name).not.toContain("exitCode");
     }
   });

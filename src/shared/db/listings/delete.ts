@@ -1,5 +1,6 @@
 /** Listing deletion and owned-row cleanup. */
 
+import { clearAttributeLinksStatement } from "#db/attributes.ts";
 import { executeBatch, type TxScope } from "#db/client.ts";
 import { clearItemReferencesStatements } from "#db/item-references.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
@@ -21,7 +22,7 @@ export const deleteListing = async (
   const statements: SqlStatement[] = [
     deleteFrom(tables.listing_attendees).where(ofListing),
     deleteFrom(tables.listing_questions).where(ofListing),
-    deleteFrom(tables.listing_attribute_options).where(ofListing),
+    clearAttributeLinksStatement({ id: listingId, kind: "listing" }),
     deleteFrom(tables.listing_parents).where((link) =>
       or(
         equal(link.parentListingId, listingId),

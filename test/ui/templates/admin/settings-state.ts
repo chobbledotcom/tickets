@@ -8,6 +8,8 @@ export const defaultSettingsState = (): SettingsPageState => ({
   businessEmail: "",
   calendarFeedsEnabled: false,
   calendarFeedsGroupBy: "attendees",
+  chobbleCreditInEmails: false,
+  chobbleCreditOnSite: false,
   currency: "GBP",
   dashboardType: "listings",
   embedHosts: "",

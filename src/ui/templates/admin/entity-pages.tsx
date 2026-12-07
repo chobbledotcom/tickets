@@ -19,6 +19,7 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlankingNav, TabLink } from "#shared/entity-pages/core.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
+import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import {
   type AdminPageSpec,
@@ -166,11 +167,7 @@ const ActionsSection = ({
 
 /** The exhaustive kind → renderer table. A new section kind is a compile
  * error here until its arm exists. */
-const SECTION_RENDERERS: {
-  [K in LoadedSection["kind"]]: (
-    section: Extract<LoadedSection, { kind: K }>,
-  ) => JSX.Element | null;
-} = {
+const SECTION_RENDERERS: KindAnswers<LoadedSection, JSX.Element | null> = {
   actions: (section) => ActionsSection({ section }),
   activity: (section) => ActivitySection({ section }),
   custom: (section) => section.html,
@@ -179,7 +176,7 @@ const SECTION_RENDERERS: {
 
 /** Render one loaded section through the exhaustive table. */
 export const renderSection = (section: LoadedSection): JSX.Element | null =>
-  SECTION_RENDERERS[section.kind](section as never);
+  dispatchKind(SECTION_RENDERERS, section.kind, section);
 
 /** The tab strip: plain links, active one marked with aria-current. */
 const TabStrip = ({ tabs }: { tabs: TabLink[] }): JSX.Element => (

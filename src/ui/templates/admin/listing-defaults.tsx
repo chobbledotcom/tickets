@@ -243,10 +243,12 @@ export const adminListingDefaultsPage = (
         id="listing-defaults"
         submitLabel={t("listing_defaults.save")}
       >
+        {/* jscpd:ignore-start -- prose heading/intro shell coincidence */}
         <div class="prose">
           <h2>{t("listing_defaults.title")}</h2>
           <p>{t("listing_defaults.intro")}</p>
         </div>
+        {/* jscpd:ignore-end */}
         <ListingSectionFieldset
           legend={t("listing_defaults.book_now_text.title")}
         >

@@ -6,7 +6,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import {
   INVOICE_STATUS_LABEL_KEYS,
@@ -22,7 +22,7 @@ import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import {
-  formattedColumn,
+  dateLabelColumn,
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
@@ -35,15 +35,12 @@ type InvoiceListRow = {
   status: InvoiceStatus;
 };
 
-const invoiceCreated = (row: InvoiceListRow): string =>
-  formatDateLabel(row.created.slice(0, 10));
-
 const invoiceListTable = defineTable<InvoiceListRow>([
   translatedTableColumn("invoices.column.number", (row) => (
     <a href={adminPath("invoice", { id: row.id })}>{row.id}</a>
   )),
   translatedTableColumn("invoices.column.attendee", (row) => row.attendeeName),
-  formattedColumn("invoices.column.created", invoiceCreated),
+  dateLabelColumn("invoices.column.created", (row) => row.created),
   labelColumn(
     "invoices.column.status",
     INVOICE_STATUS_LABEL_KEYS,
@@ -235,7 +232,7 @@ export const adminInvoicePage = ({
             ...whoRows(invoice.id, attendeeName, attendeeEmail),
             {
               key: t("invoices.column.created"),
-              value: formatDateLabel(invoice.created.slice(0, 10)),
+              value: datetimeDayLabel(invoice.created),
             },
             {
               key: t("invoices.column.status"),

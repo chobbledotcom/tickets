@@ -4,13 +4,15 @@
  * repeating every key.
  */
 
-import { CONFIG_KEYS, EMAIL_BODY_KEYS, SNAPSHOT_KEYS } from "#db/settings.ts";
+import { CONFIG_KEYS, SNAPSHOT_KEYS } from "#db/settings.ts";
+import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 
 /**
  * Extra keys the full public-page nav reads (theme + header are in infra).
  * Rendered by pages built on `publicPage`/`PublicNav` (home, listings, terms,
  * contact, order, ticket forms). Pages on the bare `Layout` need none.
  */
+/* jscpd:ignore-start -- static setting-key bundle lists, not code */
 export const PUBLIC_NAV_SETTINGS: readonly string[] = [
   CONFIG_KEYS.WEBSITE_TITLE,
   CONFIG_KEYS.CONTACT_PAGE_TEXT,
@@ -37,13 +39,6 @@ export const PAYMENT_SETTINGS: readonly string[] = [
   CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY,
   CONFIG_KEYS.SUMUP_API_KEY,
   CONFIG_KEYS.SUMUP_MERCHANT_CODE,
-];
-
-/** Keys the registration/confirmation email pipeline reads. */
-export const EMAIL_SETTINGS: readonly string[] = [
-  CONFIG_KEYS.BUSINESS_EMAIL,
-  CONFIG_KEYS.EMAIL_PROVIDER,
-  ...EMAIL_BODY_KEYS,
 ];
 
 /** Apple Wallet pass generation reads all five cert/identifier keys. */
@@ -104,3 +99,4 @@ export const ADMIN_SETTINGS: readonly string[] = [
   ...SNAPSHOT_KEYS,
   "db_schema_hash",
 ];
+/* jscpd:ignore-end */

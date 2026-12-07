@@ -39,7 +39,7 @@ import {
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import type { KindAnswers } from "#shared/fp-bind.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
@@ -309,7 +309,7 @@ const processSessionAndRedirect = async (
   request: Request,
 ): Promise<Response> => {
   const outcome = await settleSessionById(sessionId);
-  return REDIRECT_ANSWERS[outcome.kind](outcome as never, {
+  return dispatchKind(REDIRECT_ANSWERS, outcome.kind, outcome, {
     request,
     sessionId,
   });

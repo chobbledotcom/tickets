@@ -1,35 +1,24 @@
 /** Direct tests for stopChild, tunnel early-exit diagnostics, and shared tunnel lifecycle. */
 
 import { spawn } from "node:child_process";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { config } from "#e2e/config.ts";
-import { createSharedTunnel, startTunnel, type Tunnel } from "#e2e/tunnel.ts";
+import {
+  createSharedTunnel,
+  startExternalSharedTunnel,
+  startTunnel,
+  type Tunnel,
+} from "#e2e/tunnel.ts";
+import { startTunnelProxy } from "#e2e/tunnel-proxy.ts";
 import { stopChild } from "#e2e/util.ts";
-import { tempFile } from "#test-utils/files.ts";
+import { withFakeHarnessBin } from "./fake-bin.ts";
+import { type LoopbackServer, startLoopbackServer } from "./loopback.ts";
 
 /** Start a minimal loopback server returning a fixed body on /health. */
-const startHealthServer = (
-  body: string,
-): Promise<{ close: () => Promise<void>; port: number }> =>
-  new Promise((resolve, reject) => {
-    const server: Server = createServer((_req, res) => {
-      res.writeHead(200, { "content-type": "text/plain" });
-      res.end(body);
-    });
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address() as AddressInfo;
-      resolve({
-        close: () =>
-          new Promise<void>((done) => {
-            server.close(() => done());
-          }),
-        port: address.port,
-      });
-    });
+const startHealthServer = (body: string): Promise<LoopbackServer> =>
+  startLoopbackServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end(body);
   });
 
 describe("stopChild", () => {
@@ -55,39 +44,36 @@ describe("stopChild", () => {
   });
 });
 
+/** Run one test with a fake cloudflared script and temporary tunnel config. */
+const withFakeCloudflared = (
+  scriptBody: string,
+  options: { attempts: number; timeoutMs: number },
+  run: () => Promise<void>,
+): Promise<void> =>
+  withFakeHarnessBin(
+    "fake-cloudflared-",
+    scriptBody,
+    (binPath) => ({
+      cloudflaredBin: binPath,
+      tunnelAttempts: options.attempts,
+      tunnelTimeoutMs: options.timeoutMs,
+    }),
+    run,
+  );
+
 describe("startTunnel", () => {
   it("aborts immediately on early child exit and reports captured stderr", async () => {
-    using fakeBin = tempFile({ prefix: "fake-cloudflared-" });
-    await Deno.writeTextFile(
-      fakeBin.path,
+    await withFakeCloudflared(
       '#!/bin/sh\necho "ERR failed to request quick Tunnel: 429 Too Many Requests" >&2\nexit 1\n',
+      { attempts: 1, timeoutMs: 30_000 },
+      async () => {
+        const startedAt = Date.now();
+        await expect(startTunnel(12345)).rejects.toThrow(
+          /exited[\s\S]*429 Too Many Requests/,
+        );
+        expect(Date.now() - startedAt).toBeLessThan(5_000);
+      },
     );
-    await Deno.chmod(fakeBin.path, 0o755);
-
-    const prevBin = config.cloudflaredBin;
-    const prevAttempts = config.tunnelAttempts;
-    const prevTimeout = config.tunnelTimeoutMs;
-    // single-assignment-ignore: overrides shared config snapshot for test scope
-    config.cloudflaredBin = fakeBin.path;
-    // single-assignment-ignore: overrides shared config snapshot for test scope
-    config.tunnelAttempts = 1;
-    // single-assignment-ignore: overrides shared config snapshot for test scope
-    config.tunnelTimeoutMs = 30_000;
-
-    try {
-      const startedAt = Date.now();
-      await expect(startTunnel(12345)).rejects.toThrow(
-        /exited[\s\S]*429 Too Many Requests/,
-      );
-      expect(Date.now() - startedAt).toBeLessThan(5_000);
-    } finally {
-      // single-assignment-ignore: restores shared config snapshot after test
-      config.cloudflaredBin = prevBin;
-      // single-assignment-ignore: restores shared config snapshot after test
-      config.tunnelAttempts = prevAttempts;
-      // single-assignment-ignore: restores shared config snapshot after test
-      config.tunnelTimeoutMs = prevTimeout;
-    }
   });
 });
 
@@ -149,5 +135,72 @@ describe("createSharedTunnel", () => {
     await expect(
       createSharedTunnel(() => Promise.reject(new Error("no quick tunnel"))),
     ).rejects.toThrow("no quick tunnel");
+  });
+});
+
+describe("startExternalSharedTunnel", () => {
+  it("binds the configured proxy port, verifies public health, and forwards attached traffic", async () => {
+    const portProbe = await startHealthServer("probe");
+    const chosenPort = portProbe.port;
+    await portProbe.close();
+
+    const backend = await startHealthServer("external-backend");
+    try {
+      const shared = await startExternalSharedTunnel(
+        {
+          host: "127.0.0.1",
+          port: chosenPort,
+          publicBaseUrl: "https://tickets-e2e.chobble.com",
+        },
+        async (publicUrl) => {
+          expect(publicUrl).toBe("https://tickets-e2e.chobble.com");
+          const res = await fetch(`http://127.0.0.1:${chosenPort}/health`);
+          const ok = res.ok;
+          await res.body?.cancel();
+          return ok;
+        },
+      );
+      try {
+        expect(shared.publicBaseUrl()).toBe("https://tickets-e2e.chobble.com");
+        await shared.attach(backend.port);
+        const forwarded = await fetch(`http://127.0.0.1:${chosenPort}/health`);
+        expect(await forwarded.text()).toBe("external-backend");
+        shared.detach();
+      } finally {
+        await shared.stop();
+      }
+    } finally {
+      await backend.close();
+    }
+  });
+
+  it("closes the proxy when the external public URL never becomes healthy", async () => {
+    const portProbe = await startHealthServer("probe");
+    const chosenPort = portProbe.port;
+    await portProbe.close();
+
+    await withFakeCloudflared(
+      "#!/bin/sh\nexit 0\n",
+      { attempts: 1, timeoutMs: 200 },
+      async () => {
+        await expect(
+          startExternalSharedTunnel(
+            {
+              host: "127.0.0.1",
+              port: chosenPort,
+              publicBaseUrl: "https://tickets-e2e.chobble.com",
+            },
+            () => Promise.resolve(false),
+          ),
+        ).rejects.toThrow(
+          /external tunnel https:\/\/tickets-e2e\.chobble\.com did not reach local proxy 127\.0\.0\.1:/,
+        );
+      },
+    );
+
+    // Port must be released after startup failure.
+    const rebound = await startTunnelProxy(chosenPort, "127.0.0.1");
+    expect(rebound.port).toBe(chosenPort);
+    await rebound.close();
   });
 });

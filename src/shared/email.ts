@@ -5,6 +5,7 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
+import { withPromotionFooter } from "#shared/email/footer.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { apiErrorMessage, type FetchResult, fetchText } from "#shared/fetch.ts";
@@ -168,7 +169,7 @@ export const mailgunForm = (config: EmailConfig): FormData => {
   return form;
 };
 
-const mailgunBody = (config: EmailConfig, msg: EmailMessage): FormData => {
+const mailgunBody: EmailProviderFn<FormData> = (config, msg) => {
   const form = mailgunForm(config);
   form.append("to", msg.to);
   form.append("subject", msg.subject);
@@ -341,9 +342,13 @@ const emailDelivery =
   (recover: (error: unknown) => EmailDeliveryResult): EmailDeliveryFn =>
   async (config, msg, signal = null) => {
     const buildRequest = PROVIDERS[config.provider];
+    const message = withPromotionFooter(
+      msg,
+      settingsRead.chobbleCreditInEmails,
+    );
     try {
       const { ok, status, text } = await sendEmailRequest(
-        buildRequest(config, msg),
+        buildRequest(config, message),
         signal,
       );
       if (ok) return { delivered: true, status };

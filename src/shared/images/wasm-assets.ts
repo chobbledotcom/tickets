@@ -4,6 +4,7 @@ type Asset = {
   specifier: string;
 };
 
+/* jscpd:ignore-start -- static WASM codec asset manifest */
 export const ASSETS = [
   {
     exportName: "jpegDec",
@@ -26,6 +27,7 @@ export const ASSETS = [
     specifier: "@jsquash/webp/codec/enc/webp_enc_simd.wasm",
   },
 ] as const satisfies readonly Asset[];
+/* jscpd:ignore-end */
 
 export const readAsset = (asset: Asset): Uint8Array =>
   Deno.readFileSync(new URL(import.meta.resolve(asset.specifier)));

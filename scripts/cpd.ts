@@ -4,35 +4,16 @@
  * jscpd runner that prints actionable guidance when duplication is found.
  *
  * jscpd's own console report tells you *where* the duplication is, but not what
- * to do about it. This wrapper runs jscpd unchanged and forwards every arg, then
- * — only on a non-zero exit — appends a loud reminder of the project's
- * no-new-duplication policy: extract a helper, or curry, and reserve
- * `jscpd:ignore` for unavoidable boilerplate. The configs skip imports.
+ * to do about it. This wrapper runs jscpd, filters cross-tree reports when
+ * `--focus-tree` is given, names the worst duplication family, and fails on
+ * any clone with a reminder of the project's zero-duplication policy.
  *
- * After every scan it also names the worst duplication in the report: the
- * code that appears in the most places, then the one with the most tokens.
- *
- * The wrapper owns the committed counts. `cfg/cpd-counts.json` holds one number
- * for each scan: how many duplicated places the scan reports (see
- * ./jscpd/counts.ts). `--update` writes the number and refuses a rise, and
- * `--fail-on-new-clones` fails the scan when its report holds more places than
- * the committed count.
- *
- * Usage: deno run -A scripts/cpd.ts <jscpd args...>
+ * Usage: deno run -A scripts/cpd.ts --config <file> [--focus-tree <dir>] [jscpd args...]
  */
 
 import { resolve } from "node:path";
 import * as v from "valibot";
 import { projectRoot } from "#scripts/project-root.ts";
-import { writeJsonFile } from "#scripts/read-json.ts";
-import { requireValue } from "#shared/required-value.ts";
-import {
-  placeCount,
-  readCounts,
-  type ScanCounts,
-  updatedCounts,
-  updateSummary,
-} from "./jscpd/counts.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
 import { scanOptions } from "./jscpd/options.ts";
 import {
@@ -77,87 +58,13 @@ const worstLines = describeWorstFamily(
   projectRoot,
 );
 
-/** The committed counts file this scan reads, or undefined when the file is
- * not there. */
-const rememberedCounts = async (): Promise<ScanCounts | undefined> => {
-  const path = requireValue(
-    options.counts,
-    "A cpd scan with a count needs --counts <file>.",
-  );
-  const text = await Deno.readTextFile(resolve(projectRoot, path)).catch(
-    (error) => {
-      if (error instanceof Deno.errors.NotFound) return;
-      throw error;
-    },
-  );
-  return text === undefined ? undefined : readCounts(path, text);
-};
+console.error(yellow(worstLines.join("\n")));
 
-/** Writes the current count, or returns the failure text for a check run. */
-const outcome = async (): Promise<string | undefined> => {
-  if (!options.update && !options.check) {
-    console.error(yellow(worstLines.join("\n")));
-    return;
-  }
-  const named = requireValue(
-    options.counts,
-    "A cpd scan with a count needs --counts <file>.",
-  );
-  const scan = requireValue(
-    options.scan,
-    "A cpd scan with a count needs --scan <name>.",
-  );
-  const counts = await rememberedCounts();
-  const before = counts === undefined ? undefined : counts[scan];
-  const count = placeCount(pairs);
-  if (options.update) {
-    if (before !== undefined && count > before) {
-      throw new Error(
-        `The ${scan} scan reports ${count} place(s), above the committed ` +
-          `count ${before} in ${named}. Merge the duplicated code. ` +
-          "Do not raise the count.",
-      );
-    }
-    await writeJsonFile(
-      resolve(projectRoot, named),
-      updatedCounts(counts ?? {}, scan, count),
-    );
-    console.error(yellow(updateSummary(named, scan, count, before)));
-    console.error(yellow(worstLines.join("\n")));
-    return;
-  }
-  if (before === undefined) {
-    throw new Error(
-      counts === undefined
-        ? `The cpd counts file ${named} does not exist. ` +
-            "Run deno task cpd:update to write it."
-        : `The cpd counts file ${named} holds no count for the ${scan} scan. ` +
-            "Run deno task cpd:update to add it.",
-    );
-  }
-  if (count <= before) {
-    console.error(yellow(worstLines.join("\n")));
-    return;
-  }
-  return [
-    `${named}: the ${scan} scan reports ${count} place(s).`,
-    `The committed count is ${before}.`,
-    ...worstLines,
-  ].join("\n");
-};
+const failed = code !== 0 || pairs.length > 0;
 
-const failure = await outcome();
-
-if (failure !== undefined) {
+if (failed) {
   console.error(`
-${bold(red("━━━ jscpd: the scan reports more duplicated places than its count ━━━"))}
-
-${failure}`);
-}
-
-if (code !== 0 || failure !== undefined) {
-  console.error(`
-${bold(red("━━━ jscpd: duplicated code found — no new duplication is allowed ━━━"))}
+${bold(red("━━━ jscpd: duplicated code found — no duplication is allowed ━━━"))}
 
 Do NOT reach for ${bold("/* jscpd:ignore */")} to silence this. Fix the duplication:
 
@@ -187,4 +94,4 @@ Do NOT reach for ${bold("/* jscpd:ignore */")} to silence this. Fix the duplicat
 `);
 }
 
-Deno.exit(code !== 0 ? code : failure !== undefined ? 1 : 0);
+Deno.exit(code !== 0 ? code : failed ? 1 : 0);

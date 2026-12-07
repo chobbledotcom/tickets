@@ -89,6 +89,7 @@ export const validVatAssessment = (value: TaxAssessment): boolean => {
   );
 };
 
+/* jscpd:ignore-start -- static TLA record field type table, not code */
 const fields = {
   ...moveFields,
   accepted: "Bool",
@@ -105,6 +106,7 @@ const fields = {
 export type VatAttempt = TlaFact<typeof fields> & {
   readonly sampleTag: string;
 };
+/* jscpd:ignore-end */
 
 /** The charges an accepted event leaves: the charge event sets the first
  * one, the charge_add event adds one at the end, and other events keep them. */

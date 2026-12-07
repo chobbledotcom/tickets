@@ -245,14 +245,21 @@ const PublishedChildSchema = v.intersect([
  * quantity is how many of that listing one bundle includes, so it is never
  * zero, and the slug has to be one a caller can actually ask for.
  */
+const uniqueBySlugList = <T extends v.GenericSchema<unknown, { slug: string }>>(
+  item: T,
+) => v.optional(v.pipe(v.array(item), v.nonEmpty(), v.check(oneEntryPerSlug)));
+
+const uniqueByField = <T>(
+  item: v.GenericSchema<unknown, T>,
+  key: (value: T) => unknown,
+) =>
+  v.pipe(
+    v.array(item),
+    v.check((items) => new Set(items.map(key)).size === items.length),
+  );
+
 const PackageMemberSchema = v.strictObject({
-  children: v.optional(
-    v.pipe(
-      v.array(PublishedChildSchema),
-      v.nonEmpty(),
-      v.check(oneEntryPerSlug),
-    ),
-  ),
+  children: uniqueBySlugList(PublishedChildSchema),
   name: NonEmpty,
   quantity: AtLeastOne,
   slug: Slug,
@@ -276,13 +283,7 @@ const packageBundleEntries = {
   // An empty list is the real "name and email only" setting.
   fields: MergedContactFields,
   maxPurchasable: AtLeastOne,
-  members: v.optional(
-    v.pipe(
-      v.array(PackageMemberSchema),
-      v.nonEmpty(),
-      v.check(oneEntryPerSlug),
-    ),
-  ),
+  members: uniqueBySlugList(PackageMemberSchema),
   // The members' minimums' whole-bundle floor: with `maxPurchasable` it is
   // the whole valid range, so a caller never posts a count the fold refuses.
   minimum: AtLeastOne,
@@ -305,14 +306,9 @@ export const PackageResponseSchema = v.union([
     ...packageBundleEntries,
     // An empty list is the endpoint's way of saying no length can be booked
     // right now, so it is a real answer rather than a missing one.
-    dayCounts: v.pipe(
-      v.array(v.strictObject({ days: BookableDays, priceMinor: Price })),
-      // The endpoint prices each length once, so two prices for one length
-      // would leave a caller unable to say what that length costs.
-      v.check(
-        (counts) =>
-          new Set(counts.map(({ days }) => days)).size === counts.length,
-      ),
+    dayCounts: uniqueByField(
+      v.strictObject({ days: BookableDays, priceMinor: Price }),
+      ({ days }) => days,
     ),
   }),
 ]);
@@ -388,14 +384,9 @@ export const AdminGroupSchema = v.union([
   v.strictObject({
     ...groupEntries,
     is_package: v.literal(true),
-    package_members: v.pipe(
-      v.array(AdminPackageMemberSchema),
-      // One row per listing per group, so a member cannot appear twice.
-      v.check(
-        (members) =>
-          new Set(members.map(({ listing_id }) => listing_id)).size ===
-          members.length,
-      ),
+    package_members: uniqueByField(
+      AdminPackageMemberSchema,
+      ({ listing_id }) => listing_id,
     ),
   }),
 ]);

@@ -11,14 +11,13 @@
  */
 
 import { makeCounter } from "#shared/counter.ts";
-import { getEnv } from "#shared/env.ts";
+import { envFlag } from "#shared/env.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { createBooleanScope } from "#shared/request-scoped.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 
 /** True when the site-build surface answers without network. */
-export const siteBuildDryRunEnabled = (): boolean =>
-  getEnv("SITE_BUILD_DRY_RUN") === "true";
+export const siteBuildDryRunEnabled = envFlag("SITE_BUILD_DRY_RUN");
 
 /** The synthetic release asset the dry run's own release lookup hands back —
  * the one asset URL the update side also keeps canned. */

@@ -13,7 +13,7 @@ import {
   getQuestionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
-import { flatText } from "#shared/flat-text.ts";
+import { flatField, flatText } from "#shared/flat-text.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
@@ -21,20 +21,24 @@ import {
   recordDeletePage,
   rowDeletePage,
 } from "#templates/admin/delete-page.tsx";
-import { answerPath } from "#templates/admin/question-detail.tsx";
-import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   CheckboxForm,
   IdCheckboxLabel,
 } from "#templates/components/aggregate-sections.tsx";
-import { linkCell } from "#templates/components/link-cell.tsx";
-import { reorderableListPage } from "#templates/components/reorder-list.tsx";
+import {
+  parentCountColumns,
+  reorderableListPage,
+} from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession, NamedRecord } from "#types";
 import {
   type ListingPanelProps,
   listingChoicePanel,
 } from "./listing-panel-frame.tsx";
+
+/** A question's text on one line: the name its pages show. */
+const questionName: (question: QuestionWithAnswers) => string =
+  flatField("text");
 
 /** Listings cell for a question row: a count whose title attribute spells out
  * the assigned listing names (comma + space separated), or "All" when the
@@ -77,19 +81,13 @@ export const adminQuestionsPage = (
     addFormHtml: getQuestionTextForm().render(),
     addLabel: t("questions.add_submit"),
     columns: [
-      {
-        cell: linkCell(
-          (question: QuestionWithAnswers) =>
-            adminPath("question", { id: question.id }),
-          (question: QuestionWithAnswers) => flatText(question.text),
-        ),
-        header: t("questions.question_column"),
-      },
-      {
-        cell: (question) => question.answers.length,
-        class: "quantity",
-        header: t("questions.answers_column"),
-      },
+      ...parentCountColumns({
+        childCount: (question) => question.answers.length,
+        childHeader: t("questions.answers_column"),
+        detailHref: (question) => adminPath("question", { id: question.id }),
+        label: questionName,
+        labelHeader: t("questions.question_column"),
+      }),
       {
         cell: (question) =>
           questionListingsFor(listingNames, totalListings)(question).count,
@@ -111,6 +109,19 @@ export const adminQuestionsPage = (
     title: t("questions.title"),
   });
 
+const renderAnswerEditPage = childEditPage({
+  backLabel: "questions.edit_answer.back_to_question",
+  context: (question: QuestionWithAnswers) =>
+    t("questions.edit_answer.question_context", {
+      text: questionName(question),
+    }),
+  deleteLabel: "questions.answer.delete.submit",
+  form: answerTextForm,
+  list: ORDERED_LISTS.answer,
+  prefix: "questions.edit_answer",
+  route: "questions",
+});
+
 /** Answer edit page: a back link to the question, the editable answer text, the
  * editable selection total (with drift warning + recalculate flow), the price
  * modifier this answer triggers, and the delete action. Ordering still lives on
@@ -124,74 +135,56 @@ export const adminAnswerEditPage = (
   modifiers: NamedRecord[],
   modifierId: number | null,
 ): string =>
-  childEditPage({
-    backHref: adminPath("question", { id: question.id }),
-    backLabel: t("questions.edit_answer.back_to_question"),
-    context: t("questions.edit_answer.question_context", {
-      text: flatText(question.text),
-    }),
-    formAction: answerPath("answerEdit", question.id, answer.id),
-    heading: t("questions.edit_answer.heading"),
-    route: "questions",
-    title: t("questions.edit_answer.title"),
-  })(
-    session,
-    error,
-    <>
-      <Raw html={answerTextForm.render({ text: answer.text })} />
-      <label>
-        {t("questions.edit_answer.modifier_label")}
-        <SelectField
-          id="modifier_id"
-          name="modifierId"
-          options={[
-            { label: t("questions.edit_answer.modifier_none"), value: "" },
-            ...modifiers.map((m) => ({ label: m.name, value: String(m.id) })),
-          ]}
-          value={modifierId === null ? "" : String(modifierId)}
+  renderAnswerEditPage(question, answer, session, error, {
+    extraFields: (
+      <>
+        <label>
+          {t("questions.edit_answer.modifier_label")}
+          <SelectField
+            id="modifier_id"
+            name="modifierId"
+            options={[
+              { label: t("questions.edit_answer.modifier_none"), value: "" },
+              ...modifiers.map((m) => ({ label: m.name, value: String(m.id) })),
+            ]}
+            value={modifierId === null ? "" : String(modifierId)}
+          />
+          <small>{t("questions.edit_answer.modifier_hint")}</small>
+        </label>
+        <label>
+          <input
+            checked={answer.active || undefined}
+            name="active"
+            type="checkbox"
+            value="on"
+          />{" "}
+          Active
+          <small>
+            Deactivate to hide this answer on the booking form. Attendees who
+            already chose it keep it, and it still shows on their edit page.
+          </small>
+        </label>
+        <RunningTotalsSection
+          owner="answer"
+          record={{ answer, question }}
+          snapshot={aggregateRecalculation}
+          values={{
+            timesSelected: aggregateRecalculation.timesSelected.current,
+          }}
         />
-        <small>{t("questions.edit_answer.modifier_hint")}</small>
-      </label>
-      <label>
-        <input
-          checked={answer.active || undefined}
-          name="active"
-          type="checkbox"
-          value="on"
-        />{" "}
-        Active
-        <small>
-          Deactivate to hide this answer on the booking form. Attendees who
-          already chose it keep it, and it still shows on their edit page.
-        </small>
-      </label>
-      <RunningTotalsSection
-        owner="answer"
-        record={{ answer, question }}
-        snapshot={aggregateRecalculation}
-        values={{ timesSelected: aggregateRecalculation.timesSelected.current }}
-      />
-      <SubmitButton icon="save">{t("questions.edit_answer.save")}</SubmitButton>
-    </>,
-    <p>
-      <a
-        class="danger"
-        href={answerPath("answerDelete", question.id, answer.id)}
-      >
-        {t("questions.answer.delete.submit")}
-      </a>
-    </p>,
-  );
+      </>
+    ),
+  });
 
 /** Question delete confirmation page */
 export const adminQuestionDeletePage = recordDeletePage("questionDelete", {
-  name: (question: QuestionWithAnswers) => flatText(question.text),
+  name: questionName,
 });
 
 /** Answer delete confirmation page */
 export const adminAnswerDeletePage = rowDeletePage(
   "answerDelete",
-  (question: QuestionWithAnswers) => flatText(question.text),
+  questionName,
 );
 
 /**

@@ -10,6 +10,7 @@
  */
 
 /** [what the owner types, the message key describing it]. */
+/* jscpd:ignore-start -- static template variable reference table, not code */
 export const TEMPLATE_VARIABLES: [code: string, key: string][] = [
   ["{{ listing_names }}", "listing_names"],
   ["{{ ticket_url }}", "ticket_url"],
@@ -46,6 +47,7 @@ export const TEMPLATE_VARIABLES: [code: string, key: string][] = [
   ["{{ answer.text }}", "answer_text"],
   ['{{ 2 | pluralize: "ticket", "tickets" }}', "pluralize"],
 ];
+/* jscpd:ignore-end */
 
 /** A worked loop over `entries`: one line per booked listing, printing its
  * name, quantity, dates, and price. */

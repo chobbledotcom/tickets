@@ -117,6 +117,7 @@ export const readConfig = (lookup: EnvLookup): HarnessConfig => {
      */
     chromiumExecutable: env.text("CHROMIUM_EXECUTABLE"),
     /** cloudflared binary used for the public webhook/return-URL tunnel. */
+    /* jscpd:ignore-start -- declarative e2e harness env configuration map */
     cloudflaredBin: env.text("CLOUDFLARED_BIN") ?? "cloudflared",
 
     /** 32-byte base64 key. Defaults to the repo's well-known test key. */
@@ -176,10 +177,31 @@ export const readConfig = (lookup: EnvLookup): HarnessConfig => {
      */
     unitPrice: env.num("E2E_UNIT_PRICE", 137),
   };
+  /* jscpd:ignore-end */
 };
 
 /** The config snapshot for this process, read once at module load. */
 export const config = readConfig(processEnv);
+
+/** External reverse-proxy tunnel settings (for example Caddy over Tailscale). */
+export interface ExternalTunnelConfig {
+  host: string;
+  port: number;
+  publicBaseUrl: string;
+}
+
+/** Read external proxy config when `E2E_PUBLIC_URL` is set, or null for quick tunnels. */
+export const externalTunnelConfig = (
+  lookup: EnvLookup = processEnv,
+): ExternalTunnelConfig | null => {
+  const rawUrl = envValue(lookup, "E2E_PUBLIC_URL");
+  if (!rawUrl) return null;
+  return {
+    host: envValue(lookup, "E2E_PROXY_HOST") ?? "0.0.0.0",
+    port: envNum(envValue(lookup, "E2E_PROXY_PORT"), 18_787),
+    publicBaseUrl: rawUrl.replace(/\/+$/, ""),
+  };
+};
 
 /** Whether a public tunnel is required for the given target. */
 export const needsTunnel = (
@@ -227,26 +249,35 @@ export const providerSecrets = (
     }
     return { secretKey: key };
   }
-  if (provider === "square") {
-    const token = envValue(processEnv, "SQUARE_ACCESS_TOKEN");
-    const locationId = envValue(processEnv, "SQUARE_LOCATION_ID");
-    if (!token || !locationId) {
+  const requireEnvPair = (
+    firstKey: string,
+    secondKey: string,
+    label: string,
+  ): [string, string] => {
+    const first = envValue(processEnv, firstKey);
+    const second = envValue(processEnv, secondKey);
+    if (!first || !second) {
       throw new Error(
-        "SQUARE_ACCESS_TOKEN/SQUARE_LOCATION_ID not set — the Square sandbox target cannot run. " +
+        `${firstKey}/${secondKey} not set — the ${label} sandbox target cannot run. ` +
           "Configure the repository secrets; missing provider coverage fails the nightly contract.",
       );
     }
+    return [first, second];
+  };
+  if (provider === "square") {
+    const [token, locationId] = requireEnvPair(
+      "SQUARE_ACCESS_TOKEN",
+      "SQUARE_LOCATION_ID",
+      "Square",
+    );
     // The harness always drives the sandbox API base: there is no production
     // mode knob to leave enabled by mistake.
     return { locationId, token };
   }
-  const apiKey = envValue(processEnv, "SUMUP_API_KEY");
-  const merchantCode = envValue(processEnv, "SUMUP_MERCHANT_CODE");
-  if (!apiKey || !merchantCode) {
-    throw new Error(
-      "SUMUP_API_KEY/SUMUP_MERCHANT_CODE not set — the SumUp sandbox target cannot run. " +
-        "Configure the repository secrets; missing provider coverage fails the nightly contract.",
-    );
-  }
+  const [apiKey, merchantCode] = requireEnvPair(
+    "SUMUP_API_KEY",
+    "SUMUP_MERCHANT_CODE",
+    "SumUp",
+  );
   return { apiKey, merchantCode };
 };

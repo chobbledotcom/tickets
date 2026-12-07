@@ -10,8 +10,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import type { BlindIndex } from "#crypto/sealed.ts";
-import { unclaimedIndexCondition } from "#db/blind-index-writes.ts";
+import { unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   executeBatch,
   resultRows,
@@ -62,16 +61,7 @@ const summaryColumns = columnsNamed([
   "snippet",
 ]);
 
-const unclaimedNewsSlugCondition = (
-  slugIndex: BlindIndex,
-  excludeId?: number,
-) =>
-  unclaimedIndexCondition("slug_index", slugIndex, [
-    {
-      ...(excludeId === undefined ? {} : { excludeId }),
-      table: "news_posts",
-    },
-  ]);
+const unclaimedNewsSlugCondition = unclaimedInTable("slug_index", "news_posts");
 
 /** The permalink base for a post: its created date (yyyy-MM-dd) and name,
  * sluggified — e.g. `2026-07-06-big-launch`. Two same-day posts with the same

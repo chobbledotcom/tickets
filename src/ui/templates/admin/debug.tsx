@@ -158,6 +158,7 @@ type DebugSectionSpec = {
  *  One loop in {@link adminDebugPage} renders them all through
  *  {@link ProseArticle}; only the limits and prune tables (which need their
  *  own column headers) live outside this list. */
+/* jscpd:ignore-start -- declarative debug page section table, not code */
 const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
   {
     rows: ({ build }) => [
@@ -347,6 +348,7 @@ const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
     titleKey: "debug.section.database_domain",
   },
 ];
+/* jscpd:ignore-end */
 
 const LimitValueCell = ({
   limit,

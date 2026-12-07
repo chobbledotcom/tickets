@@ -39,15 +39,16 @@ export const parseNameFilter = (spec: string): ((name: string) => boolean) => {
 };
 
 /** The `@std/testing/bdd` surface this module wraps. */
-export interface BddFunctions {
-  afterAll: typeof import("jsr:@std/testing/bdd").afterAll;
-  afterEach: typeof import("jsr:@std/testing/bdd").afterEach;
-  beforeAll: typeof import("jsr:@std/testing/bdd").beforeAll;
-  beforeEach: typeof import("jsr:@std/testing/bdd").beforeEach;
-  describe: typeof import("jsr:@std/testing/bdd").describe;
-  it: typeof import("jsr:@std/testing/bdd").it;
-  test: typeof import("jsr:@std/testing/bdd").test;
-}
+export type BddFunctions = Pick<
+  typeof import("jsr:@std/testing/bdd"),
+  | "afterAll"
+  | "afterEach"
+  | "beforeAll"
+  | "beforeEach"
+  | "describe"
+  | "it"
+  | "test"
+>;
 
 type HookFn = BddFunctions["beforeAll"];
 
@@ -290,6 +291,7 @@ export const createTestNameFilter = (
   itWrapper.ignore = bdd.it.ignore;
   itWrapper.skip = bdd.it.skip;
 
+  /* jscpd:ignore-start -- BDD wrapper record matching unrelated object literals */
   return {
     afterAll: hookWrapper(bdd.afterAll),
     afterEach: hookWrapper(bdd.afterEach),
@@ -299,4 +301,5 @@ export const createTestNameFilter = (
     it: itWrapper,
     test: itWrapper as BddFunctions["test"],
   };
+  /* jscpd:ignore-end */
 };

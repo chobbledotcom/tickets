@@ -50,43 +50,49 @@ import { initSortable } from "./admin/sortable.ts";
 import { initTicketQuantityRequired } from "./admin/ticket-quantity-required.ts";
 import { forEachMatch } from "./dom.ts";
 
-initSelectOnClick();
-initShareButtons();
-initNavSelect();
-initAvailabilityChecker();
-initAttendeeDates();
-initAttendeeTotal();
-initMultiBookingBuilder();
-initFillDefaultTemplate();
-initClosesAtAutofill();
-initIframeScrollIntoView();
-initCheckoutPopup();
-initPaymentResultNotifier();
-initPaymentTestButtons();
-initQrRefresh();
-initRunningTotal();
-initCharCounters();
-initAdminModalShell();
-initAttendeeCheckins();
-initGuideVideoLinks();
-initMarkdownPreview();
-// After the preview module so the injected editor's toggle can join the
-// preview's footer strip once its bundle loads.
-initMarkdownEditorLoader();
-initLogisticsMapLoader();
-initFormSubmitDisable();
-initNavigationLoading();
-initLogoutDataClear();
-initQuestionVisibility();
-initChildRequired();
-initChildCompat();
-initOrderGallery();
-initListingImages();
-initDuplicatePreview();
-initDurationWarning();
-initPairedControls();
-initTicketQuantityRequired();
-forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-initSchemaAtlas();
-initImageLibrary();
-initSortable();
+/* jscpd:ignore-start -- static admin client initializer list, not code */
+const ADMIN_INITS: readonly (() => void)[] = [
+  initSelectOnClick,
+  initShareButtons,
+  initNavSelect,
+  initAvailabilityChecker,
+  initAttendeeDates,
+  initAttendeeTotal,
+  initMultiBookingBuilder,
+  initFillDefaultTemplate,
+  initClosesAtAutofill,
+  initIframeScrollIntoView,
+  initCheckoutPopup,
+  initPaymentResultNotifier,
+  initPaymentTestButtons,
+  initQrRefresh,
+  initRunningTotal,
+  initCharCounters,
+  initAdminModalShell,
+  initAttendeeCheckins,
+  initGuideVideoLinks,
+  initMarkdownPreview,
+  // After the preview module so the injected editor's toggle can join the
+  // preview's footer strip once its bundle loads.
+  initMarkdownEditorLoader,
+  initLogisticsMapLoader,
+  initFormSubmitDisable,
+  initNavigationLoading,
+  initLogoutDataClear,
+  initQuestionVisibility,
+  initChildRequired,
+  initChildCompat,
+  initOrderGallery,
+  initListingImages,
+  initDuplicatePreview,
+  initDurationWarning,
+  initPairedControls,
+  initTicketQuantityRequired,
+  () => forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel),
+  initSchemaAtlas,
+  initImageLibrary,
+  initSortable,
+];
+/* jscpd:ignore-end */
+
+for (const init of ADMIN_INITS) init();

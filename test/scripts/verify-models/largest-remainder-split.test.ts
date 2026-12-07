@@ -123,34 +123,40 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  it("carries each part's proportional floor and cap", () => {
-    const { partFacts } = splitFacts();
-    for (const part of partFacts) {
+  const forEachPartSample = (
+    check: (
+      part: ReturnType<typeof splitFacts>["partFacts"][number],
+      sample: ReturnType<typeof caseByTag>,
+      runs: boolean,
+    ) => void,
+  ) => {
+    for (const part of splitFacts().partFacts) {
       const sample = caseByTag(part.caseTag);
-      const runs = sample.amount > 0 && sum(sample.weights) > 0;
+      check(part, sample, sample.amount > 0 && sum(sample.weights) > 0);
+    }
+  };
+
+  it("carries each part's proportional floor and cap", () => {
+    forEachPartSample((part, sample, runs) => {
       const weight = sample.weights[part.partIndex - 1]!;
       const expectedFloor = runs
         ? Math.floor((sample.amount * weight) / sum(sample.weights))
         : 0;
       expect(part.floor).toBe(expectedFloor);
       expect(part.cap).toBe(sample.caps?.[part.partIndex - 1] ?? 0);
-    }
+    });
   });
 
   it("marks eligibility with the case's own guard", () => {
-    const { partFacts } = splitFacts();
-    for (const part of partFacts) {
-      const sample = caseByTag(part.caseTag);
-      const runs = sample.amount > 0 && sum(sample.weights) > 0;
+    forEachPartSample((part, sample, runs) => {
       if (!runs) {
         // A case that runs no split awards nothing.
         expect(part.eligible).toBe(false);
-        continue;
+        return;
       }
-      const floor = part.floor;
       const guarded = sample.options?.canReceive ?? (() => true);
-      expect(part.eligible).toBe(guarded(part.partIndex - 1, floor));
-    }
+      expect(part.eligible).toBe(guarded(part.partIndex - 1, part.floor));
+    });
   });
 
   it("the guard leaves room for every owed unit", () => {

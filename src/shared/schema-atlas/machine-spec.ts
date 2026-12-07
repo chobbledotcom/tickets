@@ -35,16 +35,17 @@ export const machineRep = <State>(
  * refusing a word the machine does not have. A row carrying an unknown word
  * is a database this code cannot reason about, so it is raised where it is
  * read rather than carried inward. */
-export const parseMachineState = <State extends string>(
-  schema: v.GenericSchema<unknown, State>,
-  word: string,
-  table: string,
-): State => {
-  if (!v.is(schema, word)) {
-    throw new Error(`A ${table} row holds unknown state ${word}`);
-  }
-  return v.parse(schema, word);
-};
+export const parseMachineState =
+  <State extends string>(
+    schema: v.GenericSchema<unknown, State>,
+    table: string,
+  ) =>
+  (word: string): State => {
+    if (!v.is(schema, word)) {
+      throw new Error(`A ${table} row holds unknown state ${word}`);
+    }
+    return v.parse(schema, word);
+  };
 /** One map node: its stored shapes, and — when no owner or system event can
  * move it toward the terminal — the declared reason it is allowed to wait. */
 export type MachineNode<State, NodeId extends string> = {
@@ -171,6 +172,19 @@ export const moveOrRefuse = <NodeId extends string, EventId extends string>(
   }
   return to;
 };
+
+/** The move of one table of moves. It throws for a cell that the table
+ * leaves out, and the refusal names `what`. The reader comes from a function,
+ * so a module can declare the move above its table. */
+/* jscpd:ignore-start -- generic signature matches moveOrRefuse above */
+export const refusingMove =
+  <NodeId extends string, EventId extends string>(
+    reader: () => MachineMovesReader<NodeId, EventId>,
+    what: string,
+  ) =>
+  (from: NodeId, event: EventId): NodeId =>
+    moveOrRefuse(reader(), from, event, `A ${from} ${what} refuses ${event}`);
+/* jscpd:ignore-end */
 
 /** The ids of every node a rule holds for, in declaration order — the one
  * reading of the node list every derived list shares, so none of them can

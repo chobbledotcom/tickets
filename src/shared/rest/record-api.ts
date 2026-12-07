@@ -20,11 +20,13 @@ import {
   adminApiServes,
 } from "#shared/admin-api-resources.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type {
   CrudApiHandlers,
   CrudChildHandlers,
   CrudSideEffect,
   HydratedRows,
+  ParentRowResponder,
   SideEffectCall,
   WriteBody,
   WriteMapper,
@@ -385,18 +387,33 @@ export const recordApi = <
     return jsonResponse({ status: "ok" });
   }, deletePolicy);
 
+  const respondWithParent: ParentRowResponder = async (
+    id,
+    session,
+    status = 200,
+  ) =>
+    respondWithRow(
+      requireValue(
+        await record.loadAfterWrite(id),
+        `${singular} ${id} was not found after its write`,
+      ),
+      status,
+      session,
+    );
+
   const declaredRoutes = (): Record<string, RouteHandlerFn> => {
     const routes: Record<string, RouteHandlerFn> = {};
     const children = declaredRecords<NonNullable<Entry["children"]>>(
       entry.children,
     );
     for (const [childKey, child] of children) {
+      const source = config.childHandlers![childKey];
       addChildRoutes(
         routes,
         name,
         paramName,
         child,
-        config.childHandlers![childKey],
+        typeof source === "function" ? source(respondWithParent) : source,
       );
     }
     const customRoutes = declaredRecords<NonNullable<Entry["custom"]>>(

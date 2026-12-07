@@ -2,8 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { scanOptions } from "#scripts/jscpd/options.ts";
 
-const COUNTS = "cfg/cpd-counts.json";
-
 describe("scanOptions", () => {
   it("forwards every other argument to jscpd and reads the config", () => {
     expect(
@@ -24,12 +22,8 @@ describe("scanOptions", () => {
         "--output",
         ".jscpd-report",
       ],
-      check: false,
       config: "cfg/jscpd.json",
-      counts: undefined,
       focusTree: undefined,
-      scan: undefined,
-      update: false,
     });
   });
 
@@ -40,75 +34,30 @@ describe("scanOptions", () => {
     ]);
   });
 
-  it("reads and drops the counts file and the scan name in either form", () => {
+  it("reads and drops --focus-tree in either form", () => {
     expect(
       scanOptions([
         "--config",
-        "cfg/jscpd.json",
-        "--counts",
-        COUNTS,
-        "--scan",
-        "main",
+        "cfg/jscpd.helpers.json",
+        "--focus-tree",
+        "test/test-utils",
       ]),
-    ).toMatchObject({
-      args: ["--config", "cfg/jscpd.json"],
-      counts: COUNTS,
-      scan: "main",
+    ).toEqual({
+      args: ["--config", "cfg/jscpd.helpers.json"],
+      config: "cfg/jscpd.helpers.json",
+      focusTree: "test/test-utils",
     });
     expect(
       scanOptions([
+        "--focus-tree=test/specs/support",
         "--config",
-        "cfg/jscpd.json",
-        `--counts=${COUNTS}`,
-        "--scan=main",
+        "cfg/jscpd.specs.json",
       ]),
-    ).toMatchObject({
-      args: ["--config", "cfg/jscpd.json"],
-      counts: COUNTS,
-      scan: "main",
+    ).toEqual({
+      args: ["--config", "cfg/jscpd.specs.json"],
+      config: "cfg/jscpd.specs.json",
+      focusTree: "test/specs/support",
     });
-  });
-
-  it("keeps the values of the wrapper flags out of the jscpd arguments", () => {
-    expect(
-      scanOptions([
-        "--counts",
-        COUNTS,
-        "--scan",
-        "main",
-        "--config",
-        "cfg/jscpd.json",
-      ]).args,
-    ).toEqual(["--config", "cfg/jscpd.json"]);
-  });
-
-  it("checks against the count on --fail-on-new-clones", () => {
-    expect(
-      scanOptions([
-        "--config",
-        "cfg/jscpd.json",
-        "--counts",
-        COUNTS,
-        "--scan",
-        "main",
-        "--fail-on-new-clones",
-      ]),
-    ).toMatchObject({ args: ["--config", "cfg/jscpd.json"], check: true });
-  });
-
-  it("updates without checking when both --update and the check are given", () => {
-    expect(
-      scanOptions([
-        "--config",
-        "cfg/jscpd.json",
-        "--counts",
-        COUNTS,
-        "--scan",
-        "main",
-        "--update",
-        "--fail-on-new-clones",
-      ]),
-    ).toMatchObject({ check: false, update: true });
   });
 
   it("refuses a scan with no config", () => {
@@ -120,46 +69,22 @@ describe("scanOptions", () => {
   it("refuses every flag that names no value", () => {
     const refusals: [args: string[], message: string][] = [
       [["--config"], "--config needs a path."],
-      [["--config", "--update"], "--config needs a path."],
-      [["--config", "jscpd.json", "--counts"], "--counts needs a path."],
-      [["--config", "jscpd.json", "--counts="], "--counts needs a path."],
+      [["--config", "--focus-tree"], "--config needs a path."],
       [
-        ["--config", "jscpd.json", "--counts", "--scan", "main"],
-        "--counts needs a path.",
+        ["--config", "jscpd.json", "--focus-tree"],
+        "--focus-tree needs a path.",
       ],
-      [["--config", "jscpd.json", "--scan"], "--scan needs a name."],
-      [["--config", "jscpd.json", "--scan="], "--scan needs a name."],
       [
-        ["--config", "jscpd.json", "--scan", "--update"],
-        "--scan needs a name.",
+        ["--config", "jscpd.json", "--focus-tree="],
+        "--focus-tree needs a path.",
+      ],
+      [
+        ["--config", "jscpd.json", "--focus-tree", "--silent"],
+        "--focus-tree needs a path.",
       ],
     ];
     for (const [args, message] of refusals) {
       expect(() => scanOptions(args)).toThrow(message);
     }
-  });
-
-  it("refuses a check with no count", () => {
-    expect(() =>
-      scanOptions(["--config", "cfg/jscpd.json", "--fail-on-new-clones"]),
-    ).toThrow(
-      "scripts/cpd.ts: --update and --fail-on-new-clones need " +
-        "--counts <file> and --scan <name>",
-    );
-  });
-
-  it("refuses an update with no scan name", () => {
-    expect(() =>
-      scanOptions([
-        "--config",
-        "cfg/jscpd.json",
-        "--counts",
-        COUNTS,
-        "--update",
-      ]),
-    ).toThrow(
-      "scripts/cpd.ts: --update and --fail-on-new-clones need " +
-        "--counts <file> and --scan <name>",
-    );
   });
 });

@@ -66,6 +66,11 @@ type AggregateOwnerSpec<Owned> = {
   recalculatePath: (record: Owned) => string;
 };
 
+const recordRecalculatePath =
+  (route: "listingRecalculate" | "modifierRecalculate") =>
+  (record: { id: number }): string =>
+    adminRecordPath(route, record.id);
+
 const AGGREGATE_OWNERS: {
   [Owner in AggregateOwner]: AggregateOwnerSpec<AggregateRecords[Owner]>;
 } = {
@@ -82,16 +87,14 @@ const AGGREGATE_OWNERS: {
     copyPrefix: "listings_table",
     fields: getListingAggregateFields,
     name: (listing) => listing.name,
-    recalculatePath: (listing) =>
-      adminRecordPath("listingRecalculate", listing.id),
+    recalculatePath: recordRecalculatePath("listingRecalculate"),
     route: "home",
   },
   modifier: {
     copyPrefix: "modifiers",
     fields: getModifierAggregateFields,
     name: (modifier) => modifier.name,
-    recalculatePath: (modifier) =>
-      adminRecordPath("modifierRecalculate", modifier.id),
+    recalculatePath: recordRecalculatePath("modifierRecalculate"),
     route: "modifierRecalculate",
   },
 };

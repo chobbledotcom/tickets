@@ -9,7 +9,11 @@ import type { Locator } from "playwright";
 import { type BrowserSession, requirePageText } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
-import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
+import {
+  type LiveWorld,
+  registerWorldSteps,
+  worldStep,
+} from "#e2e/cucumber/support/world.ts";
 import { refuseRefundTransfers } from "#e2e/db-fault.ts";
 import { login, waitForHostedCheckout } from "#e2e/flow.ts";
 import { verifyCancelPage } from "#e2e/listing-flow.ts";
@@ -245,11 +249,7 @@ const REFRESH_STEPS: readonly (readonly [
   ],
 ];
 
-for (const [text, answers] of REFRESH_STEPS) {
-  When(text, async function (this: LiveWorld) {
-    await refreshPayment(this, answers);
-  });
-}
+registerWorldSteps(When, REFRESH_STEPS, refreshPayment);
 
 Then(
   "the booking says the payment was refunded",
@@ -434,11 +434,7 @@ const AMOUNT_RETURNED_STEPS: [string, string][] = [
   ["Stripe still shows only the original returned amount", "Stripe"],
 ];
 
-for (const [text, context] of AMOUNT_RETURNED_STEPS) {
-  Then(text, async function (this: LiveWorld) {
-    await requireFullAmountReturned(this, context);
-  });
-}
+registerWorldSteps(Then, AMOUNT_RETURNED_STEPS, requireFullAmountReturned);
 
 /** The final balance figure of the attendee statement table. */
 const finalBalanceFigure = async (session: BrowserSession): Promise<string> => {

@@ -12,11 +12,8 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
-  type AdminResourcePages,
-  catalogParagraph,
-  defineRecordPages,
   deleteLinkColumn,
-  formFields,
+  guidedFormPages,
 } from "#templates/admin/resource-pages.tsx";
 import { getRedirectForm } from "#templates/fields/redirect.ts";
 
@@ -27,17 +24,16 @@ const redirectColumns = (): TableColumn<Redirect>[] => [
   ),
 ];
 
-export const getRedirectPages = (): AdminResourcePages<Redirect> =>
-  defineRecordPages(redirectRecord, {
-    list: {
-      add: "redirects.add_redirect",
-      columns: redirectColumns(),
-      empty: catalogParagraph("redirects.none"),
-      guide: true,
-      intro: catalogParagraph("redirects.intro"),
-    },
-    renderFields: formFields(getRedirectForm),
-  });
+export const getRedirectPages = guidedFormPages(
+  redirectRecord,
+  getRedirectForm,
+  redirectColumns,
+  {
+    add: "redirects.add_redirect",
+    intro: "redirects.intro",
+    none: "redirects.none",
+  },
+);
 
 export const redirectDeletePage = recordDeletePage<Redirect>("redirectDelete", {
   name: (redirect) => redirect.fromPath,

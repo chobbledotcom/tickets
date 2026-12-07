@@ -12,6 +12,7 @@ import { compareByName } from "#shared/name-order.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
+/* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const BuiltSitesSortSchema = v.picklist([
   "name",
   "created",
@@ -21,6 +22,7 @@ export type BuiltSitesSort = v.InferOutput<typeof BuiltSitesSortSchema>;
 
 /** Type guard: narrows an arbitrary string to a {@link BuiltSitesSort}. */
 export const isBuiltSitesSort = guardFor(BuiltSitesSortSchema);
+/* jscpd:ignore-end */
 
 /** The sort the address names, or `name` when it names none or an unknown
  * one. A pasted address cannot claim an order the list does not offer. */

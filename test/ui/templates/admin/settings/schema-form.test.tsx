@@ -15,6 +15,8 @@ const state = {
   businessEmail: "ops@example.com",
   calendarFeedsEnabled: false,
   calendarFeedsGroupBy: "attendees",
+  chobbleCreditInEmails: false,
+  chobbleCreditOnSite: false,
   customCss: "body { color: red; }",
   dashboardType: "listings",
   embedHosts: "example.com",

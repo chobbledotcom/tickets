@@ -10,6 +10,7 @@
  */
 
 import { zipSync } from "fflate";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { signManifest } from "#shared/apple-wallet/cms.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
@@ -61,8 +62,10 @@ export const padAuthToken = (serial: string): string =>
   serial.padEnd(MIN_AUTH_TOKEN_LENGTH, "-");
 
 /** Strip padding added by padAuthToken to recover the original serial number */
+/* jscpd:ignore-start -- one-line regex replace coincidence */
 export const trimAuthToken = (authToken: string): string =>
   authToken.replace(/-+$/, "");
+/* jscpd:ignore-end */
 
 /** Build the pass.json content from pass data and signing credentials */
 export const generatePassJson = (
@@ -118,59 +121,58 @@ type EventTicketFields = {
 
 /** Build the eventTicket field groups */
 const buildEventTicketFields = (data: PassData): EventTicketFields => {
-  const fields: EventTicketFields = {
-    auxiliaryFields: [],
+  const secondaryFields = compact<PassField>([
+    data.listingDate
+      ? {
+          dateStyle: "PKDateStyleMedium",
+          key: "date",
+          label: t("fields.wallet.apple.date_label"),
+          timeStyle: "PKDateStyleShort",
+          value: data.listingDate,
+        }
+      : null,
+    data.listingLocation
+      ? {
+          key: "location",
+          label: t("fields.wallet.apple.location_label"),
+          value: data.listingLocation,
+        }
+      : null,
+  ]);
+
+  const auxiliaryFields = compact<PassField>([
+    data.attendeeDate
+      ? {
+          key: "booking-date",
+          label: t("fields.wallet.apple.booking_date_label"),
+          value: data.attendeeDate,
+        }
+      : null,
+    data.quantity > 1
+      ? {
+          key: "qty",
+          label: t("fields.wallet.apple.qty_label"),
+          value: data.quantity,
+        }
+      : null,
+    data.pricePaid > 0
+      ? {
+          currencyCode: data.currencyCode,
+          key: "price",
+          label: t("fields.wallet.apple.price_label"),
+          value: data.pricePaid / 10 ** getDecimalPlaces(data.currencyCode),
+        }
+      : null,
+  ]);
+
+  return {
+    auxiliaryFields,
     backFields: [],
     primaryFields: [
       { key: "listing", label: "LISTING", value: data.listingName },
     ],
-    secondaryFields: [],
+    secondaryFields,
   };
-
-  if (data.listingDate) {
-    fields.secondaryFields.push({
-      dateStyle: "PKDateStyleMedium",
-      key: "date",
-      label: t("fields.wallet.apple.date_label"),
-      timeStyle: "PKDateStyleShort",
-      value: data.listingDate,
-    });
-  }
-
-  if (data.listingLocation) {
-    fields.secondaryFields.push({
-      key: "location",
-      label: t("fields.wallet.apple.location_label"),
-      value: data.listingLocation,
-    });
-  }
-
-  if (data.attendeeDate) {
-    fields.auxiliaryFields.push({
-      key: "booking-date",
-      label: t("fields.wallet.apple.booking_date_label"),
-      value: data.attendeeDate,
-    });
-  }
-
-  if (data.quantity > 1) {
-    fields.auxiliaryFields.push({
-      key: "qty",
-      label: t("fields.wallet.apple.qty_label"),
-      value: data.quantity,
-    });
-  }
-
-  if (data.pricePaid > 0) {
-    fields.auxiliaryFields.push({
-      currencyCode: data.currencyCode,
-      key: "price",
-      label: t("fields.wallet.apple.price_label"),
-      value: data.pricePaid / 10 ** getDecimalPlaces(data.currencyCode),
-    });
-  }
-
-  return fields;
 };
 
 /** Apple requires SHA-1 for manifest entries. CMS signs the manifest with SHA-256. */

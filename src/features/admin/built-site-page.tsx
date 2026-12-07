@@ -9,7 +9,6 @@ import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import {
   type EditEntityPage,
   panelTab,
-  submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
 import {
   type FlankingNav,
@@ -32,7 +31,7 @@ import { SupportMessagePanel } from "#templates/admin/built-sites/support-messag
 import { BuiltSiteEditPanel } from "#templates/admin/built-sites.tsx";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
 
-import { recordEditPage } from "./record-edit-page.ts";
+import { recordPanelPage } from "./record-edit-page.ts";
 
 const renewalTab = panelTab<BuiltSite>(
   "renewal",
@@ -162,14 +161,11 @@ const builtSitePagerNav = async (
   };
 };
 
-export const builtSitePage: EditEntityPage<BuiltSite> = recordEditPage(
+export const builtSitePage: EditEntityPage<BuiltSite> = recordPanelPage(
   builtSiteRecord,
+  (site, submitted) => <BuiltSiteEditPanel site={site} {...submitted} />,
   {
     deleteLabelKey: "built_sites.delete_this_site",
-    edit: (site, _ctx, rejected) =>
-      Promise.resolve(
-        <BuiltSiteEditPanel site={site} {...submittedValueProps(rejected)} />,
-      ),
     extraTabs: [
       renewalTab,
       maintenanceTab,

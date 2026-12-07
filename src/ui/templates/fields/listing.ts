@@ -250,6 +250,27 @@ const payMoreOrDaysTick = <TName extends string, TSection extends string>(
   exclusive: { other, why: t("error.customisable_days_with_pay_more") },
 });
 
+/** A boxed on/off checkbox field placed in `section`. */
+const sectionCheckbox = <TName extends string, TSection extends string>(
+  section: TSection,
+  name: TName,
+  copy:
+    | "assign_built_site"
+    | "bookable_alone"
+    | "non_transferable"
+    | "purchase_only"
+    | "uses_logistics",
+  words: ListingCopy,
+  visible?: boolean,
+) => ({
+  ...checkboxField(name, {
+    ...fieldCopy(words, copy),
+    optionLabel: t(`fields.listing.${copy}_label`),
+  }),
+  section,
+  ...(visible === undefined ? {} : { visible }),
+});
+
 /** Listing fields and their sections, rebuilt per request for translated copy. */
 const listingFields = (view: ListingFormView = openView()) => {
   const words = view.copy ?? listingCopy(listingCopyContext(undefined));
@@ -408,46 +429,21 @@ const listingFields = (view: ListingFormView = openView()) => {
       validate: validateHttpsDomainUrl,
       visible: shows(view, "webhookUrl"),
     },
-    {
-      ...checkboxField("nonTransferable", {
-        hint: t("fields.listing.non_transferable_hint", words),
-        label: t("fields.listing.non_transferable", words),
-        optionLabel: t("fields.listing.non_transferable_label"),
-      }),
-      section: "options",
-    },
+    sectionCheckbox("options", "nonTransferable", "non_transferable", words),
     { ...buildHiddenField("Listing"), section: "options" },
-    {
-      ...checkboxField("purchaseOnly", {
-        hint: t("fields.listing.purchase_only_hint"),
-        label: t("fields.listing.purchase_only"),
-        optionLabel: t("fields.listing.purchase_only_label"),
-      }),
-      section: "options",
-    },
+    sectionCheckbox("options", "purchaseOnly", "purchase_only", words),
     {
       ...fieldBase("bookNowText", "book_now_text", "options", words),
       type: "text",
     },
-    {
-      ...checkboxField("bookableAlone", {
-        hint: t("fields.listing.bookable_alone_hint"),
-        label: t("fields.listing.bookable_alone"),
-        optionLabel: t("fields.listing.bookable_alone_label"),
-      }),
-      section: "options",
-    },
-    {
-      hint: t("fields.listing.uses_logistics_hint", words),
-      label: t("fields.listing.uses_logistics"),
-      name: "usesLogistics",
-      options: [
-        { label: t("fields.listing.uses_logistics_label"), value: "1" },
-      ],
-      section: "options",
-      type: "checkbox-group",
-      visible: shows(view, "usesLogistics"),
-    },
+    sectionCheckbox("options", "bookableAlone", "bookable_alone", words),
+    sectionCheckbox(
+      "options",
+      "usesLogistics",
+      "uses_logistics",
+      words,
+      shows(view, "usesLogistics"),
+    ),
     listingNumberField(
       "monthsPerUnit",
       "advanced",
@@ -468,15 +464,13 @@ const listingFields = (view: ListingFormView = openView()) => {
       },
       words,
     ),
-    {
-      ...checkboxField("assignBuiltSite", {
-        hint: t("fields.listing.assign_built_site_hint"),
-        label: t("fields.listing.assign_built_site"),
-        optionLabel: t("fields.listing.assign_built_site_label"),
-      }),
-      section: "advanced",
-      visible: shows(view, "assignBuiltSite"),
-    },
+    sectionCheckbox(
+      "advanced",
+      "assignBuiltSite",
+      "assign_built_site",
+      words,
+      shows(view, "assignBuiltSite"),
+    ),
     {
       label: t("fields.listing.attachment", {
         size: formatBytes(MAX_ATTACHMENT_SIZE),

@@ -15,6 +15,7 @@ import { flashConsumed } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { promotionLink } from "#shared/promotion.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { renderAdminFooter } from "#templates/admin/footer.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
@@ -40,6 +41,30 @@ interface LayoutProps {
   theme?: Theme;
   title: string;
 }
+
+const PromotionCredit = (): JSX.Element => {
+  const { href, label } = promotionLink();
+  return (
+    <small>
+      <a href={href} rel="noreferrer">
+        {label}
+      </a>
+    </small>
+  );
+};
+
+const siteFooter = (family: PageFamily): Child => {
+  if (family === "admin" || getIframeMode()) return null;
+  const text = settingsRead.siteFooter;
+  const promote = family === "public" && settingsRead.chobbleCreditOnSite;
+  if (!text && !promote) return null;
+  return (
+    <footer class="site-footer">
+      {text && <Raw html={renderMarkdown(text)} />}
+      {promote && <PromotionCredit />}
+    </footer>
+  );
+};
 
 /**
  * Wrap content in MVP.css semantic HTML layout
@@ -111,16 +136,7 @@ export const Layout = ({
             {beforeContent}
             <PageRegions className={contentClassName}>{children}</PageRegions>
           </main>
-          {/* Admin pages carry the admin footer below. Every other surface
-              shows the operator's site footer. Empty copy renders nothing, and
-              iframe embeds stay bare like the header image above. */}
-          {family !== "admin" &&
-            !getIframeMode() &&
-            settingsRead.siteFooter && (
-              <footer class="site-footer">
-                <Raw html={renderMarkdown(settingsRead.siteFooter)} />
-              </footer>
-            )}
+          {siteFooter(family)}
           {bodyClass?.includes("iframe") && (
             <script src={IFRAME_RESIZER_CHILD_JS_PATH}></script>
           )}

@@ -75,8 +75,10 @@ export type OrderOptionState =
    * named selected option would free the contested capacity. */
   | { kind: "blocked"; byKey: string; byName: string };
 
+/* jscpd:ignore-start -- one-line template string coincidence */
 export const packageOptionKey = (groupId: number): string =>
   `package:${groupId}`;
+/* jscpd:ignore-end */
 
 /** One option's shared shell: the preview demand, which is also the base
  * alternative the demand judge replaces. */

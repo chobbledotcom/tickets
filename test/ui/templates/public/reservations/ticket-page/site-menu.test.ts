@@ -19,7 +19,6 @@ const navProps = (): PublicNavProps => ({
   hasReviews: false,
   hasTerms: false,
   pages: {
-    activeRootId: null,
     currentChildren: [],
     rootPageNodes: [],
     submenuLevels: [],

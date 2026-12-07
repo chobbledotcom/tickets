@@ -13,6 +13,7 @@ export const stripTags = (html: string): string =>
     .trim();
 
 /** The entities our templates emit, and the character a reader sees for each. */
+/* jscpd:ignore-start -- static HTML entity lookup table */
 const ENTITIES = new Map<string, string>([
   ["&amp;", "&"],
   ["&lt;", "<"],
@@ -24,6 +25,7 @@ const ENTITIES = new Map<string, string>([
   ["&nbsp;", " "],
   ["&times;", "\u00d7"],
 ]);
+/* jscpd:ignore-end */
 
 /** One pattern built from the table above, so the two cannot drift apart. */
 const ANY_ENTITY = new RegExp([...ENTITIES.keys()].join("|"), "g");

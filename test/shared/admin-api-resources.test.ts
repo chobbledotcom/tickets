@@ -290,7 +290,7 @@ describe("the bodies a field list declares", () => {
       ADMIN_API_RESOURCES.holidays.fields?.map((field) => field.key),
       ADMIN_API_RESOURCES.redirects.fields?.map((field) => field.key),
     ]).toEqual([
-      ["name"],
+      ["name", "scope"],
       ["name", "startDate", "endDate"],
       ["fromPath", "toUrl"],
     ]);

@@ -3,11 +3,13 @@ import * as v from "valibot";
 import { guardFor } from "#shared/validation/guard.ts";
 
 /** Release channels ordered from most to least eager. */
+/* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const UPDATE_TIERS = ["alpha", "beta", "release"] as const;
 export const UpdateTierSchema = v.picklist(UPDATE_TIERS);
 export type UpdateTier = v.InferOutput<typeof UpdateTierSchema>;
 export const DEFAULT_UPDATE_TIER: UpdateTier = "release";
 export const isUpdateTier = guardFor(UpdateTierSchema);
+/* jscpd:ignore-end */
 
 export const siteAcceptsDeployTier = (
   siteTier: UpdateTier,

@@ -95,6 +95,7 @@ type ReadableSpec =
  * no row and no leg is modeled separately by reserve and settle. No receipt
  * sits beside a reserved row. */
 const READABLE_SPECS: readonly ReadableSpec[] = [
+  /* jscpd:ignore-start -- static readable-bundle scenario matrix, not code */
   { bundle: "receipt", ledgerBefore: "unrecorded", rowBefore: "none" },
   {
     bundle: "order",
@@ -120,6 +121,7 @@ const READABLE_SPECS: readonly ReadableSpec[] = [
     orphaned: true,
     rowBefore: "none",
   },
+  /* jscpd:ignore-end */
   ...(["reserved", "finalized", "failed"] as const).flatMap((rowBefore) =>
     LEDGER_STATES.flatMap((ledgerBefore) =>
       (rowBefore === "reserved"

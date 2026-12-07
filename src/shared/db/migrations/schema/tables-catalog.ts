@@ -14,8 +14,9 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables, plainIndex } from "./types.ts";
+import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const catalogTables = declaredTables([
   [
     "groups",
@@ -31,13 +32,7 @@ export const catalogTables = declaredTables([
         ["scan_checks_in_all_listings", wholeNumberStartingAtZero],
         ["show_hidden_listings", wholeNumberStartingAtOne],
       ],
-      indexes: [
-        {
-          columns: ["slug_index"],
-          name: "idx_groups_slug_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_groups_slug_index", "slug_index")],
     },
   ],
 
@@ -59,11 +54,7 @@ export const catalogTables = declaredTables([
         ["quantity", wholeNumberStartingAtOne],
       ],
       indexes: [
-        {
-          columns: ["group_id", "listing_id"],
-          name: "idx_group_listings_pair",
-          unique: true,
-        },
+        uniqueIndex("idx_group_listings_pair", "group_id", "listing_id"),
         plainIndex("idx_group_listings_listing", "listing_id"),
       ],
     },
@@ -110,11 +101,7 @@ export const catalogTables = declaredTables([
         ["listing_id", wholeNumber],
       ],
       indexes: [
-        {
-          columns: ["modifier_id", "listing_id"],
-          name: "idx_modifier_listings_pair",
-          unique: true,
-        },
+        uniqueIndex("idx_modifier_listings_pair", "modifier_id", "listing_id"),
         plainIndex("idx_modifier_listings_listing", "listing_id"),
       ],
     },
@@ -133,11 +120,11 @@ export const catalogTables = declaredTables([
         ["child_listing_id", wholeNumber],
       ],
       indexes: [
-        {
-          columns: ["parent_listing_id", "child_listing_id"],
-          name: "idx_listing_parents_pair",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_listing_parents_pair",
+          "parent_listing_id",
+          "child_listing_id",
+        ),
         plainIndex("idx_listing_parents_child", "child_listing_id"),
       ],
     },
@@ -151,11 +138,7 @@ export const catalogTables = declaredTables([
         ["group_id", wholeNumber],
       ],
       indexes: [
-        {
-          columns: ["modifier_id", "group_id"],
-          name: "idx_modifier_groups_pair",
-          unique: true,
-        },
+        uniqueIndex("idx_modifier_groups_pair", "modifier_id", "group_id"),
         plainIndex("idx_modifier_groups_group", "group_id"),
       ],
     },
@@ -203,13 +186,7 @@ export const catalogTables = declaredTables([
         ["created", text],
         ["last_used", textStartingBlank],
       ],
-      indexes: [
-        {
-          columns: ["key_index"],
-          name: "idx_api_keys_key_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_api_keys_key_index", "key_index")],
     },
   ],
 
@@ -229,13 +206,8 @@ export const catalogTables = declaredTables([
         ["to_url", text],
         ["to_index", textOrNull],
       ],
-      indexes: [
-        {
-          columns: ["from_index"],
-          name: "idx_redirects_from_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_redirects_from_index", "from_index")],
     },
   ],
 ]);
+/* jscpd:ignore-end */

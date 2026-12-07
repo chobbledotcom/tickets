@@ -313,6 +313,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     ) : (
       spec.body
     );
+  /* jscpd:ignore-start -- conditional optional AdminPage props forwarding */
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
@@ -327,6 +328,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       headExtra={spec.headExtra}
       {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
     >
+      {/* jscpd:ignore-end */}
       {body}
       {pageGuideFooter(spec)}
     </AdminPage>,

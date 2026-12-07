@@ -10,6 +10,7 @@ interface TlaQuestion extends Omit<JevQuestion, "requires"> {
   modelOnly?: true;
 }
 
+/* jscpd:ignore-start -- static TLA-grading rubric data, not code */
 const questions: TlaQuestion[] = [
   {
     criteria: [
@@ -105,6 +106,7 @@ const questions: TlaQuestion[] = [
     weight: 3,
   },
 ];
+/* jscpd:ignore-end */
 
 export const TLA_QUESTIONS: TlaCheck[] = questions.map(
   (question): TlaCheck => ({

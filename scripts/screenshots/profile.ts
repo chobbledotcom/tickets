@@ -39,6 +39,7 @@ export const SCREENSHOT_PROFILES = {
   mobile: MOBILE_SCREENSHOT_PROFILE,
 } as const satisfies Record<ScreenshotProfileName, ScreenshotProfile>;
 
+/* jscpd:ignore-start -- field-by-field browser context options mapping */
 export const screenshotContextOptions = (
   profile: ScreenshotProfile,
 ): BrowserContextOptions => ({
@@ -49,3 +50,4 @@ export const screenshotContextOptions = (
   timezoneId: profile.timezoneId,
   viewport: profile.viewport,
 });
+/* jscpd:ignore-end */

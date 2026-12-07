@@ -96,19 +96,18 @@ const nodeKeyOf = (kind: string, id: number): string => `${kind}:${id}`;
 export const listingNodeKey = (listingId: number): string =>
   nodeKeyOf("listing", listingId);
 
+const memberNodeKey =
+  (kind: "group" | "package") =>
+  (groupId: number, listingId: number): string =>
+    `${kind}:${groupId}/member:${listingId}`;
+
 /** A regular (non-package) group member: the same listing under a different group
  * is a different node. */
-export const groupMemberNodeKey = (
-  groupId: number,
-  listingId: number,
-): string => `group:${groupId}/member:${listingId}`;
+export const groupMemberNodeKey = memberNodeKey("group");
 
 /** A package member: distinct from the standalone path so a package override and
  * a standalone price on the same listing never collapse. */
-export const packageMemberNodeKey = (
-  groupId: number,
-  listingId: number,
-): string => `package:${groupId}/member:${listingId}`;
+export const packageMemberNodeKey = memberNodeKey("package");
 
 /** A required child under a parent, addressed by its parent's *full* nodeKey
  * (the ancestor path) so the same child is a distinct canonical identity under
@@ -126,6 +125,7 @@ export const childNodeKey = (parentNodeKey: string, childId: number): string =>
 // Form field names — the single source of truth render and submit share
 // ---------------------------------------------------------------------------
 
+/* jscpd:ignore-start -- declarative booking form field name exports */
 /** The per-listing quantity control (`quantity<id>`) — a standalone listing, a
  * multi-slug cart member, a regular group member, or a parent. */
 export const quantityFieldName = boxNameOfKind("quantity");
@@ -144,6 +144,7 @@ export const childPriceFieldName = boxNameOfKind("childPrice");
 /** One package's "number of packages" control (`packageQuantity<groupId>`).
  * Per group, so a page selling several bundles posts one count each. */
 export const packageQuantityFieldName = boxNameOfKind("packageQuantity");
+/* jscpd:ignore-end */
 
 /** A node's per-package fixed quantity: a `FIXED` (package member) node carries
  * it; any other rule contributes 1 (a buyer-chosen node counts once per unit). */

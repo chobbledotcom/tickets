@@ -1,18 +1,19 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { judgedBy } from "#payment/provider-resource-read.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import {
   namedSquareRefund,
-  readSquareResource,
+  readSquareById,
   squareRefundFailure,
 } from "#shared/square/outcomes.ts";
 
 /** Ask a Square resource for something the call is going to fail at. */
 const readThrowing = (error: unknown) =>
-  readSquareResource(() => Promise.resolve({}))(
-    () => Promise.reject(error),
-    judgedBy([]),
+  readSquareById(
+    () => Promise.resolve({}),
+    "id_1",
+    (): Promise<{ id: string }> => Promise.reject(error),
+    (value) => value.id,
   );
 
 describe("Square failure and proof readings", () => {
@@ -65,9 +66,11 @@ describe("Square failure and proof readings", () => {
 
   it("reads a provider with nothing configured as unavailable", async () => {
     expect(
-      await readSquareResource(() => Promise.resolve(null))(
-        () => Promise.resolve({}),
-        judgedBy([]),
+      await readSquareById(
+        () => Promise.resolve(null),
+        "id_1",
+        () => Promise.resolve({ id: "id_1" }),
+        (value) => value.id,
       ),
     ).toEqual({ reason: "not_configured", status: "unavailable" });
   });

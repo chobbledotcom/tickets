@@ -9,17 +9,44 @@
 import { byId } from "#fp";
 import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import type { AuthPolicy } from "#routes/auth.ts";
+import type { AuthPolicy, AuthSession } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import type { CrudChildHandlers } from "#shared/rest/crud-api-types.ts";
 import {
-  apiEntityGate,
+  type AdminApiChild,
+  type AdminApiResource,
+  adminApiIdParam,
+} from "#shared/admin-api-resources.ts";
+import type {
+  CrudChildHandlers,
+  ParentRowResponder,
+  TextChildMutations,
+} from "#shared/rest/crud-api-types.ts";
+import {
   type RequiredTextReader,
-  type RowBodyHandler,
+  withApiEntity,
+  withRequiredText,
 } from "#shared/rest/crud-parsers.ts";
-import type { RecordSurface } from "#shared/rest/record.ts";
+import type {
+  LoadAfterWriteCommand,
+  RecordSurface,
+} from "#shared/rest/record.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
+
+/** One child-surface handler receiving the loaded row, body, and session. */
+type ChildSurfaceHandler<Row> = (
+  row: Row,
+  body: Record<string, unknown>,
+  session: AuthSession,
+) => Promise<Response>;
+
+/** One child text-update step receiving parent, child, text, and session. */
+type ChildTextWrite<Parent, Child> = (
+  parent: Parent,
+  child: Child,
+  text: string,
+  session: AuthSession,
+) => Promise<Response>;
 
 /** The write routes one child surface answers. */
 export type ApiChildSurface<Parent, Child extends { id: number }> = {
@@ -35,14 +62,14 @@ export type ApiChildSurface<Parent, Child extends { id: number }> = {
   parent: (
     request: Request,
     params: RouteParams,
-    handler: RowBodyHandler<Parent>,
+    handler: ChildSurfaceHandler<Parent>,
   ) => Promise<Response>;
   /** One child row's text-update route. The reader parses the body's text.
    *  The write renames the child with its own log. The answer carries the
    *  parent envelope. */
   textUpdate: (
     reader: RequiredTextReader,
-    write: (parent: Parent, child: Child, text: string) => Promise<Response>,
+    write: ChildTextWrite<Parent, Child>,
   ) => RouteHandlerFn;
 };
 
@@ -61,18 +88,25 @@ export const apiChildSurface = <Parent, Child extends { id: number }>(config: {
   parentLabel: string;
   policy: AuthPolicy<"json">;
 }): ApiChildSurface<Parent, Child> => {
-  const gate = apiEntityGate(config.lookup, config.parentLabel, config.policy);
   const parent: ApiChildSurface<Parent, Child>["parent"] = (
     request,
     params,
     handler,
-  ) => gate(request, params[config.parentIdParam] as number, handler);
+  ) =>
+    withApiEntity(
+      request,
+      config.lookup,
+      params[config.parentIdParam] as number,
+      config.parentLabel,
+      (row, session, body) => handler(row, body, session),
+      config.policy,
+    );
   const child = (
     request: Request,
     params: RouteParams,
-    handler: RowBodyHandler<{ child: Child; parent: Parent }>,
+    handler: ChildSurfaceHandler<{ child: Child; parent: Parent }>,
   ): Promise<Response> =>
-    parent(request, params, (row, body) => {
+    parent(request, params, (row, body, session) => {
       const childId = params[config.childIdParam] as number;
       const childRow = byId(config.childrenOf(row)).get(childId);
       if (!childRow) {
@@ -80,7 +114,7 @@ export const apiChildSurface = <Parent, Child extends { id: number }>(config: {
           apiErrorResponse(`${config.childLabel} not found`, 404),
         );
       }
-      return handler({ child: childRow, parent: row }, body);
+      return handler({ child: childRow, parent: row }, body, session);
     });
   return {
     confirmedDelete: (textOf, label, destroy) => (request, params) =>
@@ -96,8 +130,8 @@ export const apiChildSurface = <Parent, Child extends { id: number }>(config: {
       }),
     parent,
     textUpdate: (reader, write) => (request, params) =>
-      child(request, params, ({ child: renamed, parent }, body) =>
-        reader(body, (text) => write(parent, renamed, text)),
+      child(request, params, ({ child: renamed, parent }, body, session) =>
+        reader(body, (text) => write(parent, renamed, text, session)),
       ),
   };
 };
@@ -108,34 +142,40 @@ export const childTextHandlers = <
   Parent,
   Child extends { id: number },
 >(config: {
-  create: (parent: Parent, text: string) => Promise<Response>;
+  create: (
+    parent: Parent,
+    text: string,
+    session: AuthSession,
+  ) => Promise<Response>;
   destroy: (parent: Parent, child: Child) => Promise<void>;
   label: string;
   reader: RequiredTextReader;
   surface: ApiChildSurface<Parent, Child>;
   textOf: (child: Child) => string;
-  update: (parent: Parent, child: Child, text: string) => Promise<Response>;
+  update: ChildTextWrite<Parent, Child>;
 }): CrudChildHandlers => ({
   create: (request, params) =>
-    config.surface.parent(request, params, (parent, body) =>
-      config.reader(body, (text) => config.create(parent, text)),
+    config.surface.parent(request, params, (parent, body, session) =>
+      config.reader(body, (text) => config.create(parent, text, session)),
     ),
   delete: config.surface.confirmedDelete(
     config.textOf,
     config.label,
     (parent, child) => config.destroy(parent, child),
   ),
-  update: config.surface.textUpdate(config.reader, (parent, child, text) =>
-    config.update(parent, child, text),
+  update: config.surface.textUpdate(
+    config.reader,
+    (parent, child, text, session) =>
+      config.update(parent, child, text, session),
   ),
 });
 
 /** One text-named child's domain writes and its parent response. */
-type TextChildWrites<Parent, Child extends { id: number }> = {
-  add: (parent: Parent, text: string) => Promise<unknown>;
-  remove: (parent: Parent, child: Child) => Promise<unknown>;
-  rename: (parent: Parent, child: Child, text: string) => Promise<unknown>;
-  respond: (parentId: number, status?: number) => Promise<Response>;
+type TextChildWrites<Parent, Child extends { id: number }> = TextChildMutations<
+  Parent,
+  Child
+> & {
+  respond: ParentRowResponder;
   /** A refusal that depends on the parent, before the add. */
   refuseAdd?: (parent: Parent) => Response | null;
 };
@@ -150,43 +190,96 @@ export const childTextConfig = <
   reader: RequiredTextReader,
   textOf: (child: Child) => string,
   writes: TextChildWrites<Parent, Child>,
-): CrudChildHandlers =>
-  childTextHandlers({
-    create: async (parent, text) => {
-      const refusal = writes.refuseAdd?.(parent);
+): CrudChildHandlers => {
+  const { add, refuseAdd, remove, rename, respond } = writes;
+  return childTextHandlers({
+    create: async (parent, text, session) => {
+      const refusal = refuseAdd?.(parent);
       if (refusal) return refusal;
-      await writes.add(parent, text);
-      return writes.respond(parent.id, 201);
+      await add(parent, text);
+      return respond(parent.id, session, 201);
     },
     destroy: async (parent, child) => {
-      await writes.remove(parent, child);
+      await remove(parent, child);
     },
     label,
     reader,
     surface,
     textOf,
-    update: async (parent, child, text) => {
-      await writes.rename(parent, child, text);
-      return writes.respond(parent.id);
+    update: async (parent, child, text, session) => {
+      await rename(parent, child, text);
+      return respond(parent.id, session);
     },
   });
+};
 
-/** One child surface whose audience is the parent record's page audience. */
-export const recordChildSurface = <Parent, Child extends { id: number }>(
-  record: RecordSurface,
-  parentIdParam: string,
-  parentLabel: string,
-  childIdParam: string,
+/** Any child map declared on an admin API resource. */
+type ChildMap = Record<string, AdminApiChild>;
+
+/** A record whose API entry declares one or more nested child surfaces. */
+type RecordWithChildren<Parent, Children extends ChildMap> = RecordSurface & {
+  readonly api: AdminApiResource & { readonly children: Children };
+  readonly loadAfterWrite: LoadAfterWriteCommand<Parent>;
+};
+
+/** One child surface declared on a record's API entry. Its parent label,
+ *  primary-pinned parent read, route params, and role policy all come from
+ *  the record. */
+export const recordChildSurface = <
+  Parent,
+  Child extends { id: number },
+  Children extends ChildMap,
+>(
+  record: RecordWithChildren<Parent, Children>,
+  childKey: keyof Children & string,
   childLabel: string,
-  lookup: (id: number) => Promise<Parent | null>,
   childrenOf: (parent: Parent) => readonly Child[],
 ): ApiChildSurface<Parent, Child> =>
   apiChildSurface({
-    childIdParam,
+    childIdParam: record.api.children[childKey].idParam,
     childLabel,
     childrenOf,
-    lookup,
-    parentIdParam,
-    parentLabel,
+    lookup: record.loadAfterWrite,
+    parentIdParam: adminApiIdParam(record.api.label, record.api.idParam),
+    parentLabel: record.api.label,
     policy: recordJsonPolicy(record),
   });
+
+/** Build a text-named child's JSON API handlers directly from its parent
+ *  record, ready to pass to `recordApi`'s `childHandlers`. The child list is
+ *  read from the parent row under `childKey`. */
+export const recordTextChild = <
+  ChildKey extends keyof Children & string,
+  Child extends { id: number; text: string },
+  Parent extends { id: number } & Record<ChildKey, readonly Child[]>,
+  Children extends ChildMap,
+>(
+  record: RecordWithChildren<Parent, Children>,
+  childKey: ChildKey,
+  config: {
+    childLabel: string;
+    confirmLabel: string;
+    reader?: RequiredTextReader;
+    refuseAdd?: (parent: Parent) => Response | null;
+    writes: TextChildMutations<Parent, Child>;
+  },
+): ((respond: ParentRowResponder) => CrudChildHandlers) => {
+  const surface = recordChildSurface<Parent, Child, Children>(
+    record,
+    childKey,
+    config.childLabel,
+    (parent) => parent[childKey],
+  );
+  return (respond) =>
+    childTextConfig(
+      surface,
+      config.confirmLabel,
+      config.reader ?? withRequiredText,
+      (child) => child.text,
+      {
+        ...config.writes,
+        ...(config.refuseAdd ? { refuseAdd: config.refuseAdd } : {}),
+        respond,
+      },
+    );
+};

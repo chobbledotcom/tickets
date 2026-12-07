@@ -4,10 +4,7 @@
  * checked. All three commit atomically with the listing row.
  */
 
-import {
-  listingAttributeOptions,
-  missingAttributeOptionIds,
-} from "#db/attributes.ts";
+import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
@@ -114,17 +111,18 @@ export const persistListingJoins = async (
   value: PreparedListingJoins,
 ): Promise<void> => {
   if (value.attributeOptionIds !== undefined) {
-    // The existence check shares the link write's transaction. An option
-    // deleted between the request parse and this read cannot leave an orphan
-    // id behind. The query is bounded to the submitted ids.
-    const missing = await missingAttributeOptionIds(
+    // The check shares the transaction of the link write. An option deleted
+    // between the request parse and this read cannot leave an orphan id
+    // behind. The query is bounded to the submitted ids.
+    const { unselectable } = await splitOptionIds(
       tx,
+      "listing",
       value.attributeOptionIds,
     );
     refuseTheWriteOn(
-      missing.length === 0
+      unselectable.length === 0
         ? null
-        : "attribute_option_ids must name existing options",
+        : "attribute_option_ids must name options that a listing can select",
     );
     await listingAttributeOptions.setIdsTx(
       tx,

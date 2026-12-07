@@ -16,11 +16,9 @@
  * path, should import the real readers from `#shared/db/activity-log.ts`.
  */
 
+import { expect } from "@std/expect";
 import { encrypt } from "#crypto/encryption.ts";
-import type {
-  ActivityLogEntry,
-  ListingWithActivityLog,
-} from "#db/activity-log.ts";
+import type { ListingWithActivityLog } from "#db/activity-log.ts";
 import * as activityLogDb from "#db/activity-log.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -49,24 +47,20 @@ export const rawActivityMessage = async (id: number): Promise<string> => {
   return row.message;
 };
 
-export const getAllActivityLog = (
-  limit?: number,
-): Promise<ActivityLogEntry[]> =>
-  withTestSession(() => activityLogDb.getAllActivityLog(limit));
+const withSession =
+  <Args extends unknown[], Result>(fn: (...args: Args) => Promise<Result>) =>
+  (...args: Args): Promise<Result> =>
+    withTestSession(() => fn(...args));
 
-export const getListingActivityLog = (
-  listingId: number,
-  limit?: number,
-): Promise<ActivityLogEntry[]> =>
-  withTestSession(() => activityLogDb.getListingActivityLog(listingId, limit));
+export const getAllActivityLog = withSession(activityLogDb.getAllActivityLog);
 
-export const getAttendeeActivityLog = (
-  attendeeId: number,
-  limit?: number,
-): Promise<ActivityLogEntry[]> =>
-  withTestSession(() =>
-    activityLogDb.getAttendeeActivityLog(attendeeId, limit),
-  );
+export const getListingActivityLog = withSession(
+  activityLogDb.getListingActivityLog,
+);
+
+export const getAttendeeActivityLog = withSession(
+  activityLogDb.getAttendeeActivityLog,
+);
 
 export const getListingWithActivityLogOrNull = (
   listingId: number,
@@ -90,4 +84,10 @@ export const activityMessages = async (): Promise<string[]> =>
 export const loggedMessages = async (): Promise<string[]> => {
   await settings.loadKeys(ALL_SETTINGS_KEYS);
   return activityMessages();
+};
+
+/** Assert that the activity log contains an entry whose message includes `text`. */
+export const expectActivityLogged = async (text: string): Promise<void> => {
+  const log = await getAllActivityLog();
+  expect(log.some((entry) => entry.message.includes(text))).toBe(true);
 };

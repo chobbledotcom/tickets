@@ -264,7 +264,7 @@ export const verifyTokensWithRealLine = async (
 };
 
 /** Look up attendees by tokens, returning 404 if none found */
-export const lookupAttendees = async (
+const lookupAttendees = async (
   tokens: string[],
 ): Promise<TokenLookupResult> => {
   const results = await getAttendeesByTokens(tokens);
@@ -272,6 +272,17 @@ export const lookupAttendees = async (
   return valid.length === 0
     ? { ok: false, response: await notFoundResponse() }
     : { attendees: valid, ok: true };
+};
+
+/** Look up tokens, resolve their real entries, or 404 when none remain. */
+export const withResolvedTokenEntries = async (
+  tokens: string[],
+  handler: ResponseHandler<[entries: TokenEntry[]]>,
+): Promise<Response> => {
+  const lookup = await lookupAttendees(tokens);
+  if (!lookup.ok) return lookup.response;
+  const entries = await resolveEntries(lookup.attendees);
+  return entries.length === 0 ? notFoundResponse() : handler(entries);
 };
 
 /**

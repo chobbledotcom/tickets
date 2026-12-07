@@ -16,7 +16,6 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
@@ -36,7 +35,7 @@ import { PriceInput } from "#templates/components/price-input.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
-  formattedColumn,
+  dateLabelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import { isOwnerRole, type ListingWithCount } from "#types";
@@ -179,9 +178,7 @@ const servicingCostsTable = defineTable<
       <a href={listing.ledgerHref}>{listing.name}</a>
     );
   }),
-  formattedColumn("servicing.column.date", (cost) =>
-    formatDateLabel(cost.date.slice(0, 10)),
-  ),
+  dateLabelColumn("servicing.column.date", (cost) => cost.date),
   translatedTableColumn(
     "servicing.column.amount",
     (cost) => formatCurrency(cost.amount),

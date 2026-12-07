@@ -4,6 +4,7 @@
  * module supplies only the edit panel and its words.
  */
 
+import type { SubmittedValueProps } from "#shared/form-data.ts";
 import {
   type AdminRecord,
   type FullRowOf,
@@ -16,6 +17,7 @@ import {
   defineEditEntityPage,
   type EditEntityPage,
   type EditEntityPageDef,
+  submittedValueProps,
 } from "./entity-write-tab.ts";
 
 /** A record whose display name is its row name. */
@@ -40,4 +42,17 @@ export const recordEditPage = <Shape extends NamedShape>(
     load: loadWithSession(record.load),
     navRoute: config.navRoute ?? record.list,
     recordId: (row) => row.id,
+  });
+
+/** The standard page of a record whose Edit tab is one panel. The panel
+ *  reads the row and the values of a rejected save. */
+export const recordPanelPage = <Shape extends NamedShape>(
+  record: AdminRecord<Shape>,
+  panel: (row: FullRowOf<Shape>, submitted: SubmittedValueProps) => JSX.Element,
+  config: Omit<RecordEditPageConfig<Shape>, "edit"> = {},
+): EditEntityPage<FullRowOf<Shape>> =>
+  recordEditPage(record, {
+    ...config,
+    edit: (row, _ctx, rejected) =>
+      Promise.resolve(panel(row, submittedValueProps(rejected))),
   });

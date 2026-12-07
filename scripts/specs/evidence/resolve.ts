@@ -32,29 +32,27 @@ interface AstIndex {
   steps: Map<string, Step>;
 }
 
-const addSteps = (steps: readonly Step[], index: AstIndex): void => {
-  for (const step of steps) index.steps.set(step.id, step);
+const recordLine = (
+  node: { id: string; location: { line: number } },
+  index: AstIndex,
+): void => {
+  index.lines.set(node.id, node.location.line);
 };
 
-const addBackground = (background: Background, index: AstIndex): void => {
-  index.lines.set(background.id, background.location.line);
-  addSteps(background.steps, index);
+const addStepContainer = (
+  node: Pick<Background, "id" | "location" | "steps">,
+  index: AstIndex,
+): void => {
+  recordLine(node, index);
+  for (const step of node.steps) index.steps.set(step.id, step);
 };
 
 const addScenario = (scenario: Scenario, index: AstIndex): void => {
-  index.lines.set(scenario.id, scenario.location.line);
-  addSteps(scenario.steps, index);
+  addStepContainer(scenario, index);
   for (const examples of scenario.examples) {
-    index.lines.set(examples.id, examples.location.line);
-    if (examples.tableHeader) {
-      index.lines.set(
-        examples.tableHeader.id,
-        examples.tableHeader.location.line,
-      );
-    }
-    for (const row of examples.tableBody) {
-      index.lines.set(row.id, row.location.line);
-    }
+    recordLine(examples, index);
+    if (examples.tableHeader) recordLine(examples.tableHeader, index);
+    for (const row of examples.tableBody) recordLine(row, index);
   }
 };
 
@@ -63,12 +61,12 @@ type StoryRule = NonNullable<FeatureChild["rule"]>;
 type ScenarioChild = Pick<FeatureChild, "background" | "scenario">;
 
 const addScenarioChild = (child: ScenarioChild, index: AstIndex): void => {
-  if (child.background) addBackground(child.background, index);
+  if (child.background) addStepContainer(child.background, index);
   if (child.scenario) addScenario(child.scenario, index);
 };
 
 const addRule = (rule: StoryRule, index: AstIndex): void => {
-  index.lines.set(rule.id, rule.location.line);
+  recordLine(rule, index);
   for (const child of rule.children) addScenarioChild(child, index);
 };
 

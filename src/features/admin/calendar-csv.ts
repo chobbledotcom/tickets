@@ -80,23 +80,23 @@ const logisticsColumns = (
     (url: (address: string) => string) =>
     (a: CalendarAttendee): string =>
       a.address ? url(a.address) : "";
+  const phaseColumns = (
+    label: "Start" | "End",
+    agentKey: "startAgentId" | "endAgentId",
+    timeKey: "startTime" | "endTime",
+  ): Column<CalendarAttendee>[] => [
+    {
+      header: `${label} Agent`,
+      value: onLogistics((a) => agentName(assignmentOf(a)?.[agentKey])),
+    },
+    {
+      header: `${label} Time`,
+      value: onLogistics((a) => assignmentOf(a)?.[timeKey] ?? ""),
+    },
+  ];
   return [
-    {
-      header: "Start Agent",
-      value: onLogistics((a) => agentName(assignmentOf(a)?.startAgentId)),
-    },
-    {
-      header: "Start Time",
-      value: onLogistics((a) => assignmentOf(a)?.startTime ?? ""),
-    },
-    {
-      header: "End Agent",
-      value: onLogistics((a) => agentName(assignmentOf(a)?.endAgentId)),
-    },
-    {
-      header: "End Time",
-      value: onLogistics((a) => assignmentOf(a)?.endTime ?? ""),
-    },
+    ...phaseColumns("Start", "startAgentId", "startTime"),
+    ...phaseColumns("End", "endAgentId", "endTime"),
     { header: "Map (Google)", value: onLogistics(mapLink(googleMapsUrl)) },
     { header: "Map (Apple)", value: onLogistics(mapLink(appleMapsUrl)) },
   ];

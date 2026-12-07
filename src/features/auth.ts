@@ -28,22 +28,20 @@ import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type AdminLevel,
+  type AdminSession,
   ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
   isStaffRole,
-  type NagItem,
   SITE_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
-export type AuthSession = {
+export type AuthSession = AdminSession & {
   token: string;
   wrappedDataKey: WrappedKey | null;
   userId: number;
-  adminLevel: AdminLevel;
-  settingsNagItems?: readonly NagItem[];
 };
 
 /** How the request was authenticated. */
@@ -79,6 +77,7 @@ const sessionRoleAllowed = (
 };
 
 /** Auth policy presets — use with withAuth to avoid repeating policy objects. */
+/* jscpd:ignore-start -- declarative auth policy presets */
 export const OWNER_FORM: AuthPolicy<"form"> = { body: "form", role: "owner" };
 /** Content-editing form gate: staff plus the content-only `editor`. */
 export const CONTENT_FORM: AuthPolicy<"form"> = {
@@ -119,6 +118,7 @@ export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   role: "owner",
 };
+/* jscpd:ignore-end */
 export const ADMIN_API: AuthPolicy<"json"> = {
   allowApiKey: true,
   body: "json",

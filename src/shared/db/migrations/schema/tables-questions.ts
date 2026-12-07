@@ -1,6 +1,11 @@
 // effects: pure
 /** Form tables: questions, answers, attributes, built sites, notes. */
 
+import {
+  ATTRIBUTE_SCOPES,
+  ATTRIBUTE_TARGET_KINDS,
+  DEFAULT_ATTRIBUTE_SCOPE,
+} from "#db/attributes/target.ts";
 import { UPDATE_TIERS } from "#db/built-sites/types.ts";
 import { NOTE_ENTITIES } from "#db/notes/target.ts";
 import { SYSTEM_NOTE_TYPES } from "#db/notes/types.ts";
@@ -31,6 +36,7 @@ import {
   declaredTables,
   type Index,
   plainIndex,
+  uniqueIndex,
 } from "./types.ts";
 
 const answerLevelColumn = [
@@ -62,6 +68,7 @@ const lineAnswerIndex = (name: string): Index => ({
   where: sql`booking_row_id IS NOT NULL`,
 });
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const questionTables = declaredTables([
   [
     "questions",
@@ -93,13 +100,7 @@ export const questionTables = declaredTables([
         ["used_count", wholeNumberStartingAtZero],
         ["created", textStartingBlank],
       ],
-      indexes: [
-        {
-          columns: ["text_index"],
-          name: "idx_strings_text_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_strings_text_index", "text_index")],
     },
   ],
 
@@ -144,22 +145,34 @@ export const questionTables = declaredTables([
       ],
       indexes: [
         plainIndex("idx_listing_questions_listing_id", "listing_id"),
-        {
-          columns: ["listing_id", "question_id"],
-          name: "idx_listing_questions_unique",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_listing_questions_unique",
+          "listing_id",
+          "question_id",
+        ),
       ],
     },
   ],
 
   [
-    // Reusable public listing attributes. The attribute name and option text are
-    // encrypted like listing descriptions and custom questions; filtering uses
-    // option ids, so no plaintext index is needed.
+    // Reusable attributes. The attribute name and option text are encrypted
+    // like listing descriptions and custom questions. Filtering uses option
+    // ids, so no plaintext index is needed. The scope names the kinds of
+    // record that can select the options.
     "attributes",
     {
-      columns: [["id", rowId], ["name", text], sortOrderColumn],
+      columns: [
+        ["id", rowId],
+        ["name", text],
+        sortOrderColumn,
+        [
+          "scope",
+          oneOf(
+            "scope",
+            ATTRIBUTE_SCOPES,
+          )(defaulted(text, DEFAULT_ATTRIBUTE_SCOPE)),
+        ],
+      ],
       indexes: [plainIndex("idx_attributes_sort_order", "sort_order")],
     },
   ],
@@ -178,22 +191,25 @@ export const questionTables = declaredTables([
   ],
 
   [
-    // A selected option on a listing. The option points to its attribute, so the
-    // listing does not need a separate attribute row: one path handles one or
-    // many selected options.
-    "listing_attribute_options",
+    // A selected option on a record. The link names the kind of record and
+    // which one. The option points to its attribute, so the record does not
+    // need a separate attribute row: one path handles one or many selected
+    // options. No FKs: the delete path of each record prunes these rows.
+    "attribute_option_links",
     {
       columns: [
-        ["listing_id", wholeNumber],
+        ["entity_type", oneOf("entity_type", ATTRIBUTE_TARGET_KINDS)(text)],
+        ["entity_id", wholeNumber],
         ["option_id", wholeNumber],
       ],
       indexes: [
-        {
-          columns: ["listing_id", "option_id"],
-          name: "idx_listing_attribute_options_pair",
-          unique: true,
-        },
-        plainIndex("idx_listing_attribute_options_option", "option_id"),
+        uniqueIndex(
+          "idx_attribute_option_links_unique",
+          "entity_type",
+          "entity_id",
+          "option_id",
+        ),
+        plainIndex("idx_attribute_option_links_option", "option_id"),
       ],
     },
   ],
@@ -223,11 +239,10 @@ export const questionTables = declaredTables([
         ["updates", oneOf("updates", UPDATE_TIERS)(defaulted(text, "release"))],
       ],
       indexes: [
-        {
-          columns: ["renewal_token_index"],
-          name: "idx_built_sites_renewal_token_index",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_built_sites_renewal_token_index",
+          "renewal_token_index",
+        ),
         // An attendee list reads the sites of all its plan buyers at once.
         plainIndex(
           "idx_built_sites_buyer",
@@ -301,11 +316,7 @@ export const questionTables = declaredTables([
         plainIndex("idx_attendee_answers_answer_id", "answer_id"),
         plainIndex("idx_attendee_answers_question_id", "question_id"),
         plainIndex("idx_attendee_answers_string_id", "string_id"),
-        {
-          columns: ["attendee_id", "answer_id"],
-          name: "idx_attendee_answers_unique",
-          unique: true,
-        },
+        uniqueIndex("idx_attendee_answers_unique", "attendee_id", "answer_id"),
         bookingAnswerIndex("idx_attendee_string_answers_unique"),
         lineAnswerIndex("idx_attendee_line_answers_unique"),
       ],
@@ -341,12 +352,14 @@ export const questionTables = declaredTables([
       ],
       indexes: [
         plainIndex("idx_system_notes_entity", "entity_type", "entity_id"),
-        {
-          columns: ["entity_type", "entity_id", "system_name"],
-          name: "idx_system_notes_named_unique",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_system_notes_named_unique",
+          "entity_type",
+          "entity_id",
+          "system_name",
+        ),
       ],
     },
   ],
 ]);
+/* jscpd:ignore-end */

@@ -238,12 +238,14 @@ export const decryptFirstServicingAttendee = async (
  *  set). Pins the §3/§19 "kind owns state, not the template" contract. */
 export const expectEmptyContactFields = (a: Attendee | null): void => {
   expect(a).not.toBeNull();
-  expect(a?.email).toBe("");
-  expect(a?.phone).toBe("");
-  expect(a?.address).toBe("");
-  expect(a?.special_instructions).toBe("");
-  expect(a?.status_id).toBeNull();
-  expect(a?.remaining_balance).toBe(0);
+  expect(a).toMatchObject({
+    address: "",
+    email: "",
+    phone: "",
+    remaining_balance: 0,
+    special_instructions: "",
+    status_id: null,
+  });
 };
 
 /** A smuggle-attack form payload: every customer-only field set to a non-empty

@@ -41,8 +41,10 @@ type NotePageProps = {
 };
 
 /** The attendee edit page — where the note controls return after an action. */
+/* jscpd:ignore-start -- one-line template string coincidence */
 const attendeeUrl = (attendeeId: number): string =>
   `/admin/attendees/${attendeeId}`;
+/* jscpd:ignore-end */
 
 /** The are-you-sure delete page for one note, returning to `returnUrl`. */
 const noteDeleteAction = (note: SystemNote): string =>

@@ -90,17 +90,21 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
     });
   }
 
-  it("a drop on the left half of a card puts the image before it in the form, and posts nothing", async () => {
+  const openListingImageGrid = async () => {
     const record = await withImages("listing");
-    const [a, b, c] = record.images;
     const page = openSortablePage(
       dom,
       (await record.app.get(record.tab)).html,
-      {
-        across: true,
-        selector: '[data-sortable="grid"]',
-      },
+      { across: true, selector: '[data-sortable="grid"]' },
     );
+    return { images: record.images, page };
+  };
+
+  it("a drop on the left half of a card puts the image before it in the form, and posts nothing", async () => {
+    const {
+      images: [a, b, c],
+      page,
+    } = await openListingImageGrid();
     const list = requireElement<HTMLElement>(
       page.document,
       '[data-sortable="grid"]',
@@ -120,13 +124,10 @@ describeWithEnv("image order", { db: true, storage: "local" }, () => {
   });
 
   it("a drop on the right half of a card puts the image after it", async () => {
-    const record = await withImages("listing");
-    const [a, b, c] = record.images;
-    const page = openSortablePage(
-      dom,
-      (await record.app.get(record.tab)).html,
-      { across: true, selector: '[data-sortable="grid"]' },
-    );
+    const {
+      images: [a, b, c],
+      page,
+    } = await openListingImageGrid();
 
     page.drag({ item: 0, steps: [["pointermove", 55], ["pointerup"]] });
 

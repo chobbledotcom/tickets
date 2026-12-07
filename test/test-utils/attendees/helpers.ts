@@ -277,15 +277,22 @@ export const submitAddAttendee = async (
 /** Assert the add-attendee response redirected with an "Added" flash and that
  *  exactly one attendee was booked onto the listing; return that attendee row
  *  for any further per-test checks (e.g. quantity). */
+/** Return the listing's sole attendee, asserting there is exactly one. */
+export const expectOnlyAttendee = async (
+  listingId: number,
+): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> => {
+  const attendees = await getAttendeesRaw(listingId);
+  expect(attendees.length).toBe(1);
+  return attendees[0]!;
+};
+
 export const expectAttendeeAdded = async (
   response: Response,
   listingId: number,
 ): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> => {
   expect(response.status).toBe(302);
   expectFlash(response, expect.stringContaining("Added"));
-  const attendees = await getAttendeesRaw(listingId);
-  expect(attendees.length).toBe(1);
-  return attendees[0]!;
+  return expectOnlyAttendee(listingId);
 };
 
 /** Empty a roster row's quantity, leaving the ghost line a booking leaves

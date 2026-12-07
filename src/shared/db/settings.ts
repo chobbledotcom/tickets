@@ -51,7 +51,6 @@ import {
   serializeListingDefaults,
 } from "#shared/listing-defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import { EMAIL_BODY_KEYS } from "#shared/settings/registry.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";
 import type {
@@ -65,7 +64,6 @@ export {
   ALL_SETTINGS_KEYS,
   bumpSettingsVersion,
   CONFIG_KEYS,
-  EMAIL_BODY_KEYS,
   getCurrentSettingsVersion,
   SetupAlreadyCompleteError,
   SNAPSHOT_KEYS,
@@ -161,6 +159,20 @@ const settingsIo = {
       setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
     },
     orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
+    promoteChobbleTickets: async ({
+      chobbleCreditInEmails,
+      chobbleCreditOnSite,
+    }: {
+      chobbleCreditInEmails: boolean;
+      chobbleCreditOnSite: boolean;
+    }): Promise<void> => {
+      const choices = [
+        [CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS, chobbleCreditInEmails],
+        [CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE, chobbleCreditOnSite],
+      ] as const;
+      await writeRawBatch(choices.map(([key, value]) => [key, String(value)]));
+      for (const [key, value] of choices) setSnapshotField(key, value);
+    },
     superuserChoice: plaintextUpdate(CONFIG_KEYS.SUPERUSER_CHOICE) as (
       v: SuperuserChoice,
     ) => Promise<void>,

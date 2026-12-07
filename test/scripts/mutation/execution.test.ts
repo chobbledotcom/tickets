@@ -403,6 +403,12 @@ describe("the batch clock", () => {
       },
     );
 
+    expectFrozenLimitResult(result);
+  });
+
+  const expectFrozenLimitResult = (
+    result: Awaited<ReturnType<typeof runTests>>,
+  ) => {
     expect(result).toEqual({
       durationMs: expect.any(Number),
       frozen: {
@@ -412,7 +418,7 @@ describe("the batch clock", () => {
       },
       outcome: "cancelled",
     });
-  });
+  };
 
   it("does not record a kill from a batch the limit stopped", async () => {
     // The limit kills the child, and a killed child exits non-zero. That code
@@ -432,15 +438,7 @@ describe("the batch clock", () => {
       },
     );
 
-    expect(result).toEqual({
-      durationMs: expect.any(Number),
-      frozen: {
-        batch: ["test/shared/example.test.ts"],
-        durationMs: expect.any(Number),
-        limitMs: 0,
-      },
-      outcome: "cancelled",
-    });
+    expectFrozenLimitResult(result);
   });
 
   it("leaves a batch unbounded when the run has no baseline", async () => {

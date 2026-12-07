@@ -9,6 +9,9 @@ import { uploadRaw } from "#shared/storage.ts";
 import { setBuildTimestampForTest } from "#shared/update.ts";
 import {
   expectDeployFailure,
+  expectSuccessfulDeploy,
+  expectUpdateCheckGitHubFailure,
+  expectUpdateCheckUpToDate,
   stubBunnyUpdateFlag,
   stubUpdateFetch,
   useLocalStoragePath,
@@ -17,7 +20,7 @@ import { expectAreaRoutes } from "#test-utils/area-routes.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { stubFetch, stubReleaseFetch } from "#test-utils/fetch-stub.ts";
+import { stubReleaseFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
@@ -102,18 +105,11 @@ describeWithEnv("admin update routes", { db: true }, () => {
 
   it("check reports the running release as the latest when it is newer than the build", async () => {
     setBuildTimestampForTest("2099-12-31T23:59:59Z");
-    await withMocks(stubReleaseFetch, async () => {
-      const { response } = await adminFormPost("/admin/update/check");
-      expectFlash(response, expect.stringContaining("latest version"));
-    });
+    await expectUpdateCheckUpToDate();
   });
 
-  it("check reports the GitHub failure", async () => {
-    using _fetch = stubFetch(new Response("Not Found", { status: 404 }));
-    const { response } = await adminFormPost("/admin/update/check");
-    expectRedirect(response, "/admin/update");
-    expectFlash(response, expect.stringContaining("Failed to check"), false);
-  });
+  it("check reports the GitHub failure", () =>
+    expectUpdateCheckGitHubFailure());
 
   it("deploy refuses when no release is checked", async () => {
     await storeRelease("");
@@ -157,14 +153,7 @@ describeWithEnv("admin update routes", { db: true }, () => {
   it("deploy updates the script and reports the new release", async () => {
     await readyToDeploy();
     using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
-    await withMocks(deployStubs, async ({ deployStub }) => {
-      const { response } = await withVirtualBackoff(() =>
-        adminFormPost("/admin/update"),
-      );
-      expectRedirect(response, "/admin/update");
-      expectFlash(response, expect.stringContaining("Updated to"));
-      expect(deployStub.calls.length).toBe(1);
-    });
+    await expectSuccessfulDeploy(deployStubs);
   });
 
   it("deploy reports the upload failure", async () => {

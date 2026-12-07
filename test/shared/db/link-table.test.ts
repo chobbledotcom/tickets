@@ -17,6 +17,20 @@ const byAgent = linkTableSide(
   "userId",
 );
 
+// One table links several kinds of record. Each side pins its own kind.
+const byListing = linkTableSide(
+  tables.attribute_option_links,
+  "entityId",
+  "optionId",
+  { pinned: { entityType: "listing" } },
+);
+const byStockItem = linkTableSide(
+  tables.attribute_option_links,
+  "entityId",
+  "optionId",
+  { pinned: { entityType: "stock_item" } },
+);
+
 // A listing's children and its parents are both listings, so this table is
 // read from both ends of the same id.
 const edges = selfLinkTableSides(
@@ -221,5 +235,59 @@ describeWithEnv("db link-table", { db: true }, () => {
       await byUser.setIds(2, [3]);
       expect(await byAgent.getIds(3)).toEqual([1, 2]);
     });
+  });
+
+  describe("a side that pins the kind of its key", () => {
+    /** The value ids of keys 1 and 2 on each side. */
+    const linksOfBothKinds = async () => ({
+      listing: await byListing.getIdsByKeys([1, 2]),
+      stockItem: await byStockItem.getIdsByKeys([1, 2]),
+    });
+
+    const stockItemLinks = new Map([
+      [1, [5, 9]],
+      [2, []],
+    ]);
+
+    const writes: [string, () => Promise<unknown>, number[], number[]][] = [
+      ["replaces", () => byListing.setIds(1, [4]), [4], []],
+      // single-assignment-ignore: a link side clear, not a Map
+      ["clears", () => byListing.clear(1), [], []],
+      [
+        "copies",
+        () =>
+          withTransaction((tx) =>
+            tx.execute(byListing.copyLinksStatement(1, 2)),
+          ),
+        [5, 6],
+        [5, 6],
+      ],
+      [
+        "reads and writes in a transaction",
+        () =>
+          withTransaction(async (tx) =>
+            byListing.setIdsTx(tx, 2, await byListing.getIds(1, tx)),
+          ),
+        [5, 6],
+        [5, 6],
+      ],
+    ];
+
+    for (const [verb, write, first, second] of writes) {
+      it(`${verb} only the rows of its own kind`, async () => {
+        await byListing.setIds(1, [5, 6]);
+        await byStockItem.setIds(1, [5, 9]);
+
+        await write();
+
+        expect(await linksOfBothKinds()).toEqual({
+          listing: new Map([
+            [1, first],
+            [2, second],
+          ]),
+          stockItem: stockItemLinks,
+        });
+      });
+    }
   });
 });

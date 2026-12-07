@@ -12,13 +12,13 @@ import {
   getRedirectPages,
   redirectDeletePage,
 } from "#templates/admin/redirects.tsx";
+import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import { getRedirectForm } from "#templates/fields/redirect.ts";
 
 const pages = recordPages(redirectRecord, {
   form: getRedirectForm(),
   renderDelete: redirectDeletePage,
-  renderList: (...args) => getRedirectPages().listPage(...args),
-  renderNew: (...args) => getRedirectPages().newPage(...args),
+  ...pageRenders(getRedirectPages),
   toInput: formInput(REDIRECT_FIELDS),
 });
 

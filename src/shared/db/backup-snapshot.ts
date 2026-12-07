@@ -5,6 +5,7 @@ import {
   type TxScope,
   withReadSnapshot,
 } from "#db/client.ts";
+import { LEGACY_LISTING_ATTRIBUTE_LINKS } from "#db/migrations/attribute-option-link-copy.ts";
 import { SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
@@ -18,22 +19,27 @@ export type TableBackup = {
   rowCount: number;
 };
 
+/** A deployment can back up a site before its link table migration. */
+export const BACKUP_TABLE_NAMES = [
+  ...SCHEMA_TABLE_NAMES,
+  LEGACY_LISTING_ATTRIBUTE_LINKS,
+];
+
 /** Double-quote a SQL identifier (table or column name) */
 const quoteId = (name: string): string => `"${name}"`;
 
 const EXISTING_TABLES_SQL = sql`SELECT name FROM sqlite_master WHERE type = 'table'`;
 
 /**
- * The schema's tables that currently exist, in SCHEMA (FK-dependency) order.
- * Skips tables a pending migration has not created yet. Reads through the
- * caller's snapshot, so the table list belongs to the same state as the rows.
+ * The supported tables that exist, in dependency order. The list and the rows
+ * come from the same snapshot.
  */
 const existingSchemaTables = async (snapshot: TxScope): Promise<string[]> => {
   const existing = stringColumnSet(
     resultRows<Row>(await snapshot.execute(EXISTING_TABLES_SQL)),
     "name",
   );
-  return SCHEMA_TABLE_NAMES.filter((table) => existing.has(table));
+  return BACKUP_TABLE_NAMES.filter((table) => existing.has(table));
 };
 
 /** Escape a SQL string value (single quotes doubled) */

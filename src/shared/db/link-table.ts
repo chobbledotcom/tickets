@@ -15,9 +15,18 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
+import { wholeCondition } from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList, sqlName, sqlRows } from "#db/sql.ts";
-import { type ColumnName, columnSql, deleteFrom, rowsWith } from "#db/write.ts";
+import {
+  type SqlStatement,
+  sql,
+  sqlCommas,
+  sqlJoin,
+  sqlList,
+  sqlName,
+  sqlRows,
+} from "#db/sql.ts";
+import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
 import { reduce, requiredMapValue, unique } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
@@ -32,13 +41,10 @@ type TxIdsWrite = (
 export type LinkTableSide = {
   /** Remove every row for this key (used before deleting the record). */
   clear: (keyId: number) => Promise<void>;
-  /** Copy all links from one key to another inside an existing write
-   * transaction, so a duplicated record keeps its links atomically. */
-  copyLinksTx: (
-    tx: TxScope,
-    sourceKeyId: number,
-    newKeyId: number,
-  ) => Promise<void>;
+  /** The statement that copies all links from one key to another. A duplicate
+   * runs it with its own writes, so the new record keeps its links
+   * atomically. */
+  copyLinksStatement: (sourceKeyId: number, newKeyId: number) => SqlStatement;
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
@@ -55,11 +61,39 @@ export type LinkTableSide = {
   setIdsTx: TxIdsWrite;
 };
 
+/** The columns that hold one word on every row of a side, by field name. A
+ * table that links several kinds of record pins the kind of its key. */
+type PinnedWords = Readonly<Record<string, string>>;
+
+/** The pinned columns as SQL: each column, and the word it holds. */
+type Pinned = readonly (readonly [column: SqlStatement, word: string])[];
+
+const pinnedOf = (words: PinnedWords): Pinned =>
+  Object.entries(words).map(
+    ([field, word]) => [columnSql(field), word] as const,
+  );
+
+const AND = sql` AND `;
+
+/** A test, then one test for each pinned word. */
+const withPinnedTests = (
+  test: SqlStatement,
+  pinned: Pinned,
+): SqlStatement[] => [
+  test,
+  ...pinned.map(([column, word]) => sql`${column} = ${word}`),
+];
+
+/** A condition that also keeps only the rows with every pinned word. */
+const alsoPinned = (condition: SqlStatement, pinned: Pinned): SqlStatement =>
+  sqlJoin(withPinnedTests(condition, pinned), AND);
+
 /** One direction's reader: its own query, remembered per request. */
 const oneDirectionReader = (
   table: string,
   keyColumn: string,
   valueColumn: string,
+  pinned: Pinned,
 ): ReadIdsByKeys => {
   const fetchIdsByKeys = async (
     keys: number[],
@@ -68,7 +102,7 @@ const oneDirectionReader = (
     return rowsToIdsByKeys(
       keys,
       await queryAll<LinkRow>(
-        byKeysStatement(table, keyColumn, valueColumn, keys),
+        byKeysStatement(table, keyColumn, valueColumn, keys, pinned),
       ),
     );
   };
@@ -108,12 +142,13 @@ const byKeysStatement = (
   keyColumn: string,
   valueColumn: string,
   keyIds: readonly number[],
+  pinned: Pinned,
 ): SqlStatement =>
   linkRowsStatement(
     table,
     keyColumn,
     valueColumn,
-    sql`${columnSql(keyColumn)} IN (${sqlList(keyIds)})`,
+    alsoPinned(sql`${columnSql(keyColumn)} IN (${sqlList(keyIds)})`, pinned),
   );
 
 /** Bucket link rows under their key. Every requested key comes back, including
@@ -152,23 +187,34 @@ type OverLinkTable<Built, Extra extends unknown[] = []> = <
   ...extra: Extra
 ) => Built;
 
+/** What a side can say beyond its two columns. */
+type SideOptions = Readonly<{
+  /** The columns that hold one word on every row of this side. */
+  pinned?: PinnedWords;
+  /** A reader that another side shares, in place of this side's own query. */
+  readIdsByKeys?: ReadIdsByKeys;
+}>;
+
 /** Build the helpers for one direction through a link table. */
 export const linkTableSide: OverLinkTable<
   LinkTableSide,
-  [readIdsByKeys?: ReadIdsByKeys]
-> = (
-  handle,
-  keyColumn,
-  valueColumn,
-  readIdsByKeys = oneDirectionReader(handle.name, keyColumn, valueColumn),
-) => {
+  [options?: SideOptions]
+> = (handle, keyColumn, valueColumn, options = {}) => {
   const table = handle.name;
   const linkTable = sqlName(table);
   const key = columnSql(keyColumn);
   const value = columnSql(valueColumn);
+  const pinned = pinnedOf(options.pinned ?? {});
+  const pinnedWords = pinned.map(([, word]) => word);
+  const columns = sqlCommas([...pinned.map(([column]) => column), key, value]);
+  const readIdsByKeys =
+    options.readIdsByKeys ??
+    oneDirectionReader(table, keyColumn, valueColumn, pinned);
 
   const clearStatement = (keyId: number): SqlStatement =>
-    deleteFrom(handle).where(rowsWith(handle, keyColumn, keyId));
+    deleteFrom(handle).where(() =>
+      withPinnedTests(sql`${key} = ${keyId}`, pinned).map(wholeCondition),
+    );
 
   // One multi-row INSERT regardless of id count, so a replace is always two
   // statements and a transactional caller stays clear of the round-trip guard.
@@ -176,8 +222,8 @@ export const linkTableSide: OverLinkTable<
     keyId: number,
     ids: readonly number[],
   ): SqlStatement =>
-    sql`INSERT INTO ${linkTable} (${key}, ${value}) VALUES ${sqlRows(
-      ids.map((id) => [keyId, id]),
+    sql`INSERT INTO ${linkTable} (${columns}) VALUES ${sqlRows(
+      ids.map((id) => [...pinnedWords, keyId, id]),
     )}`;
 
   // Every link table carries a unique (key, value) index, so repeated ids in a
@@ -199,12 +245,13 @@ export const linkTableSide: OverLinkTable<
     clear: async (keyId) => {
       await execute(clearStatement(keyId));
     },
-    copyLinksTx: async (tx, sourceKeyId, newKeyId) => {
-      await tx.execute(
-        sql`INSERT INTO ${linkTable} (${key}, ${value})
-              SELECT ${newKeyId}, ${value} FROM ${linkTable} WHERE ${key} = ${sourceKeyId}`,
-      );
-    },
+    copyLinksStatement: (sourceKeyId, newKeyId) =>
+      sql`INSERT INTO ${linkTable} (${columns})
+            SELECT ${sqlCommas([
+              ...pinnedWords.map((word) => sql`${word}`),
+              sql`${newKeyId}`,
+              value,
+            ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
     getIdsByKeys: async (keyIds, tx?) => {
@@ -214,7 +261,7 @@ export const linkTableSide: OverLinkTable<
         keyIds,
         resultRows<LinkRow>(
           await tx.execute(
-            byKeysStatement(table, keyColumn, valueColumn, keyIds),
+            byKeysStatement(table, keyColumn, valueColumn, keyIds, pinned),
           ),
         ),
       );
@@ -296,17 +343,11 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
       );
 
   return {
-    pointedAtBy: linkTableSide(
-      handle,
-      valueColumn,
-      keyColumn,
-      directionReader("pointedAtBy"),
-    ),
-    pointsAt: linkTableSide(
-      handle,
-      keyColumn,
-      valueColumn,
-      directionReader("pointsAt"),
-    ),
+    pointedAtBy: linkTableSide(handle, valueColumn, keyColumn, {
+      readIdsByKeys: directionReader("pointedAtBy"),
+    }),
+    pointsAt: linkTableSide(handle, keyColumn, valueColumn, {
+      readIdsByKeys: directionReader("pointsAt"),
+    }),
   };
 };

@@ -6,18 +6,6 @@
       "evidence": "parseContact in api-attendees-parse.ts reads each contact field by its CONTACT_INFO_KEYS key off the raw JSON body record"
     }
   ],
-  "src/features/admin/api-site-pages-input.ts": [
-    {
-      "path": [{ "name": "CreateSitePageBody" }],
-      "kind": "dynamic-read",
-      "evidence": "toPageWrite on a create body reads the field by key off the raw JSON body record"
-    },
-    {
-      "path": [{ "name": "UpdateSitePageBody" }],
-      "kind": "dynamic-read",
-      "evidence": "handleUpdate's parent plan on an update body reads the field by key off the raw JSON body record"
-    }
-  ],
   "src/features/api/public-listing.ts": [
     {
       "path": [{ "name": "PublicListing" }],
@@ -212,13 +200,6 @@
       "path": [{ "name": "RequestStore" }],
       "kind": "dynamic-read",
       "evidence": "storeSlot reads and writes the slot field by key"
-    }
-  ],
-  "src/features/admin/listings-form.ts": [
-    {
-      "path": [{ "name": "ListingUpdateResult" }],
-      "kind": "dynamic-read",
-      "evidence": "operationResponse in listings-edit narrows the union and reads row, error, and notFound"
     }
   ],
   "src/shared/forms/definition.ts": [

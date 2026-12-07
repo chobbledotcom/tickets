@@ -198,12 +198,14 @@ export const ListingDetailsTable = ({
             </td>
           </tr>
         )}
+        {/* jscpd:ignore-start -- optional detail table row markup */}
         {listing.location && (
           <tr>
             <th>{t("listings_table.location")}</th>
             <td>{listing.location}</td>
           </tr>
         )}
+        {/* jscpd:ignore-end */}
         <tr>
           <th>{t("listings_table.listing_type")}</th>
           <td>

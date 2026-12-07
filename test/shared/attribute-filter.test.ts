@@ -6,11 +6,11 @@ import type {
   ListingAttributesById,
 } from "#db/attributes.ts";
 import {
-  attributeFilterGroupsForListings,
+  attributeFilterGroupsFor,
   attributeFilterParam,
-  filterListingsByAttributes,
+  filterByAttributes,
   selectedAttributeFiltersFromRequest,
-} from "#shared/listing-attribute-filter.ts";
+} from "#shared/attribute-filter.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 const option = (
@@ -34,6 +34,7 @@ const attribute = (
   id,
   name,
   options,
+  scope: "listing",
   sortOrder: sortOrder,
 });
 
@@ -55,10 +56,7 @@ describe("listing attribute filters", () => {
   });
 
   it("builds filter groups from the listings currently being shown", () => {
-    const filters = attributeFilterGroupsForListings(
-      [102, 101],
-      listingAttributes(),
-    );
+    const filters = attributeFilterGroupsFor([102, 101], listingAttributes());
 
     expect(filters.map((filter) => filter.name)).toEqual([
       "Place",
@@ -70,8 +68,30 @@ describe("listing attribute filters", () => {
     ]);
   });
 
+  it("builds no group from a record that selected no option", () => {
+    const filters = attributeFilterGroupsFor([999, 102], listingAttributes());
+
+    expect(
+      filters.map((filter) => [
+        filter.name,
+        filter.options.map((item) => item.text),
+      ]),
+    ).toEqual([["Difficulty", ["Hard"]]]);
+  });
+
+  it("filters any kind of record by its id", () => {
+    const records = [{ id: 101 }, { id: 102 }, { id: 103 }];
+
+    expect(
+      filterByAttributes(new Map([[2, 21]]), listingAttributes())(records),
+    ).toEqual([{ id: 101 }]);
+    expect(filterByAttributes(new Map(), listingAttributes())(records)).toEqual(
+      records,
+    );
+  });
+
   it("uses ids to break attribute and option sort ties", () => {
-    const filters = attributeFilterGroupsForListings(
+    const filters = attributeFilterGroupsFor(
       [101],
       new Map([
         [
@@ -95,10 +115,7 @@ describe("listing attribute filters", () => {
   });
 
   it("reads only valid selected options from the request", () => {
-    const filters = attributeFilterGroupsForListings(
-      [101],
-      listingAttributes(),
-    );
+    const filters = attributeFilterGroupsFor([101], listingAttributes());
     const request = new Request(
       "http://localhost/admin?attribute_1=11&attribute_2=999&attribute_3=21",
     );
@@ -109,10 +126,7 @@ describe("listing attribute filters", () => {
   });
 
   it("ignores missing and non-numeric selected option values", () => {
-    const filters = attributeFilterGroupsForListings(
-      [101],
-      listingAttributes(),
-    );
+    const filters = attributeFilterGroupsFor([101], listingAttributes());
     const request = new Request("http://localhost/admin?attribute_1=abc");
 
     expect(selectedAttributeFiltersFromRequest(request, filters).size).toBe(0);
@@ -123,7 +137,7 @@ describe("listing attribute filters", () => {
     const b = testListingWithCount({ id: 102, name: "B" });
     const c = testListingWithCount({ id: 103, name: "C" });
 
-    const result = filterListingsByAttributes(
+    const result = filterByAttributes(
       new Map([
         [1, 11],
         [2, 21],
@@ -137,8 +151,8 @@ describe("listing attribute filters", () => {
   it("passes listings through when no attribute filters are selected", () => {
     const listings = [testListingWithCount({ id: 101 })];
 
-    expect(
-      filterListingsByAttributes(new Map(), listingAttributes())(listings),
-    ).toBe(listings);
+    expect(filterByAttributes(new Map(), listingAttributes())(listings)).toBe(
+      listings,
+    );
   });
 });

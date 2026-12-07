@@ -161,5 +161,3 @@ export const statusPages = defineRecordPages(statusRecord, {
   },
   renderFields: () => statusFields(undefined),
 });
-
-export const statusDeletePage = recordDeletePage("statusDelete", STATUS_DELETE);

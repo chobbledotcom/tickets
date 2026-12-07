@@ -28,10 +28,24 @@ export const flagOfKind =
 export type KindAnswers<
   Item extends { readonly kind: string },
   Answer,
-  Context = void,
+  Context = undefined,
 > = {
   readonly [Kind in Item["kind"]]: (
     item: Extract<Item, { kind: Kind }>,
     context: Context,
   ) => Answer;
 };
+
+/** Call the entry of a `KindAnswers` table that matches `kind`. Passing
+ *  `item.kind` from the caller keeps the concrete union's `kind` read visible. */
+export const dispatchKind = <
+  Item extends { readonly kind: string },
+  Kind extends Item["kind"],
+  Answer,
+  Context = undefined,
+>(
+  table: KindAnswers<Item, Answer, Context>,
+  kind: Kind,
+  item: Extract<Item, { kind: Kind }>,
+  ...args: [Context] extends [undefined] ? [] : [context: Context]
+): Answer => table[kind](item as never, args[0] as Context);

@@ -78,6 +78,7 @@ type LiveWork = RecoveryDeclaration & {
  * `saidFirst` orders by urgency: money moving now, then a decision only the
  * owner can make, then a record repairable mechanically.
  */
+/* jscpd:ignore-start -- static payment row lifecycle table */
 export const PAYMENT_ROW_LIFECYCLE = {
   claim: {
     clearedBy: "settleAttendeeRows",
@@ -119,6 +120,7 @@ export const PAYMENT_ROW_LIFECYCLE = {
     stops: { delete: true, merge: false },
   },
 } as const satisfies Record<LiveWorkField, LiveWork>;
+/* jscpd:ignore-end */
 
 type LiveWorkEntry = (typeof PAYMENT_ROW_LIFECYCLE)[LiveWorkField];
 

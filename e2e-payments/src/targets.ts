@@ -26,6 +26,7 @@ export const LIVE_TARGETS: readonly LiveTarget[] = [
 export const LIVE_FEATURE_PATH =
   "e2e-payments/specs/live-payment-providers.feature";
 
+/* jscpd:ignore-start -- static live-case identifier union, not code */
 export type LiveCaseId =
   | "live-payments.free-booking-once"
   | "live-payments.complex-free"
@@ -47,6 +48,7 @@ export type LiveCaseId =
   | "live-payments.sumup-return-pending"
   | "live-payments.complex-sumup"
   | "live-payments.sealed-questions-sumup";
+/* jscpd:ignore-end */
 
 /** Every case each target must execute — the whole contract in one record. */
 export const TARGET_CASES: Record<LiveTarget, readonly LiveCaseId[]> = {

@@ -1,5 +1,5 @@
 {
-  "threshold": 100,
+  "threshold": 0,
   "noTips": true,
   "reporters": [
     "console",
@@ -18,11 +18,9 @@
   ],
   "absolute": true,
   "gitignore": true,
-  "ignoreIdentifiers": true,
-  "ignoreLiterals": true,
-  "ignoreAnnotations": true,
-  "minLines": 1,
-  "minTokens": 48,
+  "exitCode": 1,
+  "minLines": 0,
+  "minTokens": 50,
   "path": [
     "../test"
   ],

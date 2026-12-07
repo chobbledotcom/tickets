@@ -1,5 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 
@@ -31,14 +32,22 @@ export const formattedColumn = <Row, TContext = undefined>(
 ): TableColumn<Row, TContext> =>
   translatedTableColumn<Row, TContext>(headerKey, format, extras);
 
+/** Makes a fixed table column that shows one ISO datetime through `format`. */
+const datetimeColumnOf =
+  (format: (datetime: string) => string) =>
+  <Row, TContext = undefined>(
+    headerKey: string,
+    datetime: (row: Row) => string,
+  ): TableColumn<Row, TContext> =>
+    translatedTableColumn<Row, TContext>(headerKey, (row) =>
+      format(datetime(row)),
+    );
+
+/** A fixed table column that shows the day of one ISO datetime. */
+export const dateLabelColumn = datetimeColumnOf(datetimeDayLabel);
+
 /** A fixed table column that shows one ISO datetime in the site timezone. */
-export const datetimeColumn = <Row, TContext = undefined>(
-  headerKey: string,
-  datetime: (row: Row) => string,
-): TableColumn<Row, TContext> =>
-  translatedTableColumn<Row, TContext>(headerKey, (row) =>
-    formatDatetimeShort(datetime(row)),
-  );
+export const datetimeColumn = datetimeColumnOf(formatDatetimeShort);
 
 /** A fixed table column that names one value through its copy key, such as a
  *  status read from an exhaustive label record. */

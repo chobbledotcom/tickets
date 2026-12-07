@@ -128,10 +128,14 @@ describeWithEnv("main app router", { db: true }, () => {
     expect((await route("/contact")).status).toBe(200);
   });
 
-  it("routes contact form POST requests", async () => {
+  const enableContactForm = async (): Promise<void> => {
     await enablePublicSite();
     await settings.update.businessEmail("owner@example.com");
     await settings.update.contactFormEnabled(true);
+  };
+
+  it("routes contact form POST requests", async () => {
+    await enableContactForm();
     expect((await route("/contact", "POST")).status).toBe(302);
   });
 
@@ -177,21 +181,13 @@ describeWithEnv("main app router", { db: true }, () => {
   });
 
   it("a GET-only prefix rejects a POST before its handler", async () => {
-    const getOnly = Object.entries(prefixRoutes).filter(
-      ([, route]) => route.getOnly,
-    );
-    expect(getOnly.length).toBeGreaterThan(0);
-
-    for (const [prefix] of getOnly) {
-      const path = prefix === "" ? "/" : `/${prefix}`;
+    for (const path of getOnlyPrefixPaths()) {
       expect([path, (await route(path, "POST")).status]).toEqual([path, 404]);
     }
   });
 
   it("a body-bearing prefix still accepts a POST", async () => {
-    await enablePublicSite();
-    await settings.update.businessEmail("owner@example.com");
-    await settings.update.contactFormEnabled(true);
+    await enableContactForm();
 
     expect((await route("/contact", "POST")).status).toBe(302);
   });
@@ -225,6 +221,14 @@ describeWithEnv("main app router", { db: true }, () => {
   });
 });
 
+const getOnlyPrefixPaths = (): string[] => {
+  const getOnly = Object.entries(prefixRoutes).filter(
+    ([, route]) => route.getOnly,
+  );
+  expect(getOnly.length).toBeGreaterThan(0);
+  return getOnly.map(([prefix]) => (prefix === "" ? "/" : `/${prefix}`));
+};
+
 describe("servesBodyRequests", () => {
   it("denies a path no prefix route or setup owns", () => {
     expect(servesBodyRequests("/signin")).toBe(false);
@@ -236,13 +240,7 @@ describe("servesBodyRequests", () => {
   });
 
   it("denies every GET-only prefix", () => {
-    const getOnly = Object.entries(prefixRoutes).filter(
-      ([, route]) => route.getOnly,
-    );
-    expect(getOnly.length).toBeGreaterThan(0);
-
-    for (const [prefix] of getOnly) {
-      const path = prefix === "" ? "/" : `/${prefix}`;
+    for (const path of getOnlyPrefixPaths()) {
       expect([path, servesBodyRequests(path)]).toEqual([path, false]);
     }
   });

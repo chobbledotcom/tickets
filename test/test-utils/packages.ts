@@ -69,30 +69,25 @@ export const createFlexPackage = async (
   const { createTestGroup, createTestListing, setGroupPackageMembers } =
     await packageParts();
   const group = await createTestGroup({ isPackage: true, name, slug });
-  const boat = await createTestListing({
-    customisableDays: true,
-    dayPrices: { 1: 1000, 2: 1800 },
-    durationDays: 2,
-    groupId: group.id,
-    listingType: "daily",
-    maxAttendees: 10,
-    maxQuantity: 10,
-    minimumDaysBefore: 0,
-    name: `${name} Boat`,
-    unitPrice: 1000,
-  });
-  const hut = await createTestListing({
-    customisableDays: true,
-    dayPrices: { 1: 500, 2: 900 },
-    durationDays: 2,
-    groupId: group.id,
-    listingType: "daily",
-    maxAttendees: 10,
-    maxQuantity: 10,
-    minimumDaysBefore: 0,
-    name: `${name} Hut`,
-    unitPrice: 500,
-  });
+  const createDailyMember = (
+    suffix: string,
+    unitPrice: number,
+    dayPrices: Record<number, number>,
+  ) =>
+    createTestListing({
+      customisableDays: true,
+      dayPrices,
+      durationDays: 2,
+      groupId: group.id,
+      listingType: "daily",
+      maxAttendees: 10,
+      maxQuantity: 10,
+      minimumDaysBefore: 0,
+      name: `${name} ${suffix}`,
+      unitPrice,
+    });
+  const boat = await createDailyMember("Boat", 1000, { 1: 1000, 2: 1800 });
+  const hut = await createDailyMember("Hut", 500, { 1: 500, 2: 900 });
   await setGroupPackageMembers(group.id, [
     { listingId: boat.id, ...boatOverrides },
     { listingId: hut.id, price: null },

@@ -1,6 +1,10 @@
 import type { Holiday, HolidayInput } from "#db/holidays.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { doAuthenticatedFormRequest } from "./request.ts";
+import {
+  deleteNamedRecord,
+  doAuthenticatedFormRequest,
+  lastRecordOf,
+} from "./request.ts";
 
 /** A hand-built holiday row, for tests that sort or fold without a database. */
 export const testHoliday = (overrides: Partial<Holiday> = {}): Holiday => ({
@@ -35,11 +39,10 @@ export const createTestHoliday = (
       name: input.name,
       startDate: input.startDate,
     },
-    async () => {
+    lastRecordOf(async () => {
       const { holidays } = await import("#db/holidays.ts");
-      const all = await holidays.getAll();
-      return all[all.length - 1] as Holiday;
-    },
+      return holidays.getAll();
+    }),
     "create holiday",
   );
 };
@@ -73,10 +76,9 @@ export const updateTestHoliday = async (
 export const deleteTestHoliday = async (holidayId: number): Promise<void> => {
   const existing = await storedHoliday(holidayId);
 
-  return doAuthenticatedFormRequest(
+  return deleteNamedRecord(
     `/admin/holidays/${holidayId}/delete`,
-    { confirmIdentifier: existing.name },
-    async () => {},
+    existing.name,
     "delete holiday",
   );
 };

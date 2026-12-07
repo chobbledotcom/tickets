@@ -73,6 +73,25 @@ export const stubFetchEachTest = (
   };
 };
 
+/** Stub `fetch` for one JSON POST with a CSRF header, asserting its request
+ * shape and answering with JSON. */
+export const stubJsonPostFetch = (
+  expectedUrl: string,
+  expectedCsrf: string,
+  expectedBody: unknown,
+  responseBody: unknown,
+): Stub =>
+  stubFetch((url, init) => {
+    expect(url).toBe(expectedUrl);
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({
+      "content-type": "application/json",
+      "x-csrf-token": expectedCsrf,
+    });
+    expect(JSON.parse(String(init?.body))).toEqual(expectedBody);
+    return Response.json(responseBody);
+  });
+
 /** Every request a fetch stub took, as "METHOD url", in order. A request with
  * no method is a GET. */
 export const requestLines = (fetchStub: Stub): string[] =>

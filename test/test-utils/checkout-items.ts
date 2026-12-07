@@ -4,6 +4,7 @@
  *  building records here loads no app graph. */
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 
+/* jscpd:ignore-start -- static checkout fixture default shapes */
 /** A checkout line item with sensible defaults; override any field. */
 export const checkoutItem = (
   overrides: Partial<CheckoutItem> = {},
@@ -29,3 +30,4 @@ export const checkoutIntent = (
   special_instructions: "",
   ...overrides,
 });
+/* jscpd:ignore-end */

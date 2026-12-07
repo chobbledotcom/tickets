@@ -38,6 +38,7 @@ export const listingsSections = (): GuideSection[] => [
       "bookable_alone",
       "what_are_listing_defaults",
       "listing_page_tabs",
+      "choose_listing_attributes",
       "listing_date_and_location",
       "max_tickets_per_purchase",
       faqWith("allow_pay_more", { minDifference: formatCurrency(100) }),
@@ -50,6 +51,7 @@ export const listingsSections = (): GuideSection[] => [
       faqWith("add_file_attachment", {
         maxSize: formatBytes(MAX_ATTACHMENT_SIZE),
       }),
+      /* jscpd:ignore-start -- static admin guide section data, not code */
       "listing_qr_code",
       "duplicate_listing",
       "deactivate_listing",
@@ -118,5 +120,6 @@ export const listingsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("public-site"),
   },
+  /* jscpd:ignore-end */
   textFormattingSection,
 ];

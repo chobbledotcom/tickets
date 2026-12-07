@@ -1,5 +1,7 @@
 import * as v from "valibot";
+import { settingsRead } from "#db/settings/read.ts";
 import { chunk } from "#fp";
+import { withPromotionFooter } from "#shared/email/footer.ts";
 import {
   bearerAuth,
   type EmailConfig,
@@ -174,6 +176,7 @@ const BULK_PROVIDERS = {
     maxBatchSize: 500,
     readAcceptedReply: readPostmarkReply,
   },
+  /* jscpd:ignore-start -- provider-specific bulk email payload builder */
   resend: {
     build: (config, template, batch) => [
       "https://api.resend.com/emails/batch",
@@ -189,6 +192,7 @@ const BULK_PROVIDERS = {
     maxBatchSize: 100,
     readAcceptedReply: acceptedMeansSent,
   },
+  /* jscpd:ignore-end */
   sendgrid: {
     build: (config, template, batch) => [
       "https://api.sendgrid.com/v3/mail/send",
@@ -247,6 +251,10 @@ export const sendBulkEmails = async (
 ): Promise<BulkSendResult> => {
   const spec = BULK_PROVIDERS[config.provider];
   const { recipients, ...template } = payload;
+  const message = withPromotionFooter(
+    template,
+    settingsRead.chobbleCreditInEmails,
+  );
   const batches = chunk(spec.maxBatchSize)(recipients);
   const responses: BulkBatchResponse[] = [];
   const taken: ValidEmail[] = [];
@@ -254,7 +262,7 @@ export const sendBulkEmails = async (
   let unconfirmed = 0;
   for (const batch of batches) {
     const { ok, status, text } = await sendEmailRequest(
-      spec.build(config, template, batch),
+      spec.build(config, message, batch),
       signal,
     );
     // A refused request loses the whole batch. An accepted one can still

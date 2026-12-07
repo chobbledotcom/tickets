@@ -13,6 +13,7 @@ APALACHE_SHA256="93fef2f381d30465eff906a2d6afa3358cb2c9adf6a8aad3bec0ded4f45432b
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bash "$script_dir/setup-deno.sh"
 
+# jscpd:ignore-start -- curl download and sha256 verify for Apalache archive
 tools="${RUNNER_TEMP:?RUNNER_TEMP must name a writable directory}/model-tools"
 mkdir -p "$tools/bin"
 
@@ -20,6 +21,7 @@ curl --fail --silent --show-error --location --retry 3 \
   --output "$tools/apalache.tgz" \
   "https://github.com/apalache-mc/apalache/releases/download/v${APALACHE_VERSION}/apalache-${APALACHE_VERSION}.tgz"
 echo "$APALACHE_SHA256  $tools/apalache.tgz" | sha256sum --check --quiet
+# jscpd:ignore-end
 tar -xOzf "$tools/apalache.tgz" "apalache-${APALACHE_VERSION}/lib/apalache.jar" \
   >"$tools/apalache.jar"
 

@@ -72,13 +72,17 @@ const getSettingsPageState = async () => {
   const existingPaymentProvider = existingPaymentProviderState();
   const tax = settingsRead.tax;
   return {
+    /* jscpd:ignore-start -- flat settings page state projection */
     bookingFee: settingsRead.bookingFee,
     businessEmail: settingsRead.businessEmail,
     calendarFeedsEnabled: settingsRead.calendarFeedsEnabled,
     calendarFeedsGroupBy: settingsRead.calendarFeedsGroupBy,
+    chobbleCreditInEmails: settingsRead.chobbleCreditInEmails,
+    chobbleCreditOnSite: settingsRead.chobbleCreditOnSite,
     currency: settingsRead.currency,
     dashboardType: settingsRead.dashboardType,
     embedHosts: settingsRead.embedHosts,
+    /* jscpd:ignore-end */
     enabledFeatures: enabledFeaturesWithUsage(
       settingsRead.features,
       featureUsage,

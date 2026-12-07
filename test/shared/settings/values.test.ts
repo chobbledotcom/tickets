@@ -21,6 +21,8 @@ const valueRow = (definition: (typeof VALUE_SETTING_DEFINITIONS)[number]) => [
 const EXPECTED_VALUE_ROWS = [
   ["auto_purge_orphans", "bool", true, null, null],
   ["calendar_feeds_enabled", "bool", false, null, null],
+  ["chobble_credit_in_emails", "bool", false, null, "readOnly"],
+  ["chobble_credit_on_site", "bool", false, null, "readOnly"],
   ["contact_form_enabled", "bool", false, null, null],
   ["custom_css_bunny_fonts", "bool", false, null, "readOnly"],
   ["external_order_enabled", "bool", false, null, null],

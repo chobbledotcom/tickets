@@ -156,7 +156,9 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
           dayPrices: undefined,
           groupIds: undefined,
         }),
-      ).rejects.toThrow("attribute_option_ids must name existing options");
+      ).rejects.toThrow(
+        "attribute_option_ids must name options that a listing can select",
+      );
     });
     expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
   });
@@ -232,19 +234,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     await setListingGroups(listing.id, [group.id]);
 
     await expect(
-      withTransaction(async (tx) => {
-        await tx.execute(
-          await records.listings.updateStatement(
-            listing.id,
-            rowValuesOf(tables.listings, result.value),
-          ),
-        );
-        await persistListingJoins(
-          tx,
-          listing.id,
-          prepareListingJoins(result.value),
-        );
-      }),
+      persistListingUpdateTx(listing.id, result.value),
     ).rejects.toThrow(
       t("error.package_member_pay_more", { name: listing.name }),
     );
@@ -252,6 +242,21 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     expect(await listingGroups.getIds(listing.id)).toEqual([group.id]);
     expect((await getListingWithCount(listing.id))?.canPayMore).toBe(false);
   });
+
+  const persistListingUpdateTx = (
+    listingId: number,
+    value: Parameters<typeof prepareListingJoins>[0],
+    joins = prepareListingJoins(value),
+  ) =>
+    withTransaction(async (tx) => {
+      await tx.execute(
+        await records.listings.updateStatement(
+          listingId,
+          rowValuesOf(tables.listings, value),
+        ),
+      );
+      await persistListingJoins(tx, listingId, joins);
+    });
 
   it("refuses child edges when the preserved membership gained a hidden package", async () => {
     // The same race with child edges: a hidden package must not gain a member
@@ -277,17 +282,9 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     await setListingGroups(listing.id, [hiddenPackage.id]);
 
     await expect(
-      withTransaction(async (tx) => {
-        await tx.execute(
-          await records.listings.updateStatement(
-            listing.id,
-            rowValuesOf(tables.listings, result.value),
-          ),
-        );
-        await persistListingJoins(tx, listing.id, {
-          ...prepareListingJoins(result.value),
-          childEdges: [child.id],
-        });
+      persistListingUpdateTx(listing.id, result.value, {
+        ...prepareListingJoins(result.value),
+        childEdges: [child.id],
       }),
     ).rejects.toThrow(
       t("error.package_member_gates_children_hidden", { name: listing.name }),

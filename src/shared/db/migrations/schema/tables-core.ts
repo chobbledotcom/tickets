@@ -21,9 +21,10 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables, plainIndex } from "./types.ts";
+import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "./version.ts";
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const coreTables = declaredTables([
   [
     "settings",
@@ -140,13 +141,7 @@ export const coreTables = declaredTables([
         // at 0, so it shows first, in the automatic order.
         sortOrderColumn,
       ],
-      indexes: [
-        {
-          columns: ["slug_index"],
-          name: "idx_listings_slug_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_listings_slug_index", "slug_index")],
     },
   ],
 
@@ -170,11 +165,12 @@ export const coreTables = declaredTables([
         ["unit_price", wholeNumber],
       ],
       indexes: [
-        {
-          columns: ["listing_id", "price_type", "price_id"],
-          name: "idx_listing_prices_key",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_listing_prices_key",
+          "listing_id",
+          "price_type",
+          "price_id",
+        ),
         plainIndex("idx_listing_prices_listing", "listing_id"),
       ],
     },
@@ -214,13 +210,7 @@ export const coreTables = declaredTables([
         // is only ever stored hashed, so this is not unwrappable from a DB dump.
         ["invite_wrapped_data_key", textOrNull],
       ],
-      indexes: [
-        {
-          columns: ["username_index"],
-          name: "idx_users_username_index",
-          unique: true,
-        },
-      ],
+      indexes: [uniqueIndex("idx_users_username_index", "username_index")],
     },
   ],
 
@@ -268,11 +258,12 @@ export const coreTables = declaredTables([
           "item_id",
           "sort_order",
         ),
-        {
-          columns: ["image_id", "item_type", "item_id"],
-          name: "idx_image_uses_unique",
-          unique: true,
-        },
+        uniqueIndex(
+          "idx_image_uses_unique",
+          "image_id",
+          "item_type",
+          "item_id",
+        ),
       ],
     },
   ],
@@ -291,11 +282,7 @@ export const coreTables = declaredTables([
         ["agent_id", wholeNumber],
       ],
       indexes: [
-        {
-          columns: ["user_id", "agent_id"],
-          name: "idx_user_logistics_agents_unique",
-          unique: true,
-        },
+        uniqueIndex("idx_user_logistics_agents_unique", "user_id", "agent_id"),
         plainIndex("idx_user_logistics_agents_agent_id", "agent_id"),
       ],
     },
@@ -331,3 +318,4 @@ export const coreTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */
