@@ -348,3 +348,10 @@ export const DEMO_TERMS = [
   "By registering you agree to our community listing guidelines. Refunds available up to 48 hours before the listing.",
   "All customers must follow the venue code of conduct. Photography may take place at this listing.",
 ] as const;
+
+/** Demo review text for example data */
+export const DEMO_REVIEW_TEXTS = [
+  "A friendly evening with a warm welcome. We would come again.",
+  "Easy to book, clear directions, and a lovely atmosphere.",
+  "The staff helped us find our seats. A great local listing.",
+] as const;

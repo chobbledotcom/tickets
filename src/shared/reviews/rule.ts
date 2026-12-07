@@ -28,6 +28,17 @@ export type ReviewRuleError =
   | "textRequired"
   | "urlInvalid";
 
+/* jscpd:ignore-start -- static data, not code */
+/** The catalog key of the message for each rule error. */
+export const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
+  dateInvalid: "reviews.error.date_invalid",
+  nameRequired: "reviews.error.name_required",
+  ratingInvalid: "reviews.error.rating_invalid",
+  textRequired: "reviews.error.text_required",
+  urlInvalid: "reviews.error.url_invalid",
+};
+/* jscpd:ignore-end */
+
 /** The one review rule. The form checks the same facts first. The record's
  *  fields cap the length of each text before the rule runs. */
 export const reviewRule = (

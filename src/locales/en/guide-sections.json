@@ -1,6 +1,7 @@
 {
   "guide.footer_link": "{section} guide",
   "guide.sections.getting_started": "Getting started",
+  "guide.sections.example_data": "Example data",
   "guide.sections.dashboard": "Dashboard",
   "guide.sections.testing_your_system": "Testing your system",
   "guide.sections.getting_help": "Getting help",

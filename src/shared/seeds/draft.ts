@@ -5,7 +5,11 @@
 
 import { compact, sortedNumbers, unique } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
-import { MAX_SEED_GROUPS, MAX_SEED_LISTINGS } from "#shared/seeds/limits.ts";
+import {
+  MAX_SEED_GROUPS,
+  MAX_SEED_LISTINGS,
+  MAX_SEED_REVIEWS,
+} from "#shared/seeds/limits.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 
 export type ListingDraft = {
@@ -29,35 +33,56 @@ export type GroupDraft = {
   name: string;
 };
 
+export type ReviewDraft = {
+  date: string;
+  /** The draft index of each group that this review is about. */
+  groups: number[];
+  /** The draft index of each listing that this review is about. */
+  listings: number[];
+  name: string;
+  rating: string;
+  text: string;
+  url: string;
+};
+
 export type SeedDraft = {
   groups: GroupDraft[];
   listings: ListingDraft[];
+  reviews: ReviewDraft[];
 };
 
 export type DraftKind = keyof SeedDraft;
 
-type AddCommand = "addGroup" | "addListing";
+type AddCommand = "addGroup" | "addListing" | "addReview";
 
-type RemoveCommand = "removeGroup" | "removeListing";
+type RemoveCommand = "removeGroup" | "removeListing" | "removeReview";
 
 export type DraftCommand = AddCommand | RemoveCommand | "create" | "preview";
 
 /* jscpd:ignore-start -- static row data, not code */
-const DRAFT_KINDS: readonly DraftKind[] = ["groups", "listings"];
+/** The kinds of row, in page order. */
+export const DRAFT_KINDS: readonly DraftKind[] = [
+  "listings",
+  "groups",
+  "reviews",
+];
 
 export const ADD_COMMANDS: Record<DraftKind, AddCommand> = {
   groups: "addGroup",
   listings: "addListing",
+  reviews: "addReview",
 };
 
 export const REMOVE_COMMANDS: Record<DraftKind, RemoveCommand> = {
   groups: "removeGroup",
   listings: "removeListing",
+  reviews: "removeReview",
 };
 
 export const MAX_ROWS: Record<DraftKind, number> = {
   groups: MAX_SEED_GROUPS,
   listings: MAX_SEED_LISTINGS,
+  reviews: MAX_SEED_REVIEWS,
 };
 /* jscpd:ignore-end */
 
@@ -79,6 +104,17 @@ export const emptyGroupDraft = (): GroupDraft => ({
   isPackage: false,
   members: [],
   name: "",
+});
+
+/** An empty review row. A review needs a date, so the row starts on today. */
+export const emptyReviewDraft = (today: string): ReviewDraft => ({
+  date: today,
+  groups: [],
+  listings: [],
+  name: "",
+  rating: "",
+  text: "",
+  url: "",
 });
 
 /** The posted name of one row field. The page and its tests name a row the
@@ -108,6 +144,37 @@ const presentIndexes = (form: FormParams, prefix: string): number[] =>
     }),
   );
 
+/* jscpd:ignore-start -- static field names, not code */
+/** The fields of each kind of row: its tick boxes, its lists of linked rows,
+ *  and its text fields. */
+export const ROW_KEYS = {
+  groups: {
+    flags: ["hidden", "isPackage"],
+    links: ["members"],
+    text: ["description", "name"],
+  },
+  listings: {
+    flags: ["customisableDays"],
+    links: [],
+    text: [
+      "customers",
+      "date",
+      "description",
+      "durationDays",
+      "listingType",
+      "location",
+      "maxAttendees",
+      "name",
+    ],
+  },
+  reviews: {
+    flags: [],
+    links: ["groups", "listings"],
+    text: ["date", "name", "rating", "text", "url"],
+  },
+} as const;
+/* jscpd:ignore-end */
+
 /** Read the named fields of one row. The caller's key list fixes the record
  *  shape. */
 const rowFields = <Keys extends string, Value>(
@@ -120,91 +187,83 @@ const rowFields = <Keys extends string, Value>(
     keys.map((key) => [key, read(draftField(kind, index, key))]),
   ) as Record<Keys, Value>;
 
-/* jscpd:ignore-start -- static field names, not code */
-export const LISTING_TEXT_KEYS = [
-  "customers",
-  "date",
-  "description",
-  "durationDays",
-  "listingType",
-  "location",
-  "maxAttendees",
-  "name",
-] as const;
+/** The row indexes that one set of tick boxes posted, in posted order. */
+const linkedIndexes = (form: FormParams, name: string): number[] =>
+  unique(compact(form.getAll(name).map(parseNonNegativeInt)));
 
-export const LISTING_FLAG_KEYS = ["customisableDays"] as const;
-
-export const GROUP_TEXT_KEYS = ["description", "name"] as const;
-
-export const GROUP_FLAG_KEYS = ["hidden", "isPackage"] as const;
-/* jscpd:ignore-end */
-
-/** Read the text fields and the tick boxes of one row. */
-const readRow = <Text extends string, Flag extends string>(
+/** Read every row of one kind that the browser posted. */
+const readRows = <
+  Flag extends string,
+  Link extends string,
+  Text extends string,
+>(
   form: FormParams,
   kind: DraftKind,
-  index: number,
-  textKeys: readonly Text[],
-  flagKeys: readonly Flag[],
-): Record<Flag, boolean> & Record<Text, string> => ({
-  ...rowFields(kind, index, textKeys, (name) => form.getString(name)),
-  ...rowFields(kind, index, flagKeys, (name) => form.getFlag(name)),
-});
-
-const readListing = (form: FormParams, index: number): ListingDraft =>
-  readRow(form, "listings", index, LISTING_TEXT_KEYS, LISTING_FLAG_KEYS);
-
-const readGroup = (form: FormParams, index: number): GroupDraft => ({
-  ...readRow(form, "groups", index, GROUP_TEXT_KEYS, GROUP_FLAG_KEYS),
-  members: unique(
-    compact(
-      form
-        .getAll(draftField("groups", index, "members"))
-        .map(parseNonNegativeInt),
-    ),
-  ),
-});
+  keys: {
+    flags: readonly Flag[];
+    links: readonly Link[];
+    text: readonly Text[];
+  },
+): (Record<Flag, boolean> & Record<Link, number[]> & Record<Text, string>)[] =>
+  presentIndexes(form, kind).map((index) => ({
+    ...rowFields(kind, index, keys.flags, (name) => form.getFlag(name)),
+    ...rowFields(kind, index, keys.links, (name) => linkedIndexes(form, name)),
+    ...rowFields(kind, index, keys.text, (name) => form.getString(name)),
+  }));
 
 /** Read every row that the browser posted. */
 export const readSeedDraft = (form: FormParams): SeedDraft => ({
-  groups: presentIndexes(form, "groups").map((index) => readGroup(form, index)),
-  listings: presentIndexes(form, "listings").map((index) =>
-    readListing(form, index),
-  ),
+  groups: readRows(form, "groups", ROW_KEYS.groups),
+  listings: readRows(form, "listings", ROW_KEYS.listings),
+  reviews: readRows(form, "reviews", ROW_KEYS.reviews),
 });
 
-const EMPTY_ROWS: Record<DraftKind, () => GroupDraft | ListingDraft> = {
+const EMPTY_ROWS: Record<
+  DraftKind,
+  (today: string) => GroupDraft | ListingDraft | ReviewDraft
+> = {
   groups: emptyGroupDraft,
   listings: emptyListingDraft,
+  reviews: emptyReviewDraft,
 };
 
 /** Add one empty row. A draft at its limit stays as it is. */
-const addRow = (draft: SeedDraft, kind: DraftKind): SeedDraft =>
+const addRow = (draft: SeedDraft, kind: DraftKind, today: string): SeedDraft =>
   draft[kind].length >= MAX_ROWS[kind]
     ? draft
-    : { ...draft, [kind]: [...draft[kind], EMPTY_ROWS[kind]()] };
+    : { ...draft, [kind]: [...draft[kind], EMPTY_ROWS[kind](today)] };
 
-/** The members after one listing row leaves: its index goes, and every later
- *  index moves down by one. */
-const membersWithout = (removed: number, members: number[]): number[] =>
-  members
-    .filter((member) => member !== removed)
-    .map((member) => (member > removed ? member - 1 : member));
+/** The links after one row leaves: its index goes, and every later index
+ *  moves down by one. */
+const linksWithout = (removed: number, links: number[]): number[] =>
+  links
+    .filter((link) => link !== removed)
+    .map((link) => (link > removed ? link - 1 : link));
 
+/** Remove one row, and keep every link on the row that it named. A group
+ *  links to listings. A review links to listings and to groups. */
 const removeRow = (
   draft: SeedDraft,
   kind: DraftKind,
   index: number,
-): SeedDraft =>
-  kind === "groups"
-    ? { ...draft, groups: draft.groups.toSpliced(index, 1) }
-    : {
-        groups: draft.groups.map((group) => ({
+): SeedDraft => ({
+  ...draft,
+  groups:
+    kind === "listings"
+      ? draft.groups.map((group) => ({
           ...group,
-          members: membersWithout(index, group.members),
+          members: linksWithout(index, group.members),
+        }))
+      : draft.groups,
+  reviews:
+    kind === "reviews"
+      ? draft.reviews
+      : draft.reviews.map((review) => ({
+          ...review,
+          [kind]: linksWithout(index, review[kind]),
         })),
-        listings: draft.listings.toSpliced(index, 1),
-      };
+  [kind]: draft[kind].toSpliced(index, 1),
+});
 
 /** The kind of row that a command adds or removes, if it does. */
 const kindOf = (
@@ -214,14 +273,15 @@ const kindOf = (
   DRAFT_KINDS.find((kind) => commands[kind] === command);
 
 /** Apply one add or remove command. A missing or out-of-range row is a no-op,
- *  and an add at its limit is a no-op. */
+ *  and an add at its limit is a no-op. A new review row starts on `today`. */
 export const applyDraftCommand = (
   draft: SeedDraft,
   command: DraftCommand,
   value: string,
+  today: string,
 ): SeedDraft => {
   const added = kindOf(ADD_COMMANDS, command);
-  if (added !== undefined) return addRow(draft, added);
+  if (added !== undefined) return addRow(draft, added, today);
   const removed = kindOf(REMOVE_COMMANDS, command);
   const index = parseNonNegativeInt(value);
   if (removed === undefined || index === null) return draft;

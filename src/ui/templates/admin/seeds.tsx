@@ -1,6 +1,6 @@
 /**
- * Example-data page. The owner edits listing rows and group rows, previews them, then
- * creates them. The page uses plain form posts and no client JavaScript.
+ * Example-data page. The owner edits rows for listings, groups, and reviews,
+ * previews them, then creates them. The page uses plain form posts and no client JavaScript.
  */
 
 import { t } from "#i18n";
@@ -9,6 +9,7 @@ import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { SeedProblem } from "#shared/seeds/blueprint.ts";
 import {
   ADD_COMMANDS,
+  DRAFT_KINDS,
   type DraftKind,
   MAX_ROWS,
   type SeedDraft,
@@ -55,56 +56,29 @@ const limitHint = (count: number, max: number): JSX.Element | null =>
     <p class="small">{t("admin.seeds.limit_reached", { max })}</p>
   ) : null;
 
-type SectionSpec = {
-  addLabelKey: string;
-  emptyKey: string;
-  introKey: string;
-  kind: DraftKind;
-  titleKey: string;
-};
-
-/** One section: its rows, its empty note, and its add button. */
+/** The section of one kind: its rows, its empty note, and its add button. */
 const DraftSection = ({
   children,
   count,
-  section,
+  kind,
 }: {
   children?: Child;
   count: number;
-  section: SectionSpec;
+  kind: DraftKind;
 }): JSX.Element => (
   <fieldset>
-    <legend>{t(section.titleKey)}</legend>
-    <p>{t(section.introKey)}</p>
+    <legend>{t(`admin.seeds.${kind}.heading`)}</legend>
+    <p>{t(`admin.seeds.${kind}.intro`)}</p>
     {children}
-    {count === 0 && <p>{t(section.emptyKey)}</p>}
-    {limitHint(count, MAX_ROWS[section.kind])}
+    {count === 0 && <p>{t(`admin.seeds.${kind}.empty`)}</p>}
+    {limitHint(count, MAX_ROWS[kind])}
     {addButton(
-      ADD_COMMANDS[section.kind],
-      count >= MAX_ROWS[section.kind],
-      t(section.addLabelKey),
+      ADD_COMMANDS[kind],
+      count >= MAX_ROWS[kind],
+      t(`admin.seeds.${kind}.add`),
     )}
   </fieldset>
 );
-
-/* jscpd:ignore-start -- static section data, not code */
-const DRAFT_SECTIONS: readonly SectionSpec[] = [
-  {
-    addLabelKey: "admin.seeds.listings.add",
-    emptyKey: "admin.seeds.listings.empty",
-    introKey: "admin.seeds.listings.intro",
-    kind: "listings",
-    titleKey: "admin.seeds.listings.heading",
-  },
-  {
-    addLabelKey: "admin.seeds.groups.add",
-    emptyKey: "admin.seeds.groups.empty",
-    introKey: "admin.seeds.groups.intro",
-    kind: "groups",
-    titleKey: "admin.seeds.groups.heading",
-  },
-];
-/* jscpd:ignore-end */
 
 const DraftSections = ({
   draft,
@@ -114,9 +88,9 @@ const DraftSections = ({
   problems: ProblemMap;
 }): JSX.Element => (
   <>
-    {DRAFT_SECTIONS.map((section) => (
-      <DraftSection count={draft[section.kind].length} section={section}>
-        <DraftRows all={draft} kind={section.kind} problems={problems} />
+    {DRAFT_KINDS.map((kind) => (
+      <DraftSection count={draft[kind].length} kind={kind}>
+        <DraftRows all={draft} kind={kind} problems={problems} />
       </DraftSection>
     ))}
   </>
@@ -171,6 +145,7 @@ export const adminSeedsPage = (
       error: state.error,
       info: state.info,
     },
+    guide: true,
     route: "seeds",
     session,
     title: t("admin.seeds.title"),

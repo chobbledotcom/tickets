@@ -7,6 +7,7 @@ import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { executeBatch } from "#db/client.ts";
 import { generateUniqueGroupSlug } from "#db/groups.ts";
 import { chunk, range } from "#fp";
+import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { generateUniqueListingSlug } from "#shared/listings-actions.ts";
 import type { GroupInput } from "#shared/records/group-fields.ts";
 import { groupRecord } from "#shared/records/groups.ts";
@@ -17,13 +18,19 @@ import {
 } from "#shared/records/listing-base-joins.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
+import { reviewRecord } from "#shared/records/reviews.ts";
 import type { WriteVerdict } from "#shared/rest/record-contract.ts";
 import { createResultOf } from "#shared/rest/write-error.ts";
 import { okResult } from "#shared/result.ts";
 import { prepareAttendee } from "#shared/seeds/attendees.ts";
-import type { SeedBlueprint, SeedListing } from "#shared/seeds/blueprint.ts";
+import type {
+  SeedBlueprint,
+  SeedListing,
+  SeedReview,
+} from "#shared/seeds/blueprint.ts";
 import type { GroupDraft } from "#shared/seeds/draft.ts";
 import { customerQuantities, customerTotal } from "#shared/seeds/quantities.ts";
+import { rowsAt } from "#shared/seeds/rows.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
 import type { DayPrices } from "#types";
 
@@ -31,6 +38,7 @@ export type SeedResult = {
   attendeesCreated: number;
   groupsCreated: number;
   listingsCreated: number;
+  reviewsCreated: number;
 };
 
 export type SeedCreate =
@@ -40,6 +48,7 @@ export type SeedCreate =
 type Progress = {
   groups: { group: GroupDraft; id: number }[];
   listings: { id: number; listing: SeedListing }[];
+  reviews: number;
 };
 
 type StepAnswer =
@@ -59,6 +68,7 @@ const seedResult = (
   attendeesCreated,
   groupsCreated: progress.groups.length,
   listingsCreated: progress.listings.length,
+  reviewsCreated: progress.reviews,
 });
 
 /** A refused step ends the run before any customer row is written. */
@@ -145,7 +155,7 @@ const runSteps = <Item>(
 const createGroups = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
   runSteps(
     blueprint.groups,
-    { groups: [], listings: [] },
+    { groups: [], listings: [], reviews: 0 },
     async (progress, group) => {
       const slug = await generateUniqueGroupSlug();
       const verdict = await groupRecord.create(groupInput(group, slug));
@@ -197,6 +207,37 @@ const createListings = (
     );
   });
 
+/** The link targets of the created rows that one review names. */
+const linkTargets = (
+  kind: "group" | "listing",
+  links: readonly number[],
+  created: readonly { id: number }[],
+) => rowsAt(links, created).map(({ id }) => itemLinkTargets.of(kind)(id));
+
+const createReviews = (
+  blueprint: SeedBlueprint,
+  created: Progress,
+): Promise<StepAnswer> =>
+  runSteps(
+    blueprint.reviews,
+    created,
+    async (progress, { groups, listings, ...review }: SeedReview) => {
+      const verdict = await reviewRecord.create({
+        ...review,
+        items: [
+          ...linkTargets("listing", listings, progress.listings),
+          ...linkTargets("group", groups, progress.groups),
+        ],
+      });
+      return writtenStep(
+        verdict,
+        progress,
+        () => ({ ...progress, reviews: progress.reviews + 1 }),
+        "Review not found",
+      );
+    },
+  );
+
 /** Add the free customer rows for every listing, and count them. */
 const seedAttendees = async (progress: Progress): Promise<number> => {
   for (const { id, listing } of progress.listings) {
@@ -224,8 +265,10 @@ const seedAttendees = async (progress: Progress): Promise<number> => {
 export const createSeedBlueprint = async (
   blueprint: SeedBlueprint,
 ): Promise<SeedCreate> => {
-  const written = await andThen(createGroups(blueprint), (groups) =>
-    createListings(blueprint, groups),
+  const written = await [createListings, createReviews].reduce(
+    (earlier, stage) =>
+      andThen(earlier, (progress) => stage(blueprint, progress)),
+    createGroups(blueprint),
   );
   if (!written.ok) return failed(written);
   const attendees = await seedAttendees(written.progress);

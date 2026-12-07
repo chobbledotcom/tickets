@@ -1,18 +1,17 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
-import { t } from "#i18n";
 import type { SeedDraft } from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
-import {
-  assertAdminHtml,
-  expectFlashRedirect,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import { postSeedDraft } from "#test-utils/seeds.ts";
+import { createExampleData, postSeedDraft } from "#test-utils/seeds.ts";
+
+const TODAY = "2026-12-07";
 
 const renamed = (draft: SeedDraft): SeedDraft => ({
+  ...draft,
   groups: draft.groups.map((group) => ({
     ...group,
     name: `${group.name} Two`,
@@ -41,18 +40,13 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
 
   describe("POST /admin/seeds", () => {
     it("previews without writing", async () => {
-      const response = await postSeedDraft(exampleSeedDraft(), "preview");
+      const response = await postSeedDraft(exampleSeedDraft(TODAY), "preview");
       expect(response.status).toBe(200);
       expect(await getAllListings()).toHaveLength(0);
     });
 
     it("creates free listings and customers", async () => {
-      const response = await postSeedDraft(exampleSeedDraft());
-      await expectFlashRedirect(
-        "/admin/seeds",
-        t("admin.seeds.created", { attendees: 5, groups: 1, listings: 1 }),
-        true,
-      )(response);
+      await createExampleData(TODAY);
 
       const listings = await getAllListings();
       expect(listings).toHaveLength(1);
@@ -64,7 +58,7 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
     });
 
     it("can seed again with new names", async () => {
-      const draft = exampleSeedDraft();
+      const draft = exampleSeedDraft(TODAY);
       await postSeedDraft(draft);
       await postSeedDraft(renamed(draft));
       expect(await getAllListings()).toHaveLength(2);

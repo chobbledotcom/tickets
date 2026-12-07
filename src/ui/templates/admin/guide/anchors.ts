@@ -24,6 +24,7 @@ const GUIDE_SECTION_TITLES = {
   "data-privacy": "data_and_privacy",
   email: "email_notifications",
   "email-templates": "email_templates",
+  "example-data": "example_data",
   "external-sources": "external_sources",
   "google-wallet": "google_wallet",
   holidays: "daily_listings_and_holidays",

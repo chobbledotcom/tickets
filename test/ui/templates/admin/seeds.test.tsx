@@ -6,9 +6,14 @@ import {
   draftRevision,
   emptyGroupDraft,
   emptyListingDraft,
+  emptyReviewDraft,
 } from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
-import { MAX_SEED_GROUPS, MAX_SEED_LISTINGS } from "#shared/seeds/limits.ts";
+import {
+  MAX_SEED_GROUPS,
+  MAX_SEED_LISTINGS,
+  MAX_SEED_REVIEWS,
+} from "#shared/seeds/limits.ts";
 import { previewOf } from "#shared/seeds/preview.ts";
 import { adminSeedsPage } from "#templates/admin/seeds.tsx";
 import {
@@ -17,7 +22,9 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-const draft = exampleSeedDraft();
+const TODAY = "2026-12-07";
+
+const draft = exampleSeedDraft(TODAY);
 
 describe("adminSeedsPage", () => {
   beforeAll(setupAdminPageTest);
@@ -68,6 +75,7 @@ describe("adminSeedsPage", () => {
     const full = {
       groups: [],
       listings: Array.from({ length: MAX_SEED_LISTINGS }, emptyListingDraft),
+      reviews: [],
     };
     const html = adminSeedsPage(OWNER_SESSION, { draft: full, problems: [] });
     expectIncludesAll(html, [
@@ -79,10 +87,10 @@ describe("adminSeedsPage", () => {
   });
 
   it("says when the draft and its preview hold no listing", () => {
-    const empty = { groups: [], listings: [] };
+    const empty = { groups: [], listings: [], reviews: [] };
     const html = adminSeedsPage(OWNER_SESSION, {
       draft: empty,
-      preview: previewOf({ groups: [], listings: [] }),
+      preview: previewOf({ groups: [], listings: [], reviews: [] }),
       problems: [],
       revision: draftRevision(empty),
     });
@@ -91,6 +99,8 @@ describe("adminSeedsPage", () => {
       "No listings.",
       "No groups yet.",
       "No groups.",
+      "No reviews yet.",
+      "No reviews.",
     ]);
   });
 
@@ -106,6 +116,7 @@ describe("adminSeedsPage", () => {
             listingType: "daily",
           },
         ],
+        reviews: [],
       },
       problems: [],
     });
@@ -138,6 +149,7 @@ describe("adminSeedsPage", () => {
           { ...emptyGroupDraft(), members: [1] },
         ],
         listings: [...draft.listings, emptyListingDraft()],
+        reviews: [],
       },
       problems: [],
     });
@@ -157,7 +169,7 @@ describe("adminSeedsPage", () => {
 
   it("offers no listings to a group when the draft holds none", () => {
     const html = adminSeedsPage(OWNER_SESSION, {
-      draft: { groups: [emptyGroupDraft()], listings: [] },
+      draft: { groups: [emptyGroupDraft()], listings: [], reviews: [] },
       problems: [],
     });
     assertStringIncludes(html, 'name="groups.0.name"');
@@ -169,6 +181,7 @@ describe("adminSeedsPage", () => {
       draft: {
         groups: Array.from({ length: MAX_SEED_GROUPS }, emptyGroupDraft),
         listings: [],
+        reviews: [],
       },
       problems: [],
     });
@@ -188,6 +201,7 @@ describe("adminSeedsPage", () => {
         ...draft.listings,
         { ...emptyListingDraft(), name: "Lone listing" },
       ],
+      reviews: [],
     };
     const check = checkSeedDraft(linked);
     if (!check.ok) throw new Error("The linked draft must pass");
@@ -204,7 +218,68 @@ describe("adminSeedsPage", () => {
       "<td>0</td><td>None</td>",
       `<td>${group}</td><td>Yes</td><td>${listing}</td>`,
       "<td>Empty group</td><td>No</td><td>None</td>",
-      "This will create 2 listings, 2 groups, and 5 customers.",
+      "This will create 2 listings, 2 groups, 0 reviews, and 5 customers.",
+    ]);
+  });
+  it("draws a review row with the listings and groups it can be about", () => {
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft: { ...draft, reviews: [...draft.reviews, emptyReviewDraft(TODAY)] },
+      problems: [],
+    });
+    expectIncludesAll(html, [
+      "<legend>Review 2</legend>",
+      '<input name="reviews.1.present" type="hidden" value="1">',
+      'value="addReview"',
+      'name="removeReview" type="submit" value="1"',
+      '<input max="5" min="1" name="reviews.0.rating" type="number" value="5">',
+      '<input max="5" min="1" name="reviews.1.rating" type="number">',
+      `<input name="reviews.1.date" type="date" value="${TODAY}">`,
+      'name="reviews.0.url" type="url"',
+      '<input type="checkbox" name="reviews.0.listings" value="0" checked>',
+      '<input type="checkbox" name="reviews.0.groups" value="0" checked>',
+      '<input type="checkbox" name="reviews.1.listings" value="0">',
+      '<input type="checkbox" name="reviews.1.groups" value="0">',
+      'href="/admin/guide#example-data"',
+    ]);
+  });
+
+  it("says when the review section is full", () => {
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft: {
+        groups: [],
+        listings: [],
+        reviews: Array.from({ length: MAX_SEED_REVIEWS }, () =>
+          emptyReviewDraft(TODAY),
+        ),
+      },
+      problems: [],
+    });
+    assertStringIncludes(
+      html,
+      `You can add up to ${MAX_SEED_REVIEWS} rows here.`,
+    );
+  });
+
+  it("previews what each review is about", () => {
+    const reviewed = {
+      ...draft,
+      reviews: [
+        ...draft.reviews,
+        { ...emptyReviewDraft(TODAY), name: "Quiet reviewer", text: "Fine." },
+      ],
+    };
+    const check = checkSeedDraft(reviewed);
+    if (!check.ok) throw new Error("The reviewed draft must pass");
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft: reviewed,
+      preview: previewOf(check.blueprint),
+      problems: [],
+      revision: draftRevision(reviewed),
+    });
+    expectIncludesAll(html, [
+      `<td>${draft.reviews[0]!.name}</td><td>5</td><td>Listing: ${draft.listings[0]!.name}, Group: ${draft.groups[0]!.name}</td>`,
+      "<td>Quiet reviewer</td><td>None</td><td>None</td>",
+      "This will create 1 listing, 1 group, 2 reviews, and 5 customers.",
     ]);
   });
 });

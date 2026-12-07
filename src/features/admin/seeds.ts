@@ -2,9 +2,11 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
- * Admin seed data routes. The page builds example listings and groups.
+ * Admin seed data routes. The page builds example listings, groups, and
+ * reviews.
  */
 
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { gatedPost } from "#routes/auth.ts";
 import { adminRedirect, htmlResponse } from "#routes/response.ts";
@@ -27,8 +29,12 @@ import {
 } from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
 import { previewOf } from "#shared/seeds/preview.ts";
+import { todayInTz } from "#shared/timezone.ts";
 import { adminSeedsPage } from "#templates/admin/seeds.tsx";
 import type { AdminSession } from "#types";
+
+/** The date that a new review row starts on. */
+const today = (): string => todayInTz(settingsRead.timezone);
 
 /** The command a remove button carried, if any. */
 const removeCommandOf = (form: FormParams) =>
@@ -77,6 +83,7 @@ const resultCounts = (result: SeedResult) => ({
   attendees: result.attendeesCreated,
   groups: result.groupsCreated,
   listings: result.listingsCreated,
+  reviews: result.reviewsCreated,
 });
 
 /** Handle GET /admin/seeds (show the example draft) */
@@ -84,7 +91,7 @@ const handleSeedsGet: TypedRouteHandler<"GET /admin/seeds"> = authPageAt(
   "/admin/seeds",
 )((session, _request, flash) =>
   adminSeedsPage(session, {
-    draft: exampleSeedDraft(),
+    draft: exampleSeedDraft(today()),
     error: flash.error,
     info: flash.info,
     problems: [],
@@ -100,7 +107,7 @@ const handleSeedsPost: TypedRouteHandler<"POST /admin/seeds"> = gatedPost(
   if (command !== "create" && command !== "preview") {
     return htmlResponse(
       adminSeedsPage(session, {
-        draft: applyDraftCommand(draft, command, commandValue(form)),
+        draft: applyDraftCommand(draft, command, commandValue(form), today()),
         problems: [],
       }),
     );

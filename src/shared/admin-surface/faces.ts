@@ -73,7 +73,7 @@ export const AREA_FACE = {
   redirects: { guide: "settings", section: null },
   scanner: { guide: "checkin", section: null },
   schemaAtlas: { guide: "settings", section: "settings" },
-  seeds: { guide: null, section: null },
+  seeds: { guide: "example-data", section: null },
   servicing: { guide: "servicing", section: "servicing" },
   sessions: { guide: "login", section: "users" },
   settings: { guide: "settings", section: "settings" },

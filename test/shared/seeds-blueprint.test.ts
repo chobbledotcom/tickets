@@ -15,17 +15,17 @@ import { MAX_SEED_GROUPS, MAX_SEED_LISTINGS } from "#shared/seeds/limits.ts";
 import { previewOf } from "#shared/seeds/preview.ts";
 import { customerQuantities } from "#shared/seeds/quantities.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
-import { draftFormFields } from "#test-utils/seeds.ts";
+import {
+  blueprintOf,
+  draftFormFields,
+  seedProblems,
+} from "#test-utils/seeds.ts";
 import { MAX_DURATION_DAYS } from "#types";
+
+const TODAY = "2026-12-07";
 
 const fields = (problems: readonly SeedProblem[]): string[] =>
   problems.map((problem) => problem.field);
-
-const checked = (draft: SeedDraft) => {
-  const result = checkSeedDraft(draft);
-  if (!result.ok) throw new Error(JSON.stringify(result.problems));
-  return result.blueprint;
-};
 
 const listingAt = (
   draft: SeedDraft,
@@ -50,33 +50,41 @@ const groupAt = (
 });
 
 it("the example draft is valid and previews its totals", () => {
-  const blueprint = checked(exampleSeedDraft());
+  const blueprint = blueprintOf(exampleSeedDraft(TODAY));
   const preview = previewOf(blueprint);
-  expect(preview.totals).toEqual({ customers: 5, groups: 1, listings: 1 });
+  expect(preview.totals).toEqual({
+    customers: 5,
+    groups: 1,
+    listings: 1,
+    reviews: 1,
+  });
   expect(preview.listings[0]).toEqual({
     customers: 5,
     groups: [preview.groups[0]!.name],
     maxAttendees: 20,
-    name: exampleSeedDraft().listings[0]!.name,
+    name: exampleSeedDraft(TODAY).listings[0]!.name,
     type: "standard",
   });
   expect(preview.groups[0]!.members).toEqual([preview.listings[0]!.name]);
 });
 
 it("names the row and field of every problem", () => {
-  const result = checkSeedDraft(listingAt(exampleSeedDraft(), 0, { name: "" }));
+  const result = checkSeedDraft(
+    listingAt(exampleSeedDraft(TODAY), 0, { name: "" }),
+  );
   expect(result.ok).toBe(false);
   expect(result.ok ? [] : fields(result.problems)).toEqual(["listings.0.name"]);
 });
 
 it("refuses two listings with one name", () => {
-  const draft = exampleSeedDraft();
+  const draft = exampleSeedDraft(TODAY);
   const withSecond = {
     groups: draft.groups,
     listings: [
       ...draft.listings,
       { ...emptyListingDraft(), name: draft.listings[0]!.name },
     ],
+    reviews: [],
   };
   const result = checkSeedDraft(withSecond);
   expect(result.ok).toBe(false);
@@ -85,7 +93,7 @@ it("refuses two listings with one name", () => {
 
 it("refuses more customers than places", () => {
   const result = checkSeedDraft(
-    listingAt(exampleSeedDraft(), 0, { customers: "21" }),
+    listingAt(exampleSeedDraft(TODAY), 0, { customers: "21" }),
   );
   expect(result.ok).toBe(false);
   expect(result.ok ? [] : fields(result.problems)).toEqual([
@@ -95,7 +103,7 @@ it("refuses more customers than places", () => {
 
 it("refuses a daily listing with customers and no date", () => {
   const result = checkSeedDraft(
-    listingAt(exampleSeedDraft(), 0, { date: "", listingType: "daily" }),
+    listingAt(exampleSeedDraft(TODAY), 0, { date: "", listingType: "daily" }),
   );
   expect(result.ok).toBe(false);
   expect(result.ok ? [] : fields(result.problems)).toEqual(["listings.0.date"]);
@@ -119,16 +127,21 @@ it("gives no customer more than four places when places are plentiful", () => {
 });
 
 it("adds and removes rows", () => {
-  const added = applyDraftCommand(exampleSeedDraft(), "addListing", "");
+  const added = applyDraftCommand(
+    exampleSeedDraft(TODAY),
+    "addListing",
+    "",
+    TODAY,
+  );
   expect(added.listings).toHaveLength(2);
-  const removed = applyDraftCommand(added, "removeListing", "0");
+  const removed = applyDraftCommand(added, "removeListing", "0", TODAY);
   expect(removed.listings).toHaveLength(1);
   expect(removed.listings[0]!.name).toBe("");
 });
 
 it("a changed row changes the draft revision", () => {
-  const draft = exampleSeedDraft();
-  expect(draftRevision(draft)).toBe(draftRevision(exampleSeedDraft()));
+  const draft = exampleSeedDraft(TODAY);
+  expect(draftRevision(draft)).toBe(draftRevision(exampleSeedDraft(TODAY)));
   expect(draftRevision(listingAt(draft, 0, { customers: "6" }))).not.toBe(
     draftRevision(draft),
   );
@@ -136,9 +149,9 @@ it("a changed row changes the draft revision", () => {
 
 it("the form fields read back as the same draft", () => {
   const draft = {
-    groups: exampleSeedDraft().groups,
+    ...exampleSeedDraft(TODAY),
     listings: [
-      ...exampleSeedDraft().listings,
+      ...exampleSeedDraft(TODAY).listings,
       { ...emptyListingDraft(), name: "Second listing" },
     ],
   };
@@ -147,7 +160,7 @@ it("the form fields read back as the same draft", () => {
 
 it("refuses a name longer than an input holds", () => {
   const result = checkSeedDraft(
-    listingAt(exampleSeedDraft(), 0, {
+    listingAt(exampleSeedDraft(TODAY), 0, {
       name: "n".repeat(MAX_INPUT_LENGTH + 1),
     }),
   );
@@ -162,7 +175,7 @@ it("refuses a name longer than an input holds", () => {
 
 it("refuses places and customers that are not plain whole numbers in range", () => {
   const problemFields = (patch: Partial<SeedDraft["listings"][number]>) => {
-    const result = checkSeedDraft(listingAt(exampleSeedDraft(), 0, patch));
+    const result = checkSeedDraft(listingAt(exampleSeedDraft(TODAY), 0, patch));
     return result.ok ? [] : fields(result.problems);
   };
   expect(problemFields({ maxAttendees: "1e3" })).toEqual([
@@ -182,24 +195,26 @@ it("adds no row at the limit", () => {
   const full: SeedDraft = {
     groups: [],
     listings: Array.from({ length: MAX_SEED_LISTINGS }, emptyListingDraft),
+    reviews: [],
   };
-  expect(applyDraftCommand(full, "addListing", "")).toBe(full);
+  expect(applyDraftCommand(full, "addListing", "", TODAY)).toBe(full);
   const fullGroups: SeedDraft = {
     groups: Array.from({ length: MAX_SEED_GROUPS }, emptyGroupDraft),
     listings: [],
+    reviews: [],
   };
-  expect(applyDraftCommand(fullGroups, "addGroup", "")).toBe(fullGroups);
+  expect(applyDraftCommand(fullGroups, "addGroup", "", TODAY)).toBe(fullGroups);
 });
 
 it("leaves the draft alone when a command names no row", () => {
-  const draft = exampleSeedDraft();
-  expect(applyDraftCommand(draft, "removeListing", "x")).toBe(draft);
-  expect(applyDraftCommand(draft, "removeListing", "5")).toBe(draft);
-  expect(applyDraftCommand(draft, "preview", "0")).toBe(draft);
+  const draft = exampleSeedDraft(TODAY);
+  expect(applyDraftCommand(draft, "removeListing", "x", TODAY)).toBe(draft);
+  expect(applyDraftCommand(draft, "removeListing", "5", TODAY)).toBe(draft);
+  expect(applyDraftCommand(draft, "preview", "0", TODAY)).toBe(draft);
 });
 
 it("reads only the rows that a numbered marker names", () => {
-  const draft = exampleSeedDraft();
+  const draft = exampleSeedDraft(TODAY);
   const form = testFormParams({
     ...draftFormFields(draft),
     "listings.note": "1",
@@ -210,7 +225,7 @@ it("reads only the rows that a numbered marker names", () => {
 
 it("refuses a listing type, a date, and a day count that the site cannot hold", () => {
   const problemsFor = (patch: Partial<SeedDraft["listings"][number]>) => {
-    const result = checkSeedDraft(listingAt(exampleSeedDraft(), 0, patch));
+    const result = checkSeedDraft(listingAt(exampleSeedDraft(TODAY), 0, patch));
     return result.ok ? [] : result.problems;
   };
   expect(problemsFor({ listingType: "weekly" })).toEqual([
@@ -231,17 +246,21 @@ it("refuses a listing type, a date, and a day count that the site cannot hold", 
 it("accepts a daily listing with a date, or with no customers", () => {
   const daily = { listingType: "daily" };
   expect(
-    checked(listingAt(exampleSeedDraft(), 0, { ...daily, date: "2026-12-20" }))
-      .listings[0]!.date,
+    blueprintOf(
+      listingAt(exampleSeedDraft(TODAY), 0, { ...daily, date: "2026-12-20" }),
+    ).listings[0]!.date,
   ).toBe("2026-12-20");
   expect(
-    checked(listingAt(exampleSeedDraft(), 0, { ...daily, customers: "0" }))
-      .listings[0]!.listingType,
+    blueprintOf(
+      listingAt(exampleSeedDraft(TODAY), 0, { ...daily, customers: "0" }),
+    ).listings[0]!.listingType,
   ).toBe("daily");
 });
 
 it("reads a ticked box back as on", () => {
-  const draft = listingAt(exampleSeedDraft(), 0, { customisableDays: true });
+  const draft = listingAt(exampleSeedDraft(TODAY), 0, {
+    customisableDays: true,
+  });
   expect(readSeedDraft(testFormParams(draftFormFields(draft)))).toEqual(draft);
 });
 
@@ -249,7 +268,7 @@ it("reads a ticked box back as on", () => {
 const groupOfTwo = (
   second: Partial<SeedDraft["listings"][number]>,
 ): SeedDraft => {
-  const draft = exampleSeedDraft();
+  const draft = exampleSeedDraft(TODAY);
   return groupAt(
     {
       ...draft,
@@ -263,13 +282,8 @@ const groupOfTwo = (
   );
 };
 
-const problemsOf = (draft: SeedDraft): SeedProblem[] => {
-  const result = checkSeedDraft(draft);
-  return result.ok ? [] : result.problems;
-};
-
 it("accepts a group of listings that share their settings", () => {
-  const blueprint = checked(groupOfTwo({}));
+  const blueprint = blueprintOf(groupOfTwo({}));
   expect(blueprint.groups[0]!.members).toEqual([0, 1]);
   expect(previewOf(blueprint).groups[0]!.members).toEqual([
     blueprint.listings[0]!.name,
@@ -279,7 +293,7 @@ it("accepts a group of listings that share their settings", () => {
 
 it("refuses a group whose listings have different listing types", () => {
   const draft = groupOfTwo({ listingType: "daily" });
-  expect(problemsOf(draft)).toEqual([
+  expect(seedProblems(draft)).toEqual([
     {
       field: "groups.0.members",
       key: "admin.seeds.error.group_type",
@@ -290,7 +304,7 @@ it("refuses a group whose listings have different listing types", () => {
 
 it("refuses a group where only some listings let customers choose the days", () => {
   const draft = groupOfTwo({ customisableDays: true });
-  expect(problemsOf(draft)).toEqual([
+  expect(seedProblems(draft)).toEqual([
     {
       field: "groups.0.members",
       key: "admin.seeds.error.group_days",
@@ -301,24 +315,26 @@ it("refuses a group where only some listings let customers choose the days", () 
 
 it("refuses a group member that names no listing", () => {
   expect(
-    problemsOf(groupAt(exampleSeedDraft(), 0, { members: [0, 99] })),
+    seedProblems(groupAt(exampleSeedDraft(TODAY), 0, { members: [0, 99] })),
   ).toEqual([
-    { field: "groups.0.members", key: "admin.seeds.error.member_missing" },
+    { field: "groups.0.members", key: "admin.seeds.error.link_missing" },
   ]);
 });
 
 it("refuses a group with no name, and trims the name it keeps", () => {
-  expect(problemsOf(groupAt(exampleSeedDraft(), 0, { name: " " }))).toEqual([
-    { field: "groups.0.name", key: "admin.seeds.error.group_name" },
-  ]);
-  const kept = checked(groupAt(exampleSeedDraft(), 0, { name: " Tours " }));
+  expect(
+    seedProblems(groupAt(exampleSeedDraft(TODAY), 0, { name: " " })),
+  ).toEqual([{ field: "groups.0.name", key: "admin.seeds.error.group_name" }]);
+  const kept = blueprintOf(
+    groupAt(exampleSeedDraft(TODAY), 0, { name: " Tours " }),
+  );
   expect(kept.groups[0]!.name).toBe("Tours");
 });
 
 it("refuses a group with the name of a listing", () => {
-  const draft = exampleSeedDraft();
+  const draft = exampleSeedDraft(TODAY);
   const name = draft.listings[0]!.name;
-  expect(problemsOf(groupAt(draft, 0, { name }))).toEqual([
+  expect(seedProblems(groupAt(draft, 0, { name }))).toEqual([
     {
       field: "groups.0.name",
       key: "admin.seeds.error.name_taken",
@@ -328,18 +344,23 @@ it("refuses a group with the name of a listing", () => {
 });
 
 it("adds and removes group rows", () => {
-  const added = applyDraftCommand(exampleSeedDraft(), "addGroup", "");
+  const added = applyDraftCommand(
+    exampleSeedDraft(TODAY),
+    "addGroup",
+    "",
+    TODAY,
+  );
   expect(added.groups[1]).toEqual(emptyGroupDraft());
-  expect(added.listings).toEqual(exampleSeedDraft().listings);
-  const removed = applyDraftCommand(added, "removeGroup", "0");
+  expect(added.listings).toEqual(exampleSeedDraft(TODAY).listings);
+  const removed = applyDraftCommand(added, "removeGroup", "0", TODAY);
   expect(removed.groups).toEqual([emptyGroupDraft()]);
-  expect(applyDraftCommand(removed, "removeGroup", "1")).toBe(removed);
+  expect(applyDraftCommand(removed, "removeGroup", "1", TODAY)).toBe(removed);
 });
 
 it("keeps each group on its listings when a listing row leaves", () => {
   const draft = groupAt(
     {
-      ...exampleSeedDraft(),
+      ...exampleSeedDraft(TODAY),
       listings: ["One", "Two", "Three"].map((name) => ({
         ...emptyListingDraft(),
         name,
@@ -348,7 +369,7 @@ it("keeps each group on its listings when a listing row leaves", () => {
     0,
     { members: [0, 1, 2] },
   );
-  const removed = applyDraftCommand(draft, "removeListing", "1");
+  const removed = applyDraftCommand(draft, "removeListing", "1", TODAY);
   expect(removed.listings.map((listing) => listing.name)).toEqual([
     "One",
     "Three",

@@ -61,6 +61,7 @@ const guideMessageGroups = messageGroupsBySegment({
 const SEEDS_MESSAGE_GROUPS: readonly MessageGroup[] = [
   "groups",
   "listings-table",
+  "reviews",
   "seed-data",
   "validation",
 ];

@@ -13,6 +13,7 @@ export const gettingStartedSections = (): GuideSection[] => [
     entries: ["create_listing", "setup_payments"],
     titleKey: "getting_started",
   },
+  faqSection("example-data", ["what_is_example_data"]),
   faqSection("dashboard", [
     "what_is_dashboard",
     "group_cards_dashboard",

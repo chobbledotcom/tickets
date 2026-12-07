@@ -121,7 +121,7 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/redirects/new": "- | no sub-nav | -",
   "/admin/scanner": "/admin/ | no sub-nav | -",
   "/admin/schema": "/admin/settings > /admin/schema | sub-nav | settings",
-  "/admin/seeds": "- | no sub-nav | -",
+  "/admin/seeds": "- | no sub-nav | example-data",
   "/admin/servicing": "/admin/servicing | sub-nav | servicing",
   "/admin/servicing/new":
     "/admin/servicing > /admin/servicing/new | sub-nav | -",

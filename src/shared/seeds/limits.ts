@@ -9,3 +9,6 @@ export const MAX_SEED_LISTINGS = 30;
 
 /** Max groups in one draft. */
 export const MAX_SEED_GROUPS = 30;
+
+/** Max reviews in one draft. */
+export const MAX_SEED_REVIEWS = 60;

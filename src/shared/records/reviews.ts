@@ -16,21 +16,11 @@ import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { indexedResultWrites } from "#shared/rest/record-command.ts";
 import { errorResult } from "#shared/result.ts";
 import {
+  REVIEW_ERROR_KEYS,
   type ReviewInput,
-  type ReviewRuleError,
   reviewRule,
 } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
-
-/* jscpd:ignore-start -- static data, not code */
-const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
-  dateInvalid: "reviews.error.date_invalid",
-  nameRequired: "reviews.error.name_required",
-  ratingInvalid: "reviews.error.rating_invalid",
-  textRequired: "reviews.error.text_required",
-  urlInvalid: "reviews.error.url_invalid",
-};
-/* jscpd:ignore-end */
 
 const writeError = (error: ReviewWriteError | "notFound"): string => {
   switch (error) {

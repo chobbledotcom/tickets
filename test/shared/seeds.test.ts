@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { checkSeedDraft, type SeedBlueprint } from "#shared/seeds/blueprint.ts";
 import { createSeedBlueprint } from "#shared/seeds/create.ts";
 import {
   emptyGroupDraft,
@@ -14,14 +13,12 @@ import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { listingGroupIdsOf } from "#test-utils/db-helpers/groups.ts";
+import { blueprintOf, reviewAt } from "#test-utils/seeds.ts";
 
-const blueprintOf = (draft: SeedDraft): SeedBlueprint => {
-  const result = checkSeedDraft(draft);
-  if (!result.ok) throw new Error(JSON.stringify(result.problems));
-  return result.blueprint;
-};
+const TODAY = "2026-12-07";
 
 const renamed = (draft: SeedDraft, suffix: string): SeedDraft => ({
+  ...draft,
   groups: draft.groups.map((group) => ({
     ...group,
     name: `${group.name} ${suffix}`,
@@ -34,10 +31,17 @@ const renamed = (draft: SeedDraft, suffix: string): SeedDraft => ({
 
 describeWithEnv("seeds", { db: true }, () => {
   it("reports exactly what it created and stores free records", async () => {
-    const created = await createSeedBlueprint(blueprintOf(exampleSeedDraft()));
+    const created = await createSeedBlueprint(
+      blueprintOf(exampleSeedDraft(TODAY)),
+    );
     expect(created).toEqual({
       ok: true,
-      result: { attendeesCreated: 5, groupsCreated: 1, listingsCreated: 1 },
+      result: {
+        attendeesCreated: 5,
+        groupsCreated: 1,
+        listingsCreated: 1,
+        reviewsCreated: 1,
+      },
     });
     const [listing] = await getAllListings();
     expect(listing!.active).toBe(true);
@@ -67,6 +71,7 @@ describeWithEnv("seeds", { db: true }, () => {
             name: "Daily listing",
           },
         ],
+        reviews: [],
       }),
     );
     const [listing] = await getAllListings();
@@ -90,11 +95,17 @@ describeWithEnv("seeds", { db: true }, () => {
             name: "Flexible listing",
           },
         ],
+        reviews: [],
       }),
     );
     expect(created).toEqual({
       ok: true,
-      result: { attendeesCreated: 0, groupsCreated: 0, listingsCreated: 1 },
+      result: {
+        attendeesCreated: 0,
+        groupsCreated: 0,
+        listingsCreated: 1,
+        reviewsCreated: 0,
+      },
     });
     const [listing] = await getAllListings();
     expect(listing!.customisableDays).toBe(true);
@@ -118,11 +129,17 @@ describeWithEnv("seeds", { db: true }, () => {
           { ...emptyListingDraft(), name: "Second member" },
           { ...emptyListingDraft(), name: "No group" },
         ],
+        reviews: [],
       }),
     );
     expect(created).toEqual({
       ok: true,
-      result: { attendeesCreated: 0, groupsCreated: 2, listingsCreated: 3 },
+      result: {
+        attendeesCreated: 0,
+        groupsCreated: 2,
+        listingsCreated: 3,
+        reviewsCreated: 0,
+      },
     });
     const listings = await getAllListings();
     const idsOf = (name: string) =>
@@ -136,7 +153,7 @@ describeWithEnv("seeds", { db: true }, () => {
   });
 
   it("stops at a refused group and creates no listing", async () => {
-    const draft = exampleSeedDraft();
+    const draft = exampleSeedDraft(TODAY);
     await createSeedBlueprint(blueprintOf(draft));
     const again = await createSeedBlueprint(
       blueprintOf({
@@ -147,13 +164,38 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(again).toEqual({
       error: "Name is already in use by another listing or group",
       ok: false,
-      result: { attendeesCreated: 0, groupsCreated: 0, listingsCreated: 0 },
+      result: {
+        attendeesCreated: 0,
+        groupsCreated: 0,
+        listingsCreated: 0,
+        reviewsCreated: 0,
+      },
     });
     expect(await getAllListings()).toHaveLength(1);
   });
 
+  it("stops at a refused review and says what it made before it", async () => {
+    const withUrl = (draft: SeedDraft): SeedDraft =>
+      reviewAt(draft, 0, { url: "https://example.com/review" });
+    const first = exampleSeedDraft(TODAY);
+    await createSeedBlueprint(blueprintOf(withUrl(first)));
+    const again = await createSeedBlueprint(
+      blueprintOf(withUrl(renamed(first, "Two"))),
+    );
+    expect(again).toEqual({
+      error: "That review URL is already used by another review.",
+      ok: false,
+      result: {
+        attendeesCreated: 0,
+        groupsCreated: 1,
+        listingsCreated: 1,
+        reviewsCreated: 0,
+      },
+    });
+  });
+
   it("adds another shop on a second run with new names", async () => {
-    const first = exampleSeedDraft();
+    const first = exampleSeedDraft(TODAY);
     await createSeedBlueprint(blueprintOf(first));
     await createSeedBlueprint(blueprintOf(renamed(first, "Two")));
     expect(await getAllListings()).toHaveLength(2);
