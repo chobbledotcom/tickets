@@ -1,6 +1,7 @@
 // effects: pure
 /** The validated example-data blueprint: what the page will create. */
 
+import { compact } from "#fp";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   draftField,
@@ -8,10 +9,17 @@ import {
   type SeedDraft,
 } from "#shared/seeds/draft.ts";
 import { SEED_MAX_ATTENDEES } from "#shared/seeds/limits.ts";
+import { parseDateString } from "#shared/validation/date-string.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
+import { isListingType, type ListingType, MAX_DURATION_DAYS } from "#types";
 
-export type SeedListing = Omit<ListingDraft, "customers" | "maxAttendees"> & {
+export type SeedListing = Omit<
+  ListingDraft,
+  "customers" | "durationDays" | "listingType" | "maxAttendees"
+> & {
   customers: number;
+  durationDays: number;
+  listingType: ListingType;
   maxAttendees: number;
 };
 
@@ -52,6 +60,30 @@ const pass = <Value>(value: Value): Checked<Value> => ({ ok: true, value });
 const problemsOf = (checked: readonly Checked<unknown>[]): SeedProblem[] =>
   checked.flatMap((value) => (value.ok ? [] : [value.problem]));
 
+/** The value that each check of a row passed. */
+type CheckedValues<Checks> = {
+  [Key in keyof Checks]: Checks[Key] extends Checked<infer Value>
+    ? Value
+    : never;
+};
+
+/** The values of one row when every check passed, or the problems. */
+const valuesOf = <Checks extends Record<string, Checked<unknown>>>(
+  checks: Checks,
+):
+  | { ok: true; values: CheckedValues<Checks> }
+  | { ok: false; problems: SeedProblem[] } => {
+  const entries = Object.entries(checks);
+  const problems = problemsOf(entries.map(([, check]) => check));
+  const values = Object.fromEntries(
+    entries.flatMap(([key, check]) => (check.ok ? [[key, check.value]] : [])),
+  );
+  return problems.length > 0
+    ? { ok: false, problems }
+    : // No check failed, so each key holds the value of its check.
+      { ok: true, values: values as CheckedValues<Checks> };
+};
+
 const text = (
   raw: string,
   field: string,
@@ -80,76 +112,82 @@ const wholeNumber = (
     : fail(field, key, { max, min });
 };
 
+/** A real calendar day, or empty when the row gives none. */
+const optionalDate = (raw: string, field: string): Checked<string> => {
+  const value = raw.trim();
+  return value === "" || parseDateString(value) !== null
+    ? pass(value)
+    : fail(field, "admin.seeds.error.date");
+};
+
+const listingType = (raw: string, field: string): Checked<ListingType> =>
+  isListingType(raw)
+    ? pass(raw)
+    : fail(field, "fields.validation.listing_type");
+
 const listingFrom = (
   draft: SeedDraft["listings"][number],
   index: number,
 ): ListingCheck => {
   const field = (name: string): string => draftField("listings", index, name);
-  const name = text(
-    draft.name,
-    field("name"),
-    MAX_INPUT_LENGTH,
-    "admin.seeds.error.listing_name",
-  );
-  const description = text(
-    draft.description,
-    field("description"),
-    MAX_TEXTAREA_LENGTH,
-    null,
-  );
-  const location = text(
-    draft.location,
-    field("location"),
-    MAX_INPUT_LENGTH,
-    null,
-  );
-  const maxAttendees = wholeNumber(
-    draft.maxAttendees,
-    field("maxAttendees"),
-    1,
-    SEED_MAX_ATTENDEES,
-    "admin.seeds.error.places",
-  );
-  const customers = wholeNumber(
-    draft.customers,
-    field("customers"),
-    0,
-    SEED_MAX_ATTENDEES,
-    "admin.seeds.error.customers",
-  );
-  const checked = [name, description, location, maxAttendees, customers];
-  if (
-    !(
-      name.ok &&
-      description.ok &&
-      location.ok &&
-      maxAttendees.ok &&
-      customers.ok
-    )
-  ) {
-    return { listing: null, problems: problemsOf(checked) };
-  }
-  if (customers.value > maxAttendees.value) {
-    return {
-      listing: null,
-      problems: [
-        {
+  const checked = valuesOf({
+    customers: wholeNumber(
+      draft.customers,
+      field("customers"),
+      0,
+      SEED_MAX_ATTENDEES,
+      "admin.seeds.error.customers",
+    ),
+    date: optionalDate(draft.date, field("date")),
+    description: text(
+      draft.description,
+      field("description"),
+      MAX_TEXTAREA_LENGTH,
+      null,
+    ),
+    durationDays: wholeNumber(
+      draft.durationDays,
+      field("durationDays"),
+      1,
+      MAX_DURATION_DAYS,
+      "admin.seeds.error.duration",
+    ),
+    listingType: listingType(draft.listingType, field("listingType")),
+    location: text(draft.location, field("location"), MAX_INPUT_LENGTH, null),
+    maxAttendees: wholeNumber(
+      draft.maxAttendees,
+      field("maxAttendees"),
+      1,
+      SEED_MAX_ATTENDEES,
+      "admin.seeds.error.places",
+    ),
+    name: text(
+      draft.name,
+      field("name"),
+      MAX_INPUT_LENGTH,
+      "admin.seeds.error.listing_name",
+    ),
+  });
+  if (!checked.ok) return { listing: null, problems: checked.problems };
+  const values = checked.values;
+  // The rules that read more than one field of the row.
+  const problems = compact([
+    values.customers > values.maxAttendees
+      ? {
           field: field("customers"),
           key: "admin.seeds.error.customers_above_places",
-        },
-      ],
-    };
-  }
-  return {
-    listing: {
-      customers: customers.value,
-      description: description.value,
-      location: location.value,
-      maxAttendees: maxAttendees.value,
-      name: name.value,
-    },
-    problems: [],
-  };
+        }
+      : null,
+    values.listingType === "daily" && values.customers > 0 && values.date === ""
+      ? { field: field("date"), key: "admin.seeds.error.daily_date" }
+      : null,
+  ]);
+  return problems.length > 0
+    ? { listing: null, problems }
+    : {
+        listing: { ...values, customisableDays: draft.customisableDays },
+        problems: [],
+      };
 };
 
 /** Names are unique, because the catalogue uses one name space. */

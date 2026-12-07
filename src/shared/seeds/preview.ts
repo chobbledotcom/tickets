@@ -3,11 +3,13 @@
 
 import type { SeedBlueprint } from "#shared/seeds/blueprint.ts";
 import { customerTotal } from "#shared/seeds/quantities.ts";
+import type { ListingType } from "#types";
 
 export type PreviewListing = {
   customers: number;
   maxAttendees: number;
   name: string;
+  type: ListingType;
 };
 
 export type SeedPreview = {
@@ -24,6 +26,7 @@ export const previewOf = (blueprint: SeedBlueprint): SeedPreview => ({
     customers: listing.customers,
     maxAttendees: listing.maxAttendees,
     name: listing.name,
+    type: listing.listingType,
   })),
   totals: {
     customers: customerTotal(blueprint.listings),

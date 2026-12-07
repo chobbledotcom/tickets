@@ -4,7 +4,7 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { checkSeedDraft, type SeedBlueprint } from "#shared/seeds/blueprint.ts";
 import { createSeedBlueprint } from "#shared/seeds/create.ts";
-import type { SeedDraft } from "#shared/seeds/draft.ts";
+import { emptyListingDraft, type SeedDraft } from "#shared/seeds/draft.ts";
 import { exampleSeedDraft } from "#shared/seeds/example.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -41,6 +41,53 @@ describeWithEnv("seeds", { db: true }, () => {
     expect(rows.reduce((total, row) => total + row.quantity, 0)).toBe(20);
     const decrypted = await decryptAttendees(rows, await getTestPrivateKey());
     expect(decrypted.every((row) => row.payment_id === "")).toBe(true);
+  });
+
+  it("creates a daily listing's bookings on its date", async () => {
+    await createSeedBlueprint(
+      blueprintOf({
+        listings: [
+          {
+            ...emptyListingDraft(),
+            customers: "2",
+            date: "2026-12-20",
+            durationDays: "2",
+            listingType: "daily",
+            maxAttendees: "4",
+            name: "Daily listing",
+          },
+        ],
+      }),
+    );
+    const [listing] = await getAllListings();
+    expect(listing!.listingType).toBe("daily");
+    const rows = await getAttendeesRaw(listing!.id);
+    expect(rows).toHaveLength(2);
+    expect(listing!.date).toBe("");
+    expect(rows.every((row) => row.date === "2026-12-20")).toBe(true);
+  });
+
+  it("creates a listing that lets customers choose the number of days", async () => {
+    const created = await createSeedBlueprint(
+      blueprintOf({
+        listings: [
+          {
+            ...emptyListingDraft(),
+            customisableDays: true,
+            durationDays: "3",
+            listingType: "daily",
+            name: "Flexible listing",
+          },
+        ],
+      }),
+    );
+    expect(created).toEqual({
+      ok: true,
+      result: { attendeesCreated: 0, listingsCreated: 1 },
+    });
+    const [listing] = await getAllListings();
+    expect(listing!.customisableDays).toBe(true);
+    expect(listing!.dayPrices).toEqual({ 1: 0, 2: 0, 3: 0 });
   });
 
   it("adds another shop on a second run with new names", async () => {

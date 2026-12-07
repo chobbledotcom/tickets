@@ -2,7 +2,7 @@
  *  static data. The shared form renderer draws each labelled control. */
 
 import { t } from "#i18n";
-import type { Field } from "#shared/forms/field.ts";
+import type { ChoiceOptions, Field } from "#shared/forms/field.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import {
   draftField,
@@ -12,27 +12,52 @@ import {
 } from "#shared/seeds/draft.ts";
 import { SEED_MAX_ATTENDEES } from "#shared/seeds/limits.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { checkboxField } from "#templates/fields/checkbox-field.ts";
+import {
+  catalogLabel,
+  picklistOptions,
+} from "#templates/fields/picklist-options.ts";
+import { ListingTypeSchema, MAX_DURATION_DAYS } from "#types";
 import { type ProblemMap, SeedField } from "./fields.tsx";
+
+type OptionSource = "listingType";
 
 type RowSpec = {
   field: keyof ListingDraft;
   hintKey?: string;
-  kind: "number" | "text" | "textarea";
   labelKey: string;
-  max?: number;
-  min?: number;
+} & (
+  | { kind: "checkbox" | "date" | "text" | "textarea" }
+  | { kind: "number"; max: number; min: number }
+  | { kind: "select"; options: OptionSource }
+);
+
+/** The choices of each select box. */
+const OPTIONS: Record<OptionSource, () => ChoiceOptions> = {
+  listingType: () =>
+    picklistOptions(ListingTypeSchema, catalogLabel("fields.listing.type")),
 };
 
 /** The form field of one row spec, under the posted name of its row. */
-const rowField = (spec: RowSpec, name: string): Field => ({
-  ...(spec.hintKey === undefined ? {} : { hint: t(spec.hintKey) }),
-  ...(spec.max === undefined ? {} : { max: spec.max }),
-  ...(spec.min === undefined ? {} : { min: spec.min }),
-  hintFirst: true,
-  label: t(spec.labelKey),
-  name,
-  type: spec.kind,
-});
+const rowField = (spec: RowSpec, name: string): Field => {
+  const hint = spec.hintKey === undefined ? "" : t(spec.hintKey);
+  const label = t(spec.labelKey);
+  if (spec.kind === "checkbox") {
+    return checkboxField(name, { hint, label: "", optionLabel: label });
+  }
+  const labelled = { hint, hintFirst: true, label, name };
+  if (spec.kind === "select") {
+    return { ...labelled, options: OPTIONS[spec.options](), type: "select" };
+  }
+  return spec.kind === "number"
+    ? { ...labelled, max: spec.max, min: spec.min, type: "number" }
+    : { ...labelled, type: spec.kind };
+};
+
+/** The value that the control of one row field shows. A ticked box holds
+ *  "1". */
+const boxValue = (value: boolean | string): string =>
+  typeof value === "string" ? value : value ? "1" : "";
 
 const removeButton = (command: string, index: number): JSX.Element => (
   <p class="form-actions">
@@ -54,6 +79,13 @@ const LISTING_ROW_FIELDS: readonly RowSpec[] = [
     field: "name",
     kind: "text",
     labelKey: "admin.seeds.field.name",
+  },
+  {
+    field: "listingType",
+    hintKey: "admin.seeds.field.listing_type_hint",
+    kind: "select",
+    labelKey: "admin.seeds.field.listing_type",
+    options: "listingType",
   },
   {
     field: "maxAttendees",
@@ -80,6 +112,26 @@ const LISTING_ROW_FIELDS: readonly RowSpec[] = [
     kind: "text",
     labelKey: "admin.seeds.field.location",
   },
+  {
+    field: "date",
+    hintKey: "admin.seeds.field.date_hint",
+    kind: "date",
+    labelKey: "admin.seeds.field.date",
+  },
+  {
+    field: "durationDays",
+    hintKey: "admin.seeds.field.duration_hint",
+    kind: "number",
+    labelKey: "admin.seeds.field.duration",
+    max: MAX_DURATION_DAYS,
+    min: 1,
+  },
+  {
+    field: "customisableDays",
+    hintKey: "admin.seeds.field.customisable_hint",
+    kind: "checkbox",
+    labelKey: "admin.seeds.field.customisable",
+  },
 ];
 /* jscpd:ignore-end */
 
@@ -102,7 +154,7 @@ export const DraftRows = ({
           <SeedField
             field={rowField(spec, draftField("listings", index, spec.field))}
             problems={problems}
-            value={row[spec.field]}
+            value={boxValue(row[spec.field])}
           />
         ))}
         {removeButton(REMOVE_COMMAND, index)}

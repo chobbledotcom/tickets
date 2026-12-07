@@ -14,10 +14,14 @@ export const exampleSeedDraft = (): SeedDraft => ({
   listings: [
     {
       customers: "5",
+      customisableDays: false,
+      date: "",
       description: requireValue(
         DEMO_LISTING_DESCRIPTIONS[0],
         "The demo listings have no description",
       ),
+      durationDays: "1",
+      listingType: "standard",
       location: requireValue(
         DEMO_LISTING_LOCATIONS[0],
         "The demo listings have no location",

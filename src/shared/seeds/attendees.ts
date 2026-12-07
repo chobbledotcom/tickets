@@ -18,10 +18,12 @@ import {
   randomChoice,
 } from "#shared/demo/samples.ts";
 
-/** The attendee row and its booking row, both free and undated. */
+/** The attendee row and its booking row, both free. The booking of a daily
+ *  listing carries the span of its days. */
 export const prepareAttendee = async (
   listingId: number,
   quantity: number,
+  span: { endAt: string | null; startAt: string | null },
 ): Promise<SqlStatement[]> => {
   const enc = await encryptAttendeeFields(
     {
@@ -38,10 +40,9 @@ export const prepareAttendee = async (
     buildAttendeeInsert(enc, { statusId: null }),
     insertInto(tables.listing_attendees, {
       attendeeId: valued<number>(attendeeByToken(enc.ticketTokenIndex)),
-      endAt: null,
+      ...span,
       listingId,
       quantity,
-      startAt: null,
     }),
   ];
 };

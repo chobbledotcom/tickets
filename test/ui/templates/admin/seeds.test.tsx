@@ -84,6 +84,33 @@ describe("adminSeedsPage", () => {
     expectIncludesAll(html, ["No listings yet.", "No listings."]);
   });
 
+  it("offers the listing type, the date, and the day choice of a row", () => {
+    const html = adminSeedsPage(OWNER_SESSION, {
+      draft: {
+        listings: [
+          {
+            ...draft.listings[0]!,
+            customisableDays: true,
+            date: "2026-12-20",
+            listingType: "daily",
+          },
+        ],
+      },
+      problems: [],
+    });
+    expectIncludesAll(html, [
+      '<option value="daily" selected>Daily</option>',
+      'name="listings.0.date"',
+      'value="2026-12-20"',
+      '<input type="checkbox" name="listings.0.customisableDays" value="1" checked>',
+    ]);
+    const plain = adminSeedsPage(OWNER_SESSION, { draft, problems: [] });
+    expectIncludesAll(plain, [
+      '<option value="standard" selected>Standard</option>',
+      '<input type="checkbox" name="listings.0.customisableDays" value="1">',
+    ]);
+  });
+
   it("marks each row, so the browser posts a blank row back", () => {
     const html = adminSeedsPage(OWNER_SESSION, { draft, problems: [] });
     assertStringIncludes(

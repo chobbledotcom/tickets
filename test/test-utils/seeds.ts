@@ -3,7 +3,7 @@ import {
   type DraftCommand,
   draftField,
   draftRevision,
-  LISTING_DRAFT_KEYS,
+  LISTING_TEXT_KEYS,
   rowMarkerField,
   type SeedDraft,
 } from "#shared/seeds/draft.ts";
@@ -17,10 +17,13 @@ export const draftFormFields = (draft: SeedDraft): TestFormValues =>
   Object.fromEntries(
     draft.listings.flatMap((row, index) => [
       [rowMarkerField("listings", index), "1"],
-      ...LISTING_DRAFT_KEYS.map((key) => [
+      ...LISTING_TEXT_KEYS.map((key) => [
         draftField("listings", index, key),
         row[key],
       ]),
+      ...(row.customisableDays
+        ? [[draftField("listings", index, "customisableDays"), "1"]]
+        : []),
     ]),
   );
 

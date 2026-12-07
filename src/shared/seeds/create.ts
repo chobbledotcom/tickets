@@ -3,8 +3,9 @@
  *  free: the page exists for local development and staging. */
 
 import type { BlindIndex } from "#crypto/sealed.ts";
+import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { executeBatch } from "#db/client.ts";
-import { chunk } from "#fp";
+import { chunk, range } from "#fp";
 import { generateUniqueListingSlug } from "#shared/listings-actions.ts";
 import {
   type PreparedListingBaseJoins,
@@ -20,6 +21,7 @@ import { prepareAttendee } from "#shared/seeds/attendees.ts";
 import type { SeedBlueprint, SeedListing } from "#shared/seeds/blueprint.ts";
 import { customerQuantities, customerTotal } from "#shared/seeds/quantities.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
+import type { DayPrices } from "#types";
 
 export type SeedResult = {
   attendeesCreated: number;
@@ -73,12 +75,25 @@ const writtenStep = <Row>(
     : { error: created.error, ok: false, progress };
 };
 
+/** A free price for each day count that a customer can choose. A listing with
+ *  a fixed day count holds none. */
+const freeDayPrices = (listing: SeedListing): DayPrices =>
+  listing.customisableDays
+    ? Object.fromEntries(
+        range(1, listing.durationDays + 1).map((days) => [days, 0]),
+      )
+    : {};
+
 const listingInput = (
   listing: SeedListing,
   slug: SlugWithIndex<BlindIndex>,
 ): ListingInput => ({
   ...slug,
+  customisableDays: listing.customisableDays,
+  dayPrices: freeDayPrices(listing),
   description: listing.description,
+  durationDays: listing.durationDays,
+  listingType: listing.listingType,
   location: listing.location,
   maxAttendees: listing.maxAttendees,
   maxPrice: 0,
@@ -124,13 +139,18 @@ const createListings = (blueprint: SeedBlueprint): Promise<StepAnswer> =>
 /** Add the free customer rows for every listing, and count them. */
 const seedAttendees = async (progress: Progress): Promise<number> => {
   for (const { id, listing } of progress.listings) {
+    // A daily booking holds the days it covers. A standard booking holds none.
+    const span = dateToStartEnd(
+      listing.listingType === "daily" ? listing.date : null,
+      listing.durationDays,
+    );
     const quantities = customerQuantities(
       listing.customers,
       listing.maxAttendees,
     );
     for (const batch of chunk(50)(quantities)) {
       const pairs = await Promise.all(
-        batch.map((quantity) => prepareAttendee(id, quantity)),
+        batch.map((quantity) => prepareAttendee(id, quantity, span)),
       );
       await executeBatch(pairs.flat());
     }

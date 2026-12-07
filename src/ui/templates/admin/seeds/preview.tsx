@@ -13,6 +13,12 @@ const LISTING_TABLE = {
       key: "name",
     },
     {
+      cell: (listing: PreviewListing) =>
+        t(`fields.listing.type.${listing.type}`),
+      header: () => t("admin.seeds.field.listing_type"),
+      key: "type",
+    },
+    {
       cell: (listing: PreviewListing) => String(listing.maxAttendees),
       header: () => t("admin.seeds.field.places"),
       key: "places",

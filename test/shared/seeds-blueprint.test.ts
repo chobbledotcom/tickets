@@ -15,6 +15,7 @@ import { previewOf } from "#shared/seeds/preview.ts";
 import { customerQuantities } from "#shared/seeds/quantities.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
 import { draftFormFields } from "#test-utils/seeds.ts";
+import { MAX_DURATION_DAYS } from "#types";
 
 const fields = (problems: readonly SeedProblem[]): string[] =>
   problems.map((problem) => problem.field);
@@ -44,6 +45,7 @@ it("the example draft is valid and previews its totals", () => {
     customers: 5,
     maxAttendees: 20,
     name: exampleSeedDraft().listings[0]!.name,
+    type: "standard",
   });
 });
 
@@ -74,6 +76,14 @@ it("refuses more customers than places", () => {
   expect(result.ok ? [] : fields(result.problems)).toEqual([
     "listings.0.customers",
   ]);
+});
+
+it("refuses a daily listing with customers and no date", () => {
+  const result = checkSeedDraft(
+    listingAt(exampleSeedDraft(), 0, { date: "", listingType: "daily" }),
+  );
+  expect(result.ok).toBe(false);
+  expect(result.ok ? [] : fields(result.problems)).toEqual(["listings.0.date"]);
 });
 
 it("splits customers over the places without passing the capacity", () => {
@@ -174,4 +184,41 @@ it("reads only the rows that a numbered marker names", () => {
     "listings.x.present": "1",
   });
   expect(readSeedDraft(form)).toEqual(draft);
+});
+
+it("refuses a listing type, a date, and a day count that the site cannot hold", () => {
+  const problemsFor = (patch: Partial<SeedDraft["listings"][number]>) => {
+    const result = checkSeedDraft(listingAt(exampleSeedDraft(), 0, patch));
+    return result.ok ? [] : result.problems;
+  };
+  expect(problemsFor({ listingType: "weekly" })).toEqual([
+    { field: "listings.0.listingType", key: "fields.validation.listing_type" },
+  ]);
+  expect(problemsFor({ date: "2026-02-30" })).toEqual([
+    { field: "listings.0.date", key: "admin.seeds.error.date" },
+  ]);
+  expect(problemsFor({ durationDays: "0" })).toEqual([
+    {
+      field: "listings.0.durationDays",
+      key: "admin.seeds.error.duration",
+      params: { max: MAX_DURATION_DAYS, min: 1 },
+    },
+  ]);
+});
+
+it("accepts a daily listing with a date, or with no customers", () => {
+  const daily = { listingType: "daily" };
+  expect(
+    checked(listingAt(exampleSeedDraft(), 0, { ...daily, date: "2026-12-20" }))
+      .listings[0]!.date,
+  ).toBe("2026-12-20");
+  expect(
+    checked(listingAt(exampleSeedDraft(), 0, { ...daily, customers: "0" }))
+      .listings[0]!.listingType,
+  ).toBe("daily");
+});
+
+it("reads a ticked box back as on", () => {
+  const draft = listingAt(exampleSeedDraft(), 0, { customisableDays: true });
+  expect(readSeedDraft(testFormParams(draftFormFields(draft)))).toEqual(draft);
 });

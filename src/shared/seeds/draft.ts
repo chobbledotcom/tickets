@@ -10,7 +10,11 @@ import { parseNonNegativeInt } from "#shared/validation/number.ts";
 
 export type ListingDraft = {
   customers: string;
+  customisableDays: boolean;
+  date: string;
   description: string;
+  durationDays: string;
+  listingType: string;
   location: string;
   maxAttendees: string;
   name: string;
@@ -28,7 +32,11 @@ export type DraftCommand =
 
 export const emptyListingDraft = (): ListingDraft => ({
   customers: "0",
+  customisableDays: false,
+  date: "",
   description: "",
+  durationDays: "1",
+  listingType: "standard",
   location: "",
   maxAttendees: "20",
   name: "",
@@ -74,17 +82,24 @@ const textFields = <Keys extends string>(
   ) as Record<Keys, string>;
 
 /* jscpd:ignore-start -- static field names, not code */
-export const LISTING_DRAFT_KEYS = [
+export const LISTING_TEXT_KEYS = [
   "customers",
+  "date",
   "description",
+  "durationDays",
+  "listingType",
   "location",
   "maxAttendees",
   "name",
 ] as const;
 /* jscpd:ignore-end */
 
-const readListing = (form: FormParams, index: number): ListingDraft =>
-  textFields(form, "listings", index, LISTING_DRAFT_KEYS);
+const readListing = (form: FormParams, index: number): ListingDraft => ({
+  ...textFields(form, "listings", index, LISTING_TEXT_KEYS),
+  customisableDays: form.getFlag(
+    draftField("listings", index, "customisableDays"),
+  ),
+});
 
 /** Read every row that the browser posted. */
 export const readSeedDraft = (form: FormParams): SeedDraft => ({
