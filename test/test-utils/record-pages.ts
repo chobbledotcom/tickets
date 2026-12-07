@@ -71,8 +71,15 @@ export const pagesFor = (
   recordPages(recordWith(write), { form: form("Widget"), toInput, ...config });
 
 /** The default pages over a widget record that declares `spec`. */
-export const pagesForRecord = (spec: PageSpec): RouteTable =>
-  recordPages(recordWith({}, spec), { form: form("Widget"), toInput });
+export const pagesForRecord = (
+  spec: PageSpec,
+  config: Partial<PagesConfig> = {},
+): RouteTable =>
+  recordPages(recordWith({}, spec), {
+    form: form("Widget"),
+    toInput,
+    ...config,
+  });
 
 /** A guarded form POST from the test owner's session. */
 export const formRequest = async (

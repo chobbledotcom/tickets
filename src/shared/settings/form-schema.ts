@@ -67,7 +67,9 @@ export type TextareaSettingsFormConfig = SettingsFormBase<FieldFormCopy> & {
   markdownPreview?: true;
 };
 
-export type BooleanSettingsFormConfig = SettingsFormBase<FormCopyBase> & {
+export type BooleanSettingsFormConfig = SettingsFormBase<
+  FormCopyBase & { labelKey?: string }
+> & {
   kind: "boolean";
 };
 

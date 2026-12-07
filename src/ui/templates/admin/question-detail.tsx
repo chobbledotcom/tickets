@@ -13,7 +13,6 @@ import {
   answerTextForm,
   getQuestionTextForm,
 } from "#routes/admin/questions/forms.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -22,20 +21,13 @@ import {
   LinkedItemsCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
-import { reorderCountTable } from "#templates/components/reorder-list.tsx";
+import { orderedChildSection } from "#templates/components/reorder-list.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { ListingWithCount } from "#types";
 import { errorFlash } from "./admin-page.tsx";
 import { answerLevelLabel } from "./answer-level.ts";
 import { WritableOnly } from "./writable-only.tsx";
-
-/** Where one of a question's answers is edited, deleted, or recalculated. */
-export const answerPath = (
-  route: "answerDelete" | "answerEdit" | "answerRecalculate",
-  questionId: number,
-  answerId: number,
-): string => adminPath(route, { answerId, id: questionId });
 
 /** Which listings a question applies to: the assign-to-listings form (or, in
  * read-only mode, the plain text of the assigned names). */
@@ -164,31 +156,19 @@ export const QuestionAnswersSection = ({
   answerCounts: Map<number, number>;
 }): JSX.Element | null => {
   if (question.displayType === "free_text") return null;
-  return (
-    <>
-      <h2>{t("questions.edit.answers_heading")}</h2>
-      <WritableOnly>
-        <SaveForm
-          action={`/admin/questions/${question.id}/answers`}
-          id="add-answer"
-          submitIcon="plus"
-          submitLabel={t("questions.edit.add_answer")}
-        >
-          <Raw html={answerTextForm.render()} />
-        </SaveForm>
-      </WritableOnly>
-      {reorderCountTable({
-        count: (a) => answerCounts.get(a.id) ?? 0,
-        countHeader: t("questions.selected_column"),
-        editHref: (a) => answerPath("answerEdit", question.id, a.id),
-        emptyText: t("questions.edit.no_answers"),
-        items: question.answers,
-        label: (a) => a.text,
-        labelHeader: t("questions.answer_column"),
-        reorder: ORDERED_LISTS.answer.column(question.id),
-      })}
-    </>
-  );
+  return orderedChildSection({
+    addAction: `/admin/questions/${question.id}/answers`,
+    addFormHtml: answerTextForm.render(),
+    addFormId: "add-answer",
+    addLabel: t("questions.edit.add_answer"),
+    countHeader: t("questions.selected_column"),
+    counts: answerCounts,
+    emptyText: t("questions.edit.no_answers"),
+    heading: t("questions.edit.answers_heading"),
+    items: question.answers,
+    labelHeader: t("questions.answer_column"),
+    reorder: ORDERED_LISTS.answer.column(question.id),
+  });
 };
 
 /** The listings a question applies to, as a heading plus the assignment

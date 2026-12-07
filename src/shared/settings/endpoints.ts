@@ -51,6 +51,7 @@ export const SETTINGS_ENDPOINTS = {
   logisticsRunSheet: { page: "advanced", slug: "logistics-run-sheet" },
   paymentProvider: { page: "main", slug: "payment-provider" },
   paymentProviderRecovery: { page: "main", slug: "payment-provider-recovery" },
+  promoteChobbleTickets: { page: "main", slug: "promote-chobble-tickets" },
   resetDatabase: { page: "advanced", slug: "reset-database" },
   showPublicApi: { page: "advanced", slug: "show-public-api" },
   siteFooter: { page: "main", slug: "site-footer" },

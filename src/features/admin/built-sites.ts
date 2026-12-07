@@ -7,18 +7,15 @@ import {
   isUpdateTier,
   providerOrBunny,
 } from "#db/built-sites/types.ts";
-import { builtSites } from "#db/built-sites.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
-import { authPageAt } from "#routes/route-gates.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   inBuiltSitesOrder,
   readBuiltSitesSort,
 } from "#shared/built-sites-list.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
-import { getFlash } from "#shared/flash-context.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
@@ -91,7 +88,16 @@ const pages = recordPages(builtSiteRecord, {
   form: getBuiltSiteForm(),
   renderDelete: adminBuiltSiteDeletePage,
   renderEditError: builtSitePage.renderEditError,
-  renderList: adminBuiltSitesPage,
+  renderListRequest: async (sites, session, success, request) => {
+    const sortOrder = readBuiltSitesSort(new URL(request.url).searchParams);
+    return adminBuiltSitesPage(
+      inBuiltSitesOrder(sortOrder)(sites),
+      session,
+      success,
+      await getQualifyingTierListings(),
+      sortOrder,
+    );
+  },
   renderNew: builtSitePages.newPage,
   toInput: extractBuiltSiteInput,
 });
@@ -226,25 +232,6 @@ const handleAddSecrets = builtSiteFormPost(
   },
 );
 
-/** Overrides the CRUD list: the renewal-tier summary sits beside the table,
- * and the address names the row order. */
-const handleBuiltSitesListGet = authPageAt("/admin/built-sites")(
-  async (session, request) => {
-    const sortOrder = readBuiltSitesSort(new URL(request.url).searchParams);
-    const [sites, tiers] = await Promise.all([
-      builtSites.getAll(),
-      getQualifyingTierListings(),
-    ]);
-    return adminBuiltSitesPage(
-      inBuiltSitesOrder(sortOrder)(sites),
-      session,
-      getFlash().success,
-      tiers,
-      sortOrder,
-    );
-  },
-);
-
 /** The whole built-sites section is hidden from the nav when CAN_BUILD_SITES
  * is off, so its routes must not be reachable either. We never serve a page
  * for a disabled feature. Wrapping the route map keeps that gate in one place
@@ -268,12 +255,10 @@ const renewalRoutes = {
   "POST /admin/built-sites/:id/rotate-renewal-token": handleRotateToken,
 };
 
-/** Built site routes (all gated on CAN_BUILD_SITES via gateOnBuilder). The
- * list GET restates the standard key with its own handler. */
+/** Built site routes (all gated on CAN_BUILD_SITES via gateOnBuilder). */
 export const adminHandlers = gateOnBuilder(
   defineAdminRoutes({
     ...recordRoutes(builtSiteRecord, pages, builtSitePage),
-    "GET /admin/built-sites": handleBuiltSitesListGet,
     "POST /admin/built-sites/:id/add-secrets": handleAddSecrets,
     "POST /admin/built-sites/:id/add-uptime-monitor": handleAddUptimeMonitor,
     "POST /admin/built-sites/:id/provision-scheduler":

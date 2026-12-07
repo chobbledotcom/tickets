@@ -4,7 +4,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttributeListingRow } from "#routes/admin/attribute-page-data.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
-import { flatText } from "#shared/flat-text.ts";
+import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -15,7 +15,7 @@ import {
   recordDeletePage,
   rowDeletePage,
 } from "#templates/admin/delete-page.tsx";
-import { BackButton, SubmitButton } from "#templates/components/actions.tsx";
+import { BackButton } from "#templates/components/actions.tsx";
 import {
   FormSections,
   IdCheckboxLabel,
@@ -23,8 +23,9 @@ import {
 import { linkCell } from "#templates/components/link-cell.tsx";
 import {
   itemsOrEmptyNote,
+  orderedChildSection,
+  parentCountColumns,
   reorderableListPage,
-  reorderCountTable,
 } from "#templates/components/reorder-list.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -41,8 +42,8 @@ import {
 import { WritableDangerLink, WritableOnly } from "./writable-only.tsx";
 
 /** An attribute's name on one line: the name its pages show. */
-const attributeName = (attribute: AttributeWithOptions): string =>
-  flatText(attribute.name);
+const attributeName: (attribute: AttributeWithOptions) => string =
+  flatField("name");
 
 /** A listing an attribute belongs to. A listing nobody can book is dimmed. */
 const attributeListingLink = linkCell(
@@ -65,13 +66,6 @@ const attributeListingsWithOptionsTable = defineTable([
   attributeOptionColumn,
 ]);
 
-/** Where one of an attribute's options is edited or deleted. */
-const optionPath = (
-  route: "attributeOptionDelete" | "attributeOptionEdit",
-  attributeId: number,
-  optionId: number,
-): string => adminPath(route, { id: attributeId, optionId });
-
 export const adminAttributesPage = (
   attributes: AttributeWithOptions[],
   session: AdminSession,
@@ -80,21 +74,13 @@ export const adminAttributesPage = (
   reorderableListPage({
     addFormHtml: getAttributeForm().render(),
     addLabel: t("attributes.add_submit"),
-    columns: [
-      {
-        cell: linkCell(
-          (attribute: AttributeWithOptions) =>
-            adminPath("attribute", { id: attribute.id }),
-          attributeName,
-        ),
-        header: t("attributes.attribute_column"),
-      },
-      {
-        cell: (attribute) => attribute.options.length,
-        class: "quantity",
-        header: t("attributes.options_column"),
-      },
-    ],
+    columns: parentCountColumns({
+      childCount: (attribute) => attribute.options.length,
+      childHeader: t("attributes.options_column"),
+      detailHref: (attribute) => adminPath("attribute", { id: attribute.id }),
+      label: attributeName,
+      labelHeader: t("attributes.attribute_column"),
+    }),
     emptyText: t("attributes.none"),
     error,
     items: attributes,
@@ -159,26 +145,16 @@ export const adminAttributePage = (
           </SaveForm>
         </WritableOnly>
 
-        <h2>{t("attributes.options_heading")}</h2>
-        <WritableOnly>
-          <SaveForm
-            action={`/admin/attributes/${attribute.id}/options`}
-            id="new-attribute-option"
-            submitIcon="plus"
-            submitLabel={t("attributes.add_option")}
-          >
-            <Raw html={attributeOptionForm.render()} />
-          </SaveForm>
-        </WritableOnly>
-
-        {reorderCountTable({
-          count: (option) => data.listingCounts.get(option.id) ?? 0,
+        {orderedChildSection({
+          addAction: `/admin/attributes/${attribute.id}/options`,
+          addFormHtml: attributeOptionForm.render(),
+          addFormId: "new-attribute-option",
+          addLabel: t("attributes.add_option"),
           countHeader: t("attributes.listings_column"),
-          editHref: (option) =>
-            optionPath("attributeOptionEdit", attribute.id, option.id),
+          counts: data.listingCounts,
           emptyText: t("attributes.no_options"),
+          heading: t("attributes.options_heading"),
           items: attribute.options,
-          label: (option) => option.text,
           labelHeader: t("attributes.option_column"),
           reorder: ORDERED_LISTS.attributeOption.column(attribute.id),
         })}
@@ -205,6 +181,19 @@ export const adminAttributePage = (
     }),
   });
 
+const renderOptionEditPage = childEditPage({
+  backLabel: "attributes.edit_option.back_to_attribute",
+  context: (attribute: AttributeWithOptions) =>
+    t("attributes.edit_option.attribute_context", {
+      name: attributeName(attribute),
+    }),
+  deleteLabel: "attributes.option.delete.link",
+  form: attributeOptionForm,
+  list: ORDERED_LISTS.attributeOption,
+  prefix: "attributes.edit_option",
+  route: "attributes",
+});
+
 /** Option edit page: a back link to the attribute, the editable option text,
  * the listings that have this option set, and the delete action. Ordering
  * still lives on the attribute page. */
@@ -215,52 +204,27 @@ export const adminAttributeOptionEditPage = (
   error: string | undefined,
   listings: AttributeListingRow[],
 ): string =>
-  childEditPage({
-    backHref: adminPath("attribute", { id: attribute.id }),
-    backLabel: t("attributes.edit_option.back_to_attribute"),
-    context: t("attributes.edit_option.attribute_context", {
-      name: flatText(attribute.name),
-    }),
-    formAction: optionPath("attributeOptionEdit", attribute.id, option.id),
-    heading: t("attributes.edit_option.heading"),
-    route: "attributes",
-    title: t("attributes.edit_option.title"),
-  })(
-    session,
-    error,
-    <>
-      <Raw html={attributeOptionForm.render({ text: option.text })} />
-      <SubmitButton icon="save">
-        {t("attributes.edit_option.save")}
-      </SubmitButton>
-    </>,
-    <>
-      <div class="prose">
-        <h2>{t("attributes.edit_option.listings_heading")}</h2>
-        <p>
-          <small>
-            {t("attributes.edit_option.listings_count", {
-              count: listings.length,
-            })}
-          </small>
-        </p>
-      </div>
-      <AttributeListingsTable
-        emptyText={t("attributes.edit_option.listings_none")}
-        listings={listings}
-        showOptions={false}
-      />
-
-      <p>
-        <a
-          class="danger"
-          href={optionPath("attributeOptionDelete", attribute.id, option.id)}
-        >
-          {t("attributes.option.delete.link")}
-        </a>
-      </p>
-    </>,
-  );
+  renderOptionEditPage(attribute, option, session, error, {
+    after: (
+      <>
+        <div class="prose">
+          <h2>{t("attributes.edit_option.listings_heading")}</h2>
+          <p>
+            <small>
+              {t("attributes.edit_option.listings_count", {
+                count: listings.length,
+              })}
+            </small>
+          </p>
+        </div>
+        <AttributeListingsTable
+          emptyText={t("attributes.edit_option.listings_none")}
+          listings={listings}
+          showOptions={false}
+        />
+      </>
+    ),
+  });
 
 export const adminAttributeDeletePage = recordDeletePage("attributeDelete", {
   name: attributeName,

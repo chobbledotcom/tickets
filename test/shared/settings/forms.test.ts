@@ -132,6 +132,17 @@ const EXPECTED_FORM_ROWS = [
     "siteFooter",
   ),
   single(
+    "promoteChobbleTickets",
+    "main",
+    "PROMOTE_CHOBBLE_TICKETS",
+    "boolean",
+    "/admin/settings/promote-chobble-tickets",
+    "settings-promote-chobble-tickets",
+    "promoteChobbleTickets",
+    "Promote Chobble Tickets",
+    "promoteChobbleTickets",
+  ),
+  single(
     "embedHosts",
     "main",
     "EMBED_HOSTS",

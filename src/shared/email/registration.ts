@@ -4,6 +4,7 @@ import {
   type FreeTextAnswers,
   loadOrderAnswerLines,
 } from "#shared/email/answers.ts";
+import { appendEmailHtml } from "#shared/email/footer.ts";
 import {
   deliverRegistrationEmail,
   type EmailAttachment,
@@ -218,7 +219,10 @@ export const sendRegistrationEmails = async (
       buildTickets(groups, currency),
     ]);
     addRenderedMessage(
-      { ...rendered, html: `${rendered.html}\n${ticketsHtml(tickets)}` },
+      {
+        ...rendered,
+        html: appendEmailHtml(rendered.html, ticketsHtml(tickets)),
+      },
       {
         attachments: ticketAttachments(tickets),
         replyTo: businessEmail || undefined,

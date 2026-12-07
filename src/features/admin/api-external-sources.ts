@@ -60,8 +60,6 @@ import {
   parsePositiveInt,
 } from "#shared/validation/number.ts";
 
-/* jscpd:ignore-end */
-
 /** The refused link kind message names the values the picklist accepts, so the
  *  two cannot drift apart. */
 const LINK_KIND_VALUES = EXTERNAL_LINK_KINDS.join(", ");

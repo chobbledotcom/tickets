@@ -44,6 +44,7 @@ const INFRA_SETTINGS: readonly string[] = [
   // The Layout renders the site footer on every page but admin's, so the key
   // rides with the other Layout-read settings.
   CONFIG_KEYS.SITE_FOOTER,
+  CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
   CONFIG_KEYS.PAYMENT_PROVIDER,
   CONFIG_KEYS.SQUARE_SANDBOX,
   CONFIG_KEYS.AUTO_PURGE_ORPHANS,

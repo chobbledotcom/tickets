@@ -57,12 +57,10 @@ const pages = recordPages(reviewRecord, {
     ).listPage(rows, session, success),
   renderNew: async (session, error) =>
     adminReviewNewPage(session, await linkContent(session), error),
-  savePath: () => "/admin/site/reviews",
   toInput: (values, form) => ({
     ...reviewInput(values),
     items: parseItemLinkTargets(form, "reviewItems"),
   }),
-  updateSavePath: () => "/admin/site/reviews",
 });
 
 const handleReviewEditGet = entityPageById(

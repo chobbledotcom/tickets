@@ -6,6 +6,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   config,
   type EnvLookup,
+  externalTunnelConfig,
   type HarnessConfig,
   needsTunnel,
   newBookerIdentity,
@@ -67,6 +68,52 @@ describe("needsTunnel", () => {
     expect(needsTunnel("free", "true")).toBe(true);
     expect(needsTunnel("stripe", "0")).toBe(false);
     expect(needsTunnel("stripe", "yes")).toBe(false);
+  });
+});
+
+describe("externalTunnelConfig", () => {
+  it("returns null when E2E_PUBLIC_URL is unset or blank", () => {
+    expect(externalTunnelConfig(lookupOf({}))).toBe(null);
+    expect(externalTunnelConfig(lookupOf({ E2E_PUBLIC_URL: "   " }))).toBe(
+      null,
+    );
+    expect(externalTunnelConfig()).toBe(
+      process.env.E2E_PUBLIC_URL?.trim()
+        ? {
+            host: process.env.E2E_PROXY_HOST?.trim() || "0.0.0.0",
+            port: Number(process.env.E2E_PROXY_PORT) || 18_787,
+            publicBaseUrl: process.env.E2E_PUBLIC_URL.trim().replace(
+              /\/+$/,
+              "",
+            ),
+          }
+        : null,
+    );
+  });
+
+  it("normalizes trailing slashes and reads proxy host and port overrides", () => {
+    expect(
+      externalTunnelConfig(
+        lookupOf({ E2E_PUBLIC_URL: "https://tickets-e2e.chobble.com///" }),
+      ),
+    ).toEqual({
+      host: "0.0.0.0",
+      port: 18_787,
+      publicBaseUrl: "https://tickets-e2e.chobble.com",
+    });
+    expect(
+      externalTunnelConfig(
+        lookupOf({
+          E2E_PROXY_HOST: "100.64.0.10",
+          E2E_PROXY_PORT: "19999",
+          E2E_PUBLIC_URL: "https://e2e.example.com/",
+        }),
+      ),
+    ).toEqual({
+      host: "100.64.0.10",
+      port: 19_999,
+      publicBaseUrl: "https://e2e.example.com",
+    });
   });
 });
 

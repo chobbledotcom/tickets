@@ -11,7 +11,6 @@ import {
   errorResult,
   okResult,
   parseEach,
-  parseOptionalResult,
   type Result,
 } from "#shared/result.ts";
 import {
@@ -192,18 +191,6 @@ export const parseArray =
     Array.isArray(raw)
       ? parseEach(parseItem)(raw)
       : errorResult(`${label} must be an array`);
-
-/**
- * Parse an optional JSON-array field with partial-update semantics, failing
- * closed. `undefined` answers ok with `undefined`, so the caller leaves
- * existing data untouched. Any other value parses as {@link parseArray}.
- */
-export const parseOptionalArray = <T>(
-  raw: unknown,
-  label: string,
-  parseItem: (item: unknown, index: number) => Result<T>,
-): Result<T[] | undefined> =>
-  parseOptionalResult(raw, parseArray(label, parseItem));
 
 /** Parse one write body with the schema the resource table declares, so the
  *  server, the client, and the docs read one shape. The first valibot issue

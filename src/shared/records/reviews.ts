@@ -10,7 +10,7 @@ import {
 } from "#db/reviews.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { CAPPED_REVIEW_FIELDS } from "#shared/records/review-form-fields.ts";
+import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { indexedResultWrites } from "#shared/rest/record-command.ts";
@@ -55,7 +55,7 @@ export const reviewRecord = defineNamedRowRecord<
 >()({
   activityName: "Review",
   api: ADMIN_API_RESOURCES.reviews,
-  fields: CAPPED_REVIEW_FIELDS,
+  fields: REVIEW_FIELDS,
   getAll: getAllReviews,
   load: getReviewById,
   nameLabel: "reviews.field.name",

@@ -67,6 +67,7 @@ export type SettingsFormSaver<Values> = {
   demoFields?: DemoFieldMap;
   validate?: ValidateFn<Values>;
   save: SaveFn<Values>;
+  taskName?: string;
   /** The activity log line. Without it, the line comes from the form kind. */
   log?: (values: Values) => string;
 };
@@ -169,6 +170,7 @@ export const definitionHandler = <Definition extends SettingsFormConfig>(
     log: (values) =>
       saver.log ? saver.log(values) : kindLog(definition, values),
     save: saver.save,
+    taskName: saver.taskName,
     validate: async (values) => {
       const refusal = firstChoiceRefusal(definition, values);
       if (refusal !== null || !saver.validate) return refusal;

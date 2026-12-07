@@ -68,6 +68,7 @@ const EVERY_STORY_ID = [
   "pages.hearing-from-a-visitor",
   "pages.keeping-a-page-off-the-menus",
   "pages.previewing-formatted-text",
+  "pages.promote-chobble-tickets",
   "pages.reading-a-sites-support-message",
   "pages.telling-people-the-news",
   "pages.the-front-pages-of-the-site",

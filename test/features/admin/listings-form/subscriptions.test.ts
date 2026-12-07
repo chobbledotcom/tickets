@@ -85,7 +85,10 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
       await settings.update.setPaymentProviderNone();
       expect(
         await saveListingEdit(row.id, { ...MONTHLY, unitPrice: "12.00" }),
-      ).toEqual({ error: t("error.recurring_needs_stripe"), ok: false });
+      ).toEqual({
+        kind: "refused",
+        message: t("error.recurring_needs_stripe"),
+      });
       const cleared = await updateListing(row.id, {
         recurringInterval: "",
         recurringPrice: "",
@@ -112,6 +115,9 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
       const row = await createListing(MONTHLY);
       expect(
         await saveListingEdit(row.id, { ...MONTHLY, recurringInterval: "" }),
-      ).toEqual({ error: t("error.recurring_interval_required"), ok: false });
+      ).toEqual({
+        kind: "refused",
+        message: t("error.recurring_interval_required"),
+      });
     }));
 });

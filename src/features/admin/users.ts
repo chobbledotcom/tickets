@@ -1,5 +1,9 @@
 import { fieldById } from "#fp";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import {
+  defineAdminRoutes,
+  entityTabHandler,
+  entityTabRoutes,
+} from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
@@ -26,10 +30,6 @@ import {
 } from "#db/users.ts";
 import { t } from "#i18n";
 import {
-  confirmedDeleteRoutes,
-  createConfirmedHandlers,
-} from "#routes/admin/confirmation.ts";
-import {
   defineEntityPage,
   deleteActionTab,
   type EntityPage,
@@ -37,10 +37,9 @@ import {
   summarySection,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { type AuthSession, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
+import { type AuthSession, formPolicyFor } from "#routes/auth.ts";
 import { entityFormById } from "#routes/entity.ts";
 import { adminRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import { authPageAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -50,7 +49,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { asRequestRoute } from "#shared/rest/route-adapters.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { flashProps } from "#templates/admin/admin-page-spec.tsx";
@@ -61,7 +59,6 @@ import {
   agentNamesDisplay,
   type DisplayUser,
   UserAgentsPanel,
-  type UsersPageOpts,
   userStatus,
 } from "#templates/admin/users.tsx";
 import {
@@ -69,7 +66,6 @@ import {
   type InviteUserFormValues,
 } from "#templates/fields/admin.ts";
 import type { LogisticsAgent, User } from "#types";
-import { confirmDeleteWithLog } from "./logged-actions.ts";
 
 /** Invite link expiry: 7 days */
 const INVITE_EXPIRY_MS = 7 * DAY_MS;
@@ -163,14 +159,6 @@ const loadDisplayUsers = async (): Promise<DisplayUser[]> => {
   return Promise.all(users.map((user) => toDisplayUser(user, agentNameById)));
 };
 
-/**
- * Render users page with current state
- */
-const renderUsersPage = async (
-  session: AuthSession,
-  opts: UsersPageOpts,
-): Promise<string> => adminUsersPage(await loadDisplayUsers(), session, opts);
-
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
   session: AuthSession,
@@ -178,7 +166,7 @@ const usersErrorResponse = async (
   status: number,
 ): Promise<Response> =>
   htmlResponse(
-    await renderUsersPage(session, {
+    adminUsersPage(await loadDisplayUsers(), session, {
       error,
       inviteLink: "",
     }),
@@ -190,19 +178,6 @@ const userPageOpts = (): { error?: string; success?: string } => {
   const flash = getFlash();
   return flashProps(flash.error, flash.success);
 };
-
-/**
- * Handle GET /admin/users
- */
-const handleUsersGet: TypedRouteHandler<"GET /admin/users"> = (request) =>
-  pageGuardFor(adminDestinationAt("/admin/users"))(request, async (session) =>
-    htmlResponse(
-      await renderUsersPage(session, {
-        ...userPageOpts(),
-        inviteLink: getSearchParam(request, "invite"),
-      }),
-    ),
-  );
 
 /** Load and decrypt one user, including assignment names for agent users. */
 const loadDisplayUser = async (id: number): Promise<DisplayUser | null> => {
@@ -267,21 +242,6 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
   titleOf: (user) => user.username,
 });
 
-const renderUserTab =
-  (tab: string) =>
-  (request: Request, { id }: { id: number }): Promise<Response> =>
-    userPage.renderTab(request, id, tab);
-
-const handleUserManageGet: TypedRouteHandler<"GET /admin/users/:id"> =
-  renderUserTab("");
-
-/**
- * Handle GET /admin/users/new - show invite user form
- */
-const handleUserNewGet = authPageAt("/admin/users/new")(async (session) =>
-  adminUserNewPage(session, await loadAssignableAgents(), getFlash().error),
-);
-
 /** Handle POST /admin/users - create invited user */
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
   auth: formPolicyFor(adminDestinationAt("/admin/users")),
@@ -336,10 +296,6 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
   },
 });
 
-/** Handle GET /admin/users/:id/agents - edit an agent user's logistics agents */
-const handleUserAgentsGet: TypedRouteHandler<"GET /admin/users/:id/agents"> =
-  renderUserTab("agents");
-
 /** Handle POST /admin/users/:id/agents - save an agent user's logistics agents */
 const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
   entityFormById("/admin/users/:id/agents", async (id, session, form) => {
@@ -358,36 +314,13 @@ const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
 /** The login name a user's confirmation and record use. */
 const usernameOf = (user: DisplayUser): string => user.username;
 
-/** Confirmed-delete handlers for users */
-const userDelete = createConfirmedHandlers<DisplayUser>({
-  identifier: usernameOf,
-  identifierLabel: t("users.name_label"),
-  load: async (id) => {
-    const user = await getUserById(id);
-    if (!user) return null;
-    return toDisplayUser(user);
-  },
-  onConfirm: confirmDeleteWithLog(deleteUser, "User", usernameOf),
-  onNotFound: (_id, session) =>
-    usersErrorResponse(session, t("error.user_not_found"), 404),
-  path: "/admin/users/:id/delete",
-  preValidate: (id, session) =>
-    id === session.userId
-      ? usersErrorResponse(session, t("error.cannot_delete_self"), 400)
-      : null,
-  render: (displayUser, session, error) =>
-    adminUserDeletePage(displayUser, session, error),
-  successMessage: t("success.user_deleted"),
-  successRedirect: "/admin/users",
-});
-
-/** The user record: its display read, its name, and its delete. The routes
- *  that need the inviting session stay as overrides on this declaration. */
+/** The user record: its display read, its name, and its delete. */
 const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
   activityName: "User",
   getAll: loadDisplayUsers,
   load: loadDisplayUser,
   logName: usernameOf,
+  nameLabel: "users.name_label",
   nameOf: usernameOf,
   onDelete: deleteUser,
   surface: { deleteDestination: "userDelete", list: "users" },
@@ -395,19 +328,27 @@ const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
 
 /** The user page routes, bound from the user record's declaration. */
 const pages = recordPages(userRecord, {
-  overrides: {
-    createPost: asRequestRoute(handleUsersPost),
-    ...confirmedDeleteRoutes(userDelete),
-    listGet: asRequestRoute(handleUsersGet),
-    newGet: asRequestRoute(handleUserNewGet),
-  },
+  deleteOnNotFound: (_id, session) =>
+    usersErrorResponse(session, t("error.user_not_found"), 404),
+  deletePreValidate: (id, session) =>
+    id === session.userId
+      ? usersErrorResponse(session, t("error.cannot_delete_self"), 400)
+      : null,
+  deleteSuccessMessage: t("success.user_deleted"),
+  renderDelete: adminUserDeletePage,
+  renderListRequest: (users, session, _success, request) =>
+    adminUsersPage(users, session, {
+      ...userPageOpts(),
+      inviteLink: getSearchParam(request, "invite"),
+    }),
+  renderNew: async (session, error) =>
+    adminUserNewPage(session, await loadAssignableAgents(), error),
 });
 
 export const adminHandlers = defineAdminRoutes({
   ...pages,
-  "GET /admin/users/:id": handleUserManageGet,
-  "GET /admin/users/:id/:tab": (request, { id, tab }) =>
-    userPage.renderTab(request, id, tab),
-  "GET /admin/users/:id/agents": handleUserAgentsGet,
+  ...entityTabRoutes(adminPattern("user"), userPage),
+  "GET /admin/users/:id/agents": entityTabHandler(userPage, "id", "agents"),
+  "POST /admin/users": handleUsersPost,
   "POST /admin/users/:id/agents": handleUserAgentsPost,
 });

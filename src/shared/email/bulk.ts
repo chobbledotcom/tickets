@@ -1,5 +1,11 @@
 import * as v from "valibot";
+import { settingsRead } from "#db/settings/read.ts";
 import { chunk } from "#fp";
+import {
+  postmarkTrackLinks,
+  sendGridTrackingSettings,
+  withPromotionFooter,
+} from "#shared/email/footer.ts";
 import {
   bearerAuth,
   type EmailConfig,
@@ -32,6 +38,7 @@ type BulkBatchBuilder = (
   config: EmailConfig,
   template: BulkTemplate,
   batch: BulkRecipient[],
+  promoted: boolean,
 ) => EmailRequest;
 
 /** What one batch's reply said about the messages inside it. */
@@ -118,8 +125,8 @@ const readPostmarkReply: AcceptedReplyReader = (body, batchSize) => {
 
 const mailgunBulk =
   (host: string): BulkBatchBuilder =>
-  (config, template, batch) => {
-    const form = mailgunForm(config);
+  (config, template, batch, promoted) => {
+    const form = mailgunForm(config, promoted);
     for (const recipient of batch) form.append("to", recipient.to);
     form.append("subject", template.subject);
     form.append("html", fillUnsubscribe(template.html, "%recipient.unsub%"));
@@ -154,7 +161,7 @@ const BULK_PROVIDERS = {
     readAcceptedReply: acceptedMeansSent,
   },
   postmark: {
-    build: (config, template, batch) => [
+    build: (config, template, batch, promoted) => [
       "https://api.postmarkapp.com/email/batch",
       { Accept: "application/json", "X-Postmark-Server-Token": config.apiKey },
       batch.map((recipient) => ({
@@ -169,6 +176,7 @@ const BULK_PROVIDERS = {
           recipient.unsubscribeUrl ?? "",
         ),
         To: recipient.to,
+        TrackLinks: postmarkTrackLinks(promoted),
       })),
     ],
     maxBatchSize: 500,
@@ -190,7 +198,7 @@ const BULK_PROVIDERS = {
     readAcceptedReply: acceptedMeansSent,
   },
   sendgrid: {
-    build: (config, template, batch) => [
+    build: (config, template, batch, promoted) => [
       "https://api.sendgrid.com/v3/mail/send",
       bearerAuth(config.apiKey),
       {
@@ -212,6 +220,7 @@ const BULK_PROVIDERS = {
             : {}),
         })),
         subject: template.subject,
+        tracking_settings: sendGridTrackingSettings(promoted),
       },
     ],
     maxBatchSize: 1000,
@@ -247,6 +256,8 @@ export const sendBulkEmails = async (
 ): Promise<BulkSendResult> => {
   const spec = BULK_PROVIDERS[config.provider];
   const { recipients, ...template } = payload;
+  const promoted = settingsRead.promoteChobbleTickets;
+  const message = withPromotionFooter(template, promoted);
   const batches = chunk(spec.maxBatchSize)(recipients);
   const responses: BulkBatchResponse[] = [];
   const taken: ValidEmail[] = [];
@@ -254,7 +265,7 @@ export const sendBulkEmails = async (
   let unconfirmed = 0;
   for (const batch of batches) {
     const { ok, status, text } = await sendEmailRequest(
-      spec.build(config, template, batch),
+      spec.build(config, message, batch, promoted),
       signal,
     );
     // A refused request loses the whole batch. An accepted one can still

@@ -6,16 +6,39 @@ import { delay } from "#shared/now.ts";
 /** The allowance for one health probe while something starts up. */
 const HEALTH_PROBE_TIMEOUT_MS = 5_000;
 
+/** Return 1-based attempt numbers `[1, 2, ..., count]` for bounded retry loops. */
+export const attemptNumbers = (count: number): number[] =>
+  Array.from({ length: count }, (_, i) => i + 1);
+
 /**
- * The abort signal for one health probe inside a loop that ends at `deadline`.
- * A probe never outlives the deadline it is waiting for, so a startup bounded
- * at (say) 60s cannot run to 65s because its last probe hung. With no time
- * left the signal aborts at once, which is the honest answer.
+ * Probe `${baseUrl}/health` once within the remaining deadline. Uses a
+ * cancellable AbortController timer so fast responses and errors never leave a
+ * pending timer resource behind.
  */
-export const probeSignal = (deadline: number): AbortSignal =>
-  AbortSignal.timeout(
-    Math.max(0, Math.min(HEALTH_PROBE_TIMEOUT_MS, deadline - Date.now())),
+export const probeHealthUrl = async (
+  baseUrl: string,
+  deadline: number,
+): Promise<boolean> => {
+  const remaining = Math.max(
+    0,
+    Math.min(HEALTH_PROBE_TIMEOUT_MS, deadline - Date.now()),
   );
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), remaining);
+  try {
+    const res = await fetch(`${baseUrl}/health`, {
+      signal: controller.signal,
+    });
+    const ok = res.ok;
+    await res.body?.cancel();
+    return ok;
+  } catch {
+    // target not ready yet
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 /** Poll until `check` returns a value or the deadline passes. */
 export const pollUntil = async <Value>(
@@ -30,6 +53,48 @@ export const pollUntil = async <Value>(
     await delay(intervalMs);
   }
   return null;
+};
+
+/** Track a child process's first error or exit event as a diagnostic reason. */
+export const watchChildExit = (
+  child: ChildProcess,
+  onNonZeroExit?: (code: number) => void,
+): (() => string | null) => {
+  // single-assignment-ignore: records child process exit reason
+  let exitReason: string | null = null;
+  child.once("error", (err) => {
+    exitReason = `failed to spawn: ${err.message}`;
+  });
+  child.once("exit", (code, signal) => {
+    exitReason = `exited (code=${code ?? "null"}, signal=${signal ?? "null"})`;
+    if (code && code !== 0 && onNonZeroExit) onNonZeroExit(code);
+  });
+  return () => exitReason;
+};
+
+/** Poll a spawned child's readiness until it becomes healthy, exits early, or times out. */
+export const waitForChildReady = async <Value>(options: {
+  exitReason: () => string | null;
+  formatExit: (exited: string) => string;
+  formatTimeout: () => string;
+  intervalMs: number;
+  probe: (deadline: number) => Promise<Value | null>;
+  stop: () => Promise<void>;
+  timeoutMs: number;
+}): Promise<{ ok: true; value: Value } | { ok: false; reason: string }> => {
+  const deadline = Date.now() + options.timeoutMs;
+  while (Date.now() < deadline) {
+    const exited = options.exitReason();
+    if (exited !== null) {
+      await options.stop();
+      return { ok: false, reason: options.formatExit(exited) };
+    }
+    const ready = await options.probe(deadline);
+    if (ready !== null) return { ok: true, value: ready };
+    await delay(options.intervalMs);
+  }
+  await options.stop();
+  return { ok: false, reason: options.formatTimeout() };
 };
 
 /**
