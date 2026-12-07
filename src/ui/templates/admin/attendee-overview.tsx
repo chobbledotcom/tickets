@@ -6,24 +6,27 @@
  */
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
+import type { InvoiceSummary } from "#db/invoices.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import {
   AttendeeAnswersTable,
-  AttendeeBookingsTable,
   AttendeeLineAnswersTable,
+  AttendeeOrderHistoryTable,
+  type OrderHistoryRow,
 } from "#templates/admin/attendee-detail.tsx";
 import {
   ContactHistory,
   type ContactRecordsByChannel,
   type PreviousBooking,
-  PreviousBookingsPanel,
   SendEmailAction,
 } from "#templates/admin/attendee-page.tsx";
 import {
@@ -34,11 +37,11 @@ import {
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import {
   KeyValueList,
-  linkedValue,
   Panel,
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
+import { quantityLabel } from "#templates/public/order-summary.tsx";
 import type { Attendee } from "#types";
 
 export interface AttendeeOverviewProps {
@@ -47,10 +50,12 @@ export interface AttendeeOverviewProps {
   readonly attendee: Attendee;
   readonly bookings: AttendeeBooking[];
   readonly contactRecords: ContactRecordsByChannel;
+  readonly invoice: InvoiceSummary | null;
   readonly isOwner: boolean;
   readonly lineAnswers: readonly LineAnswerRow[];
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
+  readonly statusName: string | null;
   readonly summaryRows: readonly SummaryRow[];
 }
 
@@ -70,16 +75,6 @@ const summaryItems = (rows: readonly SummaryRow[]) =>
     href: row.href,
     label: t(row.labelKey),
     value: row.value,
-  }));
-
-const orderFactItems = (rows: readonly SummaryRow[]) =>
-  rows.map((row) => ({
-    label: t(row.labelKey),
-    value: linkedValue({
-      external: row.external,
-      href: row.href,
-      value: row.value,
-    }),
   }));
 
 /** The customer-level count and value: this order plus every earlier order the
@@ -143,25 +138,51 @@ export const AttendeeOverviewRecordSheet = ({
   attendee,
   bookings,
   contactRecords,
+  invoice,
   isOwner,
   lineAnswers,
   paymentRefresh,
   previousBookings,
+  statusName,
   summaryRows,
 }: AttendeeOverviewProps): JSX.Element => {
-  const orderFacts = summaryRows.filter(orderFact);
   const contactRows = summaryRows.filter(
     (row) =>
       row.labelKey !== "common.name" &&
       row.labelKey !== "common.email" &&
       !orderFact(row),
   );
-  // Previous bookings arrive newest first, so the first match is the most
-  // recent earlier order that carried this listing.
-  const lastOrderFor = (listingId: number) =>
-    previousBookings.find((booking) =>
-      booking.items.some((item) => item.listingId === listingId),
-    );
+  const currentOrder: OrderHistoryRow = {
+    attendeeId: attendee.id,
+    checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(bookings),
+    created: attendee.created,
+    invoiceHref: invoice ? adminPath("invoice", { id: invoice.id }) : null,
+    invoiceLabel: invoice
+      ? `${invoice.id} — ${t(INVOICE_STATUS_LABEL_KEYS[invoice.status])}`
+      : null,
+    items: bookings.map((booking) =>
+      quantityLabel(booking.quantity, booking.listingName),
+    ),
+    quantity: sumOf((booking: AttendeeBooking) => booking.quantity)(bookings),
+    statusName,
+    totalValue: Number.parseInt(attendee.price_paid, 10),
+  };
+  const previousOrders: OrderHistoryRow[] = previousBookings.map((booking) => ({
+    attendeeId: booking.attendeeId,
+    checkedIn: 0,
+    created: booking.created,
+    invoiceHref: null,
+    invoiceLabel: null,
+    items: booking.items.map((item) => quantityLabel(item.quantity, item.name)),
+    quantity: sumOf((item: { quantity: number }) => item.quantity)(
+      booking.items,
+    ),
+    statusName: booking.statusName,
+    totalValue: booking.totalValue,
+  }));
+  const orderRows = [currentOrder, ...previousOrders].sort((left, right) =>
+    right.created.localeCompare(left.created),
+  );
   return (
     <div class="attendee-record">
       <aside class="attendee-record-rail">
@@ -185,13 +206,7 @@ export const AttendeeOverviewRecordSheet = ({
         )}
       </aside>
       <div class="attendee-record-document">
-        <AttendeeBookingsTable
-          bookings={bookings}
-          facts={
-            orderFacts.length === 0 ? undefined : orderFactItems(orderFacts)
-          }
-          lastOrderFor={lastOrderFor}
-        />
+        <AttendeeOrderHistoryTable rows={orderRows} />
         {AttendeeAnswersTable(atBooking)}
         {AttendeeLineAnswersTable(lineAnswers)}
         <PaymentDetails
@@ -200,7 +215,6 @@ export const AttendeeOverviewRecordSheet = ({
           showBalanceLink={isOwner}
         />
         <ContactHistory attendee={attendee} contactRecords={contactRecords} />
-        <PreviousBookingsPanel bookings={previousBookings} />
         <Panel
           className="attendee-activity"
           flush={activity.length > 0}

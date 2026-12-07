@@ -3,8 +3,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
-import { AttendeeBookingsTable } from "#templates/admin/attendee-detail.tsx";
+import {
+  AttendeeBookingsTable,
+  AttendeeOrderHistoryTable,
+} from "#templates/admin/attendee-detail.tsx";
 import {
   expectIncludesAll,
   expectListingRowQuantity,
@@ -57,25 +59,52 @@ describe("AttendeeBookingsTable", () => {
     ]);
   });
 
-  it("shows the most recent earlier order for each listing", () => {
+  it("shows one row per order with its items, status, invoice, and value", () => {
     const html = String(
-      AttendeeBookingsTable({
-        bookings: [
-          booking({ listingId: 7, listingName: "Kayak" }),
-          booking({ listingId: 8, listingName: "Canoe" }),
+      AttendeeOrderHistoryTable({
+        rows: [
+          {
+            attendeeId: 42,
+            checkedIn: 1,
+            created: "2026-07-01T10:00:00Z",
+            invoiceHref: "/admin/invoices/9",
+            invoiceLabel: "9 — New",
+            items: ["2× Camp"],
+            quantity: 2,
+            statusName: "Confirmed",
+            totalValue: 1500,
+          },
+          {
+            attendeeId: 43,
+            checkedIn: 0,
+            created: "2026-06-01T10:00:00Z",
+            invoiceHref: null,
+            invoiceLabel: null,
+            items: ["1× Canoe"],
+            quantity: 1,
+            statusName: null,
+            totalValue: 500,
+          },
         ],
-        lastOrderFor: (listingId) =>
-          listingId === 7
-            ? { attendeeId: 42, created: "2026-07-01T10:00:00Z" }
-            : undefined,
       }),
     );
     expectIncludesAll(html, [
-      "Last ordered",
-      "Last order id",
-      formatDatetimeShort("2026-07-01T10:00:00Z"),
+      "Order",
+      "Ordered",
+      "Items ordered",
+      "Quantity",
+      "Checked in",
+      "Status",
+      "Invoice",
+      "Total value",
       'href="/admin/attendees/42"',
-      "#42",
+      "2× Camp",
+      "1 of 2",
+      "Confirmed",
+      'href="/admin/invoices/9"',
+      "£15",
+      'href="/admin/attendees/43"',
+      "1× Canoe",
     ]);
   });
 

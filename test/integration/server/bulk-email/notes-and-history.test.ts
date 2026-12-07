@@ -205,7 +205,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       assert(!after.includes("**Email VIP** customer"));
     });
 
-    it("the Previous bookings table lists other bookings by the same contact", async () => {
+    it("the Orders table lists other bookings by the same contact", async () => {
       const listing = await createTestListing({
         maxAttendees: 9,
         name: "Repeat",
@@ -243,15 +243,14 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       ).text();
       // Two previous bookings on file, each date-cell linking to its attendee,
       // the first's status name and the booked listing named in the items
-      // column.
+      // column. The current order is a row too, linking to this page.
       expectIncludesAll(html, [
         `/admin/attendees/${first.id}`,
+        `/admin/attendees/${second.id}`,
         `/admin/attendees/${third.id}`,
         "Confirmed",
         "Repeat",
       ]);
-      // The current attendee never links to itself in its own table.
-      assert(!html.includes(`<a href="/admin/attendees/${second.id}">`));
     });
 
     it("a previous booking edited down to no real lines is not shown", async () => {

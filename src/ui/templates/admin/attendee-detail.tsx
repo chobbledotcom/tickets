@@ -13,9 +13,10 @@
 import type { BookedAnswer } from "#db/question-types.ts";
 import { compact, sumOf } from "#fp";
 import { t } from "#i18n";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import { formatCurrency } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -82,11 +83,8 @@ export const InactiveNote = ({
     </span>
   );
 
-type LastOrder = { attendeeId: number; created: string };
-
 type BookingTableContext = {
   childNamesByParentId: Map<number, string[]>;
-  lastOrderFor: (listingId: number) => LastOrder | undefined;
   nameByListingId: Map<number, string>;
 };
 
@@ -140,24 +138,6 @@ const bookingColumns: readonly TableColumn<
         refunded: booking.refunded,
       }) ?? "—",
   ),
-  translatedTableColumn(
-    "attendee_form.col_last_ordered",
-    (booking, context) => {
-      const last = context.lastOrderFor(booking.listingId);
-      return last ? formatDatetimeShort(last.created) : "—";
-    },
-  ),
-  translatedTableColumn(
-    "attendee_form.col_last_order_id",
-    (booking, context) => {
-      const last = context.lastOrderFor(booking.listingId);
-      return last ? (
-        <a href={`/admin/attendees/${last.attendeeId}`}>#{last.attendeeId}</a>
-      ) : (
-        "—"
-      );
-    },
-  ),
 ];
 
 const bookingsTable = defineTable(bookingColumns);
@@ -170,16 +150,10 @@ const bookingsTable = defineTable(bookingColumns);
  */
 export const AttendeeBookingsTable = ({
   bookings,
-  facts,
-  lastOrderFor,
 }: {
   bookings: AttendeeBooking[];
-  facts?: readonly { label: Child; value: Child }[] | undefined;
-  lastOrderFor?: ((listingId: number) => LastOrder | undefined) | undefined;
 }): JSX.Element | null => {
-  if (bookings.length === 0 && facts === undefined) {
-    return null;
-  }
+  if (bookings.length === 0) return null;
   const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
   // A folded child row carries the parent listing it was chosen under; the
   // parent is booked in this same order, so resolve its name from the row set.
@@ -201,36 +175,78 @@ export const AttendeeBookingsTable = ({
       {renderTable(bookingsTable, bookings, {
         context: {
           childNamesByParentId,
-          lastOrderFor: lastOrderFor ?? (() => undefined),
           nameByListingId,
         },
         foot: (
-          <>
-            {bookings.length > 0 && (
-              <tr>
-                <th colspan="2" scope="row">
-                  {t("attendee_detail.total")}
-                </th>
-                <td class={colClass("quantity")}>{totalQuantity}</td>
-                <td />
-                <td />
-                <td />
-              </tr>
-            )}
-            {facts?.map((fact) => (
-              <tr class="attendee-order-fact">
-                <th colspan="2" scope="row">
-                  {fact.label}
-                </th>
-                <td colspan="4">{fact.value}</td>
-              </tr>
-            ))}
-          </>
+          <tr>
+            <th colspan="2" scope="row">
+              {t("attendee_detail.total")}
+            </th>
+            <td class={colClass("quantity")}>{totalQuantity}</td>
+            <td />
+          </tr>
         ),
       })}
     </Panel>
   );
 };
+
+/** One row per order in the customer's order history. */
+export type OrderHistoryRow = {
+  attendeeId: number;
+  checkedIn: number;
+  created: string;
+  invoiceHref: string | null;
+  invoiceLabel: string | null;
+  items: string[];
+  quantity: number;
+  statusName: string | null;
+  totalValue: number;
+};
+
+const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
+  translatedTableColumn("terms.ticket", (order) => (
+    <a href={`/admin/attendees/${order.attendeeId}`}>#{order.attendeeId}</a>
+  )),
+  translatedTableColumn("common.registered", (order) =>
+    formatDatetimeShort(order.created),
+  ),
+  translatedTableColumn("attendee_form.col_items", (order) =>
+    order.items.length === 0 ? "—" : order.items.join(", "),
+  ),
+  translatedTableColumn("common.quantity", (order) => order.quantity, {
+    class: "quantity",
+  }),
+  translatedTableColumn("attendee_form.checked_in", (order) =>
+    order.checkedIn === 0 ? "—" : `${order.checkedIn} of ${order.quantity}`,
+  ),
+  translatedTableColumn("common.status", (order) => order.statusName ?? "—"),
+  translatedTableColumn("entity.invoice", (order) =>
+    order.invoiceHref !== null && order.invoiceLabel !== null ? (
+      <a href={order.invoiceHref}>{order.invoiceLabel}</a>
+    ) : (
+      "—"
+    ),
+  ),
+  translatedTableColumn(
+    "attendee_form.col_value",
+    (order) => formatCurrency(order.totalValue),
+    { class: "amount" },
+  ),
+];
+
+const orderHistoryTable = defineTable(orderHistoryColumns);
+
+/** The customer's orders, one row for each. */
+export const AttendeeOrderHistoryTable = ({
+  rows,
+}: {
+  rows: OrderHistoryRow[];
+}): JSX.Element => (
+  <Panel flush title={t("terms.bookings")}>
+    {renderTable(orderHistoryTable, rows)}
+  </Panel>
+);
 
 /** A headed card of answers, one row for each, with its notes under it. */
 const answersBlock = (

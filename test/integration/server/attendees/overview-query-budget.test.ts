@@ -68,7 +68,7 @@ describeWithEnv(
         'class="attendee-record-rail"',
         'class="attendee-record-document"',
         "Autumn Retreat",
-        "Previous bookings",
+        "Total value",
         `/admin/attendees/${previous.id}`,
         "Recent activity",
         "Contact History",

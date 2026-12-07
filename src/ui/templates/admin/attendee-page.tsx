@@ -15,13 +15,11 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import { defineTable } from "#shared/tables/definition.ts";
 import {
   AttendeeNotesSection,
   type NotesViewProps,
@@ -34,8 +32,6 @@ import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
-import { renderTable } from "#templates/components/table.tsx";
-import { quantityLabel } from "#templates/public/order-summary.tsx";
 import type { Attendee } from "#types";
 
 /** One channel's contact record plus the URL-safe HMAC param that keys its
@@ -216,47 +212,6 @@ const ContactRecordSection = ({
     </section>
   );
 };
-
-const previousBookingsTable = defineTable<PreviousBooking>([
-  {
-    cell: (booking) => (
-      <a href={`/admin/attendees/${booking.attendeeId}`}>
-        {formatDatetimeShort(booking.created)}
-      </a>
-    ),
-    header: t("attendee_form.col_booking_date"),
-  },
-  {
-    cell: (booking) => booking.statusName ?? t("attendee_form.status_none"),
-    header: t("attendee_form.col_status"),
-  },
-  {
-    cell: (booking) =>
-      booking.items
-        .map((item) => quantityLabel(item.quantity, item.name))
-        .join(", "),
-    header: t("attendee_form.col_items"),
-  },
-  {
-    cell: (booking) => formatCurrency(booking.totalValue),
-    class: "amount",
-    header: t("attendee_form.col_value"),
-  },
-]);
-
-/** The Previous bookings card: one row per other booking made by this contact,
- * newest first, each row's date linking through to that attendee. Returns null
- * when empty so the dashboard omits the panel. */
-export const PreviousBookingsPanel = ({
-  bookings,
-}: {
-  bookings: PreviousBooking[];
-}): JSX.Element | null =>
-  bookings.length === 0 ? null : (
-    <Panel flush title={t("attendee_detail.previous_bookings")}>
-      {renderTable(previousBookingsTable, bookings)}
-    </Panel>
-  );
 
 /** The owner action that opens the bulk-email composer for this attendee. */
 export const SendEmailAction = ({
