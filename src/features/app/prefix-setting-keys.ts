@@ -4,7 +4,8 @@
  * repeating every key.
  */
 
-import { CONFIG_KEYS, EMAIL_BODY_KEYS, SNAPSHOT_KEYS } from "#db/settings.ts";
+import { CONFIG_KEYS, SNAPSHOT_KEYS } from "#db/settings.ts";
+import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 
 /**
  * Extra keys the full public-page nav reads (theme + header are in infra).
@@ -37,13 +38,6 @@ export const PAYMENT_SETTINGS: readonly string[] = [
   CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY,
   CONFIG_KEYS.SUMUP_API_KEY,
   CONFIG_KEYS.SUMUP_MERCHANT_CODE,
-];
-
-/** Keys the registration/confirmation email pipeline reads. */
-export const EMAIL_SETTINGS: readonly string[] = [
-  CONFIG_KEYS.BUSINESS_EMAIL,
-  CONFIG_KEYS.EMAIL_PROVIDER,
-  ...EMAIL_BODY_KEYS,
 ];
 
 /** Apple Wallet pass generation reads all five cert/identifier keys. */

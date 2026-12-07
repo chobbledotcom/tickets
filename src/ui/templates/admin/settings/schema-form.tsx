@@ -80,11 +80,8 @@ const resolveCopy = (
 
 /** `note` ends the description paragraph. */
 const description = (copy: FormCopyBase, note: Child): Child => {
-  const body = copy.descriptionHtml ? (
-    <Raw html={t(copy.descriptionKey)} />
-  ) : (
-    t(copy.descriptionKey)
-  );
+  const text = t(copy.descriptionKey, copy.params);
+  const body = copy.descriptionHtml ? <Raw html={text} /> : text;
   // "block" copy carries its own block markup, so no paragraph wrapper.
   return copy.descriptionHtml === "block" ? (
     body
@@ -109,7 +106,7 @@ const formSection = (
       description: description(definition.copy, note),
       endpoint: definition.name,
       submitLabel: submitLabel(definition.copy),
-      title: t(definition.copy.titleKey),
+      title: t(definition.copy.titleKey, definition.copy.params),
     },
     children,
   );

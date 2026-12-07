@@ -8,13 +8,13 @@ import { footerHtml } from "#test/specs/support/site-pictures.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 
 When(
-  "the owner ticks Promote Chobble Tickets and saves it",
+  "the owner ticks Bottom of site and saves it",
   function (this: TicketsWorld): Promise<void> {
     return organiserSendsTheFormAt(
       this,
       "/admin/settings",
       "/admin/settings/promote-chobble-tickets",
-      { promoteChobbleTickets: "true" },
+      { chobbleCreditOnSite: "true" },
     );
   },
 );

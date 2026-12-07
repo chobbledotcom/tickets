@@ -5,7 +5,11 @@
  */
 
 import { CONFIG_KEYS } from "#db/settings.ts";
-import { publicMessageGroups } from "#locales/groups.ts";
+import {
+  PAYMENT_CALLBACK_MESSAGE_GROUPS,
+  publicMessageGroups,
+} from "#locales/groups.ts";
+import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
   getPostRoute,
@@ -19,7 +23,6 @@ import {
 import {
   APPLE_WALLET_SETTINGS,
   BOOKING_FLOW_SETTINGS,
-  EMAIL_SETTINGS,
   EMBEDDABLE_BOOKING_SETTINGS,
   GOOGLE_WALLET_SETTINGS,
   PAYMENT_SETTINGS,
@@ -115,7 +118,7 @@ export const PREFIXES_M_Z = {
       () => import("#routes/api/webhooks.ts"),
       "routePayment",
     ),
-    messageGroups: ["payment", "validation"],
+    messageGroups: PAYMENT_CALLBACK_MESSAGE_GROUPS,
     settings: [...PAYMENT_SETTINGS, ...EMAIL_SETTINGS],
   },
   "read-only": {
