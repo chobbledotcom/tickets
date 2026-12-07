@@ -43,6 +43,7 @@ export const stockLocationRecord = defineNamedRowRecord<
     remove: removeRowOrRefuse({
       destroy: (location: StockLocation) => deleteStockLocation(location.id),
       message: (error) => t(`stock.location.error.${error}`),
+      notFound: "not-found",
     }),
     transaction: "own",
     update: stockLocationWrites.update,

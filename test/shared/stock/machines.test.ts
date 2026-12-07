@@ -20,7 +20,33 @@ import {
   registerTableChecks,
 } from "#test-utils/machine-spec.ts";
 
+/** The required destination of every permitted command. Omitted commands
+ *  must be refused. This table is independent of the production moves. */
 /* jscpd:ignore-start -- static data, not code */
+const EXPECTED_MOVES = {
+  active: {
+    mark_full: "full",
+    quarantine: "quarantine",
+    retire: "retired",
+    start_maintenance: "maintenance",
+  },
+  full: {
+    quarantine: "quarantine",
+    reopen: "active",
+    start_maintenance: "maintenance",
+  },
+  maintenance: {
+    quarantine: "quarantine",
+    reopen: "active",
+    retire: "retired",
+  },
+  quarantine: {
+    reopen: "active",
+    retire: "retired",
+    start_maintenance: "maintenance",
+  },
+  retired: {},
+} as const;
 /** Each status with the events that its page offers, in button order. */
 const BUTTONS = {
   active: ["mark_full", "quarantine", "start_maintenance", "retire"],
@@ -58,7 +84,7 @@ const graph = machineGraph({
 });
 
 describe("stock location machine", () => {
-  registerConformanceSweep(spec);
+  registerConformanceSweep({ ...spec, moves: EXPECTED_MOVES });
   registerTableChecks(spec, { events: 5, nodes: 5, shapes: 5 });
 
   it("the stock system declares this machine", () => {

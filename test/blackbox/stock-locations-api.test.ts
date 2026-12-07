@@ -335,7 +335,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
     it("deletes a location only when the confirmation names it, and frees its code", async () => {
       const { api } = await openWarehouse();
       const bin = await addLocation(api, ["bin", "B1"], { name: "Loose" });
-      await moveLocation(api, bin.id, "retire");
+      await moveLocation(api, bin.id, "retire", bin.revision);
       const statuses = await inTurn(["B1", "Loose", "Loose"], async (name) => [
         (await removeLocation(api, bin.id, name)).status,
         (await listed(api)).length,

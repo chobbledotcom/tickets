@@ -54,10 +54,17 @@ const handleTransition: RouteHandlerFn = (request, { locationId }) =>
       const moved = await transitionStockLocation(
         location.id,
         parsed.value.event,
+        parsed.value.revision,
       );
-      return moved.ok
-        ? jsonResponse({ location: toApiLocation(moved.value) })
-        : apiErrorResponse(t(`stock.location.error.${moved.error}`));
+      if (moved.ok)
+        return jsonResponse({ location: toApiLocation(moved.value) });
+      if (moved.error === "not-found") {
+        return apiErrorResponse("Location not found", 404);
+      }
+      return apiErrorResponse(
+        t(`stock.location.error.${moved.error}`),
+        moved.error === "stale" ? 409 : 400,
+      );
     },
     recordJsonPolicy(stockLocationRecord),
   );

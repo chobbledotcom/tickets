@@ -32,6 +32,7 @@ import {
 } from "#shared/stock/hierarchy.ts";
 import {
   type StockLocationEvent,
+  stockLocationDeletable,
   stockLocationEventsFrom,
   stockLocationMoveTo,
   stockLocationNode,
@@ -60,7 +61,11 @@ export type StockLocationInput = StockLocationFieldsInput & {
 export type StockLocationSaveError = PlacementError | "path_taken" | "stale";
 
 /** Why a move to another status writes nothing. */
-export type StockLocationMoveError = "not_empty" | "refused";
+export type StockLocationMoveError =
+  | "not-found"
+  | "not_empty"
+  | "refused"
+  | "stale";
 
 const withPathParts = (
   row: DecodedRowOf<"stock_locations">,
@@ -195,21 +200,17 @@ export const stockLocationWrites = {
 /** The revision and the status that a write reads before it changes a row. */
 type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;
 
-/** Run one write on a stored location in a transaction. The work gets the
- *  revision and the status that the row holds. The caller loaded the row, so
- *  a row that a parallel delete removed stops the write with an error. */
-const onStoredLocation = <Answer>(
+/** Read the live row in the write transaction. A parallel delete can remove
+ *  it after the route loads it. */
+const onStoredLocation = <Value, Failure extends string>(
   id: number,
-  work: (tx: TxScope, stored: StoredState) => Promise<Answer>,
-): Promise<Answer> =>
+  work: (tx: TxScope, stored: StoredState) => Promise<Result<Value, Failure>>,
+): Promise<Result<Value, Failure | "not-found">> =>
   withTransaction(async (tx) => {
-    const [stored] = firstOf(
-      resultRows(
-        await tx.execute(from(table).where({ id }).pick("revision", "status")),
-      ),
-      `Stock location ${id} left before its write`,
+    const [stored] = resultRows(
+      await tx.execute(from(table).where({ id }).pick("revision", "status")),
     );
-    return work(tx, stored);
+    return stored === undefined ? errorResult("not-found") : work(tx, stored);
   });
 
 /** Move one location to the status that an event names. The table of moves
@@ -218,10 +219,12 @@ const onStoredLocation = <Answer>(
 export const transitionStockLocation = (
   id: number,
   event: StockLocationEvent,
+  expectedRevision: number,
 ): Promise<Result<StockLocation, StockLocationMoveError>> =>
-  onStoredLocation<Result<StockLocation, StockLocationMoveError>>(
+  onStoredLocation<StockLocation, StockLocationMoveError>(
     id,
     async (tx, stored) => {
+      if (expectedRevision !== stored.revision) return errorResult("stale");
       if (!stockLocationEventsFrom(stored.status).includes(event)) {
         return errorResult("refused");
       }
@@ -255,9 +258,9 @@ export const transitionStockLocation = (
  *  lets its location go. Such a location holds no other location. */
 export const deleteStockLocation = (
   id: number,
-): Promise<Result<null, "not_retired">> =>
-  onStoredLocation<Result<null, "not_retired">>(id, async (tx, stored) => {
-    if (!stockLocationNode(stored.status).deletable) {
+): Promise<Result<null, "not-found" | "not_retired">> =>
+  onStoredLocation(id, async (tx, stored) => {
+    if (!stockLocationDeletable(stored)) {
       return errorResult("not_retired");
     }
     await tx.execute(deleteFrom(table).where({ id }));

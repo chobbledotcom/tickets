@@ -125,6 +125,11 @@ export const stockLocationNode = (
   return found;
 };
 
+/** Whether an operator can delete the location in this state. */
+export const stockLocationDeletable = ({
+  status,
+}: StockLocationState): boolean => stockLocationNode(status).deletable;
+
 export const STOCK_LOCATION_EVENTS: readonly MachineEvent<
   StockLocationState,
   StockLocationEvent

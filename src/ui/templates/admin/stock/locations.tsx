@@ -16,7 +16,10 @@ import {
   volumeLimitCm3OrNull,
 } from "#shared/stock/format.ts";
 import { depthOf } from "#shared/stock/hierarchy.ts";
-import { stockLocationEventsFrom } from "#shared/stock/machines.ts";
+import {
+  stockLocationDeletable,
+  stockLocationEventsFrom,
+} from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
@@ -33,7 +36,10 @@ export const getStockLocationForm = fieldsForm(STOCK_SYSTEM.fields.location);
 
 export const stockLocationDeletePage = recordDeletePage<StockLocation>(
   "stockLocationDelete",
-  { name: recordName },
+  {
+    disabled: (location) => !stockLocationDeletable(location),
+    name: recordName,
+  },
 );
 
 /** A limit as the list shows it. A location with no limit shows a dash. */
@@ -91,7 +97,7 @@ const locationFieldValues = (location: StockLocation) =>
 
 /** One button for each status that the location can move to. */
 const StatusButtons = ({ location }: { location: StockLocation }) => (
-  <p class="actions">
+  <div class="actions">
     {stockLocationEventsFrom(location.status).map((event) => (
       <SaveForm
         action={adminPath("stockLocationStatus", { id: location.id })}
@@ -99,9 +105,10 @@ const StatusButtons = ({ location }: { location: StockLocation }) => (
         submitLabel={t(`stock.location.event.${event}`)}
       >
         <input name="event" type="hidden" value={event} />
+        <input name="revision" type="hidden" value={location.revision} />
       </SaveForm>
     ))}
-  </p>
+  </div>
 );
 
 /** The entity page's Edit tab. The hidden revision names the row that the

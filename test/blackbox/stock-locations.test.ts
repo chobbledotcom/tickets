@@ -268,8 +268,8 @@ describeWithEnv("stock locations", { db: true }, () => {
   describe("the owner deletes a location", () => {
     it("a wrong name deletes nothing, and the right name deletes the location", async () => {
       const { api, app, rows } = await warehouseWith([["bin", "B1"]]);
-      const { id } = rows[0]!;
-      await moveLocation(api, id, "retire");
+      const { id, revision } = rows[0]!;
+      await moveLocation(api, id, "retire", revision);
       const wrong = await followed(app, await remove(app, id, "B2"));
       const kept = (await listed(api)).length;
       const sent = await remove(app, id, "B1");
@@ -282,14 +282,39 @@ describeWithEnv("stock locations", { db: true }, () => {
       expect((await app.get(`${LIST}/${id}/delete`)).status).toBe(404);
     });
 
-    it("a location that is not retired stays", async () => {
-      const { api, app, rows } = await warehouseWith(TREE);
-      const refused = await followed(
-        app,
-        await remove(app, rows[3]!.id, "VAN"),
+    it("offers Delete only after retirement and refuses a direct post before it", async () => {
+      const { api, app, rows } = await warehouseWith([["bin", "B1"]]);
+      const bin = rows[0]!;
+      const page = `${LIST}/${bin.id}`;
+      const deletePath = `${page}/delete`;
+      const actions = `${page}/actions`;
+      const before = await app.get(actions);
+      expect(before.html).not.toContain(`href="${deletePath}"`);
+      const confirmation = await app.get(deletePath);
+      expect(confirmation.html).toContain(
+        t("stock.location.error.not_retired"),
       );
-      expect(errorOn(refused)).toBe(t("stock.location.error.not_retired"));
-      expect(await listed(api)).toHaveLength(TREE.length);
+      expect(confirmation.html).not.toContain(`action="${deletePath}"`);
+
+      const { html } = await app.get(page);
+      const sent = await app.target(
+        new Request(`http://localhost${deletePath}`, {
+          body: new URLSearchParams({
+            confirmIdentifier: bin.name,
+            csrfToken: boxText(html, "csrfToken"),
+          }),
+          headers: { cookie: app.cookieHeader(), host: "localhost" },
+          method: "POST",
+        }),
+      );
+      expect(sent.status).toBe(302);
+      expect(await listed(api)).toEqual([bin]);
+
+      await moveLocation(api, bin.id, "retire", bin.revision);
+      expect((await app.get(actions)).html).toContain(`href="${deletePath}"`);
+      expect((await app.get(deletePath)).html).toContain(
+        `action="${deletePath}"`,
+      );
     });
   });
 
@@ -297,13 +322,17 @@ describeWithEnv("stock locations", { db: true }, () => {
     it("adds and changes a location, but cannot delete one", async () => {
       const { api, rows } = await warehouseWith([["bin", "B1"]]);
       const manager = createApp(inProcess, await createTestManagerSession());
-      const page = `${LIST}/${rows[0]!.id}`;
-      await save(manager, rows[0]!.id, { name: "Renamed" });
+      const { id } = rows[0]!;
+      const page = `${LIST}/${id}`;
+      await save(manager, id, { name: "Renamed" });
       await add(manager, { code: "B2", kind: "bin", name: "Two" });
       const names = (await listed(api)).map((row) => row.name);
+      expect((await moveLocation(api, id, "retire", 2)).status).toBe(200);
       const deletePage = await manager.get(`${page}/delete`);
       expect([names, deletePage.status]).toEqual([["Renamed", "Two"], 403]);
-      expect((await manager.get(page)).html).not.toContain(`${page}/delete`);
+      expect((await manager.get(`${page}/actions`)).html).not.toContain(
+        `href="${page}/delete"`,
+      );
     });
   });
 });

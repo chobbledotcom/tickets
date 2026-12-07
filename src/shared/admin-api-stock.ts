@@ -42,10 +42,17 @@ export const stockLocationApi = {
   updateBodySchema: bodies.update,
 } as const;
 
+const REVISION_ERROR = "revision must be a positive whole number";
+
 /** The body that moves a location to another status. */
 export const StockLocationTransitionBodySchema = v.object({
   event: v.picklist(
     StockLocationEventSchema.options,
     `event must be one of: ${StockLocationEventSchema.options.join(", ")}`,
+  ),
+  revision: v.pipe(
+    v.number(REVISION_ERROR),
+    v.safeInteger(REVISION_ERROR),
+    v.minValue(1, REVISION_ERROR),
   ),
 });

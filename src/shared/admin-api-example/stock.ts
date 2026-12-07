@@ -61,6 +61,7 @@ export const stockLocationDocs = (view: DocsView): EndpointDoc[] =>
       path: `/api/admin/stock-locations/${ADMIN_API_RESOURCES["stock-locations"].custom.transition.subpath}`,
       request: json({
         event: "mark_full",
+        revision: 1,
       } satisfies ApiBody<typeof StockLocationTransitionBodySchema>),
       response: json({
         location: { ...EXAMPLE, revision: 2, status: "full" },

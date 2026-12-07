@@ -6,6 +6,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { App } from "#test/blackbox/driver.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
@@ -20,11 +21,14 @@ import {
   PATH,
   refusal,
   refusalOf,
+  removeLocation,
   savedRow,
   type Wanted,
   warehouseWith,
 } from "#test/blackbox/stock-locations.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const BIN: readonly Wanted[] = [["bin", "B1"]];
@@ -46,11 +50,19 @@ const WALK: readonly (readonly [string, string, number])[] = [
 const NO_EVENT =
   "event must be one of: mark_full, reopen, quarantine, start_maintenance, retire";
 
-/** An event that an In use location refuses, and the message. */
-const REFUSED_EVENTS: readonly (readonly [unknown, string])[] = [
-  ["reopen", "This location cannot change to that status now."],
-  ["close", NO_EVENT],
-  [undefined, NO_EVENT],
+const NO_REVISION = "revision must be a positive whole number";
+
+/** Each invalid command body and the expected error. */
+const REFUSED_COMMANDS: readonly (readonly [object, string])[] = [
+  [
+    { event: "reopen", revision: 1 },
+    "This location cannot change to that status now.",
+  ],
+  [{ event: "close", revision: 1 }, NO_EVENT],
+  [{ revision: 1 }, NO_EVENT],
+  [{ event: "mark_full" }, NO_REVISION],
+  [{ event: "mark_full", revision: 1.5 }, NO_REVISION],
+  [{ event: "mark_full", revision: 0 }, NO_REVISION],
 ];
 
 /** Each status with the buttons that its page shows. */
@@ -95,12 +107,26 @@ const statusShown = async (
 const press = (app: App, id: number, event: string) =>
   app.submit(`${LIST}/${id}`, { event }, `${LIST}/${id}/status`);
 
+const quarantinedAfterFull = async () => {
+  const shop = await warehouseWith(BIN);
+  const bin = shop.rows[0]!;
+  const full = savedRow(
+    await moveLocation(shop.api, bin.id, "mark_full", bin.revision),
+  );
+  const held = savedRow(
+    await moveLocation(shop.api, full.id, "quarantine", full.revision),
+  );
+  return { ...shop, full, held };
+};
+
 describeWithEnv("the status of a stock location", { db: true }, () => {
   describe("over the admin API", () => {
     it("each event answers the location at its new status, one revision later", async () => {
       const { api, app, rows } = await warehouseWith(BIN);
-      const answers = await inTurn(WALK, async ([event]) => {
-        const moved = savedRow(await moveLocation(api, rows[0]!.id, event));
+      const answers = await inTurn(WALK, async ([event, , revision]) => {
+        const moved = savedRow(
+          await moveLocation(api, rows[0]!.id, event, revision - 1),
+        );
         return [event, moved.status, moved.revision];
       });
       expect(answers).toEqual(WALK);
@@ -112,24 +138,25 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       );
     });
 
-    it("refuses an event that the status does not take, and a word that is no event", async () => {
+    it("refuses unavailable events and commands without a valid revision", async () => {
       const { api, rows } = await warehouseWith(BIN);
-      const answers = await answersOf(REFUSED_EVENTS, ([event]) =>
-        api.post(`${PATH}/${rows[0]!.id}/transition`, { event }),
+      const answers = await answersOf(REFUSED_COMMANDS, ([body]) =>
+        api.post(`${PATH}/${rows[0]!.id}/transition`, body),
       );
       expect(answers).toEqual(
-        REFUSED_EVENTS.map(([, message]) => [400, message]),
+        REFUSED_COMMANDS.map(([, message]) => [400, message]),
       );
-      expect((await moveLocation(api, 9, "retire")).status).toBe(404);
+      expect((await moveLocation(api, 9, "retire", 1)).status).toBe(404);
       expect(await listed(api)).toEqual(rows);
     });
 
     it("a location retires only when it holds no location, and then takes none", async () => {
       const { api, rows } = await warehouseWith(SITE_AND_ZONE);
-      const [site, zone] = rows;
+      const site = rows[0]!;
+      const zone = rows[1]!;
       const answers = [
-        refusalOf(await moveLocation(api, site!.id, "retire")),
-        refusalOf(await moveLocation(api, zone!.id, "retire")),
+        refusalOf(await moveLocation(api, site.id, "retire", site.revision)),
+        refusalOf(await moveLocation(api, zone.id, "retire", zone.revision)),
         refusalOf(
           await api.post(PATH, {
             code: "B",
@@ -138,7 +165,9 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
             parent_path: "WH1/A",
           }),
         ),
-        refusalOf(await moveLocation(api, zone!.id, "reopen")),
+        refusalOf(
+          await moveLocation(api, zone.id, "reopen", zone.revision + 1),
+        ),
       ];
       expect(answers).toEqual([
         refusal("not_empty"),
@@ -159,20 +188,58 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
 
     it("a move makes an open page stale", async () => {
       const { api, rows } = await warehouseWith(BIN);
-      await moveLocation(api, rows[0]!.id, "mark_full");
+      await moveLocation(api, rows[0]!.id, "mark_full", 1);
       const answers = await answersOf([1, 2], (revision) =>
         changeLocation(api, rows[0]!.id, { name: "Late", revision }),
       );
       expect(answers).toEqual([refusal("stale"), [200, null]]);
     });
+
+    it("rejects a stale Open again command without changing the location or audit log", async () => {
+      const { api, full, held } = await quarantinedAfterFull();
+      const before = await activityMessages();
+
+      const answer = await api.post(`${PATH}/${full.id}/transition`, {
+        event: "reopen",
+        revision: full.revision,
+      });
+      expect(refusalOf(answer)).toEqual([409, t("stock.location.error.stale")]);
+      expect(await listed(api)).toEqual([held]);
+      expect(await activityMessages()).toEqual(before);
+    });
+
+    for (const command of ["delete", "transition"] as const) {
+      it(`answers not found when a parallel delete wins before ${command}`, async () => {
+        const { api, rows } = await warehouseWith(BIN);
+        const bin = rows[0]!;
+        const retired = savedRow(
+          await moveLocation(api, bin.id, "retire", bin.revision),
+        );
+        const before = await activityMessages();
+        using _removed = writeBeforeTransaction(
+          sql`DELETE FROM stock_locations WHERE id = ${retired.id}`,
+        );
+        const answer =
+          command === "delete"
+            ? await removeLocation(api, retired.id, retired.name)
+            : await moveLocation(api, retired.id, "reopen", retired.revision);
+        expect(refusalOf(answer)).toEqual([404, "Location not found"]);
+        expect(await listed(api)).toEqual([]);
+        expect(await activityMessages()).toEqual(before);
+      });
+    }
   });
 
   describe("on the page of a location", () => {
     it("shows the status and one button for each event that it takes", async () => {
       const { api, app, rows } = await warehouseWith(BIN);
       const { id } = rows[0]!;
-      const shown = await inTurn(BUTTONS, async ([event]) => {
-        const moved = event === "" ? null : await moveLocation(api, id, event);
+      const cases = BUTTONS.map(
+        ([event], revision) => [event, revision] as const,
+      );
+      const shown = await inTurn(cases, async ([event, revision]) => {
+        const moved =
+          event === "" ? null : await moveLocation(api, id, event, revision);
         return [event, ...(await statusShown(app, id)), moved?.status ?? 200];
       });
       expect(shown).toEqual(BUTTONS.map((row) => [...row, 200]));
@@ -189,6 +256,20 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
         "quarantine",
       ]);
       expect((await app.get(LIST)).html).toContain("<td>In quarantine</td>");
+    });
+
+    it("shows a reload message when the status form sends its old revision", async () => {
+      const { api, app, full, held } = await quarantinedAfterFull();
+      const path = `${LIST}/${full.id}`;
+      const sent = await app.submit(
+        path,
+        { event: "reopen", revision: String(full.revision) },
+        `${path}/status`,
+      );
+      expect((await followed(app, sent)).html).toContain(
+        t("stock.location.error.stale"),
+      );
+      expect(await listed(api)).toEqual([held]);
     });
 
     it("a press that the location refuses says why", async () => {

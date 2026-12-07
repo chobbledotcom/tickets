@@ -138,6 +138,7 @@ type RefusableDelete<Row, RemoveError extends string> = {
     actor?: RecordActor,
   ) => Promise<Result<unknown, RemoveError>>;
   message: (error: RemoveError) => string;
+  notFound?: RemoveError;
   status?: (error: RemoveError) => number | undefined;
 };
 
@@ -164,6 +165,7 @@ const removeOrRefuse = async <Row, RemoveError extends string>(
   if (row === null) return { kind: "not-found" };
   const removed = await step.destroy(row, call.input, call.actor);
   if (!removed.ok) {
+    if (removed.error === step.notFound) return { kind: "not-found" };
     return refusedVerdict(
       step.message(removed.error),
       step.status?.(removed.error),

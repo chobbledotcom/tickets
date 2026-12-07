@@ -160,4 +160,5 @@ export const moveLocation = (
   api: Api,
   id: number,
   event: string,
-): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event });
+  revision: number,
+): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event, revision });

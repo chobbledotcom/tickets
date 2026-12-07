@@ -8,6 +8,7 @@ import {
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
+import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
 const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
@@ -39,9 +40,6 @@ const capacity = dataFrom(
 );
 const reversal = dataFrom(
   () => import("#scripts/verify-models/refund-reversal.ts"),
-);
-const invoiceFlow = dataFrom(
-  () => import("#scripts/verify-models/invoice-flow.ts"),
 );
 
 const splitControl = (
@@ -459,7 +457,7 @@ export const VERIFICATION_MODULES = [
     kind: "model",
     module: "RefundReversal",
   },
-  {
+  modelFrom(() => import("#scripts/verify-models/invoice-flow.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/invoice-flow.ts",
@@ -468,21 +466,13 @@ export const VERIFICATION_MODULES = [
       "src/shared/db/migrations/schema/tables-invoices.ts",
     ],
     controls: [
-      {
-        data: invoiceFlow((m) => m.secondOpenInvoiceData),
-        name: "a second open invoice",
-        phase: "step",
-      },
-      {
-        data: invoiceFlow((m) => m.reopenedInvoiceData),
-        name: "a reopened invoice",
-        phase: "step",
-      },
+      ["a second open invoice", "step", "secondOpenInvoiceData"],
+      ["a reopened invoice", "step", "reopenedInvoiceData"],
     ],
-    data: invoiceFlow((m) => m.invoiceFlowModelData),
-    kind: "model",
+    data: "invoiceFlowModelData",
     module: "InvoiceFlow",
-  },
+  }),
+  stockLocationVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];
 
