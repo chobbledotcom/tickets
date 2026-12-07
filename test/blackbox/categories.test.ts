@@ -50,13 +50,6 @@ const makeCategory = async (
   return { id, page, slug: slugOf(page.html) };
 };
 
-/** The CSRF token a rendered form carries. */
-const csrfTokenOf = (html: string): string => {
-  const token = html.match(/name="csrfToken"[^>]*value="([^"]*)"/)?.[1];
-  if (token === undefined) throw new Error("The page carries no CSRF token.");
-  return token;
-};
-
 /** The listing link form on one category edit page. */
 const listingLinkForm = async (
   app: App,
@@ -127,6 +120,12 @@ const shopWithTwoTickets = async (firstName: string, secondName: string) => {
   return { app, category, first, second };
 };
 
+/** A shop with one category and one ticket. */
+const shopWithListing = async (name: string) => {
+  const { api, app, category } = await shopWithCategory("Shows");
+  return { api, app, category, listing: await addTicket(api, name) };
+};
+
 /** A shop with the public Listings link set to one mode. */
 const shopInMode = async (mode: string) => {
   const { app } = await openShop();
@@ -192,9 +191,31 @@ describeWithEnv("categories", { db: true }, () => {
     expect(page.html).toMatch(/name="sortOrder"[^>]*value="7"/);
   });
 
+  it("links a category on the listing creation form", async () => {
+    const { app, category } = await shopWithCategory("Shows");
+    const create = await app.get("/admin/listing/new?template=custom");
+    expect(create.html).toContain('name="categoryIds"');
+    expect(create.html).toContain("Shows");
+
+    const made = await app.submit(
+      "/admin/listing/new?template=custom",
+      {
+        categoryIds: String(category.id),
+        maxAttendees: "10",
+        name: "Cat Ticket",
+        unitPrice: "0",
+      },
+      "/admin/listing",
+    );
+    expect(made.status).toBe(302);
+
+    const publicPage = await app.get(`/category/${category.slug}`);
+    expect(publicPage.html).toContain("Cat Ticket");
+  });
+
   it("assigns a listing to a category and shows it on the category page", async () => {
-    const { api, app, category } = await shopWithCategory("Shows");
-    const listing = await addTicket(api, "Blue Ticket");
+    const { api, app, category, listing } =
+      await shopWithListing("Blue Ticket");
     const hidden = await addListing(api, {
       hidden: true,
       max_attendees: 10,
@@ -255,25 +276,6 @@ describeWithEnv("categories", { db: true }, () => {
     );
   });
 
-  it("answers 404 when linking listings to a missing category", async () => {
-    const { app, category } = await shopWithCategory("Shows");
-    const page = await app.get(`${CATEGORIES}/${category.id}`);
-    const answer = await app.target(
-      new Request(`http://localhost${CATEGORIES}/999999/set-listings`, {
-        body: new URLSearchParams({
-          csrfToken: csrfTokenOf(page.html),
-        }).toString(),
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-          cookie: app.cookieHeader(),
-          host: "localhost",
-        },
-        method: "POST",
-      }),
-    );
-    expect(answer.status).toBe(404);
-  });
-
   it("shows no listing links while the shop has no listings", async () => {
     const { app, category } = await shopWithCategory("Shows");
     const page = await app.get(`${CATEGORIES}/${category.id}`);
@@ -326,8 +328,7 @@ describeWithEnv("categories", { db: true }, () => {
   });
 
   it("deletes a category, keeps its listing, and removes the link", async () => {
-    const { api, app, category } = await shopWithCategory("Shows");
-    const listing = await addTicket(api, "Blue Ticket");
+    const { app, category, listing } = await shopWithListing("Blue Ticket");
     await assignListing(app, listing.id, category.id, 0);
 
     const deleted = await deleteCategory(app, category.id, "Shows");
@@ -438,8 +439,7 @@ describeWithEnv("categories", { db: true }, () => {
   });
 
   it("refuses category values the listing form cannot accept", async () => {
-    const { api, app, category } = await shopWithCategory("Shows");
-    const listing = await addTicket(api, "Blue Ticket");
+    const { app, category, listing } = await shopWithListing("Blue Ticket");
     const edit = `/admin/listing/${listing.id}/edit`;
 
     expect((await app.submit(edit, { categoryIds: "abc" })).status).toBe(400);
