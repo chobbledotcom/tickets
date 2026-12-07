@@ -79,6 +79,33 @@ describe("attendee page blocks", () => {
     );
   });
 
+  it("says there is no previous email contact when both counts are zero", () => {
+    const html = String(
+      ContactHistory({
+        attendee: testAttendee({ email: "jane@example.com" }),
+        contactRecords: {
+          email: {
+            hashParam: "email-hash",
+            record: {
+              adminBookingCount: 0,
+              adminNotes: "",
+              contactCount: 0,
+              lastContact: "",
+              lastSubject: "",
+              publicBookingCount: 0,
+              sentCount: 0,
+              visits: 0,
+            },
+          },
+          phone: null,
+        },
+      }),
+    );
+    expectIncludesAll(html, ["No previous email contact."]);
+    assert(!html.includes("Emails from customer"));
+    assert(!html.includes("Emails to customer"));
+  });
+
   it("omits the banner when the attendee has one status and no notes", () => {
     expect(renderBanner([attendeeStatus()])).toBeNull();
   });

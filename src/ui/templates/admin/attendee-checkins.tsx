@@ -1,12 +1,14 @@
 /**
- * The "Manage check-ins" rail button and its modal markup. The client module
- * opens the template in the admin modal; each row saves an absolute checked-in
- * count by translating it to the existing check-in route's delta.
+ * The "Manage check-ins" rail button and the modal markup for an order. The
+ * client opens a template by id. Each row saves an absolute checked-in count
+ * by translating it to the existing check-in route's delta.
  */
 
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
+import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDatetimeShort } from "#shared/dates.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 
 /** One check-in row per listing, with sibling lines for the same listing
@@ -25,6 +27,11 @@ const checkinLines = (bookings: readonly AttendeeBooking[]) =>
       );
       return {
         checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(rows),
+        dateLabel: first.startAt
+          ? formatDateRangeLabel(first.startAt, first.endAt)
+          : first.date
+            ? formatDatetimeShort(first.date)
+            : "",
         listingId: first.listingId,
         listingName: first.listingName,
         quantity: sumOf((booking: AttendeeBooking) => booking.quantity)(rows),
@@ -69,7 +76,10 @@ export const AttendeeCheckins = ({
               <input name="checkIn" type="hidden" value="" />
               <input name="quantity" type="hidden" value="" />
               <div class="attendee-checkin-row">
-                <strong>{line.listingName}</strong>
+                <strong>
+                  {line.listingName}
+                  {line.dateLabel === "" ? "" : ` (${line.dateLabel})`}
+                </strong>
                 <label>
                   {t("attendee_form.checked_in")}
                   <select name="checkedIn">

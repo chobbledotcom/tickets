@@ -249,22 +249,28 @@ export const ContactHistory = ({
   contactRecords: ContactRecordsByChannel;
 }): JSX.Element => (
   <Panel className="contact-history" title={t("attendee_form.contact_history")}>
-    {contactRecords.email && (
-      <div class="contact-summary-stats">
-        <KeyValueList
-          items={[
-            {
-              label: t("attendee_form.emails_from_customer"),
-              value: contactRecords.email.record.sentCount,
-            },
-            {
-              label: t("attendee_form.emails_to_customer"),
-              value: contactRecords.email.record.contactCount,
-            },
-          ]}
-        />
-      </div>
-    )}
+    {contactRecords.email &&
+      (contactRecords.email.record.sentCount === 0 &&
+      contactRecords.email.record.contactCount === 0 ? (
+        <p class="muted small">
+          {t("attendee_form.no_previous_email_contact")}
+        </p>
+      ) : (
+        <div class="contact-summary-stats">
+          <KeyValueList
+            items={[
+              {
+                label: t("attendee_form.emails_from_customer"),
+                value: contactRecords.email.record.sentCount,
+              },
+              {
+                label: t("attendee_form.emails_to_customer"),
+                value: contactRecords.email.record.contactCount,
+              },
+            ]}
+          />
+        </div>
+      ))}
     {!contactRecords.email && (
       <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
     )}

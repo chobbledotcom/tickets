@@ -1,7 +1,7 @@
 /**
  * Attendee Overview record sheet: a pinned detail rail beside one reading
  * column. The rail carries the identity and reference facts the shipped
- * Overview shows; the document carries its booking, answers, payment, contact
+ * Overview shows. The document carries its booking, answers, payment, contact
  * history, previous bookings, and activity. No field is new to this page.
  */
 
@@ -155,6 +155,7 @@ export const AttendeeOverviewRecordSheet = ({
   const ticketRow = summaryRows.find((row) => row.labelKey === "terms.ticket");
   const currentOrder: OrderHistoryRow = {
     checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(bookings),
+    checkinsAttendeeId: attendee.id,
     created: attendee.created,
     invoiceHref: invoice ? adminPath("invoice", { id: invoice.id }) : null,
     invoiceLabel: invoice
@@ -177,6 +178,7 @@ export const AttendeeOverviewRecordSheet = ({
     checkedIn: sumOf((item: { checkedIn: number }) => item.checkedIn)(
       booking.items,
     ),
+    checkinsAttendeeId: null,
     created: booking.created,
     invoiceHref: null,
     invoiceLabel: null,

@@ -16,6 +16,7 @@ const booking = (
   overrides: Partial<AttendeeBooking> = {},
 ): AttendeeBooking => ({
   checkedIn: 0,
+  date: "",
   endAt: null,
   listingActive: true,
   listingId: 1,
@@ -65,6 +66,7 @@ describe("AttendeeBookingsTable", () => {
         rows: [
           {
             checkedIn: 1,
+            checkinsAttendeeId: 1,
             created: "2026-07-01T10:00:00Z",
             invoiceHref: "/admin/invoices/9",
             invoiceLabel: "9 — New",
@@ -77,6 +79,7 @@ describe("AttendeeBookingsTable", () => {
           },
           {
             checkedIn: 0,
+            checkinsAttendeeId: null,
             created: "2026-06-01T10:00:00Z",
             invoiceHref: null,
             invoiceLabel: null,
@@ -104,6 +107,8 @@ describe("AttendeeBookingsTable", () => {
       "Camp",
       'href="/admin/listing/7"',
       "1/2",
+      'data-attendee-checkins="1"',
+      'data-attendee-checkins-title="Manage check-ins"',
       "0/5",
       "Confirmed",
       'href="/admin/invoices/9"',
@@ -115,6 +120,31 @@ describe("AttendeeBookingsTable", () => {
     ]);
     assert(!html.includes("2× Camp"));
     assert(!html.includes("1× Canoe"));
+    assert(!html.includes('data-attendee-checkins="43"'));
+  });
+
+  it("leaves the checked-in count as text when the order has no places", () => {
+    const html = String(
+      AttendeeOrderHistoryTable({
+        rows: [
+          {
+            checkedIn: 0,
+            checkinsAttendeeId: 1,
+            created: "2026-07-01T10:00:00Z",
+            invoiceHref: null,
+            invoiceLabel: null,
+            items: [],
+            orderHref: "/admin/attendees/1",
+            orderValue: "#1",
+            quantity: 0,
+            statusName: null,
+            totalValue: 0,
+          },
+        ],
+      }),
+    );
+    assertStringIncludes(html, "0/0");
+    assert(!html.includes("data-attendee-checkins"));
   });
 
   it("formats the date range for a dated (daily) booking", () => {

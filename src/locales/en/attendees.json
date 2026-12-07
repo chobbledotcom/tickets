@@ -48,6 +48,7 @@
   "attendee_form.stats_for": "Stats / notes for {value}",
   "attendee_form.emails_from_customer": "Emails from customer",
   "attendee_form.emails_to_customer": "Emails to customer",
+  "attendee_form.no_previous_email_contact": "No previous email contact.",
   "attendee_form.col_items": "Items ordered",
   "attendee_form.col_value": "Total value",
   "attendee_form.edit_contact_record": "Edit stats / notes",

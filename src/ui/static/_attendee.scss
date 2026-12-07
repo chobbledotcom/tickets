@@ -285,9 +285,9 @@ body.iframe form {
 .attendee-checkin-row {
   align-items: center;
   border-bottom: 1px solid var(--color-bg-secondary);
-  display: flex;
+  display: grid;
   gap: 0.75rem;
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   padding: 0.5rem 0;
 }
 
@@ -303,6 +303,6 @@ body.iframe form {
 }
 
 .attendee-checkin-row select {
-  width: auto;
+  width: 4rem;
 }
 

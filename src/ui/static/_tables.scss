@@ -97,6 +97,10 @@ $column-kinds: (
   }
 }
 
+td.col-checkin .link-button {
+  color: var(--color-link);
+}
+
 td.cell-description {
   font-size: 0.85em;
   max-width: 300px;

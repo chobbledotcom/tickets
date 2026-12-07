@@ -194,6 +194,7 @@ export const AttendeeBookingsTable = ({
 /** One row per order in the customer's order history. */
 export type OrderHistoryRow = {
   checkedIn: number;
+  checkinsAttendeeId: number | null;
   created: string;
   invoiceHref: string | null;
   invoiceLabel: string | null;
@@ -231,7 +232,19 @@ const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
   }),
   translatedTableColumn(
     "attendee_form.checked_in",
-    (order) => `${order.checkedIn}/${order.quantity}`,
+    (order) =>
+      order.checkinsAttendeeId === null || order.quantity === 0 ? (
+        `${order.checkedIn}/${order.quantity}`
+      ) : (
+        <button
+          class="link-button"
+          data-attendee-checkins={order.checkinsAttendeeId}
+          data-attendee-checkins-title={t("attendee_checkins.title")}
+          type="button"
+        >
+          {`${order.checkedIn}/${order.quantity}`}
+        </button>
+      ),
     { class: "checkin" },
   ),
   translatedTableColumn("common.status", (order) => order.statusName ?? "—"),
