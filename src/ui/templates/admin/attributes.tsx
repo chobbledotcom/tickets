@@ -31,8 +31,8 @@ import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
-  attributeNameForm,
   attributeOptionForm,
+  getAttributeForm,
 } from "#templates/fields/attribute.ts";
 import type { AdminSession } from "#types";
 import {
@@ -72,7 +72,7 @@ export const adminAttributesPage = (
   error?: string,
 ): string =>
   reorderableListPage({
-    addFormHtml: attributeNameForm.render(),
+    addFormHtml: getAttributeForm().render(),
     addLabel: t("attributes.add_submit"),
     columns: parentCountColumns({
       childCount: (attribute) => attribute.options.length,
@@ -138,8 +138,8 @@ export const adminAttributePage = (
             submitLabel={t("attributes.update")}
           >
             <Raw
-              html={attributeNameForm.render(
-                values ?? { name: attribute.name },
+              html={getAttributeForm().render(
+                values ?? { name: attribute.name, scope: attribute.scope },
               )}
             />
           </SaveForm>

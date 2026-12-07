@@ -27,12 +27,14 @@ const ATTRIBUTE: AttributeWithOptions = {
     { attributeId: 1, id: 10, sortOrder: 0, text: "Red" },
     { attributeId: 1, id: 11, sortOrder: 1, text: "Blue" },
   ],
+  scope: "listing",
   sortOrder: 0,
 };
 const ATTRIBUTE_B: AttributeWithOptions = {
   id: 2,
   name: "Size",
   options: [],
+  scope: "listing",
   sortOrder: 1,
 };
 const OPTION: AttributeOption = ATTRIBUTE.options[0]!;

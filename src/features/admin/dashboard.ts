@@ -44,6 +44,11 @@ import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
 import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
 import { adminLandingPath } from "#shared/admin-pages.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
+import {
+  attributeFilterGroupsFor,
+  filterByAttributes,
+  selectedAttributeFiltersFromRequest,
+} from "#shared/attribute-filter.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import {
   groupCardsOf,
@@ -51,11 +56,6 @@ import {
   showsGroupCards,
 } from "#shared/group-cards.ts";
 import { groupScopeOptions } from "#shared/ledger-scope.ts";
-import {
-  attributeFilterGroupsForListings,
-  filterListingsByAttributes,
-  selectedAttributeFiltersFromRequest,
-} from "#shared/listing-attribute-filter.ts";
 import {
   filterListingsByType,
   groupIdFromRequest,
@@ -103,7 +103,7 @@ const loadListingAttributeFilterContext = async (
   const attributesByListing = await getSelectedAttributesForListings(
     filterSource.map((listing) => listing.id),
   );
-  const attributeFilters = attributeFilterGroupsForListings(
+  const attributeFilters = attributeFilterGroupsFor(
     filterSource.map((listing) => listing.id),
     attributesByListing,
   );
@@ -277,7 +277,7 @@ const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
     const type = listingTypeFromRequest(request);
     const { activeAttributeFilters, attributesByListing } =
       await loadListingAttributeFilterContext(request, allListings);
-    const filteredListings = filterListingsByAttributes(
+    const filteredListings = filterByAttributes(
       activeAttributeFilters,
       attributesByListing,
     )(filterListingsByType(type)(inGroupListings));

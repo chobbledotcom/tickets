@@ -291,7 +291,7 @@ const writeCreateListingJoins: (
   const sourceId = form.getOptionalInt("duplicatedFrom");
   if (sourceId !== null) {
     await copyPackageMemberOverridesTx(tx, sourceId, id);
-    await listingAttributeOptions.copyLinksTx(tx, sourceId, id);
+    await tx.execute(listingAttributeOptions.copyLinksStatement(sourceId, id));
     // The override copy can raise the pick count above the fresh-join
     // default of one the membership check judged. Revalidate it as persisted.
     requireMembershipValidation(

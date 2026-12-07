@@ -57,7 +57,7 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
         400,
         (body) => {
           expect(body.error).toBe(
-            "attribute_option_ids must name existing options",
+            "attribute_option_ids must name options that a listing can select",
           );
         },
       );

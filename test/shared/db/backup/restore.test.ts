@@ -19,6 +19,7 @@ import {
   bookTestAttendee,
   decryptFirstAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
+import { createTestAttributeWithOptions } from "#test-utils/db-helpers/attributes.ts";
 import {
   createTestListing,
   storedListingNames,
@@ -79,10 +80,60 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     await restoreFromZip(await createBackupZip());
     await settings.loadKeys([CONFIG_KEYS.WRAPPED_PRIVATE_KEY]);
 
-    const attendee = await decryptFirstAttendee(listing.id);
-    expect(attendee.name).toBe("Jane Doe");
-    expect(attendee.email).toBe("jane.doe@example.test");
-    expect(attendee.quantity).toBe(1);
+    expect(await decryptFirstAttendee(listing.id)).toMatchObject({
+      email: "jane.doe@example.test",
+      name: "Jane Doe",
+      quantity: 1,
+    });
+  });
+
+  it("backs up and restores selections before the attribute link migration", async () => {
+    const listing = await createTestListing({ name: "Old listing" });
+    const {
+      options: [easy, hard],
+    } = await createTestAttributeWithOptions("Difficulty", ["Easy", "Hard"]);
+    const db = getDb();
+    await db.batch(
+      [
+        sql`ALTER TABLE attributes DROP COLUMN scope`,
+        sql`DROP TABLE attribute_option_links`,
+        sql`DELETE FROM schema_migrations WHERE id = '2026-12-07_attribute_option_links'`,
+        sql`CREATE TABLE listing_attribute_options (listing_id INTEGER NOT NULL, option_id INTEGER NOT NULL, PRIMARY KEY (listing_id, option_id))`,
+        sql`INSERT INTO listing_attribute_options (listing_id, option_id)
+            VALUES (${listing.id}, ${easy!.id}), (${listing.id}, ${hard!.id})`,
+      ],
+      "write",
+    );
+    const zip = await createBackupZip();
+    await db.execute(sql`DROP TABLE listing_attribute_options`);
+
+    await restoreFromZip(zip);
+    await initDb();
+
+    expect(
+      await queryAll(sql`SELECT entity_type, entity_id, option_id
+      FROM attribute_option_links ORDER BY option_id`),
+    ).toEqual([
+      { entity_id: listing.id, entity_type: "listing", option_id: easy!.id },
+      { entity_id: listing.id, entity_type: "listing", option_id: hard!.id },
+    ]);
+    expect(await queryAll(sql`SELECT scope FROM attributes`)).toEqual([
+      { scope: "listing" },
+    ]);
+    expect(
+      await queryOne(sql`SELECT name FROM sqlite_master
+      WHERE name = 'listing_attribute_options'`),
+    ).toBeNull();
+  });
+
+  it("rejects malformed legacy link data before wiping the database", async () => {
+    await createTestListing({ name: "Must stay" });
+    await expect(
+      restoreFromSql(
+        'INSERT INTO "listing_attribute_options" ("listing_id", "option_id") VALUES (1, NULL);',
+      ),
+    ).rejects.toThrow("Backup has an invalid listing attribute option insert");
+    expect(await storedListingNames()).toEqual(["Must stay"]);
   });
 
   it("reinstalls listing total triggers after importing rows", async () => {

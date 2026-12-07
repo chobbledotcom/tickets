@@ -1,12 +1,7 @@
 // effects: pure
-import type {
-  AttributeOption,
-  AttributeWithOptions,
-  ListingAttributesById,
-} from "#db/attributes.ts";
+import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import { filter, flatMap, map, pipe, reduce } from "#fp";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import type { ListingWithCount } from "#types";
 
 type AttributeFilterOption = Pick<AttributeOption, "id" | "sortOrder" | "text">;
 
@@ -18,6 +13,10 @@ export type AttributeFilterGroup = {
 };
 
 export type SelectedAttributeFilters = Map<number, number>;
+
+/** The attributes that each record selected, keyed by the id of the record.
+ *  One map holds records of one kind. */
+type AttributesByRecord = ReadonlyMap<number, AttributeWithOptions[]>;
 
 export const attributeFilterParam = (attributeId: number): string =>
   `attribute_${attributeId}`;
@@ -55,7 +54,7 @@ const addAttributeOptions = (
   return filters.set(attribute.id, group);
 };
 
-const addListingAttributes = (
+const addRecordAttributes = (
   filters: Map<number, MutableFilterGroup>,
   attributes: AttributeWithOptions[],
 ): Map<number, MutableFilterGroup> =>
@@ -68,16 +67,18 @@ const freezeFilterGroup = (
   options: [...group.options.values()].toSorted(bySortOrderThenId),
 });
 
-export const attributeFilterGroupsForListings = (
-  listingIds: number[],
-  attributesByListing: ListingAttributesById,
+/** The filter groups for some records: each attribute that one of them
+ *  selected, with the options that they selected. */
+export const attributeFilterGroupsFor = (
+  recordIds: number[],
+  attributesByRecord: AttributesByRecord,
 ): AttributeFilterGroup[] => {
   const groups = [
     ...reduce(
-      (filters: Map<number, MutableFilterGroup>, listingId: number) =>
-        addListingAttributes(filters, attributesByListing.get(listingId) ?? []),
+      (filters: Map<number, MutableFilterGroup>, recordId: number) =>
+        addRecordAttributes(filters, attributesByRecord.get(recordId) ?? []),
       new Map<number, MutableFilterGroup>(),
-    )(listingIds).values(),
+    )(recordIds).values(),
   ];
   return pipe(
     map(freezeFilterGroup),
@@ -113,18 +114,19 @@ const selectedOptionIds = (
     )(attributes ?? []),
   );
 
-export const filterListingsByAttributes =
+/** Keeps only the records that selected every chosen option. */
+export const filterByAttributes =
   (
     selected: SelectedAttributeFilters,
-    attributesByListing: ListingAttributesById,
+    attributesByRecord: AttributesByRecord,
   ) =>
-  (listings: ListingWithCount[]): ListingWithCount[] => {
+  <Item extends { id: number }>(records: Item[]): Item[] => {
     const required = [...selected.values()];
-    if (required.length === 0) return listings;
-    return filter((listing: ListingWithCount) => {
-      const listingOptions = selectedOptionIds(
-        attributesByListing.get(listing.id),
+    if (required.length === 0) return records;
+    return filter((record: Item) => {
+      const recordOptions = selectedOptionIds(
+        attributesByRecord.get(record.id),
       );
-      return required.every((optionId) => listingOptions.has(optionId));
-    })(listings);
+      return required.every((optionId) => recordOptions.has(optionId));
+    })(records);
   };
