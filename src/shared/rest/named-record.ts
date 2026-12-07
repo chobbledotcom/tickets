@@ -20,12 +20,15 @@ type NamedShape = RecordShape & {
   input: { name: string };
 };
 
-export const defineNamedRowRecord =
-  <Shape extends NamedShape>(): RecordDefiner<
-    Shape,
-    "logName" | "nameField" | "nameOf"
-  > =>
-  (spec) =>
+export const defineNamedRowRecord = <Shape extends NamedShape>(): RecordDefiner<
+  Shape,
+  "logName" | "nameField" | "nameOf"
+> =>
+  ((
+    spec: Parameters<
+      RecordDefiner<Shape, "logName" | "nameField" | "nameOf">
+    >[0],
+  ) =>
     defineRecord<Shape>()({
       ...spec,
       // A name past the limit of a text box gets the length refusal, so the
@@ -34,4 +37,4 @@ export const defineNamedRowRecord =
       logName: (input) => input.name,
       nameField: "name",
       nameOf: (row) => row.name,
-    });
+    })) as RecordDefiner<Shape, "logName" | "nameField" | "nameOf">;

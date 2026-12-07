@@ -16,11 +16,11 @@ import { refusingTheWriteOn } from "#db/transaction.ts";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
+import { withPreparedPlan } from "#shared/rest/record-command.ts";
 import {
   type AdminRecord,
   type AnswersOf,
   type DeleteCommand,
-  type DeleteRefusal,
   type DeleteVerdict,
   type FullRowOf,
   type InputOf,
@@ -39,7 +39,6 @@ import {
   type StateOf,
   type UpdateCommand,
   type WritePlan,
-  type WritesFromRecord,
   type WriteVerdict,
 } from "#shared/rest/record-contract.ts";
 import {
@@ -47,7 +46,7 @@ import {
   refusingCheckTx,
   writeEntity,
 } from "#shared/rest/write-entity.ts";
-import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
+import { catchValidationRefusal } from "#shared/rest/write-error.ts";
 import { okResult } from "#shared/result.ts";
 
 export * from "#shared/rest/record-contract.ts";
@@ -76,94 +75,78 @@ export const logNameActivity =
 
 /** Map one row write to the verdict both doors answer. The optional log runs
  * only for a written row. */
-export const answerWrite = async <Row>(
+export const answerWrite = <Row>(
   write: () => Promise<Row | null>,
   log?: (row: Row) => Promise<unknown>,
-): Promise<WriteVerdict<Row>> => {
-  try {
+): Promise<WriteVerdict<Row>> =>
+  catchValidationRefusal(async (): Promise<WriteVerdict<Row>> => {
     const row = await write();
     if (row === null) return { kind: "not-found" };
     await log?.(row);
     return { kind: "written", row };
-  } catch (error) {
-    return {
-      kind: "refused",
-      message: transactionValidationMessageOrRethrow(error),
-    };
-  }
-};
+  });
 
-/** The declaration `defineRecord` reads. Its domain write and its delete
- * refusal keep their declared types, so the record's answers follow them. */
-type DeclaredSpec<
-  Shape extends RecordShape,
-  Surface extends RecordAreaId | RecordSurface,
-  Create,
-  Update,
-  Remove,
-  Refusal,
-  NameField extends (keyof FullRowOf<Shape> & string) | undefined,
-> = Omit<RecordSpec<Shape, NameField, Surface>, "deleteRefusal" | "write"> & {
-  readonly deleteRefusal?: Refusal;
-  readonly write?:
-    | DeclaredWrites<Shape, Create, Update, Remove>
-    | WritesFromRecord<
-        InputOf<Shape>,
-        FullRowOf<Shape>,
-        DeclaredWrites<Shape, Create, Update, Remove>
-      >;
-};
+/** The API entry a spec declares, or undefined for a page-only record. */
+type SpecApi<Spec> = Spec extends {
+  readonly api: infer Entry extends AdminApiResource;
+}
+  ? Entry
+  : undefined;
 
-/** The domain commands one declaration gives, with their declared answers. */
-type DeclaredWrites<
+/** The display-name column a spec or definer supplies. */
+type SpecNameField<
   Shape extends RecordShape,
-  Create,
-  Update,
-  Remove,
-> = RecordWrites<
-  InputOf<Shape>,
-  FullRowOf<Shape>,
-  Create & WriteVerdict<FullRowOf<Shape>>,
-  Update & WriteVerdict<FullRowOf<Shape>>,
-  Remove & DeleteVerdict
+  Filled,
+  Spec,
+> = "nameField" extends Filled
+  ? keyof FullRowOf<Shape> & string
+  : Spec extends {
+        readonly nameField: infer Name extends keyof FullRowOf<Shape> & string;
+      }
+    ? Name
+    : undefined;
+
+/** The spec shape a record definer accepts, minus the fields it fills itself. */
+type RecordSpecInput<
+  Shape extends RecordShape,
+  Filled extends keyof RecordSpec<Shape>,
+> = Omit<
+  RecordSpec<
+    Shape,
+    (keyof FullRowOf<Shape> & string) | undefined,
+    RecordAreaId | RecordSurface,
+    AdminApiResource | undefined
+  >,
+  Filled
 >;
 
+/** The surface declared on a record spec. */
+type SpecSurface<Spec> = Spec extends {
+  readonly surface: infer Surface extends RecordAreaId | RecordSurface;
+}
+  ? Surface
+  : RecordAreaId | RecordSurface;
+
 /**
- * A function that defines one record of a known shape. Each answer type
- * reads as `never` when the declaration names none. `Filled` names the facts
- * the definer supplies itself.
+ * A function that defines one record of a known shape. `Filled` names the
+ * facts the definer supplies itself. Every callback gets full contextual
+ * typing from `RecordSpec`, and command answer types derive from `Spec`.
  */
 export type RecordDefiner<
   Shape extends RecordShape,
   Filled extends keyof RecordSpec<Shape> = never,
-> = <
-  const Surface extends RecordAreaId | RecordSurface,
-  Create extends WriteVerdict<FullRowOf<Shape>> = never,
-  Update extends WriteVerdict<FullRowOf<Shape>> = never,
-  Remove extends DeleteVerdict = never,
-  Refusal extends DeleteRefusal = never,
-  NameField extends
-    | (keyof FullRowOf<Shape> & string)
-    | undefined = "nameField" extends Filled
-    ? keyof FullRowOf<Shape> & string
-    : undefined,
-  const Entry extends AdminApiResource | undefined = undefined,
->(
-  spec: Omit<
-    DeclaredSpec<Shape, Surface, Create, Update, Remove, Refusal, NameField>,
-    Filled | "api"
-  > &
-    RecordApiDeclaration<Entry>,
+> = <const Spec extends RecordSpecInput<Shape, Filled>>(
+  spec: Spec,
 ) => Omit<
   AdminRecord<
     Shape,
-    AnswersOf<FullRowOf<Shape>, Create, Update, Remove, Refusal>,
-    "nameField" extends Filled ? keyof FullRowOf<Shape> & string : NameField,
-    Surface
+    AnswersOf<Shape, Spec>,
+    SpecNameField<Shape, Filled, Spec>,
+    SpecSurface<Spec>
   >,
   "api"
 > &
-  RecordApiDeclaration<Entry>;
+  RecordApiDeclaration<SpecApi<Spec>>;
 
 /** The input of a record with no domain rule passes unchanged. */
 const acceptInput = <Input>(input: Input) => okResult(input);
@@ -251,7 +234,7 @@ const buildRecord = <
    * a new row joins the end of its order, so an edit keeps its place. */
   const joinWritesFor = <Prepared>(
     value: Input,
-    plan: WritePlan<Prepared, State> | undefined,
+    plan: WritePlan<Prepared, State, Input, FullRow> | undefined,
     prepared: Prepared,
     verb: string,
     creating: boolean,
@@ -270,20 +253,9 @@ const buildRecord = <
     return writes;
   };
 
-  /** The plan's pre-write step: nothing to prepare when the caller declared no
-   * side data. */
-  const preparePlan = async <Prepared>(
-    plan: WritePlan<Prepared, State> | undefined,
-    value: Input,
-    existing: FullRow | null,
-  ): Promise<{ error: string } | { value: Prepared }> =>
-    plan?.prepare
-      ? plan.prepare(value, existing)
-      : { value: undefined as Prepared };
-
   /** The statement builders, plan, and verb one generated write runs. */
   type WriteSteps<Input, Prepared, State> = {
-    plan: WritePlan<Prepared, State> | undefined;
+    plan: WritePlan<Prepared, State, Input, FullRow> | undefined;
     statementFor: StatementFor<Input>;
     verb: string;
   };
@@ -314,37 +286,41 @@ const buildRecord = <
       existing === null ? null : storedValues(existing),
     );
     if (!ruled.ok) return { kind: "refused", message: ruled.error };
-    const prepared = await preparePlan(steps.plan, ruled.value, existing);
-    if ("error" in prepared) {
-      return { kind: "refused", message: prepared.error };
-    }
-    const verdict = await answerWrite(() =>
-      writeEntity<FullRow, State>({
-        afterCommit: spec.afterCommit,
-        buildStatement: () => Promise.resolve(steps.statementFor(ruled.value)),
-        checkTx: steps.plan?.checkTx
-          ? refusingTheWriteOn(steps.plan.checkTx)
-          : refusingCheckTx(spec.checkTx, ruled.value),
-        existingId: existing === null ? null : existing.id,
-        joinWrites: joinWritesFor(
-          ruled.value,
-          steps.plan,
-          prepared.value,
-          steps.verb,
-          existing === null,
-        ),
-        readBack: loadAfterWrite,
-        readState: spec.readState,
-        tableName: requireTable().name,
-      }),
+    return withPreparedPlan(
+      steps.plan,
+      ruled.value,
+      existing,
+      async (prepared) => {
+        const verdict = await answerWrite(() =>
+          writeEntity<FullRow, State>({
+            afterCommit: spec.afterCommit,
+            buildStatement: () =>
+              Promise.resolve(steps.statementFor(ruled.value)),
+            checkTx: steps.plan?.checkTx
+              ? refusingTheWriteOn(steps.plan.checkTx)
+              : refusingCheckTx(spec.checkTx, ruled.value),
+            existingId: existing === null ? null : existing.id,
+            joinWrites: joinWritesFor(
+              ruled.value,
+              steps.plan,
+              prepared,
+              steps.verb,
+              existing === null,
+            ),
+            readBack: loadAfterWrite,
+            readState: spec.readState,
+            tableName: requireTable().name,
+          }),
+        );
+        if (verdict.kind === "written" && spec.logAfterCommit) {
+          await logActivity(
+            `${activityName} '${spec.logName(ruled.value)}' ${steps.verb}`,
+            spec.linkActivityToRow ? { id: verdict.row.id } : undefined,
+          );
+        }
+        return verdict;
+      },
     );
-    if (verdict.kind === "written" && spec.logAfterCommit) {
-      await logActivity(
-        `${activityName} '${spec.logName(ruled.value)}' ${steps.verb}`,
-        spec.linkActivityToRow ? { id: verdict.row.id } : undefined,
-      );
-    }
-    return verdict;
   };
 
   type LoadedRow =
@@ -434,7 +410,9 @@ const buildRecord = <
 
   const remove: DeleteCommand = async (id, input, actor) =>
     withWriteRow(id, actor, (existing, table) =>
-      removeRow(id, input, actor, existing, table),
+      spec.deleteRow
+        ? spec.deleteRow(existing, input, actor)
+        : removeRow(id, input, actor, existing, table),
     );
 
   /** Domain writes built from the record's facts read its load, its rule, and
@@ -452,30 +430,24 @@ const buildRecord = <
   /** The domain update, or the error of a record that declares none. */
   const updateOf = (
     declared: RecordWrites<Input, FullRow>,
-  ): UpdateCommand<Input, WriteVerdict<FullRow>> => {
+  ): UpdateCommand<Input, WriteVerdict<FullRow>, never, FullRow> => {
     if (declared.update === undefined) {
       throw new Error(`The record for ${surface.list} declares no update`);
     }
     return declared.update;
   };
-  const commands: Pick<
-    AdminRecord<Shape>,
-    "create" | "remove" | "update"
-  > = write === undefined
-    ? {
-        create: (input, plan, actor) =>
-          checked(input, () => create(input, plan, actor)),
-        remove,
-        update: (id, input, plan, actor) =>
-          checked(input, () => update(id, input, plan, actor)),
-      }
-    : {
-        create: (input, _plan, actor) =>
-          checked(input, () => write.create(input, actor)),
-        remove: (id, input, actor) => write.remove(id, input, actor),
-        update: (id, input, _plan, actor) =>
-          checked(input, () => updateOf(write)(id, input, actor)),
-      };
+  const rawCreate = write === undefined ? create : write.create;
+  const rawUpdate: AdminRecord<Shape>["update"] =
+    write === undefined
+      ? update
+      : (id, input, plan, actor) => updateOf(write)(id, input, plan, actor);
+  const commands: Pick<AdminRecord<Shape>, "create" | "remove" | "update"> = {
+    create: (input, plan, actor) =>
+      checked(input, () => rawCreate(input, plan, actor)),
+    remove: write === undefined ? remove : write.remove,
+    update: (id, input, plan, actor) =>
+      checked(input, () => rawUpdate(id, input, plan, actor)),
+  };
 
   return {
     ...spec,

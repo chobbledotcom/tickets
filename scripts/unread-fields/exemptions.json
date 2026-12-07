@@ -249,24 +249,7 @@
       "evidence": "resolvePagePaths reads createErrorPath and savePath from the config through its structural PagePathConfig"
     }
   ],
-  "src/shared/rest/crud-api-types.ts": [
-    {
-      "path": [{ "name": "PreparedResult" }],
-      "kind": "schema-driven",
-      "evidence": "runWrite narrows the prepared result to its error or value arm"
-    }
-  ],
   "src/shared/rest/record-contract.ts": [
-    {
-      "path": [{ "name": "RecordShape" }],
-      "kind": "schema-driven",
-      "evidence": "RowOf, InputOf, FullRowOf, ListRowOf, and StateOf read each member through indexed access"
-    },
-    {
-      "path": [{ "name": "RecordShape" }, { "name": "fullRow" }],
-      "kind": "schema-driven",
-      "evidence": "FullRowOf reads the optional read row through indexed access"
-    },
     {
       "path": [{ "name": "AnswersOf" }],
       "kind": "schema-driven",
@@ -278,14 +261,26 @@
       "evidence": "AdminRecord types its create, update, and remove commands through indexed access on its answers"
     },
     {
-      "path": [{ "name": "RecordShapeOf" }],
-      "kind": "schema-driven",
-      "evidence": "defineRecord reads the built shape through RowOf, InputOf, FullRowOf, ListRowOf, and StateOf"
-    },
-    {
       "path": [{ "name": "AdminRecord" }],
       "kind": "schema-driven",
       "evidence": "recordPages and recordApi read the record through the page and JSON doors"
+    }
+  ],
+  "src/shared/rest/record-shape.ts": [
+    {
+      "path": [{ "name": "RecordShape" }],
+      "kind": "schema-driven",
+      "evidence": "RowOf, InputOf, FullRowOf, ListRowOf, and StateOf read each member through indexed access"
+    },
+    {
+      "path": [{ "name": "RecordShape" }, { "name": "fullRow" }],
+      "kind": "schema-driven",
+      "evidence": "FullRowOf reads the optional read row through indexed access"
+    },
+    {
+      "path": [{ "name": "RecordShapeOf" }],
+      "kind": "schema-driven",
+      "evidence": "defineRecord reads the built shape through RowOf, InputOf, FullRowOf, ListRowOf, and StateOf"
     }
   ],
   "src/shared/sms/gateway.ts": [

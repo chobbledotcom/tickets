@@ -1,7 +1,12 @@
 import { resultRows, type TxScope } from "#db/client.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { idSet } from "#shared/fp-records.ts";
-import { namedError } from "#shared/named-error.ts";
+
+export {
+  refuseTheWriteOn,
+  refusingTheWriteOn,
+  TransactionValidationError,
+} from "#db/transaction-error.ts";
 
 /** Runs a transaction-local ID lookup for one deduplicated input set. */
 export const txIdSet = async (
@@ -28,22 +33,3 @@ export const txIdSetInTable =
       (uniqueIds) =>
         sql`SELECT id FROM ${sqlName(table)} WHERE id IN (${sqlList(uniqueIds)})${tail}`,
     );
-
-/** An expected validation failure found after a write transaction starts. */
-export class TransactionValidationError extends namedError(
-  "TransactionValidationError",
-) {}
-
-/** Stops the containing write when a check has something to say about it.
- *  A check that finds nothing wrong answers null, and the write carries on. */
-export const refuseTheWriteOn = (error: string | null): void => {
-  if (error) throw new TransactionValidationError(error);
-};
-
-/** The same check, wrapped so the caller runs it and stops on what it finds. */
-export const refusingTheWriteOn =
-  <TArgs extends unknown[]>(
-    check: (...args: TArgs) => Promise<string | null>,
-  ): ((...args: TArgs) => Promise<void>) =>
-  async (...args) =>
-    refuseTheWriteOn(await check(...args));

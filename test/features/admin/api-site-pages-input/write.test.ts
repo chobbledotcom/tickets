@@ -31,7 +31,7 @@ const nestedPages = async (parentSlug: string, childSlug: string) => {
 
 /** Plan a parent change, expect it to pass, and run its step in a write
  *  transaction. Answers what the step answers. */
-const runParentPlan = async (page: SitePage, raw: unknown) => {
+const runParentPlan = async (page: SitePage, raw: number | null) => {
   const plan = await planParentChange(page, raw);
   if (!plan.ok) throw new Error(`parent plan refused: ${plan.error}`);
   return withTransaction(plan.value);
@@ -125,13 +125,10 @@ describeWithEnv("Site page input layer", { db: true }, () => {
       });
     }
 
-    it("refuses a parent that is not a page id", async () => {
+    it("refuses an ineligible parent page id", async () => {
       const { child, parent } = await nestedPages("loop-parent", "loop-child");
       const ineligible = t("site.pages.error.ineligible");
-      const notAnId = "parent must be a page id or null";
-      const cases: [SitePage, unknown, string][] = [
-        [child, "1", notAnId],
-        [child, 1.5, notAnId],
+      const cases: [SitePage, number, string][] = [
         [child, child.id + 1000, ineligible],
         // A move under its own descendant would close a loop.
         [parent, child.id, ineligible],

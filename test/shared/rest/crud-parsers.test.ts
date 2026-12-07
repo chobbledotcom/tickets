@@ -8,20 +8,19 @@ import * as v from "valibot";
 import { ADMIN_API } from "#routes/auth.ts";
 import { dateField, textField } from "#shared/rest/api-body-fields.ts";
 import {
+  answerParsed,
   optionalDateString,
-  optionalTextField,
-  parseAndValidate,
   parseApiBody,
   parseArray,
   parseOptionalArray,
   parseUpdateSlug,
   requireDateString,
-  requireEntityField,
   requireStrings,
+  requireTextField,
   withApiEntity,
   writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
-import { okResult } from "#shared/result.ts";
+import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestApiKeyToken, requestAsApiKey } from "#test-utils/session.ts";
 
@@ -97,20 +96,6 @@ it("optionalDateString stops loudly on an unusable stored fallback", () => {
   );
 });
 
-it("optionalTextField reads an optional text field", () => {
-  expect(optionalTextField({}, "alt_text", "Stored alt")).toEqual({
-    ok: true,
-    value: "Stored alt",
-  });
-  expect(
-    optionalTextField({ alt_text: " New alt " }, "alt_text", "Old"),
-  ).toEqual({ ok: true, value: " New alt " });
-  expect(optionalTextField({ name: 7 }, "name", "Stored")).toEqual({
-    error: "name must be a string",
-    ok: false,
-  });
-});
-
 it("parseOptionalArray maps each entry through the parser", () => {
   expect(
     parseOptionalArray([1, 2], "items", (item) => okResult(Number(item))),
@@ -171,33 +156,18 @@ it("parseApiBody returns the parsed body", () => {
   });
 });
 
-it("parseAndValidate answers a validator's refusal as an API error", async () => {
-  const validated = await parseAndValidate(
-    okResult({ name: "taken" }),
-    (_input, id) => Promise.resolve(id === 3 ? "That name is taken" : null),
-    3,
+it("answerParsed runs the handler for ok input and answers 400 for a refusal", async () => {
+  const accepted = await answerParsed(okResult({ name: "free" }), (input) =>
+    Promise.resolve(Response.json(input)),
   );
+  expect(accepted.status).toBe(200);
+  expect(await accepted.json()).toEqual({ name: "free" });
 
-  if (validated.ok) throw new Error("the validator should have refused");
-  expect(validated.response.status).toBe(400);
-  expect(await validated.response.json()).toEqual({
-    error: "That name is taken",
-  });
-});
-
-it("parseAndValidate returns the input its validator accepts", async () => {
-  const checked: [{ name: string }, number | undefined][] = [];
-  const validated = await parseAndValidate(
-    okResult({ name: "free" }),
-    (input, id) => {
-      checked.push([input, id]);
-      return Promise.resolve(null);
-    },
-    4,
+  const refused = await answerParsed(errorResult("That name is taken"), () =>
+    Promise.resolve(new Response("must not run")),
   );
-
-  expect(validated).toEqual({ input: { name: "free" }, ok: true });
-  expect(checked).toEqual([[{ name: "free" }, 4]]);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toEqual({ error: "That name is taken" });
 });
 
 it("parseUpdateSlug trims and lowercases the slug, deriving its index", async () => {
@@ -222,42 +192,24 @@ it("parseUpdateSlug keeps the existing slug when none is submitted", async () =>
   ).toEqual({ slug: "old-slug", slugIndex: "index:old-slug" });
 });
 
-it("requireEntityField trims the submitted name", () => {
-  expect(requireEntityField({ name: " Updated " }, "name", "Original")).toEqual(
-    {
-      ok: true,
-      value: "Updated",
-    },
-  );
-});
-
-it("requireEntityField falls back to the stored value when omitted", () => {
-  expect(requireEntityField({}, "name", "Original")).toEqual({
+it("requireTextField trims the submitted value and refuses missing or non-string values", () => {
+  expect(requireTextField({ name: " Updated " }, "name")).toEqual({
     ok: true,
-    value: "Original",
+    value: "Updated",
   });
-});
-
-it("requireEntityField rejects an empty value", () => {
-  expect(requireEntityField({ name: "" }, "name", "Original")).toEqual({
-    error: "name cannot be empty",
-    ok: false,
-  });
-});
-
-it("requireEntityField rejects a non-string value", () => {
-  expect(requireEntityField({ name: 123 }, "name", "Original")).toEqual({
+  expect(requireTextField({ name: 123 }, "name")).toEqual({
     error: "name must be a string",
     ok: false,
   });
-  expect(requireEntityField({ name: null }, "name", "Original")).toEqual({
+  expect(requireTextField({ name: null }, "name")).toEqual({
     error: "name must be a string",
     ok: false,
   });
-});
-
-it("requireEntityField names the field it reads", () => {
-  expect(requireEntityField({}, "text", null)).toEqual({
+  expect(requireTextField({}, "text")).toEqual({
+    error: "text is required",
+    ok: false,
+  });
+  expect(requireTextField({ text: "   " }, "text")).toEqual({
     error: "text is required",
     ok: false,
   });

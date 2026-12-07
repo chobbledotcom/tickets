@@ -290,8 +290,7 @@ export const adminApiServes = (
 
 export type AdminApiResource = {
   children?: Record<string, AdminApiChild>;
-  /** Server-side custom routes. A `DELETE` on the resource's own id segment
-   *  replaces the standard delete handler. */
+  /** Server-side custom routes. A custom route must not shadow a standard verb. */
   custom?: Record<string, AdminApiCustomRoute>;
   createBodySchema?: v.GenericSchema;
   /** The admin feature that owns the resource. While the feature is off, every
@@ -432,10 +431,6 @@ export const ADMIN_API_RESOURCES = {
       deactivate: {
         method: "POST",
         subpath: ":listingId/deactivate",
-      },
-      delete: {
-        method: "DELETE",
-        subpath: ":listingId",
       },
       reactivate: {
         method: "POST",

@@ -106,31 +106,6 @@ it("the route table carries the standard, child, and custom routes", async () =>
   expect(await answer.text()).toBe("unused");
 });
 
-it("an override replaces each standard route it names", () => {
-  const overrides = {
-    create: (() => Promise.resolve(new Response("create"))) as RouteHandlerFn,
-    delete: (() => Promise.resolve(new Response("delete"))) as RouteHandlerFn,
-    get: (() => Promise.resolve(new Response("get"))) as RouteHandlerFn,
-    list: (() => Promise.resolve(new Response("list"))) as RouteHandlerFn,
-    update: (() => Promise.resolve(new Response("update"))) as RouteHandlerFn,
-  };
-  const routes = widgetRoutes({ overrides });
-
-  expect([
-    routes["GET /api/admin/widgets"],
-    routes["GET /api/admin/widgets/:widgetId"],
-    routes["POST /api/admin/widgets"],
-    routes["PUT /api/admin/widgets/:widgetId"],
-    routes["DELETE /api/admin/widgets/:widgetId"],
-  ]).toEqual([
-    overrides.list,
-    overrides.get,
-    overrides.create,
-    overrides.update,
-    overrides.delete,
-  ]);
-});
-
 it("a resource with no children or custom routes serves the five routes", () => {
   const record = defineRecord<HolidayShape>()({
     ...holidayFields,

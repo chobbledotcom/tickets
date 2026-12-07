@@ -28,6 +28,7 @@ import {
   packageChildEdgeError,
 } from "#shared/package-membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { DayPrices, ListingWithCount } from "#types";
 import { validateChildEdges } from "./listings-parents.ts";
 
@@ -51,39 +52,6 @@ export type PreparedListingJoins = {
   groupIds: number[] | undefined;
 };
 
-/**
- * Interpret the optional `child_listing_ids` field on a write body. The three
- * cases are told apart so a client typo can never silently wipe existing edges.
- * A malformed field fails closed: a 400, with the stored edges left intact.
- */
-type SubmittedChildIds =
-  | { skip: true }
-  | { error: string }
-  | { childIds: number[] };
-
-const submittedChildIds = (
-  body: Record<string, unknown>,
-): SubmittedChildIds => {
-  if (body.child_listing_ids === undefined) {
-    return { skip: true };
-  }
-  const raw = body.child_listing_ids;
-  if (!Array.isArray(raw)) {
-    return { error: "child_listing_ids must be an array of listing ids" };
-  }
-  // Fail closed on any non-positive-integer entry (a stringified id, float, …)
-  // rather than filtering it out. Silently dropping an entry can shrink the
-  // array to empty and turn a gated parent into a standalone listing.
-  if (
-    !raw.every((id) => typeof id === "number" && Number.isInteger(id) && id > 0)
-  ) {
-    return {
-      error: "child_listing_ids must contain only positive integer listing ids",
-    };
-  }
-  return { childIds: raw };
-};
-
 /** The listing joins a page save or API write carries, without child edges:
  *  group memberships, day prices, and attribute options from the input. The
  *  page form has no child or attribute fields. The JSON API adds child edges
@@ -99,32 +67,29 @@ export const prepareListingJoins = (
 
 /**
  * Validate a write's `child_listing_ids` against the parent BEFORE the row is
- * written, for atomicity. A rejected edge returns `{ error }` and skips the
- * whole write, so no partial row create/rename remains.
+ * written, for atomicity. A rejected edge returns an error Result and skips
+ * the whole write, so no partial row create/rename remains.
  *
  * The parent {@link EdgeListing} comes from the parsed input via
  * {@link listingInputToEdge}. `bodyToUpdateInput` folds in the existing
  * defaults, so the *fully merged* ListingInput fields are the authoritative
  * post-save values. On create a placeholder id stands in for the missing row.
  * A `null` value means the field is omitted or the parents feature is off.
- * Existing edges stay intact, and a present-but-malformed field is rejected.
  */
 export const prepareChildEdges = async (
-  body: Record<string, unknown>,
+  submittedIds: readonly number[] | undefined,
   input: ListingInput,
   existing: ListingWithCount | null,
-): Promise<{ error: string } | { childIds: number[] | null }> => {
-  const submitted = submittedChildIds(body);
-  if ("skip" in submitted) return { childIds: null };
-  if ("error" in submitted) return submitted;
+): Promise<Result<number[] | null>> => {
+  if (submittedIds === undefined) return okResult(null);
   const inputGroupIds = input.wouldBeGroupIds ?? input.groupIds ?? [];
   const packageConflict = await packageChildEdgeConflict(
-    submitted.childIds,
+    submittedIds,
     () => anyHiddenPackageGroup(inputGroupIds),
-    () => anyListingInPackageGroup(submitted.childIds),
+    () => anyListingInPackageGroup(submittedIds),
   );
   if (packageConflict) {
-    return { error: packageChildEdgeError(packageConflict) };
+    return errorResult(packageChildEdgeError(packageConflict));
   }
   // Resolve add-on reachability against the POST-SAVE listing set. Apply the
   // submitted `group_id` to the parent in an in-memory listing set. A parent
@@ -135,10 +100,10 @@ export const prepareChildEdges = async (
   const parentId = existing === null ? UNCREATED_PARENT_ID : existing.id;
   const result = await validateChildEdges(
     listingInputToEdge(input, parentId),
-    submitted.childIds,
+    submittedIds,
     { wouldBeGroupIds: inputGroupIds },
   );
-  return result.ok ? { childIds: result.childIds } : { error: result.error };
+  return result.ok ? okResult(result.childIds) : errorResult(result.error);
 };
 
 /** Write groups and prices before validating child edges against their current

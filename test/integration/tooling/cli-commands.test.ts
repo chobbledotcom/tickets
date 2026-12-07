@@ -122,7 +122,6 @@ describe("CLI describe", () => {
     expect(doc.resources.listings!.customRoutes).toEqual({
       attendees: { method: "GET", subpath: ":listingId/attendees" },
       deactivate: { method: "POST", subpath: ":listingId/deactivate" },
-      delete: { method: "DELETE", subpath: ":listingId" },
       reactivate: { method: "POST", subpath: ":listingId/reactivate" },
     });
   });

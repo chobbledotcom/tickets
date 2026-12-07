@@ -14,10 +14,28 @@ import type {
   RecordWriteFacts,
   RecordWrites,
   Refused,
+  WritePlan,
   WritesFromRecord,
   WriteVerdict,
-} from "#shared/rest/record.ts";
+} from "#shared/rest/record-contract.ts";
+import { catchValidationRefusal } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+
+/** Prepare any per-call plan, answering its refusal or running `run` with the
+ * prepared value. */
+export const withPreparedPlan = async <Prepared, State, Input, FullRow, Answer>(
+  plan: WritePlan<Prepared, State, Input, FullRow> | undefined,
+  value: Input,
+  existing: FullRow | null,
+  run: (prepared: Prepared) => Promise<Answer>,
+): Promise<Answer | Refused> => {
+  const prepared = plan?.prepare
+    ? await plan.prepare(value, existing)
+    : okResult(undefined as Prepared);
+  return prepared.ok
+    ? run(prepared.value)
+    : { kind: "refused", message: prepared.error };
+};
 
 /** Wrap a validator that takes an optional row id as the record's one rule.
  *  The stored row supplies that id on update. */
@@ -179,6 +197,13 @@ type SaveWords<Error extends string> = {
   readonly notFound?: Error;
 };
 
+/** An optional per-actor guard checked before an update writes. */
+type UpdateAuthorizer<Row, Input> = (
+  stored: Row,
+  input: Input,
+  actor: RecordActor | undefined,
+) => Promise<Refused | null>;
+
 /** The domain writes of a record whose create and update answer a result. */
 type ResultWritesConfig<
   Row,
@@ -186,11 +211,7 @@ type ResultWritesConfig<
   Error extends string,
   Remove extends DeleteVerdict,
 > = SaveWords<Error> & {
-  readonly authorizeUpdate?: (
-    stored: Row,
-    input: Input,
-    actor: RecordActor | undefined,
-  ) => Promise<Refused | null>;
+  readonly authorizeUpdate?: UpdateAuthorizer<Row, Input>;
   readonly create: ResultWrite<Row, [input: Input], Error>;
   /** The verb of the create line. It is "created" by default. */
   readonly createVerb?: string;
@@ -201,64 +222,100 @@ type ResultWritesConfig<
 
 /** What one save reads: the record's facts and its write words. */
 type SaveContext<Row, Input, Error extends string> = {
-  authorizeUpdate?: (
-    stored: Row,
-    input: Input,
-    actor: RecordActor | undefined,
-  ) => Promise<Refused | null>;
+  authorizeUpdate?: UpdateAuthorizer<Row, Input>;
   record: RecordWriteFacts<Input, Row>;
   words: SaveWords<Error>;
 };
 
-/** One save: its activity verb, its input, the stored row, and its write. */
-type SaveStep<Row, Input, Error extends string> = {
+/** One save: its activity verb, its input, the stored row, its optional plan,
+ *  and its write. */
+type SaveStep<Row, Input, Error extends string, Prepared> = {
   input: Input;
+  plan?: WritePlan<Prepared, never, Input, Row> | undefined;
   stored: Row | null;
   verb: string;
   write: ResultWrite<Row, [input: Input], Error>;
 };
 
+/** One logged domain write: its error words, its activity line, and its write. */
+type LoggedWrite<Row, Error extends string> = {
+  log: (row: Row, tx?: TxScope) => Promise<unknown>;
+  persist?: ((tx: TxScope, row: Row) => Promise<void>) | undefined;
+  words: SaveWords<Error>;
+  write: (tx?: TxScope) => Promise<Result<Row, Error>>;
+};
+
+/** Run one domain write, its optional in-transaction step, and its log. */
+const commitWrite = async <Row, Error extends string>(
+  op: LoggedWrite<Row, Error>,
+  tx?: TxScope,
+  afterWrite?: (row: Row) => Promise<void>,
+): Promise<WriteVerdict<Row>> => {
+  const saved = await op.write(tx);
+  if (!saved.ok) {
+    return op.words.notFound === saved.error
+      ? { kind: "not-found" }
+      : { kind: "refused", message: op.words.message(saved.error) };
+  }
+  if (afterWrite) await afterWrite(saved.value);
+  await op.log(saved.value, tx);
+  return { kind: "written", row: saved.value };
+};
+
 /** Run one domain write and log its row, in the transaction the record
  *  chose. A written row commits its line. A code answers not-found or the
- *  refusal message. */
-const writeLogged = async <Row, Error extends string>(
-  words: SaveWords<Error>,
-  log: (row: Row, tx?: TxScope) => Promise<unknown>,
-  write: (tx?: TxScope) => Promise<Result<Row, Error>>,
-): Promise<WriteVerdict<Row>> =>
-  RUN_WRITE[words.transaction](async (tx) => {
-    const saved = await write(tx);
-    if (!saved.ok) {
-      return words.notFound === saved.error
-        ? { kind: "not-found" as const }
-        : { kind: "refused" as const, message: words.message(saved.error) };
-    }
-    await log(saved.value, tx);
-    return { kind: "written" as const, row: saved.value };
-  });
+ *  refusal message. A transactional validation error answers as a refusal. */
+const writeLogged = <Row, Error extends string>(
+  op: LoggedWrite<Row, Error>,
+): Promise<WriteVerdict<Row>> => {
+  const persist = op.persist;
+  return catchValidationRefusal(() =>
+    persist
+      ? withTransaction((tx) => commitWrite(op, tx, (row) => persist(tx, row)))
+      : RUN_WRITE[op.words.transaction]((tx) => commitWrite(op, tx)),
+  );
+};
 
-/** Run the record's one rule, then the logged domain write. */
-const saveRow = <Row, Input, Error extends string>(
-  step: SaveStep<Row, Input, Error>,
+/** Run the record's one rule, prepare any plan, then run the logged write. */
+const saveRow = <
+  Row extends { id: number },
+  Input,
+  Error extends string,
+  Prepared,
+>(
+  step: SaveStep<Row, Input, Error, Prepared>,
   { record, words }: SaveContext<Row, Input, Error>,
 ): Promise<WriteVerdict<Row>> =>
   ruledCommand({
     input: step.input,
     rule: record.rule,
     run: (value) =>
-      writeLogged(
-        words,
-        (row, tx) => record.log(row, step.verb, tx),
-        (tx) => step.write(value, tx),
-      ),
+      withPreparedPlan(step.plan, value, step.stored, (prepared) => {
+        const persist = step.plan?.persist;
+        return writeLogged({
+          log: (row, tx) => record.log(row, step.verb, tx),
+          persist: persist
+            ? (tx, row) => persist(tx, row.id, prepared, null)
+            : undefined,
+          words,
+          write: (tx) => step.write(value, tx),
+        });
+      }),
     stored: step.stored,
   });
 
 /** Load the stored row, then save it. A missing row answers not-found. */
-const updateRow = async <Row, Input, Error extends string>(
+const updateRow = async <
+  Row extends { id: number },
+  Input,
+  Error extends string,
+  Prepared,
+>(
   update: ResultWrite<Row, [id: number, input: Input], Error>,
   context: SaveContext<Row, Input, Error>,
-  call: RowCall<Input>,
+  call: RowCall<Input> & {
+    plan?: WritePlan<Prepared, never, Input, Row> | undefined;
+  },
 ): Promise<WriteVerdict<Row>> => {
   const stored = await context.record.load(call.id, call.actor);
   if (stored === null) return { kind: "not-found" };
@@ -266,8 +323,9 @@ const updateRow = async <Row, Input, Error extends string>(
     ? await context.authorizeUpdate(stored, call.input, call.actor)
     : null;
   if (refusal !== null) return refusal;
-  const step = {
+  const step: SaveStep<Row, Input, Error, Prepared> = {
     input: call.input,
+    plan: call.plan,
     stored,
     verb: "updated",
     write: (value: Input, tx?: TxScope) => update(call.id, value, tx),
@@ -282,7 +340,7 @@ const updateRow = async <Row, Input, Error extends string>(
  */
 export const resultWrites =
   <
-    Row,
+    Row extends { id: number },
     Input,
     Error extends string = never,
     Remove extends DeleteVerdict = Deleted | Missing,
@@ -308,13 +366,20 @@ export const resultWrites =
       write: config.create,
     };
     return {
-      create: (input) => saveRow({ ...create, input }, context),
+      create: <Prepared = undefined>(
+        input: Input,
+        plan?: WritePlan<Prepared, never, Input, Row>,
+      ) => saveRow({ ...create, input, plan }, context),
       remove: config.remove(record),
       ...(update === undefined
         ? {}
         : {
-            update: (id: number, input: Input, actor?: RecordActor) =>
-              updateRow(update, context, { actor, id, input }),
+            update: <Prepared = undefined>(
+              id: number,
+              input: Input,
+              plan?: WritePlan<Prepared, never, Input, Row>,
+              actor?: RecordActor,
+            ) => updateRow(update, context, { actor, id, input, plan }),
           }),
     };
   };
@@ -333,7 +398,11 @@ type IndexedPair<Row, Input, Taken extends string> = {
  *  holds. The refusal reads the catalog text `takenKey`. The update answers
  *  `notFound` when a parallel delete removed the row, and that answer means
  *  not-found rather than a refusal. */
-export const indexedResultWrites = <Row, Input, Taken extends string>(
+export const indexedResultWrites = <
+  Row extends { id: number },
+  Input,
+  Taken extends string,
+>(
   writes: IndexedPair<Row, Input, Taken>,
   words: {
     readonly destroy: (row: Row) => Promise<unknown>;

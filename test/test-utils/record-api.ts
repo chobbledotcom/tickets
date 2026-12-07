@@ -37,7 +37,7 @@ export const WIDGET_ENTRY = {
 } as const satisfies AdminApiResource;
 
 /** The plan a widget write receives. */
-export type WidgetPlan = WritePlan<string, never>;
+export type WidgetPlan = WritePlan<string, never, Input, Row>;
 
 type Config = RecordApiConfig<typeof WIDGET_ENTRY, Shape, string>;
 

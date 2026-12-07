@@ -13,6 +13,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
+  performListingDelete,
   refuseUndatedListingSwitch,
   validateListingInput,
 } from "#shared/listings-actions.ts";
@@ -53,6 +54,12 @@ export const listingRecord = defineNamedRowRecord<
   // The listing delete, deactivate, and reactivate routes are staff-only, the
   // same audience the dashboard's lifecycle controls declare.
   checkTx: refuseUndatedListingSwitch,
+  deleteRow: async (listing) => {
+    const refusal = await performListingDelete(listing);
+    return refusal === null
+      ? { kind: "deleted" }
+      : { kind: "refused", message: refusal };
+  },
   fields: LISTING_FIELDS,
   getAll: getAllListings,
   linkActivityToRow: true,

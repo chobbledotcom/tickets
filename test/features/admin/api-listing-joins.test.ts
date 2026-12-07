@@ -25,6 +25,7 @@ import {
   prepareListingJoins,
 } from "#routes/admin/api-listing-joins.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithMember,
@@ -307,64 +308,23 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     const child = await createTestListing({ name: "Omitted pkg child" });
     const { input, resolved } = await unrelatedUpdateInput(listing.id);
 
-    const edges = await prepareChildEdges(
-      { child_listing_ids: [child.id] },
-      input,
-      resolved,
-    );
+    const edges = await prepareChildEdges([child.id], input, resolved);
 
-    expect("error" in edges).toBe(true);
-    if ("error" in edges) {
-      expect(edges.error).toBe(t("error.package_gate_in_hidden"));
-    }
+    expect(edges).toEqual(errorResult(t("error.package_gate_in_hidden")));
   });
 
   it("returns null child edges when child_listing_ids is omitted", async () => {
-    const result = await prepareChildEdges({}, baseInput(), null);
+    const result = await prepareChildEdges(undefined, baseInput(), null);
 
-    expect(result).toEqual({ childIds: null });
-  });
-
-  it("rejects a non-array child_listing_ids", async () => {
-    const result = await prepareChildEdges(
-      { child_listing_ids: "1" },
-      baseInput(),
-      null,
-    );
-
-    expect("error" in result).toBe(true);
-    if ("error" in result) {
-      expect(result.error).toBe(
-        "child_listing_ids must be an array of listing ids",
-      );
-    }
-  });
-
-  it("rejects a fractional child_listing_ids entry", async () => {
-    const result = await prepareChildEdges(
-      { child_listing_ids: [1.5] },
-      baseInput(),
-      null,
-    );
-
-    expect("error" in result).toBe(true);
-    if ("error" in result) {
-      expect(result.error).toBe(
-        "child_listing_ids must contain only positive integer listing ids",
-      );
-    }
+    expect(result).toEqual(okResult(null));
   });
 
   it("accepts positive integer child_listing_ids and returns them cleaned", async () => {
     const child = await createTestListing({ name: "Valid child" });
 
-    const result = await prepareChildEdges(
-      { child_listing_ids: [child.id] },
-      baseInput(),
-      null,
-    );
+    const result = await prepareChildEdges([child.id], baseInput(), null);
 
-    expect(result).toEqual({ childIds: [child.id] });
+    expect(result).toEqual(okResult([child.id]));
   });
 
   it("rejects child edges when the listing is in a hidden package", async () => {
@@ -372,15 +332,12 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     const child = await createTestListing({ name: "Hidden pkg child" });
 
     const result = await prepareChildEdges(
-      { child_listing_ids: [child.id] },
+      [child.id],
       baseInput({ groupIds: [hiddenPackage.id] }),
       null,
     );
 
-    expect("error" in result).toBe(true);
-    if ("error" in result) {
-      expect(result.error).toBe(t("error.package_gate_in_hidden"));
-    }
+    expect(result).toEqual(errorResult(t("error.package_gate_in_hidden")));
   });
 
   it("prepareListingJoins passes groupIds through from the input", async () => {

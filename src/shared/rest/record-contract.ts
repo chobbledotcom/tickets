@@ -7,32 +7,51 @@
 
 import type { TransactionStateReader, TxScope } from "#db/client.ts";
 import type { OrderedCollection } from "#db/ordered-collection.ts";
-import type {
-  DecodedRowOf,
-  NewRowOf,
-  TableHandle,
-  TableWithId,
-} from "#db/select/tables.ts";
+import type { TableHandle } from "#db/select/tables.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type {
   AdminDestinationId,
   RecordAreaId,
 } from "#shared/admin-surface/ids.ts";
-import {
-  adminDestination,
-  adminDestinationAt,
-  recordAreaIds,
-} from "#shared/admin-surface.ts";
 import type {
   AfterCommitConfig,
   CheckTxHook,
   PersistStep,
-  PreparedResult,
 } from "#shared/rest/crud-api-types.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
+import type {
+  FullRowOf,
+  InputOf,
+  ListRowOf,
+  RecordShape,
+  RecordShapeSource,
+  RecordTableOf,
+  RowOf,
+  StateOf,
+} from "#shared/rest/record-shape.ts";
+import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import type { AsyncResult } from "#shared/result.ts";
-import type { AdminLevel } from "#types";
+
+export type {
+  FullRowOf,
+  InputOf,
+  ListRowOf,
+  RecordShape,
+  RecordShapeOf,
+  RecordShapeSource,
+  RecordTableOf,
+  RowOf,
+  StateOf,
+} from "#shared/rest/record-shape.ts";
+export {
+  deleteAudienceFor,
+  deleteDestinationFor,
+  jsonAudienceFor,
+  type RecordSurface,
+  recordPageIds,
+  recordSurfaceOf,
+} from "#shared/rest/record-surface.ts";
 
 /** The request actor a door hands a record whose read or write needs it. A
  * per-user row or a secret read uses the session at its boundary. */
@@ -58,11 +77,13 @@ export type WriteVerdict<Row> = Written<Row> | Refused | Missing;
 /** Every answer one delete command can give. */
 export type DeleteVerdict = Deleted | Refused | Missing;
 
+/** A command that takes the record's arguments and the request actor. */
+type ActorCommand<Args extends unknown[], Answer> = (
+  ...args: [...Args, actor?: RecordActor]
+) => Promise<Answer>;
+
 /** One read by key, for a page, the JSON API, and the delete confirmation. */
-export type LoadCommand<FullRow> = (
-  id: number,
-  actor?: RecordActor,
-) => Promise<FullRow | null>;
+export type LoadCommand<FullRow> = ActorCommand<[id: number], FullRow | null>;
 
 /** One read of the row a write just committed. */
 export type LoadAfterWriteCommand<FullRow> = (
@@ -70,30 +91,38 @@ export type LoadAfterWriteCommand<FullRow> = (
 ) => Promise<FullRow | null>;
 
 /** One collection read. */
-export type GetAllCommand<ListRow> = (
-  actor?: RecordActor,
-) => Promise<ListRow[]>;
-
-/** A command that takes the record's arguments and the request actor. */
-type ActorCommand<Args extends unknown[], Answer> = (
-  ...args: [...Args, actor?: RecordActor]
-) => Promise<Answer>;
+export type GetAllCommand<ListRow> = ActorCommand<[], ListRow[]>;
 
 /** A generated command that also takes the record's per-call plan. */
-type PlannedCommand<Args extends unknown[], Answer, State> = <
-  Prepared = undefined,
->(
-  ...args: [...Args, plan?: WritePlan<Prepared, State>, actor?: RecordActor]
+type PlannedCommand<
+  Args extends unknown[],
+  Answer,
+  State,
+  Input = unknown,
+  FullRow = unknown,
+> = <Prepared = undefined>(
+  ...args: [
+    ...Args,
+    plan?: WritePlan<Prepared, State, Input, FullRow>,
+    actor?: RecordActor,
+  ]
 ) => Promise<Answer>;
 
-/** One domain create, before the record adds a per-call plan. */
-export type WriteCommand<Input, Answer> = ActorCommand<[input: Input], Answer>;
+/** One domain create, carrying the same optional plan and actor as the record. */
+export type WriteCommand<
+  Input,
+  Answer,
+  State = never,
+  FullRow = unknown,
+> = PlannedCommand<[input: Input], Answer, State, Input, FullRow>;
 
-/** One domain update, before the record adds a per-call plan. */
-export type UpdateCommand<Input, Answer> = ActorCommand<
-  [id: number, input: Input],
-  Answer
->;
+/** One domain update, carrying the same optional plan and actor as the record. */
+export type UpdateCommand<
+  Input,
+  Answer,
+  State = never,
+  FullRow = unknown,
+> = PlannedCommand<[id: number, input: Input], Answer, State, Input, FullRow>;
 
 /** One domain delete. */
 export type DeleteCommand<Answer extends DeleteVerdict = DeleteVerdict> =
@@ -117,10 +146,10 @@ export type RecordWrites<
   Update extends WriteVerdict<FullRow> = WriteVerdict<FullRow>,
   Remove extends DeleteVerdict = DeleteVerdict,
 > = {
-  readonly create: WriteCommand<Input, Create>;
+  readonly create: WriteCommand<Input, Create, never, FullRow>;
   readonly remove: DeleteCommand<Remove>;
   /** A record that no form or API body edits declares none. */
-  readonly update?: UpdateCommand<Input, Update>;
+  readonly update?: UpdateCommand<Input, Update, never, FullRow>;
 };
 
 /** The facts a record gives its built write commands: its read by key, its
@@ -144,39 +173,85 @@ export type DeleteRefusal = (
   actor?: RecordActor,
 ) => Promise<string | null>;
 
-/** The answer a declaration names, or `Otherwise` when it names none. An
- * absent answer reads as `never`. */
-type DeclaredOr<Answer, Otherwise> = [Answer] extends [never]
-  ? Otherwise
-  : Answer;
+/** A refusable delete for a table record that owns its guard and log. */
+export type TableRemoveCommand<FullRow> = (
+  row: FullRow,
+  input: unknown,
+  actor?: RecordActor,
+) => Promise<Deleted | Refused>;
 
-/**
- * The answers a record gives, read from its declaration. A domain write
- * answers what its own commands answer. A table write can always refuse: the
- * rule, the plan, and the transaction guards can each refuse it. A table
- * delete refuses only through `deleteRefusal`.
- */
-export type AnswersOf<FullRow, Create, Update, Remove, Refusal> = {
-  readonly create: DeclaredOr<Create, WriteVerdict<FullRow>>;
-  readonly remove: DeclaredOr<
-    Remove,
-    [Refusal] extends [never] ? Deleted | Missing : DeleteVerdict
+/** Whether `Spec` declares a non-undefined value at `Key`. */
+type HasMethod<Spec, Key extends string> = Key extends keyof Spec
+  ? NonNullable<Spec[Key]> extends never
+    ? false
+    : true
+  : false;
+
+/** The write commands a spec declares, unwrapped from a record-facts builder. */
+type SpecWrites<Spec> = Spec extends {
+  readonly write: (...args: never[]) => infer Built;
+}
+  ? Built
+  : Spec extends { readonly write: infer Direct }
+    ? Direct
+    : never;
+
+/** The answer one declared write command gives, or `Fallback` when absent. */
+type CommandAnswer<
+  Writes,
+  Key extends string,
+  Limit,
+  Fallback extends Limit,
+> = [Writes] extends [never]
+  ? Fallback
+  : Writes extends {
+        readonly [K in Key]: (
+          ...args: never[]
+        ) => Promise<infer Answer extends Limit>;
+      }
+    ? Answer
+    : Fallback;
+
+/** The answers a record gives, derived from its declared spec. */
+export type AnswersOf<Shape extends RecordShape, Spec> = {
+  readonly create: CommandAnswer<
+    SpecWrites<Spec>,
+    "create",
+    WriteVerdict<FullRowOf<Shape>>,
+    WriteVerdict<FullRowOf<Shape>>
   >;
-  readonly update: DeclaredOr<Update, WriteVerdict<FullRow>>;
+  readonly remove: CommandAnswer<
+    SpecWrites<Spec>,
+    "remove",
+    DeleteVerdict,
+    HasMethod<Spec, "deleteRefusal"> extends true
+      ? DeleteVerdict
+      : HasMethod<Spec, "deleteRow"> extends true
+        ? DeleteVerdict
+        : Deleted | Missing
+  >;
+  readonly update: CommandAnswer<
+    SpecWrites<Spec>,
+    "update",
+    WriteVerdict<FullRowOf<Shape>>,
+    WriteVerdict<FullRowOf<Shape>>
+  >;
 };
 
 /** A per-call extra step for a write that carries side data (the listing's
  * group and option edges). `prepare` runs before the row statement and can
  * refuse the whole write. `persist` runs in the row's transaction, before the
  * record's own `afterWrite`. */
-export type WritePlan<Prepared, State = never> = {
+export type WritePlan<
+  Prepared,
+  State = never,
+  Input = unknown,
+  FullRow = unknown,
+> = {
   /** A guard for this call, run inside the transaction before the row
    * statement. Overrides the record's `checkTx` when present. */
   checkTx?: (tx: TxScope, id: number) => Promise<string | null>;
-  prepare?: (
-    input: unknown,
-    existing: unknown,
-  ) => Promise<PreparedResult<Prepared>>;
+  prepare?: (input: Input, existing: FullRow | null) => AsyncResult<Prepared>;
   persist?: PersistStep<Prepared, State>;
 };
 
@@ -185,87 +260,6 @@ export type InputValidator<Input> = (
   input: Input,
   id?: number,
 ) => Promise<string | null>;
-
-/** The stored shapes one record declaration names. A record that omits a
- * read shape reads its write row. */
-export type RecordShape = {
-  row: { id: number };
-  input: unknown;
-  fullRow?: { id: number };
-  listRow?: unknown;
-  state?: unknown;
-};
-
-/** Build the shape of one record from its row, input, and optional read and
- * state shapes. */
-export type RecordShapeOf<
-  Row extends { id: number },
-  Input,
-  FullRow extends Row = Row,
-  State = never,
-  ListRow = FullRow,
-> = {
-  row: Row;
-  input: Input;
-  fullRow: FullRow;
-  listRow: ListRow;
-  state: State;
-};
-
-declare const declaredRecordShape: unique symbol;
-
-/** Retains the declared shape for type inference. It has no runtime field. */
-export interface RecordShapeSource<Shape extends RecordShape> {
-  readonly [declaredRecordShape]?: Shape;
-}
-
-export type RowOf<Shape extends RecordShape> = Shape["row"];
-export type InputOf<Shape extends RecordShape> = Shape["input"];
-export type FullRowOf<Shape extends RecordShape> = Shape extends {
-  fullRow: infer FullRow extends { id: number };
-}
-  ? FullRow
-  : RowOf<Shape>;
-export type ListRowOf<Shape extends RecordShape> = Shape extends {
-  listRow: infer ListRow;
-}
-  ? ListRow
-  : FullRowOf<Shape>;
-export type StateOf<Shape extends RecordShape> = Shape extends {
-  state: infer State;
-}
-  ? State
-  : never;
-
-/** The keys of two rows that both hold. */
-type SharedKeys<A, B> = keyof A & keyof B;
-
-/** Whether two rows give each key that they share the same type. */
-type Agree<A, B> = [Pick<A, SharedKeys<A, B>>] extends [
-  Pick<B, SharedKeys<A, B>>,
-]
-  ? [Pick<B, SharedKeys<A, B>>] extends [Pick<A, SharedKeys<A, B>>]
-    ? true
-    : false
-  : false;
-
-/** The keys that a value of `T` must hold. */
-type RequiredKeys<T> = {
-  [Key in keyof T]-?: Record<never, never> extends Pick<T, Key> ? never : Key;
-}[keyof T];
-
-/** The tables that a generated write of this record can change. The decoded
- * row of such a table agrees with the row of the record on each shared
- * column. The row of the record holds each column that a new row must give.
- * A record's row can hold values that its reads add, and leave out columns
- * that the table fills. */
-export type RecordTableOf<Shape extends RecordShape> = {
-  [Name in TableWithId]: Agree<DecodedRowOf<Name>, RowOf<Shape>> extends true
-    ? RequiredKeys<NewRowOf<Name>> extends keyof RowOf<Shape>
-      ? Name
-      : never
-    : never;
-}[TableWithId];
 
 /** The one write rule. `input` is what the caller sent, already converted to
  * the record's input shape at the door. `stored` is the stored row on update
@@ -278,27 +272,6 @@ export type RecordRule<Input, Row> = (
 
 /** One ordered collection's create-time append. */
 export type RecordOrder = Pick<OrderedCollection<"id", undefined>, "append">;
-
-/** The route facts a record serves its audience from. */
-export type RecordSurface = {
-  /** The delete page, when it differs from the collection path with
-   * `/:id/delete`. */
-  readonly deleteDestination?: AdminDestinationId;
-  /** The record's own page. A record without one has no Edit tab. */
-  readonly detail?: AdminDestinationId;
-  /** The page route whose declaration gives the record its audience. */
-  readonly list: AdminDestinationId;
-};
-
-/** The route facts of a record: the ids its area declares, or the ids a
- * record outside a record area names itself. */
-export const recordSurfaceOf = (
-  surface: RecordAreaId | RecordSurface,
-): RecordSurface => {
-  if (typeof surface !== "string") return surface;
-  const ids = recordAreaIds(surface);
-  return { deleteDestination: ids.remove, detail: ids.detail, list: ids.list };
-};
 
 /** The fields of a record: its own list, or the list its API entry writes.
  *  Null means the record declares no field list, which a record with its own
@@ -343,6 +316,9 @@ export interface RecordSpec<
   /** A refusal the JSON delete answers beyond the confirmation check. The
    * page can declare its own pre-render guard. */
   readonly deleteRefusal?: DeleteRefusal;
+  /** A refusable delete for a table record whose guard and log belong inside
+   * its own transaction. */
+  readonly deleteRow?: TableRemoveCommand<FullRowOf<Shape>>;
   /** The declared fields, when the API entry declares none. A generated
    * create starts from their defaults for the fields that its input leaves
    * out. Both doors refuse a text past the cap of its field, before the rule
@@ -437,10 +413,11 @@ export interface AdminRecord<
   /** The words the activity log uses: the declared name, else the label of
    * the API entry. */
   readonly activityName: string;
-  readonly create: PlannedCommand<
-    [input: InputOf<Shape>],
+  readonly create: WriteCommand<
+    InputOf<Shape>,
     Answers["create"],
-    StateOf<Shape>
+    StateOf<Shape>,
+    FullRowOf<Shape>
   >;
   readonly getAll: GetAllCommand<ListRowOf<Shape>>;
   readonly load: LoadCommand<FullRowOf<Shape>>;
@@ -450,47 +427,10 @@ export interface AdminRecord<
   readonly nameField: NameField;
   readonly remove: DeleteCommand<Answers["remove"]>;
   readonly rule: RecordRule<InputOf<Shape>, RowOf<Shape>>;
-  readonly update: PlannedCommand<
-    [id: number, input: InputOf<Shape>],
+  readonly update: UpdateCommand<
+    InputOf<Shape>,
     Answers["update"],
-    StateOf<Shape>
+    StateOf<Shape>,
+    FullRowOf<Shape>
   >;
 }
-
-/** The JSON audience the page route for one destination declares. The surface
- * table is the only place a role is written down, so neither door can name a
- * policy of its own. */
-export const jsonAudienceFor = (
-  id: AdminDestinationId,
-): readonly AdminLevel[] => adminDestination(id).audience;
-
-/** The delete page's destination: the declared override, else the collection
- * path with `/:id/delete`. */
-export const deleteDestinationFor = (
-  spec: RecordSurface,
-): AdminDestinationId => {
-  if (spec.deleteDestination) return spec.deleteDestination;
-  return adminDestinationAt(`${adminDestination(spec.list).pattern}/:id/delete`)
-    .id as AdminDestinationId;
-};
-
-/** The delete route's audience, for the JSON delete policy. */
-export const deleteAudienceFor = (spec: RecordSurface): readonly AdminLevel[] =>
-  jsonAudienceFor(deleteDestinationFor(spec));
-
-/** The record page and the delete page of a record that a record area
- * declares. A record outside a record area has no such page. */
-export const recordPageIds = (
-  record: RecordSurface,
-): {
-  deleteDestination: AdminDestinationId;
-  destination: AdminDestinationId;
-} => {
-  if (record.detail === undefined || record.deleteDestination === undefined) {
-    throw new Error(`The record for ${record.list} declares no record page`);
-  }
-  return {
-    deleteDestination: record.deleteDestination,
-    destination: record.detail,
-  };
-};

@@ -6,7 +6,6 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
-import type { InputValidator } from "#shared/rest/record.ts";
 import {
   type AsyncResult,
   errorResult,
@@ -20,7 +19,6 @@ import {
   parseDateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import { requiredTrimmedText } from "#shared/validation/string.ts";
 
 /** JSON body for confirmed delete endpoints */
 export type DeleteBody = { confirm_identifier: string };
@@ -128,22 +126,18 @@ export const requireDateString = (
   key: string,
 ): Result<DateString> => readDateField(body, key, requiredDateAbsent(key));
 
-/** Read one entity text field for a write. A supplied non-string is refused
- *  with the field-named message instead of coerced into stored text. An
- *  update without a supplied value keeps the stored one, and the resolved
- *  value must be non-empty. */
-export const requireEntityField = <Field extends string>(
+/** Read one required text field from a JSON body: refuse a non-string with
+ *  the field-named message, and require non-empty trimmed text. */
+export const requireTextField = (
   body: Record<string, unknown>,
-  field: Field,
-  existing: string | null,
+  field: string,
 ): Result<string> => {
-  const supplied = optionalTextField(body, field, existing ?? "");
-  if (!supplied.ok) return supplied;
-  if (existing === null) {
-    const required = requireStrings(body, [field]);
-    return required.ok ? okResult(required.value[field]) : required;
+  const raw = body[field];
+  if (raw !== undefined && typeof raw !== "string") {
+    return errorResult(`${field} must be a string`);
   }
-  return requiredTrimmedText(supplied.value, `${field} cannot be empty`);
+  const value = requireString(body, field);
+  return value ? okResult(value) : errorResult(`${field} is required`);
 };
 
 /** Read one required text that a create or an update stores: the supplied
@@ -173,38 +167,6 @@ export const optionalDateString = (
 ): Result<DateString> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
 
-/** Read one optional field of a named type. An absent key keeps the stored
- *  value. A supplied value of another type is refused with the field-named
- *  message. */
-const optionalTypedField = <T>(
-  body: Record<string, unknown>,
-  field: string,
-  stored: T,
-  kind: string,
-  read: (raw: unknown) => T | undefined,
-): Result<T> => {
-  const raw = body[field];
-  if (raw === undefined) return okResult(stored);
-  const value = read(raw);
-  return value === undefined
-    ? errorResult(`${field} must be a ${kind}`)
-    : okResult(value);
-};
-
-/**
- * Read one optional text field from a JSON body. An absent key keeps the stored
- * value. A supplied value must be a string, and a non-string answers the
- * field-named message.
- */
-export const optionalTextField = (
-  body: Record<string, unknown>,
-  field: string,
-  stored: string,
-): Result<string> =>
-  optionalTypedField(body, field, stored, "string", (raw) =>
-    typeof raw === "string" ? raw : undefined,
-  );
-
 /** The shape the required-text readers share: the raw body in, one run with
  *  the cleaned text. */
 export type RequiredTextReader = (
@@ -216,12 +178,8 @@ export type RequiredTextReader = (
  * Read one child write's required `text` field, or answer the standard 400.
  * `run` receives the text.
  */
-export const withRequiredText: RequiredTextReader = (body, run) => {
-  const parsed = requireStrings(body, ["text"]);
-  return parsed.ok
-    ? run(parsed.value.text)
-    : Promise.resolve(apiErrorResponse(parsed.error));
-};
+export const withRequiredText: RequiredTextReader = (body, run) =>
+  answerParsed(requireStrings(body, ["text"]), ({ text }) => run(text));
 
 /**
  * Read a required JSON-array field. A non-array answers `label must be an
@@ -267,31 +225,6 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
     : errorResult(parsed.issues[0].message);
 };
 
-/** Result of parsing + validating: either the input or a pre-built error response */
-export type ValidatedInput<Input> =
-  | { ok: true; input: Input }
-  | { ok: false; response: Response };
-
-/**
- * Parse + validate a JSON body into a typed input, returning a ready-to-return
- * error response on failure.
- */
-export const parseAndValidate = async <Input>(
-  parsed: AsyncResult<Input>,
-  validate?: InputValidator<Input>,
-  id?: number,
-): Promise<ValidatedInput<Input>> => {
-  const result = await parsed;
-  if (!result.ok) {
-    return { ok: false, response: apiErrorResponse(result.error) };
-  }
-  if (validate) {
-    const error = await validate(result.value, id);
-    if (error) return { ok: false, response: apiErrorResponse(error) };
-  }
-  return { input: result.value, ok: true };
-};
-
 /**
  * Parse an optional slug field from a JSON body for update operations.
  * Returns the normalized slug and computed index, falling back to the existing slug.
@@ -320,9 +253,7 @@ export type EntityHandler<Row> = (
  * Calls withAuth, fetches the entity by ID, and passes it to the callback.
  * Returns 404 automatically if the entity doesn't exist. The policy is
  * required: every route declares the audience its matching admin page grants,
- * so no extra route can fall back to an undeclared one. A resource whose write
- * path answers the same not-found passes its builder, so one function owns the
- * message shape.
+ * so no extra route can fall back to an undeclared one.
  */
 export const withApiEntity = <Row>(
   request: Request,
@@ -331,12 +262,10 @@ export const withApiEntity = <Row>(
   notFoundLabel: string,
   handler: EntityHandler<Row>,
   policy: AuthPolicy<"json">,
-  notFound: () => Response = () =>
-    apiErrorResponse(`${notFoundLabel} not found`, 404),
 ): Promise<Response> =>
   withAuth(request, policy, async (session, body) => {
     const row = await lookup(id, session);
-    if (!row) return notFound();
+    if (!row) return apiErrorResponse(`${notFoundLabel} not found`, 404);
     return handler(row, session, body);
   });
 
@@ -363,7 +292,6 @@ export const apiEntityGate =
     lookup: (id: number) => Promise<Row | null>,
     notFoundLabel: string,
     policy: AuthPolicy<"json">,
-    notFound?: () => Response,
   ) =>
   (
     request: Request,
@@ -377,5 +305,4 @@ export const apiEntityGate =
       notFoundLabel,
       withSession(handler),
       policy,
-      notFound,
     );

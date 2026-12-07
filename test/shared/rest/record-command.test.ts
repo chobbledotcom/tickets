@@ -6,6 +6,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { TxScope } from "#db/client.ts";
+import { TransactionValidationError } from "#db/transaction-error.ts";
 import type {
   DeleteVerdict,
   RecordActor,
@@ -248,9 +249,9 @@ describe("the result writes of a record", () => {
   it("an update loads the row with the actor and hands it to the rule", async () => {
     const { facts, steps } = recordFacts();
 
-    expect(await writes(facts).update?.(1, { name: "Renamed" }, ACTOR)).toEqual(
-      { kind: "written", row: { id: 1, name: "Renamed" } },
-    );
+    expect(
+      await writes(facts).update?.(1, { name: "Renamed" }, undefined, ACTOR),
+    ).toEqual({ kind: "written", row: { id: 1, name: "Renamed" } });
     expect(steps.loads).toEqual([[1, ACTOR]]);
     expect(steps.stored).toEqual([{ id: 1, name: "Stored" }]);
     expect(steps.lines).toEqual(["'Renamed' updated"]);
@@ -362,5 +363,60 @@ describeWithEnv("the shared-transaction result writes", { db: true }, () => {
     });
     expect(writeTxs).toHaveLength(1);
     expect(steps.txs).toEqual(writeTxs);
+  });
+
+  it("a write plan prepares before writing and persists inside the transaction", async () => {
+    const { facts, steps } = recordFacts();
+    const commands = writesFor({
+      create: (input, tx) =>
+        Promise.resolve(
+          okResult({ id: 8, name: `${input.name}:${tx !== undefined}` }),
+        ),
+      transaction: "own",
+    })(facts);
+
+    expect(
+      await commands.create(
+        { name: "Refused" },
+        { prepare: () => Promise.resolve(errorResult("Plan says no")) },
+      ),
+    ).toEqual({ kind: "refused", message: "Plan says no" });
+    expect(steps.lines).toEqual([]);
+
+    expect(
+      await commands.create(
+        { name: "Planned" },
+        {
+          persist: async (tx, id, value) => {
+            await facts.log({ id, name: value }, "persisted", tx);
+          },
+          prepare: () => Promise.resolve(okResult("side")),
+        },
+      ),
+    ).toEqual({ kind: "written", row: { id: 8, name: "Planned:true" } });
+    expect(steps.lines).toEqual(["'side' persisted", "'Planned:true' created"]);
+  });
+
+  it("a transactional validation error in persist answers as a refusal and other errors rethrow", async () => {
+    const { facts, steps } = recordFacts();
+    const commands = writesFor({ transaction: "shared" })(facts);
+
+    expect(
+      await commands.create(
+        { name: "Conflict" },
+        {
+          persist: () =>
+            Promise.reject(new TransactionValidationError("Conflict lost")),
+        },
+      ),
+    ).toEqual({ kind: "refused", message: "Conflict lost" });
+    expect(steps.lines).toEqual([]);
+
+    await expect(
+      commands.create(
+        { name: "Boom" },
+        { persist: () => Promise.reject(new Error("Unexpected fault")) },
+      ),
+    ).rejects.toThrow("Unexpected fault");
   });
 });
