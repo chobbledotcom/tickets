@@ -17,6 +17,7 @@ import { categoryDescendantIds, categoryTree } from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import type { CategoryInput } from "#shared/records/category-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
@@ -58,22 +59,20 @@ const parentOptionsFor = (
 /** Read the submitted parent. Blank means the top level. */
 const parentIdOf = (form: FormParams): number | null => {
   const raw = form.getString("parentCategoryId");
-  if (raw === "") return null;
-  const id = parsePositiveInt(raw);
-  if (id === null) {
-    throw new Error("The category parent box holds no category id");
-  }
-  return id;
+  return raw === ""
+    ? null
+    : requireValue(
+        parsePositiveInt(raw),
+        "The category parent box holds no category id",
+      );
 };
 
 /** Read the submitted order. The form check refused a blank or negative box. */
-const sortOrderOf = (form: FormParams): number => {
-  const order = parseSignedInt(form.getString("sortOrder"));
-  if (order === null || order < 0) {
-    throw new Error("The category order box holds no whole number");
-  }
-  return order;
-};
+const sortOrderOf = (form: FormParams): number =>
+  requireValue(
+    parseSignedInt(form.getString("sortOrder")),
+    "The category order box holds no whole number",
+  );
 
 /** Check the page controls before the record's own rule runs. */
 const validateExtraFields = (form: FormParams): string | null => {

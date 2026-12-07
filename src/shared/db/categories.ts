@@ -96,40 +96,30 @@ export const getCategoryAssignmentsForListing = async (
     sortOrder: link.sortOrder,
   }));
 
-/** The ordered listing links of several categories, keyed by category id.
- *  Every asked-for category comes back, even with no links. */
+/** The ordered listing links of one category. */
 export const getCategoryListingRows = async (
-  categoryIds: readonly number[],
-): Promise<Map<number, CategoryListingLink[]>> => {
-  const ids = [...new Set(categoryIds)];
-  const rows =
-    ids.length === 0
-      ? []
-      : await readRows(
-          from(tables.category_listings)
-            .where({ categoryId: ids })
-            .sortedBy("categoryId", "sortOrder", "listingId")
-            .pick("categoryId", "listingId", "sortOrder"),
-        );
-  const grouped = Map.groupBy(
-    rows.map((row: CategoryListingLink) => ({
-      categoryId: row.categoryId,
-      listingId: row.listingId,
-      sortOrder: row.sortOrder,
-    })),
-    (row) => row.categoryId,
-  );
-  return new Map(ids.map((id) => [id, grouped.get(id) ?? []]));
-};
+  categoryId: number,
+): Promise<CategoryListingLink[]> =>
+  (
+    await readRows(
+      from(tables.category_listings)
+        .where({ categoryId })
+        .sortedBy("sortOrder", "listingId")
+        .pick("categoryId", "listingId", "sortOrder"),
+    )
+  ).map((row) => ({
+    categoryId: row.categoryId,
+    listingId: row.listingId,
+    sortOrder: row.sortOrder,
+  }));
 
 /** Replace one listing's category links with this ordered set. Runs inside the
- *  listing write's transaction. `undefined` leaves the links untouched. */
+ *  listing write's transaction. */
 export const setListingCategoriesTx = async (
   tx: TxScope,
   listingId: number,
-  assignments: readonly ListingCategoryAssignment[] | undefined,
+  assignments: readonly ListingCategoryAssignment[],
 ): Promise<void> => {
-  if (assignments === undefined) return;
   const uniqueByCategory = new Map(
     assignments.map((assignment) => [assignment.categoryId, assignment]),
   );

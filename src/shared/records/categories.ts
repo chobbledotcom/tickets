@@ -53,31 +53,24 @@ const withParentId = async <Value>(
 /** The parent error from already-loaded links. */
 const parentErrorFromLinks = (
   links: ReadonlyMap<number, number | null>,
-  id: number,
+  id: number | undefined,
   input: CategoryInput,
 ): Promise<string | null> =>
-  withParentId(input, null, async (parentId) =>
-    links.has(parentId)
-      ? cycleErrorOrNull(links, id, parentId)
-      : t("error.category_parent_missing"),
-  );
+  withParentId(input, null, async (parentId) => {
+    if (!links.has(parentId)) {
+      return t("error.category_parent_missing");
+    }
+    return id === undefined ? null : cycleErrorOrNull(links, id, parentId);
+  });
 
 /** Why a category cannot take this parent, or null when it can. */
 const parentErrorOrNull = async (
   input: CategoryInput,
   id?: number,
-): Promise<string | null> => {
-  const parentId = input.parentCategoryId;
-  if (parentId === null) return null;
-  if (!(await getCategoryById(parentId))) {
-    return t("error.category_parent_missing");
-  }
-  if (id === undefined) return null;
-  return cycleErrorOrNull(await categoryParentLinks(), id, parentId);
-};
+): Promise<string | null> =>
+  parentErrorFromLinks(await categoryParentLinks(), id, input);
 
 const validateCategory: CategoryValidator = async (input, id) => {
-  if (input.sortOrder < 0) return t("error.category_order_invalid");
   if (await isCategorySlugTaken(input.slug, id)) {
     return t("error.slug_in_use_category");
   }

@@ -6,6 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   addListing,
   loggedInWithFeatures,
@@ -156,6 +157,11 @@ describeWithEnv("categories", { db: true }, () => {
     expect(saved.status).toBe(302);
     await assignListing(app, hidden.id, category.id, 4);
 
+    const editPage = await app.get(`/admin/listing/${listing.id}/edit`);
+    expect(editPage.html).toMatch(
+      new RegExp(`name="categoryIds"[^>]*value="${category.id}"`),
+    );
+
     const publicPage = await app.get(`/category/${category.slug}`);
     expect(publicPage.status).toBe(200);
     expect(publicPage.html).toContain("Blue Ticket");
@@ -199,6 +205,8 @@ describeWithEnv("categories", { db: true }, () => {
 
     const list = await app.get(CATEGORIES);
     expect(list.html).not.toContain("Shows");
+    const cleared = await app.submit(`/admin/listing/${listing.id}/edit`, {});
+    expect(cleared.status).toBe(302);
     const edit = await app.get(`/admin/listing/${listing.id}/edit`);
     expect(edit.html).toContain("Blue Ticket");
     expect(edit.html).not.toContain('name="categoryIds"');
@@ -237,5 +245,123 @@ describeWithEnv("categories", { db: true }, () => {
     expect(sitemap.status).toBe(200);
     expect(sitemap.html).not.toContain("/listings");
     expect(sitemap.html).toContain(`/category/${first.slug}`);
+  });
+
+  it("refuses parent and order values the create form cannot accept", async () => {
+    const { app } = await openShop();
+
+    const badParent = await app.submit(
+      NEW_CATEGORY,
+      {
+        name: "Bad parent",
+        parentCategoryId: "abc",
+        sortOrder: "0",
+      },
+      CATEGORIES,
+    );
+    expect((await app.get(badParent.location ?? "")).html).toContain(
+      "The parent category does not exist.",
+    );
+
+    const missingParent = await app.submit(
+      NEW_CATEGORY,
+      {
+        name: "Missing parent",
+        parentCategoryId: "999999",
+        sortOrder: "0",
+      },
+      CATEGORIES,
+    );
+    expect((await app.get(missingParent.location ?? "")).html).toContain(
+      "The parent category does not exist.",
+    );
+
+    const badOrder = await app.submit(
+      NEW_CATEGORY,
+      {
+        name: "Bad order",
+        parentCategoryId: "",
+        sortOrder: "-1",
+      },
+      CATEGORIES,
+    );
+    expect((await app.get(badOrder.location ?? "")).html).toContain(
+      "Order must be zero or more.",
+    );
+  });
+
+  it("refuses a slug another category already uses", async () => {
+    const { app } = await openShop();
+    const first = await topLevel(app, "First", 1);
+    const second = await topLevel(app, "Second", 2);
+
+    const refused = await app.submit(`${CATEGORIES}/${first.id}/edit`, {
+      description: "",
+      name: "First",
+      parentCategoryId: "",
+      slug: second.slug,
+      sortOrder: "1",
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.html).toContain(
+      "That slug is already in use by a category.",
+    );
+  });
+
+  it("serves a missing category with 404 and a category with no listings", async () => {
+    const app = await loggedInWithFeatures();
+    expect((await app.get("/category/not-there")).status).toBe(404);
+
+    const category = await makeCategory(app, {
+      description: "Live shows.",
+      name: "Shows",
+      parentCategoryId: "",
+      sortOrder: "1",
+    });
+    const page = await app.get(`/category/${category.slug}`);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain("Live shows.");
+  });
+
+  it("answers 404 for a category page while the feature is off", async () => {
+    const app = await loggedInWithFeatures();
+    await app.submit("/admin/features/categories", { enabled: "false" });
+
+    expect((await app.get("/category/not-there")).status).toBe(404);
+  });
+
+  it("refuses category values the listing form cannot accept", async () => {
+    const { api, app, category } = await shopWithCategory("Shows");
+    const listing = await addTicket(api, "Blue Ticket");
+    const edit = `/admin/listing/${listing.id}/edit`;
+
+    expect((await app.submit(edit, { categoryIds: "abc" })).status).toBe(400);
+    expect(
+      (
+        await app.submit(edit, {
+          [`categoryOrder${category.id}`]: "-1",
+          categoryIds: String(category.id),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.submit(edit, {
+          categoryIds: "999999",
+          categoryOrder999999: "0",
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it("refuses a category the listing form did not show while the feature is off", async () => {
+    const app = createApp(inProcess);
+    await app.logIn();
+    const api = await openApi(app);
+    const listing = await addTicket(api, "Blue Ticket");
+    const refused = await app.submit(`/admin/listing/${listing.id}/edit`, {
+      categoryIds: "1",
+    });
+    expect(refused.status).toBe(400);
   });
 });

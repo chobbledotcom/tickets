@@ -237,6 +237,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
       "availability",
       "built-sites",
       "capacity",
+      "categories",
       "csv",
       "date-picker",
       "deliveries",

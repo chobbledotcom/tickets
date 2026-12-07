@@ -30,12 +30,11 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [allCategories, linksByCategory, nav] = await Promise.all([
+    const [allCategories, links, nav] = await Promise.all([
       getAllCategories(),
-      getCategoryListingRows([category.id]),
+      getCategoryListingRows(category.id),
       publicNavProps(null),
     ]);
-    const links = linksByCategory.get(category.id) ?? [];
     const rows = compact(
       await getListingsWithCountsByIds(links.map((link) => link.listingId)),
     ).filter(isPublicListing);
