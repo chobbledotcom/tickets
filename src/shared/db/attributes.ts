@@ -29,7 +29,7 @@ import type { ListingOption } from "#db/listings/catalog.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
-import { readForIds, rowsForIds } from "#db/rows-for-ids.ts";
+import { rowsForIds } from "#db/rows-for-ids.ts";
 import { among } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -241,20 +241,15 @@ const selectableOptionIds =
 
 /** The submitted option ids, split by whether one kind of record can select
  * them. `selectable` keeps the submitted order and duplicates. `unselectable`
- * names each other id once. With `tx`, the read goes through the transaction
- * that writes the links. A delete or a scope change between the check and
- * the write can then never store a link that breaks the rule. */
+ * names each other id once. The read shares the transaction of the write, so
+ * a delete or a scope change cannot leave an invalid link. */
 export const splitOptionIds = async (
+  tx: TxScope,
   kind: AttributeTargetKind,
   submitted: readonly number[],
-  tx?: TxScope,
 ): Promise<{ selectable: number[]; unselectable: number[] }> => {
   const unique = [...new Set(submitted)];
-  const read = selectableOptionIds(kind);
-  const found =
-    tx === undefined
-      ? new Set(await readForIds(unique, () => queryIdColumn(read(unique))))
-      : await txIdSet(tx, unique, read);
+  const found = await txIdSet(tx, unique, selectableOptionIds(kind));
   return {
     selectable: submitted.filter((id) => found.has(id)),
     unselectable: unique.filter((id) => !found.has(id)),

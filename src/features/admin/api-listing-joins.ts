@@ -115,9 +115,9 @@ export const persistListingJoins = async (
     // between the request parse and this read cannot leave an orphan id
     // behind. The query is bounded to the submitted ids.
     const { unselectable } = await splitOptionIds(
+      tx,
       "listing",
       value.attributeOptionIds,
-      tx,
     );
     refuseTheWriteOn(
       unselectable.length === 0

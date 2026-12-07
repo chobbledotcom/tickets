@@ -24,6 +24,11 @@ import {
   pruneOldBackups,
 } from "#db/backup-storage.ts";
 import { execute, executeBatch } from "#db/client.ts";
+import {
+  LEGACY_LISTING_ATTRIBUTE_LINKS,
+  legacyListingLinkPairs,
+  restoreLegacyListingLinks,
+} from "#db/migrations/attribute-option-link-copy.ts";
 import { MIGRATION_IDS } from "#db/migrations/registry.ts";
 import {
   RESTORE_DEFERRED_INDEXES,
@@ -101,6 +106,10 @@ const RESTORE_CORE_TABLES = [
   "schema_migrations",
   "attendee_statuses",
 ] as const;
+const RESTORE_TABLE_NAMES = [
+  ...SCHEMA_TABLE_NAMES,
+  LEGACY_LISTING_ATTRIBUTE_LINKS,
+];
 
 type RestoreBatchState = {
   completed: SqlStatement[][];
@@ -284,18 +293,27 @@ interface InspectedSqlFile {
   table: string;
 }
 
-const insertTable = (statement: string, file: string): string => {
+const insertTableOrNull = (statement: string): string | null => {
   const match = /^INSERT\s+INTO\s+(?<table>"?[A-Za-z_]\w*"?)\s*\(/i.exec(
     statement,
   );
-  const table = match?.groups?.table;
-  if (table === undefined) {
+  return match?.groups?.table?.replaceAll('"', "") ?? null;
+};
+
+const insertTable = (statement: string, file: string): string => {
+  const table = insertTableOrNull(statement);
+  if (table === null) {
     throw new Error(
       `Backup file ${file} contains a statement that is not an INSERT`,
     );
   }
-  return table.replaceAll('"', "");
+  return table;
 };
+
+const restoreStatement = (statement: string): SqlStatement =>
+  insertTableOrNull(statement) === LEGACY_LISTING_ATTRIBUTE_LINKS
+    ? restoreLegacyListingLinks(sqlFromDump(legacyListingLinkPairs(statement)))
+    : sqlFromDump(statement);
 
 const inspectSqlFiles = ({ decoder, files }: OpenBackup): InspectedSqlFile[] =>
   Object.entries(files)
@@ -312,7 +330,7 @@ const inspectSqlFiles = ({ decoder, files }: OpenBackup): InspectedSqlFile[] =>
         );
       }
       const table = name.slice(0, -4);
-      if (SCHEMA_TABLE_NAMES.includes(table)) {
+      if (RESTORE_TABLE_NAMES.includes(table)) {
         const wrongTable = statements
           .map((statement) => insertTable(statement, name))
           .find((target) => target !== table);
@@ -330,7 +348,7 @@ const inspectOpenBackup = (backup: OpenBackup): BackupInspection => {
   const unsupported = sqlFiles
     .filter(
       ({ statementCount, table }) =>
-        statementCount > 0 && !SCHEMA_TABLE_NAMES.includes(table),
+        statementCount > 0 && !RESTORE_TABLE_NAMES.includes(table),
     )
     .map(({ table }) => table);
   if (unsupported.length > 0) {
@@ -399,6 +417,7 @@ export const restoreFromSql = async (
         "Update the site to that version or newer, then restore this backup.",
     );
   }
+  const replay = statements.map(restoreStatement);
 
   // Capture any failure and re-throw as PostResetError outside the catch to
   // avoid V8 coverage gaps on `throw` inside catch blocks for async functions.
@@ -432,7 +451,7 @@ export const restoreFromSql = async (
         (table) => sql`DELETE FROM ${sqlName(table)}`,
       ),
       ...(migrations.hasPending ? legacyColumnRestores(statements) : []),
-      ...statements.map(sqlFromDump),
+      ...replay,
     ];
     for (const batch of restoreBatches(restoreStatements)) {
       await executeBatch(batch);
@@ -468,7 +487,7 @@ export const restoreFromZip = async (
   const { decoder, files } = backup;
   // Iterate in SCHEMA order for FK safety.
   const allSql = compact(
-    SCHEMA_TABLE_NAMES.map((table) => files[`${table}.sql`]),
+    RESTORE_TABLE_NAMES.map((table) => files[`${table}.sql`]),
   ).map((content) => decoder.decode(content));
 
   // Every generated table file ends its statements with semicolons, so no

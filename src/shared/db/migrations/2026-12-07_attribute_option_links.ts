@@ -1,5 +1,9 @@
 import { executeBatch } from "#db/client.ts";
-import { sql } from "#db/sql.ts";
+import { sql, sqlName } from "#db/sql.ts";
+import {
+  copyLegacyListingLinks,
+  LEGACY_LISTING_ATTRIBUTE_LINKS,
+} from "./attribute-option-link-copy.ts";
 import { schemaMigration } from "./define.ts";
 
 /**
@@ -15,7 +19,7 @@ export default schemaMigration(
   "2026-12-07_attribute_option_links",
   "Give each attribute a scope, and move the options that listings selected from listing_attribute_options to attribute_option_links. Each attribute that exists keeps the listing scope. The new table holds no encrypted data.",
   {
-    absentTables: ["listing_attribute_options"],
+    absentTables: [LEGACY_LISTING_ATTRIBUTE_LINKS],
     columns: { attributes: ["scope"] },
     indexes: [
       "idx_attribute_option_links_option",
@@ -24,11 +28,10 @@ export default schemaMigration(
     newTables: ["attribute_option_links"],
   },
   async ({ tableExists }) => {
-    if (!(await tableExists("listing_attribute_options"))) return;
+    if (!(await tableExists(LEGACY_LISTING_ATTRIBUTE_LINKS))) return;
     await executeBatch([
-      sql`INSERT OR IGNORE INTO attribute_option_links (entity_type, entity_id, option_id)
-            SELECT 'listing', listing_id, option_id FROM listing_attribute_options`,
-      sql`DROP TABLE listing_attribute_options`,
+      copyLegacyListingLinks,
+      sql`DROP TABLE ${sqlName(LEGACY_LISTING_ATTRIBUTE_LINKS)}`,
     ]);
   },
 );

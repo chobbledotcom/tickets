@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import {
   ATTRIBUTES,
@@ -17,7 +18,11 @@ import {
   selectionOf,
 } from "#test/blackbox/attributes.ts";
 import { addedThrough } from "#test/blackbox/seed.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { stubResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 
 const LIST = "/admin/attributes";
 
@@ -56,6 +61,16 @@ describeWithEnv("attribute scope", { db: true }, () => {
   });
 
   describe("a listing", () => {
+    const openListingChoice = async () => {
+      const { api, app, forAll, show } = await openScopes();
+      expect(await boxOf(app, show, forAll)).toBe("empty");
+      const submit = () =>
+        app.submit(`/admin/listing/${show.id}/attributes`, {
+          optionIds: String(forAll.optionId),
+        });
+      return { api, forAll, show, submit };
+    };
+
     it("is offered attributes for listings and for everything, and no other", async () => {
       const shop = await openScopes();
       const { forAll, forListings, forLocations, forStock } = shop;
@@ -86,6 +101,34 @@ describeWithEnv("attribute scope", { db: true }, () => {
         "attribute_option_ids must name options that a listing can select",
       ]);
       expect(await selectionOf(api, show)).toEqual([forListings.optionId]);
+    });
+
+    it("does not save an option if the replica has not seen its new scope", async () => {
+      const { api, forAll, show, submit } = await openListingChoice();
+      expect(
+        (await changeAttribute(api, forAll, { scope: "stock" })).status,
+      ).toBe(200);
+
+      using _replica = aroundDbRead(
+        (statement) => statement.includes("attribute.scope IN"),
+        () => Promise.resolve(stubResultSet([{ id: forAll.optionId }])),
+      );
+      expect((await submit()).status).toBe(302);
+      expect(await selectionOf(api, show)).toEqual([]);
+    });
+
+    it("does not save or log options if the listing disappears before the write", async () => {
+      const { api, show, submit } = await openListingChoice();
+      const messages = await activityMessages();
+
+      using _delete = writeBeforeTransaction(
+        sql`DELETE FROM listings WHERE id = ${show.id}`,
+      );
+      expect((await submit()).status).toBe(404);
+      expect(await activityMessages()).toEqual(messages);
+      expect((await api.get(`/api/admin/listings/${show.id}`)).status).toBe(
+        404,
+      );
     });
   });
 

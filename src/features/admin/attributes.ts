@@ -325,10 +325,9 @@ const handleListingAttributesPost = createListingChoicePost({
   label: "Attributes",
   noun: "option",
   pattern: "/admin/listing/:id/attributes",
-  readIds: async (form, fieldName) =>
-    (await splitOptionIds("listing", await form.getNumberArray(fieldName)))
-      .selectable,
-  saveIds: listingAttributeOptions.setIds,
+  saveIds: listingAttributeOptions.setIdsTx,
+  selectIds: async (tx, ids) =>
+    (await splitOptionIds(tx, "listing", ids)).selectable,
   tab: "attributes",
 });
 

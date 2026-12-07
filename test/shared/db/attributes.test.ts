@@ -176,7 +176,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
   });
 
-  it("splits the submitted option ids by whether a listing can select them, with and without a transaction", async () => {
+  it("splits the submitted option ids by whether a listing can select them", async () => {
     const food = await createTestAttributeWithOptions("Food", [
       "Vegan",
       "Halal",
@@ -192,18 +192,17 @@ describeWithEnv("db > attributes", { db: true }, () => {
       unselectable: [123_456, volts],
     };
 
-    expect(await splitOptionIds("listing", submitted)).toEqual(split);
     expect(
-      await withTransaction((tx) => splitOptionIds("listing", submitted, tx)),
+      await withTransaction((tx) => splitOptionIds(tx, "listing", submitted)),
     ).toEqual(split);
-    expect(await splitOptionIds("stock_item", [volts, red, vegan!])).toEqual({
-      selectable: [volts, red],
-      unselectable: [vegan],
-    });
-    expect(await splitOptionIds("listing", [])).toEqual({
-      selectable: [],
-      unselectable: [],
-    });
+    expect(
+      await withTransaction((tx) =>
+        splitOptionIds(tx, "stock_item", [volts, red, vegan!]),
+      ),
+    ).toEqual({ selectable: [volts, red], unselectable: [vegan] });
+    expect(
+      await withTransaction((tx) => splitOptionIds(tx, "listing", [])),
+    ).toEqual({ selectable: [], unselectable: [] });
   });
 
   it("reports which listings use each option, in listing id order", async () => {

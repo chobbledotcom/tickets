@@ -2,7 +2,6 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -12,9 +11,7 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 
 /** Build the handler under test with a spy standing in for the id writer. */
-const makeHandler = (config?: {
-  readIds?: (form: FormParams, fieldName: string) => number[];
-}) => {
+const makeHandler = (selectIds?: (ids: number[]) => Promise<number[]>) => {
   const saved: { listingId: number; ids: number[] }[] = [];
   const handler = createListingChoicePost({
     feature: "questions",
@@ -22,8 +19,8 @@ const makeHandler = (config?: {
     label: "Widgets",
     noun: "widget",
     pattern: "/admin/listing/:id/questions",
-    ...(config?.readIds ? { readIds: config.readIds } : {}),
-    saveIds: (listingId, ids) => {
+    ...(selectIds ? { selectIds: (_tx, ids) => selectIds(ids) } : {}),
+    saveIds: (_tx, listingId, ids) => {
       saved.push({ ids, listingId });
       return Promise.resolve();
     },
@@ -64,39 +61,22 @@ describeWithEnv("admin listing choice post", { db: true }, () => {
     ]);
   });
 
-  it("logs a single choice in the singular", async () => {
-    await enableFeature("questions");
-    const listing = await createTestListing({ name: "Solo" });
-    const { handler } = makeHandler();
-
-    const response = await postChoices(handler, listing.id, {
-      choice_ids: "9",
-    });
-
-    response.body?.cancel();
-    assertArrayIncludes(await activityMessages(), [
-      "Widgets updated for 'Solo' (1 widget)",
-    ]);
-  });
-
-  it("hands a custom id reader the configured field name", async () => {
+  it("saves only allowed choices and logs the singular count", async () => {
     await enableFeature("questions");
     const listing = await createTestListing({ name: "Custom" });
-    const seen: string[] = [];
-    const { handler, saved } = makeHandler({
-      readIds: (form, fieldName) => {
-        seen.push(fieldName);
-        return form.getNumberArray(fieldName);
-      },
-    });
+    const { handler, saved } = makeHandler((ids) =>
+      Promise.resolve(ids.filter((id) => id > 3)),
+    );
 
     const response = await postChoices(handler, listing.id, {
-      choice_ids: "3",
+      choice_ids: ["3", "7"],
     });
 
     response.body?.cancel();
-    expect(seen).toEqual(["choice_ids"]);
-    expect(saved).toEqual([{ ids: [3], listingId: listing.id }]);
+    expect(saved).toEqual([{ ids: [7], listingId: listing.id }]);
+    assertArrayIncludes(await activityMessages(), [
+      "Widgets updated for 'Custom' (1 widget)",
+    ]);
   });
 
   it("is not found while the feature is off", async () => {
