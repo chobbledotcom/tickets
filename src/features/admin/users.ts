@@ -347,6 +347,8 @@ const pages = recordPages(userRecord, {
 export const adminHandlers = defineAdminRoutes({
   ...pages,
   ...entityTabRoutes(adminPattern("user"), userPage),
+  "GET /admin/users/:id/agents": (request, { id }) =>
+    userPage.renderTab(request, id, "agents"),
   "POST /admin/users": handleUsersPost,
   "POST /admin/users/:id/agents": handleUserAgentsPost,
 });
