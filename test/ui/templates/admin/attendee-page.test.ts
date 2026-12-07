@@ -71,7 +71,6 @@ describe("attendee page blocks", () => {
           },
           phone: null,
         },
-        isOwner: false,
         previousBookings: [],
       }),
     );

@@ -24,6 +24,7 @@ import {
   type ContactRecordsByChannel,
   type PreviousBooking,
   PreviousBookingsPanel,
+  SendEmailAction,
 } from "#templates/admin/attendee-page.tsx";
 import {
   PaymentDetails,
@@ -41,7 +42,6 @@ import type { Attendee } from "#types";
 
 export interface AttendeeOverviewProps {
   readonly activity: ActivityLogEntry[];
-  readonly activityTabHref: string;
   readonly atBooking: readonly BookedAnswer[];
   readonly attendee: Attendee;
   readonly bookings: AttendeeBooking[];
@@ -115,7 +115,6 @@ const paymentStat = (attendee: Attendee, isOwner: boolean): StatItem => {
 /** The Attendee Overview record sheet. */
 export const AttendeeOverviewRecordSheet = ({
   activity,
-  activityTabHref,
   atBooking,
   attendee,
   bookings,
@@ -136,6 +135,7 @@ export const AttendeeOverviewRecordSheet = ({
           </a>
         )}
       </div>
+      <SendEmailAction attendee={attendee} isOwner={isOwner} />
       <StatStrip
         items={[ticketsStat(bookings), paymentStat(attendee, isOwner)]}
       />
@@ -168,12 +168,11 @@ export const AttendeeOverviewRecordSheet = ({
       <ContactHistory
         attendee={attendee}
         contactRecords={contactRecords}
-        isOwner={isOwner}
         previousBookings={previousBookings}
       />
       <PreviousBookingsPanel bookings={previousBookings} />
       <Panel
-        action={<a href={activityTabHref}>{t("entity.view_all_activity")}</a>}
+        className="attendee-activity"
         flush={activity.length > 0}
         title={t("attendee_detail.recent_activity")}
       >

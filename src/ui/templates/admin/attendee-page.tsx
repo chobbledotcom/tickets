@@ -253,23 +253,19 @@ export const PreviousBookingsPanel = ({
     </Panel>
   );
 
-/** Render contact history: summary counts, per-channel outreach detail + notes,
- * and the owner-only "Send an email" button. */
-export const ContactHistory = ({
+/** The owner action that opens the bulk-email composer for this attendee. */
+export const SendEmailAction = ({
   attendee,
-  contactRecords,
-  previousBookings,
   isOwner,
 }: {
   attendee: Attendee;
-  contactRecords: ContactRecordsByChannel;
-  previousBookings: PreviousBooking[];
   isOwner: boolean;
-}): JSX.Element => {
+}): JSX.Element | null => {
+  if (!isOwner) return null;
   const hasEmail = Boolean(attendee.email);
-  const footer = isOwner ? (
+  return (
     <MaybeButtonLink
-      class="btn"
+      class="btn attendee-record-email"
       disabled={!hasEmail}
       href={`/admin/emails${targetQuery({
         kind: "attendee",
@@ -281,51 +277,60 @@ export const ContactHistory = ({
     >
       {t("attendee_form.send_email_to_attendee")}
     </MaybeButtonLink>
-  ) : undefined;
-
-  return (
-    <Panel footer={footer} title={t("attendee_form.contact_history")}>
-      <KeyValueList
-        items={[
-          {
-            label: t("attendee_form.previous_bookings_shown"),
-            value: previousBookings.length,
-          },
-          contactRecords.email
-            ? {
-                label: t("attendee_form.total_email_messages"),
-                value: contactRecords.email.record.contactCount,
-              }
-            : null,
-          contactRecords.phone
-            ? {
-                label: t("attendee_form.total_phone_messages"),
-                value: contactRecords.phone.record.contactCount,
-              }
-            : null,
-        ]}
-      />
-      {!contactRecords.email && (
-        <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
-      )}
-      {!contactRecords.phone && (
-        <p class="muted small">{t("attendee_form.no_phone_on_file")}</p>
-      )}
-      {contactRecords.email && (
-        <ContactRecordSection
-          channel={contactRecords.email}
-          label={t("attendee_form.stats_for", { value: attendee.email })}
-        />
-      )}
-      {contactRecords.phone && (
-        <ContactRecordSection
-          channel={contactRecords.phone}
-          label={t("attendee_form.stats_for", { value: attendee.phone })}
-        />
-      )}
-    </Panel>
   );
 };
+
+/** Render contact history: summary counts and per-channel outreach detail. */
+export const ContactHistory = ({
+  attendee,
+  contactRecords,
+  previousBookings,
+}: {
+  attendee: Attendee;
+  contactRecords: ContactRecordsByChannel;
+  previousBookings: PreviousBooking[];
+}): JSX.Element => (
+  <Panel title={t("attendee_form.contact_history")}>
+    <KeyValueList
+      items={[
+        {
+          label: t("attendee_form.previous_bookings_shown"),
+          value: previousBookings.length,
+        },
+        contactRecords.email
+          ? {
+              label: t("attendee_form.total_email_messages"),
+              value: contactRecords.email.record.contactCount,
+            }
+          : null,
+        contactRecords.phone
+          ? {
+              label: t("attendee_form.total_phone_messages"),
+              value: contactRecords.phone.record.contactCount,
+            }
+          : null,
+      ]}
+    />
+    {!contactRecords.email && (
+      <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
+    )}
+    {!contactRecords.phone && (
+      <p class="muted small">{t("attendee_form.no_phone_on_file")}</p>
+    )}
+    {contactRecords.email && (
+      <ContactRecordSection
+        channel={contactRecords.email}
+        label={t("attendee_form.stats_for", { value: attendee.email })}
+      />
+    )}
+    {contactRecords.phone && (
+      <ContactRecordSection
+        channel={contactRecords.phone}
+        label={t("attendee_form.stats_for", { value: attendee.phone })}
+      />
+    )}
+  </Panel>
+);
 
 /**
  * The always-visible banner above the tab strip: the attendee's status (only

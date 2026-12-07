@@ -258,7 +258,6 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
     );
     return AttendeeOverviewRecordSheet({
       activity: data.activity,
-      activityTabHref: ctx.tabHref("activity"),
       atBooking: data.atBooking,
       attendee: entity.attendee,
       bookings,

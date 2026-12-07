@@ -329,6 +329,38 @@
   padding: 0.75rem 0 0;
 }
 
+.attendee-record-email {
+  display: block;
+  text-align: center;
+}
+
+.attendee-activity table {
+  border: 0;
+}
+
+.attendee-activity table thead {
+  display: none;
+}
+
+.attendee-activity table tbody tr {
+  background: transparent;
+}
+
+.attendee-activity table tbody td {
+  border-bottom: 1px solid var(--color-bg-secondary);
+  padding: 0.6rem 1rem;
+}
+
+.attendee-activity table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.attendee-activity table tbody td:first-child {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  width: 1%;
+}
+
 .attendee-record-document .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-bg-secondary);
@@ -391,6 +423,10 @@
 
   .attendee-record-rail .panel-header,
   .attendee-record-document .panel-header {
+    background: transparent;
+  }
+
+  .attendee-activity table tbody tr {
     background: transparent;
   }
 
