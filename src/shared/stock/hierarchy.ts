@@ -6,6 +6,10 @@
 import { requiredMapValue } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
+  type StockLocationStatus,
+  stockLocationNode,
+} from "#shared/stock/machines.ts";
+import {
   STOCK_LOCATION_RANK,
   type StockLocationKind,
 } from "#shared/stock/primitives.ts";
@@ -16,6 +20,7 @@ export type TreeLocation = {
   readonly kind: StockLocationKind;
   readonly parentId: number | null;
   readonly path: string;
+  readonly status: StockLocationStatus;
 };
 
 /** Where a write wants a location to sit. `parentPath` is blank for a
@@ -30,6 +35,7 @@ export type WantedPlace = {
 export type PlacementError =
   | "child_rank"
   | "code_invalid"
+  | "parent_closed"
   | "parent_inside"
   | "parent_missing"
   | "parent_rank";
@@ -108,6 +114,7 @@ const parentRefusalOrNull = (
   ) {
     return "parent_inside";
   }
+  if (stockLocationNode(parent.status).requiresEmpty) return "parent_closed";
   return STOCK_LOCATION_RANK[parent.kind] < STOCK_LOCATION_RANK[kind]
     ? null
     : "parent_rank";
@@ -144,8 +151,9 @@ const movedBelow = (
 
 /** The place of a new location (`id` null) or of a stored one. The tree
  *  refuses a code that holds the separator and a parent that does not exist.
- *  It refuses a parent that is the location or sits inside it. It refuses a
- *  kind that breaks the rank order above or below. */
+ *  It refuses a parent that is the location, sits inside it, or takes no
+ *  more locations. It refuses a kind that breaks the rank order above or
+ *  below. */
 export const placeLocation = (
   rows: readonly TreeLocation[],
   id: number | null,

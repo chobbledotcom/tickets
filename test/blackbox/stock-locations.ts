@@ -154,3 +154,10 @@ export const answersOf = <Case extends NonNullable<unknown>>(
   send: (one: Case) => Promise<Answer>,
 ): Promise<[number, string | null][]> =>
   inTurn(cases, async (one) => refusalOf(await send(one)));
+
+/** Fire one event of the status machine on one location. */
+export const moveLocation = (
+  api: Api,
+  id: number,
+  event: string,
+): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event });

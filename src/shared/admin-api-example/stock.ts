@@ -4,14 +4,17 @@
  */
 
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { StockLocationTransitionBodySchema } from "#shared/admin-api-stock.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import {
   type DocsView,
   type EndpointDoc,
+  json,
   recordDocsFor,
   shownFor,
 } from "./endpoint-doc.ts";
+import { schemaRows } from "./field-docs.ts";
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];
 
@@ -41,9 +44,8 @@ const EXAMPLE = {
 /** The documented stock location routes, while the warehouse feature is
  *  on. An update sends the revision that the caller read. */
 export const stockLocationDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(
-    ADMIN_API_RESOURCES["stock-locations"],
-    recordDocsFor(view.access)("stock-locations", "a location", {
+  shownFor(view)(ADMIN_API_RESOURCES["stock-locations"], [
+    ...recordDocsFor(view.access)("stock-locations", "a location", {
       createBody: CREATE_BODY,
       deleteBody: { confirm_identifier: "Rack 3" } satisfies DeleteBody,
       example: EXAMPLE,
@@ -52,4 +54,16 @@ export const stockLocationDocs = (view: DocsView): EndpointDoc[] =>
         revision: 1,
       } satisfies ApiBody<Entry["updateBodySchema"]>,
     }),
-  );
+    {
+      description: "Move a location to another status",
+      fields: schemaRows(StockLocationTransitionBodySchema),
+      method: "POST",
+      path: `/api/admin/stock-locations/${ADMIN_API_RESOURCES["stock-locations"].custom.transition.subpath}`,
+      request: json({
+        event: "mark_full",
+      } satisfies ApiBody<typeof StockLocationTransitionBodySchema>),
+      response: json({
+        location: { ...EXAMPLE, revision: 2, status: "full" },
+      }),
+    },
+  ]);

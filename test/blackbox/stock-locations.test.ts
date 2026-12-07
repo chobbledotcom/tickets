@@ -27,6 +27,7 @@ import {
   LIST,
   listed,
   listedPaths,
+  moveLocation,
   type Wanted,
   warehouseOwner,
   warehouseWith,
@@ -57,10 +58,10 @@ const BIN_LIMITS = {
 const VAN_LIMITS = { maxVolumeCm3: "2500000" };
 
 const LIST_ROWS = [
-  ["VAN", "VAN", "Vehicle", "—", "2.5 m³"],
-  ["WH1", "WH1", "Site", "—", "—"],
-  ["— A", "A", "Zone", "—", "—"],
-  ["— — B1", "Small parts", "Bin", "5 kg", "6 L"],
+  ["VAN", "VAN", "Vehicle", "In use", "—", "2.5 m³"],
+  ["WH1", "WH1", "Site", "In use", "—", "—"],
+  ["— A", "A", "Zone", "In use", "—", "—"],
+  ["— — B1", "Small parts", "Bin", "In use", "5 kg", "6 L"],
 ];
 
 /** The boxes of the bin's page, and what each one holds. */
@@ -268,6 +269,7 @@ describeWithEnv("stock locations", { db: true }, () => {
     it("a wrong name deletes nothing, and the right name deletes the location", async () => {
       const { api, app, rows } = await warehouseWith([["bin", "B1"]]);
       const { id } = rows[0]!;
+      await moveLocation(api, id, "retire");
       const wrong = await followed(app, await remove(app, id, "B2"));
       const kept = (await listed(api)).length;
       const sent = await remove(app, id, "B1");
@@ -280,13 +282,13 @@ describeWithEnv("stock locations", { db: true }, () => {
       expect((await app.get(`${LIST}/${id}/delete`)).status).toBe(404);
     });
 
-    it("a location that holds another location stays", async () => {
+    it("a location that is not retired stays", async () => {
       const { api, app, rows } = await warehouseWith(TREE);
       const refused = await followed(
         app,
-        await remove(app, rows[0]!.id, "WH1"),
+        await remove(app, rows[3]!.id, "VAN"),
       );
-      expect(errorOn(refused)).toBe(t("stock.location.error.not_empty"));
+      expect(errorOn(refused)).toBe(t("stock.location.error.not_retired"));
       expect(await listed(api)).toHaveLength(TREE.length);
     });
   });

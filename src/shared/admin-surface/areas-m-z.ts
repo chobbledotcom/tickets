@@ -196,6 +196,7 @@ export const AREAS_M_Z = {
     audience: STAFF_ADMIN_LEVELS,
     basePath: "/admin/stock/locations",
     deleteAudience: OWNER_AUDIENCE,
+    extraWrites: { stockLocationStatus: "/admin/stock/locations/:id/status" },
     name: "stockLocations",
     saveToRecord: true,
     singular: "stockLocation",

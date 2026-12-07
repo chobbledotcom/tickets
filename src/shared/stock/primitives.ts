@@ -37,15 +37,3 @@ export const STOCK_LOCATION_RANK: Readonly<Record<StockLocationKind, number>> =
     vehicle: 1,
     zone: 1,
   };
-
-/** The words that the `status` column of a location can hold. */
-export const StockLocationStatusSchema = v.picklist([
-  "active",
-  "full",
-  "quarantine",
-  "maintenance",
-  "retired",
-]);
-export type StockLocationStatus = v.InferOutput<
-  typeof StockLocationStatusSchema
->;

@@ -12,10 +12,12 @@ import {
   inTurn,
   listed,
   listedPaths,
+  moveLocation,
   openWarehouse,
   PATH,
   raced,
   refusal,
+  refusalOf,
   removeLocation,
   savedRow,
   type Wanted,
@@ -333,6 +335,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
     it("deletes a location only when the confirmation names it, and frees its code", async () => {
       const { api } = await openWarehouse();
       const bin = await addLocation(api, ["bin", "B1"], { name: "Loose" });
+      await moveLocation(api, bin.id, "retire");
       const statuses = await inTurn(["B1", "Loose", "Loose"], async (name) => [
         (await removeLocation(api, bin.id, name)).status,
         (await listed(api)).length,
@@ -345,13 +348,11 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       expect((await addLocation(api, ["bin", "b1"])).path).toBe("B1");
     });
 
-    it("keeps a location that still holds another location", async () => {
-      const { api, rows } = await warehouseWith(TREE.slice(0, 2));
-      const answers = await answersOf([0, 1, 0], (at) =>
-        removeLocation(api, rows[at]!.id, rows[at]!.name),
-      );
-      expect(answers).toEqual([refusal("not_empty"), [200, null], [200, null]]);
-      expect(await listed(api)).toEqual([]);
+    it("keeps a location that is not retired", async () => {
+      const { api, rows } = await warehouseWith([["bin", "B1"]]);
+      const answer = await removeLocation(api, rows[0]!.id, "B1");
+      expect(refusalOf(answer)).toEqual(refusal("not_retired"));
+      expect(await listedPaths(api)).toEqual([["B1", 1]]);
     });
   });
 });

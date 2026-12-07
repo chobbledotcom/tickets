@@ -1,0 +1,127 @@
+/** The stock location machine (the mirror and the graph tests): each event lands where the table of moves
+ *  says, each absent cell refuses, and the graph of the moves holds. */
+
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
+import {
+  STOCK_LOCATION_EVENTS,
+  STOCK_LOCATION_MOVES,
+  STOCK_LOCATION_NODES,
+  type StockLocationState,
+  stockLocationEventsFrom,
+  stockLocationMoveTo,
+  stockLocationNode,
+} from "#shared/stock/machines.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { machineGraph } from "#test-utils/machine-graph.ts";
+import {
+  registerConformanceSweep,
+  registerTableChecks,
+} from "#test-utils/machine-spec.ts";
+
+/* jscpd:ignore-start -- static data, not code */
+/** Each status with the events that its page offers, in button order. */
+const BUTTONS = {
+  active: ["mark_full", "quarantine", "start_maintenance", "retire"],
+  full: ["reopen", "quarantine", "start_maintenance"],
+  maintenance: ["reopen", "quarantine", "retire"],
+  quarantine: ["reopen", "start_maintenance", "retire"],
+  retired: [],
+};
+
+/** Each status with its facts: stock can go in, the location must be empty
+ *  first, and an operator can delete it. */
+const FACTS = {
+  active: [true, false, false],
+  full: [false, false, false],
+  maintenance: [false, false, false],
+  quarantine: [false, false, false],
+  retired: [false, true, true],
+};
+/* jscpd:ignore-end */
+
+const statuses = STOCK_LOCATION_NODES.map((node) => node.id);
+
+const spec = {
+  events: STOCK_LOCATION_EVENTS,
+  moves: STOCK_LOCATION_MOVES,
+  nodeOf: (state: StockLocationState) => state.status,
+  nodes: STOCK_LOCATION_NODES,
+};
+
+const graph = machineGraph({
+  events: STOCK_LOCATION_EVENTS,
+  label: "stock location",
+  nodes: STOCK_LOCATION_NODES,
+  targets: movesIn(STOCK_LOCATION_MOVES).targets,
+});
+
+describe("stock location machine", () => {
+  registerConformanceSweep(spec);
+  registerTableChecks(spec, { events: 5, nodes: 5, shapes: 5 });
+
+  it("the stock system declares this machine", () => {
+    expect(STOCK_SYSTEM.machines.location).toEqual({
+      events: STOCK_LOCATION_EVENTS,
+      moves: STOCK_LOCATION_MOVES,
+      nodes: STOCK_LOCATION_NODES,
+      statuses,
+    });
+  });
+
+  it("offers the events of each status in button order", () => {
+    expect(
+      Object.fromEntries(
+        statuses.map((status) => [status, stockLocationEventsFrom(status)]),
+      ),
+    ).toEqual(BUTTONS);
+  });
+
+  it("moves a location where the table says, and throws for an absent cell", () => {
+    expect(stockLocationMoveTo("full", "reopen")).toBe("active");
+    expect(() => stockLocationMoveTo("retired", "reopen")).toThrow(
+      "stock location",
+    );
+  });
+
+  it("gives each status its facts, and names a status that it does not know", () => {
+    const facts = statuses.map((status) => {
+      const node = stockLocationNode(status);
+      return [
+        status,
+        [node.acceptsPutaway, node.requiresEmpty, node.deletable],
+      ];
+    });
+    expect(Object.fromEntries(facts)).toEqual(FACTS);
+    expect(() => stockLocationNode("lost" as "active")).toThrow(
+      "No stock location node lost",
+    );
+  });
+
+  it("each status stands for one stored row shape", () => {
+    expect(
+      STOCK_LOCATION_NODES.map((node) => node.reps.map((rep) => rep.tag)),
+    ).toEqual(statuses.map(() => ["stored"]));
+  });
+
+  it("an owner fires each event, and no event moves money", () => {
+    expect(
+      STOCK_LOCATION_EVENTS.map((event) => [event.actor, event.movesMoney]),
+    ).toEqual(STOCK_LOCATION_EVENTS.map(() => ["owner", false]));
+  });
+
+  it("each status that takes an event can reach each other status", () => {
+    const open = statuses.filter((status) => status !== "retired");
+    expect(open.map((status) => graph.reachableFrom(status))).toEqual(
+      open.map(() => new Set(statuses)),
+    );
+  });
+
+  it("a retired location has no way back", () => {
+    expect([
+      derivedNodeIds(spec).terminal(),
+      graph.successors("retired"),
+    ]).toEqual([["retired"], []]);
+  });
+});
