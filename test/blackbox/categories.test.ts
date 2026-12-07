@@ -5,8 +5,13 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { App, Fields, Page } from "#test/blackbox/driver.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  type App,
+  createApp,
+  type Fields,
+  inProcess,
+  type Page,
+} from "#test/blackbox/driver.ts";
 import {
   addListing,
   loggedInWithFeatures,
@@ -279,6 +284,7 @@ describeWithEnv("categories", { db: true }, () => {
       ],
     ];
     /* jscpd:ignore-end */
+    expect(refused).toHaveLength(3);
     for (const [fields, message] of refused) {
       await createRefused(app, fields, message);
     }
