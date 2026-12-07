@@ -1,6 +1,7 @@
 import { fieldById } from "#fp";
 import {
   defineAdminRoutes,
+  entityTabHandler,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -347,8 +348,7 @@ const pages = recordPages(userRecord, {
 export const adminHandlers = defineAdminRoutes({
   ...pages,
   ...entityTabRoutes(adminPattern("user"), userPage),
-  "GET /admin/users/:id/agents": (request, { id }) =>
-    userPage.renderTab(request, id, "agents"),
+  "GET /admin/users/:id/agents": entityTabHandler(userPage, "id", "agents"),
   "POST /admin/users": handleUsersPost,
   "POST /admin/users/:id/agents": handleUserAgentsPost,
 });

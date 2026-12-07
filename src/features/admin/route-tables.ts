@@ -49,6 +49,16 @@ const idParamOf = (pattern: string): string => {
   return name;
 };
 
+/** Bind one named tab of an entity page under a route whose id param is `param`. */
+export const entityTabHandler =
+  <Param extends string, Id extends number | string>(
+    page: Pick<EntityPage<never, Id>, "renderTab">,
+    param: Param,
+    tab: string,
+  ) =>
+  (request: Request, params: Record<Param, Id>): Promise<Response> =>
+    page.renderTab(request, params[param], tab);
+
 /** Bind an entity page's two GET routes under the path its destination
  * declares, ready to spread into the area's route table. */
 export const entityTabRoutes = <Pattern extends string>(
@@ -56,17 +66,12 @@ export const entityTabRoutes = <Pattern extends string>(
   page: Pick<EntityPage<never>, "renderTab">,
 ): EntityTabRoutes<Pattern> => {
   const name = idParamOf(pattern) as RouteParamNames<Pattern>;
-  const idOf = (params: Record<RouteParamNames<Pattern>, number>): number =>
-    params[name];
   return {
-    [`GET ${pattern}`]: (
-      request: Request,
-      params: Record<RouteParamNames<Pattern>, number>,
-    ) => page.renderTab(request, idOf(params), ""),
+    [`GET ${pattern}`]: entityTabHandler(page, name, ""),
     [`GET ${pattern}/:tab`]: (
       request: Request,
       params: Record<RouteParamNames<Pattern>, number> & { tab: string },
-    ) => page.renderTab(request, idOf(params), params.tab),
+    ) => page.renderTab(request, params[name], params.tab),
   } as EntityTabRoutes<Pattern>;
 };
 
