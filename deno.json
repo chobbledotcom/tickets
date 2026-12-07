@@ -47,6 +47,7 @@
     "check:copy": "deno run --allow-read=src/locales scripts/check-copy.ts",
     "check:ste": "deno run --allow-read=. scripts/check-ste.ts",
     "check:aliases": "deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi scripts/check-aliases.ts",
+    "check:alias-exports": "deno task check:aliases",
     "check:no-js": "env -u LD_LIBRARY_PATH deno run --allow-run=git scripts/check-no-js.ts",
     "check:empty-catch": "deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi scripts/check-empty-catch.ts",
     "check:single-assignment": "env -u LD_LIBRARY_PATH deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi --allow-write=scripts/check-single-assignment/counts.json --allow-run=git scripts/counts-check.ts single-assignment",
