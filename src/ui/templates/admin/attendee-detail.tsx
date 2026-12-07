@@ -13,6 +13,7 @@
 import type { BookedAnswer } from "#db/question-types.ts";
 import { compact, sumOf } from "#fp";
 import { t } from "#i18n";
+import type { Child } from "#jsx/jsx-runtime.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
@@ -148,10 +149,16 @@ const bookingsTable = defineTable(bookingColumns);
  */
 export const AttendeeBookingsTable = ({
   bookings,
+  details,
+  summary,
 }: {
   bookings: AttendeeBooking[];
+  details?: Child;
+  summary?: Child;
 }): JSX.Element | null => {
-  if (bookings.length === 0) return null;
+  if (bookings.length === 0 && details === undefined && summary === undefined) {
+    return null;
+  }
   const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
   // A folded child row carries the parent listing it was chosen under; the
   // parent is booked in this same order, so resolve its name from the row set.
@@ -170,21 +177,28 @@ export const AttendeeBookingsTable = ({
   }
   return (
     <Panel flush title={t("terms.bookings")}>
-      {renderTable(bookingsTable, bookings, {
-        context: {
-          childNamesByParentId,
-          nameByListingId,
-        },
-        foot: (
-          <tr>
-            <th colspan="2" scope="row">
-              {t("attendee_detail.total")}
-            </th>
-            <td class={colClass("quantity")}>{totalQuantity}</td>
-            <td />
-          </tr>
-        ),
-      })}
+      {summary !== undefined && (
+        <div class="attendee-orders-summary">{summary}</div>
+      )}
+      {bookings.length > 0 &&
+        renderTable(bookingsTable, bookings, {
+          context: {
+            childNamesByParentId,
+            nameByListingId,
+          },
+          foot: (
+            <tr>
+              <th colspan="2" scope="row">
+                {t("attendee_detail.total")}
+              </th>
+              <td class={colClass("quantity")}>{totalQuantity}</td>
+              <td />
+            </tr>
+          ),
+        })}
+      {details !== undefined && (
+        <div class="attendee-orders-details">{details}</div>
+      )}
     </Panel>
   );
 };

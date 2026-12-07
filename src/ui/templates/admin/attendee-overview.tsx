@@ -53,6 +53,24 @@ export interface AttendeeOverviewProps {
   readonly summaryRows: readonly SummaryRow[];
 }
 
+/** Summary rows that describe the order rather than the customer. */
+const ORDER_FACT_KEYS: readonly string[] = [
+  "terms.ticket",
+  "common.registered",
+  "entity.invoice",
+];
+
+const orderFact = (row: SummaryRow): boolean =>
+  ORDER_FACT_KEYS.includes(row.labelKey);
+
+const summaryItems = (rows: readonly SummaryRow[]) =>
+  rows.map((row) => ({
+    external: row.external,
+    href: row.href,
+    label: t(row.labelKey),
+    value: row.value,
+  }));
+
 /** The customer-level count and value: this order plus every earlier order the
  * same contact placed. The value sums each order's ticket value. */
 const checkoutStats = (
@@ -119,59 +137,64 @@ export const AttendeeOverviewRecordSheet = ({
   paymentRefresh,
   previousBookings,
   summaryRows,
-}: AttendeeOverviewProps): JSX.Element => (
-  <div class="attendee-record">
-    <aside class="attendee-record-rail">
-      <div class="attendee-record-identity">
-        <h2>{attendee.name}</h2>
-        {attendee.email && (
-          <a class="muted" href={`mailto:${attendee.email}`}>
-            {attendee.email}
-          </a>
+}: AttendeeOverviewProps): JSX.Element => {
+  const orderFacts = summaryRows.filter(orderFact);
+  const contactRows = summaryRows.filter(
+    (row) =>
+      row.labelKey !== "common.name" &&
+      row.labelKey !== "common.email" &&
+      !orderFact(row),
+  );
+  return (
+    <div class="attendee-record">
+      <aside class="attendee-record-rail">
+        <div class="attendee-record-identity">
+          <h2>{attendee.name}</h2>
+          {attendee.email && (
+            <a href={`mailto:${attendee.email}`}>{attendee.email}</a>
+          )}
+        </div>
+        <SendEmailAction attendee={attendee} isOwner={isOwner} />
+        {contactRows.length > 0 && (
+          <Panel title={t("attendee_form.details_heading")}>
+            <KeyValueList items={summaryItems(contactRows)} />
+          </Panel>
         )}
-      </div>
-      <SendEmailAction attendee={attendee} isOwner={isOwner} />
-      <StatStrip
-        items={[
-          ...checkoutStats(attendee, previousBookings),
-          paymentStat(attendee, isOwner),
-        ]}
-      />
-      <Panel title={t("attendee_form.details_heading")}>
-        <KeyValueList
-          items={summaryRows
-            .filter(
-              (row) =>
-                row.labelKey !== "common.name" &&
-                row.labelKey !== "common.email",
+      </aside>
+      <div class="attendee-record-document">
+        <AttendeeBookingsTable
+          bookings={bookings}
+          details={
+            orderFacts.length === 0 ? undefined : (
+              <KeyValueList items={summaryItems(orderFacts)} />
             )
-            .map((row) => ({
-              external: row.external,
-              href: row.href,
-              label: t(row.labelKey),
-              value: row.value,
-            }))}
+          }
+          summary={
+            <StatStrip
+              items={[
+                ...checkoutStats(attendee, previousBookings),
+                paymentStat(attendee, isOwner),
+              ]}
+            />
+          }
         />
-      </Panel>
-    </aside>
-    <div class="attendee-record-document">
-      <AttendeeBookingsTable bookings={bookings} />
-      {AttendeeAnswersTable(atBooking)}
-      {AttendeeLineAnswersTable(lineAnswers)}
-      <PaymentDetails
-        attendee={attendee}
-        refresh={paymentRefresh}
-        showBalanceLink={isOwner}
-      />
-      <ContactHistory attendee={attendee} contactRecords={contactRecords} />
-      <PreviousBookingsPanel bookings={previousBookings} />
-      <Panel
-        className="attendee-activity"
-        flush={activity.length > 0}
-        title={t("attendee_detail.recent_activity")}
-      >
-        <ActivityLogTable entries={activity} />
-      </Panel>
+        {AttendeeAnswersTable(atBooking)}
+        {AttendeeLineAnswersTable(lineAnswers)}
+        <PaymentDetails
+          attendee={attendee}
+          refresh={paymentRefresh}
+          showBalanceLink={isOwner}
+        />
+        <ContactHistory attendee={attendee} contactRecords={contactRecords} />
+        <PreviousBookingsPanel bookings={previousBookings} />
+        <Panel
+          className="attendee-activity"
+          flush={activity.length > 0}
+          title={t("attendee_detail.recent_activity")}
+        >
+          <ActivityLogTable entries={activity} />
+        </Panel>
+      </div>
     </div>
-  </div>
-);
+  );
+};
