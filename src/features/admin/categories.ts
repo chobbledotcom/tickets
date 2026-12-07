@@ -145,10 +145,8 @@ const pages = recordPages(categoryRecord, {
     "edit",
     (category, _ctx, rejected) => loadEditPanel(category, rejected),
   ),
-  renderList: async (rows, session, success) => {
-    const all = await getAllCategories();
-    return categoryListPage(all)(rows, session, success, undefined);
-  },
+  renderList: async (rows, session, success) =>
+    categoryListPage()(rows, session, success, undefined),
   renderNew: async (session, error) => {
     const all = await getAllCategories();
     return categoryNewPage({

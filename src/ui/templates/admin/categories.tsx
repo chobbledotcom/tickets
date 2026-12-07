@@ -123,36 +123,23 @@ export const CategoryEditPanel = ({
     </>,
   );
 
-/** The list columns. Parent names come from the loaded category set. */
-const categoryColumns = (
-  categories: readonly Category[],
-): TableColumn<Category>[] => {
-  const names = new Map(
-    categories.map((category) => [category.id, category.name]),
-  );
-  return [
-    editNameColumn<"category", Category>("category"),
-    translatedTableColumn<Category>("categories.list.parent", (category) =>
-      category.parentCategoryId === null
-        ? ""
-        : (names.get(category.parentCategoryId) ?? ""),
-    ),
-    translatedTableColumn<Category>("categories.form.order", (category) =>
-      String(category.sortOrder),
-    ),
-    deleteLinkColumn((category) =>
-      adminPath("categoryDelete", { id: category.id }),
-    ),
-  ];
-};
+/** The list columns. */
+const categoryColumns = (): TableColumn<Category>[] => [
+  editNameColumn<"category", Category>("category"),
+  translatedTableColumn<Category>("categories.form.order", (category) =>
+    String(category.sortOrder),
+  ),
+  deleteLinkColumn((category) =>
+    adminPath("categoryDelete", { id: category.id }),
+  ),
+];
 
-/** The list page, built from the loaded rows because the parent column reads
- *  their names. */
-export const categoryListPage = (categories: readonly Category[]) =>
+/** The list page. */
+export const categoryListPage = () =>
   defineRecordPages(categoryRecord, {
     list: {
       add: "categories.add.heading",
-      columns: categoryColumns(categories),
+      columns: categoryColumns(),
       empty: catalogParagraph("categories.no_categories"),
     },
   }).listPage;
