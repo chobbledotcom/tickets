@@ -215,6 +215,7 @@ export const createTestAgentSession = async (
  * password set (so it counts as activated) but it protects no key. Mirrors the
  * real keyless editor a /join activation produces.
  */
+/* jscpd:ignore-start -- role session setup preamble matching createTestAgentSession */
 export const createTestEditorSession = async (
   opts: { token?: string; username?: string; password?: string } = {},
 ): Promise<{ cookie: string; userId: number }> => {
@@ -225,6 +226,7 @@ export const createTestEditorSession = async (
   const password = opts.password ?? "editorpass123";
   const { encrypt: enc } = await import("#crypto/encryption.ts");
   const { hashPassword, hmacHash } = await import("#crypto/hashing.ts");
+  /* jscpd:ignore-end */
 
   const userId = await createUserWithSession(
     username,

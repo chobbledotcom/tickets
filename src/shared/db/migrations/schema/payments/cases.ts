@@ -31,6 +31,7 @@ export const paymentCaseTable = paymentRecord("payment_cases", {
     ["revision", wholeNumberStartingAtOne],
     ["resolved_at", wholeNumberOrNull],
   ],
+  /* jscpd:ignore-start -- static table index schema data */
   indexes: [
     {
       columns: ["payment_id", "resource_index"],
@@ -56,4 +57,5 @@ export const paymentCaseTable = paymentRecord("payment_cases", {
       name: "idx_payment_cases_redaction",
     },
   ],
+  /* jscpd:ignore-end */
 });

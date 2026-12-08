@@ -114,6 +114,7 @@ interface RefundResultFacts {
   readonly reference: TaggedPaymentReference;
 }
 
+/* jscpd:ignore-start -- discriminated refund result interfaces */
 interface ReturnedRefundResult extends RefundResultFacts {
   readonly authority: RefundAuthorityReceipt;
   readonly kind: "returned";
@@ -130,6 +131,7 @@ interface ReadyRefundResult extends RefundResultFacts {
   readonly authority: RefundAuthorityReceipt;
   readonly kind: "ready";
 }
+/* jscpd:ignore-end */
 
 /** The inspected authority changed before money could be sent. */
 interface ChangedRefundResult extends RefundResultFacts {

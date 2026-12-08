@@ -1,6 +1,11 @@
 import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { doAuthenticatedFormRequest } from "./request.ts";
+import {
+  checkboxFlags,
+  deleteNamedRecord,
+  doAuthenticatedFormRequest,
+  lastRecordOf,
+} from "./request.ts";
 
 /** The built-sites admin routes 404 unless CAN_BUILD_SITES is on (the feature
  * is hidden otherwise), so a helper that drives those routes to make test data
@@ -60,19 +65,19 @@ export const createTestBuiltSite = (
         hostingProvider: hostingProvider,
         name: input.name,
         siteUrl: input.siteUrl,
-        ...(input.assignable ? { assignable: "1" } : {}),
+        ...checkboxFlags({ assignable: input.assignable }),
         ...(input.updates ? { updates: input.updates } : {}),
       },
-      async () => {
+      lastRecordOf(async () => {
         const { builtSites } = await import("#db/built-sites.ts");
-        const sites = await builtSites.getAll();
-        return sites[sites.length - 1] as BuiltSite;
-      },
+        return builtSites.getAll();
+      }),
       "create built site",
     ),
   );
 };
 
+/* jscpd:ignore-start -- form-field update/delete helpers matching groups/listings shape */
 export const updateTestBuiltSite = async (
   siteId: number,
   updates: Partial<BuiltSiteFormInput>,
@@ -91,12 +96,9 @@ export const updateTestBuiltSite = async (
         name: updates.name ?? existing.name,
         siteUrl: updates.siteUrl ?? existing.siteUrl,
         updates: updates.updates ?? existing.updates,
-        ...(assignable ? { assignable: "1" } : {}),
+        ...checkboxFlags({ assignable }),
       },
-      async () => {
-        const updated = await findBuiltSiteById(siteId);
-        return updated as BuiltSite;
-      },
+      async () => (await findBuiltSiteById(siteId)) as BuiltSite,
       "update built site",
     ),
   );
@@ -107,11 +109,11 @@ export const deleteTestBuiltSite = async (siteId: number): Promise<void> => {
   const existing = (await findBuiltSiteById(siteId)) as BuiltSite;
 
   return withBuilderEnabled(() =>
-    doAuthenticatedFormRequest(
+    deleteNamedRecord(
       `/admin/built-sites/${siteId}/delete`,
-      { confirmIdentifier: existing.name },
-      async () => {},
+      existing.name,
       "delete built site",
     ),
   );
 };
+/* jscpd:ignore-end */

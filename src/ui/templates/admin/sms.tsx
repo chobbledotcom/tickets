@@ -6,7 +6,6 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -15,7 +14,10 @@ import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  datetimeColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Attendee, ListingWithCount } from "#types";
 
 /** A text-message activity-log entry, shown as conversation history. */
@@ -33,9 +35,7 @@ type SmsPageOptions = {
 };
 
 const historyColumns: readonly TableColumn<SmsHistoryItem>[] = [
-  translatedTableColumn("sms.contact.col_when", (item) =>
-    formatDatetimeShort(item.created),
-  ),
+  datetimeColumn("sms.contact.col_when", (item) => item.created),
   translatedTableColumn("sms.contact.col_message", (item) => item.message),
 ];
 

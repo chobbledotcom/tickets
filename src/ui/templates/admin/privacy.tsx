@@ -66,10 +66,12 @@ const OrphansForm = ({
   | "paymentWorkPage"
   | "purgeableOrphanCount"
 >): JSX.Element => (
+  /* jscpd:ignore-start -- CsrfForm prose opener matching lower section */
   <CsrfForm action="/admin/privacy/orphans" id="privacy-orphans">
     <div class="prose">
       <h2>{t("privacy.orphans.heading")}</h2>
       <Raw html={t("privacy.orphans.intro_html")} />
+      {/* jscpd:ignore-end */}
       <p>
         {t("privacy.orphans.purgeable_count", {
           count: purgeableOrphanCount,

@@ -21,6 +21,23 @@ export interface SettingsForm {
   page: string;
 }
 
+export const CHOBBLE_CREDIT_FORM: SettingsForm = {
+  action: "/admin/settings/promote-chobble-tickets",
+  field: "chobbleCreditOnSite",
+  page: "/admin/settings",
+};
+
+export const chobbleCreditFields = ({
+  emails,
+  site,
+}: {
+  emails: boolean;
+  site: boolean;
+}): Fields => ({
+  chobbleCreditInEmails: emails ? "true" : null,
+  chobbleCreditOnSite: site ? "true" : null,
+});
+
 export const loggedIn = async (): Promise<App> => {
   const app = createApp(inProcess);
   await app.logIn();

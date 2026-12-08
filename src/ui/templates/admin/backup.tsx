@@ -40,6 +40,7 @@ export type BackupPageState = {
   storageZone: string | null;
 };
 
+/* jscpd:ignore-start -- declarative table column definitions, not code */
 const backupsTable = defineTable<BackupEntry>([
   {
     cell: (backup) => backup.label,
@@ -63,6 +64,7 @@ const backupsTable = defineTable<BackupEntry>([
     header: () => t("common.actions"),
   },
 ]);
+/* jscpd:ignore-end */
 
 /** Summary note: how many backups exist and when the oldest will be purged. */
 const RetentionNote = ({

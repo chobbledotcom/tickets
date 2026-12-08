@@ -12,6 +12,7 @@
  * `ManualLedgerEntryType`.
  */
 
+/* jscpd:ignore-start -- static transfer kind constant table, not code */
 export const KIND = {
   /** A manual `writeoff` correction leg (decision 14). */
   adjustment: "adjustment",
@@ -48,6 +49,7 @@ export const KIND = {
   /** VAT collected on a booking's ticket sales, kept apart from ticket income. */
   vat: "vat",
 } as const;
+/* jscpd:ignore-end */
 
 /** One of the accounting layer's own transfer kinds. */
 export type TransferKind = (typeof KIND)[keyof typeof KIND];

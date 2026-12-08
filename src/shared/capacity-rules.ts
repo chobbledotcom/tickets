@@ -38,8 +38,10 @@ export type CapacityRule = {
 };
 
 /** A daily listing's spots are counted for each date it occupies. */
+/* jscpd:ignore-start -- one-line equality predicate coincidence */
 const bookedPerDate = (facet: CapacityFacet): boolean =>
   facet.listingType === "daily";
+/* jscpd:ignore-end */
 
 /** Every listing, whatever its facets. */
 const everyListing = (): boolean => true;

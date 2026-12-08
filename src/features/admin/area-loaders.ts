@@ -57,6 +57,7 @@ const guideMessageGroups = messageGroupsBySegment({
 });
 
 // Import specifiers stay literal so esbuild can bundle every target.
+/* jscpd:ignore-start -- static admin area loader registry, not code */
 export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   apiKeys: area(
     () => import("#routes/admin/api-keys.ts"),
@@ -370,3 +371,4 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["deliveries", "entity-pages", "login", "users", "validation"],
   ),
 };
+/* jscpd:ignore-end */

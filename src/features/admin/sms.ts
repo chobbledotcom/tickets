@@ -135,8 +135,8 @@ const sendSms = (
     try {
       const { providerId } = await sendEncryptedMessage(config, payload);
       await recordSmsMessage({ attendeeId, listingId, providerId });
-      // Count the text against this phone contact so the history panel's
-      // "Total phone messages" reflects SMS, not just bulk email. Best-effort:
+      // Count the text against this phone contact so the contact record
+      // reflects SMS outreach, not just bulk email. Best-effort:
       // the message is already sent, so a contact-history write failure must
       // not report the send as failed. A failure prompt sends the operator to
       // retry, and the retry delivers a duplicate text.

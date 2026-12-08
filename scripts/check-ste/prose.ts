@@ -7,6 +7,7 @@ export interface ProseBlock {
   text: string;
 }
 
+/* jscpd:ignore-start -- static marked token union declaration, not code */
 type MarkdownToken =
   | Tokens.Blockquote
   | Tokens.Br
@@ -29,6 +30,7 @@ type MarkdownToken =
   | Tokens.Strong
   | Tokens.Table
   | Tokens.Text;
+/* jscpd:ignore-end */
 
 /** How one kind of Markdown token is read: skipped, walked into, read as
  * prose, or blanked as a machine-owned span. */

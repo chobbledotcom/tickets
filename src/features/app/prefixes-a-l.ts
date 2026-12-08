@@ -11,6 +11,7 @@ import {
   publicMessageGroups,
 } from "#locales/groups.ts";
 import { defineRoutes } from "#routes/router.ts";
+import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
   apiPrefixHandler,
@@ -27,7 +28,6 @@ import {
 import {
   ADMIN_SETTINGS,
   ALL_SNAPSHOT_SETTINGS,
-  EMAIL_SETTINGS,
   EMBEDDABLE_BOOKING_SETTINGS,
   GOOGLE_WALLET_SETTINGS,
   OWNER_AUTH_SETTINGS,

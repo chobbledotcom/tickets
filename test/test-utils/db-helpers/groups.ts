@@ -5,7 +5,12 @@ import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { Group, ListingWithCount } from "#types";
 import { createTestListing } from "./listings.ts";
-import { doAuthenticatedFormRequest } from "./request.ts";
+import {
+  checkboxFlags,
+  deleteNamedRecord,
+  doAuthenticatedFormRequest,
+  lastRecordOf,
+} from "./request.ts";
 
 /** The ids of the groups one listing belongs to, ascending. */
 export const listingGroupIdsOf = async (listingId: number): Promise<number[]> =>
@@ -49,18 +54,17 @@ export const createTestGroup = async (
       maxAttendees: String(input.maxAttendees),
       name: input.name,
       termsAndConditions: input.termsAndConditions,
-      ...(input.hidden ? { hidden: "1" } : {}),
-      ...(input.isPackage ? { isPackage: "1" } : {}),
-      ...(input.scanChecksInAllListings
-        ? { scanChecksInAllListings: "1" }
-        : {}),
-      ...(input.showHiddenListings ? { showHiddenListings: "1" } : {}),
+      ...checkboxFlags({
+        hidden: input.hidden,
+        isPackage: input.isPackage,
+        scanChecksInAllListings: input.scanChecksInAllListings,
+        showHiddenListings: input.showHiddenListings,
+      }),
     },
-    async () => {
+    lastRecordOf(async () => {
       const { groups } = await import("#db/groups.ts");
-      const all = await groups.getAll();
-      return all[all.length - 1] as Group;
-    },
+      return groups.getAll();
+    }),
     "create group",
   );
 
@@ -145,15 +149,14 @@ export const updateTestGroup = async (
       slug: updates.slug ?? existing.slug,
       termsAndConditions:
         updates.termsAndConditions ?? existing.termsAndConditions,
-      ...(hidden ? { hidden: "1" } : {}),
-      ...(isPackage ? { isPackage: "1" } : {}),
-      ...(scanChecksInAllListings ? { scanChecksInAllListings: "1" } : {}),
-      ...(showHiddenListings ? { showHiddenListings: "1" } : {}),
+      ...checkboxFlags({
+        hidden,
+        isPackage,
+        scanChecksInAllListings,
+        showHiddenListings,
+      }),
     },
-    async () => {
-      const updated = await getGroupById(groupId);
-      return updated as Group;
-    },
+    async () => (await getGroupById(groupId)) as Group,
     "update group",
   );
 };
@@ -162,10 +165,9 @@ export const deleteTestGroup = async (groupId: number): Promise<void> => {
   const { getGroupById } = await import("#db/groups.ts");
   const existing = (await getGroupById(groupId)) as Group;
 
-  return doAuthenticatedFormRequest(
+  return deleteNamedRecord(
     `/admin/groups/${groupId}/delete`,
-    { confirmIdentifier: existing.name },
-    async () => {},
+    existing.name,
     "delete group",
   );
 };

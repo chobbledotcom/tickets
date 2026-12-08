@@ -56,6 +56,7 @@ const recordFromForm = (
   lastContact: current.lastContact,
   lastSubject: form.getString("lastSubject"),
   publicBookingCount: nonNegativeInt(form, "publicBookingCount"),
+  sentCount: nonNegativeInt(form, "sentMessages"),
   visits: nonNegativeInt(form, "visits"),
 });
 

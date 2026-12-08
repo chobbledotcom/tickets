@@ -20,6 +20,7 @@ import { DAY_MS } from "#shared/time-constants.ts";
  * dates, status — shown in the bookings table at the top of the edit page.
  */
 export type AttendeeBooking = {
+  date: string;
   listingId: number;
   listingName: string;
   listingActive: boolean;
@@ -66,6 +67,7 @@ export const bookingsFromExisting = (
     if (meta === undefined) return null;
     return {
       checkedIn: booking.checked_in,
+      date: meta.date,
       endAt: booking.end_at,
       listingActive: meta.active,
       listingId: booking.listing_id,

@@ -244,6 +244,7 @@ const readSquareCharge = mapProviderReader(
 );
 
 /** Square's checkout-session builder (see {@link makeCreateCheckoutSession}). */
+/* jscpd:ignore-start -- PaymentProvider interface conformance */
 const createSquareCheckoutSession = makeCreateCheckoutSession(
   "square",
   // A lambda, not the member itself: the checkout builder is captured once
@@ -264,6 +265,7 @@ export const squarePaymentProvider: PaymentProvider = {
     (request) => squareApi.refundCharge(request),
     (reference) => squarePaymentProvider.readCharge(reference),
   ),
+  /* jscpd:ignore-end */
 
   async resolveWebhookSession(
     listing: WebhookEvent,

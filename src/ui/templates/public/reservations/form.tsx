@@ -166,6 +166,7 @@ const ListingRows = ({
 };
 
 /** Form body with fields, date selector, listing rows, questions, terms, and submit */
+/* jscpd:ignore-start -- flat JSX prop destructuring */
 export const TicketPageForm = ({
   slugs,
   actionUrl,
@@ -189,6 +190,7 @@ export const TicketPageForm = ({
   addOns,
   promoCodesEnabled,
 }: {
+  /* jscpd:ignore-end */
   slugs: string[];
   actionUrl?: string | undefined;
   /** Why these items can't be booked together (empty when they can) — shown

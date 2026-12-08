@@ -84,7 +84,7 @@ export const Faq = ({
   params?: Record<string, unknown>;
 }): JSX.Element => (
   <details id={id}>
-    <summary>{t(`guide.q.${id}`)}</summary>
+    <summary>{t(`guide.q.${id}`, params)}</summary>
     <Raw html={t(`guide.a.${id}`, params)} />
   </details>
 );

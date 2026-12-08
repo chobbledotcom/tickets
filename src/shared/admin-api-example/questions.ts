@@ -91,6 +91,7 @@ const ADMIN_API_EXAMPLE_QUESTION_BOOKINGS = {
   ],
 };
 
+/* jscpd:ignore-start -- static question API documentation spec */
 export const QUESTION_ENDPOINTS: EndpointDoc[] = [
   ...crudDocs({
     createBody: ADMIN_API_QUESTION_CREATE_BODY,
@@ -109,6 +110,7 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
     newRecordDefaults: { answers: [] },
     updateBody: ADMIN_API_QUESTION_UPDATE_BODY,
   }),
+  /* jscpd:ignore-end */
   {
     description:
       "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. An answer for a ticket that is no longer booked is left out. `line` is null for an answer to the booking.",

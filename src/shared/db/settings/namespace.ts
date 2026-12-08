@@ -36,13 +36,21 @@ type KnownSpec<TValue extends string> = {
   fallback: TValue;
 };
 
+/** A parsed read: the field and the pure parser that turns its string into
+ *  its domain value. */
+type ParsedSpec<TValue> = {
+  key: PlainStringKey;
+  parse: (stored: string) => TValue;
+};
+
 /** One stored-setting getter. A plain read returns the field as its own
  *  type. {@link isSet} answers whether the field is set. {@link known}
- *  keeps only a value we know. */
+ *  keeps only a value we know. {@link parsed} parses a stored string. */
 type StoredSettingSpec =
   | keyof SettingsData
   | { isSet: StringSettingKey }
-  | { known: KnownSpec<string> };
+  | { known: KnownSpec<string> }
+  | { parsed: ParsedSpec<unknown> };
 
 /** The getter type for one spec. A plain read returns the field's own type.
  *  An is-set entry is a boolean. A known entry has the guard's type. */
@@ -52,9 +60,11 @@ type GetterFor<Spec extends StoredSettingSpec> = Spec extends {
   ? boolean
   : Spec extends { known: KnownSpec<infer TValue> }
     ? TValue
-    : Spec extends keyof SettingsData
-      ? SettingsData[Spec]
-      : never;
+    : Spec extends { parsed: ParsedSpec<infer TValue> }
+      ? TValue
+      : Spec extends keyof SettingsData
+        ? SettingsData[Spec]
+        : never;
 
 /** Mark a stored string setting as an is-set getter: true unless the stored
  *  value is the empty string. */
@@ -69,6 +79,12 @@ export const known = <const TValue extends string>(
   parts: KnownSpec<TValue>,
 ): { known: KnownSpec<TValue> } => ({ known: parts });
 
+/** Mark a stored string setting as a parsed getter. */
+export const parsed = <TValue>(
+  key: PlainStringKey,
+  parse: (stored: string) => TValue,
+): { parsed: ParsedSpec<TValue> } => ({ parsed: { key, parse } });
+
 /** Live getters for stored settings: one per name, built with defineProperty
  *  so a getter survives every later merge. */
 export const snapGetters = <T extends Record<string, StoredSettingSpec>>(
@@ -81,6 +97,7 @@ export const snapGetters = <T extends Record<string, StoredSettingSpec>>(
       get: () => {
         if (typeof spec === "string") return snap(spec);
         if ("isSet" in spec) return snap(spec.isSet) !== "";
+        if ("parsed" in spec) return spec.parsed.parse(snap(spec.parsed.key));
         const stored = snap(spec.known.key);
         return spec.known.isKnown(stored) ? stored : spec.known.fallback;
       },

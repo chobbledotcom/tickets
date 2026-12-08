@@ -33,30 +33,43 @@ export const taxCorrectionLegs = async (
 ): Promise<TransferInput[]> => {
   const attendee = attendeeAccount(attendeeId);
   const group = await taxRevisionGroup(bookingGroup, revision);
-  const deltas: {
-    account: AccountRef;
-    delta: number;
-    key: string;
-    kind: string;
-  }[] = [
-    ...after.lines.map((line, index) => ({
-      account: revenueAccount(line.listingId),
-      delta: line.gross - before.lines[index]!.gross,
-      key: String(line.listingId),
-      kind: KIND.taxSale,
-    })),
+  const keyedDeltas = <Item>(
+    afterItems: readonly Item[],
+    beforeItems: readonly Item[],
+    idOf: (item: Item) => number,
+    amountOf: (item: Item) => number,
+    accountOf: (id: number) => AccountRef,
+    kind: string,
+  ) =>
+    afterItems.map((item, index) => ({
+      account: accountOf(idOf(item)),
+      delta: amountOf(item) - amountOf(beforeItems[index]!),
+      key: String(idOf(item)),
+      kind,
+    }));
+  const deltas = [
+    ...keyedDeltas(
+      after.lines,
+      before.lines,
+      (line) => line.listingId,
+      (line) => line.gross,
+      revenueAccount,
+      KIND.taxSale,
+    ),
     ...after.charges.map((charge, index) => ({
       account: WRITEOFF,
       delta: charge.gross - before.charges[index]!.gross,
       key: `charge-${index}`,
       kind: KIND.adjustment,
     })),
-    ...after.modifiers.map((modifier, index) => ({
-      account: modifierAccount(modifier.modifierId),
-      delta: modifier.delta - before.modifiers[index]!.delta,
-      key: String(modifier.modifierId),
-      kind: KIND.taxModifier,
-    })),
+    ...keyedDeltas(
+      after.modifiers,
+      before.modifiers,
+      (modifier) => modifier.modifierId,
+      (modifier) => modifier.delta,
+      modifierAccount,
+      KIND.taxModifier,
+    ),
     {
       account: TAX_VAT,
       delta: after.taxAmount - before.taxAmount,

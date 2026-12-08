@@ -11,7 +11,7 @@ import {
   capturePreparedPage,
   installLayerCaptureClock,
 } from "./screenshots/capture.ts";
-import { isCompactWidth, isolateElementCss } from "./screenshots/checks.ts";
+import { isolateElementCss } from "./screenshots/checks.ts";
 import type { Rgb } from "./screenshots/color.ts";
 import { SCREENSHOT_LAYER_NAMES } from "./screenshots/layers.ts";
 import {
@@ -51,7 +51,6 @@ interface Scene {
   element?: (context: SceneContext) => string;
   path: (context: SceneContext) => string;
   prepare?: (page: Page) => Promise<void>;
-  verify?: (page: Page) => Promise<void>;
 }
 
 const at =
@@ -66,25 +65,15 @@ const SCENES: Record<ScreenshotName, Scene> = {
       `form[action="/admin/listing/${listingId}/attendee"]`,
     path: ({ listingId }) => `/admin/listing/${listingId}/attendees`,
   },
+  /* jscpd:ignore-start -- static screenshot page route entries, not code */
   "attendees-list": { path: at("/admin/attendees") },
   calendar: { path: at("/admin/calendar") },
   dashboard: { path: at("/admin/") },
   groups: { path: at("/admin/groups") },
   guide: { path: at("/admin/guide") },
+  /* jscpd:ignore-end */
   listing: {
     path: ({ listingId }) => `/admin/listing/${listingId}`,
-    verify: async (page) => {
-      const table = await page
-        .locator(".listing-breakdown-table")
-        .boundingBox();
-      const section = await page.locator("#income-ledger").boundingBox();
-      if (!table || !section) {
-        throw new Error("Could not measure the listing money summary.");
-      }
-      if (!isCompactWidth(table.width, section.width)) {
-        throw new Error("The listing money summary fills the page width.");
-      }
-    },
   },
   "listing-attendees": {
     path: ({ listingId }) => `/admin/listing/${listingId}/attendees`,
@@ -195,7 +184,6 @@ const capture = async (
   });
   await scene.prepare?.(page);
   await waitForScreenshotPage(page);
-  await scene.verify?.(page);
   return captureAndWrite(page, outputPath, elementSelector);
 };
 

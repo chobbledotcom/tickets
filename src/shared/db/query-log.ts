@@ -93,11 +93,13 @@ export const countDatabaseRoundTrip = (
  * tests stay in throw mode so the offending request fails loudly. Pass `null`
  * to reset to the default (throw).
  */
+/* jscpd:ignore-start -- lazyRef setter wrapper coincidence */
 const [getN1NotifyOnly, setN1NotifyOnly] = lazyRef<boolean>(() => false);
 
 /** Switch the N+1 guard between throw (default) and notify-only (production). */
 export const setN1GuardNotifyOnly = (value: boolean | null): void =>
   setN1NotifyOnly(value);
+/* jscpd:ignore-end */
 
 /** Only single-statement reads are the N+1-prone shape we count. */
 const isReadSql = (sql: string): boolean => /^\s*(?:with|select)\b/i.test(sql);

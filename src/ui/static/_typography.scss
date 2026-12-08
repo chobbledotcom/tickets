@@ -88,6 +88,13 @@ a {
   text-decoration: none;
 }
 
+/* A link keeps the site link colour even when it also carries a utility class
+   meant for plain labels. */
+a.muted,
+a.small {
+  color: var(--color-link);
+}
+
 /* "Underline links" setting (owner toggle on the Site Theme form, off by
    default). When on, <html> carries data-underline-links and every link — nav
    included — gets a default underline. :where() keeps this at the same
@@ -189,10 +196,10 @@ input[type="submit"],
   width: 1em;
 }
 
-/* Consistent help/guide links: muted, icon + label */
+/* Consistent help/guide links: icon + label in the theme link colour */
 .guide-link {
   align-items: center;
-  color: var(--color-text-secondary);
+  color: var(--color-link);
   display: inline-flex;
   gap: 0.3em;
 }
@@ -211,7 +218,7 @@ input[type="submit"],
 }
 
 article aside a {
-  color: var(--color-secondary);
+  color: var(--color-link);
 }
 
 /* Images */

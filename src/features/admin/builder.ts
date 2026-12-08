@@ -7,11 +7,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 import { logActivity } from "#db/activity-log.ts";
 import { providerOrBunny } from "#db/built-sites/types.ts";
-import {
-  builtSites,
-  insertBuiltSite,
-  updateBuiltSite,
-} from "#db/built-sites.ts";
+import { builtSites, updateBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { formPolicyFor } from "#routes/auth.ts";
@@ -27,6 +23,7 @@ import {
   isTursoEnabled,
 } from "#shared/config.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
+import { retainPreparedSite } from "#shared/site-build.ts";
 import {
   adminBuilderPage,
   type BuiltSiteDisplay,
@@ -125,18 +122,7 @@ const builderPost = createAuthedFormRoute({
           siteName: values.siteName,
         },
         async (prepared) => {
-          const row = await insertBuiltSite(
-            values.siteName,
-            prepared.defaultHostname,
-            prepared.dbUrl,
-            prepared.dbToken,
-            false,
-            prepared.hostingId,
-            undefined,
-            prepared.hostingProvider,
-            prepared.dbProvider,
-            prepared.scheduledTaskKey,
-          );
+          const row = await retainPreparedSite(values.siteName, prepared);
           retainedSiteId = row.id;
           return row.id;
         },

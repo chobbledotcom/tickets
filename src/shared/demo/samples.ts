@@ -297,6 +297,7 @@ export const DEMO_LISTING_LOCATIONS = generateVenueNames(
   DEFAULT_VENUE_SEED,
 ) as readonly string[];
 
+/* jscpd:ignore-start -- static demo sample string arrays */
 /** Demo group names */
 export const DEMO_GROUP_NAMES = [
   "Summer Listings",
@@ -334,6 +335,7 @@ export const DEMO_WEBSITE_TITLES = [
   "Parish Council Listings",
   "Town Hall Bookings",
 ] as const;
+/* jscpd:ignore-end */
 
 /** Demo page text (homepage / contact) */
 export const DEMO_PAGE_TEXT = [

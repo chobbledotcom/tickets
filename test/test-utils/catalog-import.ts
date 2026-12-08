@@ -45,21 +45,20 @@ export const requireBundleImport = (
   return imported;
 };
 
+const storedCatalogIdOf =
+  (kind: "group" | "listing") =>
+  async (name: string): Promise<number> => {
+    const index = await loadCatalogNameIndex();
+    const match = index[kind].get(name.trim().toLowerCase())?.[0];
+    if (match === undefined) throw new Error(`no ${kind} named ${name}`);
+    return match;
+  };
+
 /** The id of the one stored listing the name index resolves. */
-export const storedListingIdOf = async (name: string): Promise<number> => {
-  const { listing } = await loadCatalogNameIndex();
-  const match = listing.get(name.trim().toLowerCase())?.[0];
-  if (match === undefined) throw new Error(`no listing named ${name}`);
-  return match;
-};
+export const storedListingIdOf = storedCatalogIdOf("listing");
 
 /** The id of the one stored group the name index resolves. */
-export const storedGroupIdOf = async (name: string): Promise<number> => {
-  const { group } = await loadCatalogNameIndex();
-  const match = group.get(name.trim().toLowerCase())?.[0];
-  if (match === undefined) throw new Error(`no group named ${name}`);
-  return match;
-};
+export const storedGroupIdOf = storedCatalogIdOf("group");
 
 /** The stored row of the one listing an import created. */
 export const importedListing = async (

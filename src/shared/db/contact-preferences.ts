@@ -18,6 +18,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
+import { mapFields } from "#fp";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { guardFor } from "#shared/validation/guard.ts";
@@ -133,10 +134,13 @@ export const forgetContact = async (hash: string): Promise<number> => {
  * plaintext columns so the keyless public checkout/webhook paths can maintain
  * them without the owner private key. */
 export type ContactStats = {
+  /** Messages the customer received from the site. */
   contactCount: number;
   lastContact: string;
   lastSubject: string;
   adminNotes: string;
+  /** Messages the customer sent to the site. */
+  sentCount: number;
 };
 
 /** A contact's full operator-facing record: the encrypted outreach stats plus
@@ -152,6 +156,7 @@ const StatsBlobSchema = v.strictObject({
   c: v.optional(integerAtLeast(0)),
   n: OptionalStringSchema,
   s: OptionalStringSchema,
+  sc: v.optional(integerAtLeast(0)),
   t: OptionalStringSchema,
 });
 type StatsBlob = v.InferOutput<typeof StatsBlobSchema>;
@@ -162,6 +167,7 @@ const EMPTY_STATS: ContactStats = {
   contactCount: 0,
   lastContact: "",
   lastSubject: "",
+  sentCount: 0,
 };
 
 const parseStats = async (
@@ -169,7 +175,7 @@ const parseStats = async (
   privateKey: CryptoKey,
 ): Promise<ContactStats> => {
   if (!blob) return EMPTY_STATS;
-  const { c, n, s, t } = statsJson.read(
+  const { c, n, s, sc, t } = statsJson.read(
     await decryptWithOwnerKey(blob, privateKey),
     "contact_preferences.stats_blob",
   );
@@ -178,6 +184,7 @@ const parseStats = async (
     contactCount: c ?? 0,
     lastContact: t ?? "",
     lastSubject: s ?? "",
+    sentCount: sc ?? 0,
   };
 };
 
@@ -280,12 +287,14 @@ export const getContactCounts = async (
   );
 };
 
-const statsToBlob = (stats: ContactStats): StatsBlob => ({
-  c: stats.contactCount,
-  n: stats.adminNotes,
-  s: stats.lastSubject,
-  t: stats.lastContact,
-});
+const statsToBlob = (stats: ContactStats): StatsBlob =>
+  mapFields(stats, {
+    c: "contactCount",
+    n: "adminNotes",
+    s: "lastSubject",
+    sc: "sentCount",
+    t: "lastContact",
+  });
 
 const saveStats = async (
   hash: string,

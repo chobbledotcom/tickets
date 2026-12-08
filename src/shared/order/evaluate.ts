@@ -107,22 +107,22 @@ const openLedger = (pools: OrderPools): Ledger => {
   const put = (pool: string, day: string, remaining: number) => {
     dayMapOf(ledger, pool).set(day, remaining);
   };
-  for (const [listingId, remaining] of pools.remainingByListingId) {
-    put(listingPool(listingId), UNDATED, remaining);
-  }
-  for (const [groupId, remaining] of pools.remainingByGroupId) {
-    put(groupPool(groupId), UNDATED, remaining);
-  }
-  for (const [listingId, byDay] of pools.remainingByListingDay) {
-    for (const [day, remaining] of byDay) {
-      put(listingPool(listingId), day, remaining);
+  const loadPool = (
+    toPool: (id: number) => string,
+    undated: ReadonlyMap<number, number>,
+    dated: ReadonlyMap<number, ReadonlyMap<string, number>>,
+  ) => {
+    for (const [id, remaining] of undated) put(toPool(id), UNDATED, remaining);
+    for (const [id, byDay] of dated) {
+      for (const [day, remaining] of byDay) put(toPool(id), day, remaining);
     }
-  }
-  for (const [groupId, byDay] of pools.remainingByGroupDay) {
-    for (const [day, remaining] of byDay) {
-      put(groupPool(groupId), day, remaining);
-    }
-  }
+  };
+  loadPool(
+    listingPool,
+    pools.remainingByListingId,
+    pools.remainingByListingDay,
+  );
+  loadPool(groupPool, pools.remainingByGroupId, pools.remainingByGroupDay);
   return ledger;
 };
 

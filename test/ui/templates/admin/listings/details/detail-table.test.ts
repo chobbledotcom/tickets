@@ -253,6 +253,24 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["danger-text", "10 / 10", "0 remain"]);
   });
 
+  it("daily roster detail table shows group capacity for the selected date", () => {
+    const group = testGroup({ id: 9, maxAttendees: 20, name: "Day Pass" });
+    const html = renderListingDetail({
+      allowedDomain: "localhost",
+      attendees: [],
+      dateFilter: "2026-03-15",
+      groupContext: { attendeeCount: 6, group },
+      listing: dailyListingFive(),
+    });
+    expectIncludesAll(html, [
+      "Group Customers (Sunday 15 March 2026)",
+      "6 / 20",
+      "14 remain",
+      'href="/admin/groups/9"',
+      "Day Pass",
+    ]);
+  });
+
   it("shows checked in row with 0 of 0 when no attendees", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",

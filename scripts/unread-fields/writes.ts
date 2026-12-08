@@ -74,6 +74,7 @@ const named =
  * supplies one as surely as `{ total: 1 }` does, and `get total()` supplies
  * one from a class. A mention that matches none of these takes the value
  * out. */
+/* jscpd:ignore-start -- static TypeScript write-site predicate list, not code */
 const WAYS_TO_WRITE = [
   named(ts.isPropertySignature),
   named(ts.isPropertyDeclaration),
@@ -86,6 +87,7 @@ const WAYS_TO_WRITE = [
   named(ts.isJsxAttribute),
   isAssignedProperty,
 ];
+/* jscpd:ignore-end */
 
 /** Whether a declaration was written with one of these words. `static`,
  * `declare`, `private` and `protected` are all modifiers. The answer covers

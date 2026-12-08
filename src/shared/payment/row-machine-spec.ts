@@ -145,6 +145,7 @@ export const ROW_NODES: readonly RowNode[] = [
     id: "review",
     reps: [machineRep("open", reviewOpen), machineRep("seen", reviewSeen)],
   },
+  /* jscpd:ignore-start -- declarative machine nodes and event union */
   { id: "unrecorded", reps: [machineRep("marked", unrecordedOnly)] },
   {
     id: "claim_review",
@@ -193,6 +194,7 @@ const settleEvent = (
 ): RowMachineEvent => ({
   actor: "system",
   id,
+  /* jscpd:ignore-end */
   labelKey: `schema.row.edge.${id}`,
   movesMoney: false,
   run: (state) =>

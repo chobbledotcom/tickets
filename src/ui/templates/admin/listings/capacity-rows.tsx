@@ -44,7 +44,7 @@ export const listingCapacityRowsFor = (
   listing,
 });
 
-const AttendeeCountDisplay = (
+export const AttendeeCountDisplay = (
   props: AttendeeCountDisplayProps,
 ): JSX.Element => {
   const { listing, isDaily, dateFilter, adjustedCount, completeQuantitySum } =
@@ -89,9 +89,7 @@ const capacityRowLabel = (
 
 type AttendeesSummaryRowProps = Omit<ListingCapacityRowsProps, "groupContext">;
 
-export const AttendeesSummaryRow = (
-  props: AttendeesSummaryRowProps,
-): JSX.Element => (
+const AttendeesSummaryRow = (props: AttendeesSummaryRowProps): JSX.Element => (
   <LabelledRow
     label={capacityRowLabel(
       "listings_table.listing_attendees",
@@ -99,20 +97,22 @@ export const AttendeesSummaryRow = (
     )}
   >
     <AttendeeCountDisplay {...props} />
-    {props.isDaily && !props.dateFilter && (
-      <>
-        {" "}
-        <small>
-          {t("listings_table.capacity_per_date", {
-            capacity: props.listing.maxAttendees,
-          })}
-        </small>
-      </>
-    )}
   </LabelledRow>
 );
 
-export const GroupAttendeesRow = ({
+/** "across all listings in <Group>" note linking to the group page. */
+export const GroupAcrossAllListings = ({
+  group,
+}: {
+  group: GroupContext["group"];
+}): JSX.Element => (
+  <>
+    {t("listings_table.across_all_listings_in")}{" "}
+    <a href={`/admin/groups/${group.id}`}>{group.name}</a>
+  </>
+);
+
+const GroupAttendeesRow = ({
   group,
   groupAttendeeCount,
   dailySuffix,
@@ -126,15 +126,12 @@ export const GroupAttendeesRow = ({
   >
     <GroupCapacityMeter count={groupAttendeeCount} max={group.maxAttendees} />{" "}
     <small>
-      {t("listings_table.across_all_listings_in")}{" "}
-      <a href={`/admin/groups/${group.id}`}>{group.name}</a>
+      <GroupAcrossAllListings group={group} />
     </small>
   </LabelledRow>
 );
 
-export const ListingCapacityRows = (
-  props: ListingCapacityRowsProps,
-): JSX.Element => (
+const ListingCapacityRows = (props: ListingCapacityRowsProps): JSX.Element => (
   <>
     <AttendeesSummaryRow {...props} />
     {props.groupContext && (

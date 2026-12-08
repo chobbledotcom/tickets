@@ -9,16 +9,16 @@ import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
-/** Render the details table for one listing, roster trimmed away. */
+/** Render the listing overview record sheet for one listing, roster trimmed away. */
 const detailRows = (listing: Parameters<typeof testListingWithCount>[0]) => {
   const html = renderListingDetail({
     allowedDomain: "localhost",
     attendees: [],
     listing: testListingWithCount(listing),
   });
-  const start = html.indexOf('<div class="table-scroll">');
-  const end = html.indexOf("</article>", start);
-  return html.slice(start, end === -1 ? undefined : end);
+  const start = html.indexOf('<div class="record-sheet listing-record">');
+  const rosterStart = html.indexOf('<div class="page-regions">', start);
+  return html.slice(start, rosterStart === -1 ? undefined : rosterStart);
 };
 
 describe("listing details table copy rows", () => {
@@ -30,7 +30,7 @@ describe("listing details table copy rows", () => {
       maxPrice: 2000,
       unitPrice: 1500,
     });
-    expectIncludesAll(rows, ["<th>Price</th>", "£15", "pay more: £15–£20"]);
+    expectIncludesAll(rows, ["<dt>Price</dt>", "£15", "pay more: £15–£20"]);
   });
 
   it("pay-more without headroom names the enabled state", () => {
@@ -44,13 +44,13 @@ describe("listing details table copy rows", () => {
 
   it("a free listing without pay-more says Free, with no suffix", () => {
     const rows = detailRows({ canPayMore: false, unitPrice: 0 });
-    assertStringIncludes(rows, "<td>Free</td>");
+    assertStringIncludes(rows, '<div class="stat-value">Free</div>');
     assert(!rows.includes("pay more"));
   });
 
   it("one minor unit is a price, not Free", () => {
     const rows = detailRows({ unitPrice: 1 });
-    assert(!rows.includes("<td>Free</td>"));
+    assert(!rows.includes('<div class="stat-value">Free</div>'));
   });
 
   it("a customisable-days listing prices each offered day count", () => {
@@ -94,13 +94,13 @@ describe("listing details table copy rows", () => {
       minimumDaysBefore: 2,
     });
     expectIncludesAll(rows, [
-      "<th>Listing Type</th><td>Daily</td>",
-      "<th>Bookable Days</th>",
+      "<dt>Listing Type</dt><dd>Daily</dd>",
+      "<dt>Bookable Days</dt>",
       "Monday, Tuesday",
-      "<th>Booking Window</th>",
+      "<dt>Booking Window</dt>",
       "2 to 10 days from today",
-      "<th>Booking duration</th>",
-      "<td>3 day(s)</td>",
+      "<dt>Booking duration</dt>",
+      "<dd>3 day(s)</dd>",
     ]);
   });
 
@@ -120,12 +120,12 @@ describe("listing details table copy rows", () => {
       nonTransferable: true,
     });
     expectIncludesAll(rows, [
-      "<th>Renewal</th>",
-      "<td>1 month(s) per item</td>",
-      "<th>Non-Transferable</th>",
-      "<td>Yes — ID verification required at entry</td>",
-      "<th>Hidden</th>",
-      "<td>Yes — not shown in public listings list</td>",
+      "<dt>Renewal</dt>",
+      "<dd>1 month(s) per item</dd>",
+      "<dt>Non-Transferable</dt>",
+      "<dd>Yes — ID verification required at entry</dd>",
+      "<dt>Hidden</dt>",
+      "<dd>Yes — not shown in public listings list</dd>",
     ]);
   });
 
@@ -182,7 +182,7 @@ describe("listing details table copy rows", () => {
       webhookUrl: "https://example.com/hook",
     });
     expectIncludesAll(rows, [
-      "<th>Location</th><td>The Old Mill</td>",
+      "<dt>Location</dt><dd>The Old Mill</dd>",
       'for="thank-you-url-1">Thank You URL</label>',
       'value="https://example.com/thanks"',
       'for="webhook-url-1">Webhook URL</label>',
@@ -199,13 +199,16 @@ describe("listing details table copy rows", () => {
     expectExcludesAll(rows, [
       "Thank You URL",
       "Webhook URL",
-      "<th>Listing Date</th>",
-      "<th>Location</th>",
+      "<dt>Listing Date</dt>",
+      "<dt>Location</dt>",
     ]);
   });
 
-  it("the header row spans both columns with the listing name", () => {
+  it("the rail identity header names the listing", () => {
     const rows = detailRows({ name: "Duo Column Camp" });
-    assertStringIncludes(rows, '<th colspan="2">Duo Column Camp</th>');
+    assertStringIncludes(
+      rows,
+      '<div class="record-sheet-identity"><h2>Duo Column Camp</h2></div>',
+    );
   });
 });

@@ -108,6 +108,7 @@ const mixedFixture = async (): Promise<Fixture> => {
   };
 };
 
+/* jscpd:ignore-start -- static ledger fixture data builders, not code */
 /* The operator fixture: a group carrying an operator adjustment. It never
  * reverses, and a reference to a missing booking stays unrecorded. */
 const operatorFixture = async (): Promise<Fixture> => {
@@ -228,6 +229,7 @@ const taxFixture = async (): Promise<Fixture> => {
     replay: false,
   };
 };
+/* jscpd:ignore-end */
 
 /** The fixture triples, built once on first use. Built lazily so the event
  * groups resolve under the run's encryption key, not the key a fresh module

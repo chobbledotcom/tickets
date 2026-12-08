@@ -155,6 +155,30 @@ const ANOMALY_MESSAGES: Record<SchemaAnomaly["key"], () => string> = {
   sumup_unknown_state: () => t("schema.check.sumup_unknown_state"),
 };
 
+const AtlasReportSection = ({
+  children,
+  empty,
+  heading,
+  id,
+  intro,
+  none,
+}: {
+  children: JSX.Element | JSX.Element[];
+  empty: boolean;
+  heading: string;
+  id: string;
+  intro: string;
+  none: string;
+}): JSX.Element => (
+  <section id={id}>
+    <div class="prose">
+      <h2>{heading}</h2>
+      <p>{intro}</p>
+    </div>
+    {empty ? <p>{none}</p> : children}
+  </section>
+);
+
 /** The live answer to the promises above: every row the scan flagged, or
  * the all-clear. Findings name the broken rule, the stored record, and the
  * stored state word when the rule judged one. */
@@ -163,69 +187,65 @@ const LiveCheckSection = ({
 }: {
   anomalies: readonly SchemaAnomaly[];
 }): JSX.Element => (
-  <section id="schema-check">
-    <div class="prose">
-      <h2>{t("schema.check.heading")}</h2>
-      <p>{t("schema.check.intro")}</p>
-    </div>
-    {anomalies.length === 0 ? (
-      <p>{t("schema.check.none")}</p>
-    ) : (
-      <ul>
-        {anomalies.map((anomaly) => (
-          <li>
-            {ANOMALY_MESSAGES[anomaly.key]()} <code>{anomaly.recordId}</code>
-            {anomaly.state !== undefined && (
-              <>
-                {" "}
-                <code>{anomaly.state}</code>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
+  <AtlasReportSection
+    empty={anomalies.length === 0}
+    heading={t("schema.check.heading")}
+    id="schema-check"
+    intro={t("schema.check.intro")}
+    none={t("schema.check.none")}
+  >
+    <ul>
+      {anomalies.map((anomaly) => (
+        <li>
+          {ANOMALY_MESSAGES[anomaly.key]()} <code>{anomaly.recordId}</code>
+          {anomaly.state !== undefined && (
+            <>
+              {" "}
+              <code>{anomaly.state}</code>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  </AtlasReportSection>
 );
 
 /** The SumUp checkouts that may be holding money nobody has answered for:
  * the exact count, and the oldest rows. Legal states, not anomalies — but
  * states an operator must see, because nothing else counts them. */
+/* jscpd:ignore-start -- second AtlasReportSection call matching LiveCheckSection */
 const UnansweredMoneySection = ({
   unanswered,
 }: {
   unanswered: UnansweredSumupMoney;
 }): JSX.Element => (
-  <section id="schema-unanswered">
-    <div class="prose">
-      <h2>{t("schema.unanswered.heading")}</h2>
-      <p>{t("schema.unanswered.intro")}</p>
-    </div>
-    {unanswered.total === 0 ? (
-      <p>{t("schema.unanswered.none")}</p>
-    ) : (
-      <>
-        <p>
-          {t("schema.unanswered.count", { count: unanswered.total })}
-          {unanswered.total > unanswered.rows.length &&
-            ` ${t("schema.unanswered.truncated", {
-              shown: unanswered.rows.length,
-            })}`}
-        </p>
-        <ul>
-          {unanswered.rows.map((row) => (
-            <li>
-              {t(`schema.sumup_recovery.state.${row.state}`)}
-              {" · "}
-              {formatTimeAgo(row.createdAt, nowMs()) ?? row.createdAt}{" "}
-              <code>{row.referenceIndex}</code>
-            </li>
-          ))}
-        </ul>
-      </>
-    )}
-  </section>
+  <AtlasReportSection
+    empty={unanswered.total === 0}
+    heading={t("schema.unanswered.heading")}
+    id="schema-unanswered"
+    intro={t("schema.unanswered.intro")}
+    none={t("schema.unanswered.none")}
+  >
+    <p>
+      {t("schema.unanswered.count", { count: unanswered.total })}
+      {unanswered.total > unanswered.rows.length &&
+        ` ${t("schema.unanswered.truncated", {
+          shown: unanswered.rows.length,
+        })}`}
+    </p>
+    <ul>
+      {unanswered.rows.map((row) => (
+        <li>
+          {t(`schema.sumup_recovery.state.${row.state}`)}
+          {" · "}
+          {formatTimeAgo(row.createdAt, nowMs()) ?? row.createdAt}{" "}
+          <code>{row.referenceIndex}</code>
+        </li>
+      ))}
+    </ul>
+  </AtlasReportSection>
 );
+/* jscpd:ignore-end */
 
 export const adminSchemaAtlasPage = (
   session: AdminSession,

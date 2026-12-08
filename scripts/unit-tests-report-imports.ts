@@ -75,8 +75,10 @@ const DYNAMIC_IMPORT_RE =
 /** Drop line and block comments so a commented-out or documented import
  *  specifier can't be mistaken for a real one. Import specifiers never contain
  *  a double slash, so stripping line comments can't truncate a real alias. */
+/* jscpd:ignore-start -- one-line chained regex replace coincidence */
 const stripComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+/* jscpd:ignore-end */
 
 /** Capture group 1 of every match of `re` in `text`. */
 const captures = (re: RegExp, text: string): string[] =>

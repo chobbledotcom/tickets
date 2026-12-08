@@ -53,6 +53,7 @@ type HolidayRenderValues = FormRenderValuesFor<
 
 /** The entity page's Edit tab. Submitted values can replace the stored values
  * when a rejected POST is rendered in place. */
+/* jscpd:ignore-start -- declarative shared-factory record pages specs */
 export const HolidayEditPanel = ({
   holiday,
   error,
@@ -76,6 +77,7 @@ export const getHolidayPages = guidedFormPages(
   holidayColumns,
   { add: "holidays.add_holiday", none: "holidays.no_holidays" },
 );
+/* jscpd:ignore-end */
 
 export const holidayDeletePage = recordDeletePage<Holiday>("holidayDelete", {
   args: (holiday) => ({ end: holiday.endDate, start: holiday.startDate }),

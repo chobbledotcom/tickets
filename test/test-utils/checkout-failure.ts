@@ -39,13 +39,12 @@ export const expectClosedCheckoutFailure = async (
   if (!(thrown instanceof Error)) throw new Error("Checkout threw a non-error");
   if (original !== undefined) expect(thrown).not.toBe(original);
   expect(thrown.name).toBe("ProviderCheckoutError");
-  expect(Reflect.get(thrown, "provider")).toBe(expected.provider);
-  expect(Reflect.get(thrown, "reason")).toBe(expected.reason);
-  expect(Reflect.get(thrown, "statusCode")).toBe(expected.statusCode);
-  expect(Reflect.get(thrown, "cause")).toBe(undefined);
-  expect(Reflect.get(thrown, "requestId")).toBe(undefined);
-  expect(Reflect.get(thrown, "body")).toBe(undefined);
-  expect(Reflect.get(thrown, "error")).toBe(undefined);
+  for (const field of ["provider", "reason", "statusCode"] as const) {
+    expect(Reflect.get(thrown, field)).toBe(expected[field]);
+  }
+  for (const field of ["cause", "requestId", "body", "error"]) {
+    expect(Reflect.get(thrown, field)).toBe(undefined);
+  }
   for (const value of privateValues) {
     assert(!String(thrown).includes(value));
     assert(!String(thrown.stack).includes(value));

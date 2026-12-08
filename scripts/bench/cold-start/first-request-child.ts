@@ -71,8 +71,10 @@ const record = timedRunner({
   },
 });
 
+/* jscpd:ignore-start -- one-line string/object statement unwrap */
 const statementSql = (statement: InStatement): string =>
   typeof statement === "string" ? statement : statement.sql;
+/* jscpd:ignore-end */
 
 /** The `execute` override for a wrapped client or transaction — runs either
  * overload through the delay + timeline. */

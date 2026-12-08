@@ -13,6 +13,7 @@ import type { ConfigKey } from "#shared/settings/keys.ts";
 export type FormCopyBase = {
   titleKey: string;
   descriptionKey: string;
+  params?: Record<string, unknown>;
   /** `true` renders the trusted-HTML description inside the usual paragraph;
    * `"block"` renders it bare, for catalog values carrying their own block
    * markup (their own `<p>` tags). */
@@ -196,6 +197,9 @@ export type FieldsSettingsFormConfig = SettingsFormIdentity<
 > & {
   kind: "fields";
   fields: readonly FieldSpec[];
+  /** Class for a wrapper around the whole field list. Use `checkboxes` for a
+   *  row of checkbox choices. */
+  fieldsClass?: string;
   /** Adds the fall-back or override sentence to the description. */
   hostOverride?: HostOverride;
 };

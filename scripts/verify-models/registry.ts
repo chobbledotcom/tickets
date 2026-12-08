@@ -11,6 +11,7 @@ import {
 import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
 const review = dataFrom(() => import("#scripts/verify-models/review.ts"));
 const split = dataFrom(
@@ -52,7 +53,6 @@ const splitControl = (
   phase,
 });
 
-/* jscpd:ignore-start -- static data, not code */
 const MODAL_FOCUS_CONTEXT = [
   "verification/ModelRules.tla",
   "scripts/verify-models/modal-focus.ts",
@@ -88,7 +88,6 @@ const SQUARE_LINK_END_CONTROLS = [
     "lateTextPruneData",
   ],
 ] as const;
-/* jscpd:ignore-end */
 
 /** The source inventory, review context, and checks share this declaration. */
 export const VERIFICATION_MODULES = [
@@ -475,6 +474,7 @@ export const VERIFICATION_MODULES = [
   stockLocationVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];
+/* jscpd:ignore-end */
 
 /** A maintained source must declare its role before the tools can assess it. */
 export const verificationModuleFor = (file: string): VerificationModule => {

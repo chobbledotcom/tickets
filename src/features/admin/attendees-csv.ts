@@ -56,6 +56,7 @@ export const csvDateRange = (
 };
 
 /** The standard attendee columns, shared by every attendee-based export. */
+/* jscpd:ignore-start -- declarative CSV column table */
 export const standardAttendeeColumns = (domain: string): Column<Attendee>[] => [
   { header: t("common.name"), value: (a) => a.name },
   { header: t("common.email"), value: (a) => a.email },
@@ -90,6 +91,7 @@ export const standardAttendeeColumns = (domain: string): Column<Attendee>[] => [
         : `https://${domain}/t/${a.ticket_token}`,
   },
 ];
+/* jscpd:ignore-end */
 
 /** Optional Listing Date / Listing Location columns, shared by the attendee and
  * calendar exports. The value reads the cell from the row: a per-row listing

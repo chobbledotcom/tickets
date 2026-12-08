@@ -24,6 +24,7 @@ const tlaFields = (schema: {
 /** The two plan evaluations one fixture feeds the checker: the first plan
  *  over the fixture ledger, and the replay plan over the ledger the first
  *  plan's refunds joined. */
+/* jscpd:ignore-start -- static TLA fact Valibot schemas, not code */
 export const RoundNamesSchema = v.picklist(["first", "replay"]);
 export type RoundName = v.InferOutput<typeof RoundNamesSchema>;
 
@@ -68,6 +69,7 @@ export const ExpectedReferenceSchema = v.object({
   round: RoundNamesSchema,
 });
 export type ExpectedReference = v.InferOutput<typeof ExpectedReferenceSchema>;
+/* jscpd:ignore-end */
 export const expectedReferenceFields = tlaFields(ExpectedReferenceSchema);
 
 /** The fact sets one plan evaluation derives, plus the original-leg universe

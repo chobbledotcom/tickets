@@ -35,6 +35,7 @@ const listingPriceLabel = (l: ListingWithCount): string => {
 };
 
 /** Ordered listing CSV columns. Built per call so the active locale applies. */
+/* jscpd:ignore-start -- declarative CSV column table */
 const listingColumns = (tz: string): Column<ListingWithCount>[] => [
   { header: t("common.name"), value: (l) => l.name },
   {
@@ -63,6 +64,7 @@ const listingColumns = (tz: string): Column<ListingWithCount>[] => [
   },
   { header: t("common.description"), value: (l) => l.description },
 ];
+/* jscpd:ignore-end */
 
 /** Generate CSV content for a set of listings (one row per listing). The Date
  * column is rendered in `tz` (the site's configured timezone). */

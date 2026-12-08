@@ -40,10 +40,12 @@ export const ConfirmationEmailTemplateForm: AdvancedSettingsSection = (s) => (
           `settings.advanced.email_variables.${key}`,
         ])}
       />
+      {/* jscpd:ignore-start -- static Liquid template example blocks */}
       <p>{t("settings.advanced.email_variables.example_intro")}</p>
       <pre>{LOOP_EXAMPLE}</pre>
       <p>{t("settings.advanced.email_variables.answers_example_intro")}</p>
       <pre>{ANSWERS_LOOP_EXAMPLE}</pre>
+      {/* jscpd:ignore-end */}
       <p>{t("settings.advanced.email_variables.filters_note")}</p>
       <p>{t("settings.advanced.email_variables.not_available")}</p>
     </details>

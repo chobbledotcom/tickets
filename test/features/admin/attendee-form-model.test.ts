@@ -59,12 +59,23 @@ describe("bookingsFromExisting", () => {
           key: "7|||0",
         },
       ],
-      new Map([[7, { active: false, assignBuiltSite: false, name: "Kayak" }]]),
+      new Map([
+        [
+          7,
+          {
+            active: false,
+            assignBuiltSite: false,
+            date: "2026-06-01T00:00:00Z",
+            name: "Kayak",
+          },
+        ],
+      ]),
     );
     // Every stored field is carried through, flags coerced, the count kept.
     expect(bookings).toEqual([
       {
         checkedIn: 1,
+        date: "2026-06-01T00:00:00Z",
         endAt: "2026-06-03T00:00:00Z",
         listingActive: false,
         listingId: 7,
@@ -88,7 +99,17 @@ describe("bookingsFromExisting", () => {
           key: "8|||0",
         },
       ],
-      new Map([[8, { active: true, assignBuiltSite: false, name: "Add-on" }]]),
+      new Map([
+        [
+          8,
+          {
+            active: true,
+            assignBuiltSite: false,
+            date: "",
+            name: "Add-on",
+          },
+        ],
+      ]),
     );
     expect(bookings[0]!.parentListingId).toBe(7);
   });

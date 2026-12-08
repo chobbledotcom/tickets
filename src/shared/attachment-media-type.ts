@@ -2,6 +2,7 @@
 import { extname } from "@std/path";
 
 /** Common attachment types. Every other file stays safely downloadable. */
+/* jscpd:ignore-start -- static extension-to-MIME table */
 const MEDIA_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
   ".csv": "text/csv",
   ".doc": "application/msword",
@@ -26,6 +27,7 @@ const MEDIA_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ".zip": "application/zip",
 };
+/* jscpd:ignore-end */
 
 /** Return a useful content type for a common attachment, else generic bytes. */
 export const getAttachmentMediaType = (filename: string): string => {

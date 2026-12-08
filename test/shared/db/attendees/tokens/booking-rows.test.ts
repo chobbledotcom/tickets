@@ -32,6 +32,7 @@ describeWithEnv(
         listing.id,
       ]);
       expect(Object.keys(rows[0]!.bookings[0]!).sort()).toEqual([
+        "checked_in",
         "listing_id",
         "listing_name",
         "quantity",

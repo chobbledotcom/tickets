@@ -37,6 +37,10 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     ctx.galleryTarget
       ? read(ctx.galleryTarget.type, ctx.galleryTarget.id)
       : Promise.resolve([]);
+  const allListingIds = [
+    ...ctx.listings.map((l) => l.listing.id),
+    ...children.map((c) => c.id),
+  ];
   const [
     childCaps,
     childOwnRemaining,
@@ -50,10 +54,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     getSharedGroupCapacities(children),
     getGroupRemainingByListingId(children),
     getActiveHolidays(),
-    listingGroups.getIdsByKeys([
-      ...ctx.listings.map((l) => l.listing.id),
-      ...children.map((c) => c.id),
-    ]),
+    listingGroups.getIdsByKeys(allListingIds),
     // The header entity's image gallery — read only here, on the render path,
     // never on the submit/quote/API flows that do not show it.
     galleryRead(getImagesForItem),
@@ -62,10 +63,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     settingsRead.reviewsEnabled && !getIframeMode()
       ? galleryRead(getReviewsForItem)
       : Promise.resolve([]),
-    getSelectedAttributesForListings([
-      ...ctx.listings.map((entry) => entry.listing.id),
-      ...children.map((child) => child.id),
-    ]),
+    getSelectedAttributesForListings(allListingIds),
     // The site menu shows above a normal booking page so a visitor can reach
     // the rest of the site. It is dropped in an embedded iframe and skipped
     // when the public site is off, so neither case builds a menu it does not

@@ -43,6 +43,7 @@ export const recordNoteWithPicture: KeepsANoteWithPicture = async (
     lastContact: "",
     lastSubject: "",
     publicBookingCount: 0,
+    sentCount: 0,
     visits: 0,
   });
   world.noteImage = { ...picture, noteText: typed };

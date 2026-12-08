@@ -37,10 +37,9 @@ export const assignOwnerAgents = async (agentIds: number[]): Promise<void> => {
   await userAgents.setIds(owner.id, agentIds);
 };
 
-/** Fetch the owner run sheet for a specific date (the `?date=` picker link). */
-export const fetchDeliveriesForDate = async (date: string): Promise<string> => {
+const fetchDeliveriesPath = async (path: string): Promise<string> => {
   const response = await handleRequest(
-    mockRequest(`/admin/deliveries?date=${date}`, {
+    mockRequest(path, {
       headers: { cookie: await testCookie() },
     }),
   );
@@ -48,16 +47,13 @@ export const fetchDeliveriesForDate = async (date: string): Promise<string> => {
   return response.text();
 };
 
+/** Fetch the owner run sheet for a specific date (the `?date=` picker link). */
+export const fetchDeliveriesForDate = (date: string): Promise<string> =>
+  fetchDeliveriesPath(`/admin/deliveries?date=${date}`);
+
 /** Fetch the staff run sheet as HTML, asserting the request succeeds. */
-export const fetchDeliveriesHtml = async (): Promise<string> => {
-  const response = await handleRequest(
-    mockRequest("/admin/deliveries", {
-      headers: { cookie: await testCookie() },
-    }),
-  );
-  expect(response.status).toBe(200);
-  return response.text();
-};
+export const fetchDeliveriesHtml = (): Promise<string> =>
+  fetchDeliveriesPath("/admin/deliveries");
 
 /** Create a logistics agent and return its id. */
 export const makeVan = async (name: string): Promise<number> =>

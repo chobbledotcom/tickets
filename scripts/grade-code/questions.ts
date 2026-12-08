@@ -38,6 +38,7 @@ const showsCopy = (facts: CodeFacts): boolean =>
 const withWriteCalls = (facts: CodeFacts): boolean =>
   facts.writeCalls.length > 0;
 
+/* jscpd:ignore-start -- static code-grading rubric data, not code */
 export const JEV_QUESTIONS: JevQuestion[] = [
   {
     criteria: [
@@ -292,3 +293,4 @@ export const JEV_QUESTIONS: JevQuestion[] = [
     weight: 2,
   },
 ];
+/* jscpd:ignore-end */

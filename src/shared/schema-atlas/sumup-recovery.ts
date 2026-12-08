@@ -23,6 +23,7 @@ import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 
 /** Where each node sits on the map: creation on the left, the two closed
  * answers on the right, and the state that still owes somebody below. */
+/* jscpd:ignore-start -- static atlas node coordinates, not code */
 const LAYOUTS: MachineLayouts<SumupRecoveryState> = {
   finished: { x: 820, y: 80 },
   owed: { x: 820, y: 400 },
@@ -30,6 +31,7 @@ const LAYOUTS: MachineLayouts<SumupRecoveryState> = {
   unpaid: { x: 820, y: 240 },
   waiting: { x: 480, y: 240 },
 };
+/* jscpd:ignore-end */
 
 /** The whole recovery machine, with each node's two operator-facing facts.
  * Drawn once when this module loads. */

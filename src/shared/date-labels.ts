@@ -29,6 +29,10 @@ export const formatDateLabel = (dateStr: string): string => {
   } ${date.getUTCFullYear()}`;
 };
 
+/** The day of an ISO datetime, for display. */
+export const datetimeDayLabel = (datetime: string): string =>
+  formatDateLabel(datetime.slice(0, 10));
+
 /**
  * Shift a YYYY-MM month string by `delta` months (negative goes backwards).
  * Crosses year boundaries: shiftMonth("2026-12", 1) → "2027-01".

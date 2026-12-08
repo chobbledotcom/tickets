@@ -15,7 +15,7 @@ import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /** The kinds of field a record can declare. */
-/* jscpd:ignore-start -- a list of strings, not code */
+/* jscpd:ignore-start -- declarative field kind union */
 export type FieldKind =
   | "contactFields"
   | "count"

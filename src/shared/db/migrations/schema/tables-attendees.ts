@@ -42,6 +42,7 @@ const subscriptionPlanColumns = [
   ["subscription_status", textStartingBlank],
 ] as const satisfies readonly Column[];
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const attendeeTables = declaredTables([
   [
     "attendee_statuses",
@@ -440,3 +441,4 @@ export const attendeeTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

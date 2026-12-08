@@ -98,6 +98,10 @@ const boolSetting = <const Key extends ConfigKey>(
   fallback: boolean,
 ) => definition({ default: fallback, key, kind: "bool" });
 
+/** A switch stored by a separate writer. */
+const readOnlySwitch = <const Key extends ConfigKey>(key: Key) =>
+  definition({ access: "readOnly", default: false, key, kind: "bool" });
+
 /** A setting that holds one value from a fixed list. The settings form shows
  *  the values in the list order. */
 const choiceSetting = <
@@ -109,22 +113,19 @@ const choiceSetting = <
   fallback: Options[number],
 ) => definition({ default: fallback, key, kind: "choice", options });
 
+/* jscpd:ignore-start -- static settings registry data, not code */
 export const SETTING_DEFINITIONS = [
   boolSetting(CONFIG_KEYS.AUTO_PURGE_ORPHANS, true),
   boolSetting(CONFIG_KEYS.CALENDAR_FEEDS_ENABLED, false),
+  readOnlySwitch(CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS),
+  readOnlySwitch(CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE),
   boolSetting(CONFIG_KEYS.CONTACT_FORM_ENABLED, false),
   // Derived when the stylesheet is saved, so the CSP builder reads a flag
   // instead of scanning the stylesheet on every response. The custom CSS
   // writer stores it.
-  definition({
-    access: "readOnly",
-    default: false,
-    key: CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS,
-    kind: "bool",
-  }),
+  readOnlySwitch(CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS),
   boolSetting(CONFIG_KEYS.EXTERNAL_ORDER_ENABLED, false),
   boolSetting(CONFIG_KEYS.ORDER_ENABLED, false),
-  boolSetting(CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS, false),
   // The reviews switch drives the public nav on every public page.
   boolSetting(CONFIG_KEYS.REVIEWS_ENABLED, false),
   boolSetting(CONFIG_KEYS.SHOW_PUBLIC_API, false),
@@ -290,6 +291,7 @@ export const SETTING_DEFINITIONS = [
   // listings, so the shared default is encrypted at rest too.
   stringSetting("encrypted", CONFIG_KEYS.LISTING_DEFAULTS),
 ] as const satisfies readonly SettingConfig[];
+/* jscpd:ignore-end */
 
 export type SettingDefinition = (typeof SETTING_DEFINITIONS)[number];
 
@@ -378,4 +380,11 @@ const keysWithTag = (tag: StringTag): readonly StringSettingKey[] =>
 
 export const PLAINTEXT_KEYS = keysWithStorage("plaintext");
 export const ENCRYPTED_KEYS = keysWithStorage("encrypted");
-export const EMAIL_BODY_KEYS = keysWithTag("emailBody");
+
+/** Keys that registration emails read before delivery. */
+export const EMAIL_SETTINGS: readonly string[] = [
+  CONFIG_KEYS.BUSINESS_EMAIL,
+  CONFIG_KEYS.EMAIL_PROVIDER,
+  CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS,
+  ...keysWithTag("emailBody"),
+];

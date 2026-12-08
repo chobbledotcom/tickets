@@ -21,17 +21,18 @@ export const completedSquareWebhook = (
     type: "payment.updated",
   });
 
+const optionalProviderRead = <T>(resource: T | null): ProviderRead<T> =>
+  resource ? { resource, status: "found" } : { status: "missing" };
+
 /** Wrap an optional Square order in the provider read it represents. */
 export const squareOrderRead = (
   order: SquareOrder | null,
-): ProviderRead<SquareOrder> =>
-  order ? { resource: order, status: "found" } : { status: "missing" };
+): ProviderRead<SquareOrder> => optionalProviderRead(order);
 
 /** Wrap an optional Square payment in the provider read it represents. */
 export const squarePaymentRead = (
   payment: SquarePayment | null,
-): ProviderRead<SquarePayment> =>
-  payment ? { resource: payment, status: "found" } : { status: "missing" };
+): ProviderRead<SquarePayment> => optionalProviderRead(payment);
 
 /** Produce the boundary error Square adapters receive from malformed data. */
 export const squareBoundaryValidationError = (): unknown =>

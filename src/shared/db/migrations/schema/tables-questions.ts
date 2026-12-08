@@ -68,6 +68,7 @@ const lineAnswerIndex = (name: string): Index => ({
   where: sql`booking_row_id IS NOT NULL`,
 });
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const questionTables = declaredTables([
   [
     "questions",
@@ -361,3 +362,4 @@ export const questionTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

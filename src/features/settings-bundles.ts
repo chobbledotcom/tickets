@@ -26,6 +26,7 @@ export const getPrefix = (path: string): string => {
  * PII decryption, and the listing-default resolution that runs at the cache
  * layer on any route that loads a listing.
  */
+/* jscpd:ignore-start -- declarative infra settings key list */
 const INFRA_SETTINGS: readonly string[] = [
   CONFIG_KEYS.LISTING_DEFAULTS,
   CONFIG_KEYS.ENABLED_FEATURES,
@@ -44,7 +45,7 @@ const INFRA_SETTINGS: readonly string[] = [
   // The Layout renders the site footer on every page but admin's, so the key
   // rides with the other Layout-read settings.
   CONFIG_KEYS.SITE_FOOTER,
-  CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
+  CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE,
   CONFIG_KEYS.PAYMENT_PROVIDER,
   CONFIG_KEYS.SQUARE_SANDBOX,
   CONFIG_KEYS.AUTO_PURGE_ORPHANS,
@@ -52,6 +53,7 @@ const INFRA_SETTINGS: readonly string[] = [
   CONFIG_KEYS.PUBLIC_KEY,
   CONFIG_KEYS.WRAPPED_PRIVATE_KEY,
 ];
+/* jscpd:ignore-end */
 
 /** Settings to pre-load for a path: infra ∪ the prefix's bundle. An
  * unlisted prefix falls back to the full snapshot. */

@@ -214,6 +214,12 @@ export const sqlName = (name: string): SqlStatement => {
 export const sqlNames = (names: readonly string[]): SqlStatement =>
   sqlCommas(names.map(sqlName));
 
+/** Named SQL expressions joined by commas: `value AS name, ...`. */
+export const sqlAliased = (
+  entries: readonly (readonly [string, SqlStatement])[],
+): SqlStatement =>
+  sqlCommas(entries.map(([name, value]) => sql`${value} AS ${sqlName(name)}`));
+
 /** A constant written into the SQL text as a literal. For schema text, which
  * takes no bound arguments, and for a constant that a partial index names. */
 export const sqlLiteral = (value: string | number): SqlStatement => {

@@ -45,6 +45,7 @@ const ModuleSchema = v.pipe(
   })),
 );
 
+/* jscpd:ignore-start -- static Valibot deno-info schema, not code */
 const ModuleGraphSchema = v.object({
   modules: v.array(ModuleSchema),
   // `deno info --json` always emits `roots` for a local entry; requiring it
@@ -55,6 +56,7 @@ const ModuleGraphSchema = v.object({
 });
 
 export type ModuleGraph = v.InferOutput<typeof ModuleGraphSchema>;
+/* jscpd:ignore-end */
 type Dependency = v.InferOutput<typeof DependencySchema>;
 
 /** Run `deno info --json` for `entry` from `cwd`. Fail loudly on errors. */

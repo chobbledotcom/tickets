@@ -82,6 +82,7 @@ export type Transfer = Omit<TransferInput, "amount"> & {
 };
 
 /** Why a {@link TransferInput} was rejected by `validateTransfer`. */
+/* jscpd:ignore-start -- flat error code union */
 export type LedgerError =
   | { readonly code: "non_positive_amount" }
   | { readonly code: "non_integer_amount" }
@@ -93,3 +94,4 @@ export type LedgerError =
   | { readonly code: "reserved_char_in_account" }
   | { readonly code: "empty_reference" }
   | { readonly code: "empty_event_group" };
+/* jscpd:ignore-end */

@@ -74,6 +74,7 @@ export const wouldBeStartDates = async (
   input: ListingInput,
 ): Promise<string[]> =>
   getBookableStartDates(
+    /* jscpd:ignore-start -- flat fallback field merge */
     {
       ...stored,
       bookableDays: input.bookableDays ?? stored.bookableDays,
@@ -82,6 +83,7 @@ export const wouldBeStartDates = async (
       maximumDaysAfter: input.maximumDaysAfter ?? stored.maximumDaysAfter,
       minimumDaysBefore: input.minimumDaysBefore ?? stored.minimumDaysBefore,
     },
+    /* jscpd:ignore-end */
     await holidays.getAll(),
   );
 

@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path";
 
 /** Deno test flags that take a separate value, which is never a file path. */
+/* jscpd:ignore-start -- static Deno CLI flag table, not code */
 const FILE_ARG_VALUE_FLAGS: Record<string, true> = {
   "--cert": true,
   "--conditions": true,
@@ -21,6 +22,7 @@ const FILE_ARG_VALUE_FLAGS: Record<string, true> = {
   "--watch": true,
   "--watch-exclude": true,
 };
+/* jscpd:ignore-end */
 
 const TEST_FILE_RE =
   /(^|[/\\])__tests__[/\\].+\.[cm]?tsx?$|(^|[/\\])[^/\\]+(?:[._]test)\.[cm]?tsx?$/;

@@ -18,6 +18,7 @@ import {
 import { bindFirst } from "#shared/fp-bind.ts";
 import { attemptTransition } from "#shared/schema-atlas/types.ts";
 
+/* jscpd:ignore-start -- static TLA record field type tables, not code */
 const nodeFields = {
   held: "Bool",
   reason: "Str",
@@ -38,6 +39,7 @@ const reviewAttemptFields = {
 type NodeFact = TlaFact<typeof nodeFields>;
 type EventFact = TlaFact<typeof eventFields>;
 type Attempt = TlaFact<typeof reviewAttemptFields>;
+/* jscpd:ignore-end */
 
 const nodeFact = (slot: ReviewSlot): NodeFact => ({
   held: slot !== undefined,

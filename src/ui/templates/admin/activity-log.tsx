@@ -14,6 +14,7 @@ import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
@@ -179,6 +180,30 @@ export const ActivityLogTable = ({
         context: refs,
         empty: t("admin.log.no_activity"),
       });
+
+/** Recent-activity card for a record-sheet overview. Keeps the full-log link
+ * in the panel header so flush table bodies stay aligned. */
+export const RecordActivityPanel = ({
+  allHref,
+  entries,
+  title,
+}: {
+  allHref: string;
+  entries: ActivityLogEntry[];
+  title: string;
+}): JSX.Element => (
+  <Panel
+    action={{
+      href: entries.length > 0 ? allHref : undefined,
+      label: t("entity.view_all_activity"),
+    }}
+    className="record-sheet-activity"
+    flush={entries.length > 0}
+    title={title}
+  >
+    <ActivityLogTable entries={entries} />
+  </Panel>
+);
 
 /**
  * Admin global activity log page (all listings)

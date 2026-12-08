@@ -124,6 +124,15 @@ export const assertJson = async <T = any>(
   return expectJsonResponse<T>(status, assertions)(response);
 };
 
+/** Assert the JSON API refuses this request with `status`, running `check`
+ *  on the returned error string. */
+export const assertApiError = (
+  request: Promise<Response>,
+  status: number,
+  check: (error: string) => void,
+): Promise<unknown> =>
+  assertJson<{ error: string }>(request, status, (body) => check(body.error));
+
 /** Assert the JSON API refuses this request with a status and one error
  *  text. */
 export const expectApiError = (
@@ -131,9 +140,7 @@ export const expectApiError = (
   status: number,
   message: string,
 ): Promise<unknown> =>
-  assertJson<{ error: string }>(request, status, (body) =>
-    expect(body.error).toBe(message),
-  );
+  assertApiError(request, status, (error) => expect(error).toBe(message));
 
 /** PUT `{ name: "" }` to a JSON API entity endpoint and assert the standard
  *  400 "name cannot be empty" rejection. The PUT-name-empty validation is

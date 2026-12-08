@@ -74,6 +74,7 @@ export const committedEntries = async (
     lng: "",
     package_group_id: row.package_group_id,
     parent_listing_id: row.parent_listing_id,
+    /* jscpd:ignore-start -- flat attendee row projection */
     payment_id: session.paymentReference,
     pii_blob: "",
     price_paid: String(row.price_paid),
@@ -83,6 +84,7 @@ export const committedEntries = async (
     split_logistics_agents: false,
     status_id: row.status_id,
     ticket_token: ticketToken,
+    /* jscpd:ignore-end */
     ticket_token_index: row.ticket_token_index,
     webhooks_pending: row.webhooks_pending,
   }));

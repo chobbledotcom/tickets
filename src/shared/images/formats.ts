@@ -12,6 +12,7 @@ type ImageFormat = {
 
 /** Every image format the app can recognise. GIF stays readable for legacy
  * files, but cannot be uploaded because the WebP conversion loses motion. */
+/* jscpd:ignore-start -- static image magic-byte format table */
 export const IMAGE_FORMATS = {
   "image/gif": {
     extension: ".gif",
@@ -37,6 +38,7 @@ export const IMAGE_FORMATS = {
     uploadable: true,
   },
 } as const satisfies Record<string, ImageFormat>;
+/* jscpd:ignore-end */
 
 export type ImageMime = keyof typeof IMAGE_FORMATS;
 

@@ -7,7 +7,7 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { getEnv, requireEnv } from "#shared/env.ts";
+import { envFlag, getEnv, requireEnv } from "#shared/env.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import {
   currentRequestStore,
@@ -199,8 +199,7 @@ export const isBunnyDnsEnabled = allEnvSet(
 export const isBunnyDbEnabled = allEnvSet("BUNNY_API_KEY");
 
 /** Check if this instance can build other sites. */
-export const isBuilderEnabled = (): boolean =>
-  getEnv("CAN_BUILD_SITES") === "true";
+export const isBuilderEnabled = envFlag("CAN_BUILD_SITES");
 
 /** Get the Bunny DNS zone ID from environment */
 export const getBunnyDnsZoneId = envGetter("BUNNY_DNS_ZONE_ID", true);
@@ -256,6 +255,7 @@ export const isInstanceApiEnabled = allEnvSet("MAIN_INSTANCE_KEY");
 /** The shared secret authorizing the inter-instance site-credentials endpoint. */
 export const getMainInstanceKey = envGetter("MAIN_INSTANCE_KEY", true);
 
+/* jscpd:ignore-start -- declarative provider env getter exports */
 /** Check if Deno Deploy hosting has its token, organization ID, and domain slug. */
 export const isDenoDeployEnabled = allEnvSet(
   "DENO_DEPLOY_TOKEN",
@@ -271,6 +271,7 @@ export const getDenoDeployOrgId = envGetter("DENO_DEPLOY_ORG_ID", true);
 
 /** Get the Deno Deploy organization slug used in managed production domains. */
 export const getDenoDeployOrgSlug = envGetter("DENO_DEPLOY_ORG_SLUG", true);
+/* jscpd:ignore-end */
 
 /** DEFAULT_DB_HOST's provider: "turso" when set to it, "bunny" otherwise. */
 export const getDefaultDbProvider = (): "bunny" | "turso" =>

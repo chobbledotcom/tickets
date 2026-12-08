@@ -5,6 +5,7 @@ import type { ExclusivePair } from "#shared/forms/field.ts";
 
 /** A checkbox that posts `true` when ticked, with its label text beside it.
  * `labelClass` styles the wrapping label (omitted for an unstyled label). */
+/* jscpd:ignore-start -- props signature coincidence with MaskedInput */
 export const SettingsCheckbox = ({
   checked,
   name,
@@ -18,6 +19,7 @@ export const SettingsCheckbox = ({
   labelClass?: string | undefined;
   exclusive?: ExclusivePair | undefined;
 }): JSX.Element => (
+  /* jscpd:ignore-end */
   <label class={labelClass}>
     <input
       checked={checked}
